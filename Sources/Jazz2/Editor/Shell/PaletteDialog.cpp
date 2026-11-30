@@ -908,7 +908,7 @@ namespace Jazz2::Editor
 				ShowTextPrompt(*s->GetSurface(), _x("editor", "Rename Palette"), _x("editor", "Name"), palette->Name, 64, [s, index](StringView name) {
 					String newName = String(name);
 					// TRANSLATORS: Name of an undo step in the history, an additional palette of the level was renamed
-					s->RecordSnapshotStep(_x("editor", "Rename palette"), SnapshotParts::Properties, [index, &newName](LevelDocument& document) {
+					s->RecordSnapshotStep(_x("editor", "Rename Palette"), SnapshotParts::Properties, [index, &newName](LevelDocument& document) {
 						if (index >= std::int32_t(document.AdditionalPalettes.size()) || document.AdditionalPalettes[index].Name == newName) {
 							return false;
 						}
@@ -1361,7 +1361,7 @@ namespace Jazz2::Editor
 					palette[0] = transparent;
 					if (!EditsLevelPalette(*s)) {
 						// TRANSLATORS: Name of an undo step in the history, a palette was read from a file
-						ChangePalette(*s, _x("editor", "Import palette"), [&palette](std::uint32_t* colors) {
+						ChangePalette(*s, _x("editor", "Import Palette"), [&palette](std::uint32_t* colors) {
 							std::memcpy(colors, palette, sizeof(palette));
 						}, false);
 						s->ShowMessage(_fnx("editor", "{} color was imported", "{} colors were imported", count, count));
@@ -1369,7 +1369,7 @@ namespace Jazz2::Editor
 					}
 					KeepSpriteColors(GetShownPalette(*s), palette);
 					// TRANSLATORS: Name of an undo step in the history, the palette of the level was read from a file
-					s->Execute(std::make_unique<SetLevelPaletteCommand>(s->GetDocument(), true, palette, _x("editor", "Import palette")));
+					s->Execute(std::make_unique<SetLevelPaletteCommand>(s->GetDocument(), true, palette, _x("editor", "Import Palette")));
 					s->ShowMessage(_fnx("editor", "{} color was imported, the level has its own palette now", "{} colors were imported, the level has its own palette now", count, count));
 				});
 			});

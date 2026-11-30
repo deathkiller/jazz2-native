@@ -261,7 +261,7 @@ namespace Jazz2::Editor
 					imported++;
 				}
 				// TRANSLATORS: Name of an undo step in the history, translations of the texts of the level read from a file
-				WriteLanguages(*s, languages, _x("editor", "Import translation"));
+				WriteLanguages(*s, languages, _x("editor", "Import Translation"));
 				state->Language = language;
 				s->ShowMessage(_fnx("editor", "{} translated text was imported", "{} translated texts were imported", imported, imported));
 			});

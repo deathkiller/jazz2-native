@@ -1567,7 +1567,11 @@ msgctxt "editor"
 msgid "Beautify Selection"
 msgstr ""
 
+#. TRANSLATORS: Name of an undo step in the history, new tiles cut along a ground line drawn with the Ground Line tool
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:134
+#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:183
+#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:195
+#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:213
 msgctxt "editor"
 msgid "Make Tiles Along Ground Line"
 msgstr ""
@@ -1585,7 +1589,9 @@ msgctxt "editor"
 msgid "Terrain Rules"
 msgstr ""
 
+#. TRANSLATORS: Name of an undo step in the history, the selected tiles replaced by those that fit their neighbors
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:138
+#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:305
 msgctxt "editor"
 msgid "Choose Tiles by Their Neighbors"
 msgstr ""
@@ -1618,7 +1624,9 @@ msgid "Navigator"
 msgstr ""
 
 #. TRANSLATORS: Menu item in the View menu, places a written note for the level authors where the pointer is
+#. TRANSLATORS: Name of an undo step in the history, a note was added to the level
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:160
+#: Sources/Jazz2/Editor/Shell/Navigator.cpp:761
 msgctxt "editor"
 msgid "Add Note"
 msgstr ""
@@ -1935,13 +1943,20 @@ msgctxt "editor"
 msgid "Move Layer Down"
 msgstr ""
 
+#. TRANSLATORS: Name of an undo step in the history, a layer was resized
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:441
+#: Sources/Jazz2/Editor/Shell/LayerDialogs.cpp:118
 msgctxt "editor"
 msgid "Resize Layer"
 msgstr ""
 
 #. TRANSLATORS: Title of the dialog with the properties of the level
+#. TRANSLATORS: Name of an undo step in the history, after properties of the level were changed
+#. TRANSLATORS: Name of an undo step in the history, a change in the Level Properties dialog
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:451
+#: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:431
+#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:73
+#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:93
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:853
 #| msgid "Developers"
 msgctxt "editor"
@@ -2012,8 +2027,10 @@ msgid "Snap Off-Grid Events to Grid"
 msgstr ""
 
 #. TRANSLATORS: Title of the dialog that edits the animated tiles of the level
+#. TRANSLATORS: Shown in the header of the tile picker in place of the name of a tile set, while the animated tiles of the level are picked from
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:465
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:609
+#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:3211
 msgctxt "editor"
 msgid "Animated Tiles"
 msgstr ""
@@ -2047,9 +2064,12 @@ msgstr ""
 
 #. TRANSLATORS: Title of the dialog that makes a new tile set of empty tiles
 #. TRANSLATORS: Button at the top of the Tile Sets dialog, opens a menu of the ways a new tile set can be made
+#. TRANSLATORS: Choice of where new tiles are added, a tile set made for them, followed by a box for its name
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:477
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:631
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:548
+#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1412
+#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1432
 msgctxt "editor"
 msgid "New Tile Set"
 msgstr ""
@@ -2085,13 +2105,18 @@ msgid "Generate Effect Tiles"
 msgstr ""
 
 #. TRANSLATORS: Title of the dialog that saves the tiles changed in the level into a tile set
+#. TRANSLATORS: Name of an undo step in the history
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:484
+#: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:253
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:333
 msgctxt "editor"
 msgid "Save Tile Changes into Tile Set"
 msgstr ""
 
+#. TRANSLATORS: Name of an undo step in the history
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:485
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1645
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1864
 msgctxt "editor"
 msgid "Rearrange Tile Set"
 msgstr ""
@@ -2156,15 +2181,6 @@ msgstr ""
 msgid "Back to Editor"
 msgstr ""
 
-#. TRANSLATORS: Choices in the Play menu of the difficulty to play-test the level with
-#. TRANSLATORS: Check boxes of the difficulties the event is in, in the event properties
-#: Sources/Jazz2/Editor/EditorSessionActions.cpp:536
-#: Sources/Jazz2/Editor/Shell/EventPanels.cpp:897
-#| msgid "Easy"
-msgctxt "editor"
-msgid "Easy"
-msgstr ""
-
 #. TRANSLATORS: Choices of a parameter of an event (kinds of level exits)
 #. TRANSLATORS: Choices of a parameter of an event (themes of its look)
 #. TRANSLATORS: Choices of the Blend property in the layer properties panel, how the layer is mixed with what is behind it
@@ -2181,20 +2197,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Tools/TileTools.cpp:333
 msgctxt "editor"
 msgid "Normal"
-msgstr ""
-
-#: Sources/Jazz2/Editor/EditorSessionActions.cpp:538
-#: Sources/Jazz2/Editor/Shell/EventPanels.cpp:899
-#| msgid "Hard"
-msgctxt "editor"
-msgid "Hard"
-msgstr ""
-
-#. TRANSLATORS: Toggle in the Play menu, the level is play-tested with the gameplay of Resurrection instead of the original
-#: Sources/Jazz2/Editor/EditorSessionActions.cpp:554
-#| msgid "Reforged Gameplay"
-msgctxt "editor"
-msgid "Reforged Gameplay"
 msgstr ""
 
 #. TRANSLATORS: Toggle in the Play menu, players can climb up ledges in the play-test
@@ -2559,14 +2561,6 @@ msgctxt "editor"
 msgid "The line goes along the edges of the tiles, no tile has to be cut"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history, new tiles cut along a ground line drawn with the Ground Line tool
-#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:183
-#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:195
-#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:213
-msgctxt "editor"
-msgid "Make tiles along ground line"
-msgstr ""
-
 #: Sources/Jazz2/Editor/EditorSessionEditing.cpp:215
 #, c++-format
 msgctxt "editor"
@@ -2623,12 +2617,6 @@ msgctxt "editor"
 msgid ""
 "The selection is too large, tiles can be chosen again in {} tiles at most at "
 "once"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, the selected tiles replaced by those that fit their neighbors
-#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:305
-msgctxt "editor"
-msgid "Choose tiles by neighbors"
 msgstr ""
 
 #: Sources/Jazz2/Editor/EditorSessionEditing.cpp:361
@@ -2792,12 +2780,6 @@ msgctxt "editor"
 msgid "Copied to {} tiles, {} have an event already"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history, a layer moved up or down in the list of layers
-#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:894
-msgctxt "editor"
-msgid "Move Layer"
-msgstr ""
-
 #: Sources/Jazz2/Editor/EditorSessionPlayTest.cpp:49
 msgctxt "editor"
 msgid "Back in the editor"
@@ -2941,15 +2923,19 @@ msgstr ""
 #. TRANSLATORS: Choice of the explosion of a shot in the Weapons dialog, no explosion
 #. TRANSLATORS: In the Weapons dialog, no second sprite of a shot, or the sprite as the game has it
 #. TRANSLATORS: In the Weapons dialog, no weapon of a script is chosen
+#. TRANSLATORS: Placeholder of the empty box of the previous or next episode in the Episode dialog
+#. TRANSLATORS: Placeholder of the empty box of the sound of a weapon in the Weapons dialog
 #: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:36
 #: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:44
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:163
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:591
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:957
+#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:981
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:931
 #: Sources/Jazz2/Editor/Shell/LevelTextLanguages.cpp:316
 #: Sources/Jazz2/Editor/Shell/LevelTextLanguages.cpp:319
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:401
+#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1134
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1276
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1444
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1450
@@ -3093,11 +3079,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:98
 msgctxt "editor"
 msgid "Changes the level without the fade-out"
-msgstr ""
-
-#: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:99
-msgctxt "editor"
-msgid "Next Level"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:100
@@ -3615,14 +3596,6 @@ msgctxt "editor"
 msgid "Yellow"
 msgstr ""
 
-#. TRANSLATORS: Parameter of an event in the event properties
-#: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:41
-#: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:225
-#| msgid "Team"
-msgctxt "editor"
-msgid "Team"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:42
 msgctxt "editor"
 msgid "Team that starts here in team modes, other modes ignore it"
@@ -4092,12 +4065,6 @@ msgctxt "editor"
 msgid "Starts as a lizard that lost its copter, it isn't placed on the ground"
 msgstr ""
 
-#. TRANSLATORS: Parameter of an event in the event properties
-#: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:37
-msgctxt "editor"
-msgid "Facing left"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:38
 msgctxt "editor"
 msgid "Used only when falling, otherwise the direction is random"
@@ -4290,6 +4257,7 @@ msgid "Hangs in place and flies at nearby players."
 msgstr ""
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:200
+#: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:218
 msgctxt "editor"
 msgid "Walks around and attacks nearby players."
 msgstr ""
@@ -4312,11 +4280,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:214
 msgctxt "editor"
 msgid "Throws bananas at nearby players."
-msgstr ""
-
-#: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:218
-msgctxt "editor"
-msgid "Walks and attacks nearby players."
 msgstr ""
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:221
@@ -4778,6 +4741,8 @@ msgctxt "editor"
 msgid "Look"
 msgstr ""
 
+#. TRANSLATORS: Parameter of an event in the event properties
+#: Sources/Jazz2/Editor/Events/EventCatalog.Enemy.cpp:37
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:192
 msgctxt "editor"
 msgid "Facing Left"
@@ -4893,6 +4858,7 @@ msgstr ""
 
 #. TRANSLATORS: Name of an event, an area that sets how dark the view is
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:285
+#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1035
 msgctxt "editor"
 msgid "Ambient Light"
 msgstr ""
@@ -5246,17 +5212,6 @@ msgctxt "editor"
 msgid "Pepsi, Coke and Milk are drinks"
 msgstr ""
 
-#. TRANSLATORS: Parameter of an event in the event properties
-#. TRANSLATORS: Label in the Weapons dialog, the weapon of a script library
-#: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:107
-#: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:119
-#: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:145
-#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2296
-#| msgid "Weapon"
-msgctxt "editor"
-msgid "Weapon"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:119
 msgctxt "editor"
 msgid "Gives 25 ammo and the upgrade"
@@ -5458,7 +5413,9 @@ msgid "Extra life, a full carrot in cooperation"
 msgstr ""
 
 #. TRANSLATORS: Name of an event, a collectible that increases the fire rate
+#. TRANSLATORS: Label in the Weapons dialog, frames each fast fire pickup takes from the time between shots
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:238
+#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1066
 #| msgid "Fire"
 msgctxt "editor"
 msgid "Fast Fire"
@@ -5971,16 +5928,6 @@ msgctxt "editor"
 msgid "Cache"
 msgstr ""
 
-#. TRANSLATORS: Name of a place in the file dialog, the installed level packs
-#. TRANSLATORS: Name of a place tile sets are picked from, the tile sets of the installed level packs
-#. TRANSLATORS: Place in the file dialog choosing the music of the level, the music of the installed level packs
-#: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:509
-#: Sources/Jazz2/Editor/Shell/FilePickers.cpp:575
-#: Sources/Jazz2/Editor/Shell/FilePickers.cpp:718
-msgctxt "editor"
-msgid "Level packs"
-msgstr ""
-
 #. TRANSLATORS: Shown in the file dialog after the name of a level pack, the folder of its levels of no episode
 #. TRANSLATORS: Header of the levels that use the tile set in the Rearrange Tile Set dialog
 #: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:533
@@ -6161,12 +6108,6 @@ msgstr ""
 #| msgid "Save"
 msgctxt "editor"
 msgid "Saved"
-msgstr ""
-
-#: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:997
-#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1438
-msgctxt "editor"
-msgid "There is no place to save levels to"
 msgstr ""
 
 #. TRANSLATORS: Titles of the file dialog that exports the level to be played, or saves it under another name
@@ -6450,26 +6391,6 @@ msgctxt "editor"
 msgid "Paint"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history, after properties of a layer were changed
-#. TRANSLATORS: Name of an undo step in the history, a property of a layer changed
-#: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:369
-#: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:389
-#: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:405
-#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:262
-msgctxt "editor"
-msgid "Layer properties"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, after properties of the level were changed
-#. TRANSLATORS: Name of an undo step in the history, a change in the Level Properties dialog
-#: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:431
-#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:73
-#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:93
-#| msgid "Developers"
-msgctxt "editor"
-msgid "Level properties"
-msgstr ""
-
 #. TRANSLATORS: Name of an undo step in the history, after events were placed
 #: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:487
 #: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:512
@@ -6631,8 +6552,10 @@ msgid "Character"
 msgstr "Karakter"
 
 #. TRANSLATORS: Menu item to select difficulty
+#. TRANSLATORS: Name of an undo step in the history, the difficulties of events were changed
 #: Sources/Jazz2/Editor/Shell/EditorShell.cpp:633
 #: Sources/Jazz2/Editor/Shell/EventPanels.cpp:893
+#: Sources/Jazz2/Editor/Shell/EventPanels.cpp:911
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:283
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:24
 msgid "Difficulty"
@@ -6664,20 +6587,6 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "{}: "
-msgstr ""
-
-#. TRANSLATORS: Label of the frame of the screen drawn over the level, the view of the game, its width and height in pixels follow
-#: Sources/Jazz2/Editor/Shell/EditorShell.cpp:2540
-#| msgid "Game Mode"
-msgctxt "editor"
-msgid "Game view"
-msgstr ""
-
-#. TRANSLATORS: Label of the frame of the screen drawn over the level, a half of a split screen for two players, its width and height in pixels follow
-#: Sources/Jazz2/Editor/Shell/EditorShell.cpp:2554
-#| msgid "Preferred Splitscreen"
-msgctxt "editor"
-msgid "Split screen"
 msgstr ""
 
 #. TRANSLATORS: Last line of a list of levels in a message, {} is the number of levels that aren't listed
@@ -6714,12 +6623,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:366
 msgctxt "editor"
 msgid "No other level links to it."
-msgstr ""
-
-#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:368
-msgctxt "editor"
-msgid ""
-"The links to it change in these levels too, their files are kept as .bak:"
 msgstr ""
 
 #. TRANSLATORS: Title and buttons of the message confirming that a level of the episode is renamed
@@ -6792,7 +6695,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Title of the file dialog importing the title image or the background image of the episode
+#. TRANSLATORS: Labels of the rows of the title image and the background image of the episode in the Episode dialog
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:529
+#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:687
 msgctxt "editor"
 msgid "Title Image"
 msgstr ""
@@ -6803,10 +6708,19 @@ msgctxt "editor"
 msgid "Background Image"
 msgstr ""
 
+#: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:997
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:569
+#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1438
 #: Sources/Jazz2/Editor/Shell/LevelTextLanguages.cpp:153
 #: Sources/Jazz2/Editor/Shell/PackageDialog.cpp:500
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:483
+#: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:230
+#: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:255
+#: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:588
+#: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:709
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1558
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1843
+#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1327
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1640
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1814
 msgctxt "editor"
@@ -6831,12 +6745,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1856
 msgctxt "editor"
 msgid "The file couldn't be written"
-msgstr ""
-
-#. TRANSLATORS: Labels of the rows of the title image and the background image of the episode in the Episode dialog
-#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:687
-msgctxt "editor"
-msgid "Title image"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:687
@@ -6947,12 +6855,6 @@ msgctxt "editor"
 msgid "Next, secret and bonus level of the level, as set in its properties"
 msgstr ""
 
-#. TRANSLATORS: Header of the Episode dialog for the levels that aren't in any episode
-#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:922
-msgctxt "editor"
-msgid "Levels of no episode"
-msgstr ""
-
 #. TRANSLATORS: "unknown" is the name of a folder, keep it as it is
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:924
 msgctxt "editor"
@@ -7024,14 +6926,6 @@ msgstr ""
 #| msgid "Restart episode"
 msgctxt "editor"
 msgid "Next episode"
-msgstr ""
-
-#. TRANSLATORS: Placeholder of the empty box of the previous or next episode in the Episode dialog
-#. TRANSLATORS: Placeholder of the empty box of the sound of a weapon in the Weapons dialog
-#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:981
-#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1134
-msgctxt "editor"
-msgid "none"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:991
@@ -7189,6 +7083,7 @@ msgid ""
 "did:"
 msgstr ""
 
+#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:368
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1410
 msgctxt "editor"
 msgid "The links to it change in these levels, their files are kept as .bak:"
@@ -7285,15 +7180,6 @@ msgctxt "editor"
 msgid "Move Here"
 msgstr ""
 
-#. TRANSLATORS: Below an episode in the Move to Episode dialog, {} is the number of levels in it
-#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1582
-#, c++-format
-msgctxt "editor"
-msgid "{} level"
-msgid_plural "{} levels"
-msgstr[0] ""
-msgstr[1] ""
-
 #. TRANSLATORS: Below an episode in the Move to Episode dialog that has only a folder of levels, no episode file
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1585
 #| msgid "No episode found!"
@@ -7315,6 +7201,8 @@ msgid ""
 "Do you want to make a new episode for it, or move it into an existing one?"
 msgstr ""
 
+#. TRANSLATORS: Header of the Episode dialog for the levels that aren't in any episode
+#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:922
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1608
 msgctxt "editor"
 msgid "Levels of No Episode"
@@ -7325,13 +7213,6 @@ msgctxt "editor"
 msgid ""
 "The level wasn't saved yet, its episode is the folder it's saved into.\n"
 "Do you want to save it now?"
-msgstr ""
-
-#. TRANSLATORS: Value of a parameter that is on, after its name in the list of events, lowercase
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:78
-#| msgid "Yes"
-msgctxt "editor"
-msgid "yes"
 msgstr ""
 
 #. TRANSLATORS: First letters of Easy, Normal and Hard in the list of events, keep each one letter
@@ -7431,8 +7312,9 @@ msgid "Favourite - right-click to take it away"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/EventPanels.cpp:172
+#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:3128
 msgctxt "editor"
-msgid "Placed recently - right-click to make it a favourite"
+msgid "Used recently - right-click to make it a favourite"
 msgstr ""
 
 #. TRANSLATORS: Instead of the name of the selected events in the event properties, when they're of different kinds
@@ -7570,13 +7452,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/EventPanels.cpp:893
 msgctxt "editor"
 msgid "In which difficulties the event is in the level"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, the difficulties of events were changed
-#: Sources/Jazz2/Editor/Shell/EventPanels.cpp:911
-#| msgid "Difficulty"
-msgctxt "editor"
-msgid "Difficulty"
 msgstr ""
 
 #. TRANSLATORS: Check boxes in the event properties with their tooltips, the labels are also names of undo steps in the history
@@ -7752,6 +7627,7 @@ msgstr ""
 
 #. TRANSLATORS: Links of the level to the levels that follow it, put before the name of a level that isn't found in the Check Level dialog
 #. TRANSLATORS: Label in the Level Properties dialog, and the placeholder of its empty box showing how a level of another episode is written
+#: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:99
 #: Sources/Jazz2/Editor/Shell/FilePickers.cpp:279
 #: Sources/Jazz2/Editor/Shell/LevelCheck.cpp:953
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:875
@@ -7832,7 +7708,9 @@ msgctxt "editor"
 msgid "Colors"
 msgstr ""
 
+#. TRANSLATORS: Toggle in the tile editor, paints with any color instead of the colors of the palette
 #: Sources/Jazz2/Editor/Shell/FilePickers.cpp:410
+#: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1613
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:368
 msgctxt "editor"
 msgid "True color"
@@ -7899,6 +7777,7 @@ msgid "Find only the events with this value"
 msgstr ""
 
 #. TRANSLATORS: Option for Allow Cheats item in Options > Gameplay section
+#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:78
 #: Sources/Jazz2/Editor/Shell/FindReplaceDialog.cpp:292
 #: Sources/Jazz2/Editor/Shell/FindReplaceDialog.cpp:297
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:86
@@ -8424,12 +8303,6 @@ msgctxt "editor"
 msgid "Undone, it can be redone"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history, a layer was resized
-#: Sources/Jazz2/Editor/Shell/LayerDialogs.cpp:118
-msgctxt "editor"
-msgid "Resize layer"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/LayerDialogs.cpp:120
 msgctxt "editor"
 msgid "The layer can't be that large"
@@ -8520,6 +8393,8 @@ msgid "Resize"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, a layer moved by dragging its frame with Ctrl, which changes its offsets
+#. TRANSLATORS: Name of an undo step in the history, a layer moved up or down in the list of layers
+#: Sources/Jazz2/Editor/EditorSessionEditing.cpp:894
 #: Sources/Jazz2/Editor/Shell/LayerResizeHandles.cpp:115
 #| msgid "Player"
 msgctxt "editor"
@@ -9410,11 +9285,6 @@ msgctxt "editor"
 msgid "Frames the last frame stays before playing back"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:867
-msgctxt "editor"
-msgid "unknown"
-msgstr ""
-
 #. TRANSLATORS: Button next to the author of a level, puts the player name there
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:869
 msgctxt "editor"
@@ -9477,6 +9347,7 @@ msgid "Pick a color"
 msgstr ""
 
 #. TRANSLATORS: In the Level Properties dialog for a weather the editor doesn't know
+#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:867
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:950
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1069
 #| msgid "Unknown command"
@@ -9529,13 +9400,6 @@ msgctxt "editor"
 msgid "Color at the surface"
 msgstr ""
 
-#. TRANSLATORS: Button in the Level Properties dialog, the water gets the colors the game gives it
-#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1009
-#| msgid "Default"
-msgctxt "editor"
-msgid "Default"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1012
 msgctxt "editor"
 msgid "The colors the game gives the water"
@@ -9572,11 +9436,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1034
 msgctxt "editor"
 msgid "Full light"
-msgstr ""
-
-#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1035
-msgctxt "editor"
-msgid "Ambient light"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1036
@@ -9727,7 +9586,9 @@ msgid "Enter breaks a line, Ctrl+Enter confirms, \\f is formatting"
 msgstr ""
 
 #. TRANSLATORS: Button in the Level Texts dialog
+#. TRANSLATORS: Name of an undo step in the history, a text added to the level
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1182
+#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1190
 msgctxt "editor"
 msgid "Add Text"
 msgstr ""
@@ -9737,22 +9598,10 @@ msgctxt "editor"
 msgid "A level can't have more texts"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history, a text added to the level
-#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1190
-msgctxt "editor"
-msgid "Add text"
-msgstr ""
-
 #. TRANSLATORS: Button in the Level Texts dialog, removes the last text of the level
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1196
 msgctxt "editor"
 msgid "Remove Last"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, the last text of the level removed
-#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1209
-msgctxt "editor"
-msgid "Remove text"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1234
@@ -9771,6 +9620,8 @@ msgid "Remove text {} with all it says?"
 msgstr ""
 
 #. TRANSLATORS: Title and buttons of the message confirming that the last text of the level is removed
+#. TRANSLATORS: Name of an undo step in the history, the last text of the level removed
+#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1209
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1238
 msgctxt "editor"
 msgid "Remove Text"
@@ -9867,6 +9718,10 @@ msgstr ""
 #. TRANSLATORS: Column header in the Statistics dialog, the Normal difficulty between Easy and Hard
 #. TRANSLATORS: Option for Difficulty item in Create Local Splitscreen Game section
 #. TRANSLATORS: Options for Difficulty item before starting an episode/level, shown side by side, keep them short
+#. TRANSLATORS: Choices in the Play menu of the difficulty to play-test the level with
+#. TRANSLATORS: Check boxes of the difficulties the event is in, in the event properties
+#: Sources/Jazz2/Editor/EditorSessionActions.cpp:536
+#: Sources/Jazz2/Editor/Shell/EventPanels.cpp:897
 #: Sources/Jazz2/Editor/Shell/LevelStatistics.cpp:251
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:160
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:217
@@ -9874,6 +9729,8 @@ msgid "Easy"
 msgstr "Kolay"
 
 #. TRANSLATORS: Option for Difficulty item in Create Local Splitscreen Game section
+#: Sources/Jazz2/Editor/EditorSessionActions.cpp:538
+#: Sources/Jazz2/Editor/Shell/EventPanels.cpp:899
 #: Sources/Jazz2/Editor/Shell/LevelStatistics.cpp:251
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:164
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:217
@@ -9951,7 +9808,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Title of the file dialog reading the translations of the texts of the level from a gettext catalog
+#. TRANSLATORS: Name of an undo step in the history, translations of the texts of the level read from a file
 #: Sources/Jazz2/Editor/Shell/LevelTextLanguages.cpp:186
+#: Sources/Jazz2/Editor/Shell/LevelTextLanguages.cpp:264
 #| msgid "Translators"
 msgctxt "editor"
 msgid "Import Translation"
@@ -9965,12 +9824,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/LevelTextLanguages.cpp:219
 msgctxt "editor"
 msgid "The catalog doesn't say its language, choose the language first"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, translations of the texts of the level read from a file
-#: Sources/Jazz2/Editor/Shell/LevelTextLanguages.cpp:264
-msgctxt "editor"
-msgid "Import translation"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/LevelTextLanguages.cpp:266
@@ -10114,12 +9967,6 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "Bookmark {} isn't set, Ctrl+Shift+{} sets it"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, a note was added to the level
-#: Sources/Jazz2/Editor/Shell/Navigator.cpp:761
-msgctxt "editor"
-msgid "Add note"
 msgstr ""
 
 #. TRANSLATORS: Text of a new note added to the level before it's written (noun)
@@ -10453,15 +10300,11 @@ msgctxt "editor"
 msgid "Add an additional palette, a copy of the shown one"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:908
-msgctxt "editor"
-msgid "Rename Palette"
-msgstr ""
-
 #. TRANSLATORS: Name of an undo step in the history, an additional palette of the level was renamed
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:908
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:911
 msgctxt "editor"
-msgid "Rename palette"
+msgid "Rename Palette"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:928
@@ -10792,7 +10635,11 @@ msgid "Save the palette of the level into its default tile set, or a new one"
 msgstr ""
 
 #. TRANSLATORS: Title of the file dialog that reads a palette from a file
+#. TRANSLATORS: Name of an undo step in the history, a palette was read from a file
+#. TRANSLATORS: Name of an undo step in the history, the palette of the level was read from a file
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1350
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1364
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1372
 msgctxt "editor"
 msgid "Import Palette"
 msgstr ""
@@ -10801,15 +10648,6 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "The palette can't be read: {}"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, a palette was read from a file
-#. TRANSLATORS: Name of an undo step in the history, the palette of the level was read from a file
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1364
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1372
-#| msgid "Import Episodes"
-msgctxt "editor"
-msgid "Import palette"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1367
@@ -11046,6 +10884,8 @@ msgstr ""
 
 #. TRANSLATORS: Choices in the Game Screen Frame submenu of the View menu of the size of the frame around the pointer that shows what the game screen would show,
 #. {} is the size - Game View, Split Screen (for two players), or an aspect ratio (4:3 or 16:9) that isn't translated
+#. TRANSLATORS: Label of the frame of the screen drawn over the level, the view of the game, its width and height in pixels follow
+#: Sources/Jazz2/Editor/Shell/EditorShell.cpp:2540
 #: Sources/Jazz2/Editor/Shell/ShellActions.cpp:121
 #| msgid "Game Mode"
 msgctxt "editor"
@@ -11063,6 +10903,8 @@ msgctxt "editor"
 msgid "Screen Frame: {}"
 msgstr ""
 
+#. TRANSLATORS: Label of the frame of the screen drawn over the level, a half of a split screen for two players, its width and height in pixels follow
+#: Sources/Jazz2/Editor/Shell/EditorShell.cpp:2554
 #: Sources/Jazz2/Editor/Shell/ShellActions.cpp:124
 #| msgid "Preferred Splitscreen"
 msgctxt "editor"
@@ -11177,6 +11019,7 @@ msgstr ""
 
 #. TRANSLATORS: Name shown for an unnamed layer whose tiles are drawn in one solid color
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:207
+#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1510
 msgctxt "editor"
 msgid "Solid Color"
 msgstr ""
@@ -11208,12 +11051,6 @@ msgctxt "editor"
 msgid "The image has to be {} x {} pixels"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history, an image imported as the texture of a layer
-#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:420
-msgctxt "editor"
-msgid "Import layer texture"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:422
 #: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1814
 msgctxt "editor"
@@ -11234,6 +11071,8 @@ msgid "Game textures"
 msgstr ""
 
 #. TRANSLATORS: Title of the file dialog that opens an image to texture a layer with
+#. TRANSLATORS: Name of an undo step in the history, an image imported as the texture of a layer
+#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:420
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:466
 msgctxt "editor"
 msgid "Import Layer Texture"
@@ -11403,11 +11242,6 @@ msgctxt "editor"
 msgid "Model Y"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1510
-msgctxt "editor"
-msgid "Solid color"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1511
 msgctxt "editor"
 msgid "Tinted"
@@ -11505,19 +11339,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1664
 msgctxt "editor"
 msgid "Its tiles"
-msgstr ""
-
-#. TRANSLATORS: Entry in the Texture choice of a layer, opens an image file as its texture (verb)
-#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1672
-#| msgid "Import Episodes"
-msgctxt "editor"
-msgid "Import image"
-msgstr ""
-
-#. TRANSLATORS: Entry in the Texture choice of a layer, saves its texture as an image file (verb)
-#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1677
-msgctxt "editor"
-msgid "Export image"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1681
@@ -12227,6 +12048,12 @@ msgctxt "editor"
 msgid "Inherent offset"
 msgstr ""
 
+#. TRANSLATORS: Name of an undo step in the history, after properties of a layer were changed
+#. TRANSLATORS: Name of an undo step in the history, a property of a layer changed
+#: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:369
+#: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:389
+#: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:405
+#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:262
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:2502
 msgctxt "editor"
 msgid "Layer Properties"
@@ -12295,11 +12122,6 @@ msgid ""
 "tile to make it a favourite"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:3128
-msgctxt "editor"
-msgid "Picked recently - right-click to make it a favourite"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:3157
 msgctxt "editor"
 msgid "Previous tile set"
@@ -12328,12 +12150,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:3184
 msgctxt "editor"
 msgid "Show how often the level uses each tile, unused ones are dark"
-msgstr ""
-
-#. TRANSLATORS: Shown in the header of the tile picker in place of the name of a tile set, while the animated tiles of the level are picked from
-#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:3211
-msgctxt "editor"
-msgid "Animated tiles"
 msgstr ""
 
 #. TRANSLATORS: Tooltip of the preview of the brush, the tiles being painted with, {} x {} is its width and height
@@ -12551,6 +12367,7 @@ msgid ""
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TerrainRulesDialog.cpp:538
+#: Sources/Jazz2/Editor/Shell/TerrainRulesDialog.cpp:579
 msgctxt "editor"
 msgid "Choose a tile of the default tile set as the brush"
 msgstr ""
@@ -12593,11 +12410,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TerrainRulesDialog.cpp:571
 msgctxt "editor"
 msgid "Take the heights the mask of the brush tile has"
-msgstr ""
-
-#: Sources/Jazz2/Editor/Shell/TerrainRulesDialog.cpp:579
-msgctxt "editor"
-msgid "Choose a tile of the default tile set as the brush first"
 msgstr ""
 
 #. TRANSLATORS: Button in the Slopes tab of the Terrain Rules dialog, tags the brush tile as a slope with the heights above
@@ -13015,12 +12827,6 @@ msgctxt "editor"
 msgid "Color to paint with - in true color, a click chooses any"
 msgstr ""
 
-#. TRANSLATORS: Toggle in the tile editor, paints with any color instead of the colors of the palette
-#: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1613
-msgctxt "editor"
-msgid "True Color"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1620
 msgctxt "editor"
 msgid ""
@@ -13029,15 +12835,11 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Button in the mask mode of the tile editor, makes the collision mask of the tile from its pixels
-#: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1641
-msgctxt "editor"
-msgid "Mask from Pixels"
-msgstr ""
-
 #. TRANSLATORS: Name of an undo step in the history
+#: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1641
 #: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1658
 msgctxt "editor"
-msgid "Mask from pixels"
+msgid "Mask from Pixels"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1660
@@ -13198,7 +13000,10 @@ msgid "Import PNG"
 msgstr ""
 
 #. TRANSLATORS: Title of the file picker of the image the tile is taken from
+#. TRANSLATORS: Name of an undo step in the history, the pixels of a tile taken from an image
 #: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1787
+#: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1804
+#: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1809
 #| msgid "Import Episodes"
 msgctxt "editor"
 msgid "Import Tile"
@@ -13211,14 +13016,6 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "The image can't be read: {}"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, the pixels of a tile taken from an image
-#: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1804
-#: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1809
-#| msgid "Import Episodes"
-msgctxt "editor"
-msgid "Import tile"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileEditor.cpp:1812
@@ -13284,23 +13081,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:225
 msgctxt "editor"
 msgid "The tile set has a name that can't be saved"
-msgstr ""
-
-#: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:230
-#: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:255
-#: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:588
-#: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:709
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1558
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1843
-#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1327
-msgctxt "editor"
-msgid "There's no place to save tile sets to"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history
-#: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:253
-msgctxt "editor"
-msgid "Save tile changes into tile set"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:282
@@ -13474,7 +13254,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Added to the end of the message that a tile set was made from an image
+#. TRANSLATORS: Added to the end of the message about how many tiles from an image were added to a tile set
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:282
+#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1749
 msgctxt "editor"
 msgid "- some colors became the closest ones of the palette"
 msgstr ""
@@ -13949,13 +13731,6 @@ msgctxt "editor"
 msgid "File \"{}\" couldn't be replaced, so nothing was changed"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1645
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1864
-msgctxt "editor"
-msgid "Rearrange tile set"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1653
 #, c++-format
 msgctxt "editor"
@@ -14308,13 +14083,6 @@ msgctxt "editor"
 msgid "A level can't have more extra tile sets"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history
-#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:511
-#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1350
-msgctxt "editor"
-msgid "Add tile set"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:515
 msgctxt "editor"
 msgid ""
@@ -14363,6 +14131,8 @@ msgid "Effect Tiles"
 msgstr ""
 
 #. TRANSLATORS: Button at the top of the Tile Sets dialog, saves the tiles of the tile set in the preview as an image
+#. TRANSLATORS: Entry in the Texture choice of a layer, saves its texture as an image file (verb)
+#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1677
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:574
 msgctxt "editor"
 msgid "Export Image"
@@ -14389,6 +14159,8 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Option for fur/weapon color items in Options > User Profile section, the original colors of the character
+#. TRANSLATORS: Button in the Level Properties dialog, the water gets the colors the game gives it
+#: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1009
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:608
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:613
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:653
@@ -14416,8 +14188,11 @@ msgid "Extra tile sets"
 msgstr ""
 
 #. TRANSLATORS: Title of the file picker and the question that add an extra tile set to the level
+#. TRANSLATORS: Name of an undo step in the history
+#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:511
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:681
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:694
+#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1350
 msgctxt "editor"
 msgid "Add Tile Set"
 msgstr ""
@@ -14469,15 +14244,11 @@ msgid "Move down, its tiles get higher tile IDs"
 msgstr ""
 
 #. TRANSLATORS: Title of the file picker that chooses another tile set in place of the selected extra tile set
-#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:789
-msgctxt "editor"
-msgid "Replace Tile Set"
-msgstr ""
-
 #. TRANSLATORS: Name of an undo step in the history
+#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:789
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:814
 msgctxt "editor"
-msgid "Replace tile set"
+msgid "Replace Tile Set"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:819
@@ -14593,13 +14364,6 @@ msgctxt "editor"
 msgid "Add tiles to tile set"
 msgstr ""
 
-#. TRANSLATORS: Choice of where new tiles are added, a tile set made for them, followed by a box for its name
-#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1412
-#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1432
-msgctxt "editor"
-msgid "New tile set"
-msgstr ""
-
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1443
 msgctxt "editor"
 msgid ""
@@ -14644,12 +14408,6 @@ msgid "{} tile was added to tile set \"{}\", from tile {}"
 msgid_plural "{} tiles were added to tile set \"{}\", from tile {}"
 msgstr[0] ""
 msgstr[1] ""
-
-#. TRANSLATORS: Added to the end of the message about how many tiles from an image were added to a tile set
-#: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1749
-msgctxt "editor"
-msgid "- some colors became the closest ones of its palette"
-msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1773
 msgctxt "editor"
@@ -15060,12 +14818,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1063
 msgctxt "editor"
 msgid "Frames between two shots, at 60 a second"
-msgstr ""
-
-#. TRANSLATORS: Label in the Weapons dialog, frames each fast fire pickup takes from the time between shots
-#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1066
-msgctxt "editor"
-msgid "Fast fire"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1066
@@ -15613,12 +15365,6 @@ msgctxt "editor"
 msgid "An image can be at most {0} × {0} pixels"
 msgstr ""
 
-#. TRANSLATORS: Name of an undo step in the history, an image imported for the weapons of the level
-#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1590
-msgctxt "editor"
-msgid "Import weapon image"
-msgstr ""
-
 #. TRANSLATORS: In the Weapons dialog, after an image was imported, its frame layout can be changed on the Animations page
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1597
 #, c++-format
@@ -15636,7 +15382,9 @@ msgid "Export Weapon Image"
 msgstr ""
 
 #. TRANSLATORS: Title of the file dialog choosing a sound for the weapons of the level
+#. TRANSLATORS: Name of an undo step in the history, a sound imported for the weapons of the level
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1663
+#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1720
 msgctxt "editor"
 msgid "Import Weapon Sound"
 msgstr ""
@@ -15650,13 +15398,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1687
 msgctxt "editor"
 msgid "Only WAV and Ogg Vorbis sounds can be embedded"
-msgstr ""
-
-#. TRANSLATORS: Name of an undo step in the history, a sound imported for the weapons of the level
-#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1720
-#| msgid "Import Episodes"
-msgctxt "editor"
-msgid "Import weapon sound"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1724
@@ -15855,12 +15596,16 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Button in the Weapons dialog, reads a PNG strip as a new image of the weapons
+#. TRANSLATORS: Entry in the Texture choice of a layer, opens an image file as its texture (verb)
+#: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1672
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2021
 msgctxt "editor"
 msgid "Import Image"
 msgstr ""
 
 #. TRANSLATORS: Title of the file dialog choosing a PNG strip for the weapons of the level
+#. TRANSLATORS: Name of an undo step in the history, an image imported for the weapons of the level
+#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1590
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2023
 msgctxt "editor"
 msgid "Import Weapon Image"
@@ -18354,6 +18099,12 @@ msgstr ""
 
 #. TRANSLATORS: Item in the episode list (Play Story section) that opens the list of level packs
 #. TRANSLATORS: Header of the section with the list of level packs
+#. TRANSLATORS: Name of a place in the file dialog, the installed level packs
+#. TRANSLATORS: Name of a place tile sets are picked from, the tile sets of the installed level packs
+#. TRANSLATORS: Place in the file dialog choosing the music of the level, the music of the installed level packs
+#: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:509
+#: Sources/Jazz2/Editor/Shell/FilePickers.cpp:575
+#: Sources/Jazz2/Editor/Shell/FilePickers.cpp:718
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:118
 #: Sources/Jazz2/UI/Menu/LevelPacksSection.cpp:199
 msgid "Level Packs"
@@ -18448,6 +18199,8 @@ msgstr ""
 "Daha fazla bilgi için, {}'i veya  Discord sunucumuzu ziyaret edebilirsin!"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
+#. TRANSLATORS: Toggle in the Play menu, the level is play-tested with the gameplay of Resurrection instead of the original
+#: Sources/Jazz2/Editor/EditorSessionActions.cpp:554
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:52
 msgid "Reforged Gameplay"
 msgstr "Yenilenmiş Oynanış"
@@ -18784,6 +18537,8 @@ msgstr ""
 
 #. TRANSLATORS: Details of a level pack
 #. TRANSLATORS: Details of a level pack in the Level Packs section
+#. TRANSLATORS: Below an episode in the Move to Episode dialog, {} is the number of levels in it
+#: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1582
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:180
 #: Sources/Jazz2/UI/Menu/LevelPacksSection.cpp:289
 #, c++-format
@@ -19283,6 +19038,12 @@ msgid "Secondary Fur"
 msgstr "İkincil Kürk"
 
 #. TRANSLATORS: Menu item in Options > User Profile section (weapon color)
+#. TRANSLATORS: Parameter of an event in the event properties
+#. TRANSLATORS: Label in the Weapons dialog, the weapon of a script library
+#: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:107
+#: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:119
+#: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:145
+#: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2296
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:170
 msgid "Weapon"
 msgstr "Silah"
@@ -19430,6 +19191,9 @@ msgid "{} team"
 msgstr ""
 
 #. TRANSLATORS: Label above the team selection in the multiplayer lobby shown before joining the game
+#. TRANSLATORS: Parameter of an event in the event properties
+#: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:41
+#: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:225
 #: Sources/Jazz2/UI/Multiplayer/MpInGameLobby.cpp:177
 msgid "Team"
 msgstr "Takım"

@@ -259,7 +259,7 @@ namespace Jazz2::Editor
 			}
 			if (recordChanged || name != layer->Name) {
 				// TRANSLATORS: Name of an undo step in the history, a property of a layer changed
-				session.Execute(std::make_unique<SetLayerPropertiesCommand>(session.GetDocument(), session.GetCurrentLayer(), record, name, _x("editor", "Layer properties")), true);
+				session.Execute(std::make_unique<SetLayerPropertiesCommand>(session.GetDocument(), session.GetCurrentLayer(), record, name, _x("editor", "Layer Properties")), true);
 			}
 			if (final) {
 				session.GetHistory().BreakMerge();
@@ -417,7 +417,7 @@ namespace Jazz2::Editor
 			texture.resize_for_overwrite(std::size_t(LayerTextureSize) * std::size_t(LayerTextureSize));
 			bool changed = ReadTextureFromImage(image, LayerTextureSize, ContentResolver::Get().GetPalettes().data(), texture.data());
 			// TRANSLATORS: Name of an undo step in the history, an image imported as the texture of a layer
-			SetCurrentLayerTexture(session, Death::move(texture), _x("editor", "Import layer texture"));
+			SetCurrentLayerTexture(session, Death::move(texture), _x("editor", "Import Layer Texture"));
 			if (changed) {
 				session.ShowMessage(_x("editor", "Some colors aren't in the palette, the closest ones were taken"));
 			}
@@ -1507,7 +1507,7 @@ namespace Jazz2::Editor
 			static const PropertyChoice RendererChoices[] = {
 				// TRANSLATORS: Choices of the Renderer property in the layer properties panel, the ways the layer can be drawn
 				{ _x("editor", "Tiles"), std::int32_t(Tiles::LayerRendererType::Default) },
-				{ _x("editor", "Solid color"), std::int32_t(Tiles::LayerRendererType::Solid) },
+				{ _x("editor", "Solid Color"), std::int32_t(Tiles::LayerRendererType::Solid) },
 				{ _x("editor", "Tinted"), std::int32_t(Tiles::LayerRendererType::Tinted) },
 				{ _x("editor", "Palette shift"), std::int32_t(Tiles::LayerRendererType::PaletteShift) },
 				{ _x("editor", "Single color"), std::int32_t(Tiles::LayerRendererType::SingleColor) },
@@ -1669,12 +1669,12 @@ namespace Jazz2::Editor
 				};
 				MenuEntry importImage;
 				// TRANSLATORS: Entry in the Texture choice of a layer, opens an image file as its texture (verb)
-				importImage.Label = _x("editor", "Import image");
+				importImage.Label = _x("editor", "Import Image");
 				importImage.Execute = [s]() { ImportLayerTexture(*s); };
 				entries.push_back(Death::move(importImage));
 				MenuEntry exportImage;
 				// TRANSLATORS: Entry in the Texture choice of a layer, saves its texture as an image file (verb)
-				exportImage.Label = _x("editor", "Export image");
+				exportImage.Label = _x("editor", "Export Image");
 				exportImage.Execute = [s]() { ExportLayerTexture(*s); };
 				entries.push_back(Death::move(exportImage));
 				MenuEntry fromTiles;
@@ -3125,7 +3125,7 @@ namespace Jazz2::Editor
 					return _x("editor", "Favourite tiles of the tile set and those picked recently - right-click a tile to make it a favourite");
 				}
 				_tooltip = _fx("editor", "Tile {}", _tiles[index].Index) + "\n"_s + (index < _favoriteCount
-					? StringView(_x("editor", "Favourite - right-click to take it away")) : StringView(_x("editor", "Picked recently - right-click to make it a favourite")));
+					? StringView(_x("editor", "Favourite - right-click to take it away")) : StringView(_x("editor", "Used recently - right-click to make it a favourite")));
 				return _tooltip;
 			}
 
@@ -3208,7 +3208,7 @@ namespace Jazz2::Editor
 		LevelDocument& document = _session.GetDocument();
 		if (source == TileRef::Animated) {
 			// TRANSLATORS: Shown in the header of the tile picker in place of the name of a tile set, while the animated tiles of the level are picked from
-			return _x("editor", "Animated tiles");
+			return _x("editor", "Animated Tiles");
 		}
 		if (source == TileRef::DefaultTileSet) {
 			return document.Properties.DefaultTileSet;

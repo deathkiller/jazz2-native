@@ -572,7 +572,7 @@ namespace Jazz2::Editor
 			roots.push_back({ _x("editor", "Cache"), fs::CombinePath(resolver.GetCachePath(), "Tilesets"_s), false });
 #if defined(WITH_LEVEL_PACKS)
 			// TRANSLATORS: Name of a place tile sets are picked from, the tile sets of the installed level packs
-			FileRoot levelPacks{ _x("editor", "Level packs"), fs::CombinePath(resolver.GetLevelPacksCachePath(), "Tilesets"_s), false };
+			FileRoot levelPacks{ _("Level Packs"), fs::CombinePath(resolver.GetLevelPacksCachePath(), "Tilesets"_s), false };
 			levelPacks.LabelFunc = GetStoredFileLabel;
 			roots.push_back(Death::move(levelPacks));
 #endif
@@ -715,7 +715,7 @@ namespace Jazz2::Editor
 		String levelPacksPath = resolver.GetLevelPacksPath(false);
 		if (!levelPacksPath.empty()) {
 			// TRANSLATORS: Place in the file dialog choosing the music of the level, the music of the installed level packs
-			FileRoot levelPacks{ _x("editor", "Level packs"), fs::CombinePath(levelPacksPath, "Files"_s), false };
+			FileRoot levelPacks{ _("Level Packs"), fs::CombinePath(levelPacksPath, "Files"_s), false };
 			levelPacks.LabelFunc = GetStoredFileLabel;
 			roots.push_back(Death::move(levelPacks));
 		}

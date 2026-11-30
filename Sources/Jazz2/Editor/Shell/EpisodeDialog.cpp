@@ -365,7 +365,7 @@ namespace Jazz2::Editor
 			if (changes->empty()) {
 				message = String(message + "\n"_s + _x("editor", "No other level links to it."));
 			} else {
-				message = String(message + "\n"_s + _x("editor", "The links to it change in these levels too, their files are kept as .bak:"));
+				message = String(message + "\n"_s + _x("editor", "The links to it change in these levels, their files are kept as .bak:"));
 				AppendLevelList(message, *changes);
 			}
 			Surface* surface = session.GetSurface();
@@ -684,7 +684,7 @@ namespace Jazz2::Editor
 		{
 			IEditorContext* s = &session;
 			// TRANSLATORS: Labels of the rows of the title image and the background image of the episode in the Episode dialog
-			auto* row = form->AddRow(title ? _x("editor", "Title image") : _x("editor", "Background"));
+			auto* row = form->AddRow(title ? _x("editor", "Title Image") : _x("editor", "Background"));
 			auto* size = row->Add<Label>();
 			size->TextFunc = [state, title]() { return FormatImage(title ? state->Episode.Title : state->Episode.Background); };
 			size->Width = 90.0f;
@@ -919,7 +919,7 @@ namespace Jazz2::Editor
 			if (state->IsNoEpisode) {
 				// Only the levels, there's nothing of an episode to set
 				// TRANSLATORS: Header of the Episode dialog for the levels that aren't in any episode
-				content->Add<Label>(_x("editor", "Levels of no episode"), Theme::TextHeader);
+				content->Add<Label>(_x("editor", "Levels of No Episode"), Theme::TextHeader);
 				// TRANSLATORS: "unknown" is the name of a folder, keep it as it is
 				content->Add<Label>(_x("editor", "They're in \"unknown\", which isn't an episode, the game finds them there by their names"), Theme::TextDim);
 				content->Add<EpisodeLevelList>(session, state, dialogPtr);
@@ -978,7 +978,7 @@ namespace Jazz2::Editor
 				box->Width = 190.0f;
 				box->MaxLength = 255;
 				// TRANSLATORS: Placeholder of the empty box of the previous or next episode in the Episode dialog
-				box->Placeholder = _x("editor", "none");
+				box->Placeholder = _x("editor", "None");
 				box->TextFunc = [state, previous]() { return (previous ? state->Episode.PreviousEpisode : state->Episode.NextEpisode); };
 				box->OnCommit = [state, previous](StringView text) {
 					String& value = (previous ? state->Episode.PreviousEpisode : state->Episode.NextEpisode);
@@ -1435,7 +1435,7 @@ namespace Jazz2::Editor
 			SmallVector<FileRoot, 4> roots;
 			session.GetFileRoots(true, roots);
 			if (roots.empty()) {
-				session.ShowMessage(_x("editor", "There is no place to save levels to"));
+				session.ShowMessage(_x("editor", "There is no place to save files to"));
 				return;
 			}
 
@@ -1579,7 +1579,7 @@ namespace Jazz2::Editor
 				move->IsEnabledFunc = [taken]() { return !taken; };
 
 				// TRANSLATORS: Below an episode in the Move to Episode dialog, {} is the number of levels in it
-				String details = String(target.Name + "/ - "_s + _fnx("editor", "{} level", "{} levels", target.LevelCount, target.LevelCount));
+				String details = String(target.Name + "/ - "_s + _fn("{} level", "{} levels", target.LevelCount, target.LevelCount));
 				if (!target.Exists) {
 					// TRANSLATORS: Below an episode in the Move to Episode dialog that has only a folder of levels, no episode file
 					details = String(details + " - "_s + _x("editor", "no episode file yet"));

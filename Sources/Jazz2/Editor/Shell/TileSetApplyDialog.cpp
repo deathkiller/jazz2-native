@@ -227,7 +227,7 @@ namespace Jazz2::Editor
 			}
 			path = ContentTileSetLibrary::GetWritablePath(targetName, true);
 			if (path.empty()) {
-				session.ShowMessage(_x("editor", "There's no place to save tile sets to"));
+				session.ShowMessage(_x("editor", "There is no place to save files to"));
 				return false;
 			}
 			// Written next to it first, so a tile set that can't be saved whole isn't lost, the one written over is kept
@@ -250,7 +250,7 @@ namespace Jazz2::Editor
 			parts |= SnapshotParts::Properties;
 		}
 		// TRANSLATORS: Name of an undo step in the history
-		session.RecordSnapshotStep(_x("editor", "Save tile changes into tile set"), parts, [&](LevelDocument& document) {
+		session.RecordSnapshotStep(_x("editor", "Save Tile Changes into Tile Set"), parts, [&](LevelDocument& document) {
 			if (intoLevel) {
 				document.ExtraTileSets[std::size_t(source) - 1].Data = Death::move(bytes);
 			} else if (!intoItself) {

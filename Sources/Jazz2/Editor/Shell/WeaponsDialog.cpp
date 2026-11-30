@@ -1063,7 +1063,7 @@ namespace Jazz2::Editor
 			AddNumber(form, session, state, _x("editor", "Time between"), _x("editor", "Frames between two shots, at 60 a second"),
 				[](const WeaponDefinition& w) { return w.GetCustom().Fire.Cooldown; }, [](WeaponDefinition& w, float v) { w.GetCustom().Fire.Cooldown = v; }, 1.0f, 600.0f, 1.0f, 1);
 			// TRANSLATORS: Label in the Weapons dialog, frames each fast fire pickup takes from the time between shots
-			AddNumber(form, session, state, _x("editor", "Fast fire"), _x("editor", "Frames each fast fire takes from the time between shots"),
+			AddNumber(form, session, state, _x("editor", "Fast Fire"), _x("editor", "Frames each fast fire takes from the time between shots"),
 				[](const WeaponDefinition& w) { return w.GetCustom().Fire.FastFireStep; }, [](WeaponDefinition& w, float v) { w.GetCustom().Fire.FastFireStep = v; }, 0.0f, 60.0f, 0.1f, 2);
 			// TRANSLATORS: Label in the Weapons dialog, ammo one shot takes
 			AddNumber(form, session, state, _x("editor", "Ammo a shot"), _x("editor", "Ammo one shot takes, 1 is one round"),
@@ -1131,7 +1131,7 @@ namespace Jazz2::Editor
 				box->Flex = 1.0f;
 				box->MaxLength = 64;
 				// TRANSLATORS: Placeholder of the empty box of the sound of a weapon in the Weapons dialog
-				box->Placeholder = _x("editor", "none");
+				box->Placeholder = _x("editor", "None");
 				box->IsVisibleFunc = [s, state]() { return state->GetCurrent(*s).GetCustom().Fire.SoundIndex < 0; };
 				box->TextFunc = [s, state]() { return state->GetCurrent(*s).GetCustom().Fire.Sound; };
 				box->OnCommit = [s, state](StringView text) {
@@ -1587,7 +1587,7 @@ namespace Jazz2::Editor
 			std::int32_t frameCount = image.FrameCount;
 
 			// TRANSLATORS: Name of an undo step in the history, an image imported for the weapons of the level
-			bool changed = ChangeLevelWeapons(session, _x("editor", "Import weapon image"), [&image](LevelWeapons& weapons) {
+			bool changed = ChangeLevelWeapons(session, _x("editor", "Import Weapon Image"), [&image](LevelWeapons& weapons) {
 				if (weapons.Images.size() < Formats::WeaponsChunk::MaxImages) {
 					weapons.Images.push_back(Death::move(image));
 				}
@@ -1717,7 +1717,7 @@ namespace Jazz2::Editor
 			}
 			std::int32_t index = -1;
 			// TRANSLATORS: Name of an undo step in the history, a sound imported for the weapons of the level
-			ChangeLevelWeapons(session, _x("editor", "Import weapon sound"), [&sound, &index](LevelWeapons& weapons) {
+			ChangeLevelWeapons(session, _x("editor", "Import Weapon Sound"), [&sound, &index](LevelWeapons& weapons) {
 				index = AddSound(weapons, Death::move(sound));
 			});
 			if (index < 0) {
@@ -2293,7 +2293,7 @@ namespace Jazz2::Editor
 			form->Add<WrappedLabel>(_x("editor", "The lines that do it are written into the script when the level is saved"), Theme::TextDim);
 			{
 				// TRANSLATORS: Label in the Weapons dialog, the weapon of a script library
-				auto* row = AddLabeledRow(form, _x("editor", "Weapon"));
+				auto* row = AddLabeledRow(form, _("Weapon"));
 				auto* dropdown = row->Add<Dropdown>([s, state]() {
 					const WeaponEditorData& weapon = state->GetCurrentEditorData(*s);
 					if (weapon.ScriptConstructor.empty()) {

@@ -2537,7 +2537,7 @@ namespace Jazz2::Editor
 		switch (_session.GetSettings().ScreenFrameKind) {
 			default:
 				// TRANSLATORS: Label of the frame of the screen drawn over the level, the view of the game, its width and height in pixels follow
-				label = Death::format("{}, {} x {}", _x("editor", "Game view"), reference.X, reference.Y);
+				label = Death::format("{}, {} x {}", _x("editor", "Game View"), reference.X, reference.Y);
 				break;
 			case 1:
 				// An aspect ratio, it isn't translated
@@ -2551,7 +2551,7 @@ namespace Jazz2::Editor
 			case 3:
 				size.Y = std::round(size.Y * 0.5f);
 				// TRANSLATORS: Label of the frame of the screen drawn over the level, a half of a split screen for two players, its width and height in pixels follow
-				label = Death::format("{}, {} x {}", _x("editor", "Split screen"), std::int32_t(size.X), std::int32_t(size.Y));
+				label = Death::format("{}, {} x {}", _x("editor", "Split Screen"), std::int32_t(size.X), std::int32_t(size.Y));
 				break;
 		}
 		if (size.X <= 0.0f || size.Y <= 0.0f) {

@@ -508,7 +508,7 @@ namespace Jazz2::Editor
 			matched = true;
 		}
 		// TRANSLATORS: Name of an undo step in the history
-		ChangeTileSets(session, _x("editor", "Add tile set"), false, [&tileSet](LevelDocument& document) {
+		ChangeTileSets(session, _x("editor", "Add Tile Set"), false, [&tileSet](LevelDocument& document) {
 			document.ExtraTileSets.push_back(Death::move(tileSet));
 		}, [](TileRef&) { return true; });
 		if (matched) {
@@ -811,7 +811,7 @@ namespace Jazz2::Editor
 						replaced.Flags |= Formats::ExtraTileSetRecord::Remapped;
 					}
 					// TRANSLATORS: Name of an undo step in the history
-					ChangeTileSets(*s, _x("editor", "Replace tile set"), false, [index, &replaced](LevelDocument& document) {
+					ChangeTileSets(*s, _x("editor", "Replace Tile Set"), false, [index, &replaced](LevelDocument& document) {
 						document.ExtraTileSets[index] = Death::move(replaced);
 					}, [](TileRef&) { return true; });
 				});
@@ -1347,7 +1347,7 @@ namespace Jazz2::Editor
 			bool trueColor = tileSet.HasTrueColorTiles();
 			std::uint8_t source = (isDefault ? TileRef::DefaultTileSet : std::uint8_t(newSlot ? document.ExtraTileSets.size() + 1 : slot + 1));
 			// TRANSLATORS: Names of undo steps in the history, a tile copied into the tiles stored in the level, a new tile set added, or tiles added to a tile set
-			String label = (replace != nullptr ? String(_x("editor", "Copy tile into the level")) : (newSlot ? String(_x("editor", "Add tile set")) : String(_x("editor", "Add tiles to tile set"))));
+			String label = (replace != nullptr ? String(_x("editor", "Copy tile into the level")) : (newSlot ? String(_x("editor", "Add Tile Set")) : String(_x("editor", "Add tiles to tile set"))));
 			// A tile copied in its place is shown by the copy everywhere, and the level doesn't change the tile copied anymore
 			TileRef replaced = (replace != nullptr ? *replace : TileRef{});
 			std::int32_t replacedId = (replace != nullptr ? document.ToTileId(replaced) : -1);
@@ -1409,7 +1409,7 @@ namespace Jazz2::Editor
 		IEditorContext* s = &session;
 		auto* dropdown = row->Add<Dropdown>([s, target]() {
 			// TRANSLATORS: Choice of where new tiles are added, a tile set made for them, followed by a box for its name
-			return (target->Type == TileTarget::Kind::NewTileSet ? String(_x("editor", "New tile set")) : GetTargetLabel(*s, *target));
+			return (target->Type == TileTarget::Kind::NewTileSet ? String(_x("editor", "New Tile Set")) : GetTargetLabel(*s, *target));
 		}, [s, target](SmallVectorImpl<MenuEntry>& entries) {
 			const LevelDocument& document = s->GetDocument();
 			std::int32_t count = 1 + std::min<std::int32_t>(std::int32_t(document.ExtraTileSets.size()), TileRef::LastExtraTileSet);
@@ -1429,7 +1429,7 @@ namespace Jazz2::Editor
 				entries.push_back(Death::move(entry));
 			}
 			MenuEntry newEntry;
-			newEntry.Label = _x("editor", "New tile set");
+			newEntry.Label = _x("editor", "New Tile Set");
 			newEntry.IsChecked = [target]() { return (target->Type == TileTarget::Kind::NewTileSet); };
 			newEntry.Execute = [target]() { target->Type = TileTarget::Kind::NewTileSet; };
 			entries.push_back(Death::move(newEntry));
@@ -1746,7 +1746,7 @@ namespace Jazz2::Editor
 		String message = _fnx("editor", "{} tile was added to tile set \"{}\", from tile {}", "{} tiles were added to tile set \"{}\", from tile {}", count, count, name, oldCount);
 		if (result.ColorsChanged) {
 			// TRANSLATORS: Added to the end of the message about how many tiles from an image were added to a tile set
-			message += " "_s + _x("editor", "- some colors became the closest ones of its palette");
+			message += " "_s + _x("editor", "- some colors became the closest ones of the palette");
 		}
 		session.ShowMessage(message);
 		return true;

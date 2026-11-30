@@ -576,7 +576,7 @@ namespace Jazz2::Editor
 				return [s, shared]() {
 					TileRef tile;
 					if (!GetBrushTile(*s, tile) || tile.Source != TileRef::DefaultTileSet) {
-						s->ShowMessage(_x("editor", "Choose a tile of the default tile set as the brush first"));
+						s->ShowMessage(_x("editor", "Choose a tile of the default tile set as the brush"));
 						return;
 					}
 					(*shared)(s->GetSmartTiles().GetRules(), tile.Index);

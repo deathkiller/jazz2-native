@@ -169,7 +169,7 @@ namespace Jazz2::Editor
 					return _x("editor", "Favourite events and those placed recently - right-click an event to make it a favourite");
 				}
 				_tooltip = EventPreviews::GetEventName(_items[index]) + "\n"_s + (index < _favoriteCount
-					? StringView(_x("editor", "Favourite - right-click to take it away")) : StringView(_x("editor", "Placed recently - right-click to make it a favourite")));
+					? StringView(_x("editor", "Favourite - right-click to take it away")) : StringView(_x("editor", "Used recently - right-click to make it a favourite")));
 				return _tooltip;
 			}
 
@@ -894,9 +894,9 @@ namespace Jazz2::Editor
 			struct Difficulty { String Label; std::uint8_t Bit; };
 			static const Difficulty Difficulties[] = {
 				// TRANSLATORS: Check boxes of the difficulties the event is in, in the event properties
-				{ _x("editor", "Easy"), Formats::EventRecord::Easy },
+				{ _("Easy"), Formats::EventRecord::Easy },
 				{ _x("editor", "Normal"), Formats::EventRecord::Normal },
-				{ _x("editor", "Hard"), Formats::EventRecord::Hard },
+				{ _("Hard"), Formats::EventRecord::Hard },
 			};
 			auto* checks = row->Add<Stack>(Orientation::Vertical, 1.0f);
 			checks->Flex = 1.0f;
@@ -908,7 +908,7 @@ namespace Jazz2::Editor
 					return ((flags & Formats::EventRecord::DifficultyMask) == 0 || (flags & bit) != 0);
 				}, [self, bit](bool value) {
 					// TRANSLATORS: Name of an undo step in the history, the difficulties of events were changed
-					self->Change(_x("editor", "Difficulty"), [bit, value](Formats::EventRecord& event) {
+					self->Change(_("Difficulty"), [bit, value](Formats::EventRecord& event) {
 						std::uint8_t difficulties = event.Flags & Formats::EventRecord::DifficultyMask;
 						if (difficulties == 0) {
 							difficulties = Formats::EventRecord::DifficultyMask;

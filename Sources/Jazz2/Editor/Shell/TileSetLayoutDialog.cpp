@@ -1642,7 +1642,7 @@ namespace Jazz2::Editor
 
 				s->InvalidateTileSet(job->TileSet);
 				// TRANSLATORS: Name of an undo step in the history
-				ApplyToDocument(*s, job->Order, job->MergedInto, job->TileSet, {}, _x("editor", "Rearrange tile set"));
+				ApplyToDocument(*s, job->Order, job->MergedInto, job->TileSet, {}, _x("editor", "Rearrange Tile Set"));
 				// The files can't be changed back, an undo would leave the level in the old order with the new tile set
 				s->GetHistory().Clear();
 				s->GetHistory().MarkDirty();
@@ -1861,7 +1861,7 @@ namespace Jazz2::Editor
 			}
 			s->InvalidateTileSet(name);
 			// The old tile set is still there as it was, so this can be undone
-			ApplyToDocument(*s, state->Order, state->MergedInto, state->TileSet, name, _x("editor", "Rearrange tile set"));
+			ApplyToDocument(*s, state->Order, state->MergedInto, state->TileSet, name, _x("editor", "Rearrange Tile Set"));
 			dialogPtr->Close();
 			s->ShowMessage(_fx("editor", "The level uses the new tile set \"{}\" now", name));
 		}, true);

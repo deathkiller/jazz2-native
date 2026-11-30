@@ -96,7 +96,7 @@ namespace Jazz2::Editor::EventCatalogParts
 			// TRANSLATORS: Checkbox of an event in the event properties, an adjective, without the usual fade-out or animation
 			BoolField(_x("editor", "Fast"), 1)
 				.WithDescription(_x("editor", "Changes the level without the fade-out")),
-			TextIdField(_x("editor", "Next Level"), 2)
+			TextIdField(_x("editor", "Next level"), 2)
 				.WithDescription(_x("editor", "Text with the name of the next level, 0 goes to the default next level")),
 			// Only of a text, see Player::HandleAreaEventAt()
 			// TRANSLATORS: Parameter of an event in the event properties, the number of a part of a level text split by |

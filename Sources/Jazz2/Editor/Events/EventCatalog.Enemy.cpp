@@ -34,7 +34,7 @@ namespace Jazz2::Editor::EventCatalogParts
 				.WithDescription(_x("editor", "Starts as a lizard that lost its copter, it isn't placed on the ground")),
 			// Lizard::OnActivatedAsync() reads it only of a falling one
 			// TRANSLATORS: Parameter of an event in the event properties
-			BoolField(_x("editor", "Facing left"), 2)
+			BoolField(_x("editor", "Facing Left"), 2)
 				.WithDescription(_x("editor", "Used only when falling, otherwise the direction is random"))
 				.ShowIf(1, 1).MirroredX(MirrorMode::Toggle),
 		};
@@ -215,7 +215,7 @@ namespace Jazz2::Editor::EventCatalogParts
 				MonkeyFields, "Enemy/Monkey", std::uint32_t(AnimState::Walk), EventTraits::Object)
 				.WithPreviewCases(0, MonkeyPreview),
 			DescribeEvent(EventType::EnemyDemon, "EnemyDemon", "Demon", EventCategory::Enemy,
-				_x("editor", "Walks and attacks nearby players."),
+				_x("editor", "Walks around and attacks nearby players."),
 				"Enemy/Demon", std::uint32_t(AnimState::Idle), EventTraits::Object),
 			DescribeEvent(EventType::EnemyBee, "EnemyBee", "Bee", EventCategory::Enemy,
 				_x("editor", "Flies at nearby players and returns to its place."),

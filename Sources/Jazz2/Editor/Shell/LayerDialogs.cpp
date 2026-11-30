@@ -115,7 +115,7 @@ namespace Jazz2::Editor
 		// and the bookmarks and notes are in a chunk, both move with the sprite layer
 		SnapshotParts parts = (spriteLayer ? (SnapshotParts::Layers | SnapshotParts::Properties | SnapshotParts::Chunks) : SnapshotParts::Layers);
 		// TRANSLATORS: Name of an undo step in the history, a layer was resized
-		return session.RecordSnapshotStep(_x("editor", "Resize layer"), parts, [&session, layer, size, offset, fill, spriteLayer](LevelDocument& document) {
+		return session.RecordSnapshotStep(_x("editor", "Resize Layer"), parts, [&session, layer, size, offset, fill, spriteLayer](LevelDocument& document) {
 			if (!document.ResizeLayer(layer, size, offset, fill)) {
 				session.ShowMessage(_x("editor", "The layer can't be that large"));
 				return false;

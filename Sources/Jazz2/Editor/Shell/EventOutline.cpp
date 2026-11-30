@@ -74,8 +74,8 @@ namespace Jazz2::Editor
 						if (EventCatalog::ReadField(event, field) == 0) {
 							continue;
 						}
-						// TRANSLATORS: Value of a parameter that is on, after its name in the list of events, lowercase
-						value = _x("editor", "yes");
+						// Value of a parameter that is on, after its name in the list of events
+						value = _("Yes");
 						break;
 					case ParamType::Enum: {
 						std::int32_t raw = EventCatalog::ReadField(event, field);

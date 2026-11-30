@@ -533,9 +533,9 @@ namespace Jazz2::Editor
 			{ ActionIds::PlaySpaz, "Spaz", std::int32_t(PlayerType::Spaz), true },
 			{ ActionIds::PlayLori, "Lori", std::int32_t(PlayerType::Lori), true },
 			// TRANSLATORS: Choices in the Play menu of the difficulty to play-test the level with
-			{ ActionIds::PlayEasy, _x("editor", "Easy"), std::int32_t(GameDifficulty::Easy), false },
+			{ ActionIds::PlayEasy, _("Easy"), std::int32_t(GameDifficulty::Easy), false },
 			{ ActionIds::PlayNormal, _x("editor", "Normal"), std::int32_t(GameDifficulty::Normal), false },
-			{ ActionIds::PlayHard, _x("editor", "Hard"), std::int32_t(GameDifficulty::Hard), false },
+			{ ActionIds::PlayHard, _("Hard"), std::int32_t(GameDifficulty::Hard), false },
 		};
 		for (const PlayChoice& choice : Choices) {
 			std::int32_t value = choice.Value;
@@ -551,7 +551,7 @@ namespace Jazz2::Editor
 
 		// For this session only, a play-test kept until then starts again with it
 		// TRANSLATORS: Toggle in the Play menu, the level is play-tested with the gameplay of Resurrection instead of the original
-		auto& reforged = a.Add(ActionIds::PlayReforged, _x("editor", "Reforged Gameplay"), EditorIcon::None, [this]() {
+		auto& reforged = a.Add(ActionIds::PlayReforged, _("Reforged Gameplay"), EditorIcon::None, [this]() {
 			_playReforged = !_playReforged;
 			_playTest->MarkPlayTestOutdated();
 		});

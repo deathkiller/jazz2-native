@@ -252,7 +252,7 @@ namespace Jazz2::Editor
 			}
 			String path = ContentTileSetLibrary::GetWritablePath(name, true);
 			if (path.empty()) {
-				session.ShowMessage(_x("editor", "There's no place to save tile sets to"));
+				session.ShowMessage(_x("editor", "There is no place to save files to"));
 				return false;
 			}
 			const Formats::TileSetData& tileSet = job.TileSet;
@@ -585,7 +585,7 @@ namespace Jazz2::Editor
 		}
 		String path = ContentTileSetLibrary::GetWritablePath(name, true);
 		if (path.empty()) {
-			session.ShowMessage(_x("editor", "There's no place to save tile sets to"));
+			session.ShowMessage(_x("editor", "There is no place to save files to"));
 			return false;
 		}
 

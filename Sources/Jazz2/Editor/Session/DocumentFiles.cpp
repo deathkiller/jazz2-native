@@ -506,7 +506,7 @@ namespace Jazz2::Editor
 		String levelPacks = fs::CombinePath(resolver.GetLevelPacksCachePath(), "Episodes"_s);
 		if (!forSaving && fs::DirectoryExists(levelPacks)) {
 			// TRANSLATORS: Name of a place in the file dialog, the installed level packs
-			FileRoot root{ _x("editor", "Level packs"), Death::move(levelPacks), false };
+			FileRoot root{ _("Level Packs"), Death::move(levelPacks), false };
 			root.LabelFunc = GetLevelPackLabel;
 			roots.push_back(Death::move(root));
 		}
@@ -994,7 +994,7 @@ namespace Jazz2::Editor
 		SmallVector<FileRoot, 4> roots;
 		GetFileRoots(true, roots);
 		if (roots.empty()) {
-			_context.ShowMessage(_x("editor", "There is no place to save levels to"));
+			_context.ShowMessage(_x("editor", "There is no place to save files to"));
 			return;
 		}
 

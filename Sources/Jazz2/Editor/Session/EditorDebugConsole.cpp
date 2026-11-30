@@ -366,7 +366,7 @@ namespace Jazz2::Editor
 					record.Color[3] = std::uint8_t(std::clamp<std::int32_t>(std::int32_t(args.Float(3, 255.0f)), 0, 255));
 				}
 				// TRANSLATORS: Name of an undo step in the history, after properties of a layer were changed
-				_session.Execute(std::make_unique<SetLayerPropertiesCommand>(document, currentLayer, record, layer.Name, _x("editor", "Layer properties")));
+				_session.Execute(std::make_unique<SetLayerPropertiesCommand>(document, currentLayer, record, layer.Name, _x("editor", "Layer Properties")));
 			}
 			return DebugResult::Done;
 		} });
@@ -386,7 +386,7 @@ namespace Jazz2::Editor
 				if (args.size() >= 5) {
 					record.Textured.Flags = std::uint8_t(std::clamp<std::int32_t>(std::int32_t(args.Float(4, 0.0f)), 0, 255));
 				}
-				_session.Execute(std::make_unique<SetLayerPropertiesCommand>(document, currentLayer, record, layer.Name, _x("editor", "Layer properties")));
+				_session.Execute(std::make_unique<SetLayerPropertiesCommand>(document, currentLayer, record, layer.Name, _x("editor", "Layer Properties")));
 			}
 			return DebugResult::Done;
 		} });
@@ -402,7 +402,7 @@ namespace Jazz2::Editor
 				record.Textured.InnerSpeedY = args.Float(2, 0.0f);
 				record.Textured.InnerAutoSpeedX = args.Float(3, 0.0f);
 				record.Textured.InnerAutoSpeedY = args.Float(4, 0.0f);
-				_session.Execute(std::make_unique<SetLayerPropertiesCommand>(document, currentLayer, record, layer.Name, _x("editor", "Layer properties")));
+				_session.Execute(std::make_unique<SetLayerPropertiesCommand>(document, currentLayer, record, layer.Name, _x("editor", "Layer Properties")));
 			}
 			return DebugResult::Done;
 		} });
@@ -428,7 +428,7 @@ namespace Jazz2::Editor
 					*links[i] = (args[i + 1] == "-"_s ? String() : String(args[i + 1]));
 				}
 				// TRANSLATORS: Name of an undo step in the history, after properties of the level were changed
-				_session.Execute(std::make_unique<SetLevelPropertiesCommand>(document, document.Flags, properties, _x("editor", "Level properties")));
+				_session.Execute(std::make_unique<SetLevelPropertiesCommand>(document, document.Flags, properties, _x("editor", "Level Properties")));
 			}
 			LOGI("Links of \"{}\": next \"{}\", secret \"{}\", bonus \"{}\"", _files.GetFilePath(), document.Properties.NextLevel,
 				document.Properties.SecretLevel, document.Properties.BonusLevel);

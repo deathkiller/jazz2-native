@@ -1610,7 +1610,7 @@ namespace Jazz2::Editor
 				swatch->Tooltip = _x("editor", "Color to paint with - in true color, a click chooses any");
 			}
 			// TRANSLATORS: Toggle in the tile editor, paints with any color instead of the colors of the palette
-			auto* trueColorButton = right->Add<Button>(_x("editor", "True Color"), EditorIcon::None, [state]() {
+			auto* trueColorButton = right->Add<Button>(_x("editor", "True color"), EditorIcon::None, [state]() {
 				state->PaintTrueColor = !state->PaintTrueColor;
 				if (state->PaintTrueColor && state->Rgba == 0xFFFFFFFFu && state->Color != 0) {
 					state->Rgba = (ContentResolver::Get().GetPalettes()[state->Color] | 0xFF000000u);
@@ -1655,7 +1655,7 @@ namespace Jazz2::Editor
 					ChangeTile(*s, *state, true, [&solid](std::uint8_t* mask) {
 						std::memcpy(mask, solid, PixelCount);
 					// TRANSLATORS: Name of an undo step in the history
-					}, false, _x("editor", "Mask from pixels"));
+					}, false, _x("editor", "Mask from Pixels"));
 				});
 				fromPixels->Tooltip = _x("editor", "Make every pixel that isn't transparent solid, and the others not");
 
@@ -1801,12 +1801,12 @@ namespace Jazz2::Editor
 								}
 							}
 						// TRANSLATORS: Name of an undo step in the history, the pixels of a tile taken from an image
-						}, false, _x("editor", "Import tile"));
+						}, false, _x("editor", "Import Tile"));
 					} else {
 						const std::uint32_t* palette = ContentResolver::Get().GetPalettes().data();
 						ChangeTile(*s, *state, false, [&image, palette, &reduced](std::uint8_t* indices) {
 							reduced = ReadTileFromImage(image, 0, 0, palette, indices);
-						}, false, _x("editor", "Import tile"));
+						}, false, _x("editor", "Import Tile"));
 					}
 					if (image.Width > TileSize || image.Height > TileSize) {
 						s->ShowMessage(_x("editor", "Only the top left 32 x 32 pixels of the image were taken"));

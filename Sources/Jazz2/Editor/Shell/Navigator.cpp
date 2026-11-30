@@ -758,7 +758,7 @@ namespace Jazz2::Editor
 	void AddNote(IEditorContext& session, Vector2f worldPos, StringView text)
 	{
 		// TRANSLATORS: Name of an undo step in the history, a note was added to the level
-		ChangeAnnotations(session, _x("editor", "Add note"), [worldPos, text](SmallVectorImpl<Annotation>& annotations) {
+		ChangeAnnotations(session, _x("editor", "Add Note"), [worldPos, text](SmallVectorImpl<Annotation>& annotations) {
 			Annotation& note = annotations.emplace_back();
 			note.X = std::int32_t(worldPos.X);
 			note.Y = std::int32_t(worldPos.Y);

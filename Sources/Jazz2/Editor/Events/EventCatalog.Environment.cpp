@@ -222,7 +222,7 @@ namespace Jazz2::Editor::EventCatalogParts
 		static const ParamOption CtfTeams[] = { { _x("editor", "Blue"), 0 }, { _x("editor", "Red"), 1 }, { _x("editor", "Green"), 2 }, { _x("editor", "Yellow"), 3 } };
 		static const EventParamField CtfBaseFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties
-			EnumField(_x("editor", "Team"), 0, 8, CtfTeams)
+			EnumField(_("Team"), 0, 8, CtfTeams)
 				.AsTeam(),
 		};
 		// MpLevelHandler::BuildCtfBases() ignores the base of an unknown team, and spawns the others at the left edge of the

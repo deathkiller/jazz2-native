@@ -180,7 +180,7 @@ namespace Jazz2::Editor
 		}
 
 		// TRANSLATORS: Name of an undo step in the history, new tiles cut along a ground line drawn with the Ground Line tool
-		_history->BeginTransaction(String(_x("editor", "Make tiles along ground line")));
+		_history->BeginTransaction(String(_x("editor", "Make Tiles Along Ground Line")));
 		TileTarget target;
 		target.Type = TileTarget::Kind::Level;
 		TileRef first;
@@ -192,7 +192,7 @@ namespace Jazz2::Editor
 		}
 		// The line owns the new tiles, what was there before them stays what it gets back
 		TerrainSpline::Read(_document, splines);
-		auto command = std::make_unique<SetTilesCommand>(_document, spline.Layer, String(_x("editor", "Make tiles along ground line")));
+		auto command = std::make_unique<SetTilesCommand>(_document, spline.Layer, String(_x("editor", "Make Tiles Along Ground Line")));
 		for (std::size_t i = 0; i < cells.size(); i++) {
 			Vector2i cell = cells[i];
 			TileRef tile{ std::uint16_t(first.Index + i), first.Source, 0 };
@@ -210,7 +210,7 @@ namespace Jazz2::Editor
 			}
 		}
 		command->Seal();
-		Execute(std::make_unique<SetTerrainSplinesCommand>(_document, splines, Death::move(command), String(_x("editor", "Make tiles along ground line"))));
+		Execute(std::make_unique<SetTerrainSplinesCommand>(_document, splines, Death::move(command), String(_x("editor", "Make Tiles Along Ground Line"))));
 		_history->EndTransaction();
 		ShowMessage(_fnx("editor", "{} tile was made for the line, only this level has it", "{} tiles were made for the line, only this level has them", std::int32_t(cells.size()), std::int32_t(cells.size())));
 	}
@@ -302,7 +302,7 @@ namespace Jazz2::Editor
 		const DocumentLayer& layer = _document.Layers[layerIndex];
 		std::int32_t width = layer.GetWidth(), height = layer.GetHeight();
 		// TRANSLATORS: Name of an undo step in the history, the selected tiles replaced by those that fit their neighbors
-		auto command = std::make_unique<SetTilesCommand>(_document, layerIndex, _x("editor", "Choose tiles by neighbors"));
+		auto command = std::make_unique<SetTilesCommand>(_document, layerIndex, _x("editor", "Choose Tiles by Their Neighbors"));
 		// The tiles chosen already in the selected area, the neighbors after them are chosen by them
 		SmallVector<TileRef, 0> decidedTiles;
 		SmallVector<bool, 0> decided;
@@ -891,7 +891,7 @@ namespace Jazz2::Editor
 		}
 		DocumentChanges changes;
 		// TRANSLATORS: Name of an undo step in the history, a layer moved up or down in the list of layers
-		String name = _x("editor", "Move Layer");
+		String name = _x("editor", "Move layer");
 		std::int32_t first = std::min(from, to), last = std::max(from, to);
 		// The list is the order the layers are drawn in, from the front, so the layers moved keep the depths of the places
 		// in the list, two swapped layers swap their depths - the sprite layer keeps its own, its number in the original

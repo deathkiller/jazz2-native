@@ -38,7 +38,7 @@ namespace Jazz2::Editor::EventCatalogParts
 
 		static const EventParamField LevelStartMultiplayerFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties
-			EnumField(_x("editor", "Team"), 0, 8, TeamOptions, 0)
+			EnumField(_("Team"), 0, 8, TeamOptions, 0)
 				.WithDescription(_x("editor", "Team that starts here in team modes, other modes ignore it"))
 				.AsTeam()
 		};

@@ -70,7 +70,7 @@ namespace Jazz2::Editor
 				properties.CaptionTileId != p.CaptionTileId);
 			if (changed) {
 				// TRANSLATORS: Name of an undo step in the history, a change in the Level Properties dialog
-				session.Execute(std::make_unique<SetLevelPropertiesCommand>(document, flags, properties, _x("editor", "Level properties")), true);
+				session.Execute(std::make_unique<SetLevelPropertiesCommand>(document, flags, properties, _x("editor", "Level Properties")), true);
 			}
 			if (final) {
 				session.GetHistory().BreakMerge();
@@ -90,7 +90,7 @@ namespace Jazz2::Editor
 			const Formats::ChunkRecord* chunk = document.FindChunk(Formats::LevelSettingsChunk::Tag);
 			bool changed = (chunk != nullptr ? (chunk->Data.size() != data.size() || !std::equal(data.begin(), data.end(), chunk->Data.begin())) : !data.empty());
 			if (changed) {
-				session.Execute(std::make_unique<SetChunkCommand>(document, Formats::LevelSettingsChunk::Tag, data, _x("editor", "Level properties")), true);
+				session.Execute(std::make_unique<SetChunkCommand>(document, Formats::LevelSettingsChunk::Tag, data, _x("editor", "Level Properties")), true);
 			}
 			if (final) {
 				session.GetHistory().BreakMerge();
@@ -864,7 +864,7 @@ namespace Jazz2::Editor
 		{
 			// The player name of the options, as a new level gets it
 			// TRANSLATORS: Label of the author of the level in the Level Properties dialog, and the placeholder of its empty box
-			auto* row = AddTextProperty(content, session, _x("editor", "Author"), &Formats::LevelProperties::Author, _x("editor", "unknown"));
+			auto* row = AddTextProperty(content, session, _x("editor", "Author"), &Formats::LevelProperties::Author, _x("editor", "Unknown"));
 			// TRANSLATORS: Button next to the author of a level, puts the player name there
 			auto* me = row->Add<Button>(_x("editor", "Me"), EditorIcon::None, [s]() {
 				SetTextProperty(*s, &Formats::LevelProperties::Author, PreferencesCache::GetEffectivePlayerName());
@@ -1006,7 +1006,7 @@ namespace Jazz2::Editor
 				swatch->Tooltip = (bottom ? _x("editor", "Color at the bottom of the view") : _x("editor", "Color at the surface"));
 			}
 			// TRANSLATORS: Button in the Level Properties dialog, the water gets the colors the game gives it
-			auto* reset = row->Add<Button>(_x("editor", "Default"), EditorIcon::None, [s]() {
+			auto* reset = row->Add<Button>(_("Default"), EditorIcon::None, [s]() {
 				ChangeSettings(*s, [](LevelSettings& settings) { settings.HasWaterColors = false; });
 			});
 			reset->Tooltip = _x("editor", "The colors the game gives the water");
@@ -1032,7 +1032,7 @@ namespace Jazz2::Editor
 			static const PropertyChoice LightingChoices[] = {
 				// TRANSLATORS: Choices of the light under water in the Level Properties dialog
 				{ _x("editor", "Full light"), std::int32_t(Formats::LevelSettingsChunk::WaterLighting::None) },
-				{ _x("editor", "Ambient light"), std::int32_t(Formats::LevelSettingsChunk::WaterLighting::Global) },
+				{ _x("editor", "Ambient Light"), std::int32_t(Formats::LevelSettingsChunk::WaterLighting::Global) },
 				{ _x("editor", "Darker deeper"), std::int32_t(Formats::LevelSettingsChunk::WaterLighting::Depth) },
 			};
 			// TRANSLATORS: Label in the Level Properties dialog, how the light of the level goes with the water
@@ -1187,7 +1187,7 @@ namespace Jazz2::Editor
 				return;
 			}
 			// TRANSLATORS: Name of an undo step in the history, a text added to the level
-			s->RecordSnapshotStep(_x("editor", "Add text"), SnapshotParts::Texts, [](LevelDocument& document) {
+			s->RecordSnapshotStep(_x("editor", "Add Text"), SnapshotParts::Texts, [](LevelDocument& document) {
 				document.Texts.emplace_back();
 				return true;
 			});
@@ -1206,7 +1206,7 @@ namespace Jazz2::Editor
 					return;
 				}
 				// TRANSLATORS: Name of an undo step in the history, the last text of the level removed
-				s->RecordSnapshotStep(_x("editor", "Remove text"), SnapshotParts::Texts, [](LevelDocument& document) {
+				s->RecordSnapshotStep(_x("editor", "Remove Text"), SnapshotParts::Texts, [](LevelDocument& document) {
 					document.Texts.pop_back();
 					return true;
 				});
