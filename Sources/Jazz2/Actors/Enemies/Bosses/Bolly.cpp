@@ -1,4 +1,4 @@
-#include "Bolly.h"
+﻿#include "Bolly.h"
 #include "../../../ILevelHandler.h"
 #include "../Crab.h"
 #include "../../Player.h"
@@ -67,6 +67,12 @@ namespace Jazz2::Actors::Bosses
 		async_await RequestMetadataAsync("Boss/Bolly"_s);
 		SetAnimation(AnimState::Idle);
 
+		async_return true;
+	}
+
+	void Bolly::CreateParts()
+	{
+		// Made by its own behavior as in the original, a level script that drives it by another one has none of them
 		_bottom = std::make_shared<BollyPart>();
 		std::uint8_t bottomParams[1] = { std::uint8_t(BottomAnimation) };
 		_bottom->OnActivated(ActorActivationDetails(
@@ -97,8 +103,6 @@ namespace Jazz2::Actors::Bosses
 			));
 			_levelHandler->AddActor(_chain[i]);
 		}
-
-		async_return true;
 	}
 
 	bool Bolly::OnActivatedBoss()
@@ -114,6 +118,9 @@ namespace Jazz2::Actors::Bosses
 
 	void Bolly::OnUpdate(float timeMult)
 	{
+		if (_bottom == nullptr) {
+			CreateParts();
+		}
 		HandleBlinking(timeMult);
 
 		switch (_state) {

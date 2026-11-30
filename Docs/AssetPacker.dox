@@ -256,7 +256,7 @@ Item                          | Maximum
 ----------------------------- | -------
 Atlas                         | 1024×1024
 Glyph size                    | 255 px in either direction
-Bearing                       | 127
+Bearing                       | 127, down to -128 above the line
 Characters in the ASCII range | 255
 Characters outside it         | 65535
 
@@ -291,7 +291,8 @@ The tool defines `WITH_PNG_ENCODER` for its encoder, which the game without the 
 Field                                 | Meaning
 ------------------------------------- | -------
 `CellWidth`, `CellHeight`, `Columns`  | Required. Cell size (up to 65535) and cells per row (up to 255)
-`LineHeight`                          | Distance between lines, defaults to the cell height
+`CellTop`                             | Rows at the top of every cell that lie above the line, for accents of capitals reaching above it, default 0. `unpack-font` adds them when a glyph reaches that high, and then writes only the JSON description
+`LineHeight`                          | Distance between lines, defaults to the cell height without `CellTop`
 `BaseSpacing`                         | Pixels added between characters, negative to tighten (signed 16-bit), default 0
 `AsciiFirst`, `AsciiCount`            | The contiguous directly-indexed run, derived from the leading run of consecutive characters if omitted. The first `AsciiCount` entries must be exactly that run, it must end by `U+00FF`, and the game keeps only the part below `U+0080`
 `Characters`                          | Required, at least one entry, <b>in the order of the cells in the image</b>. `Char` gives the character, `Codepoint` a number, `Fallback` marks the single glyph drawn for missing characters (same as @cpp "Codepoint": 0 @ce). `Advance` (required, up to 255) is the pen movement. Size and bearings are measured from the image

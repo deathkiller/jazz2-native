@@ -23,6 +23,12 @@ namespace Jazz2::Actors::Weapons
 
 		/** @brief Returns owner of the TNT */
 		Player* GetOwner();
+		/** @brief Returns `true` once the TNT blew up */
+		bool IsExploded() const {
+			return _isExploded;
+		}
+		/** @brief Returns the damage its blast does to something at a position, 0 outside of the blast */
+		std::int32_t GetBlastDamage(Vector2f pos) const;
 
 		/** @brief Called when the TNT is deployed */
 		void OnFire(const std::shared_ptr<ActorBase>& owner);

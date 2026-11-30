@@ -130,6 +130,8 @@ namespace Jazz2::Scripting
 		virtual void OnProcessPragma(StringView content, ScriptContextType& contextType) = 0;
 		/** @brief Called before a script file is read, returns `true` with @p content to use it instead of the file, which then needn't exist */
 		virtual bool OnReadScript(StringView absolutePath, String& content);
+		/** @brief Called with the preprocessed text of each script file just before it's added to the module */
+		virtual void OnScriptSectionAdded(StringView content) {}
 
 		/** @brief Creates a relative path */
 		static String MakeRelativePath(StringView path, StringView relativeToFile);

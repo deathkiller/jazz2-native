@@ -60,6 +60,34 @@ namespace Jazz2::Actors::Multiplayer
 			return (weaponType != WeaponType::TNT);
 		}
 
+		// The server fires the shots, only their pace is kept here, the shooting animation and the rumble go by it
+		const WeaponDefinition& definition = _levelHandler->GetWeaponDefinition(weaponType);
+		std::int32_t fastFire = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
+		if (IsFiringShield(weaponType)) {
+			_weaponCooldown = ShieldFireInterval;
+		} else if (_inWater && definition.Options.ReplacedByBubbles) {
+			_weaponCooldown = 30.0f;
+		} else if (definition.Kind == WeaponKind::Custom) {
+			const auto& fire = definition.GetCustom().Fire;
+			_weaponCooldown = std::max(fire.Cooldown - fastFire * fire.FastFireStep, 1.0f);
+			if (definition.Options.Style == WeaponStyle::Popcorn) {
+				_weaponCooldown = std::max(_weaponCooldown, fire.Cooldown * 0.5f);
+			}
+		} else {
+			switch (weaponType) {
+				case WeaponType::Seeker:
+				case WeaponType::RF:
+					// One shot per press
+					if (!_levelHandler->PlayerActionHit(this, PlayerAction::Fire)) {
+						return false;
+					}
+					break;
+				case WeaponType::Toaster: _weaponCooldown = ToasterBaseIntervalTicks / LegacyFrameRateScale; break;
+				case WeaponType::TNT: _weaponCooldown = 60.0f; break;
+				case WeaponType::Thunderbolt: _weaponCooldown = 12.0f - (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] * 0.1f); break;
+				default: _weaponCooldown = GetFireIntervalFrames(fastFire); break;
+			}
+		}
 		return true;
 	}
 
@@ -80,6 +108,10 @@ namespace Jazz2::Actors::Multiplayer
 	{
 		if (exitType != (ExitType)0xFF) {
 			OnLevelChanging(this, exitType);
+			return;
+		}
+		// The warp out would show a spectator, it's moved without it
+		if (_playerType == PlayerType::Spectate) {
 			return;
 		}
 

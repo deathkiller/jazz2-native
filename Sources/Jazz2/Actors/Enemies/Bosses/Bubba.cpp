@@ -36,6 +36,21 @@ namespace Jazz2::Actors::Bosses
 		async_return true;
 	}
 
+	std::int32_t Bubba::GetLegacyState() const
+	{
+		switch (_state) {
+			case State::Crouching:
+			case State::Rising: return 6;
+			case State::Falling: return 19;
+			case State::Landing: return 29;
+			case State::Spewing: return 22;
+			case State::TornadoWindUp:
+			case State::TornadoMoving:
+			case State::TornadoStopping: return 34;
+			default: return 28;
+		}
+	}
+
 	bool Bubba::OnActivatedBoss()
 	{
 		// Only the original varies the health by difficulty itself, Reforged scales a fixed base instead

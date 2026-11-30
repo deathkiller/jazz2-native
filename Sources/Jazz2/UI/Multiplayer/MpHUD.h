@@ -51,10 +51,25 @@ namespace Jazz2::UI::Multiplayer
 			Alignment alignment, const Colorf& color, float scaleX, float scaleY) override;
 
 	private:
+		// Animation state of the spectator HUD of one local player
+		struct SpectateHudState {
+			float Shown;					// 0 to 1, the controls slide in when spectating starts
+			float SwitchAnim;				// 1 to 0 after the camera switched to another player or back to the free camera
+			float JoinAnim;					// 0 to 1, the join panel fades in while Fire is held or the request is pending
+			float JoinProgress;				// Smoothed progress of the hold
+			float FocusAnim;				// 0 to 1, the frame closes in while an admin keeps the camera locked onto a player
+			std::uint32_t FollowedActorId;
+			std::int32_t SwitchDirection;
+
+			SpectateHudState();
+		};
+
 		Font* _mediumFont;
 		String _countdownText;
 		float _countdownTimeLeft;
 		float _hudScale;	// 1.0 normally, < 1.0 in splitscreen so the multiplayer HUD elements take less space
+		SpectateHudState _spectateHud[ControlScheme::MaxSupportedPlayers];
+		Metadata* _menuMetadata;	// The gamepad button glyphs, loaded the first time they're shown
 
 		// Cached smoothed minimap track centerline (in tile coordinates), rebuilt only when the checkpoints change.
 		// The actual thick-line mesh is rebuilt each frame from this (cheap) because it depends on the view.
@@ -80,6 +95,26 @@ namespace Jazz2::UI::Multiplayer
 
 		/** @brief Moves the smoothed minimap positions of remote players towards their actors */
 		void UpdateMinimapDots(float timeMult);
+		/** @brief Advances the animations of the spectator HUD of every local player */
+		void UpdateSpectateHud(float timeMult);
+
+		/**
+		 * @brief Draws the spectator controls along the bottom edge, the watched player and the join progress
+		 *
+		 * The bindings are those of the device the player used last (see @ref GetLastInputDevice()), so a player on
+		 * a gamepad sees its buttons, on a keyboard its keys and on a touchscreen the touch buttons.
+		 */
+		void DrawSpectateControls(const Rectf& view, const Rectf& adjustedView, Actors::Player* player);
+		/**
+		 * @brief Draws the bindings of the actions on the given device in a row, returns their width
+		 *
+		 * Nothing is drawn with @p alpha at zero, only measured. A stick bound to several of the actions is shown
+		 * once for all of them, and on touch controls the directions share the D-pad.
+		 */
+		float DrawActionBinding(ArrayView<const PlayerAction> actions, std::int32_t playerIndex, Input::InputDeviceType device,
+			float x, float centerY, float scale, float alpha);
+		/** @brief Draws a key as a keycap, returns its width */
+		float DrawKeycap(Keys key, float x, float centerY, float scale, float alpha);
 
 		/** @brief Rebuilds the cached smoothed track centerline if the checkpoints changed */
 		void RefreshMinimapTrack(Jazz2::Multiplayer::MpLevelHandler* mpLevelHandler);

@@ -31,10 +31,10 @@ namespace Jazz2::Scripting::Legacy
 		Scenery is a part of its tile, which breaks by itself (see @ref Tiles::TileMap::SetTileEventFlags()), the
 		scripts of JJ2+ drive it as an object of `BEHAVIOR::DESTRUCTSCENERY` though - e.g. to give it a light. The
 		object is made only where a script gave the template of the event what only an object can have (see
-		@ref ScriptObjectHost::NeedsHost()), so a level that doesn't pays nothing for it. It neither collides nor is
-		drawn, its own behavior only tells the script what the tile does, as measured in JJ2+ - it sleeps
-		(`STATE::SLEEP`) until the tile breaks (`STATE::DONE`), collapsing scenery is in `STATE::EXTRA` for the one
-		update it collapses in.
+		@ref ScriptObjectHost::NeedsHost()) or the script deals with scenery at all, so a level that doesn't pays
+		nothing for it. It neither collides nor is drawn, its own behavior only tells the script what the tile does, as
+		measured in JJ2+ - it sleeps (`STATE::SLEEP`) until the tile breaks (`STATE::DONE`), collapsing scenery is in
+		`STATE::EXTRA` for the one update it collapses in. Killed by a script, it breaks its tile.
 	*/
 	class ScriptSceneryObject : public Actors::ActorBase
 	{
@@ -56,6 +56,7 @@ namespace Jazz2::Scripting::Legacy
 		Task<bool> OnActivatedAsync(const Actors::ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
 		bool OnDraw(RenderQueue& renderQueue) override;
+		bool OnPerish(Actors::ActorBase* collider) override;
 
 	private:
 		enum class Phase : std::uint8_t {
@@ -211,6 +212,7 @@ namespace Jazz2::Scripting::Legacy
 		 * behavior hasn't run yet is deactivated by the game.
 		 */
 		bool OnTileDeactivated(Actors::ActorBase* actor) override;
+		bool IsTarget() const override;
 
 		/**
 		 * @brief Makes the object a platform for this tick, as `jjOBJ::bePlatform()`
@@ -307,6 +309,8 @@ namespace Jazz2::Scripting::Legacy
 			It's put where the `jjOBJ` is, without gravity of its own and without the speeds, which are the behavior's.
 		*/
 		void FollowScriptMovement();
+		/** @brief Like @ref FollowScriptMovement(), and the object collides from now on (a boss driven by an emulated behavior) */
+		void CollideAsBehaviorDoes();
 		/** @brief Draws the object in this frame, as `jjOBJ::draw()` */
 		void Draw();
 		/** @brief Removes the object, the event it comes from isn't spawned again */
@@ -357,6 +361,13 @@ namespace Jazz2::Scripting::Legacy
 		 * Returns `true` if the method of the behavior returned `true` or a global one was called.
 		 */
 		static bool CallObjectHit(LevelScriptLoader* levelScripts, jjOBJ& obj, jjOBJ* bullet, jjPLAYER* player, std::int32_t force);
+		/**
+		 * @brief Ends a shot of the game a script stopped by `STATE::EXPLODE`
+		 *
+		 * A bullet with a behavior of the script stays to show its explosion by it, colliding with nothing more, as in JJ2+,
+		 * any other one ends as hitting anything ends it.
+		 */
+		static void StopBullet(jjOBJ* bullet, Actors::ActorBase* shot);
 		/** @brief Returns what `onIsSolid()` of the class of the behavior of a `jjOBJ` says, `true` without one */
 		static bool CallIsSolid(LevelScriptLoader* levelScripts, jjOBJ& obj);
 		/** @brief Draws the current frame of a `jjOBJ` where it is in the level (@p offsetY lower), as `jjOBJ::draw()`, translucent if @p translucent */
@@ -411,6 +422,11 @@ namespace Jazz2::Scripting::Legacy
 		float _originStepTime = 0.0f;
 		// The tick a player touching a special object last told its behavior of it in (see OnCollision())
 		std::int32_t _playerHitTick = INT32_MIN;
+		// The bullet that last told a detecting object of itself, and the tick it did (see OnCollision())
+		const Actors::ActorBase* _bulletHitShot = nullptr;
+		std::int32_t _bulletHitTick = INT32_MIN;
+		// The TNT whose blast the object took last, for comparison only (see OnCollision())
+		const Actors::ActorBase* _lastBlast = nullptr;
 		// The tick the behavior made the object a platform in, and how wide and high (0 as its frame), see BePlatform()
 		static constexpr std::int32_t NoPlatform = INT32_MIN;
 		std::int32_t _platformTick = NoPlatform;

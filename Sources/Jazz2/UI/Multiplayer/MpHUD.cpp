@@ -2,12 +2,17 @@
 
 #if defined(WITH_MULTIPLAYER)
 
+#include "../Menu/MenuResources.h"
+#include "../Menu/Tweening.h"
 #include "../../Actors/Multiplayer/PlayerOnServer.h"
 #include "../../Actors/Multiplayer/StateInterpolationBuffer.h"
 #include "../../Multiplayer/MpLevelHandler.h"
 #include "../../ContentResolver.h"
 #include "../../PreferencesCache.h"
 #include "../../Tiles/TileSet.h"
+
+#include "../../../nCine/Application.h"
+#include "../../../nCine/Input/IInputManager.h"
 
 #include "../../../nCine/I18n.h"
 #include "../../../nCine/Graphics/RenderQueue.h"
@@ -94,8 +99,18 @@ namespace Jazz2::UI::Multiplayer
 		pos = target + (change + temp) * decay;
 	}
 
+	// Fades a font color, the colorized shader takes its alpha as 0.25 (hidden) to 0.5 (opaque) and beyond
+	static Colorf FadeFontColor(const Colorf& color, float alpha)
+	{
+		if (color.R >= 300.0f) {
+			return Colorf(color.R, color.G, color.B, color.A * alpha);
+		}
+		float opacity = std::clamp(1.0f + (color.A - 0.5f) * 4.0f, 0.0f, 1.0f) * alpha;
+		return Colorf(color.R, color.G, color.B, 0.25f + opacity * 0.25f);
+	}
+
 	MpHUD::MpHUD(Jazz2::Multiplayer::MpLevelHandler* levelHandler)
-		: HUD(levelHandler), _countdownTimeLeft(0.0f), _hudScale(1.0f), _minimapCacheKey(0)
+		: HUD(levelHandler), _countdownTimeLeft(0.0f), _hudScale(1.0f), _menuMetadata(nullptr), _minimapCacheKey(0)
 	{
 		auto& resolver = ContentResolver::Get();
 		_mediumFont = resolver.GetFont(FontType::Medium);
@@ -110,6 +125,59 @@ namespace Jazz2::UI::Multiplayer
 		}
 
 		UpdateMinimapDots(timeMult);
+		UpdateSpectateHud(timeMult);
+	}
+
+	void MpHUD::UpdateSpectateHud(float timeMult)
+	{
+		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
+
+		bool isSpectating[ControlScheme::MaxSupportedPlayers] = {};
+		for (const auto& viewport : mpLevelHandler->_assignedViewports) {
+			auto* player = runtime_cast<MpPlayer>(viewport->GetTargetActor());
+			if (player == nullptr || player->GetPlayerType() != PlayerType::Spectate || player->GetPlayerIndex() >= ControlScheme::MaxSupportedPlayers) {
+				continue;
+			}
+
+			std::int32_t playerIndex = player->GetPlayerIndex();
+			isSpectating[playerIndex] = true;
+			auto& state = _spectateHud[playerIndex];
+
+			state.Shown = std::min(state.Shown + timeMult * 0.04f, 1.0f);
+
+			std::uint32_t followedActorId = mpLevelHandler->GetSpectateFollowActorId();
+			if (followedActorId != state.FollowedActorId) {
+				// The candidates are sorted by their IDs, so the order of the IDs tells which way the camera went
+				state.SwitchDirection = (followedActorId != MpLevelHandler::SpectateFreeCamera && state.FollowedActorId != MpLevelHandler::SpectateFreeCamera &&
+					followedActorId < state.FollowedActorId ? -1 : 1);
+				state.FollowedActorId = followedActorId;
+				state.SwitchAnim = 1.0f;
+			} else if (state.SwitchAnim > 0.0f) {
+				state.SwitchAnim = std::max(state.SwitchAnim - timeMult * 0.07f, 0.0f);
+			}
+
+			float joinProgress = player->GetSpectateJoinProgress();
+			bool joinPending = player->IsSpectateJoinPending();
+			if (joinProgress > 0.0f || joinPending) {
+				state.JoinAnim = std::min(state.JoinAnim + timeMult * 0.12f, 1.0f);
+				state.JoinProgress = (joinPending ? 1.0f : joinProgress);
+			} else if (state.JoinAnim > 0.0f) {
+				// Fades out with the progress it had, so a released button doesn't empty the bar first
+				state.JoinAnim = std::max(state.JoinAnim - timeMult * 0.08f, 0.0f);
+			}
+
+			if (mpLevelHandler->IsSpectateFocusLocking(player)) {
+				state.FocusAnim = std::min(state.FocusAnim + timeMult * 0.04f, 1.0f);
+			} else if (state.FocusAnim > 0.0f) {
+				state.FocusAnim = std::max(state.FocusAnim - timeMult * 0.08f, 0.0f);
+			}
+		}
+
+		for (std::int32_t i = 0; i < ControlScheme::MaxSupportedPlayers; i++) {
+			if (!isSpectating[i]) {
+				_spectateHud[i] = SpectateHudState();
+			}
+		}
 	}
 
 	void MpHUD::UpdateMinimapDots(float timeMult)
@@ -288,44 +356,6 @@ namespace Jazz2::UI::Multiplayer
 		std::int32_t charOffset = 0, charOffsetShadow = 0;
 
 		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
-		auto* mpPlayer = static_cast<MpPlayer*>(player);
-		auto peerDesc = mpPlayer->GetPeerDescriptor();
-
-		if DEATH_UNLIKELY(player->GetPlayerType() == PlayerType::Spectate) {
-			bool isFollowing = (mpLevelHandler->GetSpectateFollowActorId() != MpLevelHandler::SpectateFreeCamera);
-			if (isFollowing) {
-				// Right after the "Spectating" label the base class draws, so it reads as one line: "Spectating <name>"
-				StringView followedName = mpLevelHandler->GetSpectateFollowPlayerName();
-				Colorf nameColor = (IsTeamGameMode(mpLevelHandler->_networkManager->GetServerConfiguration().GameMode)
-					? GetTeamColor(mpLevelHandler->GetSpectateFollowPlayerTeam())
-					: Colorf(0.62f, 0.44f, 0.34f, 0.5f));
-
-				// TRANSLATORS: Shown in the HUD while spectating in multiplayer, followed by the name of the watched player
-				float nameX = view.X + 10.0f + _smallFont->MeasureString(_("Spectating"), 0.8f, 0.9f).X + 8.0f;
-				if constexpr (Font::ShadowsEnabled) {
-					_smallFont->DrawString(this, followedName, charOffsetShadow, nameX, view.Y + 6.0f + 2.0f, FontShadowLayer,
-						Alignment::TopLeft, Colorf(0.0f, 0.0f, 0.0f, 0.32f), 0.8f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
-				}
-				_smallFont->DrawString(this, followedName, charOffset, nameX, view.Y + 6.0f, FontLayer,
-					Alignment::TopLeft, nameColor, 0.8f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
-			}
-
-			// The second line is shared with the round-state texts drawn below, so the hint only takes it while the
-			// round is running and no overtime countdown is on it. The leaderboard starts another line further down.
-			if (mpLevelHandler->_levelState == MpLevelHandler::LevelState::Running && !mpLevelHandler->_overtimeStarted) {
-				auto hintText = (isFollowing
-					// TRANSLATORS: Spectator hint, "Fire" and "Run" are the names of the two actions
-					? _("Fire: next player, Run: free camera")
-					// TRANSLATORS: Spectator hint, "Fire" is the name of the action
-					: _("Fire: follow a player"));
-				if constexpr (Font::ShadowsEnabled) {
-					_smallFont->DrawString(this, hintText, charOffsetShadow, view.X + 10.0f, view.Y + 20.0f + 1.0f, FontShadowLayer,
-						Alignment::TopLeft, Colorf(0.0f, 0.0f, 0.0f, 0.32f), 0.7f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
-				}
-				_smallFont->DrawString(this, hintText, charOffset, view.X + 10.0f, view.Y + 20.0f, FontLayer,
-					Alignment::TopLeft, Colorf(0.34f, 0.34f, 0.34f, 0.5f), 0.7f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
-			}
-		}
 
 		if (mpLevelHandler->_levelState == MpLevelHandler::LevelState::PreGame) {
 			float timeLeftSecs = mpLevelHandler->_gameTimeLeft / FrameTimer::FramesPerSecond;
@@ -432,18 +462,452 @@ namespace Jazz2::UI::Multiplayer
 	{
 		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
 
-		if DEATH_UNLIKELY(mpLevelHandler->_levelState != MpLevelHandler::LevelState::Running) {
-			return;
-		}
-
 		// A spectator has no score HUD of its own, but the leaderboard and the minimap are scaled the same way the
 		// players' HUD is (see OnDrawScore()), so they don't take over a small splitscreen viewport
 		_hudScale = (view.W < ViewSize.X - 1.0f || view.H < ViewSize.Y - 1.0f ? SplitscreenHudScale : 1.0f);
+
+		// The controls are needed before the round starts too, a spectator can join during the pre-game
+		DrawSpectateControls(view, adjustedView, player);
+
+		if DEATH_UNLIKELY(mpLevelHandler->_levelState != MpLevelHandler::LevelState::Running) {
+			return;
+		}
 
 		// Everything a spectator is here to watch: where everyone is, and who is winning. Both are drawn directly
 		// rather than through the game mode, whose part of the HUD describes a player that isn't in the round.
 		DrawMinimap(view, player);
 		DrawPositionInRound(view, player);
+	}
+
+	void MpHUD::DrawSpectateControls(const Rectf& view, const Rectf& adjustedView, Actors::Player* player)
+	{
+		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
+		auto* mpPlayer = static_cast<MpPlayer*>(player);
+
+		auto levelState = mpLevelHandler->_levelState;
+		if (levelState == MpLevelHandler::LevelState::InitialUpdatePending || levelState == MpLevelHandler::LevelState::Ending ||
+			levelState == MpLevelHandler::LevelState::Ended || mpLevelHandler->_console->IsVisible() || !mpLevelHandler->IsLocalPlayer(player)) {
+			return;
+		}
+
+		std::int32_t playerIndex = player->GetPlayerIndex();
+		if (playerIndex >= ControlScheme::MaxSupportedPlayers) {
+			playerIndex = 0;
+		}
+		const auto& state = _spectateHud[playerIndex];
+		if (state.Shown <= 0.0f) {
+			return;
+		}
+
+		Input::InputDeviceType device = GetLastInputDevice(playerIndex);
+		if (device == Input::InputDeviceType::Gamepad && _menuMetadata == nullptr) {
+			_menuMetadata = ContentResolver::Get().RequestMetadata("UI/MainMenu"_s);
+		}
+
+		const float s = _hudScale;
+		const float shown = Menu::Easing::OutCubic(state.Shown);
+		const float pulse = 0.5f + 0.5f * std::sin(AnimTime * 7.0f);
+
+		std::uint32_t followedActorId = mpLevelHandler->GetSpectateFollowActorId();
+		bool isFollowing = (followedActorId != MpLevelHandler::SpectateFreeCamera);
+		bool allowFreeCamera = mpLevelHandler->IsSpectateFreeCameraAllowed(player);
+		SmallVector<std::uint32_t, 0> candidates;
+		mpLevelHandler->CollectSpectateFollowCandidates(candidates);
+		bool joinPending = mpPlayer->IsSpectateJoinPending();
+		float joinProgress = (joinPending ? 1.0f : mpPlayer->GetSpectateJoinProgress());
+		bool isFocusLocked = mpLevelHandler->IsSpectateFocusLocking(player);
+
+		constexpr Colorf LabelColor = Colorf(0.46f, 0.46f, 0.46f, 0.5f);
+		constexpr Colorf DisabledColor = Colorf(0.34f, 0.34f, 0.34f, 0.4f);
+		constexpr Colorf JoinColor = Colorf(0.62f, 0.44f, 0.34f, 0.5f);
+		constexpr Colorf JoiningColor = Colorf(0.42f, 0.5f, 0.4f, 0.5f);
+		constexpr Colorf FocusColor = Colorf(0.68f, 0.40f, 0.36f, 0.5f);
+		constexpr Colorf ShadowColor = Colorf(0.0f, 0.0f, 0.0f, 0.32f);
+
+		// The frame closes in on the view while an admin keeps the camera locked onto a player
+		if (state.FocusAnim > 0.0f) {
+			float focusT = Menu::Easing::OutCubic(state.FocusAnim);
+			float inset = std::round(4.0f * s - (1.0f - focusT) * 24.0f * s);
+			float arm = std::round(18.0f * s);
+			float thickness = std::max(1.0f, std::round(2.0f * s));
+			Colorf frameColor = Colorf(1.0f, 0.5f, 0.35f, (0.45f + 0.25f * pulse) * focusT);
+			float left = view.X + inset, top = view.Y + inset;
+			float right = view.X + view.W - inset, bottom = view.Y + view.H - inset;
+			for (std::int32_t corner = 0; corner < 4; corner++) {
+				bool isRight = (corner & 1) != 0;
+				bool isBottom = (corner & 2) != 0;
+				float x = (isRight ? right - arm : left);
+				float y = (isBottom ? bottom - thickness : top);
+				DrawSolid(Vector2f(x, y), 64, Vector2f(arm, thickness), frameColor);
+				DrawSolid(Vector2f(isRight ? right - thickness : left, isBottom ? bottom - arm : top), 64, Vector2f(thickness, arm), frameColor);
+			}
+		}
+
+		struct Chip {
+			PlayerAction Actions[4];
+			std::int32_t ActionCount;
+			StringView Label;
+			Colorf Color;
+			bool IsJoin;
+			bool IsOptional;
+			float GlyphWidth;
+			float LabelWidth;
+		};
+		SmallVector<Chip, 5> chips;
+
+		auto addChip = [&chips](std::initializer_list<PlayerAction> actions, StringView label, const Colorf& color, bool isJoin, bool isOptional) {
+			Chip& chip = chips.emplace_back();
+			chip.ActionCount = 0;
+			for (PlayerAction action : actions) {
+				chip.Actions[chip.ActionCount++] = action;
+			}
+			chip.Label = label;
+			chip.Color = color;
+			chip.IsJoin = isJoin;
+			chip.IsOptional = isOptional;
+		};
+
+		if (isFocusLocked) {
+			// TRANSLATORS: Spectator hint in multiplayer, an admin locked the camera of all spectators onto one player
+			addChip({}, _("Camera locked by an admin"), FocusColor, false, false);
+		} else if (isFollowing) {
+			bool canSwitch = (candidates.size() > 1 || allowFreeCamera);
+			// TRANSLATORS: Spectator control hint in multiplayer, switches the camera to another player
+			addChip({ PlayerAction::Left, PlayerAction::Right }, _("Switch player"), canSwitch ? LabelColor : DisabledColor, false, false);
+			if (allowFreeCamera) {
+				// TRANSLATORS: Spectator control hint in multiplayer, stops following and lets the spectator move the camera
+				addChip({ PlayerAction::Run }, _("Free camera"), LabelColor, false, false);
+			}
+		} else {
+			if (allowFreeCamera) {
+				// TRANSLATORS: Spectator control hint in multiplayer, the movement keys move the camera
+				addChip({ PlayerAction::Up, PlayerAction::Left, PlayerAction::Down, PlayerAction::Right }, _("Move camera"), LabelColor, false, true);
+				// TRANSLATORS: Spectator control hint in multiplayer, holding Run moves the camera faster
+				addChip({ PlayerAction::Run }, _("Faster"), LabelColor, false, true);
+			}
+			// TRANSLATORS: Spectator control hint in multiplayer, locks the camera onto a player
+			addChip({ PlayerAction::Jump }, _("Follow player"), candidates.empty() ? DisabledColor : LabelColor, false, false);
+		}
+
+		StringView joinLabel;
+		if (joinPending) {
+			// TRANSLATORS: Spectator control hint in multiplayer, shown after the request to join the game was sent
+			joinLabel = _("Joining...");
+		} else if (joinProgress > 0.0f) {
+			// TRANSLATORS: Spectator control hint in multiplayer, shown while the button to join the game is held
+			joinLabel = _("Keep holding");
+		} else {
+			// TRANSLATORS: Spectator control hint in multiplayer, holding Fire joins the game
+			joinLabel = _("Hold to join");
+		}
+		addChip({ PlayerAction::Fire }, joinLabel, JoinColor, true, false);
+
+		// Measured first, the optional chips are left out if the bar doesn't fit and what's left is scaled down
+		constexpr float LabelScale = 0.72f;
+		const float glyphGap = 4.0f * s;
+		const float chipGap = 14.0f * s;
+		const float padding = 9.0f * s;
+		float maxWidth = adjustedView.W - 16.0f * s;
+
+		auto measureBar = [&]() {
+			float width = padding * 2.0f;
+			for (std::size_t i = 0; i < chips.size(); i++) {
+				auto& chip = chips[i];
+				chip.GlyphWidth = DrawActionBinding({ chip.Actions, (std::size_t)chip.ActionCount }, playerIndex, device, 0.0f, 0.0f, s, 0.0f);
+				if (chip.IsJoin) {
+					// Room for the longest of its labels, so the bar doesn't jump while the button is held
+					chip.LabelWidth = 0.0f;
+					for (StringView label : { _("Hold to join"), _("Keep holding"), _("Joining...") }) {
+						chip.LabelWidth = std::max(chip.LabelWidth, _smallFont->MeasureString(label, LabelScale * s, 0.9f).X);
+					}
+				} else {
+					chip.LabelWidth = _smallFont->MeasureString(chip.Label, LabelScale * s, 0.9f).X;
+				}
+				width += chip.GlyphWidth + (chip.GlyphWidth > 0.0f ? glyphGap : 0.0f) + chip.LabelWidth;
+				if (i > 0) {
+					width += chipGap;
+				}
+			}
+			return width;
+		};
+
+		float barWidth = measureBar();
+		if (barWidth > maxWidth) {
+			for (std::size_t i = chips.size(); i-- > 0; ) {
+				if (chips[i].IsOptional) {
+					chips.erase(i);
+				}
+			}
+			barWidth = measureBar();
+		}
+		float fit = (barWidth > maxWidth && barWidth > 0.0f ? maxWidth / barWidth : 1.0f);
+		float bs = s * fit;
+		if (fit < 1.0f) {
+			barWidth = maxWidth;
+		}
+
+		// The bar slides up from the bottom edge
+		const float barHeight = 20.0f * bs;
+		float centerX = adjustedView.X + adjustedView.W * 0.5f;
+		float barBottom = adjustedView.Y + adjustedView.H - 8.0f * s + (1.0f - shown) * 34.0f * s;
+		float barY = std::round(barBottom - barHeight);
+		float barX = std::round(centerX - barWidth * 0.5f);
+		float barCenterY = barY + barHeight * 0.5f;
+
+		DrawSolid(Vector2f(barX, barY), 60, Vector2f(std::round(barWidth), std::round(barHeight)), Colorf(0.0f, 0.0f, 0.0f, 0.34f * shown));
+		DrawSolid(Vector2f(barX, barY), 61, Vector2f(std::round(barWidth), 1.0f), Colorf(1.0f, 1.0f, 1.0f, 0.1f * shown));
+
+		std::int32_t charOffset = 0, charOffsetShadow = 0;
+		float x = barX + padding * fit;
+		for (std::size_t i = 0; i < chips.size(); i++) {
+			const auto& chip = chips[i];
+			if (i > 0) {
+				// A dot between the chips
+				DrawSolid(Vector2f(std::round(x + chipGap * fit * 0.5f - 1.0f), std::round(barCenterY - 1.0f)), 61, Vector2f(2.0f, 2.0f),
+					Colorf(1.0f, 1.0f, 1.0f, 0.2f * shown));
+				x += chipGap * fit;
+			}
+
+			float chipX = x;
+			float glyphAlpha = shown * (chip.Color.A < 0.5f ? 0.5f : 1.0f);
+			if (chip.IsJoin && joinProgress <= 0.0f) {
+				// Draws the eye to the way back into the game
+				glyphAlpha *= 0.8f + 0.2f * pulse;
+			}
+			float glyphWidth = DrawActionBinding({ chip.Actions, (std::size_t)chip.ActionCount }, playerIndex, device, x, barCenterY, bs, glyphAlpha);
+			if (glyphWidth > 0.0f) {
+				x += glyphWidth + glyphGap * fit;
+			}
+
+			Colorf labelColor = chip.Color;
+			if (chip.IsJoin && joinProgress > 0.0f) {
+				labelColor = JoiningColor;
+			}
+			if constexpr (Font::ShadowsEnabled) {
+				_smallFont->DrawString(this, chip.Label, charOffsetShadow, x, barCenterY + 1.0f, FontShadowLayer,
+					Alignment::Left, FadeFontColor(ShadowColor, shown), LabelScale * bs, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
+			}
+			_smallFont->DrawString(this, chip.Label, charOffset, x, barCenterY, FontLayer,
+				Alignment::Left, FadeFontColor(labelColor, shown), LabelScale * bs, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
+			x += chip.LabelWidth * fit;
+
+			if (chip.IsJoin && joinProgress > 0.0f) {
+				// The chip fills up from the left along the bottom edge of the bar
+				float chipWidth = x - chipX;
+				DrawSolid(Vector2f(std::round(chipX), barY + std::round(barHeight) - 2.0f), 62, Vector2f(std::round(chipWidth * joinProgress), 2.0f),
+					Colorf(0.5f, 0.9f, 0.4f, 0.9f * shown));
+			}
+		}
+
+		// The watched player right above the bar, slides in from the side the camera moved to
+		float switchT = Menu::Easing::OutCubic(1.0f - state.SwitchAnim);
+		float cardAlpha = shown * switchT;
+		float cardOffsetX = std::round(state.SwitchDirection * (1.0f - switchT) * 18.0f * s);
+		float cardY = barY - 6.0f * s;
+		if (isFollowing) {
+			StringView followedName = mpLevelHandler->GetSpectateFollowPlayerName();
+			Colorf nameColor = (IsTeamGameMode(mpLevelHandler->_networkManager->GetServerConfiguration().GameMode)
+				? GetTeamColor(mpLevelHandler->GetSpectateFollowPlayerTeam())
+				: Font::DefaultColor);
+			float nameScale = 0.8f * s;
+			float nameY = cardY - 9.0f * s;
+			float nameWidth = _mediumFont->MeasureString(followedName, nameScale).X;
+			float nameX = centerX + cardOffsetX;
+
+			if constexpr (Font::ShadowsEnabled) {
+				_mediumFont->DrawString(this, followedName, charOffsetShadow, nameX, nameY + 2.0f, FontShadowLayer,
+					Alignment::Center, FadeFontColor(ShadowColor, cardAlpha), nameScale, 0.0f, 0.0f, 0.0f, 0.0f);
+			}
+			_mediumFont->DrawString(this, followedName, charOffset, nameX, nameY, FontLayer,
+				Alignment::Center, FadeFontColor(nameColor, cardAlpha), nameScale, 0.0f, 0.0f, 0.0f, 0.0f);
+
+			auto watchingText = (isFocusLocked
+				// TRANSLATORS: Shown in the HUD above the name of the player an admin locked the camera of all spectators onto in multiplayer
+				? _("Admin spotlight")
+				// TRANSLATORS: Shown in the HUD above the name of the player a spectator is watching in multiplayer
+				: _("Watching"));
+			_smallFont->DrawString(this, watchingText, charOffset, nameX, nameY - 20.0f * s, FontLayer,
+				Alignment::Center, FadeFontColor(isFocusLocked ? FocusColor : LabelColor, cardAlpha), 0.62f * s, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
+
+			if (!isFocusLocked && (candidates.size() > 1 || allowFreeCamera)) {
+				// The arrow on the side the camera moved to kicks out a little
+				float kick = state.SwitchAnim * 6.0f * s;
+				float arrowGap = nameWidth * 0.5f + 12.0f * s;
+				float leftKick = (state.SwitchDirection < 0 ? kick : 0.0f);
+				float rightKick = (state.SwitchDirection > 0 ? kick : 0.0f);
+				Colorf arrowColor = FadeFontColor(JoinColor, shown * (0.7f + 0.3f * pulse));
+				_smallFont->DrawString(this, "<"_s, charOffset, centerX - arrowGap - leftKick, nameY, FontLayer,
+					Alignment::Center, arrowColor, 0.9f * s, 0.0f, 0.0f, 0.0f, 0.0f);
+				_smallFont->DrawString(this, ">"_s, charOffset, centerX + arrowGap + rightKick, nameY, FontLayer,
+					Alignment::Center, arrowColor, 0.9f * s, 0.0f, 0.0f, 0.0f, 0.0f);
+			}
+		} else {
+			// TRANSLATORS: Shown in the HUD while a spectator moves the camera by hand in multiplayer
+			auto freeCameraText = _("Free camera");
+			_smallFont->DrawString(this, freeCameraText, charOffset, centerX + cardOffsetX, cardY - 6.0f * s, FontLayer,
+				Alignment::Center, FadeFontColor(LabelColor, cardAlpha), 0.72f * s, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
+		}
+
+		// The progress of joining, in the middle of the view so it can't be missed
+		if (state.JoinAnim > 0.0f) {
+			float joinAlpha = Menu::Easing::OutCubic(state.JoinAnim);
+			float progress = state.JoinProgress;
+			float panelY = view.Y + view.H * 0.62f;
+			float barW = std::round(128.0f * s);
+			float barH = std::round(5.0f * s);
+			float barLeft = std::round(view.X + view.W * 0.5f - barW * 0.5f);
+			float barTop = std::round(panelY + 10.0f * s);
+
+			// TRANSLATORS: Shown in the middle of the screen while a spectator holds the button to join the game in multiplayer
+			auto titleText = (joinPending ? _("Joining...") : _("Joining the game"));
+			float titleScale = (0.8f + 0.06f * Menu::Easing::OutBack(state.JoinAnim)) * s;
+			if constexpr (Font::ShadowsEnabled) {
+				_mediumFont->DrawString(this, titleText, charOffsetShadow, view.X + view.W * 0.5f, panelY + 2.0f, FontShadowLayer,
+					Alignment::Center, FadeFontColor(ShadowColor, joinAlpha), titleScale, 0.0f, 0.0f, 0.0f, 0.0f);
+			}
+			_mediumFont->DrawString(this, titleText, charOffset, view.X + view.W * 0.5f, panelY, FontLayer,
+				Alignment::Center, FadeFontColor(Font::DefaultColor, joinAlpha), titleScale, joinPending ? 0.6f : 0.0f,
+				joinPending ? 0.8f : 0.0f, joinPending ? 0.8f : 0.0f, 0.4f);
+
+			// Orange turning green as it fills, with a soft glow that pulses once it's full
+			Colorf fillColor = Colorf(0.95f - 0.45f * progress, 0.55f + 0.35f * progress, 0.2f + 0.15f * progress, joinAlpha);
+			DrawSolid(Vector2f(barLeft - 1.0f, barTop - 1.0f), 60, Vector2f(barW + 2.0f, barH + 2.0f), Colorf(0.0f, 0.0f, 0.0f, 0.45f * joinAlpha));
+			DrawSolid(Vector2f(barLeft, barTop), 61, Vector2f(std::round(barW * progress), barH), fillColor);
+			DrawSolid(Vector2f(barLeft, barTop), 62, Vector2f(std::round(barW * progress), 1.0f), Colorf(1.0f, 1.0f, 1.0f, 0.35f * joinAlpha));
+			float glow = (progress >= 1.0f ? 0.25f + 0.25f * pulse : 0.12f * progress);
+			DrawSolid(Vector2f(barLeft - 3.0f, barTop - 3.0f), 63, Vector2f(std::round(barW * progress) + 6.0f, barH + 6.0f),
+				Colorf(fillColor.R, fillColor.G, fillColor.B, glow * joinAlpha), BlendMode::Additive);
+		}
+	}
+
+	float MpHUD::DrawActionBinding(ArrayView<const PlayerAction> actions, std::int32_t playerIndex, Input::InputDeviceType device,
+		float x, float centerY, float scale, float alpha)
+	{
+		if (actions.empty()) {
+			return 0.0f;
+		}
+
+		float startX = x;
+		const float gap = 2.0f * scale;
+
+		switch (device) {
+#if defined(NCINE_HAS_TOUCH_CONTROLS)
+			case Input::InputDeviceType::Touch: {
+				// The touch buttons themselves, the directions all share the D-pad
+				AnimState icon;
+				switch (actions[0]) {
+					case PlayerAction::Fire: icon = Resources::TouchFire; break;
+					case PlayerAction::Jump: icon = Resources::TouchJump; break;
+					case PlayerAction::Run: icon = Resources::TouchRun; break;
+					default: icon = Resources::TouchDpad; break;
+				}
+				auto* anim = _metadata->FindAnimation(icon);
+				if (anim != nullptr && anim->Base != nullptr && anim->Base->TextureDiffuse != nullptr) {
+					float size = std::round(15.0f * scale);
+					if (alpha > 0.0f) {
+						DrawTexture(*anim->Base->TextureDiffuse, Vector2f(std::round(x), std::round(centerY - size * 0.5f)), MainLayer,
+							Vector2f(size, size), Vector4f(1.0f, 0.0f, 1.0f, 0.0f), Colorf(1.0f, 1.0f, 1.0f, alpha));
+					}
+					x += size;
+				}
+				break;
+			}
+#endif
+			case Input::InputDeviceType::Gamepad: {
+				if (_menuMetadata == nullptr) {
+					break;
+				}
+				// Each direction of a stick is drawn as the same stick, it's shown once for all of them
+				AnimState lastGlyph = AnimState::Default;
+				for (PlayerAction action : actions) {
+					MappingTarget target;
+					if (!ControlScheme::FindTarget(playerIndex, action, true, target)) {
+						continue;
+					}
+					AnimState glyph;
+					if (ControlScheme::IsGamepadAxisTarget(target)) {
+						bool isNegative;
+						AxisName axis = ControlScheme::GetTargetAxis(target, isNegative);
+						glyph = Menu::Resources::GetResourceForAxisDirection(axis, isNegative);
+						if (glyph == AnimState::Default) {
+							StringView axisName;
+							glyph = Menu::Resources::GetResourceForAxisName(axis, axisName);
+						}
+					} else {
+						glyph = Menu::Resources::GetResourceForButtonName(ControlScheme::GetTargetButton(target));
+					}
+					if (glyph == AnimState::Default || glyph == lastGlyph) {
+						continue;
+					}
+					lastGlyph = glyph;
+
+					const GraphicResource* res = _menuMetadata->FindAnimation(glyph);
+					if (res == nullptr || res->Base == nullptr) {
+						continue;
+					}
+					if (x > startX) {
+						x += gap;
+					}
+					if (alpha > 0.0f) {
+						DrawGraphics(res, 0, std::round(x), std::round(centerY + 1.0f), ShadowLayer, Alignment::Left, Colorf(0.0f, 0.0f, 0.0f, 0.3f * alpha), scale, scale);
+						DrawGraphics(res, 0, std::round(x), std::round(centerY), MainLayer, Alignment::Left, Colorf(1.0f, 1.0f, 1.0f, alpha), scale, scale);
+					}
+					x += res->Base->FrameDimensions.X * scale;
+				}
+				break;
+			}
+			default: {
+				for (PlayerAction action : actions) {
+					MappingTarget target;
+					if (!ControlScheme::FindTarget(playerIndex, action, false, target)) {
+						continue;
+					}
+					if (x > startX) {
+						x += gap;
+					}
+					x += DrawKeycap(ControlScheme::GetTargetKey(target), x, centerY, scale, alpha);
+				}
+				break;
+			}
+		}
+
+		return x - startX;
+	}
+
+	float MpHUD::DrawKeycap(Keys key, float x, float centerY, float scale, float alpha)
+	{
+		// The arrows are drawn as such, the font has no arrow glyphs
+		StringView label;
+		switch (key) {
+			case Keys::Left: label = "<"_s; break;
+			case Keys::Right: label = ">"_s; break;
+			case Keys::Up: label = "^"_s; break;
+			case Keys::Down: label = "v"_s; break;
+			default: label = theApplication().GetInputManager().GetKeyName(key); break;
+		}
+		if (label.empty()) {
+			label = "?"_s;
+		}
+
+		float textScale = 0.62f * scale;
+		float height = std::round(13.0f * scale);
+		float width = std::round(std::max(height, _smallFont->MeasureString(label, textScale, 0.9f).X + 7.0f * scale));
+		if (alpha > 0.0f) {
+			Vector2f pos = Vector2f(std::round(x), std::round(centerY - height * 0.5f));
+			DrawSolid(pos, MainLayer - 2, Vector2f(width, height), Colorf(1.0f, 1.0f, 1.0f, 0.15f * alpha));
+			DrawSolid(Vector2f(pos.X, pos.Y + height - 1.0f), MainLayer - 1, Vector2f(width, 1.0f), Colorf(1.0f, 1.0f, 1.0f, 0.22f * alpha));
+
+			std::int32_t charOffset = 0;
+			_smallFont->DrawString(this, label, charOffset, pos.X + width * 0.5f - 2.0f, centerY - 0.5f, FontLayer,
+				Alignment::Center, FadeFontColor(Colorf(0.56f, 0.56f, 0.56f, 0.5f), alpha), textScale, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
+		}
+		return width;
+	}
+
+	MpHUD::SpectateHudState::SpectateHudState()
+		: Shown(0.0f), SwitchAnim(0.0f), JoinAnim(0.0f), JoinProgress(0.0f), FocusAnim(0.0f),
+			FollowedActorId(MpLevelHandler::SpectateFreeCamera), SwitchDirection(1)
+	{
 	}
 
 	void MpHUD::DrawHudText(GameModeFontType font, StringView text, float x, float y, float shadowOffsetY,

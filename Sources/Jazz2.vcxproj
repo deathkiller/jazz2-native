@@ -386,6 +386,7 @@
     <ClInclude Include="Jazz2\Actors\Enemies\Bee.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Bosses\Bilsy.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Bosses\Bolly.h" />
+    <ClInclude Include="Jazz2\Actors\Enemies\Bosses\TurtleRocket.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Bosses\BossBase.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Bosses\Bubba.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Bosses\Devan.h" />
@@ -399,6 +400,7 @@
     <ClInclude Include="Jazz2\Actors\Enemies\Demon.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Doggy.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Dragon.h" />
+    <ClInclude Include="Jazz2\Actors\Enemies\Butterfly.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Dragonfly.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\FatChick.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Fencer.h" />
@@ -418,6 +420,7 @@
     <ClInclude Include="Jazz2\Actors\Enemies\TurtleShell.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\TurtleTough.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\TurtleTube.h" />
+    <ClInclude Include="Jazz2\Actors\Enemies\WaypointFlight.h" />
     <ClInclude Include="Jazz2\Actors\Enemies\Witch.h" />
     <ClInclude Include="Jazz2\Actors\Environment\AirboardGenerator.h" />
     <ClInclude Include="Jazz2\Actors\Environment\AmbientBubbles.h" />
@@ -1042,6 +1045,7 @@
     <ClCompile Include="Jazz2\Actors\Enemies\Bee.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Bosses\Bilsy.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Bosses\Bolly.cpp" />
+    <ClCompile Include="Jazz2\Actors\Enemies\Bosses\TurtleRocket.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Bosses\BossBase.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Bosses\Bubba.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Bosses\Devan.cpp" />
@@ -1055,6 +1059,7 @@
     <ClCompile Include="Jazz2\Actors\Enemies\Demon.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Doggy.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Dragon.cpp" />
+    <ClCompile Include="Jazz2\Actors\Enemies\Butterfly.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Dragonfly.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\FatChick.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Fencer.cpp" />
@@ -1074,6 +1079,7 @@
     <ClCompile Include="Jazz2\Actors\Enemies\TurtleShell.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\TurtleTough.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\TurtleTube.cpp" />
+    <ClCompile Include="Jazz2\Actors\Enemies\WaypointFlight.cpp" />
     <ClCompile Include="Jazz2\Actors\Enemies\Witch.cpp" />
     <ClCompile Include="Jazz2\Actors\Environment\AirboardGenerator.cpp" />
     <ClCompile Include="Jazz2\Actors\Environment\AmbientBubbles.cpp" />

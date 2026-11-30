@@ -400,6 +400,7 @@ Command | Description
 `/skip` | Skips the remaining pre-game countdown
 `/balance` | Rebalances the teams immediately
 `/setteam <player#> <team>` | Moves a player to a team
+`/focus <player>`, `/focus off` | Locks the camera of every spectator onto a player, by name or by `#` and index, including players who start spectating later. Admins keep their own camera. Ends on its own when the player leaves the game
 `/reset points` | Resets everyone's championship points
 `/alert <message>` | Shows a message over every player's HUD
 `/kick <player>` | Disconnects a player, by name or by `#` and index

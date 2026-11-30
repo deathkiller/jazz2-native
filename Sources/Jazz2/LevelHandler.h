@@ -375,6 +375,8 @@ namespace Jazz2
 			Vector2f FrozenMovement;
 			/** @brief Whether the input is frozen */
 			bool Frozen;
+			/** @brief Device the player pressed an action on last */
+			InputDeviceType LastDevice;
 
 			/** @brief Creates a new instance */
 			PlayerInput();

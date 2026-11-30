@@ -80,6 +80,11 @@ namespace Jazz2::Multiplayer
 		PlayerMovedToTeam,				/**< Player number, team */
 		PlayerNotFound,					/**< No player with the specified number */
 		TeamCountOutOfRange,			/**< Maximum number of teams */
+		SpectateFocusUsage,				/**< Help for the /focus command */
+		SpectateFocusStarted,			/**< Player name, an admin locked the camera of all spectators onto the player */
+		SpectateFocusEnded,				/**< An admin released the camera of the spectators */
+		SpectateFocusLost,				/**< Player name, the focused player left the game, which released the camera of the spectators */
+		SpectateFocusNotPlaying,		/**< Player name, the player can't be focused, because they're not in the game */
 
 		// Polls
 		PollStartedRestart = 128,		/**< Poll to restart the playlist started */

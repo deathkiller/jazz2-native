@@ -393,6 +393,27 @@ namespace Jazz2::Multiplayer
 		void SetPlayerSpectateMode(Actors::Player* player, SpectateMode mode);
 		/** @brief Client-side method to request spectate mode */
 		void RequestSpectateMode(bool enable);
+		/**
+		 * @brief Asks to bring a local spectator back into the game as the character it played last
+		 *
+		 * Unlike @ref RequestSpectateMode(), only the given player rejoins, so it works for each player of a splitscreen
+		 * session on its own. The server applies the same rules as for any other request to stop spectating.
+		 */
+		void RequestJoinFromSpectate(Actors::Player* player);
+		/**
+		 * @brief Returns `true` if the local spectator may fly the camera itself
+		 *
+		 * The server can disable the free camera, a spectator is then always locked onto somebody - unless there is
+		 * nobody to watch.
+		 */
+		bool IsSpectateFreeCameraAllowed(const Actors::Player* player) const;
+		/**
+		 * @brief Returns `true` if the local spectator is locked onto the player an admin focused all spectators on
+		 *
+		 * Set by the `/focus` command of an admin. The admins themselves keep their own camera, and the lock only holds
+		 * while the focused player can be watched.
+		 */
+		bool IsSpectateFocusLocking(const Actors::Player* player) const;
 		/** @brief Returns `true` if the local player is currently spectating */
 		bool IsSpectating();
 		/** @brief Returns `true` if spectate mode is enabled by the server */
@@ -420,12 +441,13 @@ namespace Jazz2::Multiplayer
 		/**
 		 * @brief Moves the local spectator to the next/previous player to follow
 		 *
-		 * The free camera is one step of the cycle (right after the last player), so a single button can start
-		 * following, step through everyone and drop back to flying the camera by hand.
+		 * The free camera is one step of the cycle (right after the last player) if @p includeFreeCamera is set, so
+		 * a single button can start following, step through everyone and drop back to flying the camera by hand.
 		 *
 		 * @param direction  @cpp 1 @ce for the next player, @cpp -1 @ce for the previous one
+		 * @param includeFreeCamera  Whether the free camera is a step of the cycle
 		 */
-		void CycleSpectateFollow(std::int32_t direction);
+		void CycleSpectateFollow(std::int32_t direction, bool includeFreeCamera);
 		/** @brief Stops following and hands the camera back to the spectator */
 		void StopSpectateFollow();
 		/** @brief Shows the in-game lobby so the local player can (re)select a character, (re)joining the game on confirmation */
@@ -792,6 +814,7 @@ namespace Jazz2::Multiplayer
 #endif
 		std::uint32_t _lastSpawnedActorId;	// Server: last assigned actor/player ID, Client: ID assigned by server
 		std::uint32_t _spectateFollowActorId;	// Local only: actor ID the local spectator follows, or SpectateFreeCamera
+		std::uint32_t _spectateFocusActorId;	// Actor ID an admin locked all spectators onto (see /focus), or SpectateFreeCamera
 		std::int32_t _waitingForPlayerCount;	// Client: number of players needed to start the game
 		std::uint32_t _lastUpdated; // Server/Client: last update from the server
 		std::uint32_t _lastObjectDrawsUpdate;	// Client: newest update of the script draws, older ones are dropped
@@ -865,6 +888,10 @@ namespace Jazz2::Multiplayer
 		bool CanLeaveSpectateMode(const Peer& peer, const PeerDescriptor& peerDesc);
 		/** @brief Moves an idle remote player to spectate mode and tells them how to rejoin, see @ref ServerConfiguration::IdleSpectateTimeSecs */
 		void MoveIdlePlayerToSpectate(const Peer& peer);
+		/** @brief Locks the camera of all spectators onto a player, or releases it with @ref SpectateFreeCamera, and tells the clients */
+		void SetSpectateFocus(std::uint32_t actorId);
+		/** @brief Handles the `/focus` command of an admin */
+		void ProcessSpectateFocusCommand(const Peer& peer, StringView arg);
 		// Shows the message on this machine if the peer is local, otherwise sends it to be formatted there
 		void SendServerMessage(const Peer& peer, ServerMessageDisplay display, UI::MessageLevel level, const ServerMessage& message);
 		// Sends the message to every peer the predicate accepts, which shows it in its own language

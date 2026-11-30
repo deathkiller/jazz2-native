@@ -28,6 +28,9 @@ namespace Jazz2::Actors::Bosses
 			return true;
 		}
 
+		/** @brief Returns the state as the original game numbers it: 28 choosing, 6 jumping up, 19 falling, 29 landing, 22 spitting fire, 34 spinning */
+		std::int32_t GetLegacyState() const;
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;

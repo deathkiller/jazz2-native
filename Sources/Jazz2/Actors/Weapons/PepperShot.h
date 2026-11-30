@@ -9,7 +9,8 @@ namespace Jazz2::Actors::Weapons
 		
 		Projectile of the pepper spray (Spaz's special weapon), fired as a short-range spread of fast, briefly-lived
 		particles with randomized speed and lifetime that fan out and quickly fade. The powered-up variant flies
-		faster, lives longer and emits light.
+		faster, lives longer and emits light. With the second parameter set it's a fireball instead, as the weapon
+		fires when a level gives it a normal spread: a single fast bullet straight ahead.
 	*/
 	class PepperShot : public ShotBase
 	{
@@ -37,5 +38,6 @@ namespace Jazz2::Actors::Weapons
 	private:
 		Vector2f _gunspotPos;
 		std::uint8_t _fired;
+		bool _fireball;
 	};
 }

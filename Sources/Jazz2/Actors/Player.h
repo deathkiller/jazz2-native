@@ -1484,6 +1484,8 @@ namespace Jazz2::Actors
 
 		/** @brief Fires currently equipped weapon */
 		virtual bool FireCurrentWeapon(WeaponType weaponType);
+		/** @brief Returns the interval of a held fire in frames with the given number of fast fire pickups */
+		static float GetFireIntervalFrames(std::int32_t fastFire);
 		/** @brief Emits weapon flare after firing */
 		virtual void EmitWeaponFlare();
 		/** @brief Sets current weapon */
@@ -1906,8 +1908,6 @@ namespace Jazz2::Actors
 		void SwitchToNextWeapon();
 		// Picks the nearest lower weapon with ammo after one ran out
 		void SwitchToLowerWeapon();
-		// Held fire interval in frames with the given number of fast fire pickups
-		static float GetFireIntervalFrames(std::int32_t fastFire);
 		// Moves the start of a shot to where the original starts it
 		void ApplyShotSpawnPoint(Vector3i& initialPos, Vector2f gunspotPos) const;
 		template<typename T, WeaponType weaponType>

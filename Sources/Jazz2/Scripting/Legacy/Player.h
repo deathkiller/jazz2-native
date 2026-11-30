@@ -203,7 +203,8 @@ namespace Jazz2::Scripting
 			/**
 			 * @brief Returns the remaining invincibility in ticks
 			 *
-			 * Assigning a positive value makes the player invincible for that long, 0 or less ends it.
+			 * Assigning a positive value makes the player invincible for that long, a negative value invincible without the
+			 * effect showing for that long (it reads negative then), 0 ends it.
 			 * @partialsupport Invincibility and `blink` share one timer, starting one ends the other.
 			 */
 			std::int32_t get_invincibility() const;
@@ -230,7 +231,8 @@ namespace Jazz2::Scripting
 			/**
 			 * @brief Extends the player's invincibility
 			 *
-			 * @param duration Ticks to add, a negative value shortens it but never below 0
+			 * @param duration Ticks to add to a positive invincibility, to subtract from a negative one, without any a negative
+			 *		value starts a hidden one
 			 * @return The remaining invincibility in ticks
 			 * @partialsupport While the player blinks, the blinking ends and the invincibility starts from 0.
 			 */
@@ -407,12 +409,18 @@ namespace Jazz2::Scripting
 			std::int32_t set_stoned(std::int32_t value);
 
 			/**
-			 * @brief Buttstomp phase of the player
+			 * @brief Returns the buttstomp phase of the player, below 41 while buttstomping and 50 otherwise
 			 *
-			 * The game refreshes it, so assigning it has no lasting effect.
-			 * @partialsupport Reads only 1 while the player is buttstomping and 50 otherwise, not the phases between.
+			 * @partialsupport Reads only 1 while the player is buttstomping, not the phases between.
 			 */
-			std::int32_t buttstomp = 0;
+			std::int32_t get_buttstomp() const;
+			/**
+			 * @brief Sets the buttstomp phase of the player
+			 *
+			 * A value of 41 or more ends a buttstomp at once, so a speed assigned next isn't overridden by it (a bounce off
+			 * an enemy). Other values have no lasting effect.
+			 */
+			std::int32_t set_buttstomp(std::int32_t value);
 			/**
 			 * @brief Returns how many more ticks the helicopter ears last
 			 *
@@ -428,12 +436,17 @@ namespace Jazz2::Scripting
 			 */
 			std::int32_t helicopterElapsed = 0;
 			/**
-			 * @brief Special move the player is performing
+			 * @brief Returns the special move the player is performing, 0 when there's none
 			 *
-			 * 0 when there's none. The game refreshes it, so assigning it has no lasting effect.
 			 * @partialsupport A non-zero value identifies the move rather than how long it has lasted.
 			 */
-			std::int32_t specialMove = 0;
+			std::int32_t get_specialMove() const;
+			/**
+			 * @brief Sets the special move the player is performing
+			 *
+			 * 0 ends the current special move at once, other values have no lasting effect.
+			 */
+			std::int32_t set_specialMove(std::int32_t value);
 			/**
 			 * @brief Returns how many ticks the player has been idle
 			 *
@@ -1186,6 +1199,9 @@ namespace Jazz2::Scripting
 			bool _invisible = false;
 			// On a client, the number of a player of another machine it stands for, -1 for none (see GetRemoteActor())
 			std::int32_t _remotePlayerID;
+			// The fur a script gave a player that isn't in the game, and the row of the palette of it (-1 for none), scripts draw by it
+			std::uint32_t _absentFur;
+			std::int32_t _absentPaletteOffset;
 
 			void ApplyYSpeed(float value);
 			// Returns the actor of the player of another machine it stands for, `nullptr` if it's none or not here

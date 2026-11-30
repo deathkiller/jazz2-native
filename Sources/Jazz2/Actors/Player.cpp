@@ -332,7 +332,7 @@ namespace Jazz2::Actors
 
 	bool Player::CanMoveVertically() const
 	{
-		return (_inWater || _activeModifier != Modifier::None || IsBird());
+		return (_inWater || _activeModifier != Modifier::None || IsBird() || _playerType == PlayerType::Spectate);
 	}
 
 	bool Player::IsInWater() const
@@ -347,7 +347,8 @@ namespace Jazz2::Actors
 
 	bool Player::IsFiringShield(WeaponType weaponType) const
 	{
-		return (weaponType == WeaponType::Blaster && _activeShield != ShieldType::None);
+		// The blaster by default, a level may have other weapons replaced too, as JJ2+
+		return (_activeShield != ShieldType::None && _levelHandler->GetWeaponDefinition(weaponType).Options.ReplacedByShield);
 	}
 
 	bool Player::IsLedgeClimbAllowed() const
@@ -5581,8 +5582,6 @@ namespace Jazz2::Actors
 
 		if (_levelHandler->PlayerActionPressed(this, PlayerAction::Run)) {
 			speed *= 2.0f;
-		} else if (_levelHandler->PlayerActionPressed(this, PlayerAction::Jump)) {
-			speed *= 0.5f;
 		}
 
 		auto levelBounds = _levelHandler->GetLevelBounds();
@@ -5999,8 +5998,20 @@ namespace Jazz2::Actors
 			}
 		}
 
-		uint8_t shotParams[1] = { _inventory.WeaponUpgrades[(std::int32_t)WeaponType::Pepper] };
-		for (std::int32_t i = 0; i < 2; i++) {
+		// A level that gives the weapon a normal spread has it fire single fireballs, as in JJ2+ (and the original before it)
+		bool fireball = (_levelHandler->GetWeaponDefinition(WeaponType::Pepper).Options.Spread == WeaponSpread::Normal);
+		uint8_t shotParams[2] = { _inventory.WeaponUpgrades[(std::int32_t)WeaponType::Pepper], std::uint8_t(fireball ? 1 : 0) };
+		if (fireball) {
+			std::shared_ptr<Weapons::PepperShot> shot = std::make_shared<Weapons::PepperShot>();
+			shot->OnActivated(ActorActivationDetails(
+				_levelHandler,
+				initialPos,
+				shotParams
+			));
+			shot->OnFire(shared_from_this(), gunspotPos, _speed, angle, facingLeft);
+			_levelHandler->AddActor(shot);
+		}
+		for (std::int32_t i = 0; i < (fireball ? 0 : 2); i++) {
 			float shotAngle = angle + Random().NextFloat(-0.2f, 0.2f);
 			if (!_inWater) {
 				float turn = float(_pepperAim) * (fRadAngle360 / 1024.0f);
@@ -6122,7 +6133,20 @@ namespace Jazz2::Actors
 			} else if (definition.Kind == WeaponKind::Custom) {
 				ammoDecrease = definition.GetCustom().Fire.AmmoPerShot;
 			}
-		} else if (definition.Kind == WeaponKind::Custom && !(IsFiringShield(weaponType) && definition.Options.ReplacedByShield)) {
+		} else if (weaponType != WeaponType::Blaster && IsFiringShield(weaponType)) {
+			// Another weapon a level has replaced by the shield fires its shots, spending its ammo
+			switch (_activeShield) {
+				case ShieldType::Fire: {
+					if (_inWater) {
+						return false;
+					}
+					FireWeapon<Weapons::ShieldFireShot, WeaponType::Blaster>(ShieldFireInterval, 0.0f, true);
+					break;
+				}
+				case ShieldType::Water: FireWeapon<Weapons::ShieldWaterShot, WeaponType::Blaster>(ShieldFireInterval, 0.0f); break;
+				default: FireWeapon<Weapons::ShieldLightningShot, WeaponType::Blaster>(ShieldFireInterval, 0.0f); break;
+			}
+		} else if (definition.Kind == WeaponKind::Custom && !IsFiringShield(weaponType)) {
 			if (!FireCustomWeapon(weaponType, definition, ammoDecrease)) {
 				return false;
 			}
@@ -6678,7 +6702,7 @@ namespace Jazz2::Actors
 		carryOver.Type = GetPersistentPlayerType();
 		carryOver.Lives = (_lives > UINT8_MAX ? UINT8_MAX : (std::uint8_t)_lives);
 		carryOver.Score = _score;
-		carryOver.FoodEaten = (_inventory.FoodEaten > UINT8_MAX ? UINT8_MAX : (std::uint8_t)_inventory.FoodEaten);
+		carryOver.FoodEaten = (std::uint8_t)(_inventory.FoodEaten % 100);
 		carryOver.CurrentWeapon = _currentWeapon;
 
 		for (std::size_t i = 0; i < arraySize(carryOver.Gems); i++) {
@@ -6948,7 +6972,8 @@ namespace Jazz2::Actors
 
 	void Player::WarpToPosition(Vector2f pos, WarpFlags flags)
 	{
-		if ((flags & WarpFlags::Fast) == WarpFlags::Fast) {
+		// A spectator has nothing to show, the warp animations would make it visible
+		if ((flags & WarpFlags::Fast) == WarpFlags::Fast || _playerType == PlayerType::Spectate) {
 			_warpingTo = 0;
 			Vector2f posPrev = _pos;
 			bool hideTrail = (posPrev - pos).Length() > 250.0f;
@@ -7676,13 +7701,10 @@ namespace Jazz2::Actors
 	{
 		PlayPlayerSfx(isDrinkable ? "PickupDrink"_s : "PickupFood"_s);
 
+		// The original keeps counting, every hundredth piece starts a rush where it's allowed (level scripts wait for 100)
 		_inventory.FoodEaten++;
-		if (_inventory.FoodEaten >= 100) {
-			// Every hundredth piece counts, also one eaten while the rush is not allowed
-			_inventory.FoodEaten = _inventory.FoodEaten % 100;
-			if (_levelHandler->CanActivateSugarRush()) {
-				ActivateSugarRush(SugarRushDuration);
-			}
+		if ((_inventory.FoodEaten % 100) == 0 && _levelHandler->CanActivateSugarRush()) {
+			ActivateSugarRush(SugarRushDuration);
 		}
 	}
 

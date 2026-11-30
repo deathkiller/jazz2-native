@@ -376,6 +376,7 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Demon.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Doggy.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Dragon.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Butterfly.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Dragonfly.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/FatChick.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Fencer.cpp
@@ -397,10 +398,12 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/TurtleShell.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/TurtleTough.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/TurtleTube.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/WaypointFlight.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Witch.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Bosses/BossBase.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Bosses/Bilsy.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Bosses/Bolly.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Bosses/TurtleRocket.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Bosses/Bubba.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Bosses/Devan.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Enemies/Bosses/DevanRemote.cpp

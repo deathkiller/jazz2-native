@@ -23,8 +23,16 @@ namespace Jazz2::Actors::Collectibles
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
 
+		/** @brief Sets the color of the gems it breaks into, 0 red, 1 green, 2 blue, 3 purple */
+		void SetGemColor(std::uint8_t color) {
+			_gemColor = color;
+		}
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnPerish(ActorBase* collider) override;
+
+	private:
+		std::uint8_t _gemColor;
 	};
 }

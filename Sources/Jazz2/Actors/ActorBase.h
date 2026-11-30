@@ -135,6 +135,10 @@ namespace Jazz2::Actors
 		virtual bool OnTileDeactivated(ActorBase* actor) {
 			return true;
 		}
+		/** @brief Returns `false` if homing shots should leave the object alone */
+		virtual bool IsTarget() const {
+			return true;
+		}
 	};
 #endif
 

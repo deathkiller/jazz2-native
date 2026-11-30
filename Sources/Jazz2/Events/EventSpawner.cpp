@@ -15,6 +15,7 @@
 
 #include "../Actors/Enemies/Bat.h"
 #include "../Actors/Enemies/Bee.h"
+#include "../Actors/Enemies/Butterfly.h"
 #include "../Actors/Enemies/Caterpillar.h"
 #include "../Actors/Enemies/Crab.h"
 #include "../Actors/Enemies/Demon.h"
@@ -51,6 +52,7 @@
 #include "../Actors/Enemies/Bosses/Queen.h"
 #include "../Actors/Enemies/Bosses/Robot.h"
 #include "../Actors/Enemies/Bosses/TurtleBoss.h"
+#include "../Actors/Enemies/Bosses/TurtleRocket.h"
 #include "../Actors/Enemies/Bosses/Uterus.h"
 
 #include "../Actors/Environment/AirboardGenerator.h"
@@ -145,6 +147,7 @@ namespace Jazz2::Events
 		RegisterSpawnable<Enemies::Turtle>(EventType::EnemyTurtle);
 		RegisterSpawnable<Enemies::Lizard>(EventType::EnemyLizard);
 		RegisterSpawnable<Enemies::LizardFloat>(EventType::EnemyLizardFloat);
+		RegisterSpawnable<Enemies::Butterfly>(EventType::EnemyButterfly);
 		RegisterSpawnable<Enemies::Dragon>(EventType::EnemyDragon);
 		RegisterSpawnable<Enemies::SuckerFloat>(EventType::EnemySuckerFloat);
 		RegisterSpawnable<Enemies::Sucker>(EventType::EnemySucker);
@@ -182,6 +185,7 @@ namespace Jazz2::Events
 		RegisterSpawnable<Bosses::TurtleBoss>(EventType::BossTurtleTough);
 		RegisterSpawnable<Bosses::Bubba>(EventType::BossBubba);
 		RegisterSpawnable<Bosses::Bolly>(EventType::BossBolly);
+		RegisterSpawnable<Bosses::TurtleRocket>(EventType::BossTurtleRocket);
 
 		// Collectibles
 		RegisterSpawnable<Collectibles::AmmoCollectible>(EventType::Ammo);

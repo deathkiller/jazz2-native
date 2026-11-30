@@ -373,11 +373,16 @@ namespace Jazz2::UI
 					}
 				}
 
+				auto players = _levelHandler->GetPlayers();
+				bool isSpectating = (!players.empty() && players[0]->_playerType == PlayerType::Spectate);
 				for (std::uint32_t i = 0; i < TouchButtonsCount; i++) {
 					auto& button = _touchButtons[i];
 					if (PreferencesCache::EnableTouchJoystick && i <= 4) {
 						continue;  // D-pad managed by joystick
-					} 
+					}
+					if (isSpectating && button.Action == PlayerAction::ChangeWeapon) {
+						continue;  // Hidden, see OnDrawTouchButtons()
+					}
 					if (button.Action != PlayerAction::None) {
 						if (button.CurrentPointerId == -1 && IsOnButton(button, x, y)) {
 							button.CurrentPointerId = event.ActionIndex;
@@ -1181,6 +1186,10 @@ namespace Jazz2::UI
 			if (player == nullptr && button.Action != PlayerAction::Menu && button.Action != PlayerAction::Console) {
 				continue;
 			}
+			// A spectator has no weapons
+			if (button.Action == PlayerAction::ChangeWeapon && player != nullptr && player->_playerType == PlayerType::Spectate) {
+				continue;
+			}
 
 			Texture* texture = nullptr;
 			if (isConsoleVisible) {
@@ -1243,6 +1252,14 @@ namespace Jazz2::UI
 	Rectf HUD::GetSafeView() const
 	{
 		return PreferencesCache::ApplySafeArea(Rectf(0.0f, 0.0f, (float)ViewSize.X, (float)ViewSize.Y), ViewSize);
+	}
+
+	Input::InputDeviceType HUD::GetLastInputDevice(std::int32_t playerIndex) const
+	{
+		if (playerIndex < 0 || playerIndex >= ControlScheme::MaxSupportedPlayers) {
+			playerIndex = 0;
+		}
+		return _levelHandler->_playerInputs[playerIndex].LastDevice;
 	}
 
 #if defined(NCINE_HAS_TOUCH_CONTROLS)

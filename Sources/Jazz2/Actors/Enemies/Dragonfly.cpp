@@ -78,8 +78,29 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
+	std::int32_t Dragonfly::GetLegacyState() const
+	{
+		switch (_state) {
+			case StateFlying: return 8;
+			case StateHovering: return 13;
+			case StateDiving: return 22;
+			case StateReturning: return 30;
+			default: return 28;
+		}
+	}
+
+	void Dragonfly::ReturnHome()
+	{
+		_basePos = _pos;
+		_speedPerTick = Vector2f::Zero;
+		_state = StateReturning;
+		_counter = 0;
+	}
+
 	void Dragonfly::AdvanceTick()
 	{
+		// Something else may have moved it since (a level script)
+		_basePos = _pos;
 		_counter++;
 
 		// Measured in JJ2+: the wings beat every 6 ticks at rest and on the way home, every 2 ticks while it's after a player

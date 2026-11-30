@@ -1675,6 +1675,10 @@ namespace Jazz2::Scripting
 						return std::max<std::int32_t>(player->GetPaletteOffset(), 0);
 					}
 				}
+				// A player that isn't in the game, by the fur a script gave it
+				if (param < arraySize(_absentPlayers) && _absentPlayers[param] != nullptr) {
+					return std::max<std::int32_t>(_absentPlayers[param]->_absentPaletteOffset, 0);
+				}
 				return 0;
 			}
 			case Legacy::spriteType_MAPPING:

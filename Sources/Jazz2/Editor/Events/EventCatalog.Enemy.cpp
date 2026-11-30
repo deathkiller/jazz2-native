@@ -74,6 +74,22 @@ namespace Jazz2::Editor::EventCatalogParts
 			{ EventPreviewCase::AnyValue, "Enemy/Doggy", std::uint32_t(AnimState::Walk) }
 		};
 
+		static const ParamOption ButterflyDirections[] = {
+			// TRANSLATORS: Choices of a parameter of an event (directions)
+			{ _x("editor", "Right"), 0 }, { _x("editor", "Down right"), 1 }, { _x("editor", "Down"), 2 }, { _x("editor", "Down left"), 3 },
+			{ _x("editor", "Left"), 4 }, { _x("editor", "Up left"), 5 }, { _x("editor", "Up"), 6 }, { _x("editor", "Up right"), 7 }
+		};
+		static const EventParamField ButterflyFields[] = {
+			// TRANSLATORS: Parameter of an event in the event properties
+			UIntField(_x("editor", "Speed"), 0, 8, 0, 63)
+				.WithDescription(_x("editor", "In quarters of a pixel per tick of the original game")),
+			// TRANSLATORS: Parameter of an event in the event properties
+			EnumField(_x("editor", "Direction"), 1, 8, ButterflyDirections),
+			// TRANSLATORS: Parameter of an event in the event properties
+			BoolField(_x("editor", "As generated"), 2)
+				.WithDescription(_x("editor", "Flies up at speed 8, as one made by a generator does")),
+		};
+
 		static const EventParamField LizardFloatFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties
 			EnumField(_x("editor", "Theme"), 0, 8, XmasThemes),
@@ -117,6 +133,17 @@ namespace Jazz2::Editor::EventCatalogParts
 			// TRANSLATORS: Parameter of a boss event, the level text shown at the end of the fight
 			TextIdField(_x("editor", "End text"), 1)
 				.WithDescription(_x("editor", "Level text shown when the boss is defeated")),
+		};
+
+		static const EventParamField TurtleRocketFields[] = {
+			// TRANSLATORS: Parameter of a boss event, the level text shown at the end of the fight
+			TextIdField(_x("editor", "End text"), 1)
+				.WithDescription(_x("editor", "Level text shown when the boss is defeated")),
+			// TRANSLATORS: Parameter of an event in the event properties
+			UIntField(_x("editor", "Speed"), 2, 8, 0, 63)
+				.WithDescription(_x("editor", "In quarters of a pixel per tick of the original game, 0 flies after Area ID events around it instead")),
+			// TRANSLATORS: Parameter of an event in the event properties
+			EnumField(_x("editor", "Direction"), 3, 8, ButterflyDirections),
 		};
 
 		static const EventParamField DevanRemoteFields[] = {
@@ -235,6 +262,9 @@ namespace Jazz2::Editor::EventCatalogParts
 				_x("editor", "Flies on a copter and drops bombs, falls as a lizard when hit."),
 				LizardFloatFields, "Enemy/LizardFloat", std::uint32_t(AnimState::Idle), EventTraits::Object)
 				.WithPreviewCases(0, LizardFloatPreview),
+			DescribeEvent(EventType::EnemyButterfly, "EnemyButterfly", "Butterfly", EventCategory::Enemy,
+				_x("editor", "Flies in a straight line through walls, steered by Area ID events of the original game."),
+				ButterflyFields, "Enemy/Butterfly", std::uint32_t(AnimState::Idle), EventTraits::Object),
 
 			DescribeEvent(EventType::BossTweedle, "BossTweedle", "Tweedle", EventCategory::Boss,
 				_x("editor", "Not implemented by the game."),
@@ -273,6 +303,9 @@ namespace Jazz2::Editor::EventCatalogParts
 			DescribeEvent(EventType::BossBolly, "BossBolly", "Bolly", EventCategory::Boss,
 				_x("editor", "Flies after players with a spiked chain and fires rockets."),
 				BossFields, "Boss/Bolly", std::uint32_t(AnimState::Idle), EventTraits::Object),
+			DescribeEvent(EventType::BossTurtleRocket, "BossTurtleRocket", "Rocket Turtle", EventCategory::Boss,
+				_x("editor", "Invisible until activated, then flies steered by Area ID events of the original game, it doesn't hurt on touch."),
+				TurtleRocketFields, "Boss/TurtleRocket", 1073741824u, EventTraits::Object),
 
 			DescribeEvent(EventType::TurtleShell, "TurtleShell", "Turtle Shell", EventCategory::Enemy,
 				_x("editor", "Slides when shot and hurts enemies it hits."),

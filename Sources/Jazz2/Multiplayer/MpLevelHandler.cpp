@@ -208,7 +208,7 @@ namespace Jazz2::Multiplayer
 	// TODO: levelState is unused, it needs to be set after LevelState::InitialUpdatePending is processed
 	MpLevelHandler::MpLevelHandler(IRootController* root, NetworkManager* networkManager, MpLevelHandler::LevelState levelState)
 		: LevelHandler(root), _networkManager(networkManager), _updateTimeLeft(1.0f), _gameTimeLeft(0.0f),
-			_levelState(LevelState::InitialUpdatePending), _forceResyncPending(true), _enableSpawning(true), _enqueuedPlaylistChange(false), _lastSpawnedActorId(-1), _spectateFollowActorId(SpectateFreeCamera), _waitingForPlayerCount(0),
+			_levelState(LevelState::InitialUpdatePending), _forceResyncPending(true), _enableSpawning(true), _enqueuedPlaylistChange(false), _lastSpawnedActorId(-1), _spectateFollowActorId(SpectateFreeCamera), _spectateFocusActorId(SpectateFreeCamera), _waitingForPlayerCount(0),
 			_lastUpdated(0), _lastObjectDrawsUpdate(0), _seqNumWarped(0), _lastSentPressedActions(0), _suppressRemoting(false), _ignorePackets(false), _changingCharacterInLobby(false),
 			_controllableExternal(true), _autoWeightTreasure(false), _activePoll(VoteType::None), _activePollTimeLeft(0.0f), _recalcPositionInRoundTime(0.0f),
 			_overtimeTimeLeft(0.0f), _overtimeStarted(false), _raceFinishedCount(0), _roundStartedFrames(0.0f),
@@ -575,6 +575,26 @@ namespace Jazz2::Multiplayer
 					MoveIdlePlayerToSpectate(peer);
 				}
 				CheckGameEnds();
+			}
+
+			if DEATH_UNLIKELY(_spectateFocusActorId != SpectateFreeCamera) {
+				// The focused player disconnected, started spectating or finished the race, so the spectators are let go
+				Vector2f focusPos;
+				if (!TryGetSpectatablePlayerPos(_spectateFocusActorId, focusPos)) {
+					String focusName;
+					for (auto& [peer, peerDesc] : *_networkManager->GetPeers()) {
+						if (peerDesc->Player != nullptr && (std::uint32_t)peerDesc->Player->_playerIndex == _spectateFocusActorId) {
+							focusName = peerDesc->PlayerName;
+							break;
+						}
+					}
+					SetSpectateFocus(SpectateFreeCamera);
+					if (!focusName.empty()) {
+						SendMessageToAllPlayers(ServerMessage(ServerMessageType::SpectateFocusLost, focusName));
+					} else {
+						SendMessageToAllPlayers(ServerMessage(ServerMessageType::SpectateFocusEnded));
+					}
+				}
 			}
 
 			if DEATH_UNLIKELY(_activePoll != VoteType::None) {
@@ -3585,6 +3605,11 @@ namespace Jazz2::Multiplayer
 			}
 			return true;
 #endif
+		} else if (line == "/focus"_s || line.hasPrefix("/focus "_s)) {
+			if (isAdmin) {
+				ProcessSpectateFocusCommand(peer, line.exceptPrefix(6).trimmed());
+			}
+			return true;
 		} else if (line.hasPrefix("/ip "_s)) {
 			if (isAdmin) {
 				if (auto playerName = line.exceptPrefix("/ip "_s)) {
@@ -3993,8 +4018,8 @@ namespace Jazz2::Multiplayer
 				// TRANSLATORS: Alert in multiplayer, shown to a player who was moved to spectate mode for inactivity
 				return _("\n\nYou were idle, so you are spectating now");
 			case ServerMessageType::IdleSpectateHelp:
-				// TRANSLATORS: Message in the console in multiplayer, shown to a player who was moved to spectate mode for inactivity
-				return _("You were idle for too long, so you are spectating now. Choose \"Join Game\" in the pause menu to play again.");
+				// TRANSLATORS: Message in the console in multiplayer, shown to a player who was moved to spectate mode for inactivity, "Fire" is the name of the action
+				return _("You were idle for too long, so you are spectating now. Hold Fire or choose \"Join Game\" in the pause menu to play again.");
 			case ServerMessageType::ScriptsDisabledSpectate:
 				// TRANSLATORS: Alert in multiplayer, shown to a player who can only spectate because the level needs scripts, which are disabled in the options
 				return _("\n\nScripts are disabled, so you can only spectate");
@@ -4031,6 +4056,21 @@ namespace Jazz2::Multiplayer
 			case ServerMessageType::TeamCountOutOfRange:
 				// TRANSLATORS: Reply in the console to the /set teamcount command of a server admin, {} is the maximum number of teams
 				return _f("Value out of range (2-{})", message.GetNumber(0));
+			case ServerMessageType::SpectateFocusUsage:
+				// TRANSLATORS: Help for the /focus command in the console, keep the command, "#" and "off" as they are, <#player|name|off> stands for the player number or name
+				return _("Usage: /focus <#player|name|off>");
+			case ServerMessageType::SpectateFocusStarted:
+				// TRANSLATORS: Message in the console of all players in multiplayer when an admin locked the camera of all spectators onto a player, {} is player name
+				return _f("An admin locked the camera of all spectators onto {}", message.GetText(0));
+			case ServerMessageType::SpectateFocusEnded:
+				// TRANSLATORS: Message in the console of all players in multiplayer when an admin released the camera of the spectators
+				return _("Spectators can watch anyone again");
+			case ServerMessageType::SpectateFocusLost:
+				// TRANSLATORS: Message in the console of all players in multiplayer when the player all spectators watched left the game, {} is player name
+				return _f("{} left the game, spectators can watch anyone again", message.GetText(0));
+			case ServerMessageType::SpectateFocusNotPlaying:
+				// TRANSLATORS: Reply in the console to the /focus command of a server admin, {} is player name
+				return _f("{} is not in the game, spectators can only watch players", message.GetText(0));
 
 			case ServerMessageType::PollStartedRestart:
 				// TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
@@ -4531,7 +4571,7 @@ namespace Jazz2::Multiplayer
 		return false;
 	}
 
-	void MpLevelHandler::CycleSpectateFollow(std::int32_t direction)
+	void MpLevelHandler::CycleSpectateFollow(std::int32_t direction, bool includeFreeCamera)
 	{
 		SmallVector<std::uint32_t, 0> candidates;
 		CollectSpectateFollowCandidates(candidates);
@@ -4552,14 +4592,58 @@ namespace Jazz2::Multiplayer
 			}
 		}
 
-		std::int32_t next = current + (direction >= 0 ? 1 : -1);
-		if (next > count) {
-			next = 0;
-		} else if (next < 0) {
-			next = count;
+		std::int32_t steps = (includeFreeCamera ? count + 1 : count);
+		std::int32_t next;
+		if (current == count && !includeFreeCamera) {
+			// Locked on nobody yet, so the first step lands on either end of the list
+			next = (direction >= 0 ? 0 : count - 1);
+		} else {
+			next = (current + (direction >= 0 ? 1 : -1) + steps) % steps;
 		}
 
 		_spectateFollowActorId = (next == count ? SpectateFreeCamera : candidates[next]);
+	}
+
+	void MpLevelHandler::RequestJoinFromSpectate(Actors::Player* player)
+	{
+		if (!_isServer) {
+			// A client has only one player of its own
+			RequestSpectateMode(false);
+			return;
+		}
+
+		// Deferred, it's called while the actors are updated and it replaces the actor of the player
+		std::int32_t playerIndex = player->_playerIndex;
+		InvokeAsync([this, playerIndex]() {
+			// Looked up first, the peer map stays locked while iterating and SetPlayerSpectateMode() looks up peers
+			Peer localPeer;
+			std::shared_ptr<PeerDescriptor> localPeerDesc;
+			for (auto& [playerPeer, peerDesc] : *_networkManager->GetPeers()) {
+				if (!peerDesc->RemotePeer && peerDesc->Player != nullptr && peerDesc->Player->_playerIndex == playerIndex) {
+					localPeer = playerPeer;
+					localPeerDesc = peerDesc;
+					break;
+				}
+			}
+			if (localPeerDesc != nullptr && (localPeerDesc->IsSpectating & SpectateMode::Mask) != SpectateMode::None &&
+				CanLeaveSpectateMode(localPeer, *localPeerDesc)) {
+				SetPlayerSpectateMode(localPeerDesc->Player, SpectateMode::None);
+			}
+		});
+	}
+
+	bool MpLevelHandler::IsSpectateFreeCameraAllowed(const Actors::Player* player) const
+	{
+		auto peerDesc = static_cast<const MpPlayer*>(player)->GetPeerDescriptor();
+		// Until the spectate state arrives from the server, nothing is known about the flag
+		if (peerDesc == nullptr || (peerDesc->IsSpectating & SpectateMode::Mask) == SpectateMode::None ||
+			(peerDesc->IsSpectating & SpectateMode::FreeCamera) != SpectateMode::None) {
+			return true;
+		}
+
+		SmallVector<std::uint32_t, 0> candidates;
+		CollectSpectateFollowCandidates(candidates);
+		return candidates.empty();
 	}
 
 	void MpLevelHandler::StopSpectateFollow()
@@ -4648,6 +4732,83 @@ namespace Jazz2::Multiplayer
 		SendServerMessage(peer, ServerMessageDisplay::Alert, UI::MessageLevel::Info, ServerMessage(ServerMessageType::IdleSpectate));
 		// The alert fades out before an away player is back, the message stays in the console
 		SendMessage(peer, UI::MessageLevel::Warning, ServerMessage(ServerMessageType::IdleSpectateHelp));
+	}
+
+	void MpLevelHandler::SetSpectateFocus(std::uint32_t actorId)
+	{
+		_spectateFocusActorId = actorId;
+
+		if (!_isLocalSession) {
+			// Zero for none, so it stays a single byte then
+			MemoryStream packet(6);
+			packet.WriteValue<std::uint8_t>((std::uint8_t)LevelPropertyType::SpectateFocus);
+			packet.WriteVariableUint32(actorId == SpectateFreeCamera ? 0 : actorId + 1);
+			_networkManager->SendTo([this](const Peer& peer) {
+				auto peerDesc = _networkManager->GetPeerDescriptor(peer);
+				return (peerDesc && peerDesc->LevelState >= PeerLevelState::LevelLoaded);
+			}, NetworkChannel::Main, (std::uint8_t)ServerPacketType::LevelSetProperty, packet);
+		}
+	}
+
+	void MpLevelHandler::ProcessSpectateFocusCommand(const Peer& peer, StringView arg)
+	{
+		if (arg.empty()) {
+			SendMessage(peer, UI::MessageLevel::Warning, ServerMessage(ServerMessageType::SpectateFocusUsage));
+			return;
+		}
+
+		if (StringUtils::lowercase(arg) == "off"_s) {
+			// The focus is owned by the main thread, a command of a client arrives on the network thread
+			InvokeAsync([this, peer]() {
+				if (_spectateFocusActorId == SpectateFreeCamera) {
+					SendMessage(peer, UI::MessageLevel::Confirm, "Spectators are not focused on anybody"_s);
+					return;
+				}
+				SetSpectateFocus(SpectateFreeCamera);
+				SendMessageToAllPlayers(ServerMessage(ServerMessageType::SpectateFocusEnded));
+			});
+			return;
+		}
+
+		std::int32_t playerIndex = (arg.hasPrefix('#') ? (std::int32_t)stou32(&arg[1], arg.size() - 1) : -1);
+		std::uint32_t actorId = SpectateFreeCamera;
+		String playerName;
+		bool isPlaying = false;
+		for (auto& [playerPeer, peerDesc] : *_networkManager->GetPeers()) {
+			if (peerDesc->Player != nullptr && (playerIndex >= 0 ? (peerDesc->Player->_playerIndex == playerIndex) : (peerDesc->PlayerName == arg))) {
+				actorId = (std::uint32_t)peerDesc->Player->_playerIndex;
+				playerName = peerDesc->PlayerName;
+				isPlaying = (peerDesc->IsSpectating == SpectateMode::None);
+				break;
+			}
+		}
+
+		if (actorId == SpectateFreeCamera) {
+			SendMessage(peer, UI::MessageLevel::Warning, ServerMessage(ServerMessageType::PlayerNotFound));
+		} else if (!isPlaying) {
+			SendMessage(peer, UI::MessageLevel::Warning, ServerMessage(ServerMessageType::SpectateFocusNotPlaying, playerName));
+		} else {
+			InvokeAsync([this, actorId, playerName = Death::move(playerName)]() {
+				SetSpectateFocus(actorId);
+				SendMessageToAllPlayers(ServerMessage(ServerMessageType::SpectateFocusStarted, playerName));
+			});
+		}
+	}
+
+	bool MpLevelHandler::IsSpectateFocusLocking(const Actors::Player* player) const
+	{
+		if (_spectateFocusActorId == SpectateFreeCamera) {
+			return false;
+		}
+
+		// The admins keep their own camera, one of them set the focus. Players of the server are its admins too.
+		auto peerDesc = static_cast<const MpPlayer*>(player)->GetPeerDescriptor();
+		if (peerDesc == nullptr || peerDesc->IsAdmin || (_isServer && !peerDesc->RemotePeer)) {
+			return false;
+		}
+
+		Vector2f pos;
+		return TryGetSpectatablePlayerPos(_spectateFocusActorId, pos);
 	}
 
 	void MpLevelHandler::ShowCharacterSelectLobby()
@@ -6070,6 +6231,17 @@ namespace Jazz2::Multiplayer
 				std::int32_t secsLeft = packet.ReadVariableInt32();
 				InvokeAsync([this, secsLeft]() {
 					static_cast<UI::Multiplayer::MpHUD*>(_hud.get())->ShowCountdown(secsLeft);
+				});
+				break;
+			}
+			case LevelPropertyType::SpectateFocus: {
+				std::uint32_t value = packet.ReadVariableUint32();
+				std::uint32_t actorId = (value == 0 ? SpectateFreeCamera : value - 1);
+
+				LOGD("[MP] ServerPacketType::LevelSetProperty::SpectateFocus - actorId: {}", (std::int32_t)actorId);
+
+				InvokeAsync([this, actorId]() {
+					_spectateFocusActorId = actorId;
 				});
 				break;
 			}
@@ -10546,6 +10718,15 @@ namespace Jazz2::Multiplayer
 					_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::LevelSetProperty, packet);
 				}
 
+				// A peer that joins while an admin has the spectators focused is locked as soon as it spectates
+				if (_spectateFocusActorId != SpectateFreeCamera) {
+					MemoryStream packet(6);
+					packet.WriteValue<std::uint8_t>((std::uint8_t)LevelPropertyType::SpectateFocus);
+					packet.WriteVariableUint32(_spectateFocusActorId + 1);
+
+					_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::LevelSetProperty, packet);
+				}
+
 				// Synchronize music
 				if (_musicCurrentPath != _musicDefaultPath) {
 					MemoryStream packet(6 + _musicCurrentPath.size());
@@ -12425,6 +12606,11 @@ namespace Jazz2::Multiplayer
 	{
 		// TODO: Reset ambient lighting
 		for (auto* player : _players) {
+			// A warp shows the player, which a spectator must never be
+			if (player->_playerType == PlayerType::Spectate) {
+				continue;
+			}
+
 			Vector2f spawnPosition = GetSpawnPoint(player->_playerTypeOriginal, static_cast<MpPlayer*>(player)->GetPeerDescriptor()->Team);
 			player->SetModifier(Actors::Player::Modifier::None);
 			player->SetShield(ShieldType::None, 0.0f);

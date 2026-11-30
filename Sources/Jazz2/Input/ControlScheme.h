@@ -41,6 +41,22 @@ namespace Jazz2::Input
 	DEATH_ENUM_FLAGS(NavigationFlags);
 
 	/**
+		@brief Kind of input device a player used last
+
+		Lets the interface show the bindings of the device the player is actually holding, see
+		@ref ControlScheme::FindTarget().
+	*/
+	enum class InputDeviceType : std::uint8_t
+	{
+		/** @brief Keyboard */
+		Keyboard,
+		/** @brief Gamepad */
+		Gamepad,
+		/** @brief On-screen touch controls */
+		Touch
+	};
+
+	/**
 		@brief Control mapping target
 		
 		Describes a single bindable input source as opaque packed data, encoding either a keyboard key
@@ -148,6 +164,19 @@ namespace Jazz2::Input
 		static MappingTarget CreateTarget(std::uint32_t gamepadIndex, ButtonName button);
 		/** @brief Creates mapping target for a given gamepad axis */
 		static MappingTarget CreateTarget(std::uint32_t gamepadIndex, AxisName axis, bool negative = false);
+
+		/** @brief Finds the first target of the action bound to a gamepad if @p gamepad is `true`, or to a key otherwise */
+		static bool FindTarget(std::int32_t playerIdx, PlayerAction action, bool gamepad, MappingTarget& result);
+		/** @brief Returns `true` if the target is a gamepad button or axis */
+		static bool IsGamepadTarget(MappingTarget target);
+		/** @brief Returns `true` if the target is a gamepad axis */
+		static bool IsGamepadAxisTarget(MappingTarget target);
+		/** @brief Returns the key of a keyboard target */
+		static Keys GetTargetKey(MappingTarget target);
+		/** @brief Returns the button of a gamepad button target */
+		static ButtonName GetTargetButton(MappingTarget target);
+		/** @brief Returns the axis of a gamepad axis target and which of its directions it is */
+		static AxisName GetTargetAxis(MappingTarget target, bool& isNegative);
 
 	private:
 		static constexpr std::uint32_t GamepadMask = 0x80000000u;

@@ -23,6 +23,11 @@ namespace Jazz2::Actors::Enemies
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
 
+		/** @brief Returns the state as the original game numbers it: 28 idle, 8 flying to the player, 13 hovering, 22 charging, 30 flying home */
+		std::int32_t GetLegacyState() const;
+		/** @brief Makes it fly home from where it is */
+		void ReturnHome();
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;

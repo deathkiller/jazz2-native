@@ -23,6 +23,11 @@ namespace Jazz2::Actors::Environment
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
 
+		/** @brief Returns the volume, 0 to 255 */
+		std::uint8_t GetVolume() const;
+		/** @brief Sets the volume, 0 to 255 - a silent one starts playing once it has some */
+		void SetVolume(std::uint8_t volume);
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
@@ -35,5 +40,7 @@ namespace Jazz2::Actors::Environment
 		std::uint8_t _sfx;
 		float _gain;
 		float _restartDelay;
+
+		void StartSound();
 	};
 }

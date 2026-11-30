@@ -173,7 +173,14 @@ namespace Jazz2::Actors::Weapons
 			Vector2f candPos[Capacity];
 			std::int32_t count = 0;
 			_levelHandler->FindCollisionActorsByRadius(_pos.X, _pos.Y, TargetRange, [this, &candDist2, &candPos, &count](ActorBase* actor) {
-				if (actor->CanCauseDamage(this)) {
+				bool isTarget = actor->CanCauseDamage(this);
+#if defined(WITH_ANGELSCRIPT)
+				// A level script may take an object off the list of targets
+				if (isTarget && actor->GetUpdateOverride() != nullptr && !actor->GetUpdateOverride()->IsTarget()) {
+					isTarget = false;
+				}
+#endif
+				if (isTarget) {
 					Vector2f newPos = actor->GetPos();
 					float d2 = (_pos - newPos).SqrLength();
 					if (d2 < TargetRange * TargetRange) {

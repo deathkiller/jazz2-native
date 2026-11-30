@@ -432,6 +432,15 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		return true;
 	}
 
+	void LevelScriptLoader::OnScriptSectionAdded(StringView content)
+	{
+		// BEHAVIOR::DESTRUCTSCENERY, OBJECT::COLLAPSESCENERY etc. - scripts look the objects up by them or kill them to break
+		// their tiles, without changing the templates (see SpawnSceneryObject())
+		if (!_scriptUsesScenery && content.find("SCENERY"_s) != nullptr) {
+			_scriptUsesScenery = true;
+		}
+	}
+
 	String LevelScriptLoader::OnProcessInclude(StringView includePath, StringView scriptPath)
 	{
 		// Skip MLLE files, because it's handled natively
@@ -911,6 +920,12 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		for (auto& store : _playerBackingStore) {
 			store.second->ApplyPendingSpeed(currentTick);
 			store.second->UpdateLaps(currentTick);
+		}
+		if (_pendingBossActivation) {
+			// See OnActorAdded(), nothing happens if a boss is active already
+			_pendingBossActivation = false;
+			auto players = _levelHandler->GetPlayers();
+			_levelHandler->BroadcastTriggeredEvent(players.empty() ? nullptr : players[0], EventType::AreaActivateBoss, nullptr);
 		}
 		// Frames of JJ2+ are its ticks, scripts time what they draw by it (blinking, animations)
 		renderFrame = currentTick;
@@ -1799,7 +1814,14 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			return it->second.get();
 		}
 
-		// Scripts go through all the players in `jjPlayers` and check `isActive`, so a missing one can't be null
+		// Scripts go through all the players in `jjPlayers` and check `isActive`, so a missing one can't be null - each number
+		// keeps what a script gives it (furs of rabbits it draws)
+		if (playerID >= 0 && playerID < std::int32_t(arraySize(_absentPlayers))) {
+			if (_absentPlayers[playerID] == nullptr) {
+				_absentPlayers[playerID] = std::make_unique<jjPLAYER>(this, nullptr);
+			}
+			return _absentPlayers[playerID].get();
+		}
 		if (_absentPlayer == nullptr) {
 			_absentPlayer = std::make_unique<jjPLAYER>(this, nullptr);
 		}

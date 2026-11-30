@@ -11,7 +11,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	PepperShot::PepperShot()
-		: _fired(0)
+		: _fired(0), _fireball(false)
 	{
 	}
 
@@ -20,6 +20,7 @@ namespace Jazz2::Actors::Weapons
 		async_await ShotBase::OnActivatedAsync(details);
 
 		_upgrades = details.Params[0];
+		_fireball = (details.Params[1] != 0);
 		_strength = 1;
 
 		SetState(ActorState::SkipPerPixelCollisions, true);
@@ -27,19 +28,23 @@ namespace Jazz2::Actors::Weapons
 
 		async_await RequestMetadataAsync("Weapon/Pepper"_s);
 
-		AnimState state = AnimState::Idle;
-		_timeLeft = 55.0f * TicksToFrames;
-		if ((_upgrades & 0x01) != 0) {
-			state |= (AnimState)1;
+		bool upgraded = ((_upgrades & 0x01) != 0);
+		if (_fireball) {
+			// As the bullet of the weapon of JJ2+ with a normal spread: 45 ticks, 70 powered up, it hurts by 2 or 3, drawn
+			// translucent
+			_timeLeft = (upgraded ? 70.0f : 45.0f) * TicksToFrames;
+			_strength = (upgraded ? 3 : 2);
+			SetAnimation((AnimState)(upgraded ? 3 : 2));
+			_renderer.SetAlphaF(140.0f / 255.0f);
+		} else {
+			_timeLeft = 55.0f * TicksToFrames;
+			SetAnimation(upgraded ? (AnimState)1 : AnimState::Idle);
+			// The plain spray is drawn opaque, the powered-up one is additive
+			if (upgraded) {
+				_renderer.SetBlendingPreset(DrawableNode::BlendingPreset::Additive);
+			}
 		}
-
-		SetAnimation(state);
 		PlaySfx("Fire"_s);
-
-		// The plain spray is drawn opaque, the powered-up one is additive
-		if ((_upgrades & 0x01) != 0) {
-			_renderer.SetBlendingPreset(DrawableNode::BlendingPreset::Additive);
-		}
 
 		async_return true;
 	}
@@ -53,8 +58,8 @@ namespace Jazz2::Actors::Weapons
 
 		float angleRel = angle * (isFacingLeft ? -1 : 1);
 
-		// Both variants spray alike, each drop at its own speed
-		float baseSpeed = (193.0f + float(Random().Next() % 128)) / 64.0f * TickSpeedScale;
+		// Both variants spray alike, each drop at its own speed - a fireball flies at the most a bullet does, 10 px a tick
+		float baseSpeed = (_fireball ? 10.0f : (193.0f + float(Random().Next() % 128)) / 64.0f) * TickSpeedScale;
 		float sinAngle, cosAngle;
 		sincosApprox(angleRel, sinAngle, cosAngle);
 		_speed.X = (isFacingLeft ? -cosAngle : cosAngle) * baseSpeed + speed.X;
@@ -91,7 +96,7 @@ namespace Jazz2::Actors::Weapons
 	
 	void PepperShot::OnEmitLights(SmallVectorImpl<LightEmitter>& lights)
 	{
-		if (_fired >= 2 && (_upgrades & 0x1) != 0) {
+		if (_fired >= 2 && ((_upgrades & 0x1) != 0 || _fireball)) {
 			auto& light = lights.emplace_back();
 			light.Pos = _pos;
 			light.Intensity = 1.0f;

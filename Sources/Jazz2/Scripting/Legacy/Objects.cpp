@@ -14,6 +14,8 @@
 #include "../../Actors/Collectibles/CollectibleBase.h"
 #include "../../Actors/SolidObjectBase.h"
 #include "../../Actors/Enemies/EnemyBase.h"
+#include "../../Actors/Enemies/Bosses/BossBase.h"
+#include "../../Actors/Explosion.h"
 #include "../../Actors/Weapons/ShotBase.h"
 #include "../../PreferencesCache.h"
 #include "../../Rendering/PlayerViewport.h"
@@ -535,6 +537,164 @@ namespace Jazz2::Scripting
 			}
 
 			/**
+			 * @brief Runs `BEHAVIOR::BONE` once, as the bones a skeleton breaks into do in the original
+			 *
+			 * It hops off at a small random speed, falls (a quarter as fast under water), bounces off the ground at half its
+			 * speed playing the sample in `var[5]`, and is gone once a bounce is weak or it leaves the level. Its frame advances
+			 * every 4 ticks.
+			 */
+			void RunBone(bool draw)
+			{
+				constexpr float Gravity = 0.125f;
+
+				jjOBJ& obj = *_obj;
+				if (obj.state == sDEACTIVATE || obj.state == sKILL) {
+					Remove();
+					return;
+				}
+				auto& tables = _levelScripts->GetAnimationTables();
+				std::uint32_t frameCount = 0, firstFrame = 0;
+				bool hasFrames = (obj.curAnim > 0 && tables.GetAnimationFrames(std::uint32_t(obj.curAnim), frameCount, firstFrame) && frameCount > 0);
+				bool underWater = (obj.yPos > _levelHandler->GetWaterLevel());
+				if (obj.state == sSTART) {
+					obj.xPos += Random().FastFloat(-0.25f, 0.25f);
+					obj.yPos -= Random().FastFloat(0.25f, 0.75f);
+					obj.xSpeed = Random().FastFloat(-1.0f, 1.0f);
+					obj.ySpeed = Random().FastFloat(-1.0f, 1.0f);
+					if (underWater) {
+						obj.xSpeed *= 0.25f;
+						obj.ySpeed *= 0.25f;
+					}
+					if (obj.xSpeed < 0.0f) {
+						obj.direction = -1;
+					}
+					obj.frameID = std::int8_t(hasFrames ? Random().Next(0, frameCount) : 0);
+					obj.state = sACTION;
+				}
+				if (obj.state == sFREEZE) {
+					if (obj.freeze > 0) {
+						obj.freeze--;
+					}
+					if (obj.freeze == 0) {
+						obj.state = obj.oldState;
+					}
+				} else {
+					obj.xPos += obj.xSpeed;
+					obj.yPos += obj.ySpeed;
+					if (!IsMasked(obj.xPos, obj.yPos + 5.0f)) {
+						obj.ySpeed += (underWater ? Gravity * 0.25f : Gravity);
+					} else {
+						std::int32_t sample = obj.get_var(5);
+						if (sample != 0) {
+							std::int32_t volume = 32 + std::int32_t(std::abs(obj.ySpeed) * 8.0f);
+							_levelScripts->PlaySample(Vector2f(obj.xPos, obj.yPos), sample, std::min(volume, 63), 22050 - Random().Next(0, 4096), false);
+						}
+						obj.ySpeed = -0.5f * obj.ySpeed;
+						if (std::abs(obj.ySpeed) < 0.25f) {
+							Remove();
+							return;
+						}
+					}
+					if ((_levelScripts->GetGameTick() & 3) == 0 && hasFrames) {
+						obj.frameID = std::int8_t((std::uint32_t(obj.frameID) + 1) % frameCount);
+					}
+				}
+
+				auto* tileMap = _levelHandler->TileMap();
+				if (tileMap != nullptr) {
+					Vector2i size = tileMap->GetSize() * Tiles::TileSet::DefaultTileSize;
+					if (obj.xPos < 0.0f || obj.yPos < 0.0f || obj.xPos >= float(size.X) || obj.yPos >= float(size.Y)) {
+						Remove();
+						return;
+					}
+				}
+				if (hasFrames) {
+					obj.curFrame = firstFrame + std::uint32_t(obj.frameID) % frameCount;
+				}
+				if (draw && obj.curFrame != 0) {
+					ScriptObjectHost::DrawFrame(_levelScripts, obj);
+				}
+			}
+
+			/**
+			 * @brief Runs `BEHAVIOR::TNT` once, as the original's TNT
+			 *
+			 * It sleeps counting the ticks in `counter` up to `counterEnd`, or until an enemy or an object that triggers TNT
+			 * comes within 64 px, then explodes: it shrinks for 20 ticks, blasts the enemies around and is gone once its light
+			 * fades.
+			 */
+			void RunTnt(bool draw)
+			{
+				constexpr std::int32_t PreBlastTicks = 20;
+				constexpr float TriggerReach = 64.0f;
+				static constexpr float BlastRadius = 96.0f;
+
+				jjOBJ& obj = *_obj;
+				auto& tables = _levelScripts->GetAnimationTables();
+				std::uint32_t frameCount = 0, firstFrame = 0;
+				bool hasFrames = (obj.curAnim > 0 && tables.GetAnimationFrames(std::uint32_t(obj.curAnim), frameCount, firstFrame) && frameCount > 0);
+				if (obj.state != sEXPLODE) {
+					obj.state = sSLEEP;
+					obj.counter++;
+					if (obj.counter > obj.counterEnd) {
+						obj.counter = 0;
+						obj.state = sEXPLODE;
+					} else if ((obj.counter & 3) == 0) {
+						if (hasFrames) {
+							obj.frameID = std::int8_t((std::uint32_t(obj.frameID) + 1) % frameCount);
+						}
+						AABBf reach(obj.xPos - TriggerReach, obj.yPos - TriggerReach, obj.xPos + TriggerReach, obj.yPos + TriggerReach);
+						_levelHandler->FindCollisionActorsByAABB(this, reach, [this, &obj](Actors::ActorBase* other) {
+							jjOBJ* view = _levelScripts->GetObjectView(other);
+							if ((view != nullptr && view != &obj && view->_triggersTNT) || runtime_cast<Actors::Enemies::EnemyBase>(other) != nullptr) {
+								obj.counter = 0;
+								obj.state = sEXPLODE;
+								return false;
+							}
+							return true;
+						});
+					}
+					if (hasFrames) {
+						obj.curFrame = firstFrame + std::uint32_t(obj.frameID) % frameCount;
+					}
+					if (draw && obj.curFrame != 0) {
+						ScriptObjectHost::DrawFrame(_levelScripts, obj);
+					}
+					return;
+				}
+
+				obj.counter++;
+				if (obj.counter < PreBlastTicks) {
+					// It's drawn by its first frame until the blast (the original also shrinks it)
+					if (hasFrames) {
+						obj.curFrame = firstFrame;
+					}
+					if (draw && obj.curFrame != 0) {
+						ScriptObjectHost::DrawFrame(_levelScripts, obj);
+					}
+					return;
+				}
+				if (obj.counter == PreBlastTicks) {
+					Actors::Explosion::Create(_levelHandler, Vector3i(std::int32_t(obj.xPos), std::int32_t(obj.yPos), ILevelHandler::SpritePlaneZ + 2), Actors::Explosion::Type::Large);
+					AABBf blast(obj.xPos - BlastRadius, obj.yPos - BlastRadius, obj.xPos + BlastRadius, obj.yPos + BlastRadius);
+					_levelHandler->FindCollisionActorsByAABB(this, blast, [&obj](Actors::ActorBase* other) {
+						if (auto* enemy = runtime_cast<Actors::Enemies::EnemyBase>(other)) {
+							Vector2f delta = Vector2f(obj.xPos, obj.yPos) - enemy->GetPos();
+							float distanceSqr = delta.X * delta.X + delta.Y * delta.Y;
+							if (distanceSqr < BlastRadius * BlastRadius && !enemy->GetState(Actors::ActorState::IsInvulnerable)) {
+								enemy->DecreaseHealth(1 + std::int32_t((BlastRadius * BlastRadius - distanceSqr) * 8.0f / (BlastRadius * BlastRadius)));
+							}
+						}
+						return true;
+					});
+				}
+				// Its light fades for 16 ticks after the blast
+				if (obj.counter >= PreBlastTicks + 16) {
+					Remove();
+				}
+			}
+
+			/**
 			 * @brief Runs `BEHAVIOR::BOUNCEONCE` once (not measured in JJ2+)
 			 *
 			 * Debris thrown out of something: it gets a random speed if it has none, falls, bounces off the ground once at
@@ -612,7 +772,14 @@ namespace Jazz2::Scripting
 					obj.ySpeed = std::min(obj.ySpeed + Gravity, MaxFallSpeed);
 				}
 				AnimateByCounter();
-				if (LifeTicks - _ticksLeft > PickupDelay && GivePickupToPlayers(aREDGEM)) {
+				// A gem of the color in `var[0]` (1 red to 4 purple), or what a script made it of another event (fruit)
+				std::uint8_t pickup = obj.eventID;
+				if (pickup == aREDGEMTEMP || pickup == aREDGEM || pickup == aGREENGEM || pickup == aBLUEGEM || pickup == aPURPLEGEM) {
+					static constexpr std::uint8_t GemsByColor[] = { aREDGEM, aREDGEM, aGREENGEM, aBLUEGEM, aPURPLEGEM };
+					std::int32_t color = obj.get_var(0);
+					pickup = GemsByColor[color >= 0 && color < std::int32_t(arraySize(GemsByColor)) ? color : 0];
+				}
+				if (LifeTicks - _ticksLeft > PickupDelay && GivePickupToPlayers(pickup)) {
 					return;
 				}
 				if (draw && obj.curFrame != 0 && (_ticksLeft > BlinkTicks || (_ticksLeft & 4) != 0)) {
@@ -999,8 +1166,12 @@ namespace Jazz2::Scripting
 			static constexpr std::uint32_t BehaviorBilsyBullet = aCOUNT + 14;
 			// BEHAVIOR::PICKUP of JJ2+
 			static constexpr std::uint32_t BehaviorPickup = aCOUNT + 10;
+			// BEHAVIOR::BONE of JJ2+
+			static constexpr std::uint32_t BehaviorBone = aCOUNT + 20;
 		private:
 			static constexpr std::uint32_t HandlingParticle = 3;
+			static constexpr std::uint32_t HandlingDying = 9;
+			static constexpr std::uint32_t HandlingSpecialDone = 10;
 			static constexpr std::uint32_t HandlingIgnoreBullet = 1;
 
 			LevelScriptLoader* _levelScripts;
@@ -1073,13 +1244,17 @@ namespace Jazz2::Scripting
 			void HitPlayers()
 			{
 				constexpr std::uint32_t HandlingEnemy = 0;
+				constexpr std::uint32_t HandlingPlayerBullet = 1;
 				constexpr std::uint32_t HandlingEnemyBullet = 2;
 				constexpr std::uint32_t HandlingHurt = 7;
+				constexpr std::uint32_t CreatorPlayer = 0x8000;
 
 				jjOBJ& obj = *_obj;
 				bool isEnemy = (obj._playerHandlingSet && obj._playerHandling == HandlingEnemy);
 				bool hurts = (obj._playerHandlingSet && obj._playerHandling == HandlingHurt);
-				if ((obj._playerHandling != HandlingEnemyBullet && !isEnemy && !hurts) || obj.state == sEXPLODE || obj.state == sKILL ||
+				// A bullet of a player's weapon an object fired is a bullet of an enemy, as in JJ2 (enemy rabbits of scripts)
+				bool firedByObject = (obj._playerHandling == HandlingPlayerBullet && obj.get_creatorType() != CreatorPlayer);
+				if ((obj._playerHandling != HandlingEnemyBullet && !firedByObject && !isEnemy && !hurts) || obj.state == sEXPLODE || obj.state == sKILL ||
 					GetState(Actors::ActorState::IsDestroyed)) {
 					return;
 				}
@@ -1129,7 +1304,9 @@ namespace Jazz2::Scripting
 					GetState(Actors::ActorState::IsDestroyed)) {
 					return false;
 				}
-				if (obj._playerHandlingSet && obj._playerHandling == HandlingParticle) {
+				// A particle, a dying enemy and a special object that's done collide with nothing
+				if (obj._playerHandlingSet && (obj._playerHandling == HandlingParticle || obj._playerHandling == HandlingDying ||
+					obj._playerHandling == HandlingSpecialDone)) {
 					return false;
 				}
 				bool isEnemy = (obj._playerHandlingSet && obj._playerHandling == HandlingEnemy);
@@ -1198,10 +1375,14 @@ namespace Jazz2::Scripting
 					return;
 				}
 				if (obj._bulletHandlingSet && obj._bulletHandling == HandlingDetectBullet) {
+					// The bullet isn't destroyed, the behavior stops it or lets it fly on
 					if (obj._scriptedCollisions) {
+						std::int8_t bulletState = (bullet != nullptr ? bullet->state : 0);
 						ScriptObjectHost::CallObjectHit(_levelScripts, obj, bullet, p, strength);
+						if (bullet != nullptr && bullet->state == sEXPLODE && bulletState != sEXPLODE) {
+							ScriptObjectHost::StopBullet(bullet, shot);
+						}
 					}
-					shot->DecreaseHealth(INT32_MAX);
 					return;
 				}
 				if (scripted) {
@@ -1209,7 +1390,7 @@ namespace Jazz2::Scripting
 					std::int8_t bulletState = (bullet != nullptr ? bullet->state : 0);
 					ScriptObjectHost::CallObjectHit(_levelScripts, obj, bullet, p, strength);
 					if (bullet != nullptr && bullet->state == sEXPLODE && bulletState != sEXPLODE) {
-						shot->DecreaseHealth(INT32_MAX);
+						ScriptObjectHost::StopBullet(bullet, shot);
 					}
 					return;
 				}
@@ -1291,13 +1472,15 @@ namespace Jazz2::Scripting
 							break;
 						}
 						if (target->_bulletHandling == HandlingDetectBullet) {
-							// The behavior is told of the bullet, which stops without harming the object
+							// The behavior is told of the bullet, which doesn't harm the object and isn't destroyed by it
 							if (target->_scriptedCollisions) {
 								jjPLAYER* p = (owner != nullptr ? _levelScripts->GetPlayerBackingStore(owner) : nullptr);
 								ScriptObjectHost::CallObjectHit(_levelScripts, *target, &obj, p, strength);
 							}
-							obj.state = sEXPLODE;
-							break;
+							if (obj.state == sEXPLODE) {
+								break;
+							}
+							continue;
 						}
 					}
 					if (target != nullptr && target->_scriptedCollisions && (target->_playerHandlingSet
@@ -1401,7 +1584,7 @@ namespace Jazz2::Scripting
 		}
 
 		jjBEHAVIOR::jjBEHAVIOR(const jjBEHAVIOR& other)
-			: behaviorId(other.behaviorId), function(other.function), object(other.object) {
+			: behaviorId(other.behaviorId), function(other.function), object(other.object), defaultId(other.defaultId) {
 			if (function != nullptr) {
 				function->AddRef();
 			}
@@ -1427,6 +1610,7 @@ namespace Jazz2::Scripting
 				behaviorId = other.behaviorId;
 				function = other.function;
 				object = other.object;
+				defaultId = other.defaultId;
 			}
 			return *this;
 		}
@@ -1476,7 +1660,16 @@ namespace Jazz2::Scripting
 			return (behaviorId == other.behaviorId && function == other.function && object == other.object);
 		}
 		bool jjBEHAVIOR::operator==(std::uint32_t other) const {
-			return (function == nullptr && object == nullptr && behaviorId == other);
+			if (function != nullptr || object != nullptr) {
+				return false;
+			}
+			if (behaviorId == other) {
+				return true;
+			}
+			// BEHAVIOR::DEFAULT is the behavior of the event in JJ2+, scripts find scenery by it - TNT scenery behaves as any other
+			constexpr std::uint32_t BehaviorDefault = UINT32_MAX;
+			return (behaviorId == BehaviorDefault && defaultId != 0 &&
+				(other == defaultId || (defaultId == aDESTRUCTSCENERYBOMB && other == aDESTRUCTSCENERY)));
 		}
 		bool jjBEHAVIOR::operator==(const asIScriptFunction* other) const {
 			return (function == other);
@@ -1709,6 +1902,611 @@ namespace Jazz2::Scripting
 			}
 		}
 
+		void jjOBJ::RunDevilDevan(LevelScriptLoader* owner, bool draw) {
+			// BEHAVIOR::DEVILDEVAN of JJ2+, in its ticks and px per tick. The animations are of ANIM::DEVILDEVAN: 0 spitting
+			// fire, 1 sitting, 2 falling, 3 landing, 4 fireball, 5 flying, 6 turning into the demon, 7 hit, 11 vanishing,
+			// 13 ducking, 14 firing, 15 the gun, 16 jumping, 17 bullet, 18 running, 19 standing, 20 starting to run, 21 idle,
+			// 22 appearing. var[1] is the step of a state, var[2] its timer, var[3] the shots, var[4] and var[3] the offset
+			// from the player it flies to, var[5] the player it's after.
+			constexpr float Gravity = 0.125f;
+			constexpr std::int32_t PutOnGroundSearch = 64;
+
+			auto& tables = owner->GetAnimationTables();
+			auto* levelHandler = owner->GetLevelHandler();
+			auto* tileMap = levelHandler->TileMap();
+			std::int32_t setId = AnimationTables::GetSetID(mDEVILDEVAN, owner->IsTSF());
+			std::int16_t base = std::int16_t(setId >= 0 ? tables.GetFirstAnim(setId) : 0);
+			if (base == 0) {
+				return;
+			}
+
+			auto frameCountOf = [&tables](std::int32_t anim) -> std::int32_t {
+				std::uint32_t count, first;
+				return (anim > 0 && tables.GetAnimationFrames(std::uint32_t(anim), count, first) ? std::int32_t(count) : 0);
+			};
+			auto isMasked = [tileMap](float x, float y) {
+				Tiles::TileCollisionParams params = { Tiles::TileDestructType::SuspendTiles, true };
+				std::int32_t px = std::int32_t(std::floor(x)), py = std::int32_t(std::floor(y));
+				return (tileMap != nullptr && !tileMap->IsTileEmpty(AABBf(float(px), float(py), float(px), float(py)), params));
+			};
+			auto getSpots = [&tables](std::uint32_t frame, Recti& frameRect, Vector2i& coldSpot) {
+				if (frame == 0 || !tables.GetFrameSpots(frame, frameRect, coldSpot)) {
+					frameRect = Recti(0, 0, 1, 1);
+					coldSpot = Vector2i::Zero;
+				}
+			};
+			auto playSample = [owner, this](std::int32_t sample, std::int32_t volume, std::int32_t frequency = 0) {
+				owner->PlaySample(Vector2f(xPos, yPos), sample, std::min(volume, 63), frequency, false);
+			};
+			auto findPlayer = [owner, this](float maxDistanceSqr, float& distanceSqr) -> Actors::Player* {
+				Actors::Player* found = nullptr;
+				distanceSqr = maxDistanceSqr;
+				for (Actors::Player* player : owner->GetPlayers()) {
+					if (player->GetHealth() <= 0) {
+						continue;
+					}
+					Vector2f delta = player->GetPos() - Vector2f(xPos, yPos);
+					float d = delta.X * delta.X + delta.Y * delta.Y;
+					if (d < distanceSqr) {
+						distanceSqr = d;
+						found = player;
+					}
+				}
+				return found;
+			};
+			// The player it's after, as JJ2+ keeps the number of it
+			Actors::Player* target = owner->GetPlayerByScriptID(get_var(5));
+			// It's lifted out of the ground it lands in, onto the topmost masked pixel under it
+			auto putOnGround = [&]() {
+				Recti frameRect; Vector2i coldSpot;
+				getSpots(curFrame, frameRect, coldSpot);
+				yPos -= 15.0f;
+				std::int32_t x = std::int32_t(xPos) + frameRect.W / 2 + frameRect.X;
+				std::int32_t y = std::int32_t(yPos) + frameRect.Y - coldSpot.Y;
+				yPos += float(jjMaskedTopVLine(x, y, PutOnGroundSearch) - 1);
+			};
+			// Bullets are made at the gun spot, and fly by BEHAVIOR::BULLET as bullets of an enemy
+			auto fireBulletOf = [&](std::int32_t anim, float speedX, float speedY, std::uint8_t counterEnd) {
+				std::int32_t id = fireBullet(aBULLET);
+				if (id <= 0) {
+					return;
+				}
+				jjOBJ* bullet = owner->GetObjectById(id);
+				bullet->behavior = aBULLET;
+				bullet->xSpeed = speedX;
+				bullet->ySpeed = speedY;
+				bullet->direction = direction;
+				bullet->animSpeed = 1;
+				bullet->_playerHandling = 2;
+				bullet->_playerHandlingSet = true;
+				bullet->lightType = 2;
+				bullet->curAnim = std::int16_t(base + anim);
+				bullet->state = sFLY;
+				std::int32_t ammoSet = AnimationTables::GetSetID(mAMMO, owner->IsTSF());
+				if (ammoSet >= 0) {
+					bullet->killAnim = std::int16_t(tables.GetFirstAnim(ammoSet) + 80);
+				}
+				bullet->counterEnd = counterEnd;
+				bullet->Release();
+			};
+			std::int32_t difficulty;
+			switch (levelHandler->GetDifficulty()) {
+				case GameDifficulty::Easy: difficulty = 0; break;
+				case GameDifficulty::Hard: difficulty = 2; break;
+				default: difficulty = 1; break;
+			}
+			float levelWidth = (tileMap != nullptr ? float(tileMap->GetSize().X * Tiles::TileSet::DefaultTileSize) : FLT_MAX);
+
+			bool drawn = true;
+			std::int32_t turnFrame = -1;
+			switch (state) {
+				case sSTART: {
+					// It shows up once a player has the boss active
+					if (owner->IsBossAreaActivated() || owner->GetActiveBossObjectID() != 0) {
+						state = sDELAYEDSTART;
+					}
+					drawn = false;
+					break;
+				}
+				case sDELAYEDSTART: {
+					if (++counter > 70) {
+						direction = -1;
+						state = sFADEIN;
+						curAnim = std::int16_t(base + 22);
+						frameID = 0;
+						counter = 0;
+						playSample(sCOMMON_TELPORT2, 63, 22050);
+						set_var(7, 0);
+					}
+					drawn = false;
+					break;
+				}
+				case sFADEIN: {
+					if (++counter > 6) {
+						frameID++;
+						counter = 0;
+						if (frameID >= frameCountOf(curAnim)) {
+							curAnim = std::int16_t(base + 21);
+							putOnGround();
+							state = sSTILL;
+							frameID = 0;
+							playSample(sDEVILDEVAN_LAUGH, 63);
+						}
+					}
+					break;
+				}
+				case sSTILL: {
+					if (++counter < 141) {
+						frameID = std::int8_t((counter / 6) % std::max(frameCountOf(curAnim), 1));
+					} else {
+						state = sWALK;
+						set_var(1, 0);
+						curAnim = std::int16_t(base + 20);
+						counter = 0;
+						frameID = 0;
+					}
+					break;
+				}
+				case sWAIT:
+				case sWALK: {
+					if (state == sWAIT) {
+						// It stopped at a wall behind, it runs back home
+						state = sWALK;
+						set_var(1, 1);
+						direction = std::int8_t(xPos < xOrg ? 1 : -1);
+					}
+					counter++;
+					if (get_var(1) == 0) {
+						// Starting to run
+						curAnim = std::int16_t(base + 20);
+						if (counter > 3) {
+							frameID++;
+							counter = 0;
+							if (frameID >= frameCountOf(curAnim)) {
+								set_var(1, 1);
+								frameID = std::int8_t(frameCountOf(curAnim) - 1);
+							}
+						}
+						break;
+					}
+					if (get_var(1) != 1) {
+						// Standing
+						set_var(1, 2);
+						curAnim = std::int16_t(base + 19);
+						xSpeed = 0.0f;
+						ySpeed = 0.0f;
+						if (counter > 3) {
+							frameID++;
+							counter = 0;
+							if (frameID >= frameCountOf(curAnim)) {
+								frameID = 0;
+							}
+						}
+						break;
+					}
+
+					curAnim = std::int16_t(base + 18);
+					xSpeed = float(direction) * 4.0f;
+					xPos += xSpeed;
+					Recti frameRect; Vector2i coldSpot;
+					getSpots(curFrame, frameRect, coldSpot);
+					float edge = float(frameRect.X + frameRect.W);
+					float feet = float(frameRect.Y - coldSpot.Y);
+					bool groundAhead = isMasked(xPos + (direction < 0 ? -edge : edge), yPos + feet);
+					bool wallAhead = isMasked(xPos + (direction < 0 ? -edge : edge), yPos + feet - 16.0f);
+					if (direction > 0 && xPos > levelWidth) {
+						direction = -1;
+						xPos -= 4.0f;
+					}
+					if (wallAhead || !groundAhead) {
+						bool wallBehind = isMasked(xPos + (xSpeed < 0.0f ? edge : -edge), yPos + feet - 16.0f);
+						if (wallBehind) {
+							state = sWAIT;
+						} else if (wallAhead) {
+							xPos -= xSpeed;
+							direction = std::int8_t(-direction);
+						} else {
+							// It runs off the ledge
+							ySpeed = 1.0f / 64.0f;
+							set_var(2, 0);
+							state = sFALL;
+							counter = 0;
+							frameID = 14;
+							curAnim = std::int16_t(base + 16);
+						}
+					}
+					// Every 16 ticks it looks for a player within 256 px in front of it
+					set_var(2, get_var(2) + 1);
+					if (state == sWALK && get_var(2) > 15) {
+						set_var(2, 0);
+						float distanceSqr;
+						Actors::Player* player = findPlayer(65536.0f, distanceSqr);
+						set_var(5, player != nullptr ? owner->GetScriptPlayerID(player) : 0);
+						if (player != nullptr) {
+							Vector2f playerPos = player->GetPos();
+							if ((direction < 0 && playerPos.X < xPos) || (direction > 0 && xPos < playerPos.X)) {
+								if (std::abs(playerPos.Y - yPos) < 32.0f) {
+									if (distanceSqr < 40000.0f && Random().Next(0, 7) < 4) {
+										state = sFIRE;
+										set_var(3, 0);
+									} else if (distanceSqr > 16384.0f && player->HasFiredWithin(20.0f * 60.0f / 70.0f)) {
+										state = sDUCK;
+									}
+								} else if (yOrg - 32.0f < yPos) {
+									state = sJUMP;
+									curAnim = std::int16_t(base + 16);
+									xSpeed = float(direction) * 3.0f;
+									playSample(sDEVILDEVAN_JUMPUP, 32);
+								}
+								if (state != sWALK) {
+									frameID = 0;
+									counter = 0;
+								}
+							}
+						}
+					}
+					if (counter > 5) {
+						frameID++;
+						counter = 0;
+						if (frameID >= frameCountOf(curAnim)) {
+							frameID = 0;
+						}
+					}
+					break;
+				}
+				case sJUMP: {
+					counter++;
+					frameID = std::int8_t(std::min<std::int32_t>(counter / 2, std::max(frameCountOf(curAnim), 1) - 1));
+					if (counter < 14) {
+						// The run-up
+						xPos += xSpeed;
+					} else {
+						if (ySpeed >= 0.0f) {
+							ySpeed = -5.0f;
+						}
+						ySpeed += Gravity;
+						if (ySpeed >= 0.0f) {
+							state = sFALL;
+							counter = 0;
+							set_var(2, 16);
+							curAnim = std::int16_t(base + 16);
+						}
+						yPos += ySpeed;
+						if (jjMaskedTopVLine(std::int32_t(xPos + xSpeed), std::int32_t(yPos) - 10, 20) > 20) {
+							xPos += xSpeed;
+						}
+					}
+					xPos = std::min(xPos, levelWidth);
+					break;
+				}
+				case sFALL: {
+					if (++counter > 2) {
+						frameID = std::int8_t(std::min(frameID + 1, 22));
+						counter = 0;
+					}
+					ySpeed = std::min(ySpeed + Gravity, 6.0f);
+					yPos += ySpeed;
+					std::uint32_t frameCount, firstFrame;
+					std::uint32_t frame = (tables.GetAnimationFrames(std::uint32_t(curAnim), frameCount, firstFrame) ? firstFrame : curFrame);
+					Recti frameRect; Vector2i coldSpot;
+					getSpots(frame, frameRect, coldSpot);
+					float middleX = xPos + float(frameRect.W / 2 + frameRect.X);
+					if (jjMaskedTopVLine(std::int32_t(middleX + xSpeed), std::int32_t(yPos) - 10, 20) > 20) {
+						xPos += xSpeed;
+						middleX += xSpeed;
+					}
+					xPos = std::min(xPos, levelWidth);
+					set_var(2, get_var(2) + 1);
+					if (get_var(2) > 8 && isMasked(middleX, yPos + float(frameRect.Y - coldSpot.Y))) {
+						yPos -= 6.0f;
+						putOnGround();
+						state = sEXTRA;
+						frameID = 22;
+						counter = 0;
+						xSpeed = 0.0f;
+						ySpeed = 0.0f;
+						set_var(2, 0);
+						playSample(sDEVILDEVAN_FROG4, 63);
+					}
+					break;
+				}
+				case sEXTRA: {
+					// Landed, it turns towards home or the player when the landing is over
+					if (++counter > 2) {
+						frameID++;
+						counter = 0;
+						if (frameID >= frameCountOf(curAnim)) {
+							state = sWALK;
+							frameID = 0;
+							set_var(1, 0);
+							float playerX = (target != nullptr ? target->GetPos().X : xPos);
+							if (direction > 0 && (xPos > xOrg + 128.0f || xPos > playerX + 32.0f)) {
+								direction = -1;
+							} else if (direction < 0 && (xPos < xOrg - 128.0f || xPos < playerX - 32.0f)) {
+								direction = 1;
+							}
+						}
+					}
+					break;
+				}
+				case sFIRE: {
+					curAnim = std::int16_t(base + 14);
+					if (++counter < 4) {
+						break;
+					}
+					counter = 0;
+					frameID++;
+					if (frameID == 5) {
+						fireBulletOf(17, float((difficulty + 4) * direction), 0.0f, 70);
+						playSample(sDEVILDEVAN_PHASER2, 63);
+					} else if (frameID == 6) {
+						// It fires again while the player stays in front of it, at most 10 more shots
+						bool inFront = (target != nullptr && (direction < 0) == (target->GetPos().X < xPos) &&
+							std::abs(target->GetPos().Y - yPos) <= 32.0f);
+						if (target != nullptr && get_var(3) <= 9 && inFront) {
+							set_var(3, get_var(3) + 1);
+							frameID = 4;
+						}
+					} else if (frameID >= frameCountOf(curAnim)) {
+						frameID = 0;
+						set_var(1, 0);
+						state = sWALK;
+						curAnim = std::int16_t(base + 20);
+					}
+					break;
+				}
+				case sDUCK: {
+					curAnim = std::int16_t(base + 13);
+					if (++counter > 2) {
+						frameID++;
+						counter = 0;
+						if (frameID >= frameCountOf(curAnim)) {
+							frameID = 0;
+							curAnim = std::int16_t(base + 20);
+							set_var(1, 0);
+							state = sWALK;
+						}
+					}
+					break;
+				}
+				case sWAKE: {
+					// It turns into the demon, dropping its gun
+					curAnim = std::int16_t(base + 6);
+					counter++;
+					if (counter < 7) {
+						if (counter == 1) {
+							std::int32_t id = jjAddObject(aBOUNCEONCE, xPos, yPos + 8.0f, std::uint16_t(objectID), 0, UINT32_MAX);
+							if (id > 0) {
+								jjOBJ* gun = owner->GetObjectById(id);
+								gun->curAnim = std::int16_t(base + 15);
+								gun->Release();
+							}
+						}
+						break;
+					}
+					switch (frameID) {
+						case 0: playSample(sDEVILDEVAN_STRETCH1, 63); break;
+						case 7: playSample(sDEVILDEVAN_STRECH2, 63); break;
+						case 12: playSample(sDEVILDEVAN_STRETCH3, 63); break;
+						case 19: playSample(sDEVILDEVAN_STRECHTAIL, 63); break;
+						case 21: playSample(sDEVILDEVAN_WINGSOUT, 63); break;
+					}
+					counter = 1;
+					frameID++;
+					if (frameID >= frameCountOf(curAnim)) {
+						state = sFLY;
+						frameID = 0;
+						curAnim = std::int16_t(base + 5);
+						set_var(2, frameCountOf(base + 9));
+					}
+					break;
+				}
+				case sFLY: {
+					std::int8_t previousDirection = direction;
+					if (counter == 0) {
+						// It picks a player within 640 px, and a point beside it (on the side it comes from) and above it
+						frameID = 0;
+						float distanceSqr;
+						Actors::Player* player = findPlayer(409600.0f, distanceSqr);
+						set_var(5, player != nullptr ? owner->GetScriptPlayerID(player) : -1);
+						target = player;
+						if (player != nullptr) {
+							float playerX = player->GetPos().X;
+							set_var(4, xPos < playerX ? -64 : 64);
+							direction = std::int8_t(xPos < playerX ? 1 : -1);
+							set_var(3, -std::int32_t(Random().Next(0, 15)) * 4);
+							curAnim = std::int16_t(base + 5);
+						}
+					}
+					counter++;
+					if (counter % 5 == 0) {
+						frameID++;
+						if (frameID == 1) {
+							playSample(sDEVILDEVAN_FLAP, 63);
+						}
+						if (frameID >= frameCountOf(curAnim)) {
+							frameID = 0;
+						}
+					}
+					std::int32_t turnFrames = frameCountOf(curAnim + 4);
+					if (counter % 3 == 0 && get_var(2) < turnFrames) {
+						set_var(2, get_var(2) + 1);
+						if (get_var(2) == turnFrames) {
+							frameID = 9;
+						}
+					}
+					if (counter < 128) {
+						if (target != nullptr && get_var(5) >= 0) {
+							Vector2f playerPos = target->GetPos();
+							float left = float(129 - counter);
+							float dx = std::clamp((playerPos.X + float(get_var(4)) - xPos) / left, -3.0f, 3.0f);
+							float dy = std::clamp((playerPos.Y + float(get_var(3)) - yPos) / left, -2.0f, 2.0f);
+							xSpeed = (dx * 3.0f + xSpeed) / 4.0f;
+							ySpeed = (dy * 3.0f + ySpeed) / 4.0f;
+							xPos += xSpeed;
+							yPos += ySpeed;
+							if (xPos < playerPos.X - 32.0f) {
+								direction = 1;
+							} else if (xPos > playerPos.X + 32.0f) {
+								direction = -1;
+							}
+						}
+					} else {
+						state = sATTACK;
+						set_var(2, turnFrames);
+						curAnim = base;
+						frameID = 0;
+						counter = 0;
+					}
+					if (state == sFLY) {
+						// Turning around, it shows the turn
+						if (previousDirection != direction) {
+							set_var(2, turnFrames - get_var(2));
+						}
+						if (get_var(2) < turnFrames) {
+							turnFrame = get_var(2);
+						}
+					}
+					break;
+				}
+				case sATTACK: {
+					if (++counter < 6) {
+						break;
+					}
+					frameID++;
+					counter = 0;
+					if (frameID == 6) {
+						playSample(sDEVILDEVAN_DRAGONFIRE, 63);
+					}
+					if (frameID == 9) {
+						float speed = float(difficulty + 2);
+						fireBulletOf(4, float(direction) * speed, speed, 35);
+					} else if (frameID >= frameCountOf(curAnim)) {
+						state = sFLY;
+						frameID = 0;
+						curAnim = std::int16_t(base + 5);
+						counter = 0;
+					}
+					break;
+				}
+				case sDONE: {
+					if (curAnim == base + 5) {
+						// Beaten in the air, it's hit, falls, lands and sits, the end text of its tile is shown
+						frameID = 0;
+						curAnim = std::int16_t(base + 7);
+						xSpeed = 0.0f;
+						ySpeed = 0.0f;
+						set_var(1, 0);
+						set_var(2, 0);
+						std::uint32_t word = owner->GetOriginalEvent(std::int32_t(xOrg) >> 5, std::int32_t(yOrg) >> 5);
+						set_var(5, std::int32_t((word >> EventTranslator::ParamsShift) & 0x0F));
+					}
+					std::int32_t timer = get_var(2);
+					if (timer == 0) {
+						levelHandler->ShowLevelText(levelHandler->GetLevelText(std::uint32_t(get_var(5))));
+					} else if (timer >= 71 && timer <= 454) {
+						// A shot of the player skips the wait
+						auto players = owner->GetPlayers();
+						if (!players.empty() && players[0]->HasFiredWithin(71.0f * 60.0f / 70.0f)) {
+							timer = 455;
+						}
+					} else if (timer == 491) {
+						levelHandler->BeginLevelChange(nullptr, ExitType::Boss);
+					}
+					set_var(2, timer + 1);
+					if (get_var(1) == 1) {
+						ySpeed = std::min(ySpeed + Gravity, 7.0f);
+						yPos += ySpeed;
+						Recti frameRect; Vector2i coldSpot;
+						getSpots(curFrame, frameRect, coldSpot);
+						if (isMasked(xPos, yPos + float(frameRect.Y + frameRect.H))) {
+							set_var(1, 2);
+							counter = 0;
+							xSpeed = 0.0f;
+							ySpeed = 0.0f;
+							curAnim = std::int16_t(base + 3);
+							playSample(sDEVILDEVAN_FROG4, 63);
+						}
+					}
+					if (++counter > 6) {
+						frameID++;
+						counter = 0;
+						if (frameID >= frameCountOf(curAnim)) {
+							switch (get_var(1)) {
+								case 0: playSample(sDEVILDEVAN_WHISTLEDESCENDING2, 63); set_var(1, 1); curAnim = std::int16_t(base + 2); break;
+								case 1: break;
+								case 2: curAnim = std::int16_t(base + 1); if (get_var(2) > 420) { set_var(1, 3); } break;
+								case 3: set_var(1, 4); curAnim = std::int16_t(base + 11); break;
+								default: curAnim = 0; curFrame = 0; break;
+							}
+							frameID = 0;
+						}
+					}
+					drawn = (curAnim != 0);
+					break;
+				}
+				case sKILL: {
+					if (curFrame != 0) {
+						AddPixelExplosion(owner, xPos, yPos, curFrame, direction);
+					}
+					if (_wrapper != nullptr) {
+						_wrapper->Remove();
+					} else if (_host != nullptr) {
+						_host->Delete();
+					}
+					return;
+				}
+				case sDEACTIVATE: {
+					deactivate();
+					return;
+				}
+				case sFREEZE: {
+					if (freeze > 0) {
+						freeze--;
+					}
+					if (freeze == 0) {
+						state = oldState;
+					}
+					break;
+				}
+				default: {
+					// A state of a script, the script drives it
+					drawn = false;
+					break;
+				}
+			}
+
+			// The players with the boss active have it on their meters, a beaten one goes off them
+			for (Actors::Player* player : owner->GetPlayers()) {
+				jjPLAYER* store = owner->GetPlayerBackingStore(player);
+				if (store == nullptr || !store->bossActive) {
+					continue;
+				}
+				if (state == sDONE || state == sKILL) {
+					if (store->bossNumber > 0) {
+						store->bossNumber = -1;
+					}
+				} else {
+					store->bossNumber = objectID;
+				}
+			}
+
+			if (curAnim != 0) {
+				std::uint32_t frameCount, firstFrame;
+				std::int32_t anim = (turnFrame >= 0 ? curAnim + 4 : curAnim);
+				std::int32_t frame = (turnFrame >= 0 ? turnFrame : frameID);
+				if (tables.GetAnimationFrames(std::uint32_t(anim), frameCount, firstFrame) && frameCount > 0) {
+					curFrame = firstFrame + std::uint32_t(std::clamp<std::int32_t>(frame, 0, std::int32_t(frameCount) - 1));
+				}
+			}
+			if (_host != nullptr && state != sSTART && state != sDELAYEDSTART) {
+				_host->CollideAsBehaviorDoes();
+			}
+			if (draw && drawn && curFrame != 0) {
+				ScriptObjectHost::DrawFrame(owner, *this);
+			}
+		}
+
 		void jjOBJ::behave1(std::uint32_t behavior, bool draw) {
 			// BEHAVIOR::DEFAULT is the behavior the object has (`obj.behave()` of JJ2+ runs a behavior of the script given to
 			// it, puppets start so) - but not again from within itself, the one of the game runs then
@@ -1733,6 +2531,11 @@ namespace Jazz2::Scripting
 			constexpr std::uint32_t BehaviorWalkingEnemy = aCOUNT + 1;
 			if (behavior == BehaviorWalkingEnemy && (_host != nullptr || _wrapper != nullptr)) {
 				RunWalkingEnemy(ScriptLoader::FromActiveContext<LevelScriptLoader>(), draw);
+				return;
+			}
+			if (behavior == aDEVILDEVAN && (_host != nullptr || _wrapper != nullptr)) {
+				// Run on the object as JJ2+ does, scripts drive the boss through its states (the game's own boss can't be)
+				RunDevilDevan(ScriptLoader::FromActiveContext<LevelScriptLoader>(), draw);
 				return;
 			}
 			if (_host != nullptr) {
@@ -1771,6 +2574,8 @@ namespace Jazz2::Scripting
 					case ScriptLegacyObject::BehaviorPickup: _wrapper->RunPickup(draw); break;
 					case aBUBBLE: _wrapper->RunBubble(draw); break;
 					case aUTERUSEL: _wrapper->RunSpikeBall(draw); break;
+					case ScriptLegacyObject::BehaviorBone: _wrapper->RunBone(draw); break;
+					case aTNT: _wrapper->RunTnt(draw); break;
 				}
 			}
 		}
@@ -1979,6 +2784,7 @@ namespace Jazz2::Scripting
 		}
 		bool jjOBJ::set_isTarget(bool value) {
 			_isTarget = value;
+			_isTargetSet = true;
 			return _isTarget;
 		}
 		bool jjOBJ::get_triggersTNT() {
@@ -2302,10 +3108,16 @@ namespace Jazz2::Scripting
 				return;
 			}
 			constexpr std::uint32_t CreatorObject = 0;
+			constexpr std::uint32_t CreatorPlayer = 0x8000;
 			constexpr std::uint32_t BehaviorDefault = UINT32_MAX;
 			std::uint32_t pick = Random().Next(0, 10);
 			std::uint8_t eventID = (pick < 2 ? std::uint8_t(aENERGYUP) : (pick < 4 ? std::uint8_t(aGUNFASTFIRE) : std::uint8_t(aREDGEM)));
-			jjAddObject(eventID, xPos, yPos, std::uint16_t(objectID), CreatorObject, BehaviorDefault);
+			// Made by the player, as the pickups enemies drop when a player kills them (scripts tell drops apart so)
+			if (player != nullptr && player->get_playerID() >= 0) {
+				jjAddObject(eventID, xPos, yPos, std::uint16_t(player->get_playerID()), CreatorPlayer, BehaviorDefault);
+			} else {
+				jjAddObject(eventID, xPos, yPos, std::uint16_t(objectID), CreatorObject, BehaviorDefault);
+			}
 		}
 
 		std::int32_t jjOBJ::findNearestPlayerEx(std::int32_t maxDistance, std::int32_t& foundDistance) const {
@@ -3098,7 +3910,15 @@ namespace Jazz2::Scripting
 		_addingScriptObject = true;
 		_levelHandler->AddActor(actor);
 		_addingScriptObject = false;
-		return _lastObjectId;
+		std::int32_t objectId = _lastObjectId;
+
+		// A boss made after the script activated the boss joins the fight at once, as in JJ2+, where a boss starts once a player
+		// has the boss active (a script calls activateBoss() and adds the boss then)
+		if (IsBossAreaActivated() && runtime_cast<Actors::Bosses::BossBase>(actor) != nullptr) {
+			auto players = _levelHandler->GetPlayers();
+			_levelHandler->BroadcastTriggeredEvent(players.empty() ? nullptr : players[0], EventType::AreaActivateBoss, nullptr);
+		}
+		return objectId;
 	}
 
 	Actors::ActorBase* LevelScriptLoader::GetScriptObject(std::int32_t objectId)
@@ -3407,7 +4227,7 @@ namespace Jazz2::Scripting
 		engine->RegisterEnumValue("Bullet", "HURTBYBULLET", 0);	///< The object loses energy, the bullet is usually destroyed
 		engine->RegisterEnumValue("Bullet", "IGNOREBULLET", 1);	///< Neither the object nor the bullet is affected
 		engine->RegisterEnumValue("Bullet", "DESTROYBULLET", 2);	///< The bullet is destroyed, the object is unaffected
-		engine->RegisterEnumValue("Bullet", "DETECTBULLET", 3);	///< The object is unaffected, the bullet is destroyed and @ref onObjectHit() is called if @ref jjOBJ::scriptedCollisions is set
+		engine->RegisterEnumValue("Bullet", "DETECTBULLET", 3);	///< Neither is affected, @ref onObjectHit() is called if @ref jjOBJ::scriptedCollisions is set and has to stop the bullet itself
 		/** @brief How an object reacts when a player touches it, see @ref jjOBJ::playerHandling */
 		engine->RegisterEnum("Player");
 		engine->RegisterEnumValue("Player", "ENEMY", 0);	///< Hurts the player, unless the player attacks it

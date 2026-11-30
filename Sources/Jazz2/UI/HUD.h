@@ -229,6 +229,8 @@ namespace Jazz2::UI
 		 * own edges (see @relativeref{Jazz2,PreferencesCache::SafeArea}).
 		 */
 		Rectf GetSafeView() const;
+		/** @brief Returns the device the local player pressed an action on last, to show the bindings of */
+		Input::InputDeviceType GetLastInputDevice(std::int32_t playerIndex) const;
 
 		/** @brief Draws carrotized health bar (Reforged) */
 		void DrawHealthCarrots(float x, float y, std::int32_t health);

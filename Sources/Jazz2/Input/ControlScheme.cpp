@@ -463,4 +463,46 @@ namespace Jazz2::Input
 		}
 		return { result };
 	}
+
+	bool ControlScheme::FindTarget(std::int32_t playerIdx, PlayerAction action, bool gamepad, MappingTarget& result)
+	{
+		if (playerIdx < 0 || playerIdx >= MaxSupportedPlayers || (std::int32_t)action >= (std::int32_t)PlayerAction::Count) {
+			return false;
+		}
+
+		const auto& mapping = _mappings[playerIdx * (std::int32_t)PlayerAction::Count + (std::int32_t)action];
+		for (const auto& target : mapping.Targets) {
+			if (((target.Data & GamepadMask) != 0) == gamepad) {
+				result = target;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool ControlScheme::IsGamepadTarget(MappingTarget target)
+	{
+		return (target.Data & GamepadMask) != 0;
+	}
+
+	bool ControlScheme::IsGamepadAxisTarget(MappingTarget target)
+	{
+		return (target.Data & (GamepadMask | GamepadAnalogMask)) == (GamepadMask | GamepadAnalogMask);
+	}
+
+	Keys ControlScheme::GetTargetKey(MappingTarget target)
+	{
+		return (Keys)(target.Data & ButtonMask);
+	}
+
+	ButtonName ControlScheme::GetTargetButton(MappingTarget target)
+	{
+		return (ButtonName)(target.Data & ButtonMask);
+	}
+
+	AxisName ControlScheme::GetTargetAxis(MappingTarget target, bool& isNegative)
+	{
+		isNegative = (target.Data & GamepadNegativeMask) != 0;
+		return (AxisName)(target.Data & ButtonMask);
+	}
 }

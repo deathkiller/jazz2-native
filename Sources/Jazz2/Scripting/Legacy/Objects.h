@@ -76,6 +76,8 @@ namespace Jazz2::Scripting
 			std::uint32_t behaviorId = 0;
 			asIScriptFunction* function = nullptr;
 			asIScriptObject* object = nullptr;
+			// The behavior BEHAVIOR::DEFAULT is for the objects of a template where comparing to it matters (scenery), 0 if none
+			std::uint32_t defaultId = 0;
 		};
 
 		class jjOBJ;
@@ -192,6 +194,14 @@ namespace Jazz2::Scripting
 			void behave3(jjVOIDFUNCOBJ behavior, bool draw);
 			/** @brief Runs `BEHAVIOR::WALKINGENEMY` once, as measured in JJ2+, optionally drawing the object */
 			void RunWalkingEnemy(LevelScriptLoader* owner, bool draw);
+			/**
+			 * @brief Runs `BEHAVIOR::DEVILDEVAN` once, as JJ2+ has it, optionally drawing the object
+			 *
+			 * Devan appears when a player has the boss active, runs about firing his gun, ducking and jumping, turns into the
+			 * demon in `STATE::WAKE` that swoops beside the player and spits fireballs, falls in `STATE::DONE`, lands and sits.
+			 * A state of a script it doesn't know does nothing, the script drives the object then.
+			 */
+			void RunDevilDevan(LevelScriptLoader* owner, bool draw);
 
 			/**
 			 * @brief Creates a new object
@@ -700,6 +710,8 @@ namespace Jazz2::Scripting
 			bool _freezable = true;
 			bool _blastable = true;
 			bool _isTarget = false;
+			// A script set isTarget, homing shots go by it then (see ScriptObjectHost::IsTarget())
+			bool _isTargetSet = false;
 			bool _triggersTNT = false;
 			bool _deactivates = true;
 			bool _scriptedCollisions = false;

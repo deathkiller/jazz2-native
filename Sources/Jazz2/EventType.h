@@ -22,6 +22,7 @@ namespace Jazz2
 		LevelStart,							/**< Player spawn point */
 		LevelStartMultiplayer,				/**< Multiplayer player spawn point */
 		Checkpoint,							/**< Checkpoint */
+		RaceCheckpoint,						/**< Ordered track waypoint (passive minimap/race positioning marker, JJ2+ Text event with TextID >= 100) */
 
 		// Scenery
 		SceneryDestruct,					/**< Tile destructible by weapon fire */
@@ -130,7 +131,10 @@ namespace Jazz2
 		EnemyTurtleTube,					/**< Tube turtle enemy */
 		EnemyWitch,							/**< Witch enemy */
 		EnemyLizardFloat,					/**< Floating lizard enemy */
+		EnemyButterfly,						/**< Butterfly enemy, steered by the original Area ID events (since 4.0.0) */
+		TurtleShell,						/**< Turtle shell */
 
+		// Bosses
 		BossTweedle,						/**< Tweedle boss */
 		BossBilsy,							/**< Bilsy boss */
 		BossDevan,							/**< Devan boss */
@@ -141,8 +145,7 @@ namespace Jazz2
 		BossBubba,							/**< Bubba boss */
 		BossDevanRemote,					/**< Devan remote boss */
 		BossBolly,							/**< Bolly boss */
-
-		TurtleShell,						/**< Turtle shell */
+		BossTurtleRocket,					/**< Rocket Turtle boss, flies after the original Area ID events (since 4.0.0) */
 
 		// Collectibles
 		Coin,								/**< Coin */
@@ -169,7 +172,7 @@ namespace Jazz2
 		PowerUpMorph,						/**< Morph power-up monitor */
 		PowerUpShield,						/**< Shield power-up monitor */
 
-		RaceCheckpoint,						/**< Ordered track waypoint (passive minimap/race positioning marker, JJ2+ Text event with TextID >= 100) */
+		// Compatibility
 		/**
 		 * @brief Event of the original game that the game doesn't use
 		 *

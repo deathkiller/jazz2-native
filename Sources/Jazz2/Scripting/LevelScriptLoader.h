@@ -849,6 +849,7 @@ namespace Jazz2::Scripting
 		String OnProcessInclude(StringView includePath, StringView scriptPath) override;
 		void OnProcessPragma(StringView content, ScriptContextType& contextType) override;
 		bool OnReadScript(StringView absolutePath, String& content) override;
+		void OnScriptSectionAdded(StringView content) override;
 
 		/** @brief Called before a script function is called */
 		void OnBeforeScriptCall();
@@ -924,6 +925,8 @@ namespace Jazz2::Scripting
 		std::uint64_t _inputOverrideValue[Input::ControlScheme::MaxSupportedPlayers] = {};
 		// What `jjPlayers` gives for the players that aren't in the game, it's inactive and its methods do nothing
 		std::unique_ptr<jjPLAYER> _absentPlayer;
+		// The same for each number of a player JJ2+ has, scripts keep things in them (furs of rabbits they draw)
+		std::unique_ptr<jjPLAYER> _absentPlayers[32];
 		// `jjWeapons[0]`, no weapon in JJ2+ (see GetWeapon())
 		Legacy::jjWEAPON _scratchWeapon = {};
 		// `jjCharacters` by `PlayerType` from Jazz, made on first use
@@ -1110,6 +1113,10 @@ namespace Jazz2::Scripting
 		std::unique_ptr<Texture> _noiseTexture;
 		// The scenery events whose templates need an object, a bit each (see RefreshSceneryObjects())
 		std::uint8_t _sceneryObjectsMask = 0;
+		// The script deals with scenery objects (looks them up, kills them), all scenery gets one then (see OnScriptSectionAdded())
+		bool _scriptUsesScenery = false;
+		// A boss came into the level while the script had the boss active, it's activated in the next update
+		bool _pendingBossActivation = false;
 		// Objects of the game to be made the objects of other events, by their object IDs (see SwapActor()), and the one being
 		// added in place of another, which keeps its object ID
 		struct ActorSwap {

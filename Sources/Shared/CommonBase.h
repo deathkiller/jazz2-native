@@ -650,6 +650,32 @@
 #endif
 
 /** @hideinitializer
+	@brief Hint for the processor to start fetching the memory at an address
+
+	For a loop that knows which memory it is going to read a few iterations from now, but gets there through
+	pointers or indices the processor cannot guess --- records scattered over a large table, a linked structure.
+	Prefetching what a later iteration needs lets several of those reads be on their way at once instead of
+	each one being waited for in turn. It never faults, whatever the address is, and it does nothing for memory
+	that is read in order, which processors fetch ahead by themselves. Expands to @cpp __builtin_prefetch() @ce on
+	GCC and Clang ([docs](https://gcc.gnu.org/onlinedocs/gcc/Other-Builtins.html#index-_005f_005fbuiltin_005fprefetch)),
+	to the @cpp _mm_prefetch() @ce (x86, into all cache levels) or @cpp __prefetch() @ce (ARM) intrinsic on MSVC, and
+	to nothing but the evaluation of its argument elsewhere.
+*/
+#if !defined(DEATH_PREFETCH)
+#	if defined(DEATH_TARGET_GCC) || defined(DEATH_TARGET_CLANG)
+#		define DEATH_PREFETCH(address) __builtin_prefetch(address)
+#	elif defined(DEATH_TARGET_MSVC) && defined(DEATH_TARGET_X86) && defined(__cplusplus)
+extern "C" void _mm_prefetch(char const*, int);
+#		define DEATH_PREFETCH(address) _mm_prefetch(reinterpret_cast<const char*>(address), 1)
+#	elif defined(DEATH_TARGET_MSVC) && defined(DEATH_TARGET_ARM) && defined(__cplusplus)
+extern "C" void __cdecl __prefetch(const void*);
+#		define DEATH_PREFETCH(address) __prefetch(address)
+#	else
+#		define DEATH_PREFETCH(address) ((void)(address))
+#	endif
+#endif
+
+/** @hideinitializer
 	@brief Passthrough
 
 	Expands to all arguments passed to it. Inverse of @ref DEATH_NOOP().

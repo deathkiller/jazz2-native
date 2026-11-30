@@ -843,6 +843,17 @@ namespace Jazz2::Compatibility
 		Add(JJ2Event::ENEMY_TUF_TURT, NoParamList(EventType::EnemyTurtleTough));
 		Add(JJ2Event::ENEMY_TURTLE_TUBE, NoParamList(EventType::EnemyTurtleTube));
 		Add(JJ2Event::ENEMY_WITCH, NoParamList(EventType::EnemyWitch));
+		Add(JJ2Event::ENEMY_BUTTERFLY, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
+			std::uint8_t eventParams[16];
+			ConvertParamInt(jj2Params, {
+				{ JJ2ParamUInt, 6 },	// Speed
+				{ JJ2ParamUInt, 3 }		// Direction
+			}, eventParams);
+
+			// Measured in JJ2+: a generator's parameters start with the number of the event, then it takes its own speed and direction
+			std::uint8_t generated = ((jj2Params & 0xFF) == std::uint32_t(JJ2Event::ENEMY_BUTTERFLY) ? 1 : 0);
+			return { EventType::EnemyButterfly, { eventParams[0], eventParams[1], generated } };
+		});
 
 		Add(JJ2Event::TURTLE_SHELL, NoParamList(EventType::TurtleShell));
 
@@ -866,6 +877,18 @@ namespace Jazz2::Compatibility
 			return { EventType::BossDevanRemote, { 0, eventParams[0], eventParams[1] } };
 		});
 		Add(JJ2Event::BOSS_BOLLY, GetBossConverter(EventType::BossBolly));
+		Add(JJ2Event::BOSS_TURTLE_ROCKET, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
+			std::uint8_t eventParams[16];
+			ConvertParamInt(jj2Params, {
+				{ JJ2ParamUInt, 4 },	// EndText
+				{ JJ2ParamUInt, 6 },	// Speed (JJ2+)
+				{ JJ2ParamUInt, 3 }		// Direction (JJ2+)
+			}, eventParams);
+
+			// As in JJ2+, it flies like a butterfly with a speed, but one made by a generator is the original one
+			std::uint8_t generated = ((jj2Params & 0xFF) == std::uint32_t(JJ2Event::BOSS_TURTLE_ROCKET) ? 1 : 0);
+			return { EventType::BossTurtleRocket, { generated, eventParams[0], eventParams[1], eventParams[2] } };
+		});
 
 		// Collectibles
 		Add(JJ2Event::COIN_SILVER, ConstantParamList(EventType::Coin, { 0 }));

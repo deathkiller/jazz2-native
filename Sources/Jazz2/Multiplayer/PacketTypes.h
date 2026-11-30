@@ -160,6 +160,7 @@ namespace Jazz2::Multiplayer
 		Weather,			/**< Current weather type and intensity */
 		Overtime,			/**< Time the remaining players have left to finish a race after the first one did */
 		Countdown,			/**< Step of the big countdown in the middle of the screen, shown by a game mode */
+		SpectateFocus,		/**< Player an admin locked the camera of all spectators onto, see `/focus` */
 
 		Count				/**< Count of supported property types */
 	};

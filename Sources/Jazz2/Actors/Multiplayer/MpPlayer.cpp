@@ -24,8 +24,16 @@ namespace Jazz2::Actors::Multiplayer
 		async_return success;
 	}
 
+	MpPlayer::MpPlayer()
+		: _spectateJoinHold(0.0f), _spectateJoinCooldown(0.0f)
+	{
+	}
+
 	void MpPlayer::OnHandleSpectate(float timeMult)
 	{
+		// How long the HUD shows that the request was sent, a refused one is answered by a message from the server
+		constexpr float SpectateJoinCooldownTime = 3.0f * FrameTimer::FramesPerSecond;
+
 		auto* mpLevelHandler = static_cast<Jazz2::Multiplayer::MpLevelHandler*>(_levelHandler);
 
 		// Only the spectator sitting in front of this screen drives its own camera; the server-side shadow of a
@@ -35,16 +43,40 @@ namespace Jazz2::Actors::Multiplayer
 			return;
 		}
 
+		if (_spectateJoinCooldown > 0.0f) {
+			_spectateJoinCooldown -= timeMult;
+		}
+
+		// The hold has to start with a fresh press, so a button still held from before (or right after the request)
+		// doesn't join on its own
+		if (_levelHandler->PlayerActionPressed(this, PlayerAction::Fire) &&
+			(_spectateJoinHold > 0.0f || (_spectateJoinCooldown <= 0.0f && _levelHandler->PlayerActionHit(this, PlayerAction::Fire)))) {
+			_spectateJoinHold += timeMult;
+			if (_spectateJoinHold >= SpectateJoinHoldTime) {
+				_spectateJoinHold = 0.0f;
+				_spectateJoinCooldown = SpectateJoinCooldownTime;
+				mpLevelHandler->RequestJoinFromSpectate(this);
+			}
+		} else {
+			_spectateJoinHold = 0.0f;
+		}
+
+		bool allowFreeCamera = mpLevelHandler->IsSpectateFreeCameraAllowed(this);
 		Vector2f followedPos;
-		if (_levelHandler->PlayerActionHit(this, PlayerAction::Fire)) {
-			mpLevelHandler->CycleSpectateFollow(1);
-		} else if (mpLevelHandler->GetSpectateFollowPlayerPos(followedPos)) {
+		if (mpLevelHandler->IsSpectateFocusLocking(this)) {
+			// An admin locked all spectators onto one player, nothing switches away from them
+			mpLevelHandler->_spectateFollowActorId = mpLevelHandler->_spectateFocusActorId;
+		} else if (!mpLevelHandler->GetSpectateFollowPlayerPos(followedPos)) {
+			if (!allowFreeCamera || _levelHandler->PlayerActionHit(this, PlayerAction::Jump)) {
+				mpLevelHandler->CycleSpectateFollow(1, allowFreeCamera);
+			}
+		} else {
 			// While locked onto a player the movement keys aren't flying the camera, so they step between players
-			if (_levelHandler->PlayerActionHit(this, PlayerAction::Right)) {
-				mpLevelHandler->CycleSpectateFollow(1);
+			if (_levelHandler->PlayerActionHit(this, PlayerAction::Right) || _levelHandler->PlayerActionHit(this, PlayerAction::Jump)) {
+				mpLevelHandler->CycleSpectateFollow(1, allowFreeCamera);
 			} else if (_levelHandler->PlayerActionHit(this, PlayerAction::Left)) {
-				mpLevelHandler->CycleSpectateFollow(-1);
-			} else if (_levelHandler->PlayerActionHit(this, PlayerAction::Run)) {
+				mpLevelHandler->CycleSpectateFollow(-1, allowFreeCamera);
+			} else if (allowFreeCamera && _levelHandler->PlayerActionHit(this, PlayerAction::Run)) {
 				mpLevelHandler->StopSpectateFollow();
 			}
 		}
@@ -68,6 +100,16 @@ namespace Jazz2::Actors::Multiplayer
 	std::shared_ptr<const PeerDescriptor> MpPlayer::GetPeerDescriptor() const
 	{
 		return _peerDesc;
+	}
+
+	float MpPlayer::GetSpectateJoinProgress() const
+	{
+		return std::min(_spectateJoinHold / SpectateJoinHoldTime, 1.0f);
+	}
+
+	bool MpPlayer::IsSpectateJoinPending() const
+	{
+		return (_spectateJoinCooldown > 0.0f);
 	}
 }
 

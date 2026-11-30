@@ -34,7 +34,35 @@ namespace Jazz2::Actors::Environment
 		SetState(ActorState::CanBeFrozen | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects | ActorState::CollideWithOtherActors | ActorState::ApplyGravitation, false);
 
 		async_await RequestMetadataAsync("Common/AmbientSound"_s);
-		
+
+		StartSound();
+
+		async_return true;
+	}
+
+	std::uint8_t AmbientSound::GetVolume() const
+	{
+		return std::uint8_t(std::clamp(std::lround(_gain / 0.4f * 255.0f), 0L, 255L));
+	}
+
+	void AmbientSound::SetVolume(std::uint8_t volume)
+	{
+		_gain = 0.4f * (volume / 255.0f);
+		if (_sound != nullptr) {
+			_sound->SetGain(_gain);
+		} else {
+			StartSound();
+		}
+	}
+
+	void AmbientSound::StartSound()
+	{
+		// Without volume there's nothing to hear, a silent loop would only take a voice (level scripts make many of these
+		// as helper objects, and may give one a volume later)
+		if (_sound != nullptr || _gain <= 0.0f) {
+			return;
+		}
+
 		switch (_sfx) {
 			case 0: _sound = PlaySfx("AmbientWind"_s, _gain); break;
 			case 1: _sound = PlaySfx("AmbientFire"_s, _gain); break;
@@ -45,8 +73,6 @@ namespace Jazz2::Actors::Environment
 		if (_sound != nullptr) {
 			_sound->SetLooping(true);
 		}
-
-		async_return true;
 	}
 
 	void AmbientSound::OnUpdate(float timeMult)

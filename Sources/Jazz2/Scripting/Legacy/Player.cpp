@@ -130,7 +130,7 @@ namespace Jazz2::Scripting
 			: jumpStrength(-10.0f), _levelScriptLoader(levelScripts), _player(player), _timerCallback(nullptr), _override(nullptr),
 				_timerState(0), _timerLeft(0.0f), _syncedJumpStrength(-10.0f), _lightType(LightTypePlayer), _tickLightType(0),
 				_lapsSeen(0), _lapStartTick(-1), _lapTimes{}, _lapTimeBest(0), _light(0), _tickLight(0), _tickLightSet(false),
-				_timerPersists(false), _bossLostByDeath(false), _drawnInMode(false), _remotePlayerID(-1) {
+				_timerPersists(false), _bossLostByDeath(false), _drawnInMode(false), _remotePlayerID(-1), _absentFur(0), _absentPaletteOffset(-1) {
 			// Without a player, it stands for the players that aren't in the game, see LevelScriptLoader::GetPlayerBackingStore()
 			isLocal = (player != nullptr);
 			isActive = (player != nullptr);
@@ -138,6 +138,9 @@ namespace Jazz2::Scripting
 			_infiniteAmmo[std::int32_t(WeaponType::Blaster)] = 99;
 		}
 		jjPLAYER::~jjPLAYER() {
+			if (_absentPaletteOffset >= 0) {
+				ContentResolver::Get().ReleasePaletteOffset(_absentPaletteOffset);
+			}
 		}
 
 		jjPLAYER& jjPLAYER::operator=(const jjPLAYER& o)
@@ -342,6 +345,30 @@ namespace Jazz2::Scripting
 			}
 		}
 
+		std::int32_t jjPLAYER::get_buttstomp() const {
+			// A buttstomp counts down from below 41 in JJ2+, 50 is none
+			return (_player != nullptr && _player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp ? 1 : 50);
+		}
+		std::int32_t jjPLAYER::set_buttstomp(std::int32_t value) {
+			// Scripts end a buttstomp by it before they bounce the player off an enemy or fire down, as measured in JJ2+
+			if (_player != nullptr && value >= 41 && _player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp) {
+				_player->_controllable = true;
+				_player->EndDamagingMove();
+			}
+			return value;
+		}
+		std::int32_t jjPLAYER::get_specialMove() const {
+			return (_player != nullptr ? std::int32_t(_player->_currentSpecialMove) : 0);
+		}
+		std::int32_t jjPLAYER::set_specialMove(std::int32_t value) {
+			// Scripts end a special move by it once it hit an enemy
+			if (_player != nullptr && value == 0 && _player->_currentSpecialMove != Actors::Player::SpecialMoveType::None) {
+				_player->_controllable = true;
+				_player->EndDamagingMove();
+			}
+			return value;
+		}
+
 		void jjPLAYER::freeze(bool frozen) {
 			if (_player == nullptr) {
 				return;
@@ -450,7 +477,9 @@ namespace Jazz2::Scripting
 			if (_player == nullptr || _player->_invulnerableTime <= 0.0f || _player->GetInvulnerableType() == Actors::Player::InvulnerableType::Blinking) {
 				return 0;
 			}
-			return (std::int32_t)(_player->_invulnerableTime * 70.0f / FrameTimer::FramesPerSecond);
+			// Negative while it doesn't show, as in JJ2+
+			std::int32_t ticks = (std::int32_t)(_player->_invulnerableTime * 70.0f / FrameTimer::FramesPerSecond);
+			return (_player->GetInvulnerableType() == Actors::Player::InvulnerableType::Transient ? -ticks : ticks);
 		}
 		std::uint32_t jjPLAYER::get_lightType() const {
 			return _lightType;
@@ -467,7 +496,10 @@ namespace Jazz2::Scripting
 			if (value > 0) {
 				// As JJ2+ shows it, in the bubble of the invincibility carrot
 				_player->SetInvulnerability(value * FrameTimer::FramesPerSecond / 70.0f, Actors::Player::InvulnerableType::Shielded);
-			} else if (get_invincibility() > 0) {
+			} else if (value < 0) {
+				// A negative value counts up to 0 in JJ2+, invincible without showing it (during a dialogue, after a stomp)
+				_player->SetInvulnerability(-value * FrameTimer::FramesPerSecond / 70.0f, Actors::Player::InvulnerableType::Transient);
+			} else if (get_invincibility() != 0) {
 				// Only the invincibility ends, not the blinking
 				_player->SetInvulnerability(0.0f, Actors::Player::InvulnerableType::Transient);
 			}
@@ -498,9 +530,10 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			// Negative values are clamped so invincibility is never reduced below zero, blinking isn't extended
-			std::int32_t ticksLeft = std::max(get_invincibility() + duration, 0);
-			set_invincibility(ticksLeft);
+			// It extends the invincibility in the direction it has, a negative (hidden) one by going further below 0 - from none
+			// a negative duration starts a hidden one (scripts give a moment of it after a stomp), blinking isn't extended
+			std::int32_t current = get_invincibility();
+			set_invincibility(current >= 0 ? current + duration : current - duration);
 			return get_invincibility();
 		}
 
@@ -995,10 +1028,7 @@ namespace Jazz2::Scripting
 			return value;
 		}
 		void jjPLAYER::getFur(std::uint8_t& a, std::uint8_t& b, std::uint8_t& c, std::uint8_t& d) const {
-			if (_player == nullptr) {
-				return;
-			}
-			std::uint32_t fur = _player->_furColor;
+			std::uint32_t fur = (_player != nullptr ? _player->_furColor : _absentFur);
 			a = (std::uint8_t)(fur & 0xFF);
 			b = (std::uint8_t)((fur >> 8) & 0xFF);
 			c = (std::uint8_t)((fur >> 16) & 0xFF);
@@ -1006,6 +1036,16 @@ namespace Jazz2::Scripting
 		}
 		void jjPLAYER::setFur(std::uint8_t a, std::uint8_t b, std::uint8_t c, std::uint8_t d) {
 			if (_player == nullptr) {
+				// Scripts keep furs of players that aren't in the game to draw rabbits in them (SPRITE::PLAYER)
+				_absentFur = (std::uint32_t)a | ((std::uint32_t)b << 8) | ((std::uint32_t)c << 16) | ((std::uint32_t)d << 24);
+				auto& resolver = ContentResolver::Get();
+				if (!resolver.IsHeadless()) {
+					std::int32_t offset = resolver.AcquirePaletteOffset(_absentFur, PlayerType::Jazz);
+					if (_absentPaletteOffset >= 0) {
+						resolver.ReleasePaletteOffset(_absentPaletteOffset);
+					}
+					_absentPaletteOffset = offset;
+				}
 				return;
 			}
 			_player->_furColor = (std::uint32_t)a | ((std::uint32_t)b << 8) | ((std::uint32_t)c << 16) | ((std::uint32_t)d << 24);
@@ -1634,10 +1674,6 @@ namespace Jazz2::Scripting
 			// The weapon waits for the next shot as after one the player fired (see Player::FireCurrentWeapon())
 			std::int32_t fastFire = (_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
 			_player->_weaponCooldown = std::max(_player->_weaponCooldown, 30.0f - (fastFire * 2.76f));
-			// A script ends a buttstomp by `buttstomp = 121` before it fires down (a sword), as measured in JJ2+
-			if (buttstomp >= 41 && _player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp) {
-				_player->EndDamagingMove();
-			}
 			if (shot == nullptr) {
 				return 0;
 			}
@@ -2042,9 +2078,6 @@ namespace Jazz2::Scripting
 				return;
 			}
 
-			// What only the game decides, as JJ2+ has it - a buttstomp counts down from below 41, 50 is none
-			buttstomp = (_player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp ? 1 : 50);
-			specialMove = std::int32_t(_player->_currentSpecialMove);
 			// A boss of the game is the one, a boss of a script is told by the script (`boss`)
 			// - and what a script set stays as it set it (a boss of a script ends it so when it's slain)
 			std::int32_t nativeBoss = _levelScriptLoader->GetActiveBossObjectID();
@@ -2837,11 +2870,13 @@ namespace Jazz2::Scripting
 		engine->RegisterObjectMethod("jjPLAYER", "int set_doubleJumpCount(int)", asMETHOD(jjPLAYER, set_doubleJumpCount), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjPLAYER", "int get_stoned() const", asMETHOD(jjPLAYER, get_stoned), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjPLAYER", "int set_stoned(int)", asMETHOD(jjPLAYER, set_stoned), asCALL_THISCALL);
-		engine->RegisterObjectProperty("jjPLAYER", "int buttstomp", asOFFSET(jjPLAYER, buttstomp));
+		engine->RegisterObjectMethod("jjPLAYER", "int get_buttstomp() const", asMETHOD(jjPLAYER, get_buttstomp), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjPLAYER", "int set_buttstomp(int)", asMETHOD(jjPLAYER, set_buttstomp), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjPLAYER", "int get_helicopter() const", asMETHOD(jjPLAYER, get_helicopter), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjPLAYER", "int set_helicopter(int)", asMETHOD(jjPLAYER, set_helicopter), asCALL_THISCALL);
 		engine->RegisterObjectProperty("jjPLAYER", "int helicopterElapsed", asOFFSET(jjPLAYER, helicopterElapsed));
-		engine->RegisterObjectProperty("jjPLAYER", "int specialMove", asOFFSET(jjPLAYER, specialMove));
+		engine->RegisterObjectMethod("jjPLAYER", "int get_specialMove() const", asMETHOD(jjPLAYER, get_specialMove), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjPLAYER", "int set_specialMove(int)", asMETHOD(jjPLAYER, set_specialMove), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjPLAYER", "int get_idle() const", asMETHOD(jjPLAYER, get_idle), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjPLAYER", "int set_idle(int)", asMETHOD(jjPLAYER, set_idle), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjPLAYER", "void suckerTube(int xSpeed, int ySpeed, bool center, bool noclip = false, bool trigSample = false)", asMETHOD(jjPLAYER, suckerTube), asCALL_THISCALL);

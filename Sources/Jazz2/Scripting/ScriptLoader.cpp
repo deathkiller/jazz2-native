@@ -320,6 +320,7 @@ namespace Jazz2::Scripting
 		}
 
 		// Append the actual script
+		OnScriptSectionAdded(StringView(scriptContent.data(), scriptSize));
 		_module->AddScriptSection(path.data(), scriptContent.data(), scriptSize, 0);
 
 		if (includes.size() > 0) {

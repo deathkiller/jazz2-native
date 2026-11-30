@@ -1080,6 +1080,9 @@
     <ClInclude Include="Jazz2\Actors\Enemies\Dragonfly.h">
       <Filter>Header Files\Jazz2\Actors\Enemies</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Actors\Enemies\Butterfly.h">
+      <Filter>Header Files\Jazz2\Actors\Enemies</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Actors\Weapons\ToasterShot.h">
       <Filter>Header Files\Jazz2\Actors\Weapons</Filter>
     </ClInclude>
@@ -1087,6 +1090,9 @@
       <Filter>Header Files\Jazz2\Actors\Enemies</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Actors\Enemies\Witch.h">
+      <Filter>Header Files\Jazz2\Actors\Enemies</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Actors\Enemies\WaypointFlight.h">
       <Filter>Header Files\Jazz2\Actors\Enemies</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Actors\Lighting\StaticRadialLight.h">
@@ -1429,6 +1435,9 @@
       <Filter>Header Files\Jazz2\Actors\Environment</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Actors\Enemies\Bosses\Bolly.h">
+      <Filter>Header Files\Jazz2\Actors\Enemies\Bosses</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Actors\Enemies\Bosses\TurtleRocket.h">
       <Filter>Header Files\Jazz2\Actors\Enemies\Bosses</Filter>
     </ClInclude>
     <ClInclude Include="nCine\Backends\GlfwInputManager.h">
@@ -3308,6 +3317,9 @@
     <ClCompile Include="Jazz2\Actors\Enemies\Dragonfly.cpp">
       <Filter>Source Files\Jazz2\Actors\Enemies</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Actors\Enemies\Butterfly.cpp">
+      <Filter>Source Files\Jazz2\Actors\Enemies</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Actors\Weapons\ToasterShot.cpp">
       <Filter>Source Files\Jazz2\Actors\Weapons</Filter>
     </ClCompile>
@@ -3315,6 +3327,9 @@
       <Filter>Source Files\Jazz2\Actors\Enemies</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Actors\Enemies\Witch.cpp">
+      <Filter>Source Files\Jazz2\Actors\Enemies</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Actors\Enemies\WaypointFlight.cpp">
       <Filter>Source Files\Jazz2\Actors\Enemies</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Actors\Lighting\StaticRadialLight.cpp">
@@ -3618,6 +3633,9 @@
       <Filter>Source Files\Jazz2\Actors\Environment</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Actors\Enemies\Bosses\Bolly.cpp">
+      <Filter>Source Files\Jazz2\Actors\Enemies\Bosses</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Actors\Enemies\Bosses\TurtleRocket.cpp">
       <Filter>Source Files\Jazz2\Actors\Enemies\Bosses</Filter>
     </ClCompile>
     <ClCompile Include="nCine\Backends\Qt5GfxDevice.cpp">

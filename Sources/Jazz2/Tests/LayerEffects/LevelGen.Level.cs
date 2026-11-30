@@ -14,11 +14,11 @@ public static partial class LevelGen
 	const float Building = 0.5f;			// The facades are drawn at half their design size
 
 	// Event types and their parameters, see README.md
-	const int EvLevelStart = 1, EvCheckpoint = 3, EvSceneryDestruct = 4, EvSceneryCollapse = 7, EvOneWay = 9, EvHurt = 13;
-	const int EvHForce = 23, EvText = 24, EvEndOfLevel = 25, EvSpring = 47, EvSignEol = 53;
-	const int EvTurtle = 68, EvLizard = 69, EvLabRat = 72, EvBee = 82, EvDragonfly = 87, EvMadderHatter = 89;
-	const int EvCoin = 107, EvGem = 108, EvGemGiant = 109, EvGemRing = 110, EvCarrot = 112, EvOneUp = 115, EvFastFire = 116, EvFood = 117;
-	const int EvAmmo = 118, EvPowerUpWeapon = 119, EvCrate = 120, EvCrateAmmo = 122, EvCrateGem = 124, EvStopwatch = 61;
+	const int EvLevelStart = 1, EvCheckpoint = 3, EvSceneryDestruct = 5, EvSceneryCollapse = 8, EvOneWay = 10, EvHurt = 14;
+	const int EvHForce = 24, EvText = 25, EvEndOfLevel = 26, EvSpring = 48, EvSignEol = 54;
+	const int EvTurtle = 69, EvLizard = 70, EvLabRat = 73, EvBee = 83, EvDragonfly = 88, EvMadderHatter = 90;
+	const int EvCoin = 110, EvGem = 111, EvGemGiant = 112, EvGemRing = 113, EvCarrot = 115, EvOneUp = 118, EvFastFire = 119, EvFood = 120;
+	const int EvAmmo = 121, EvPowerUpWeapon = 122, EvCrate = 123, EvCrateAmmo = 125, EvCrateGem = 127, EvStopwatch = 62;
 
 	// Where things are, in tiles
 	const int CaveX0 = 75, FallX = 75, PoolX0 = 77, MarshX0 = 141, MarshX1 = 163, GateX = 172;

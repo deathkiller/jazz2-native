@@ -103,6 +103,8 @@ namespace Jazz2::AssetPacker
 		{
 			std::int32_t LineHeight = 0;
 			std::int32_t BaseSpacing = 0;
+			// Rows of each cell above the top of the line, for marks that reach above it (accents of capitals)
+			std::int32_t CellTop = 0;
 			std::uint8_t AsciiFirst = 0;
 			std::uint8_t AsciiCount = 0;
 			SmallVector<Glyph, 0> Glyphs;
@@ -275,6 +277,10 @@ namespace Jazz2::AssetPacker
 			AppendNumber(text, cellWidth);
 			arrayAppend(text, ",\n\t\"CellHeight\": "_s);
 			AppendNumber(text, cellHeight);
+			if (font.CellTop > 0) {
+				arrayAppend(text, ",\n\t\"CellTop\": "_s);
+				AppendNumber(text, font.CellTop);
+			}
 			arrayAppend(text, ",\n\t\"Columns\": "_s);
 			AppendNumber(text, columns);
 			arrayAppend(text, ",\n\t\"LineHeight\": "_s);
@@ -459,9 +465,10 @@ namespace Jazz2::AssetPacker
 			}
 
 			cellWidth = cellHeight = columns = 0;
-			std::int32_t lineHeight = 0, baseSpacing = 0, asciiFirst = -1, asciiCount = -1;
+			std::int32_t lineHeight = 0, baseSpacing = 0, cellTop = 0, asciiFirst = -1, asciiCount = -1;
 			if (!TryReadNumber(path, doc, "CellWidth", 1, UINT16_MAX, cellWidth)
 					|| !TryReadNumber(path, doc, "CellHeight", 1, UINT16_MAX, cellHeight)
+					|| !TryReadNumber(path, doc, "CellTop", 0, -INT8_MIN, cellTop)
 					|| !TryReadNumber(path, doc, "Columns", 1, UINT8_MAX, columns)
 					|| !TryReadNumber(path, doc, "LineHeight", 1, UINT16_MAX, lineHeight)
 					|| !TryReadNumber(path, doc, "BaseSpacing", INT16_MIN, INT16_MAX, baseSpacing)
@@ -474,11 +481,16 @@ namespace Jazz2::AssetPacker
 				LOGE("\"{}\" has to specify \"CellWidth\", \"CellHeight\" and \"Columns\"", path);
 				return false;
 			}
+			if (cellTop >= cellHeight) {
+				LOGE("\"{}\" has \"CellTop\" of {}, which leaves nothing of the {} rows of a cell", path, cellTop, cellHeight);
+				return false;
+			}
 
 			// How far one line of text sits below the previous one belongs to the font rather than to the grid
 			// it is authored in, so it can be set on its own - it just rarely is anything but the cell height
-			font.LineHeight = (lineHeight > 0 ? lineHeight : cellHeight);
+			font.LineHeight = (lineHeight > 0 ? lineHeight : cellHeight - cellTop);
 			font.BaseSpacing = baseSpacing;
+			font.CellTop = cellTop;
 
 			const Json::Value& characters = doc["Characters"];
 			if (!characters.isArray() || characters.empty()) {
@@ -611,7 +623,8 @@ namespace Jazz2::AssetPacker
 				glyph.Width = maxX - minX + 1;
 				glyph.Height = maxY - minY + 1;
 				glyph.BearingX = minX;
-				glyph.BearingY = minY;
+				// Above the top of the line in the rows of the cell reserved for that
+				glyph.BearingY = minY - font.CellTop;
 			}
 		}
 
@@ -715,7 +728,7 @@ namespace Jazz2::AssetPacker
 					std::uint32_t(glyph.Codepoint), glyph.Width, glyph.Height, FontFormat::MaxGlyphSize);
 				return false;
 			}
-			if (glyph.BearingX > FontFormat::MaxGlyphBearing || glyph.BearingY > FontFormat::MaxGlyphBearing) {
+			if (glyph.BearingX > FontFormat::MaxGlyphBearing || glyph.BearingY > FontFormat::MaxGlyphBearing || glyph.BearingY < INT8_MIN) {
 				LOGE("Glyph U+{:.4X} sits at [{}, {}] in its cell, further than the {} pixels a bearing may be",
 					std::uint32_t(glyph.Codepoint), glyph.BearingX, glyph.BearingY, FontFormat::MaxGlyphBearing);
 				return false;
@@ -898,10 +911,13 @@ namespace Jazz2::AssetPacker
 		for (const Glyph& glyph : font.Glyphs) {
 			// Each glyph has to lie inside the atlas and sit inside its rebuilt cell, otherwise the copy
 			// below would run out of both buffers
-			if (glyph.X + glyph.Width > atlasWidth || glyph.Y + glyph.Height > atlasHeight
-					|| glyph.BearingX < 0 || glyph.BearingY < 0) {
+			if (glyph.X + glyph.Width > atlasWidth || glyph.Y + glyph.Height > atlasHeight || glyph.BearingX < 0) {
 				LOGE("\"{}\" is corrupted", sourcePath);
 				return false;
+			}
+			// A glyph reaching above the top of the line gets the rows for it on top of every cell
+			if (glyph.Height > 0) {
+				font.CellTop = std::max(font.CellTop, -glyph.BearingY);
 			}
 		}
 
@@ -916,11 +932,13 @@ namespace Jazz2::AssetPacker
 		// roughly square sheet. It only has to hold every glyph where its bearing says it sits - packing the
 		// result again measures the pixels afresh and arrives back at the same font.
 		std::int32_t cellWidth = 1;
+		std::int32_t cellBottom = std::max(font.LineHeight, 1);
 		for (const Glyph& glyph : font.Glyphs) {
 			cellWidth = std::max(cellWidth, glyph.BearingX + glyph.Width);
 			cellWidth = std::max(cellWidth, glyph.Advance);
+			cellBottom = std::max(cellBottom, glyph.BearingY + glyph.Height);
 		}
-		const std::int32_t cellHeight = std::max(font.LineHeight, 1);
+		const std::int32_t cellHeight = font.CellTop + cellBottom;
 
 		const std::int32_t glyphCount = std::int32_t(font.Glyphs.size());
 		// As many columns as it takes for the sheet to come out roughly square, which is only a convenience for
@@ -943,7 +961,7 @@ namespace Jazz2::AssetPacker
 			for (std::int32_t y = 0; y < glyph.Height; y++) {
 				for (std::int32_t x = 0; x < glyph.Width; x++) {
 					const std::uint8_t* source = &atlas[(std::size_t(glyph.Y + y) * atlasWidth + (glyph.X + x)) * channelCount];
-					std::uint8_t* target = &image.Pixels[(std::size_t(cellY + glyph.BearingY + y) * image.Width
+					std::uint8_t* target = &image.Pixels[(std::size_t(cellY + font.CellTop + glyph.BearingY + y) * image.Width
 						+ (cellX + glyph.BearingX + x)) * 4];
 					target[0] = target[1] = target[2] = source[0];
 					target[3] = (source[0] != 0 ? 255 : 0);
@@ -955,8 +973,11 @@ namespace Jazz2::AssetPacker
 			return false;
 		}
 		// Both forms of the character list are written: the JSON one to edit, which is also what packing the
-		// result back takes, and the binary one the game's own content has always been kept in
-		if (!WriteCharacterList(String(targetPath + ".font"_s), font, cellWidth, cellHeight, columns)) {
+		// result back takes, and the binary one the game's own content has always been kept in. The binary one
+		// has no room for the rows above the line, or for a line shorter than a cell, so it's left out then.
+		if (font.CellTop > 0 || cellHeight != font.LineHeight) {
+			LOGI("The binary character list cannot describe this grid, only the JSON one is written");
+		} else if (!WriteCharacterList(String(targetPath + ".font"_s), font, cellWidth, cellHeight, columns)) {
 			return false;
 		}
 		if (!WriteCharacterListJson(String(targetPath + ".json"_s), font, cellWidth, cellHeight, columns)) {

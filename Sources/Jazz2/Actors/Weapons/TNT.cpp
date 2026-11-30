@@ -63,6 +63,17 @@ namespace Jazz2::Actors::Weapons
 		return runtime_cast<Player>(_owner.get());
 	}
 
+	std::int32_t TNT::GetBlastDamage(Vector2f pos) const
+	{
+		// The nearer the blast, the harder it hits
+		Vector2f delta = _pos - pos;
+		float distanceSqr = delta.X * delta.X + delta.Y * delta.Y;
+		if (distanceSqr >= BlastRadius * BlastRadius) {
+			return 0;
+		}
+		return 1 + std::int32_t((BlastRadius * BlastRadius - distanceSqr) * float(MaxBlastDamage - 1) / (BlastRadius * BlastRadius));
+	}
+
 	void TNT::OnFire(const std::shared_ptr<ActorBase>& owner)
 	{
 		_owner = owner;
@@ -120,15 +131,18 @@ namespace Jazz2::Actors::Weapons
 			PlaySfx("Explosion"_s);
 
 			_levelHandler->FindCollisionActorsByRadius(_pos.X, _pos.Y, BlastRadius, [this](ActorBase* actor) {
+#if defined(WITH_ANGELSCRIPT)
+				// A level script may handle the blast for the object itself
+				if (HandleCollisionByOverride(actor, this)) {
+					return true;
+				}
+#endif
 				auto* enemy = runtime_cast<Enemies::EnemyBase>(actor);
 				if (enemy == nullptr) {
 					actor->OnHandleCollision(this);
 				} else if (!enemy->GetState(ActorState::IsInvulnerable)) {
-					// The nearer the blast, the harder it hits
-					Vector2f delta = _pos - enemy->GetPos();
-					float distanceSqr = delta.X * delta.X + delta.Y * delta.Y;
-					if (distanceSqr < BlastRadius * BlastRadius) {
-						std::int32_t damage = 1 + std::int32_t((BlastRadius * BlastRadius - distanceSqr) * float(MaxBlastDamage - 1) / (BlastRadius * BlastRadius));
+					std::int32_t damage = GetBlastDamage(enemy->GetPos());
+					if (damage > 0) {
 						// Some bosses lose one point to a blast however close it is, as in the original
 						if (enemy->TakesSingleBlastDamage()) {
 							damage = 1;

@@ -75,6 +75,32 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
+	std::int32_t Bee::GetLegacyState() const
+	{
+		switch (_beeState) {
+			case BeeState::Attacking: return 22;
+			case BeeState::Returning: return 8;
+			default: return 28;
+		}
+	}
+
+	std::int32_t Bee::GetLegacyCounter() const
+	{
+		return (_beeState == BeeState::Attacking ? AttackTicks - _counter : _counter);
+	}
+
+	void Bee::SetAttackTicksLeft(std::int32_t ticks)
+	{
+		if (_beeState == BeeState::Attacking) {
+			_counter = AttackTicks - ticks;
+		}
+	}
+
+	void Bee::SetOriginPos(Vector2f pos)
+	{
+		_originPos = pos;
+	}
+
 	void Bee::AdvanceTick()
 	{
 		switch (_beeState) {

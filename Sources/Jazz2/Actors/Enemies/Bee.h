@@ -34,6 +34,18 @@ namespace Jazz2::Actors::Enemies
 		BeeState GetBeeState() const {
 			return _beeState;
 		}
+		/** @brief Returns the state as the original game numbers it: 28 waiting, 22 attacking, 8 flying back */
+		std::int32_t GetLegacyState() const;
+		/** @brief Returns the ticks the attack lasts yet while attacking, as the original counts them down, ticks in the state otherwise */
+		std::int32_t GetLegacyCounter() const;
+		/** @brief Sets the ticks the attack lasts yet, while attacking */
+		void SetAttackTicksLeft(std::int32_t ticks);
+		/** @brief Returns the point it circles and flies back to */
+		Vector2f GetOriginPos() const {
+			return _originPos;
+		}
+		/** @brief Sets the point it circles and flies back to */
+		void SetOriginPos(Vector2f pos);
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

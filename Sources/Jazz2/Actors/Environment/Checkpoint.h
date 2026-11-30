@@ -24,6 +24,17 @@ namespace Jazz2::Actors::Environment
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
 
+		/** @brief Returns `true` once a player activated it */
+		bool IsActivated() const {
+			return _activated;
+		}
+		/** @brief Returns `true` while it plays its activation */
+		bool IsActivating() const;
+		/** @brief Activates it for a player, who respawns there then */
+		void Activate(Player* player);
+		/** @brief Makes it inactive again, so a player can activate it again */
+		void Reset();
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdateHitbox() override;

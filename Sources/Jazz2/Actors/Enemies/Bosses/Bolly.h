@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "BossBase.h"
 
@@ -169,6 +169,7 @@ namespace Jazz2::Actors::Bosses
 
 		static Vector2f GetChainDirection(float chainPhase, std::int32_t index);
 		//void UpdateTurret(float timeMult);
+		void CreateParts();
 		void PickTarget();
 		void UpdateChase(float timeMult);
 		void UpdateAttack(float timeMult);
