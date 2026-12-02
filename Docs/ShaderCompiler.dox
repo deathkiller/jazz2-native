@@ -593,7 +593,7 @@ must-fail inputs in @cpp "tests/errors" @ce, ESSL 100 fixtures in @cpp "tests/es
 
 @section shader-compiler-editor Editor support (Visual Studio Code)
 
-@cpp "Sources/Utilities/VSCodeExtension" @ce is a plain-JavaScript extension (no build step) for
+@cpp "Sources/Utilities/VSCodeShaderExtension" @ce is a plain-JavaScript extension (no build step) for
 `.shader` and `.inc` files. Its diagnostics come from `ShaderCompiler <file> --check`, so they match the
 compiler exactly. It also provides highlighting, context-aware completion, hovers, an outline,
 `#include` navigation, go-to-definition, snippets and transform previews.
@@ -605,12 +605,12 @@ Symlink the in-tree copy (so it tracks the repository), then restart Visual Stud
 
 @code{.sh}
 # Linux / macOS
-ln -sfn "$PWD/Sources/Utilities/VSCodeExtension" ~/.vscode/extensions/death-shader
+ln -sfn "$PWD/Sources/Utilities/VSCodeShaderExtension" ~/.vscode/extensions/death-shader
 @endcode
 
 @code{.bat}
 rem Windows, from an elevated prompt (a directory junction needs no elevation on recent builds)
-mklink /D "%USERPROFILE%\.vscode\extensions\death-shader" "%CD%\Sources\Utilities\VSCodeExtension"
+mklink /D "%USERPROFILE%\.vscode\extensions\death-shader" "%CD%\Sources\Utilities\VSCodeShaderExtension"
 @endcode
 
 @m_class{m-noindent}

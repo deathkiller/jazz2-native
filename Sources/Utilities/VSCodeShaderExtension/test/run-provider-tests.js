@@ -152,6 +152,7 @@ const box = { exports: {} };
 	if (name === 'vscode') return guarded;
 	if (name === './analysis.js') return loadPureModule('src/analysis.js');
 	if (name === './language.js') return loadPureModule('src/language.js');
+	if (name === './validator.js') return loadPureModule('src/validator.js');
 	if (name === './tool.js') {
 		return {
 			locate: function () { return { path: null, origin: 'mock' }; },

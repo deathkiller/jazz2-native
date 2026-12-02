@@ -39,6 +39,10 @@
 #include "Jazz2/PlatformWebRequest.h"
 #include "Jazz2/LevelHandler.h"
 #include "Jazz2/PreferencesCache.h"
+#if defined(WITH_ANGELSCRIPT)
+#	include "Jazz2/Scripting/LevelScriptLoader.h"
+#	include "Jazz2/Scripting/ScriptDebugger.h"
+#endif
 #include "Jazz2/UI/Cinematics.h"
 #include "Jazz2/UI/DiscordRpcClient.h"
 #include "Jazz2/UI/InGameConsole.h"
@@ -430,6 +434,14 @@ void GameEventHandler::OnPreInitialize(AppConfiguration& config)
 	// Write crash memory dumps next to the config file instead of next to the executable
 	theApplication().SetCrashDumpDirectory(PreferencesCache::GetDirectory());
 
+#if defined(WITH_ANGELSCRIPT_TOOLS)
+	// For editors of scripts (see Sources/Utilities/VSCodeScriptExtension), a tool quits without starting the game
+	if (Scripting::LevelScriptLoader::HandleCommandLine(config)) {
+		theApplication().Quit();
+		return;
+	}
+#endif
+
 #if defined(WITH_LEVEL_PACKS)
 	// Level packs are managed without starting the game, a server goes on afterwards
 	bool levelPackCommands = false;
@@ -737,6 +749,10 @@ void GameEventHandler::OnBeginFrame()
 		}
 	}
 
+#if defined(WITH_ANGELSCRIPT_DEBUGGER)
+	Scripting::ScriptDebugger::Poll();
+#endif
+
 	// Null until the first queued callback installs a handler - see the note above OnKeyPressed()
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnBeginFrame();
@@ -817,6 +833,10 @@ void GameEventHandler::OnShutdown()
 	if ((_flags & Flags::IsInitialized) == Flags::IsInitialized) {
 		ContentResolver::Get().Release();
 	}
+
+#if defined(WITH_ANGELSCRIPT_DEBUGGER)
+	Scripting::ScriptDebugger::Stop();
+#endif
 }
 
 void GameEventHandler::OnSuspend()

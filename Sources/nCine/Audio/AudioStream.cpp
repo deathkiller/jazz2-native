@@ -109,6 +109,16 @@ namespace nCine
 		return false;
 	}
 
+	std::int64_t AudioStream::GetPlaybackPosition() const
+	{
+		return -1;
+	}
+
+	bool AudioStream::SeekToFrame(std::uint32_t source, std::int64_t frame, bool restart, bool looping)
+	{
+		return false;
+	}
+
 	bool AudioStream::LoadFromFile(StringView filename)
 	{
 #	if defined(WITH_AUDIO)
@@ -304,10 +314,7 @@ namespace nCine
 
 		// The reader can't be rewound while the decoding thread is using it,
 		// any chunk decoded ahead of time is stale after the rewind anyway
-		if (_decodeRequest != nullptr) {
-			device.DrainStreamDecode(_decodeRequest);
-			_decodeRequest->CurrentState.store(StreamDecodeRequest::State::Idle, std::memory_order_relaxed);
-		}
+		DropDecodedChunk(device);
 
 		// In order to unqueue all the buffers, the source must be stopped first
 		device.StopSource(source);
@@ -334,9 +341,7 @@ namespace nCine
 		// since it started, which is noticed one frame late at worst
 		std::int64_t frame;
 		if (_queuedChunkCount > 0) {
-			const QueuedChunk& chunk = _queuedChunks[_firstQueuedChunk];
-			std::int64_t elapsed = std::int64_t(_firstChunkStartTime.GetSecondsSince() * float(_frequency));
-			frame = chunk.StartFrame + std::clamp<std::int64_t>(elapsed, 0, std::max<std::int64_t>(chunk.FrameCount - 1, 0));
+			frame = _queuedChunks[_firstQueuedChunk].StartFrame + GetHeardFramesOfFirstChunk();
 		} else {
 			frame = _audioReader->GetDecodedFrames();
 		}
@@ -355,25 +360,11 @@ namespace nCine
 
 		// The chunk decoded ahead is from before the jump, it's dropped
 		IAudioDevice& device = theServiceLocator().GetAudioDevice();
-		if (_decodeRequest != nullptr) {
-			device.DrainStreamDecode(_decodeRequest);
-			_decodeRequest->CurrentState.store(StreamDecodeRequest::State::Idle, std::memory_order_relaxed);
-		}
-
+		DropDecodedChunk(device);
 		if (!_audioReader->SetModulePosition(order, row)) {
 			return false;
 		}
-
-		// The queued buffers are from before the jump too, also when paused (the queue is filled again on resume)
-		if (_nextAvailableBufferIndex > 0) {
-			// Stopping the source marks every queued buffer processed
-			device.StopSource(source);
-			UnqueueProcessedBuffers(device, source);
-			_queuedChunkCount = 0;
-		}
-		if (restart) {
-			Enqueue(source, looping);
-		}
+		RestartQueue(device, source, restart, looping);
 		return true;
 #	else
 		return false;
@@ -395,6 +386,87 @@ namespace nCine
 		return (_audioReader != nullptr && _audioReader->SlideModuleChannelVolume(channel, volume, milliseconds));
 	}
 
+	std::int64_t AudioStream::GetPlaybackPosition() const
+	{
+#	if defined(WITH_AUDIO)
+		if (_audioReader == nullptr || !_audioReader->CanSeek()) {
+			return -1;
+		}
+
+		// The frame being heard, as in GetModuleState(), wrapped around the end of a looping file
+		std::int64_t frame;
+		if (_queuedChunkCount > 0) {
+			const QueuedChunk& chunk = _queuedChunks[_firstQueuedChunk];
+			if (chunk.FilePosition < 0) {
+				return -1;
+			}
+			frame = chunk.FilePosition + GetHeardFramesOfFirstChunk();
+		} else {
+			// Not playing, nothing else reads the file then, but a chunk decoded ahead would be ahead of the position
+			if (_decodeRequest != nullptr && _decodeRequest->CurrentState.load(std::memory_order_acquire) != StreamDecodeRequest::State::Idle) {
+				return -1;
+			}
+			frame = _audioReader->GetFramePosition();
+			if (frame < 0) {
+				return -1;
+			}
+		}
+		return (_numSamples > 0 ? frame % _numSamples : frame);
+#	else
+		return -1;
+#	endif
+	}
+
+	bool AudioStream::SeekToFrame(std::uint32_t source, std::int64_t frame, bool restart, bool looping)
+	{
+#	if defined(WITH_AUDIO)
+		if (_audioReader == nullptr || !_audioReader->CanSeek() || frame < 0) {
+			return false;
+		}
+
+		// The chunk decoded ahead and the queued buffers are from before the seek, as in SetModulePosition()
+		IAudioDevice& device = theServiceLocator().GetAudioDevice();
+		DropDecodedChunk(device);
+		if (!_audioReader->SeekToFrame(frame)) {
+			return false;
+		}
+		RestartQueue(device, source, restart, looping);
+		return true;
+#	else
+		return false;
+#	endif
+	}
+
+	std::int64_t AudioStream::GetHeardFramesOfFirstChunk() const
+	{
+		// Noticed one frame late at worst
+		const QueuedChunk& chunk = _queuedChunks[_firstQueuedChunk];
+		std::int64_t elapsed = std::int64_t(_firstChunkStartTime.GetSecondsSince() * float(_frequency));
+		return std::clamp<std::int64_t>(elapsed, 0, std::max<std::int64_t>(chunk.FrameCount - 1, 0));
+	}
+
+	void AudioStream::DropDecodedChunk(IAudioDevice& device)
+	{
+		if (_decodeRequest != nullptr) {
+			device.DrainStreamDecode(_decodeRequest);
+			_decodeRequest->CurrentState.store(StreamDecodeRequest::State::Idle, std::memory_order_relaxed);
+		}
+	}
+
+	void AudioStream::RestartQueue(IAudioDevice& device, std::uint32_t source, bool restart, bool looping)
+	{
+		// Also when paused, the queue is filled again on resume
+		if (_nextAvailableBufferIndex > 0) {
+			// Stopping the source marks every queued buffer processed
+			device.StopSource(source);
+			UnqueueProcessedBuffers(device, source);
+			_queuedChunkCount = 0;
+		}
+		if (restart) {
+			Enqueue(source, looping);
+		}
+	}
+
 	void AudioStream::PushQueuedChunk(std::int32_t bytes)
 	{
 		if (_queuedChunkCount >= NumBuffers) {
@@ -410,6 +482,12 @@ namespace nCine
 		QueuedChunk& chunk = _queuedChunks[(_firstQueuedChunk + _queuedChunkCount) % NumBuffers];
 		chunk.StartFrame = _audioReader->GetDecodedFrames() - frames;
 		chunk.FrameCount = frames;
+		// A chunk that crossed the end of a looping file began before the end of the previous loop
+		std::int64_t endPosition = _audioReader->GetFramePosition();
+		chunk.FilePosition = (endPosition >= 0 ? endPosition - frames : -1);
+		if (endPosition >= 0 && chunk.FilePosition < 0 && _numSamples > 0) {
+			chunk.FilePosition += _numSamples;
+		}
 		_queuedChunkCount++;
 	}
 
@@ -460,8 +538,7 @@ namespace nCine
 			_decodeRequest->Buffer = std::make_unique<char[]>(BufferSize);
 			_decodeRequest->BufferSize = BufferSize;
 		} else {
-			theServiceLocator().GetAudioDevice().DrainStreamDecode(_decodeRequest);
-			_decodeRequest->CurrentState.store(StreamDecodeRequest::State::Idle, std::memory_order_relaxed);
+			DropDecodedChunk(theServiceLocator().GetAudioDevice());
 		}
 
 		_bytesPerSample = audioLoader.GetBytesPerSample();

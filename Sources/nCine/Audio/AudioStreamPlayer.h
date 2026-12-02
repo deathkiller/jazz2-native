@@ -112,6 +112,24 @@ namespace nCine
 		inline bool SlideModuleChannelVolume(std::int32_t channel, float volume, std::int32_t milliseconds) {
 			return _audioStream.SlideModuleChannelVolume(channel, volume, milliseconds);
 		}
+		/**
+		 * @brief Returns the frame of the file being heard, `-1` if the stream can't seek (see @ref SeekToFrame())
+		 *
+		 * @partialsupport Supported by the decoders of Ogg Vorbis, MP3 and WAV, always returns `-1` where
+		 *		`NCINE_HAS_NATIVE_AUDIO` is defined. A tracker module has @ref GetModuleState() instead.
+		 */
+		inline std::int64_t GetPlaybackPosition() const {
+			return _audioStream.GetPlaybackPosition();
+		}
+		/**
+		 * @brief Continues from a frame of the file
+		 *
+		 * While playing, the jump is heard at once. Otherwise the stream continues from there once it plays.
+		 *
+		 * @partialsupport Supported by the decoders of Ogg Vorbis, MP3 and WAV, has no effect where
+		 *		`NCINE_HAS_NATIVE_AUDIO` is defined.
+		 */
+		bool SeekToFrame(std::int64_t frame);
 
 		/** @brief Returns the static object type of this class */
 		inline static ObjectType sType() {

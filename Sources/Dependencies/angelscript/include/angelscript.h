@@ -205,8 +205,10 @@ enum asEEngineProp
 	asEP_MEMBER_INIT_MODE                   = 38,
 	asEP_BOOL_CONVERSION_MODE               = 39,
 	asEP_FOREACH_SUPPORT                    = 40,
-	// Jazz² Resurrection: a const method may call non-const methods through the implicit this, as older versions allowed
+	// Death™: a const method may call non-const methods through the implicit this, as older versions allowed
 	asEP_ALLOW_NONCONST_IMPLICIT_THIS_CALL  = 41,
+	// Death™: `mixin void f(T@ self, ...)` declares a function that is called as `obj.f(...)`
+	asEP_ALLOW_MIXIN_FUNCTIONS              = 42,
 
 	asEP_LAST_PROPERTY
 };

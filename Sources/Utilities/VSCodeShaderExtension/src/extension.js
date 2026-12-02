@@ -14,6 +14,7 @@ var path = require('path');
 var analysis = require('./analysis.js');
 var language = require('./language.js');
 var tool = require('./tool.js');
+var validatorModule = require('./validator.js');
 
 var LANGUAGE_ID = 'death-shader';
 var CONFIG_SECTION = 'deathShader';
@@ -22,9 +23,7 @@ var DIAGNOSTIC_SOURCE = 'ShaderCompiler';
 var diagnostics = null;
 var output = null;
 var statusItem = null;
-var pendingTimers = new Map();
-var inFlight = new Map();
-var staleAfterRun = new Set();
+var validator = null;
 
 // ------------------------------------------------------------------ small helpers
 
@@ -629,10 +628,11 @@ var documentLinkProvider = {
 
 /**
  * Validates one document: the extension's own hard-error checks always, plus the compiler's own
- * diagnostics when an executable can be found.
+ * diagnostics when an executable can be found. A run of the validator, which also replays a request
+ * that arrived during it, so a quick second save cannot leave stale squiggles.
  */
-async function validate(document) {
-	if (!isShaderDocument(document) || diagnostics === null) {
+async function validate(document, token) {
+	if (diagnostics === null) {
 		return;
 	}
 	var settings = configuration();
@@ -641,71 +641,56 @@ async function validate(document) {
 		return;
 	}
 
-	// Only one compiler run per document at a time. A request arriving mid-run is not dropped - it is
-	// remembered and replayed once the run finishes, so a quick second save cannot leave stale squiggles.
-	var key = document.uri.toString();
-	if (inFlight.get(key) === true) {
-		staleAfterRun.add(key);
-		return;
+	var collected = [];
+	var text = document.getText();
+	var scan = analysis.scanDocument(text);
+
+	if (settings.get('validate.builtinChecks', true)) {
+		var findings = analysis.builtinChecks(text, scan, { isIncludeFragment: isIncludeFragment(document) });
+		for (var i = 0; i < findings.length; i++) {
+			var finding = findings[i];
+			var line = Math.min(finding.line, document.lineCount - 1);
+			var lineText = document.lineAt(line).text;
+			var startColumn = Math.min(finding.column, Math.max(lineText.length - 1, 0));
+			var endColumn = Math.min(startColumn + Math.max(finding.length, 1), Math.max(lineText.length, startColumn + 1));
+			var builtinDiagnostic = new vscode.Diagnostic(
+				new vscode.Range(line, startColumn, line, endColumn),
+				finding.message, vscode.DiagnosticSeverity.Error);
+			builtinDiagnostic.source = 'death-shader';
+			collected.push(builtinDiagnostic);
+		}
 	}
-	inFlight.set(key, true);
-	try {
-		var collected = [];
-		var text = document.getText();
-		var scan = analysis.scanDocument(text);
 
-		if (settings.get('validate.builtinChecks', true)) {
-			var findings = analysis.builtinChecks(text, scan, { isIncludeFragment: isIncludeFragment(document) });
-			for (var i = 0; i < findings.length; i++) {
-				var finding = findings[i];
-				var line = Math.min(finding.line, document.lineCount - 1);
-				var lineText = document.lineAt(line).text;
-				var startColumn = Math.min(finding.column, Math.max(lineText.length - 1, 0));
-				var endColumn = Math.min(startColumn + Math.max(finding.length, 1), Math.max(lineText.length, startColumn + 1));
-				var builtinDiagnostic = new vscode.Diagnostic(
-					new vscode.Range(line, startColumn, line, endColumn),
-					finding.message, vscode.DiagnosticSeverity.Error);
-				builtinDiagnostic.source = 'death-shader';
-				collected.push(builtinDiagnostic);
+	// An include fragment is not a complete shader, so the compiler cannot check it on its own
+	var compiler = resolveCompiler();
+	if (compiler.path !== null && document.uri.scheme === 'file' && !isIncludeFragment(document)) {
+		var inputPath = document.uri.fsPath;
+		var tempPath = null;
+		try {
+			if (document.isDirty) {
+				// The compiler reads from disk, so a dirty buffer needs a copy. It has to sit next to
+				// the original when the document includes anything, since include paths are resolved
+				// relative to the input file.
+				tempPath = tool.writeTempCopy(inputPath, text, scan.hasIncludes);
+				inputPath = tempPath;
 			}
-		}
-
-		// An include fragment is not a complete shader, so the compiler cannot check it on its own
-		var compiler = resolveCompiler();
-		if (compiler.path !== null && document.uri.scheme === 'file' && !isIncludeFragment(document)) {
-			var inputPath = document.uri.fsPath;
-			var tempPath = null;
-			try {
-				if (document.isDirty) {
-					// The compiler reads from disk, so a dirty buffer needs a copy. It has to sit next to
-					// the original when the document includes anything, since include paths are resolved
-					// relative to the input file.
-					tempPath = tool.writeTempCopy(inputPath, text, scan.hasIncludes);
-					inputPath = tempPath;
-				}
-				var result = await tool.run(compiler.path, [inputPath, '--check'],
-					{ cwd: path.dirname(document.uri.fsPath) });
-				if (result.error !== null) {
-					log('ShaderCompiler could not be run: ' + result.error);
-				}
-				var parsed = analysis.parseDiagnostics(result.stderr);
-				for (var d = 0; d < parsed.length; d++) {
-					collected.push(diagnosticFromCompiler(document, scan, parsed[d]));
-				}
-			} finally {
-				tool.removeTemp(tempPath);
+			var result = await tool.run(compiler.path, [inputPath, '--check'],
+				{ cwd: path.dirname(document.uri.fsPath) });
+			if (result.error !== null) {
+				log('ShaderCompiler could not be run: ' + result.error);
 			}
+			var parsed = analysis.parseDiagnostics(result.stderr);
+			for (var d = 0; d < parsed.length; d++) {
+				collected.push(diagnosticFromCompiler(document, scan, parsed[d]));
+			}
+		} finally {
+			tool.removeTemp(tempPath);
 		}
+	}
 
+	// Closed meanwhile - nothing would clear these
+	if (!token.cancelled) {
 		diagnostics.set(document.uri, collected);
-	} catch (e) {
-		log('validate() failed: ' + String(e && e.stack ? e.stack : e));
-	} finally {
-		inFlight.delete(key);
-		if (staleAfterRun.delete(key)) {
-			// The document changed while the compiler was running - validate the newer text
-			validate(document);
-		}
 	}
 }
 
@@ -732,22 +717,6 @@ function diagnosticFromCompiler(document, scan, parsed) {
 	var diagnostic = new vscode.Diagnostic(range, message, severity);
 	diagnostic.source = DIAGNOSTIC_SOURCE;
 	return diagnostic;
-}
-
-function scheduleValidate(document) {
-	if (!isShaderDocument(document)) {
-		return;
-	}
-	var key = document.uri.toString();
-	var existing = pendingTimers.get(key);
-	if (existing !== undefined) {
-		clearTimeout(existing);
-	}
-	var delay = configuration().get('validate.delay', 400);
-	pendingTimers.set(key, setTimeout(function () {
-		pendingTimers.delete(key);
-		validate(document);
-	}, delay));
 }
 
 // ------------------------------------------------------------------ transform previews
@@ -873,6 +842,14 @@ function activate(context) {
 	diagnostics = vscode.languages.createDiagnosticCollection('death-shader');
 	statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
 	context.subscriptions.push(output, diagnostics, statusItem);
+	validator = new validatorModule.Validator({
+		accepts: isShaderDocument,
+		run: validate,
+		delay: function () {
+			return configuration().get('validate.delay', 400);
+		},
+		log: log
+	});
 
 	var selector = { language: LANGUAGE_ID };
 	context.subscriptions.push(
@@ -896,7 +873,7 @@ function activate(context) {
 	context.subscriptions.push(vscode.commands.registerCommand('deathShader.validateNow', function () {
 		var editor = vscode.window.activeTextEditor;
 		if (editor !== undefined && isShaderDocument(editor.document)) {
-			return validate(editor.document);
+			return validator.validate(editor.document);
 		}
 		return undefined;
 	}));
@@ -913,31 +890,19 @@ function activate(context) {
 
 	context.subscriptions.push(
 		vscode.workspace.onDidOpenTextDocument(function (document) {
-			if (isShaderDocument(document)) {
-				validate(document);
-			}
+			validator.validate(document);
 		}),
 		vscode.workspace.onDidSaveTextDocument(function (document) {
-			if (isShaderDocument(document)) {
-				validate(document);
-			}
+			validator.validate(document);
 		}),
 		vscode.workspace.onDidChangeTextDocument(function (event) {
-			if (!isShaderDocument(event.document)) {
-				return;
-			}
 			if (configuration().get('validate.run', 'onSave') === 'onType') {
-				scheduleValidate(event.document);
+				validator.schedule(event.document);
 			}
 		}),
 		vscode.workspace.onDidCloseTextDocument(function (document) {
+			validator.forget(document);
 			diagnostics.delete(document.uri);
-			var key = document.uri.toString();
-			var timer = pendingTimers.get(key);
-			if (timer !== undefined) {
-				clearTimeout(timer);
-				pendingTimers.delete(key);
-			}
 		}),
 		vscode.window.onDidChangeActiveTextEditor(updateStatus),
 		vscode.workspace.onDidChangeConfiguration(function (event) {
@@ -947,9 +912,7 @@ function activate(context) {
 			updateStatus();
 			var documents = vscode.workspace.textDocuments;
 			for (var d = 0; d < documents.length; d++) {
-				if (isShaderDocument(documents[d])) {
-					validate(documents[d]);
-				}
+				validator.validate(documents[d]);
 			}
 		})
 	);
@@ -968,19 +931,16 @@ function activate(context) {
 
 	var open = vscode.workspace.textDocuments;
 	for (var o = 0; o < open.length; o++) {
-		if (isShaderDocument(open[o])) {
-			validate(open[o]);
-		}
+		validator.validate(open[o]);
 	}
 	updateStatus();
 	log('Death™ Shader extension activated.');
 }
 
 function deactivate() {
-	pendingTimers.forEach(function (timer) {
-		clearTimeout(timer);
-	});
-	pendingTimers.clear();
+	if (validator !== null) {
+		validator.forgetAll();
+	}
 }
 
 module.exports = {

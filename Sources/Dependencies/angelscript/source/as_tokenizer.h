@@ -68,6 +68,8 @@ protected:
 	bool IsIdentifier(const char *source, size_t sourceLength, size_t &tokenLength, eTokenType &tokenType) const;
 	bool IsDigitInRadix(char ch, int radix) const;
 	bool IsValidSeparatorDigitInRadix(const char* source, size_t sourceLength, size_t n, int radix) const;
+	// Death™: returns the length of the f"..." format string, or 0 if it isn't terminated, in as_death_lang.cpp
+	size_t ScanFormatString(const char *source, size_t sourceLength) const;
 
 	void InitJumpTable();
 	void FreeJumpTable();

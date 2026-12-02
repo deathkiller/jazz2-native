@@ -94,7 +94,10 @@ enum eScriptNode
 	snListPattern,
 	snNamedArgument,
 	snScope,
-	snTryCatch
+	snTryCatch,
+	// Death™: f"..." format string, its literal parts are snConstant, its fields snFormatField
+	snFormatString,
+	snFormatField
 };
 
 struct sToken

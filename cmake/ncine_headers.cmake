@@ -506,6 +506,7 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/Sound.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/Stream.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/WorldCanvas.h
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/DapChannel.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptLoader.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterArray.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterDictionary.h
@@ -514,6 +515,8 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterRef.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterString.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptActorWrapper.h
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptDebugger.h
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptInspector.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptLoader.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptPlayerWrapper.h
 	${NCINE_SOURCE_DIR}/Jazz2/Tiles/ITileMapOwner.h

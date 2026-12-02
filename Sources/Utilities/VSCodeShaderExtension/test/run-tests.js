@@ -655,6 +655,22 @@ function messagesOf(findings) {
 	check('the tree has shaders that combine variants', combining !== 0);
 })();
 
+// ---------------------------------------------------------------- the modules shared with the script extension
+
+(function () {
+	if (typeof require !== 'function') {
+		return;
+	}
+	var path = require('path');
+	var harness = require('../../VSCodeTestSupport/harness.js');
+	var differing = harness.differencesFromSibling(path.join(__dirname, '..'), 'VSCodeScriptExtension', ['src/process.js', 'src/validator.js']);
+	if (differing === null) {
+		log('SKIP: the script extension is not next to this one');
+		return;
+	}
+	equal('the shared modules are the same as in the script extension', differing.join(', '), '');
+})();
+
 // ---------------------------------------------------------------- summary
 
 log('');

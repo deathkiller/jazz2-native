@@ -120,9 +120,11 @@
     <ClCompile Include="source\as_configgroup.cpp" />
     <ClCompile Include="source\as_context.cpp" />
     <ClCompile Include="source\as_datatype.cpp" />
+    <ClCompile Include="source\as_death_lang.cpp" />
     <ClCompile Include="source\as_gc.cpp" />
     <ClCompile Include="source\as_generic.cpp" />
     <ClCompile Include="source\as_globalproperty.cpp" />
+    <ClCompile Include="source\as_hotswap.cpp" />
     <ClCompile Include="source\as_memory.cpp" />
     <ClCompile Include="source\as_module.cpp" />
     <ClCompile Include="source\as_objecttype.cpp" />
@@ -143,6 +145,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\angelscript.h" />
+    <ClInclude Include="include\angelscript_death.h" />
     <ClInclude Include="source\as_array.h" />
     <ClInclude Include="source\as_atomic.h" />
     <ClInclude Include="source\as_builder.h" />

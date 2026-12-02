@@ -3,7 +3,7 @@
 	"displayName": "Death™ Shader Language",
 	"description": "Syntax highlighting, completion, hovers and live diagnostics for the .shader language of Jazz² Resurrection, backed by the in-tree ShaderCompiler.",
 	"version": "1.0.0",
-	"publisher": "Dan R.",
+	"publisher": "deathkiller",
 	"license": "GPL-3.0-or-later",
 	"engines": {
 		"vscode": "^1.75.0"

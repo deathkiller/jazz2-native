@@ -9,13 +9,13 @@ namespace Death { namespace IO {
 	}
 
 	BoundedFileStream::BoundedFileStream(Containers::String&& path, std::uint64_t offset, std::uint32_t size, std::int32_t bufferSize)
-		: _underlyingStream(std::make_unique<FileStream>(Death::move(path), FileAccess::Read, bufferSize)), _offset(offset), _size(size)
+		: _underlyingStream(FileSystem::Open(path, FileAccess::Read, bufferSize)), _offset(offset), _size(size), _position(0)
 	{
 		_underlyingStream->Seek(static_cast<std::int64_t>(offset), SeekOrigin::Begin);
 	}
 
 	BoundedFileStream::BoundedFileStream(std::shared_ptr<FileStreamPool> pool, std::uint64_t offset, std::uint32_t size, std::int32_t bufferSize)
-		: _underlyingStream(pool->Acquire(bufferSize)), _pool(Death::move(pool)), _offset(offset), _size(size)
+		: _underlyingStream(pool->Acquire(bufferSize)), _pool(Death::move(pool)), _offset(offset), _size(size), _position(0)
 	{
 		_underlyingStream->Seek(static_cast<std::int64_t>(offset), SeekOrigin::Begin);
 	}
@@ -46,21 +46,21 @@ namespace Death { namespace IO {
 
 		std::int64_t newPos;
 		switch (origin) {
-			case SeekOrigin::Begin: newPos = _offset + offset; break;
-			case SeekOrigin::Current: newPos = _underlyingStream->GetPosition() + offset; break;
-			case SeekOrigin::End: newPos = _offset + _size + offset; break;
+			case SeekOrigin::Begin: newPos = offset; break;
+			case SeekOrigin::Current: newPos = _position + offset; break;
+			case SeekOrigin::End: newPos = static_cast<std::int64_t>(_size) + offset; break;
 			default: return Stream::OutOfRange;
 		}
 
-		if (newPos < static_cast<std::int64_t>(_offset) || newPos > static_cast<std::int64_t>(_offset + _size)) {
-			newPos = Stream::OutOfRange;
-		} else {
-			newPos = _underlyingStream->Seek(newPos, SeekOrigin::Begin);
-			if (newPos >= static_cast<std::int64_t>(_offset)) {
-				newPos -= _offset;
-			}
+		if (newPos < 0 || newPos > static_cast<std::int64_t>(_size)) {
+			return Stream::OutOfRange;
 		}
-		return newPos;
+		std::int64_t underlyingPos = _underlyingStream->Seek(static_cast<std::int64_t>(_offset) + newPos, SeekOrigin::Begin);
+		if (underlyingPos < static_cast<std::int64_t>(_offset)) {
+			return (underlyingPos < 0 ? underlyingPos : Stream::OutOfRange);
+		}
+		_position = underlyingPos - static_cast<std::int64_t>(_offset);
+		return _position;
 	}
 
 	std::int64_t BoundedFileStream::GetPosition() const
@@ -68,7 +68,7 @@ namespace Death { namespace IO {
 		if (_underlyingStream == nullptr) {
 			return Stream::Invalid;
 		}
-		return _underlyingStream->GetPosition() - static_cast<std::int64_t>(_offset);
+		return _position;
 	}
 
 	std::int64_t BoundedFileStream::Read(void* destination, std::int64_t bytesToRead)
@@ -82,12 +82,18 @@ namespace Death { namespace IO {
 			return Stream::Invalid;
 		}
 
-		std::int64_t pos = _underlyingStream->GetPosition() - _offset;
-		if (bytesToRead > static_cast<std::int64_t>(_size) - pos) {
-			bytesToRead = static_cast<std::int64_t>(_size) - pos;
+		if (bytesToRead > static_cast<std::int64_t>(_size) - _position) {
+			bytesToRead = static_cast<std::int64_t>(_size) - _position;
+			if (bytesToRead <= 0) {
+				return 0;
+			}
 		}
 
-		return _underlyingStream->Read(destination, bytesToRead);
+		std::int64_t bytesRead = _underlyingStream->Read(destination, bytesToRead);
+		if (bytesRead > 0) {
+			_position += bytesRead;
+		}
+		return bytesRead;
 	}
 
 	std::int64_t BoundedFileStream::Write(const void* source, std::int64_t bytesToWrite)

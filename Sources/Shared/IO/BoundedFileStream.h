@@ -44,10 +44,11 @@ namespace Death { namespace IO {
 		std::int64_t SetSize(std::int64_t size) override;
 
 	private:
-		std::unique_ptr<FileStream> _underlyingStream;
+		std::unique_ptr<Stream> _underlyingStream;
 		std::shared_ptr<FileStreamPool> _pool;
 		std::uint64_t _offset;
 		std::uint64_t _size;
+		std::int64_t _position;
 	};
 
 }}

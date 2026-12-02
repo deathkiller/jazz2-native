@@ -1,0 +1,18 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run all extension tests",
+			"type": "shell",
+			"command": "node test/run-tests.js && node test/run-grammar-tests.js && node test/run-provider-tests.js",
+			"group": { "kind": "test", "isDefault": true },
+			"problemMatcher": []
+		},
+		{
+			"label": "Regenerate the bundled API from the Debug build",
+			"type": "shell",
+			"command": "node tools/generate-api.js --game ../../../x64/Debug/Jazz2.exe",
+			"problemMatcher": []
+		}
+	]
+}

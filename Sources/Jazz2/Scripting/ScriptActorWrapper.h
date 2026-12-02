@@ -42,8 +42,10 @@ namespace Jazz2::Scripting
 		ScriptActorWrapper(LevelScriptLoader* levelScripts, asIScriptObject* obj);
 		~ScriptActorWrapper();
 
-		/** @brief Registers the actor factory to the specified **AngelScript** engine and module */
-		static void RegisterFactory(asIScriptEngine* engine, asIScriptModule* module);
+		/** @brief Registers the actor factory to the specified **AngelScript** engine */
+		static void RegisterFactory(asIScriptEngine* engine);
+		/** @brief Returns the script code of the base classes the scripts derive their actors from */
+		static StringView GetLibraryCode();
 		/** @brief Creates a new wrapper instance for the specified actor type */
 		static ScriptActorWrapper* Factory(std::int32_t actorType);
 

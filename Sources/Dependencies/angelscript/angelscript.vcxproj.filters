@@ -72,6 +72,9 @@
     <ClCompile Include="source\as_datatype.cpp">
       <Filter>source</Filter>
     </ClCompile>
+    <ClCompile Include="source\as_death_lang.cpp">
+      <Filter>source</Filter>
+    </ClCompile>
     <ClCompile Include="source\as_gc.cpp">
       <Filter>source</Filter>
     </ClCompile>
@@ -79,6 +82,9 @@
       <Filter>source</Filter>
     </ClCompile>
     <ClCompile Include="source\as_globalproperty.cpp">
+      <Filter>source</Filter>
+    </ClCompile>
+    <ClCompile Include="source\as_hotswap.cpp">
       <Filter>source</Filter>
     </ClCompile>
     <ClCompile Include="source\as_memory.cpp">
@@ -135,6 +141,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\angelscript.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\angelscript_death.h">
       <Filter>include</Filter>
     </ClInclude>
     <ClInclude Include="source\as_array.h">

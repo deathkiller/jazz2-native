@@ -369,8 +369,8 @@ namespace Death { namespace IO {
 
 	PakFile::PakFile(StringView path)
 	{
-		std::unique_ptr<FileStream> s = std::make_unique<FileStream>(path, FileAccess::Read);
-		if DEATH_UNLIKELY(s->GetSize() <= FooterSize + 8) {
+		std::unique_ptr<Stream> s = FileSystem::Open(path, FileAccess::Read);
+		if DEATH_UNLIKELY(!s->IsValid() || s->GetSize() <= FooterSize + 8) {
 			LOGE("Invalid .pak file \"{}\"", path);
 			return;
 		}
@@ -436,7 +436,7 @@ namespace Death { namespace IO {
 			return;
 		}
 
-		_streamPool =std::make_shared<FileStreamPool>(path);
+		_streamPool = std::make_shared<FileStreamPool>(path);
 		// Park the stream in the pool, so the first resource opened afterwards doesn't reopen the archive
 		_streamPool->Release(Death::move(s));
 	}

@@ -1902,7 +1902,7 @@ namespace Death { namespace IO {
 		path[size] = '\0';
 		const auto deleter = path.deleter();
 		return String{path.release(), std::size_t(size), deleter};
-#elif defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+#elif defined(DEATH_TARGET_WINDOWS)
 		wchar_t path[MaxPathLength + 1];
 		// Returns size *without* the null terminator
 		const std::size_t size = ::GetModuleFileNameW(NULL, path, DWORD(arraySize(path)));
@@ -2894,13 +2894,13 @@ namespace Death { namespace IO {
 		Utf8::ToUtf16(oldPathW.data(), std::int32_t(oldPathW.size()), oldPath.data(), std::int32_t(oldPath.size()));
 		SmallVector<wchar_t, MAX_PATH + 1> newPathW(newPath.size() + 1);
 		Utf8::ToUtf16(newPathW.data(), std::int32_t(newPathW.size()), newPath.data(), std::int32_t(newPath.size()));
-		return ::CopyFileFromAppW(oldPathW.data(), newPathW.data(), overwrite ? TRUE : FALSE);
+		return ::CopyFileFromAppW(oldPathW.data(), newPathW.data(), overwrite ? FALSE : TRUE);
 #elif defined(DEATH_TARGET_WINDOWS)
 		SmallVector<wchar_t, MAX_PATH + 1> oldPathW(oldPath.size() + 1);
 		Utf8::ToUtf16(oldPathW.data(), std::int32_t(oldPathW.size()), oldPath.data(), std::int32_t(oldPath.size()));
 		SmallVector<wchar_t, MAX_PATH + 1> newPathW(newPath.size() + 1);
 		Utf8::ToUtf16(newPathW.data(), std::int32_t(newPathW.size()), newPath.data(), std::int32_t(newPath.size()));
-		return ::CopyFileW(oldPathW.data(), newPathW.data(), overwrite ? TRUE : FALSE);
+		return ::CopyFileW(oldPathW.data(), newPathW.data(), overwrite ? FALSE : TRUE);
 #else
 		auto nullTerminatedOldPath = String::nullTerminatedView(oldPath);
 		auto nullTerminatedNewPath = String::nullTerminatedView(newPath);

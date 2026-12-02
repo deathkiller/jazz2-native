@@ -41,6 +41,10 @@ namespace nCine
 		std::int32_t Read(void* buffer, std::int32_t bufferSize) const override;
 		void Rewind() const override;
 
+		bool CanSeek() const override;
+		std::int64_t GetFramePosition() const override;
+		bool SeekToFrame(std::int64_t frame) override;
+
 	private:
 		/** @brief Audio file handle */
 		std::unique_ptr<Death::IO::Stream> _fileHandle;
@@ -55,6 +59,8 @@ namespace nCine
 		using ov_open_callbacks_t = decltype(ov_open_callbacks);
 		using ov_pcm_total_t = decltype(ov_pcm_total);
 		using ov_time_total_t = decltype(ov_time_total);
+		using ov_pcm_seek_t = decltype(ov_pcm_seek);
+		using ov_pcm_tell_t = decltype(ov_pcm_tell);
 
 		static HMODULE _ovLib;
 		static bool _ovLibInitialized;
@@ -65,6 +71,9 @@ namespace nCine
 		static ov_open_callbacks_t* _ov_open_callbacks;
 		static ov_pcm_total_t* _ov_pcm_total;
 		static ov_time_total_t* _ov_time_total;
+		// Optional, a library without them only can't seek
+		static ov_pcm_seek_t* _ov_pcm_seek;
+		static ov_pcm_tell_t* _ov_pcm_tell;
 
 		static bool TryLoadLibrary();
 #endif

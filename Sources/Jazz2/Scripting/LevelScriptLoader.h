@@ -18,6 +18,7 @@ namespace Jazz2::UI
 
 namespace nCine
 {
+	class AppConfiguration;
 	class AudioBuffer;
 	class AudioStreamPlayer;
 	class Texture;
@@ -207,6 +208,38 @@ namespace Jazz2::Scripting
 		 */
 		LevelScriptLoader(LevelHandler* levelHandler, StringView scriptPath, StringView scriptText = {});
 		~LevelScriptLoader();
+
+#if defined(WITH_ANGELSCRIPT_TOOLS) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/**
+		 * @brief Handles the arguments of the tools for editors of scripts on the command line
+		 *
+		 * `/script-api` followed by the output file runs @ref WriteScriptApi(), `/script-check` followed by the script and
+		 * the output file runs @ref CheckScript(), then it returns `true` and the game should quit. `/script-debug[:port]`
+		 * starts @ref ScriptDebugger, with `/script-debug-wait` (which implies `/script-debug`) it waits for an editor first.
+		 */
+		static bool HandleCommandLine(const AppConfiguration& config);
+		/**
+		 * @brief Writes the API that scripts can use into a JSON file for editors
+		 *
+		 * Both contexts are written, each with what the game registers and what it declares in script code itself.
+		 * The game doesn't need to be initialized, there's no level.
+		 */
+		static bool WriteScriptApi(StringView outputPath);
+		/**
+		 * @brief Compiles a script without running it and writes the messages of the compiler into a JSON file
+		 *
+		 * The script is compiled as a level would compile it, with its includes and in its context. Returns `true`
+		 * if it compiled without errors.
+		 */
+		static bool CheckScript(StringView scriptPath, StringView outputPath);
+#endif
+		/**
+		 * @brief Returns the original of a script a converted level runs a copy of, or an empty string
+		 *
+		 * A level of the original game is converted into `Cache/Episodes` with a copy of its script from `Source`.
+		 * @p isIdentical tells whether the copy still has the same content as the original.
+		 */
+		static String FindOriginalScript(StringView cachedPath, bool& isIdentical);
 
 		/** @brief Returns the level handler this script is bound to */
 		LevelHandler* GetLevelHandler() const {
@@ -850,6 +883,10 @@ namespace Jazz2::Scripting
 		void OnProcessPragma(StringView content, ScriptContextType& contextType) override;
 		bool OnReadScript(StringView absolutePath, String& content) override;
 		void OnScriptSectionAdded(StringView content) override;
+		void OnAddGameSections(ScriptBuildInput& input) override;
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+		String OnFindOriginalFile(StringView absolutePath) override;
+#endif
 
 		/** @brief Called before a script function is called */
 		void OnBeforeScriptCall();
@@ -933,13 +970,14 @@ namespace Jazz2::Scripting
 		std::unique_ptr<Legacy::jjCHARACTER[]> _characters;
 		// `jjCharacters` of a set that isn't a character
 		Legacy::jjCHARACTER _scratchCharacter = {};
-		// Whether `MLLE::Setup()` of the include of weapons is in the module already, see OnProcessInclude()
-		bool _mlleWeaponsAdded = false;
 		// Text of the script in place of its file, see OnReadScript()
 		String _scriptText;
 		String _scriptTextPath;
 		// The script file of the level and the files it includes, requires and offers, see GetRequiredFiles()
 		String _scriptPath;
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+		TimeStamp _lastHotReloadCheck;
+#endif
 		SmallVector<RequiredFile, 0> _requiredFiles;
 		// The files a script of a server saved in the level on a client, see GetStagingPath()
 		SmallVector<String, 0> _stagedFiles;
@@ -1155,6 +1193,19 @@ namespace Jazz2::Scripting
 		void ReleaseObjects();
 		// Calls `onLevelReload()` of the script
 		void CallLevelReload();
+
+		// Looks the hooks of the script up in the module
+		void ResolveHooks();
+		// Registers the API of the context and sets the engine up for it
+		void PrepareEngine(ScriptContextType contextType);
+		// The symbols `#if` of a script can test
+		static HashMap<String, bool> GetDefinedSymbols();
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+		// Returns `true` where the files of the script can be reloaded, a local session that read them from the disk
+		bool CanHotReload() const;
+		// Reloads the script once its files changed, see ScriptLoader::HotReload()
+		void CheckHotReload();
+#endif
 		// Deletes the objects scripts made (`jjAddObject()`), those of the event map a behavior of a script drives start again
 		// (see OnLevelReload())
 		void DeleteObjectsOfScripts();
@@ -1351,6 +1402,8 @@ namespace Jazz2::Scripting
 		bool g_levelHasFood = false;
 		std::int32_t enforceAmbientLighting = 0;
 
+		// Initializes the members, without a level (`nullptr`) it only registers the API, see WriteScriptApi() and CheckScript()
+		explicit LevelScriptLoader(LevelHandler* levelHandler);
 		LevelScriptLoader(const LevelScriptLoader&) = delete;
 		LevelScriptLoader& operator=(const LevelScriptLoader&) = delete;
 

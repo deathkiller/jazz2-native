@@ -8,6 +8,8 @@
 #include "../../nCine/Base/HashMap.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <new>
@@ -628,6 +630,337 @@ namespace Jazz2::Scripting
 		return buffer;
 	}
 
+	// [[fill]align][sign][#][0][width][,|_][.precision][type] of format(), as in Python
+	struct FormatSpec
+	{
+		StringView Fill;
+		char Align;
+		char Sign;
+		bool Alternate;
+		std::uint32_t Width;
+		char Grouping;
+		std::int32_t Precision;
+		char Type;
+	};
+
+	static std::size_t Utf8Length(StringView text)
+	{
+		std::size_t length = 0;
+		for (char c : text) {
+			if ((c & 0xC0) != 0x80) {
+				length++;
+			}
+		}
+		return length;
+	}
+
+	static std::size_t Utf8CharSize(char c)
+	{
+		if ((c & 0x80) == 0) return 1;
+		if ((c & 0xE0) == 0xC0) return 2;
+		if ((c & 0xF0) == 0xE0) return 3;
+		return 4;
+	}
+
+	static bool ParseFormatSpec(StringView spec, FormatSpec& result)
+	{
+		result.Fill = " "_s;
+		result.Align = '\0';
+		result.Sign = '-';
+		result.Alternate = false;
+		result.Width = 0;
+		result.Grouping = '\0';
+		result.Precision = -1;
+		result.Type = '\0';
+
+		auto isAlign = [](char c) { return (c == '<' || c == '>' || c == '^' || c == '='); };
+		std::size_t i = 0;
+		if (!spec.empty()) {
+			std::size_t fillSize = Utf8CharSize(spec[0]);
+			if (fillSize < spec.size() && isAlign(spec[fillSize])) {
+				result.Fill = spec.prefix(fillSize);
+				result.Align = spec[fillSize];
+				i = fillSize + 1;
+			} else if (isAlign(spec[0])) {
+				result.Align = spec[0];
+				i = 1;
+			}
+		}
+		if (i < spec.size() && (spec[i] == '+' || spec[i] == '-' || spec[i] == ' ')) {
+			result.Sign = spec[i++];
+		}
+		if (i < spec.size() && spec[i] == '#') {
+			result.Alternate = true;
+			i++;
+		}
+		if (i < spec.size() && spec[i] == '0') {
+			// Zeros after the sign, unless an alignment says otherwise
+			if (result.Align == '\0') {
+				result.Fill = "0"_s;
+				result.Align = '=';
+			}
+			i++;
+		}
+		while (i < spec.size() && spec[i] >= '0' && spec[i] <= '9') {
+			result.Width = result.Width * 10 + (spec[i++] - '0');
+			if (result.Width > 1024) {
+				return false;
+			}
+		}
+		if (i < spec.size() && (spec[i] == ',' || spec[i] == '_')) {
+			result.Grouping = spec[i++];
+		}
+		if (i < spec.size() && spec[i] == '.') {
+			i++;
+			if (i >= spec.size() || spec[i] < '0' || spec[i] > '9') {
+				return false;
+			}
+			result.Precision = 0;
+			while (i < spec.size() && spec[i] >= '0' && spec[i] <= '9') {
+				result.Precision = result.Precision * 10 + (spec[i++] - '0');
+				if (result.Precision > 100) {
+					return false;
+				}
+			}
+		}
+		if (i < spec.size()) {
+			result.Type = spec[i++];
+		}
+		return (i == spec.size());
+	}
+
+	static String SetFormatException()
+	{
+		if (asIScriptContext* ctx = asGetActiveContext()) {
+			ctx->SetException("Invalid format specification");
+		}
+		return {};
+	}
+
+	static String PadFormatted(StringView prefix, StringView body, const FormatSpec& spec, char defaultAlign)
+	{
+		std::size_t length = Utf8Length(prefix) + Utf8Length(body);
+		std::size_t padding = (spec.Width > length ? spec.Width - length : 0);
+		std::size_t before = 0, inside = 0, after = 0;
+		switch (spec.Align != '\0' ? spec.Align : defaultAlign) {
+			case '<': after = padding; break;
+			case '^': before = padding / 2; after = padding - before; break;
+			case '=': inside = padding; break;
+			default: before = padding; break;
+		}
+
+		String result{NoInit, (before + inside + after) * spec.Fill.size() + prefix.size() + body.size()};
+		char* dst = result.data();
+		auto fill = [&dst, &spec](std::size_t count) {
+			for (std::size_t i = 0; i < count; i++) {
+				std::memcpy(dst, spec.Fill.data(), spec.Fill.size());
+				dst += spec.Fill.size();
+			}
+		};
+		fill(before);
+		std::memcpy(dst, prefix.data(), prefix.size());
+		dst += prefix.size();
+		fill(inside);
+		std::memcpy(dst, body.data(), body.size());
+		dst += body.size();
+		fill(after);
+		return result;
+	}
+
+	static StringView GetFormatSign(bool negative, const FormatSpec& spec)
+	{
+		if (negative) return "-"_s;
+		if (spec.Sign == '+') return "+"_s;
+		if (spec.Sign == ' ') return " "_s;
+		return {};
+	}
+
+	// Inserts the separator between each group of digits of the integer part at the beginning of the text
+	static std::size_t GroupDigits(char* text, std::size_t length, std::size_t capacity, char separator, std::uint32_t groupSize)
+	{
+		std::size_t digits = 0;
+		while (digits < length && text[digits] >= '0' && text[digits] <= '9') {
+			digits++;
+		}
+		std::size_t separators = (digits > 0 ? (digits - 1) / groupSize : 0);
+		if (separators == 0 || length + separators > capacity) {
+			return length;
+		}
+		std::memmove(text + digits + separators, text + digits, length - digits);
+		std::size_t src = digits, dst = digits + separators;
+		for (std::size_t i = 0; i < digits; i++) {
+			if (i > 0 && i % groupSize == 0) {
+				text[--dst] = separator;
+			}
+			text[--dst] = text[--src];
+		}
+		return length + separators;
+	}
+
+	static String FormatFloatValue(double value, const FormatSpec& spec)
+	{
+		bool negative = std::signbit(value);
+		double magnitude = std::fabs(value);
+		std::int32_t precision = (spec.Precision >= 0 ? spec.Precision : 6);
+
+		char body[512];
+		std::int32_t length;
+		switch (spec.Type) {
+			case '\0':
+				if (spec.Precision < 0) {
+					// The same text as a number added to a string
+					ftos(magnitude, body, std::int32_t(arraySize(body)));
+					length = std::int32_t(std::strlen(body));
+				} else {
+					length = std::snprintf(body, sizeof(body), "%.*f", precision, magnitude);
+				}
+				break;
+			case 'f': case 'F': length = std::snprintf(body, sizeof(body), "%.*f", precision, magnitude); break;
+			case 'e': length = std::snprintf(body, sizeof(body), "%.*e", precision, magnitude); break;
+			case 'E': length = std::snprintf(body, sizeof(body), "%.*E", precision, magnitude); break;
+			case 'g': length = std::snprintf(body, sizeof(body), "%.*g", precision, magnitude); break;
+			case 'G': length = std::snprintf(body, sizeof(body), "%.*G", precision, magnitude); break;
+			case '%':
+				length = std::snprintf(body, sizeof(body) - 1, "%.*f", precision, magnitude * 100.0);
+				if (length > 0 && length < std::int32_t(sizeof(body)) - 1) {
+					body[length++] = '%';
+				}
+				break;
+			default: return SetFormatException();
+		}
+		if (length < 0 || length >= std::int32_t(sizeof(body))) {
+			return SetFormatException();
+		}
+		if (spec.Grouping != '\0') {
+			length = std::int32_t(GroupDigits(body, std::size_t(length), sizeof(body), spec.Grouping, 3));
+		}
+		return PadFormatted(GetFormatSign(negative, spec), StringView(body, std::size_t(length)), spec, '>');
+	}
+
+	static String FormatIntegerValue(std::uint64_t magnitude, bool negative, const FormatSpec& spec)
+	{
+		std::uint32_t base;
+		const char* alphabet = "0123456789abcdef";
+		switch (spec.Type) {
+			case '\0': case 'd': case 'n': base = 10; break;
+			case 'x': base = 16; break;
+			case 'X': base = 16; alphabet = "0123456789ABCDEF"; break;
+			case 'b': base = 2; break;
+			case 'o': base = 8; break;
+			case 'c': {
+				// The value as a Unicode character
+				char text[4];
+				std::size_t size;
+				std::uint32_t c = std::uint32_t(magnitude);
+				if (negative || magnitude > 0x10FFFF) {
+					return SetFormatException();
+				} else if (c < 0x80) {
+					text[0] = char(c); size = 1;
+				} else if (c < 0x800) {
+					text[0] = char(0xC0 | (c >> 6)); text[1] = char(0x80 | (c & 0x3F)); size = 2;
+				} else if (c < 0x10000) {
+					text[0] = char(0xE0 | (c >> 12)); text[1] = char(0x80 | ((c >> 6) & 0x3F)); text[2] = char(0x80 | (c & 0x3F)); size = 3;
+				} else {
+					text[0] = char(0xF0 | (c >> 18)); text[1] = char(0x80 | ((c >> 12) & 0x3F)); text[2] = char(0x80 | ((c >> 6) & 0x3F)); text[3] = char(0x80 | (c & 0x3F)); size = 4;
+				}
+				return PadFormatted({}, StringView(text, size), spec, '<');
+			}
+			case 'f': case 'F': case 'e': case 'E': case 'g': case 'G': case '%': {
+				double value = double(magnitude);
+				return FormatFloatValue(negative ? -value : value, spec);
+			}
+			default: return SetFormatException();
+		}
+
+		// Digits from the end, with a separator after each group of them
+		char digits[96];
+		char* end = digits + sizeof(digits);
+		char* p = end;
+		std::uint32_t groupSize = (base == 10 ? 3 : 4);
+		std::uint32_t count = 0;
+		do {
+			if (spec.Grouping != '\0' && count > 0 && count % groupSize == 0) {
+				*--p = spec.Grouping;
+			}
+			*--p = alphabet[magnitude % base];
+			magnitude /= base;
+			count++;
+		} while (magnitude != 0);
+
+		char prefix[3];
+		std::size_t prefixLength = 0;
+		StringView sign = GetFormatSign(negative, spec);
+		if (!sign.empty()) {
+			prefix[prefixLength++] = sign[0];
+		}
+		if (spec.Alternate && base != 10) {
+			prefix[prefixLength++] = '0';
+			prefix[prefixLength++] = spec.Type;
+		}
+		return PadFormatted(StringView(prefix, prefixLength), StringView(p, std::size_t(end - p)), spec, '>');
+	}
+
+	// string format(int64 value, const string &in spec)
+	static String FormatInt64(std::int64_t value, const String& spec)
+	{
+		FormatSpec parsed;
+		if (!ParseFormatSpec(spec, parsed)) {
+			return SetFormatException();
+		}
+		// The magnitude of the most negative value doesn't fit into int64
+		std::uint64_t magnitude = (value < 0 ? std::uint64_t(0) - std::uint64_t(value) : std::uint64_t(value));
+		return FormatIntegerValue(magnitude, value < 0, parsed);
+	}
+
+	// string format(uint64 value, const string &in spec)
+	static String FormatUInt64(std::uint64_t value, const String& spec)
+	{
+		FormatSpec parsed;
+		if (!ParseFormatSpec(spec, parsed)) {
+			return SetFormatException();
+		}
+		return FormatIntegerValue(value, false, parsed);
+	}
+
+	// string format(double value, const string &in spec)
+	static String FormatDouble(double value, const String& spec)
+	{
+		FormatSpec parsed;
+		if (!ParseFormatSpec(spec, parsed)) {
+			return SetFormatException();
+		}
+		return FormatFloatValue(value, parsed);
+	}
+
+	// string format(bool value, const string &in spec)
+	static String FormatBool(bool value, const String& spec)
+	{
+		FormatSpec parsed;
+		if (!ParseFormatSpec(spec, parsed) || (parsed.Type != '\0' && parsed.Type != 's')) {
+			return SetFormatException();
+		}
+		return PadFormatted({}, value ? "true"_s : "false"_s, parsed, '<');
+	}
+
+	// string format(const string &in value, const string &in spec)
+	static String FormatString(const String& value, const String& spec)
+	{
+		FormatSpec parsed;
+		if (!ParseFormatSpec(spec, parsed) || (parsed.Type != '\0' && parsed.Type != 's')) {
+			return SetFormatException();
+		}
+		StringView text = value;
+		if (parsed.Precision >= 0) {
+			// At most this many characters
+			std::size_t size = 0;
+			for (std::int32_t i = 0; i < parsed.Precision && size < text.size(); i++) {
+				size += Utf8CharSize(text[size]);
+			}
+			text = text.prefix(std::min<std::size_t>(size, text.size()));
+		}
+		return PadFormatted({}, text, parsed, '<');
+	}
+
 	// int64 parseInt(const string &in val, uint base = 10, uint &out byteCount = 0)
 	static std::int64_t parseInt(const String& val, std::uint32_t base, std::uint32_t* byteCount)
 	{
@@ -780,6 +1113,12 @@ namespace Jazz2::Scripting
 		 * string to another makes a copy. Lengths, positions and indices are counted in bytes, not characters.
 		 * Numbers and booleans can be assigned to or concatenated with a string directly, see @ref formatInt()
 		 * and @ref formatFloat() for control over the formatting.
+		 *
+		 * A string literal prefixed with `f` is a format string, the expressions between braces are evaluated and
+		 * written into it, e.g. `f"Score: {score}, {lives - 1} more"`. `{expr=}` writes also the expression itself
+		 * (`f"{x=}"` is `x=5`), `{expr:spec}` formats the value by a specification, see @ref format(),
+		 * and `{{` and `}}` write single braces. A value that is neither a number, a boolean nor a string is written by
+		 * a function `string format(T value, const string &in spec)`, which a script can declare for its own types.
 		 */
 		r = engine->RegisterObjectType("string", sizeof(String), asOBJ_VALUE | asGetTypeTraits<String>()); RETURN_ASSERT(r >= 0);
 
@@ -1035,6 +1374,60 @@ namespace Jazz2::Scripting
 		 *       exponent notation) is not supported.
 		 */
 		r = engine->RegisterGlobalFunction("string formatFloat(double val, const string &in options = \"\", uint width = 0, uint precision = 0)", asFUNCTION(formatFloat), asCALL_CDECL); RETURN_ASSERT(r >= 0);
+		/**
+		 * @brief Formats an integer as text by a specification
+		 *
+		 * The specification is the same as in Python, `[[fill]align][sign][#][0][width][,|_][.precision][type]`, all
+		 * parts are optional:
+		 * - `fill` --- any character to pad with, a space by default, only together with `align`
+		 * - `align` --- `<` to the left, `>` to the right, `^` to the center, `=` padding after the sign
+		 * - `sign` --- `+` always writes the sign, ` ` (space) writes a space for positive numbers, `-` only for negative ones
+		 * - `#` --- writes `0x`, `0b` or `0o` before hexadecimal, binary or octal digits
+		 * - `0` --- pads with zeros after the sign
+		 * - `width` --- minimum number of characters
+		 * - `,` or `_` --- separator between each 3 digits (4 hexadecimal or binary ones)
+		 * - `.precision` --- number of decimal places of a floating-point type
+		 * - `type` --- `d` decimal, `x`/`X` hexadecimal, `b` binary, `o` octal, `c` the character of the code point, or
+		 *   any floating-point type of @ref format()
+		 *
+		 * An invalid specification raises a script exception. A field of a format string with a specification calls this,
+		 * `f"{score:06}"` is the same as `format(score, "06")`.
+		 * @param value Value to format
+		 * @param spec Format specification, e.g. `"06"`, `">8"`, `"#x"` or `","`
+		 */
+		r = engine->RegisterGlobalFunction("string format(int64 value, const string &in spec = \"\")", asFUNCTION(FormatInt64), asCALL_CDECL); RETURN_ASSERT(r >= 0);
+		/**
+		 * @brief Formats an unsigned integer as text by a specification
+		 *
+		 * See @ref format() for the specification.
+		 */
+		r = engine->RegisterGlobalFunction("string format(uint64 value, const string &in spec = \"\")", asFUNCTION(FormatUInt64), asCALL_CDECL); RETURN_ASSERT(r >= 0);
+		/**
+		 * @brief Formats a floating-point number as text by a specification
+		 *
+		 * The specification is the one of @ref format(), with these types:
+		 * - none --- without a precision, the same text as a number added to a string, with a precision as `f`
+		 * - `f` --- fixed number of decimal places, 6 if no precision is given
+		 * - `e`/`E` --- exponent notation, e.g. `1.5e+03`
+		 * - `g`/`G` --- the shorter of `f` and `e` with the precision as the number of significant digits
+		 * - `%` --- the value multiplied by 100 followed by a percent sign
+		 *
+		 * Unlike in Python, a precision without a type is the number of decimal places, `f"{speed:.2}"` writes `3.14`.
+		 */
+		r = engine->RegisterGlobalFunction("string format(double value, const string &in spec = \"\")", asFUNCTION(FormatDouble), asCALL_CDECL); RETURN_ASSERT(r >= 0);
+		/**
+		 * @brief Formats a boolean as `true` or `false` by a specification
+		 *
+		 * Only `fill`, `align` and `width` of the specification of @ref format() apply.
+		 */
+		r = engine->RegisterGlobalFunction("string format(bool value, const string &in spec = \"\")", asFUNCTION(FormatBool), asCALL_CDECL); RETURN_ASSERT(r >= 0);
+		/**
+		 * @brief Formats a string by a specification
+		 *
+		 * `fill`, `align` and `width` of the specification of @ref format() apply, the precision
+		 * is the maximum number of characters. Widths count characters, not bytes.
+		 */
+		r = engine->RegisterGlobalFunction("string format(const string &in value, const string &in spec = \"\")", asFUNCTION(FormatString), asCALL_CDECL); RETURN_ASSERT(r >= 0);
 		/**
 		 * @brief Parses a signed integer from the beginning of a string
 		 *

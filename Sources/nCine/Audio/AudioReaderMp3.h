@@ -46,6 +46,10 @@ namespace nCine
 		std::int32_t Read(void* buffer, std::int32_t bufferSize) const override;
 		void Rewind() const override;
 
+		bool CanSeek() const override;
+		std::int64_t GetFramePosition() const override;
+		bool SeekToFrame(std::int64_t frame) override;
+
 	private:
 		/** @brief Audio file handle */
 		std::unique_ptr<Death::IO::Stream> _fileHandle;
@@ -71,6 +75,7 @@ namespace nCine
 		using mpg123_read_t = int(mpg123_handle*, void*, std::size_t, std::size_t*);
 		using mpg123_seek64_t = std::int64_t(mpg123_handle*, std::int64_t, int);
 		using mpg123_close_t = int(mpg123_handle*);
+		using mpg123_tell64_t = std::int64_t(mpg123_handle*);
 
 		static HMODULE _mpgLib;
 		static bool _mpgLibInitialized;
@@ -87,6 +92,8 @@ namespace nCine
 		static mpg123_read_t* _mpg123_read;
 		static mpg123_seek64_t* _mpg123_seek64;
 		static mpg123_close_t* _mpg123_close;
+		// Optional, a library without it only can't seek
+		static mpg123_tell64_t* _mpg123_tell64;
 #endif
 
 		static bool TryLoadLibrary();

@@ -12191,6 +12191,11 @@ int asCCompiler::CompileExpressionValue(asCScriptNode *node, asCExprContext *ctx
 
 		return CompileFunctionCall(vnode, ctx, 0, false, scope);
 	}
+	// Death™
+	else if( vnode->nodeType == snFormatString )
+	{
+		return CompileFormatString(vnode, ctx);
+	}
 	else if( vnode->nodeType == snConstructCall )
 	{
 		return CompileConstructCall(vnode, ctx);
@@ -13212,6 +13217,14 @@ int asCCompiler::CompileFunctionCall(asCScriptNode *node, asCExprContext *ctx, a
 		return -1;
 	if (symbolType == SL_NOMATCH)
 	{
+		// Death™: obj.f(args) calls a mixin function f(obj, args) if the type has no member f
+		if (objectType && engine->ep.allowMixinFunctions && nm == node->firstChild)
+		{
+			int r = CompileMixinCall(node, name, objectType, ctx);
+			if (r != 0)
+				return r < 0 ? -1 : 0;
+		}
+
 		// No matching symbol
 		asCString msg;
 		asCString smbl;
@@ -13892,7 +13905,7 @@ int asCCompiler::CompileExpressionPreOp(asCScriptNode *node, asCExprContext *ctx
 		// Need a reference to the primitive that will be updated
 		// The result of this expression is the same reference as before
 
-		// Jazz² Resurrection: through the property accessors
+		// Death™: through the property accessors
 		if( ctx->property_get || ctx->property_set )
 			return ProcessPropertyIncDec(ctx, eTokenType(op), false, node);
 
@@ -14488,7 +14501,7 @@ int asCCompiler::ProcessPropertyGetSetAccessor(asCExprContext *ctx, asCExprConte
 	llctx.property_ref    = lctx->property_ref;
 	llctx.property_set    = lctx->property_set;
 
-	// Jazz² Resurrection: a postfix increment/decrement keeps the value of the get accessor as its result
+	// Death™: a postfix increment/decrement keeps the value of the get accessor as its result
 	int oldValueOffset = 0;
 	asCDataType oldValueType;
 	if( keepOldValue )
@@ -14528,7 +14541,7 @@ int asCCompiler::ProcessPropertyGetSetAccessor(asCExprContext *ctx, asCExprConte
 	return 0;
 }
 
-// Jazz² Resurrection: ++/-- on a property accessor is the compound assignment += 1/-= 1, postfix results in the old value
+// Death™: ++/-- on a property accessor is the compound assignment += 1/-= 1, postfix results in the old value
 int asCCompiler::ProcessPropertyIncDec(asCExprContext *ctx, eTokenType op, bool isPostfix, asCScriptNode *node)
 {
 	asCExprContext lctx(engine);
@@ -14723,7 +14736,7 @@ int asCCompiler::CompileExpressionPostOp(asCScriptNode *node, asCExprContext *ct
 	}
 	else if( op == ttInc || op == ttDec )
 	{
-		// Jazz² Resurrection: through the property accessors
+		// Death™: through the property accessors
 		if( ctx->property_get || ctx->property_set )
 			return ProcessPropertyIncDec(ctx, eTokenType(op), true, node);
 

@@ -79,6 +79,6 @@ namespace nCine
 
 	std::unique_ptr<IAudioReader> AudioLoaderWav::CreateReader()
 	{
-		return std::make_unique<AudioReaderWav>(Death::move(_fileHandle), _bytesPerSample, _dataOffset, _dataSize);
+		return std::make_unique<AudioReaderWav>(Death::move(_fileHandle), _bytesPerSample, _numChannels, _dataOffset, _dataSize);
 	}
 }

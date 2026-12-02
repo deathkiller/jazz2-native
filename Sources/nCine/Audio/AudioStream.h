@@ -125,6 +125,21 @@ namespace nCine
 		 */
 		bool SlideModuleChannelVolume(std::int32_t channel, float volume, std::int32_t milliseconds);
 
+		/**
+		 * @brief Returns the frame of the file being heard, `-1` if the decoder can't seek (see @ref SeekToFrame())
+		 *
+		 * @partialsupport Not every decoder supports it, always returns `-1` where `NCINE_HAS_NATIVE_AUDIO` is defined.
+		 */
+		std::int64_t GetPlaybackPosition() const;
+		/**
+		 * @brief Continues from a frame of the file
+		 *
+		 * The queued audio is dropped, as by @ref SetModulePosition().
+		 *
+		 * @partialsupport Not every decoder supports it, has no effect where `NCINE_HAS_NATIVE_AUDIO` is defined.
+		 */
+		bool SeekToFrame(std::uint32_t source, std::int64_t frame, bool restart, bool looping);
+
 	private:
 #if defined(NCINE_HAS_NATIVE_AUDIO)
 		/** @brief Stream the device plays by itself (see @ref IAudioDevice::OpenNativeStream()), closed with the handle */
@@ -187,6 +202,8 @@ namespace nCine
 		/** @brief Frames of the reader held by a queued buffer, see @ref IAudioReader::GetDecodedFrames() */
 		struct QueuedChunk {
 			std::int64_t StartFrame;
+			// The frame of the file it begins with, `-1` if the reader can't tell (see IAudioReader::GetFramePosition())
+			std::int64_t FilePosition;
 			std::int32_t FrameCount;
 		};
 		/** @brief Queued buffers in the order they play, a ring starting at @ref _firstQueuedChunk */
@@ -228,6 +245,12 @@ namespace nCine
 
 #if !defined(NCINE_HAS_NATIVE_AUDIO)
 		void CreateReader(IAudioLoader& audioLoader);
+		// Frames of the first queued buffer already heard
+		std::int64_t GetHeardFramesOfFirstChunk() const;
+		// Waits for the chunk being decoded ahead and drops it
+		void DropDecodedChunk(IAudioDevice& device);
+		// Drops the queued buffers after the reader was repositioned, and fills the queue again with `restart`
+		void RestartQueue(IAudioDevice& device, std::uint32_t source, bool restart, bool looping);
 #endif
 	};
 }

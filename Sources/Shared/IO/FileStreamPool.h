@@ -5,12 +5,17 @@
 */
 
 #include "FileStream.h"
+#include "FileSystem.h"
 #include "../Containers/SmallVector.h"
 #include "../Containers/String.h"
 #include "../Threading/Spinlock.h"
 
 #include <memory>
 #include <mutex>
+
+#if defined(DEATH_TARGET_ANDROID)
+#	include "AndroidAssetStream.h"
+#endif
 
 namespace Death { namespace IO {
 //###==##====#=====--==~--~=~- --- -- -  -  -   -
@@ -23,7 +28,7 @@ namespace Death { namespace IO {
 		a memory card it is a directory lookup and a seek - about 30 ms on a PlayStation 2 or Dreamcast disc -
 		and the PCSX2 log showed the archive reopened roughly every 50 ms while the intro played.
 
-		The pool lends a @ref FileStream out with @ref Acquire() and takes it back with @ref Release(). A stream
+		The pool lends a stream out with @ref Acquire() and takes it back with @ref Release(). A stream
 		that comes back keeps its descriptor AND its read buffer, so the open-read-close sequence loading is
 		made of pays for the open once, and a resource that sits next to the previous one in the archive is
 		served out of the buffer the previous read already filled - @ref FileStream::Seek() keeps the buffer
@@ -38,6 +43,9 @@ namespace Death { namespace IO {
 		replaces the parked one, because its buffer holds what was read last and the next resource is most
 		likely right after it. The requested buffer size never parks a stream: a reused stream adopts the size
 		its new user asks for (@ref FileStream::SetBufferSize()). Safe to call from any thread.
+
+		The streams are opened by @ref FileSystem::Open(), so on Android the file can also be an asset
+		(`assets:` prefix), which is an unbuffered @ref AndroidAssetStream instead of a @ref FileStream.
 	*/
 	class FileStreamPool
 	{
@@ -46,7 +54,11 @@ namespace Death { namespace IO {
 		static constexpr std::int32_t MaxIdleStreams = 1;
 
 		explicit FileStreamPool(Containers::StringView path)
-			: _path(path) {}
+			: _path(path)
+#if defined(DEATH_TARGET_ANDROID)
+			, _isFileStream(!AndroidAssetStream::TryGetAssetPath(path))
+#endif
+		{}
 
 		FileStreamPool(const FileStreamPool&) = delete;
 		FileStreamPool& operator=(const FileStreamPool&) = delete;
@@ -62,8 +74,8 @@ namespace Death { namespace IO {
 
 			The position of a reused stream is wherever its last user left it, so seek before reading.
 		*/
-		std::unique_ptr<FileStream> Acquire(std::int32_t bufferSize) {
-			std::unique_ptr<FileStream> stream;
+		std::unique_ptr<Stream> Acquire(std::int32_t bufferSize) {
+			std::unique_ptr<Stream> stream;
 			{
 				std::lock_guard<Threading::Spinlock> lock(_lock);
 				if (!_idle.empty()) {
@@ -72,20 +84,20 @@ namespace Death { namespace IO {
 				}
 			}
 			if (stream != nullptr) {
-				if (stream->GetBufferSize() != bufferSize) {
-					stream->SetBufferSize(bufferSize);
+				if (_isFileStream) {
+					static_cast<FileStream*>(stream.get())->SetBufferSize(bufferSize);
 				}
 				return stream;
 			}
-			return std::make_unique<FileStream>(_path, FileAccess::Read, bufferSize);
+			return FileSystem::Open(_path, FileAccess::Read, bufferSize);
 		}
 
 		/** @brief Takes a stream back for the next @ref Acquire(); an invalid one is closed, and a full pool drops its oldest parked stream for it */
-		void Release(std::unique_ptr<FileStream>&& stream) {
+		void Release(std::unique_ptr<Stream>&& stream) {
 			if (stream == nullptr || !stream->IsValid()) {
 				return;
 			}
-			std::unique_ptr<FileStream> evicted;
+			std::unique_ptr<Stream> evicted;
 			{
 				std::lock_guard<Threading::Spinlock> lock(_lock);
 				if (_idle.size() >= std::size_t(MaxIdleStreams)) {
@@ -102,9 +114,14 @@ namespace Death { namespace IO {
 		}
 
 	private:
-		Containers::SmallVector<std::unique_ptr<FileStream>, MaxIdleStreams> _idle;
+		Containers::SmallVector<std::unique_ptr<Stream>, MaxIdleStreams> _idle;
 		Containers::String _path;
 		Threading::Spinlock _lock;
+#if defined(DEATH_TARGET_ANDROID)
+		bool _isFileStream;
+#else
+		static constexpr bool _isFileStream = true;
+#endif
 	};
 
 }}

@@ -68,7 +68,7 @@ namespace Death { namespace IO {
 			switch (origin) {
 				case SeekOrigin::Begin: newPos = ::lseek(_fileDescriptor, _startOffset + offset, SEEK_SET); break;
 				case SeekOrigin::Current: newPos = ::lseek(_fileDescriptor, offset, SEEK_CUR); break;
-				case SeekOrigin::End: newPos = ::lseek(_fileDescriptor, _startOffset + _size + offset, SEEK_END); break;
+				case SeekOrigin::End: newPos = ::lseek(_fileDescriptor, _startOffset + _size + offset, SEEK_SET); break;
 				default: return Stream::OutOfRange;
 			}
 			if (newPos >= _startOffset) {

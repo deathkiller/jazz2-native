@@ -32,6 +32,7 @@ var GRAMMAR_RELATIVE = 'syntaxes/deathshader.tmLanguage.json';
 
 var grammarText;
 var language;
+var harness;
 
 if (isGjs) {
 	var GLib = imports.gi.GLib;
@@ -41,89 +42,30 @@ if (isGjs) {
 		var bytes = parts[1];
 		return (typeof TextDecoder !== 'undefined' ? new TextDecoder().decode(bytes) : imports.byteArray.toString(bytes));
 	};
+	var loadModule = function (relative) {
+		var box = { exports: {} };
+		(new Function('module', 'exports', readFile(relative)))(box, box.exports);
+		return box.exports;
+	};
 	grammarText = readFile(GRAMMAR_RELATIVE);
-	var box = { exports: {} };
-	(new Function('module', 'exports', readFile('src/language.js')))(box, box.exports);
-	language = box.exports;
+	language = loadModule('src/language.js');
+	harness = loadModule('../VSCodeTestSupport/harness.js');
 } else {
 	var fs = require('fs');
 	var path = require('path');
 	grammarText = fs.readFileSync(path.join(__dirname, '..', GRAMMAR_RELATIVE), 'utf8');
 	language = require('../src/language.js');
+	harness = require('../../VSCodeTestSupport/harness.js');
 }
 
 var grammar = JSON.parse(grammarText);
 
-var passed = 0;
-var failed = 0;
+var checks = harness.createChecks(log);
+var check = checks.check;
+var equal = checks.equal;
 
-function check(name, condition, extra) {
-	if (condition) {
-		passed++;
-	} else {
-		failed++;
-		log('FAIL: ' + name + (extra !== undefined ? ' -- ' + extra : ''));
-	}
-}
-
-function equal(name, actual, expected) {
-	check(name, actual === expected, 'expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
-}
-
-// Walks every rule of the grammar, root patterns and repository alike
 function eachRule(visit) {
-	var seen = [];
-	var walk = function (node, where) {
-		if (!node || typeof node !== 'object' || seen.indexOf(node) >= 0) {
-			return;
-		}
-		seen.push(node);
-		if (node.match || node.begin || node.include || node.name) {
-			visit(node, where);
-		}
-		var keys = ['patterns', 'captures', 'beginCaptures', 'endCaptures'];
-		for (var i = 0; i < keys.length; i++) {
-			var child = node[keys[i]];
-			if (!child) {
-				continue;
-			}
-			for (var key in child) {
-				if (Object.prototype.hasOwnProperty.call(child, key)) {
-					walk(child[key], where + '/' + keys[i] + '[' + key + ']');
-				}
-			}
-		}
-	};
-	for (var i = 0; i < (grammar.patterns || []).length; i++) {
-		walk(grammar.patterns[i], 'patterns[' + i + ']');
-	}
-	for (var key in grammar.repository) {
-		if (Object.prototype.hasOwnProperty.call(grammar.repository, key)) {
-			walk(grammar.repository[key], '#' + key);
-		}
-	}
-}
-
-// Number of capturing groups in an Oniguruma pattern: an unescaped '(' outside a character class
-// that does not open a group extension '(?...'
-function captureCount(pattern) {
-	var count = 0;
-	var inClass = false;
-	for (var i = 0; i < pattern.length; i++) {
-		var c = pattern.charAt(i);
-		if (c === '\\') {
-			i++;
-		} else if (inClass) {
-			if (c === ']') {
-				inClass = false;
-			}
-		} else if (c === '[') {
-			inClass = true;
-		} else if (c === '(' && pattern.charAt(i + 1) !== '?') {
-			count++;
-		}
-	}
-	return count;
+	harness.eachRule(grammar, visit);
 }
 
 // ---------------------------------------------------------------- structure
@@ -174,7 +116,7 @@ function captureCount(pattern) {
 			if (!pattern || !captures) {
 				continue;
 			}
-			var groups = captureCount(pattern);
+			var groups = harness.captureCount(pattern);
 			for (var index in captures) {
 				if (Object.prototype.hasOwnProperty.call(captures, index) && Number(index) > groups) {
 					captureErrors.push(where + ' ' + pairs[i][1] + '[' + index + '] but ' + pairs[i][0] + ' has ' + groups + ' groups');
@@ -337,62 +279,10 @@ var FIXTURES = [
 	}
 ];
 
-// Resolves vscode-textmate/vscode-oniguruma from an npm install if there is one, and otherwise from
-// an installed VS Code - whose copies live inside node_modules.asar, readable only by the Electron
-// binary running as Node (see the header). Returns null when neither is around.
-function loadEngine() {
-	if (isGjs || typeof require !== 'function') {
-		return null;
-	}
-	var roots = [null];
-	if (process.env.DEATH_SHADER_VSCODE_APP) {
-		roots.push(path.join(process.env.DEATH_SHADER_VSCODE_APP, 'node_modules.asar'));
-		roots.push(path.join(process.env.DEATH_SHADER_VSCODE_APP, 'node_modules'));
-	}
-	// When this file is run by Code.exe itself, the app directory is next to the executable - either
-	// directly or under the versioned directory a staged update leaves behind
-	var near = path.dirname(process.execPath);
-	var candidates = [near];
-	try {
-		var entries = fs.readdirSync(near);
-		for (var i = 0; i < entries.length; i++) {
-			candidates.push(path.join(near, entries[i]));
-		}
-	} catch (e) { /* not a directory we may read - the npm path may still work */ }
-	for (var c = 0; c < candidates.length; c++) {
-		roots.push(path.join(candidates[c], 'resources', 'app', 'node_modules.asar'));
-		roots.push(path.join(candidates[c], 'resources', 'app', 'node_modules'));
-	}
-
-	for (var r = 0; r < roots.length; r++) {
-		try {
-			var root = roots[r];
-			var textmate = require(root === null ? 'vscode-textmate' : path.join(root, 'vscode-textmate'));
-			var oniguruma = require(root === null ? 'vscode-oniguruma' : path.join(root, 'vscode-oniguruma'));
-			var wasm = null;
-			var wasmCandidates = root === null
-				? [path.join(path.dirname(require.resolve('vscode-oniguruma')), 'onig.wasm')]
-				: [path.join(root, 'vscode-oniguruma', 'release', 'onig.wasm'),
-					path.join(root + '.unpacked', 'vscode-oniguruma', 'release', 'onig.wasm')];
-			for (var w = 0; w < wasmCandidates.length; w++) {
-				try {
-					wasm = fs.readFileSync(wasmCandidates[w]);
-					break;
-				} catch (e) { /* try the next layout */ }
-			}
-			if (!wasm) {
-				continue;
-			}
-			return { textmate: textmate, oniguruma: oniguruma, wasm: wasm };
-		} catch (e) { /* try the next root */ }
-	}
-	return null;
-}
-
 // The strongest check there is, and the one that found the two bugs this file guards against: every
 // shader the compiler accepts, tokenized whole. Nothing in them may scope as an error, and no line of
 // a fixed_function body may fall out of the block. Skipped when the extension is not sitting in the
-// tree (Sources/Utilities/VSCodeExtension), since there is nothing to read then.
+// tree (Sources/Utilities/VSCodeShaderExtension), since there is nothing to read then.
 function checkRealShaders(compiled) {
 	var shaders = path.join(__dirname, '..', '..', '..', 'Shaders');
 	var files = [];
@@ -454,7 +344,7 @@ function checkRealShaders(compiled) {
 
 function finish() {
 	log('');
-	log(passed + ' passed, ' + failed + ' failed');
+	var failed = checks.summary();
 	if (failed !== 0 && typeof process !== 'undefined') {
 		process.exitCode = 1;
 	}
@@ -463,23 +353,13 @@ function finish() {
 	}
 }
 
-var engine = loadEngine();
+// From an npm install, the directory DEATH_SHADER_VSCODE_APP names, or the VS Code running this (see the header)
+var engine = (isGjs ? null : harness.loadEngine([process.env.DEATH_SHADER_VSCODE_APP]));
 if (!engine) {
 	log('SKIP: tokenization tests (no vscode-textmate around - see the header of this file)');
 	finish();
 } else {
-	engine.oniguruma.loadWASM(engine.wasm.buffer.slice(engine.wasm.byteOffset, engine.wasm.byteOffset + engine.wasm.byteLength)).then(function () {
-		var registry = new engine.textmate.Registry({
-			onigLib: Promise.resolve({
-				createOnigScanner: function (sources) { return new engine.oniguruma.OnigScanner(sources); },
-				createOnigString: function (s) { return new engine.oniguruma.OnigString(s); }
-			}),
-			loadGrammar: function () {
-				return Promise.resolve(engine.textmate.parseRawGrammar(grammarText, GRAMMAR_RELATIVE));
-			}
-		});
-		return registry.loadGrammar('source.deathshader');
-	}).then(function (compiled) {
+	harness.loadGrammar(engine, grammarText, GRAMMAR_RELATIVE, 'source.deathshader').then(function (compiled) {
 		for (var f = 0; f < FIXTURES.length; f++) {
 			var fixture = FIXTURES[f];
 			var lines = fixture.text.split('\n');

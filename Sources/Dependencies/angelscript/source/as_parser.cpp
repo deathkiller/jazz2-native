@@ -1690,6 +1690,9 @@ asCScriptNode *asCParser::ParseExprValue()
 	}
 	else if( t1.type == ttCast )
 		node->AddChildLast(ParseCast());
+	// Death™
+	else if( t1.type == ttFormatStringConstant )
+		node->AddChildLast(ParseFormatString());
 	else if( IsConstant(t1.type) )
 		node->AddChildLast(ParseConstant());
 	else if( t1.type == ttOpenParenthesis)
@@ -2620,6 +2623,9 @@ asCScriptNode *asCParser::ParseScript(bool inBlock)
 				node->AddChildLast(ParseTypedef());		// Handle primitive typedefs
 			else if( t1.type == ttClass )
 				node->AddChildLast(ParseClass());
+			// Death™: mixin function unless a class follows
+			else if( t1.type == ttMixin && IsMixinFunctionDecl() )
+				node->AddChildLast(ParseFunction());
 			else if( t1.type == ttMixin )
 				node->AddChildLast(ParseMixin());
 			else if( t1.type == ttInterface )
@@ -3288,9 +3294,16 @@ asCScriptNode *asCParser::ParseFunction(bool isMethod)
 	if (!isMethod)
 	{
 		// A global function can be marked as shared and external
-		while (t1.type == ttIdentifier)
+		while (t1.type == ttIdentifier || t1.type == ttMixin)
 		{
-			if (IdentifierIs(t1, SHARED_TOKEN) ||
+			// Death™: or as a mixin function
+			if (t1.type == ttMixin)
+			{
+				RewindTo(&t1);
+				node->AddChildLast(ParseToken(ttMixin));
+				if (isSyntaxError) return node;
+			}
+			else if (IdentifierIs(t1, SHARED_TOKEN) ||
 				IdentifierIs(t1, EXTERNAL_TOKEN))
 			{
 				RewindTo(&t1);

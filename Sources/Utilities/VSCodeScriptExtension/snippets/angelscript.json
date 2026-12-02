@@ -1,0 +1,84 @@
+{
+	"Native API": {
+		"prefix": "#pragma target",
+		"body": [ "#pragma target Resurrection", "$0" ],
+		"description": "Switches the script to the native API of the game"
+	},
+	"Include": {
+		"prefix": "#include",
+		"body": [ "#include \"${1:file.asc}\"" ],
+		"description": "Adds the code of another file to the script"
+	},
+	"If symbol": {
+		"prefix": "#if",
+		"body": [ "#if ${1:Resurrection}", "$0", "#endif" ],
+		"description": "Code compiled only if the symbol is defined"
+	},
+	"Behavior class": {
+		"prefix": "behavior",
+		"body": [
+			"class ${1:Behavior} : jjBEHAVIORINTERFACE {",
+			"\tvoid onBehave(jjOBJ@ obj) {",
+			"\t\t$0",
+			"\t}",
+			"}"
+		],
+		"description": "A class that becomes the behavior of an object (JJ2+ API)"
+	},
+	"Actor class": {
+		"prefix": "actor",
+		"body": [
+			"class ${1:MyActor} : ActorBase {",
+			"\tvoid OnUpdate(float timeMult) {",
+			"\t\t$0",
+			"\t}",
+			"}"
+		],
+		"description": "An actor of the native API"
+	},
+	"Mixin function": {
+		"prefix": "mixin",
+		"body": [
+			"mixin ${1:void} ${2:Name}(${3:Type}@ self$4) {",
+			"\t$0",
+			"}"
+		],
+		"description": "A function called as a method of its first parameter, obj.Name() (native API)"
+	},
+	"Format string": {
+		"prefix": "f\"",
+		"body": [ "f\"${1:text} {${2:value}}\"" ],
+		"description": "A string with values written into it"
+	},
+	"For each": {
+		"prefix": "foreach",
+		"body": [
+			"foreach (${1:auto} ${2:item} : ${3:collection}) {",
+			"\t$0",
+			"}"
+		],
+		"description": "A loop over the items of an array or a dictionary"
+	},
+	"Loop over objects": {
+		"prefix": "forobjects",
+		"body": [
+			"for (int i = 1; i < jjObjectCount; i++) {",
+			"\tjjOBJ@ obj = jjObjects[i];",
+			"\tif (!obj.isActive)",
+			"\t\tcontinue;",
+			"\t$0",
+			"}"
+		],
+		"description": "A loop over the active objects of the level (JJ2+ API)"
+	},
+	"Loop over local players": {
+		"prefix": "forplayers",
+		"body": [
+			"for (int i = 0; i < jjLocalPlayerCount; i++) {",
+			"\tjjPLAYER@ player = jjLocalPlayers[i];",
+			"\t$0",
+			"}"
+		],
+		"description": "A loop over the players of this machine (JJ2+ API)"
+	}
+}

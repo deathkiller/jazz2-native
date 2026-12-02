@@ -496,7 +496,9 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/Player.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/Sound.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/Stream.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/DapChannel.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptLoader.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptTools.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterArray.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterDictionary.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterImGuiBindings.cpp
@@ -504,6 +506,8 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterRef.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterString.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptActorWrapper.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptDebugger.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptInspector.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptLoader.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptPlayerWrapper.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Tiles/TileMap.cpp

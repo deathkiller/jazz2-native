@@ -1,0 +1,281 @@
+{
+	"$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+	"name": "AngelScript (Jazz² Resurrection)",
+	"scopeName": "source.angelscript.jazz2",
+	"patterns": [
+		{ "include": "#comments" },
+		{ "include": "#preprocessor" },
+		{ "include": "#code" }
+	],
+	"repository": {
+		"code": {
+			"patterns": [
+				{ "include": "#comments" },
+				{ "include": "#strings" },
+				{ "include": "#numbers" },
+				{ "include": "#declarations" },
+				{ "include": "#keywords" },
+				{ "include": "#types" },
+				{ "include": "#api" },
+				{ "include": "#functions" },
+				{ "include": "#operators" },
+				{ "include": "#punctuation" }
+			]
+		},
+		"comments": {
+			"patterns": [
+				{
+					"name": "comment.block.documentation.angelscript.jazz2",
+					"begin": "/\\*\\*(?!/)",
+					"end": "\\*/",
+					"captures": { "0": { "name": "punctuation.definition.comment.angelscript.jazz2" } },
+					"patterns": [
+						{ "match": "[@\\\\](brief|param|return|returns|note|warning|deprecated|ref|see|code|endcode|p|callback|partialsupport)\\b", "name": "storage.type.class.doxygen.angelscript.jazz2" }
+					]
+				},
+				{
+					"name": "comment.block.angelscript.jazz2",
+					"begin": "/\\*",
+					"end": "\\*/",
+					"captures": { "0": { "name": "punctuation.definition.comment.angelscript.jazz2" } }
+				},
+				{
+					"name": "comment.line.double-slash.angelscript.jazz2",
+					"begin": "//",
+					"end": "$",
+					"beginCaptures": { "0": { "name": "punctuation.definition.comment.angelscript.jazz2" } }
+				}
+			]
+		},
+		"preprocessor": {
+			"patterns": [
+				{
+					"match": "^\\s*(#)\\s*(include)\\s+(\"[^\"]*\"|'[^']*')",
+					"captures": {
+						"1": { "name": "punctuation.definition.directive.angelscript.jazz2" },
+						"2": { "name": "keyword.control.directive.include.angelscript.jazz2" },
+						"3": { "name": "string.quoted.include.angelscript.jazz2" }
+					}
+				},
+				{
+					"begin": "^\\s*(#)\\s*(pragma)\\b",
+					"end": "$",
+					"beginCaptures": {
+						"1": { "name": "punctuation.definition.directive.angelscript.jazz2" },
+						"2": { "name": "keyword.control.directive.pragma.angelscript.jazz2" }
+					},
+					"name": "meta.preprocessor.pragma.angelscript.jazz2",
+					"patterns": [
+						{
+							"match": "\\b(target)\\s+(Resurrection)\\b",
+							"captures": {
+								"1": { "name": "keyword.other.pragma.angelscript.jazz2" },
+								"2": { "name": "constant.language.target.angelscript.jazz2" }
+							}
+						},
+						{ "match": "\\b(require|offer|name|description)\\b", "name": "keyword.other.pragma.angelscript.jazz2" },
+						{ "match": "\"[^\"]*\"|'[^']*'", "name": "string.quoted.pragma.angelscript.jazz2" },
+						{ "include": "#comments" }
+					]
+				},
+				{
+					"match": "^\\s*(#)\\s*(if)\\s+(\\w+)",
+					"captures": {
+						"1": { "name": "punctuation.definition.directive.angelscript.jazz2" },
+						"2": { "name": "keyword.control.directive.conditional.angelscript.jazz2" },
+						"3": { "name": "entity.name.function.preprocessor.angelscript.jazz2" }
+					}
+				},
+				{
+					"match": "^\\s*(#)\\s*(endif)\\b",
+					"captures": {
+						"1": { "name": "punctuation.definition.directive.angelscript.jazz2" },
+						"2": { "name": "keyword.control.directive.conditional.angelscript.jazz2" }
+					}
+				},
+				{
+					"match": "^\\s*#!.*$",
+					"name": "comment.line.shebang.angelscript.jazz2"
+				}
+			]
+		},
+		"strings": {
+			"patterns": [
+				{ "include": "#format-heredoc" },
+				{ "include": "#format-string" },
+				{
+					"name": "string.quoted.triple.angelscript.jazz2",
+					"begin": "\"\"\"",
+					"end": "\"\"\"",
+					"beginCaptures": { "0": { "name": "punctuation.definition.string.begin.angelscript.jazz2" } },
+					"endCaptures": { "0": { "name": "punctuation.definition.string.end.angelscript.jazz2" } }
+				},
+				{
+					"name": "string.quoted.double.angelscript.jazz2",
+					"begin": "\"",
+					"end": "\"",
+					"beginCaptures": { "0": { "name": "punctuation.definition.string.begin.angelscript.jazz2" } },
+					"endCaptures": { "0": { "name": "punctuation.definition.string.end.angelscript.jazz2" } },
+					"patterns": [ { "include": "#escapes" } ]
+				},
+				{
+					"name": "string.quoted.single.angelscript.jazz2",
+					"begin": "'",
+					"end": "'",
+					"beginCaptures": { "0": { "name": "punctuation.definition.string.begin.angelscript.jazz2" } },
+					"endCaptures": { "0": { "name": "punctuation.definition.string.end.angelscript.jazz2" } },
+					"patterns": [ { "include": "#escapes" } ]
+				}
+			]
+		},
+		"escapes": {
+			"match": "\\\\(x[0-9a-fA-F]{1,4}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)",
+			"name": "constant.character.escape.angelscript.jazz2"
+		},
+		"format-string": {
+			"name": "string.quoted.double.format.angelscript.jazz2",
+			"begin": "\\b(f)(\")",
+			"end": "\"",
+			"beginCaptures": {
+				"1": { "name": "storage.type.string.format.angelscript.jazz2" },
+				"2": { "name": "punctuation.definition.string.begin.angelscript.jazz2" }
+			},
+			"endCaptures": { "0": { "name": "punctuation.definition.string.end.angelscript.jazz2" } },
+			"patterns": [
+				{ "include": "#escapes" },
+				{ "include": "#format-field" }
+			]
+		},
+		"format-heredoc": {
+			"name": "string.quoted.triple.format.angelscript.jazz2",
+			"begin": "\\b(f)(\"\"\")",
+			"end": "\"\"\"",
+			"beginCaptures": {
+				"1": { "name": "storage.type.string.format.angelscript.jazz2" },
+				"2": { "name": "punctuation.definition.string.begin.angelscript.jazz2" }
+			},
+			"endCaptures": { "0": { "name": "punctuation.definition.string.end.angelscript.jazz2" } },
+			"patterns": [
+				{ "include": "#format-field" }
+			]
+		},
+		"format-field": {
+			"patterns": [
+				{ "match": "\\{\\{|\\}\\}", "name": "constant.character.escape.brace.angelscript.jazz2" },
+				{
+					"name": "meta.interpolation.angelscript.jazz2",
+					"begin": "\\{",
+					"end": "\\}",
+					"beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.angelscript.jazz2" } },
+					"endCaptures": { "0": { "name": "punctuation.section.interpolation.end.angelscript.jazz2" } },
+					"contentName": "meta.embedded.expression.angelscript.jazz2",
+					"patterns": [
+						{
+							"match": "(=)?\\s*(?<![:?])(:)(?!:)([<>^=+\\- #0-9,._a-zA-Z%]*)(?=\\})",
+							"captures": {
+								"1": { "name": "keyword.operator.format-text.angelscript.jazz2" },
+								"2": { "name": "punctuation.separator.format-spec.angelscript.jazz2" },
+								"3": { "name": "constant.other.format-spec.angelscript.jazz2" }
+							}
+						},
+						{ "match": "=\\s*(?=\\})", "name": "keyword.operator.format-text.angelscript.jazz2" },
+						{ "include": "#code" }
+					]
+				}
+			]
+		},
+		"numbers": {
+			"patterns": [
+				{ "match": "\\b0[xX][0-9a-fA-F](?:'?[0-9a-fA-F])*\\b", "name": "constant.numeric.hex.angelscript.jazz2" },
+				{ "match": "\\b0[bB][01](?:'?[01])*\\b", "name": "constant.numeric.binary.angelscript.jazz2" },
+				{ "match": "\\b0[oO][0-7](?:'?[0-7])*\\b", "name": "constant.numeric.octal.angelscript.jazz2" },
+				{ "match": "\\b0[dD][0-9](?:'?[0-9])*\\b", "name": "constant.numeric.decimal.angelscript.jazz2" },
+				{ "match": "(?:\\b[0-9](?:'?[0-9])*(?:\\.(?:[0-9](?:'?[0-9])*)?)?|\\.[0-9](?:'?[0-9])*)(?:[eE][+-]?[0-9]+)?[fF]?\\b", "name": "constant.numeric.angelscript.jazz2" }
+			]
+		},
+		"declarations": {
+			"patterns": [
+				{
+					"match": "\\b(class|interface)\\s+([A-Za-z_]\\w*)",
+					"captures": {
+						"1": { "name": "storage.type.class.angelscript.jazz2" },
+						"2": { "name": "entity.name.type.class.angelscript.jazz2" }
+					}
+				},
+				{
+					"match": "\\b(enum)\\s+([A-Za-z_]\\w*)",
+					"captures": {
+						"1": { "name": "storage.type.enum.angelscript.jazz2" },
+						"2": { "name": "entity.name.type.enum.angelscript.jazz2" }
+					}
+				},
+				{
+					"match": "\\b(namespace)\\s+([A-Za-z_][\\w:]*)",
+					"captures": {
+						"1": { "name": "storage.type.namespace.angelscript.jazz2" },
+						"2": { "name": "entity.name.namespace.angelscript.jazz2" }
+					}
+				},
+				{
+					"match": "\\b(funcdef)\\b",
+					"name": "storage.type.funcdef.angelscript.jazz2"
+				},
+				{
+					"match": "\\b(mixin)\\b",
+					"name": "storage.modifier.mixin.angelscript.jazz2"
+				}
+			]
+		},
+		"keywords": {
+			"patterns": [
+				{ "match": "\\b(if|else|for|foreach|while|do|switch|case|default|break|continue|return|try|catch)\\b", "name": "keyword.control.angelscript.jazz2" },
+				{ "match": "\\b(shared|external|abstract|final|override|explicit|property|private|protected|const|import|from|typedef|using)\\b", "name": "storage.modifier.angelscript.jazz2" },
+				{ "match": "\\b(get|set)\\b(?=\\s*(?:const\\b\\s*)?[{;])", "name": "storage.modifier.accessor.angelscript.jazz2" },
+				{ "match": "\\b(cast|function)\\b", "name": "keyword.other.angelscript.jazz2" },
+				{ "match": "!is\\b|\\b(is|not|and|or|xor)\\b", "name": "keyword.operator.word.angelscript.jazz2" },
+				{ "match": "\\b(true|false|null)\\b", "name": "constant.language.angelscript.jazz2" },
+				{ "match": "\\b(this|super)\\b", "name": "variable.language.angelscript.jazz2" },
+				{ "match": "&\\s*(in|out|inout)\\b", "name": "storage.modifier.reference.angelscript.jazz2" }
+			]
+		},
+		"types": {
+			"patterns": [
+				{ "match": "\\b(void|bool|int|int8|int16|int32|int64|uint|uint8|uint16|uint32|uint64|float|double|auto)\\b", "name": "storage.type.primitive.angelscript.jazz2" },
+				{ "match": "\\b(string|array|dictionary|dictionaryValue|ref|weakref|any|grid)\\b", "name": "support.type.builtin.angelscript.jazz2" }
+			]
+		},
+		"api": {
+			"patterns": [
+				{ "match": "\\bjj[A-Z][A-Z0-9_]*\\b", "name": "support.class.jj2plus.angelscript.jazz2" },
+				{ "match": "\\bjj[A-Z]\\w*(?=\\s*\\()", "name": "support.function.jj2plus.angelscript.jazz2" },
+				{ "match": "\\bjj[A-Z]\\w*\\b", "name": "support.variable.jj2plus.angelscript.jazz2" },
+				{
+					"match": "\\b([A-Z][A-Z0-9_]*)(::)",
+					"captures": {
+						"1": { "name": "entity.name.namespace.angelscript.jazz2" },
+						"2": { "name": "punctuation.separator.scope.angelscript.jazz2" }
+					}
+				},
+				{ "match": "(?<=::)[A-Z][A-Z0-9_]*\\b", "name": "constant.other.enum.angelscript.jazz2" }
+			]
+		},
+		"functions": {
+			"match": "\\b([A-Za-z_]\\w*)\\s*(?=\\()",
+			"captures": { "1": { "name": "entity.name.function.angelscript.jazz2" } }
+		},
+		"operators": {
+			"patterns": [
+				{ "match": "@", "name": "keyword.operator.handle.angelscript.jazz2" },
+				{ "match": "::", "name": "punctuation.separator.scope.angelscript.jazz2" },
+				{ "match": "\\+\\+|--|\\*\\*=?|<<=?|>>>?=?|[-+*/%&|^]=|==|!=|<=|>=|&&|\\|\\||\\^\\^|[-+*/%=<>!~&|^?:]", "name": "keyword.operator.angelscript.jazz2" }
+			]
+		},
+		"punctuation": {
+			"patterns": [
+				{ "match": ";", "name": "punctuation.terminator.statement.angelscript.jazz2" },
+				{ "match": ",", "name": "punctuation.separator.comma.angelscript.jazz2" },
+				{ "match": "\\.", "name": "punctuation.accessor.angelscript.jazz2" }
+			]
+		}
+	}
+}

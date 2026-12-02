@@ -15,6 +15,7 @@
 #	include "RegisterImGuiBindings.h"
 #endif
 #include "ScriptActorWrapper.h"
+#include "ScriptDebugger.h"
 #include "ScriptPlayerWrapper.h"
 
 #include "../ContentResolver.h"
@@ -60,6 +61,9 @@
 static void asScript(String& msg)
 {
 	LOGI("{}", msg.data());
+#if defined(WITH_ANGELSCRIPT_DEBUGGER)
+	Jazz2::Scripting::ScriptDebugger::Output(msg);
+#endif
 }
 
 namespace Jazz2::Scripting
@@ -218,11 +222,17 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		return raw;
 	}
 
-	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler, StringView scriptPath, StringView scriptText)
+	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler)
 		: _levelHandler(levelHandler), _onLevelUpdate(nullptr), _onLevelUpdateLastFrame(-1), _onDrawAmmo(nullptr),
 			_onDrawHealth(nullptr), _onDrawLives(nullptr), _onDrawPlayerTimer(nullptr), _onDrawScore(nullptr), _onDrawGameModeHUD(nullptr),
-			_enabledCallbacks(NoInit, 256), _localPlayerHookDepth(0), _addingScriptObject(false), _scriptPath(scriptPath), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _effectObject(nullptr), _particlesDrawPending(false)
+			_enabledCallbacks(NoInit, 256), _localPlayerHookDepth(0), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _effectObject(nullptr), _particlesDrawPending(false)
 	{
+	}
+
+	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler, StringView scriptPath, StringView scriptText)
+		: LevelScriptLoader(levelHandler)
+	{
+		_scriptPath = scriptPath;
 		if (!scriptText.empty()) {
 			_scriptText = scriptText;
 			_scriptTextPath = fs::GetAbsolutePath(scriptPath);
@@ -235,8 +245,53 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		}
 		DifficultyForNextLevel = DifficultyAtLevelStart;
 
+		// The IDs of the animation sets differ between the versions of the game (see Legacy::AnimationTables), and only
+		// 1.24 has Lori, so whether her sprites were converted tells which one it is
+		{
+			ContentResolver::SpriteSheet sheet;
+			versionTSF = ContentResolver::Get().ReadSpriteSheet("Lori/airboard.aura"_s, sheet, false);
+		}
+
 		// Try to load the script
-		HashMap<String, bool> DefinedSymbols = {
+		ScriptBuildInput input;
+		ScriptContextType contextType = Collect(scriptPath, GetDefinedSymbols(), input);
+		if (contextType == ScriptContextType::Unknown) {
+			LOGE("Cannot compile the script \"{}\"", scriptPath);
+#if defined(DEATH_DEBUG)
+			levelHandler->_console->WriteLine(UI::MessageLevel::Error, "Cannot compile the script. Please correct the code and try again."_s);
+#endif
+			return;
+		}
+
+		StringView contextName = (contextType == ScriptContextType::Legacy ? "Legacy"_s : "Standard"_s);
+		LOGD("Compiling script \"{}\" with \"{}\" context", scriptPath, contextName);
+#if defined(DEATH_DEBUG)
+		levelHandler->_console->WriteLine(UI::MessageLevel::Debug, Death::format("Compiling script with \"{}\" context", contextName));
+#endif
+		PrepareEngine(contextType);
+
+		ScriptBuildResult r = Build(input);
+		if (r != ScriptBuildResult::Success) {
+			LOGE("Cannot compile the script \"{}\"", scriptPath);
+#if defined(DEATH_DEBUG)
+			levelHandler->_console->WriteLine(UI::MessageLevel::Error, "Cannot compile the script. Please correct the code and try again."_s);
+#endif
+			return;
+		}
+
+		LOGD("Script \"{}\" compiled successfully", scriptPath);
+
+		// Enable all callbacks by default
+		_enabledCallbacks.setAll();
+		ResolveHooks();
+
+		// Snapshot the level's palette so scripts see it via jjPalette and can restore it via jjPAL::reset()
+		CaptureLevelPalette();
+	}
+
+	HashMap<String, bool> LevelScriptLoader::GetDefinedSymbols()
+	{
+		return {
 #if defined(DEATH_TARGET_ANDROID)
 			{ "TARGET_ANDROID"_s, true },
 #elif defined(DEATH_TARGET_APPLE)
@@ -284,31 +339,14 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 #endif
 			{ "Resurrection"_s, true }
 		};
+	}
 
-		// The IDs of the animation sets differ between the versions of the game (see Legacy::AnimationTables), and only
-		// 1.24 has Lori, so whether her sprites were converted tells which one it is
-		{
-			ContentResolver::SpriteSheet sheet;
-			versionTSF = ContentResolver::Get().ReadSpriteSheet("Lori/airboard.aura"_s, sheet, false);
-		}
-
-		auto contextType = AddScriptFromFile(scriptPath, DefinedSymbols);
-		if (contextType == ScriptContextType::Unknown) {
-			LOGE("Cannot compile the script \"{}\"", scriptPath);
-#if defined(DEATH_DEBUG)
-			levelHandler->_console->WriteLine(UI::MessageLevel::Error, "Cannot compile the script. Please correct the code and try again."_s);
-#endif
-			return;
-		}
-
+	void LevelScriptLoader::PrepareEngine(ScriptContextType contextType)
+	{
 		SetContextType(contextType);
 		RegisterBuiltInFunctions(GetEngine());
-		switch (GetContextType()) {
+		switch (contextType) {
 			case ScriptContextType::Legacy:
-				LOGD("Compiling script \"{}\" with \"Legacy\" context", scriptPath);
-#if defined(DEATH_DEBUG)
-				levelHandler->_console->WriteLine(UI::MessageLevel::Debug, "Compiling script with \"Legacy\" context"_s);
-#endif
 				RegisterLegacyFunctions(GetEngine());
 				// Strings of JJ2+ are bytes of Windows-1252 as they're written, `§1` of a text is 0xA7 there (the default
 				// UTF-8 scanner made it 0xC2 0xA7, drawn as `Â§`) - the text is recoded when it's drawn
@@ -319,32 +357,20 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				GetEngine()->SetEngineProperty(asEP_FOREACH_SUPPORT, false);
 				break;
 			case ScriptContextType::Standard:
-				LOGD("Compiling script \"{}\" with \"Standard\" context", scriptPath);
-#if defined(DEATH_DEBUG)
-				levelHandler->_console->WriteLine(UI::MessageLevel::Debug, "Compiling script with \"Standard\" context"_s);
-#endif
 				RegisterStandardFunctions(GetEngine(), GetMainModule());
+#if defined(WITH_ANGELSCRIPT_MIXINS)
+				GetEngine()->SetEngineProperty(asEP_ALLOW_MIXIN_FUNCTIONS, true);
+#endif
 				break;
 		}
 
 		// The global variables are initialized in OnLevelLoad(), once the players exist - scripts of JJ2+ take them in the
 		// initializers of their variables (`int oldScore = jjLocalPlayers[0].score;`), and the script is built before
 		GetEngine()->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, false);
+	}
 
-		ScriptBuildResult r = Build();
-		if (r != ScriptBuildResult::Success) {
-			LOGE("Cannot compile the script \"{}\"", scriptPath);
-#if defined(DEATH_DEBUG)
-			levelHandler->_console->WriteLine(UI::MessageLevel::Error, "Cannot compile the script. Please correct the code and try again."_s);
-#endif
-			return;
-		}
-
-		LOGD("Script \"{}\" compiled successfully", scriptPath);
-
-		// Enable all callbacks by default
-		_enabledCallbacks.setAll();
-
+	void LevelScriptLoader::ResolveHooks()
+	{
 		switch (GetContextType()) {
 			case ScriptContextType::Legacy:
 				_onLevelUpdate = GetMainModule()->GetFunctionByDecl("void onMain()");
@@ -372,10 +398,67 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				// TODO: Add draw callbacks
 				break;
 		}
-
-		// Snapshot the level's palette so scripts see it via jjPalette and can restore it via jjPAL::reset()
-		CaptureLevelPalette();
 	}
+
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+	bool LevelScriptLoader::CanHotReload() const
+	{
+		// Only where the script of this machine runs everything
+		return (_levelHandler != nullptr && _scriptText.empty() && _levelHandler->IsLocalSession());
+	}
+
+	void LevelScriptLoader::CheckHotReload()
+	{
+		// The files are checked a few times a second
+		if (!CanHotReload() || _lastHotReloadCheck.GetSecondsSince() < 0.5f) {
+			return;
+		}
+		_lastHotReloadCheck = TimeStamp::Now();
+		if (!HaveScriptFilesChanged()) {
+			return;
+		}
+
+		SmallVector<ScriptMessage, 4> messages;
+		std::uint32_t changedCount = 0, addedCount = 0;
+		HotReloadResult result = HotReload(messages, changedCount, addedCount);
+
+		UI::MessageLevel level;
+		String text;
+		switch (result) {
+			case HotReloadResult::Reloaded:
+				ResolveHooks();
+				level = UI::MessageLevel::Info;
+				text = Death::format("Script reloaded - {} {} changed", changedCount, changedCount == 1 ? "function" : "functions");
+				if (addedCount > 0) {
+					text += Death::format(", {} added", addedCount);
+				}
+				break;
+			case HotReloadResult::BuildFailed:
+				level = UI::MessageLevel::Error;
+				text = "Script not reloaded - it has errors"_s;
+				break;
+			default:
+				level = UI::MessageLevel::Warning;
+				text = "Script not reloaded - the level has to be restarted to apply the changes"_s;
+				break;
+		}
+
+		LOGI("{}", text);
+		if (_levelHandler->_console != nullptr) {
+			_levelHandler->_console->WriteLine(level, text);
+			// The first errors are enough to find them, all of them are in the log
+			std::size_t shown = 0;
+			for (const ScriptMessage& message : messages) {
+				if (message.Type != asMSGTYPE_ERROR || shown >= 3) {
+					continue;
+				}
+				_levelHandler->_console->WriteLine(level, message.Section.empty() ? message.Text
+					: Death::format("{}({}): {}", fs::GetFileName(message.Section), message.Row, message.Text));
+				shown++;
+			}
+		}
+	}
+#endif
 
 	LevelScriptLoader::~LevelScriptLoader()
 	{
@@ -441,15 +524,27 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		}
 	}
 
+	void LevelScriptLoader::OnAddGameSections(ScriptBuildInput& input)
+	{
+		switch (input.ContextType) {
+			case ScriptContextType::Legacy:
+				input.Sections.push_back({ "JJ2+ Help"_s, String::nullTerminatedGlobalView(LegacyHelpPages) });
+				break;
+			case ScriptContextType::Standard:
+				input.Sections.push_back({ "__ActorBase"_s, ScriptActorWrapper::GetLibraryCode() });
+				break;
+			default:
+				break;
+		}
+	}
+
 	String LevelScriptLoader::OnProcessInclude(StringView includePath, StringView scriptPath)
 	{
 		// Skip MLLE files, because it's handled natively
 		if (includePath.hasPrefix("MLLE-Include-"_s) && includePath.hasSuffix(".asc"_s)) {
 			// The include of weapons (`MLLE-Include-1.5w.asc` and later) has MLLE::Setup() take the weapons of the script,
 			// set up as the level has them (see Formats::WeaponsChunk) with the hook of SEweapon.asc it includes
-			if (includePath.hasSuffix("w.asc"_s) && !_mlleWeaponsAdded) {
-				_mlleWeaponsAdded = true;
-				AddScriptSection("MLLE-Weapons", MlleWeaponsSetup);
+			if (includePath.hasSuffix("w.asc"_s) && AddScriptSection("MLLE-Weapons", MlleWeaponsSetup)) {
 				String path = FindServerFile("SEweapon.asc"_s);
 				if (path.empty()) {
 					path = fs::FindPathCaseInsensitive(fs::CombinePath(ContentResolver::Get().GetSourcePath(), "SEweapon.asc"_s));
@@ -507,6 +602,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	String LevelScriptLoader::FindServerFile(StringView fileName, bool downloadedOnly) const
 	{
 #if defined(WITH_MULTIPLAYER)
+		if (_levelHandler == nullptr) {
+			return {};
+		}
 		if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelHandler)) {
 			return mpHandler->FindScriptAsset(fileName, downloadedOnly);
 		}
@@ -582,9 +680,11 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			return path;
 		}
 #if defined(WITH_LEVEL_PACKS)
-		path = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(_levelHandler->GetLevelName(), fileName);
-		if (!path.empty() && fs::IsReadableFile(path)) {
-			return path;
+		if (_levelHandler != nullptr) {
+			path = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(_levelHandler->GetLevelName(), fileName);
+			if (!path.empty() && fs::IsReadableFile(path)) {
+				return path;
+			}
 		}
 #endif
 		auto& resolver = ContentResolver::Get();
@@ -595,6 +695,47 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		path = fs::FindPathCaseInsensitive(fs::CombinePath(resolver.GetSourcePath(), fileName));
 		return (fs::IsReadableFile(path) ? path : String());
 	}
+
+	String LevelScriptLoader::FindOriginalScript(StringView cachedPath, bool& isIdentical)
+	{
+		isIdentical = false;
+		auto& resolver = ContentResolver::Get();
+		String cacheEpisodes = NormalizePath(fs::CombinePath(resolver.GetCachePath(), "Episodes"_s));
+		if (cacheEpisodes.empty() || !NormalizePath(cachedPath).hasPrefix(cacheEpisodes)) {
+			return {};
+		}
+		String original = fs::FindPathCaseInsensitive(fs::CombinePath(resolver.GetSourcePath(), fs::GetFileName(cachedPath)));
+		if (original.empty() || !fs::IsReadableFile(original)) {
+			return {};
+		}
+
+		auto s1 = fs::Open(cachedPath, FileAccess::Read);
+		auto s2 = fs::Open(original, FileAccess::Read);
+		if (s1->IsValid() && s2->IsValid() && s1->GetSize() == s2->GetSize()) {
+			char buffer1[4096], buffer2[4096];
+			isIdentical = true;
+			for (std::int64_t left = s1->GetSize(); left > 0 && isIdentical;) {
+				std::int32_t chunk = std::int32_t(std::min<std::int64_t>(left, sizeof(buffer1)));
+				isIdentical = (s1->Read(buffer1, chunk) == chunk && s2->Read(buffer2, chunk) == chunk && std::memcmp(buffer1, buffer2, chunk) == 0);
+				left -= chunk;
+			}
+		}
+		return original;
+	}
+
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+	String LevelScriptLoader::OnFindOriginalFile(StringView absolutePath)
+	{
+		if (!CanHotReload()) {
+			return {};
+		}
+		// A copy that differs from its original was converted from another version, it's left alone
+		bool isIdentical;
+		String original = FindOriginalScript(absolutePath, isIdentical);
+		return (isIdentical ? original : String());
+	}
+#endif
+
 	void LevelScriptLoader::OnBeforeScriptCall()
 	{
 		// The script sees the objects as they are now
@@ -914,6 +1055,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 	void LevelScriptLoader::OnLevelUpdate(float timeMult)
 	{
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+		CheckHotReload();
+#endif
 		// What the script drew in the level lasts until it updates again, in the next tick - a frame without one draws it
 		// again, the objects draw only in ticks too (see Legacy::ScriptObjectHost::OnUpdate())
 		std::int32_t currentTick = GetGameTick();
@@ -1669,8 +1813,6 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		RegisterLegacyPlayerDraw(engine);
 		RegisterLegacyEnumValues(engine);
 		RegisterLegacyMlle(engine);
-		// Declared by a script, not by the engine
-		AddScriptSection("JJ2+ Help", LegacyHelpPages);
 	}
 
 	void LevelScriptLoader::RegisterStandardFunctions(asIScriptEngine* engine, asIScriptModule* module)
@@ -1704,8 +1846,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		r = engine->RegisterGlobalFunction("void ShowLevelText(const string &in)", asFUNCTION(asShowLevelText), asCALL_CDECL); RETURN_ASSERT(r >= 0);
 		r = engine->RegisterGlobalFunction("void SetWeather(uint8, uint8)", asFUNCTION(asSetWeather), asCALL_CDECL); RETURN_ASSERT(r >= 0);
 
-		// Game-specific classes
-		ScriptActorWrapper::RegisterFactory(engine, module);
+		// Game-specific classes, the base classes of actors are declared in script code (see OnAddGameSections())
+		ScriptActorWrapper::RegisterFactory(engine);
 		ScriptPlayerWrapper::RegisterFactory(engine);
 	}
 

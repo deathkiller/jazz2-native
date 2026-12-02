@@ -4984,9 +4984,17 @@ void asCBuilder::GetParsedFunctionDetails(asCScriptNode *node, asCScriptCode *fi
 	// Is the function shared?
 	funcTraits.SetTrait(asTRAIT_SHARED, false);
 	funcTraits.SetTrait(asTRAIT_EXTERNAL, false);
-	while (node->tokenType == ttIdentifier)
+	funcTraits.SetTrait(asTRAIT_MIXIN, false);
+	asCScriptNode *mixinNode = 0;
+	while (node->tokenType == ttIdentifier || node->tokenType == ttMixin)
 	{
-		if (file->TokenEquals(node->tokenPos, node->tokenLength, SHARED_TOKEN))
+		// Death™: mixin function
+		if (node->tokenType == ttMixin)
+		{
+			funcTraits.SetTrait(asTRAIT_MIXIN, true);
+			mixinNode = node;
+		}
+		else if (file->TokenEquals(node->tokenPos, node->tokenLength, SHARED_TOKEN))
 			funcTraits.SetTrait(asTRAIT_SHARED, true);
 		else if (file->TokenEquals(node->tokenPos, node->tokenLength, EXTERNAL_TOKEN))
 			funcTraits.SetTrait(asTRAIT_EXTERNAL, true);
@@ -5163,6 +5171,10 @@ void asCBuilder::GetParsedFunctionDetails(asCScriptNode *node, asCScriptCode *fi
 		else
 			defaultArgs.PushLast(0);
 	}
+
+	// Death™: a mixin function is called on the object it takes first
+	if( mixinNode && (objType || parameterTypes.GetLength() == 0 || !parameterTypes[0].IsObject()) )
+		WriteError(TXT_MIXIN_FUNCTION_FIRST_PARAM, file, mixinNode);
 }
 #endif
 

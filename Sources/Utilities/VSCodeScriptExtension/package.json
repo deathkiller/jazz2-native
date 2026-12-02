@@ -1,0 +1,261 @@
+{
+	"name": "jazz2-angelscript",
+	"displayName": "Jazz² Resurrection Scripts",
+	"description": "Highlighting, completion, hovers, signature help and live diagnostics for the AngelScript level scripts of Jazz² Resurrection, the JJ2+ API and the native one, checked by the game itself.",
+	"version": "1.0.0",
+	"publisher": "deathkiller",
+	"license": "GPL-3.0-or-later",
+	"engines": {
+		"vscode": "^1.75.0"
+	},
+	"categories": [
+		"Programming Languages",
+		"Linters",
+		"Snippets",
+		"Debuggers"
+	],
+	"keywords": [
+		"angelscript",
+		"jazz2",
+		"jj2",
+		"jj2+",
+		"level script"
+	],
+	"main": "./src/extension.js",
+	"activationEvents": [
+		"onLanguage:jazz2-angelscript",
+		"onDebugResolve:jazz2-angelscript"
+	],
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": "limited",
+			"description": "Diagnostics run the game to compile scripts, only in trusted workspaces.",
+			"restrictedConfigurations": [
+				"jazz2Script.gamePath"
+			]
+		}
+	},
+	"contributes": {
+		"languages": [
+			{
+				"id": "jazz2-angelscript",
+				"aliases": [
+					"AngelScript (Jazz² Resurrection)",
+					"jazz2-angelscript"
+				],
+				"extensions": [
+					".j2as",
+					".asc",
+					".as"
+				],
+				"configuration": "./language-configuration.json"
+			}
+		],
+		"grammars": [
+			{
+				"language": "jazz2-angelscript",
+				"scopeName": "source.angelscript.jazz2",
+				"path": "./syntaxes/angelscript.tmLanguage.json",
+				"embeddedLanguages": {
+					"meta.embedded.expression.angelscript.jazz2": "jazz2-angelscript"
+				}
+			}
+		],
+		"snippets": [
+			{
+				"language": "jazz2-angelscript",
+				"path": "./snippets/angelscript.json"
+			}
+		],
+		"semanticTokenScopes": [
+			{
+				"language": "jazz2-angelscript",
+				"scopes": {
+					"enumMember": [
+						"constant.other.enum.angelscript.jazz2"
+					],
+					"variable.defaultLibrary": [
+						"support.variable.angelscript.jazz2"
+					],
+					"variable.readonly.defaultLibrary": [
+						"support.constant.angelscript.jazz2"
+					],
+					"function.defaultLibrary": [
+						"support.function.angelscript.jazz2"
+					],
+					"class.defaultLibrary": [
+						"support.class.angelscript.jazz2"
+					]
+				}
+			}
+		],
+		"breakpoints": [
+			{
+				"language": "jazz2-angelscript"
+			}
+		],
+		"debuggers": [
+			{
+				"type": "jazz2-angelscript",
+				"label": "Jazz² Resurrection Script",
+				"languages": [
+					"jazz2-angelscript"
+				],
+				"configurationAttributes": {
+					"launch": {
+						"properties": {
+							"program": {
+								"type": "string",
+								"description": "The game to start, empty to use the one the diagnostics use (see jazz2Script.gamePath)."
+							},
+							"level": {
+								"type": "string",
+								"description": "Level to start right away as `episode/level` (e.g. `prince/castle1`, only in debug builds of the game). `${file}` takes it from the open script when it's in Cache/Episodes or Source.",
+								"default": ""
+							},
+							"args": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"description": "More arguments for the game.",
+								"default": []
+							},
+							"port": {
+								"type": "number",
+								"description": "Local port the game listens on for the debugger, a free one when it's not set."
+							},
+							"cwd": {
+								"type": "string",
+								"description": "Working directory of the game, its folder by default."
+							}
+						}
+					},
+					"attach": {
+						"properties": {
+							"port": {
+								"type": "number",
+								"description": "Port of a game started with /script-debug[:port].",
+								"default": 29170
+							}
+						}
+					}
+				},
+				"initialConfigurations": [
+					{
+						"type": "jazz2-angelscript",
+						"request": "launch",
+						"name": "Debug level script",
+						"level": "${file}"
+					},
+					{
+						"type": "jazz2-angelscript",
+						"request": "attach",
+						"name": "Attach to the game",
+						"port": 29170
+					}
+				],
+				"configurationSnippets": [
+					{
+						"label": "Jazz² Resurrection: Debug level script",
+						"description": "Start the game with the debugger and the level of the open script",
+						"body": {
+							"type": "jazz2-angelscript",
+							"request": "launch",
+							"name": "Debug level script",
+							"level": "^\"\\${file}\""
+						}
+					},
+					{
+						"label": "Jazz² Resurrection: Attach to the game",
+						"description": "Attach to a game started with /script-debug",
+						"body": {
+							"type": "jazz2-angelscript",
+							"request": "attach",
+							"name": "Attach to the game",
+							"port": 29170
+						}
+					}
+				]
+			}
+		],
+		"commands": [
+			{
+				"command": "jazz2Script.validateNow",
+				"title": "Jazz² Resurrection: Check Script Now"
+			},
+			{
+				"command": "jazz2Script.refreshApi",
+				"title": "Jazz² Resurrection: Read Script API from the Game"
+			},
+			{
+				"command": "jazz2Script.showGamePath",
+				"title": "Jazz² Resurrection: Show Game Used for Checks"
+			}
+		],
+		"menus": {
+			"commandPalette": [
+				{
+					"command": "jazz2Script.validateNow",
+					"when": "editorLangId == jazz2-angelscript"
+				}
+			]
+		},
+		"configuration": {
+			"title": "Jazz² Resurrection Scripts",
+			"properties": {
+				"jazz2Script.gamePath": {
+					"type": "string",
+					"default": "",
+					"markdownDescription": "Path to the game (`Jazz2.exe` on Windows, `jazz2` elsewhere) or to its folder, which compiles scripts for diagnostics. Relative paths resolve against the workspace folder. Leave empty to look for it above the script (a level script usually sits in `Cache/Episodes` or `Source` of the game), in the build outputs of the workspace (`x64/Release`, `x64/Debug`, `build*`) and on `PATH`.",
+					"scope": "machine-overridable"
+				},
+				"jazz2Script.api.fromGame": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "Read the API of scripts from the game (`/script-api`) when it's found, once for each build of it, so completion matches the game exactly. The bundled API is used otherwise, its documentation in both cases."
+				},
+				"jazz2Script.validate.enable": {
+					"type": "boolean",
+					"default": true,
+					"description": "Report the errors and warnings of the compiler of the game as diagnostics."
+				},
+				"jazz2Script.validate.run": {
+					"type": "string",
+					"enum": [
+						"onSave",
+						"onType"
+					],
+					"enumDescriptions": [
+						"Check when the script is saved and when it's opened.",
+						"Check while typing too, a copy of the buffer is written next to the script, so its #include lines still find their files."
+					],
+					"default": "onSave",
+					"description": "When the game compiles the script for diagnostics."
+				},
+				"jazz2Script.validate.delay": {
+					"type": "number",
+					"default": 600,
+					"minimum": 100,
+					"maximum": 5000,
+					"description": "Pause of typing in milliseconds before the script is checked, with jazz2Script.validate.run set to onType."
+				},
+				"jazz2Script.timeout": {
+					"type": "number",
+					"default": 30000,
+					"minimum": 1000,
+					"description": "Time in milliseconds the game may take to check a script or to write its API."
+				},
+				"jazz2Script.semanticHighlighting": {
+					"type": "boolean",
+					"default": true,
+					"description": "Color the types, functions, enum values and namespaces of the API and of the script by what they are."
+				}
+			}
+		}
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/deathkiller/jazz2-native"
+	}
+}

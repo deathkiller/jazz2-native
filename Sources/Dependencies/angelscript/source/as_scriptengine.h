@@ -530,6 +530,8 @@ public:
 		asUINT boolConversionMode;
 		bool   foreachSupport;
 		bool   allowNonConstImplicitThisCall;
+		// Death™
+		bool   allowMixinFunctions;
 	} ep;
 
 	// Callbacks

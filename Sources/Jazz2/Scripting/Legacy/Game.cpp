@@ -2,6 +2,7 @@
 
 #include "Game.h"
 #include "Internal.h"
+#include "../ScriptDebugger.h"
 
 #include "../../Actors/Player.h"
 #include "../../Compatibility/JJ2Strings.h"
@@ -219,6 +220,9 @@ namespace Jazz2::Scripting
 	}
 	void LevelScriptLoader::jjDebug(const String& text, bool timestamp) {
 		LOGD("{}", text);
+#if defined(WITH_ANGELSCRIPT_DEBUGGER)
+		ScriptDebugger::Output(text);
+#endif
 	}
 	void LevelScriptLoader::jjChat(const String& text, bool teamchat) {
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();

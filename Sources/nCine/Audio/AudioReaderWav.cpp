@@ -13,8 +13,8 @@ using namespace Death::Memory;
 
 namespace nCine
 {
-	AudioReaderWav::AudioReaderWav(std::unique_ptr<Stream> fileHandle, std::int32_t bytesPerSample, std::int64_t dataOffset, std::int64_t dataSize)
-		: _fileHandle(Death::move(fileHandle)), _bytesPerSample(bytesPerSample), _dataOffset(dataOffset), _dataSize(dataSize)
+	AudioReaderWav::AudioReaderWav(std::unique_ptr<Stream> fileHandle, std::int32_t bytesPerSample, std::int32_t channelCount, std::int64_t dataOffset, std::int64_t dataSize)
+		: _fileHandle(Death::move(fileHandle)), _bytesPerSample(bytesPerSample), _channelCount(channelCount), _dataOffset(dataOffset), _dataSize(dataSize)
 	{
 		DEATH_ASSERT(_fileHandle->IsValid());
 	}
@@ -59,5 +59,27 @@ namespace nCine
 	void AudioReaderWav::Rewind() const
 	{
 		_fileHandle->Seek(_dataOffset, SeekOrigin::Begin);
+	}
+
+	bool AudioReaderWav::CanSeek() const
+	{
+		return (_bytesPerSample * _channelCount > 0);
+	}
+
+	std::int64_t AudioReaderWav::GetFramePosition() const
+	{
+		std::int32_t frameSize = _bytesPerSample * _channelCount;
+		std::int64_t position = _fileHandle->GetPosition() - _dataOffset;
+		return (frameSize > 0 && position >= 0 ? position / frameSize : -1);
+	}
+
+	bool AudioReaderWav::SeekToFrame(std::int64_t frame)
+	{
+		std::int32_t frameSize = _bytesPerSample * _channelCount;
+		if (frameSize <= 0 || frame < 0) {
+			return false;
+		}
+		std::int64_t offset = std::min<std::int64_t>(frame * frameSize, _dataSize);
+		return (_fileHandle->Seek(_dataOffset + offset, SeekOrigin::Begin) >= 0);
 	}
 }

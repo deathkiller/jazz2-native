@@ -1524,6 +1524,15 @@
     <ClInclude Include="$(ExtensionLibraryPath)\IntrinsicsSse4.h">
       <Filter>Header Files\Shared</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Scripting\ScriptDebugger.h">
+      <Filter>Header Files\Jazz2\Scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Scripting\DapChannel.h">
+      <Filter>Header Files\Jazz2\Scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Scripting\ScriptInspector.h">
+      <Filter>Header Files\Jazz2\Scripting</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Scripting\ScriptLoader.h">
       <Filter>Header Files\Jazz2\Scripting</Filter>
     </ClInclude>
@@ -3488,6 +3497,9 @@
     <ClCompile Include="Jazz2\Scripting\LevelScriptLoader.cpp">
       <Filter>Source Files\Jazz2\Scripting</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\LevelScriptTools.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Scripting\RegisterString.cpp">
       <Filter>Source Files\Jazz2\Scripting</Filter>
     </ClCompile>
@@ -3691,6 +3703,15 @@
     </ClCompile>
     <ClCompile Include="$(ExtensionLibraryPath)\Cpu.cpp">
       <Filter>Source Files\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\ScriptDebugger.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\DapChannel.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\ScriptInspector.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Scripting\ScriptLoader.cpp">
       <Filter>Source Files\Jazz2\Scripting</Filter>

@@ -505,6 +505,11 @@ int asCScriptEngine::SetEngineProperty(asEEngineProp property, asPWORD value)
 		ep.allowNonConstImplicitThisCall = value ? true : false;
 		break;
 
+	// Death™
+	case asEP_ALLOW_MIXIN_FUNCTIONS:
+		ep.allowMixinFunctions = value ? true : false;
+		break;
+
 	default:
 		return asINVALID_ARG;
 	}
@@ -640,6 +645,10 @@ asPWORD asCScriptEngine::GetEngineProperty(asEEngineProp property) const
 	case asEP_ALLOW_NONCONST_IMPLICIT_THIS_CALL:
 		return ep.allowNonConstImplicitThisCall;
 
+	// Death™
+	case asEP_ALLOW_MIXIN_FUNCTIONS:
+		return ep.allowMixinFunctions;
+
 	default:
 		return 0;
 	}
@@ -719,6 +728,7 @@ asCScriptEngine::asCScriptEngine()
 		ep.boolConversionMode            = 0;         // 0 = only do use opImplConv for registered value type, 1 = use also opConv in contextual conversion even for reference types
 		ep.foreachSupport                = true;
 		ep.allowNonConstImplicitThisCall = false;
+		ep.allowMixinFunctions           = false;     // Death™
 	}
 
 	gc.engine = this;

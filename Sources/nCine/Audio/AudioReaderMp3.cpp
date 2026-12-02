@@ -86,6 +86,7 @@ namespace nCine
 	AudioReaderMp3::mpg123_read_t* AudioReaderMp3::_mpg123_read = nullptr;
 	AudioReaderMp3::mpg123_seek64_t* AudioReaderMp3::_mpg123_seek64 = nullptr;
 	AudioReaderMp3::mpg123_close_t* AudioReaderMp3::_mpg123_close = nullptr;
+	AudioReaderMp3::mpg123_tell64_t* AudioReaderMp3::_mpg123_tell64 = nullptr;
 #endif
 
 	AudioReaderMp3::AudioReaderMp3(std::unique_ptr<Stream> fileHandle, mpg123_handle* handle)
@@ -136,6 +137,41 @@ namespace nCine
 			::mpg123_seek(_handle, 0, SEEK_SET);
 #endif
 		}
+	}
+
+	bool AudioReaderMp3::CanSeek() const
+	{
+#if defined(WITH_MPG123_DYNAMIC)
+		return (_handle != nullptr && _mpg123_tell64 != nullptr);
+#else
+		return (_handle != nullptr);
+#endif
+	}
+
+	std::int64_t AudioReaderMp3::GetFramePosition() const
+	{
+		if (!CanSeek()) {
+			return -1;
+		}
+		// The offset of libmpg123 is in samples of one channel, which are frames
+#if defined(NCINE_MPG123_IO64)
+		std::int64_t position = MPG123_CALL(mpg123_tell64)(_handle);
+#else
+		std::int64_t position = std::int64_t(::mpg123_tell(_handle));
+#endif
+		return (position >= 0 ? position : -1);
+	}
+
+	bool AudioReaderMp3::SeekToFrame(std::int64_t frame)
+	{
+		if (!CanSeek()) {
+			return false;
+		}
+#if defined(NCINE_MPG123_IO64)
+		return (MPG123_CALL(mpg123_seek64)(_handle, frame, SEEK_SET) >= 0);
+#else
+		return (::mpg123_seek(_handle, off_t(frame), SEEK_SET) >= 0);
+#endif
 	}
 
 	mpg123_handle* AudioReaderMp3::OpenDecoder(Stream* stream, std::int32_t& frequency, std::int32_t& channels, std::int64_t& samples)
@@ -248,6 +284,7 @@ namespace nCine
 		_mpg123_read = (mpg123_read_t*)::GetProcAddress(_mpgLib, "mpg123_read");
 		_mpg123_seek64 = (mpg123_seek64_t*)::GetProcAddress(_mpgLib, "mpg123_seek64");
 		_mpg123_close = (mpg123_close_t*)::GetProcAddress(_mpgLib, "mpg123_close");
+		_mpg123_tell64 = (mpg123_tell64_t*)::GetProcAddress(_mpgLib, "mpg123_tell64");
 
 		if (_mpg123_init == nullptr || _mpg123_new == nullptr || _mpg123_delete == nullptr || _mpg123_param == nullptr ||
 			_mpg123_reader64 == nullptr || _mpg123_open_handle64 == nullptr || _mpg123_getformat == nullptr ||

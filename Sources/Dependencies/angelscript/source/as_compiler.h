@@ -303,6 +303,13 @@ protected:
 	int  CompileExpressionPreOp(asCScriptNode *node, asCExprContext *out);
 	int  CompileExpressionPostOp(asCScriptNode *node, asCExprContext *out);
 	int  CompileExpressionValue(asCScriptNode *node, asCExprContext *out);
+	// Death™: format strings and mixin functions, in as_death_lang.cpp
+	int       CompileFormatString(asCScriptNode *node, asCExprContext *ctx);
+	int       CompileFormatStringText(const asCString &str, asCScriptNode *node, asCExprContext *ctx);
+	int       CompileFormatStringAppend(asCScriptNode *node, asCExprContext *value, asCExprContext *result, int var, bool afterField);
+	int       CompileFormatCall(asCScriptNode *field, asCScriptNode *specNode, asCExprContext *value, asCExprContext *ctx);
+	asCString GetFormatStringText(asCScriptNode *part, bool trimFirstLine, bool trimLastLine);
+	int       CompileMixinCall(asCScriptNode *node, const asCString &name, asCObjectType *objectType, asCExprContext *ctx);
 	int  CompileFunctionCall(asCScriptNode *node, asCExprContext *out, asCObjectType *objectType, bool objIsConst, const asCString &scope = "");
 	int  CompileConstructCall(asCScriptNode *node, asCExprContext *out);
 	int  CompileConversion(asCScriptNode *node, asCExprContext *out);

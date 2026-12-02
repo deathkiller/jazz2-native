@@ -179,7 +179,10 @@ enum eTokenType
 	ttAuto,                // auto
 	ttTry,                 // try
 	ttCatch,               // catch
-	ttUsing                // using
+	ttUsing,               // using
+
+	// Death™: f"text {expr}" format string, appended last so the values of the other tokens stay the same
+	ttFormatStringConstant
 };
 
 struct sTokenWord

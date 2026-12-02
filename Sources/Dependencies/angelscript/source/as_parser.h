@@ -159,6 +159,10 @@ protected:
 	asCScriptNode *ParseCast();
 	asCScriptNode *ParseConstant();
 	asCScriptNode *ParseStringConstant();
+	// Death™: in as_death_lang.cpp
+	asCScriptNode *ParseFormatString();
+	bool           IsMixinFunctionDecl();
+	void           AddFormatStringText(asCScriptNode *node, size_t pos, size_t length, eTokenType kind);
 	asCScriptNode *ParseLambda();
 
 	bool FindTokenAfterType(sToken &nextToken);

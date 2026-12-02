@@ -195,6 +195,8 @@ snippets/deathshader.json             file skeletons and directive snippets
 src/language.js                       the language vocabulary and its documentation (pure)
 src/analysis.js                       text analysis: scanning, cursor context, diagnostics (pure)
 src/tool.js                           locating and running ShaderCompiler
+src/process.js                        running a tool, temporary copies (same file as in the script extension)
+src/validator.js                      when documents are validated (same file as in the script extension)
 src/extension.js                      the editor providers
 test/run-tests.js                     tests for the two pure modules
 test/run-provider-tests.js            tests for the providers, against a mock vscode API

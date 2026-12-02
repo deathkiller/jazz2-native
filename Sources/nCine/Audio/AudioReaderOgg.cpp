@@ -28,6 +28,8 @@ namespace nCine
 	AudioReaderOgg::ov_open_callbacks_t* AudioReaderOgg::_ov_open_callbacks = nullptr;
 	AudioReaderOgg::ov_pcm_total_t* AudioReaderOgg::_ov_pcm_total = nullptr;
 	AudioReaderOgg::ov_time_total_t* AudioReaderOgg::_ov_time_total = nullptr;
+	AudioReaderOgg::ov_pcm_seek_t* AudioReaderOgg::_ov_pcm_seek = nullptr;
+	AudioReaderOgg::ov_pcm_tell_t* AudioReaderOgg::_ov_pcm_tell = nullptr;
 #endif
 
 	AudioReaderOgg::AudioReaderOgg(std::unique_ptr<Stream> fileHandle, const OggVorbis_File& oggFile)
@@ -96,6 +98,37 @@ namespace nCine
 #endif
 	}
 
+	bool AudioReaderOgg::CanSeek() const
+	{
+#if defined(WITH_VORBIS_DYNAMIC)
+		return (_ov_pcm_seek != nullptr && _ov_pcm_tell != nullptr);
+#else
+		return true;
+#endif
+	}
+
+	std::int64_t AudioReaderOgg::GetFramePosition() const
+	{
+#if defined(WITH_VORBIS_DYNAMIC)
+		if (_ov_pcm_tell == nullptr) {
+			return -1;
+		}
+		ogg_int64_t position = _ov_pcm_tell(&_oggFile);
+#else
+		ogg_int64_t position = ov_pcm_tell(&_oggFile);
+#endif
+		return (position >= 0 ? std::int64_t(position) : -1);
+	}
+
+	bool AudioReaderOgg::SeekToFrame(std::int64_t frame)
+	{
+#if defined(WITH_VORBIS_DYNAMIC)
+		return (_ov_pcm_seek != nullptr && _ov_pcm_seek(&_oggFile, ogg_int64_t(frame)) == 0);
+#else
+		return (ov_pcm_seek(&_oggFile, ogg_int64_t(frame)) == 0);
+#endif
+	}
+
 #if defined(WITH_VORBIS_DYNAMIC)
 	bool AudioReaderOgg::TryLoadLibrary()
 	{
@@ -125,6 +158,8 @@ namespace nCine
 		_ov_open_callbacks = (ov_open_callbacks_t*)::GetProcAddress(_ovLib, "ov_open_callbacks");
 		_ov_pcm_total = (ov_pcm_total_t*)::GetProcAddress(_ovLib, "ov_pcm_total");
 		_ov_time_total = (ov_time_total_t*)::GetProcAddress(_ovLib, "ov_time_total");
+		_ov_pcm_seek = (ov_pcm_seek_t*)::GetProcAddress(_ovLib, "ov_pcm_seek");
+		_ov_pcm_tell = (ov_pcm_tell_t*)::GetProcAddress(_ovLib, "ov_pcm_tell");
 
 		if (_ov_clear == nullptr || _ov_read == nullptr || _ov_raw_seek == nullptr || _ov_info == nullptr ||
 			_ov_open_callbacks == nullptr || _ov_pcm_total == nullptr || _ov_time_total == nullptr) {

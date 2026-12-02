@@ -134,6 +134,12 @@ namespace nCine
 		return _audioStream.SetModulePosition(_sourceId, order, row, restart, GetFlags(PlayerFlags::Looping));
 	}
 
+	bool AudioStreamPlayer::SeekToFrame(std::int64_t frame)
+	{
+		bool restart = (_state == PlayerState::Playing && !IsSilent());
+		return _audioStream.SeekToFrame(_sourceId, frame, restart, GetFlags(PlayerFlags::Looping));
+	}
+
 	void AudioStreamPlayer::UpdateState()
 	{
 		if (_state == PlayerState::Playing) {

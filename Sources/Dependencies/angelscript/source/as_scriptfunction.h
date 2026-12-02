@@ -114,7 +114,8 @@ enum asEFuncTrait
 	asTRAIT_EXPLICIT    = 1<<9,  // method
 	asTRAIT_PROPERTY    = 1<<10, // method/function
 	asTRAIT_DELETED     = 1<<11, // method
-	asTRAIT_VARIADIC    = 1<<12  // method/function
+	asTRAIT_VARIADIC    = 1<<12, // method/function
+	asTRAIT_MIXIN       = 1<<13  // function, Death™: called as a method of its first parameter
 };
 
 struct asSFunctionTraits
@@ -238,6 +239,9 @@ public:
 	void SetPrivate(bool set) { traits.SetTrait(asTRAIT_PRIVATE, set); }
 	void SetProperty(bool set) { traits.SetTrait(asTRAIT_PROPERTY, set); }
 	void SetVariadic(bool set) { traits.SetTrait(asTRAIT_VARIADIC, set); }
+	// Death™
+	void SetMixin(bool set) { traits.SetTrait(asTRAIT_MIXIN, set); }
+	bool IsMixin() const { return traits.GetTrait(asTRAIT_MIXIN); }
 	bool IsFactory() const;
 
 	asCScriptFunction(asCScriptEngine *engine, asCModule *mod, asEFuncType funcType);

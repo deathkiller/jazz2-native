@@ -21,6 +21,7 @@ if(NOT TARGET Angelscript)
 
 	set(ANGELSCRIPT_HEADERS
 		${ANGELSCRIPT_INCLUDE_DIR}/angelscript.h
+		${ANGELSCRIPT_INCLUDE_DIR}/angelscript_death.h
 		${ANGELSCRIPT_DIR}/source/as_array.h
 		${ANGELSCRIPT_DIR}/source/as_atomic.h
 		${ANGELSCRIPT_DIR}/source/as_builder.h
@@ -78,9 +79,11 @@ if(NOT TARGET Angelscript)
 		${ANGELSCRIPT_DIR}/source/as_configgroup.cpp
 		${ANGELSCRIPT_DIR}/source/as_context.cpp
 		${ANGELSCRIPT_DIR}/source/as_datatype.cpp
+		${ANGELSCRIPT_DIR}/source/as_death_lang.cpp
 		${ANGELSCRIPT_DIR}/source/as_gc.cpp
 		${ANGELSCRIPT_DIR}/source/as_generic.cpp
 		${ANGELSCRIPT_DIR}/source/as_globalproperty.cpp
+		${ANGELSCRIPT_DIR}/source/as_hotswap.cpp
 		${ANGELSCRIPT_DIR}/source/as_memory.cpp
 		${ANGELSCRIPT_DIR}/source/as_module.cpp
 		${ANGELSCRIPT_DIR}/source/as_objecttype.cpp

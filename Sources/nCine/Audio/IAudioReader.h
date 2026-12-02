@@ -43,6 +43,13 @@ namespace nCine
 		/** @brief Enables native stream looping if the format supports it */
 		virtual void SetLooping(bool value) { }
 
+		/** @brief Returns `true` if @ref SeekToFrame() is supported */
+		virtual bool CanSeek() const { return false; }
+		/** @brief Returns the frame of the file the next @ref Read() decodes, `-1` if it isn't known */
+		virtual std::int64_t GetFramePosition() const { return -1; }
+		/** @brief Continues decoding from a frame of the file, returns `false` if it can't */
+		virtual bool SeekToFrame(std::int64_t frame) { return false; }
+
 		/**
 		 * @{ @name Tracker modules
 		 *

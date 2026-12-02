@@ -51,7 +51,7 @@ namespace Jazz2::Scripting
 		_isDead->Release();
 	}
 
-	void ScriptActorWrapper::RegisterFactory(asIScriptEngine* engine, asIScriptModule* module)
+	StringView ScriptActorWrapper::GetLibraryCode()
 	{
 		static const char AsLibrary[] = R"(
 shared abstract class )" AsClassName R"(
@@ -137,6 +137,11 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 	int ScoreValue { get const { return _obj.ScoreValue; } set { _obj.ScoreValue = value; } }
 }
 )";
+		return StringView(AsLibrary, arraySize(AsLibrary) - 1);
+	}
+
+	void ScriptActorWrapper::RegisterFactory(asIScriptEngine* engine)
+	{
 		int r;
 		r = engine->RegisterObjectType(AsClassNameInternal, 0, asOBJ_REF); RETURN_ASSERT(r >= 0);
 		r = engine->RegisterObjectBehaviour(AsClassNameInternal, asBEHAVE_FACTORY, AsClassNameInternal " @f(int)", asFUNCTION(ScriptActorWrapper::Factory), asCALL_CDECL); RETURN_ASSERT(r >= 0);
@@ -167,8 +172,6 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		r = engine->RegisterObjectMethod(AsClassNameInternal, "void RequestMetadata(const string &in)", asMETHOD(ScriptActorWrapper, asRequestMetadata), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
 		r = engine->RegisterObjectMethod(AsClassNameInternal, "void PlaySfx(const string &in, float, float)", asMETHOD(ScriptActorWrapper, asPlaySfx), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
 		r = engine->RegisterObjectMethod(AsClassNameInternal, "void SetAnimation(int)", asMETHOD(ScriptActorWrapper, asSetAnimationState), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
-
-		r = module->AddScriptSection("__" AsClassName, AsLibrary, arraySize(AsLibrary) - 1, 0); RETURN_ASSERT(r >= 0);
 	}
 
 	ScriptActorWrapper* ScriptActorWrapper::Factory(std::int32_t actorType)

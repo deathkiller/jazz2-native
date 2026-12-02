@@ -133,6 +133,8 @@ const char *asCTokenizer::GetDefinition(int tokenType)
 	if( tokenType == ttNonTerminatedStringConstant	) return "<nonterminated string constant>";
 	if( tokenType == ttBitsConstant					) return "<bits constant>";
 	if( tokenType == ttHeredocStringConstant		) return "<heredoc string constant>";
+	// Death™
+	if( tokenType == ttFormatStringConstant			) return "<format string constant>";
 
 	for( asUINT n = 0; n < numTokenWords; n++ )
 		if( tokenWords[n].tokenType == tokenType )
@@ -361,6 +363,15 @@ bool asCTokenizer::IsConstant(const char *source, size_t sourceLength, size_t &t
 
 		tokenType   = ttIntConstant;
 		tokenLength = n;
+		return true;
+	}
+
+	// Death™: f"..." or f"""...""" format string, one token with its fields, so the parser splits it
+	if( source[0] == 'f' && sourceLength > 1 && source[1] == '"' )
+	{
+		size_t length = ScanFormatString(source, sourceLength);
+		tokenType   = (length > 0 ? ttFormatStringConstant : ttNonTerminatedStringConstant);
+		tokenLength = (length > 0 ? length : sourceLength);
 		return true;
 	}
 

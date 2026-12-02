@@ -1,12 +1,21 @@
 ﻿#if defined(WITH_ANGELSCRIPT)
 
+#include <CommonWindows.h>
+
 #include "ScriptLoader.h"
+#include "ScriptDebugger.h"
 #include "../ContentResolver.h"
 #include "../../nCine/Base/FrameStatistics.h"
 
+#include <angelscript_death.h>
+
+#include <Base/Format.h>
 #include <Containers/GrowableArray.h>
 #include <Containers/StringConcatenable.h>
 #include <IO/FileSystem.h>
+#include <Utf8.h>
+
+#include <cwchar>
 
 using namespace Death::IO;
 
@@ -16,7 +25,8 @@ namespace Jazz2::Scripting
 	void* ScriptLoader::_lastOwner = nullptr;
 
 	ScriptLoader::ScriptLoader()
-		: _module(nullptr), _scriptContextType(ScriptContextType::Unknown), _timedContextDepth(0)
+		: _module(nullptr), _scriptContextType(ScriptContextType::Unknown), _timedContextDepth(0), _messageSink(nullptr),
+			_collecting(nullptr)
 	{
 		_engine = asCreateScriptEngine();
 		_engine->SetEngineProperty(asEP_COPY_SCRIPT_SECTIONS, true);
@@ -25,7 +35,9 @@ namespace Jazz2::Scripting
 		_engine->SetEngineProperty(asEP_IGNORE_DUPLICATE_SHARED_INTF, true);
 #endif
 		_engine->SetEngineProperty(asEP_COMPILER_WARNINGS, true);
-#if !defined(DEATH_DEBUG)
+#if defined(WITH_ANGELSCRIPT_DEBUGGER) && !defined(DEATH_DEBUG)
+		_engine->SetEngineProperty(asEP_BUILD_WITHOUT_LINE_CUES, !ScriptDebugger::IsEnabled());
+#elif !defined(DEATH_DEBUG)
 		_engine->SetEngineProperty(asEP_BUILD_WITHOUT_LINE_CUES, true);
 #endif
 		_engine->SetUserData(this, EngineToOwner);
@@ -44,6 +56,9 @@ namespace Jazz2::Scripting
 
 		if (_engine != nullptr) {
 			asIScriptEngine* engine = _engine;
+#if defined(WITH_ANGELSCRIPT_DEBUGGER)
+			ScriptDebugger::OnEngineDestroyed(engine);
+#endif
 			_engine->ShutDownAndRelease();
 			_engine = nullptr;
 			if (_lastEngine == engine) {
@@ -53,9 +68,83 @@ namespace Jazz2::Scripting
 		}
 	}
 
-	void ScriptLoader::AddScriptSection(const char* name, StringView code)
+	String ScriptLoader::RealPath(StringView path)
 	{
-		_module->AddScriptSection(name, code.data(), code.size(), 0);
+		String result = fs::GetAbsolutePath(path);
+		if (result.empty()) {
+			result = path;
+		}
+#if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+		wchar_t widePath[MAX_PATH * 4];
+		if (Utf8::ToUtf16(widePath, result.data()) > 0) {
+			HANDLE handle = ::CreateFileW(widePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+				OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+			if (handle != INVALID_HANDLE_VALUE) {
+				wchar_t finalPath[MAX_PATH * 4];
+				DWORD length = ::GetFinalPathNameByHandleW(handle, finalPath, DWORD(arraySize(finalPath)), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+				::CloseHandle(handle);
+				if (length > 0 && length < arraySize(finalPath)) {
+					if (std::wcsncmp(finalPath, L"\\\\?\\UNC\\", 8) == 0) {
+						finalPath[6] = L'\\';
+						result = Utf8::FromUtf16(finalPath + 6);
+					} else if (std::wcsncmp(finalPath, L"\\\\?\\", 4) == 0) {
+						result = Utf8::FromUtf16(finalPath + 4);
+					} else {
+						result = Utf8::FromUtf16(finalPath);
+					}
+				}
+			}
+		}
+#endif
+		return result;
+	}
+
+	String ScriptLoader::NormalizePath(StringView path)
+	{
+		String result = RealPath(path);
+		for (char& c : result) {
+			if (c == '\\') {
+				c = '/';
+			}
+#if defined(DEATH_TARGET_WINDOWS) || defined(DEATH_TARGET_APPLE)
+			if (c >= 'A' && c <= 'Z') {
+				c = char(c - 'A' + 'a');
+			}
+#endif
+		}
+		return result;
+	}
+
+	ScriptContextType ScriptLoader::Collect(StringView path, const HashMap<String, bool>& definedSymbols, ScriptBuildInput& input)
+	{
+		_includedFiles.clear();
+		_foundDeclarations.clear();
+		_collecting = &input;
+		input.ContextType = AddScriptFromFile(path, definedSymbols);
+		_collecting = nullptr;
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+		// A script that can't be read keeps the files it had watched, so it's read again once it's back
+		if (input.ContextType != ScriptContextType::Unknown) {
+			_collectedPath = path;
+			_collectedSymbols = definedSymbols;
+			_watchedFiles = Death::move(input.WatchedFiles);
+		}
+#endif
+		return input.ContextType;
+	}
+
+	bool ScriptLoader::AddScriptSection(const char* name, StringView code)
+	{
+		if (_collecting == nullptr) {
+			return false;
+		}
+		for (const ScriptBuildInput::Section& section : _collecting->Sections) {
+			if (section.Name == name) {
+				return false;
+			}
+		}
+		_collecting->Sections.push_back({ name, String::nullTerminatedGlobalView(code) });
+		return true;
 	}
 
 	ScriptContextType ScriptLoader::AddScriptFromFile(StringView path, const HashMap<String, bool>& definedSymbols)
@@ -74,6 +163,10 @@ namespace Jazz2::Scripting
 
 		String scriptContent;
 		if (!OnReadScript(absolutePath, scriptContent)) {
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+			// Taken before reading, so a change made while the file is read is seen again
+			std::int64_t lastModified = fs::GetLastModificationTime(absolutePath).ToUnixMilliseconds();
+#endif
 			auto s = fs::Open(absolutePath, FileAccess::Read);
 			if (s->GetSize() <= 0) {
 				return ScriptContextType::Unknown;
@@ -82,6 +175,12 @@ namespace Jazz2::Scripting
 			scriptContent = String(NoInit, s->GetSize());
 			s->Read(scriptContent.data(), s->GetSize());
 			s->Dispose();
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+			String original = OnFindOriginalFile(absolutePath);
+			std::int64_t originalLastModified = (!original.empty() ? fs::GetLastModificationTime(original).ToUnixMilliseconds() : 0);
+			_collecting->WatchedFiles.push_back({ absolutePath, Death::move(original), lastModified, originalLastModified,
+				lastModified, originalLastModified });
+#endif
 		} else if (scriptContent.empty()) {
 			return ScriptContextType::Unknown;
 		}
@@ -321,7 +420,7 @@ namespace Jazz2::Scripting
 
 		// Append the actual script
 		OnScriptSectionAdded(StringView(scriptContent.data(), scriptSize));
-		_module->AddScriptSection(path.data(), scriptContent.data(), scriptSize, 0);
+		_collecting->Sections.push_back({ path, Death::move(scriptContent) });
 
 		if (includes.size() > 0) {
 			// Load all included scripts
@@ -340,11 +439,37 @@ namespace Jazz2::Scripting
 		return false;
 	}
 
-	ScriptBuildResult ScriptLoader::Build()
+	ScriptBuildResult ScriptLoader::BuildInto(asIScriptModule* target, ScriptBuildInput& input)
 	{
-		std::int32_t r = _module->Build();
+		OnAddGameSections(input);
+
+#if defined(WITH_ANGELSCRIPT_BYTECODE_CACHE)
+		// Only the module of a level, the compiler's messages are wanted while they're collected
+		String cachePath = (target == _module && _messageSink == nullptr ? GetBytecodeCachePath(input) : String());
+		if (!cachePath.empty() && LoadBytecode(cachePath)) {
+			return ScriptBuildResult::Success;
+		}
+#endif
+		for (const ScriptBuildInput::Section& section : input.Sections) {
+			target->AddScriptSection(section.Name.data(), section.Code.data(), section.Code.size(), 0);
+		}
+		std::int32_t r = target->Build();
 		if (r < 0) {
 			return (ScriptBuildResult)r;
+		}
+#if defined(WITH_ANGELSCRIPT_BYTECODE_CACHE)
+		if (!cachePath.empty()) {
+			SaveBytecode(cachePath);
+		}
+#endif
+		return ScriptBuildResult::Success;
+	}
+
+	ScriptBuildResult ScriptLoader::Build(ScriptBuildInput& input)
+	{
+		ScriptBuildResult r = BuildInto(_module, input);
+		if (r != ScriptBuildResult::Success) {
+			return r;
 		}
 
 		// After the script has been built, the metadata strings should be stored for later lookup
@@ -506,6 +631,271 @@ namespace Jazz2::Scripting
 	{
 		_scriptContextType = value;
 	}
+
+	void ScriptLoader::SetMessageSink(SmallVectorImpl<ScriptMessage>* sink)
+	{
+		_messageSink = sink;
+	}
+
+#if defined(WITH_ANGELSCRIPT_BYTECODE_CACHE)
+	namespace
+	{
+		// FNV-1a, enough to tell the scripts and the configurations of the engine apart
+		class BytecodeHash
+		{
+		public:
+			BytecodeHash()
+				: _value(14695981039346656037ull) {}
+
+			void Add(const void* data, std::size_t size) {
+				const std::uint8_t* bytes = static_cast<const std::uint8_t*>(data);
+				for (std::size_t i = 0; i < size; i++) {
+					_value ^= bytes[i];
+					_value *= 1099511628211ull;
+				}
+			}
+
+			void AddText(StringView text) {
+				Add(text.data(), text.size());
+				Add("", 1);
+			}
+
+			void AddNumber(std::int64_t value) {
+				Add(&value, sizeof(value));
+			}
+
+			std::uint64_t GetValue() const {
+				return _value;
+			}
+
+		private:
+			std::uint64_t _value;
+		};
+
+		class BytecodeStream : public asIBinaryStream
+		{
+		public:
+			explicit BytecodeStream(Stream* stream)
+				: _stream(stream) {}
+
+			int Read(void* ptr, asUINT size) override {
+				return (_stream->Read(ptr, size) == std::int64_t(size) ? 0 : -1);
+			}
+
+			int Write(const void* ptr, asUINT size) override {
+				return (_stream->Write(ptr, size) == std::int64_t(size) ? 0 : -1);
+			}
+
+		private:
+			Stream* _stream;
+		};
+
+		// Bytecode refers to what the application registered by index, the cache is valid only for the same configuration
+		void AddEngineConfiguration(BytecodeHash& hash, asIScriptEngine* engine)
+		{
+			for (asUINT i = 0; i < engine->GetObjectTypeCount(); i++) {
+				asITypeInfo* type = engine->GetObjectTypeByIndex(i);
+				hash.AddText(type->GetName());
+				hash.AddText(type->GetNamespace() != nullptr ? type->GetNamespace() : "");
+				hash.AddNumber(std::int64_t(type->GetFlags()));
+				hash.AddNumber(type->GetSize());
+				for (asUINT j = 0; j < type->GetPropertyCount(); j++) {
+					std::int32_t offset = 0;
+					type->GetProperty(j, nullptr, nullptr, nullptr, nullptr, &offset);
+					hash.AddText(type->GetPropertyDeclaration(j, true));
+					hash.AddNumber(offset);
+				}
+				for (asUINT j = 0; j < type->GetBehaviourCount(); j++) {
+					asEBehaviours behaviour;
+					asIScriptFunction* func = type->GetBehaviourByIndex(j, &behaviour);
+					hash.AddNumber(behaviour);
+					hash.AddText(func->GetDeclaration(true, true, false));
+				}
+				for (asUINT j = 0; j < type->GetFactoryCount(); j++) {
+					hash.AddText(type->GetFactoryByIndex(j)->GetDeclaration(true, true, false));
+				}
+				for (asUINT j = 0; j < type->GetMethodCount(); j++) {
+					hash.AddText(type->GetMethodByIndex(j)->GetDeclaration(true, true, false));
+				}
+			}
+			for (asUINT i = 0; i < engine->GetGlobalFunctionCount(); i++) {
+				hash.AddText(engine->GetGlobalFunctionByIndex(i)->GetDeclaration(true, true, false));
+			}
+			for (asUINT i = 0; i < engine->GetGlobalPropertyCount(); i++) {
+				const char* name = nullptr;
+				const char* nameSpace = nullptr;
+				std::int32_t typeId = 0;
+				bool isConst = false;
+				engine->GetGlobalPropertyByIndex(i, &name, &nameSpace, &typeId, &isConst);
+				hash.AddText(name);
+				hash.AddText(nameSpace != nullptr ? nameSpace : "");
+				hash.AddText(engine->GetTypeDeclaration(typeId, true));
+				hash.AddNumber(isConst ? 1 : 0);
+			}
+			for (asUINT i = 0; i < engine->GetEnumCount(); i++) {
+				asITypeInfo* type = engine->GetEnumByIndex(i);
+				hash.AddText(type->GetName());
+				for (asUINT j = 0; j < type->GetEnumValueCount(); j++) {
+					asINT64 value = 0;
+					hash.AddText(type->GetEnumValueByIndex(j, &value));
+					hash.AddNumber(value);
+				}
+			}
+			for (asUINT i = 0; i < engine->GetFuncdefCount(); i++) {
+				hash.AddText(engine->GetFuncdefByIndex(i)->GetFuncdefSignature()->GetDeclaration(true, true, false));
+			}
+			for (asUINT i = 0; i < engine->GetTypedefCount(); i++) {
+				asITypeInfo* type = engine->GetTypedefByIndex(i);
+				hash.AddText(type->GetName());
+				hash.AddNumber(type->GetUnderlyingTypeId());
+			}
+		}
+	}
+
+	String ScriptLoader::GetBytecodeCachePath(const ScriptBuildInput& input) const
+	{
+		if (input.Sections.empty()) {
+			return {};
+		}
+
+		BytecodeHash hash;
+		// The format of the fork, changed when it saves something new
+		hash.AddText(ANGELSCRIPT_VERSION_STRING "/Jazz2-1"_s);
+		hash.AddNumber(sizeof(void*));
+		for (std::int32_t prop = 1; prop < asEP_LAST_PROPERTY; prop++) {
+			hash.AddNumber(std::int64_t(_engine->GetEngineProperty(asEEngineProp(prop))));
+		}
+		AddEngineConfiguration(hash, _engine);
+		for (const ScriptBuildInput::Section& section : input.Sections) {
+			hash.AddText(section.Name);
+			hash.AddText(section.Code);
+		}
+
+		char fileName[21];
+		std::uint64_t value = hash.GetValue();
+		for (std::int32_t i = 15; i >= 0; i--) {
+			fileName[i] = "0123456789abcdef"[value & 0xF];
+			value >>= 4;
+		}
+		std::memcpy(&fileName[16], ".asb", 4);
+		return fs::CombinePath({ ContentResolver::Get().GetCachePath(), "Scripts"_s, StringView(fileName, 20) });
+	}
+
+	bool ScriptLoader::LoadBytecode(StringView path)
+	{
+		if (!fs::IsReadableFile(path)) {
+			return false;
+		}
+		auto s = fs::Open(path, FileAccess::Read);
+		if (!s->IsValid()) {
+			return false;
+		}
+		BytecodeStream stream(s.get());
+		if (_module->LoadByteCode(&stream) < 0) {
+			LOGW("Cannot load cached script \"{}\", it will be compiled", path);
+			return false;
+		}
+		LOGD("Script loaded from cache \"{}\"", path);
+		return true;
+	}
+
+	void ScriptLoader::SaveBytecode(StringView path)
+	{
+		fs::CreateDirectories(fs::GetDirectoryName(path));
+		auto s = fs::Open(path, FileAccess::Write);
+		if (!s->IsValid()) {
+			return;
+		}
+		BytecodeStream stream(s.get());
+		// With the debug information, so the errors of the script have their lines
+		if (_module->SaveByteCode(&stream, false) < 0) {
+			s->Dispose();
+			fs::RemoveFile(path);
+		}
+	}
+#endif
+
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+	String ScriptLoader::OnFindOriginalFile(StringView absolutePath)
+	{
+		return {};
+	}
+
+	bool ScriptLoader::HaveScriptFilesChanged()
+	{
+		bool changed = false, settled = true;
+		for (ScriptBuildInput::WatchedFile& file : _watchedFiles) {
+			std::int64_t lastModified = fs::GetLastModificationTime(file.Path).ToUnixMilliseconds();
+			std::int64_t originalLastModified = (!file.Original.empty() ? fs::GetLastModificationTime(file.Original).ToUnixMilliseconds() : 0);
+			changed |= (lastModified != file.LastModified || originalLastModified != file.OriginalLastModified);
+			settled &= (lastModified == file.PolledLastModified && originalLastModified == file.PolledOriginalLastModified);
+			file.PolledLastModified = lastModified;
+			file.PolledOriginalLastModified = originalLastModified;
+		}
+		if (!changed || !settled) {
+			return false;
+		}
+		for (const ScriptBuildInput::WatchedFile& file : _watchedFiles) {
+			// The copy follows its original, also the next load of the level runs the changed script then
+			if (!file.Original.empty() && file.PolledOriginalLastModified != file.OriginalLastModified) {
+				fs::Copy(file.Original, file.Path);
+			}
+		}
+		return true;
+	}
+
+	HotReloadResult ScriptLoader::HotReload(SmallVectorImpl<ScriptMessage>& messages, std::uint32_t& changedCount, std::uint32_t& addedCount)
+	{
+		changedCount = 0;
+		addedCount = 0;
+
+		SmallVectorImpl<ScriptMessage>* previousSink = _messageSink;
+		_messageSink = &messages;
+
+		// Collect() replaces what it was collected from
+		String path = _collectedPath;
+		HashMap<String, bool> definedSymbols = _collectedSymbols;
+		ScriptBuildInput input;
+		ScriptContextType contextType = Collect(path, definedSymbols, input);
+		// The metadata stays as it was loaded, the functions keep their identity
+		_foundDeclarations.clear();
+
+		HotReloadResult result;
+		if (contextType == ScriptContextType::Unknown) {
+			// The same files stay watched, the error is reported again only once one of them changes
+			for (ScriptBuildInput::WatchedFile& file : _watchedFiles) {
+				file.LastModified = fs::GetLastModificationTime(file.Path).ToUnixMilliseconds();
+				file.PolledLastModified = file.LastModified;
+				file.OriginalLastModified = file.PolledOriginalLastModified;
+			}
+			messages.push_back({ path, 0, 0, asMSGTYPE_ERROR, "Cannot read the script"_s });
+			result = HotReloadResult::BuildFailed;
+		} else if (contextType != _scriptContextType) {
+			messages.push_back({ path, 0, 0, asMSGTYPE_ERROR, "The context of the script changed"_s });
+			result = HotReloadResult::NotSupported;
+		} else {
+			// The global variables keep the values of the running module, the new ones are initialized when they're added
+			asIScriptModule* rebuilt = _engine->GetModule("HotReload", asGM_ALWAYS_CREATE);
+			asPWORD initGlobalVars = _engine->GetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD);
+			_engine->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, false);
+			ScriptBuildResult r = BuildInto(rebuilt, input);
+			_engine->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, initGlobalVars);
+
+			if (r != ScriptBuildResult::Success) {
+				result = HotReloadResult::BuildFailed;
+			} else {
+				asUINT changed = 0, added = 0;
+				result = (asHotSwapModule(_module, rebuilt, &changed, &added) >= 0 ? HotReloadResult::Reloaded : HotReloadResult::NotSupported);
+				changedCount = changed;
+				addedCount = added;
+			}
+			rebuilt->Discard();
+		}
+
+		_messageSink = previousSink;
+		return result;
+	}
+#endif
 
 	std::int32_t ScriptLoader::ExcludeCode(String& scriptContent, std::int32_t pos)
 	{
@@ -1015,12 +1405,11 @@ namespace Jazz2::Scripting
 		}
 
 		// Check if there is a free context available in the pool
-		if (!_this->_contextPool.empty()) {
-			return _this->_contextPool.pop_back_val();
-		} else {
-			// No free context was available so we'll have to create a new one
-			return engine->CreateContext();
-		}
+		asIScriptContext* ctx = (!_this->_contextPool.empty() ? _this->_contextPool.pop_back_val() : engine->CreateContext());
+#if defined(WITH_ANGELSCRIPT_DEBUGGER)
+		ScriptDebugger::OnContextRequested(ctx);
+#endif
+		return ctx;
 	}
 
 	void ScriptLoader::ReturnContextCallback(asIScriptEngine* engine, asIScriptContext* ctx, void* param)
@@ -1029,6 +1418,9 @@ namespace Jazz2::Scripting
 		// This must be done before making the context available for re-use, as the clean
 		// up may trigger other script executions, e.g., if a destructor needs to call a function.
 		ctx->Unprepare();
+#if defined(WITH_ANGELSCRIPT_DEBUGGER)
+		ScriptDebugger::OnContextReturned(ctx);
+#endif
 
 		// Place the context into the pool for when it will be needed again
 		auto _this = static_cast<ScriptLoader*>(param);
@@ -1043,6 +1435,17 @@ namespace Jazz2::Scripting
 
 	void ScriptLoader::Message(const asSMessageInfo& msg)
 	{
+		if (_messageSink != nullptr) {
+			_messageSink->push_back({ msg.section != nullptr ? String(msg.section) : String(), msg.row, msg.col, msg.type, msg.message });
+		}
+#if defined(WITH_ANGELSCRIPT_DEBUGGER)
+		if (ScriptDebugger::IsEnabled()) {
+			const char* kind = (msg.type == asMSGTYPE_ERROR ? "error" : msg.type == asMSGTYPE_WARNING ? "warning" : "info");
+			ScriptDebugger::Output(msg.section != nullptr && msg.section[0] != '\0'
+				? Death::format("{}({},{}): {}: {}", msg.section, msg.row, msg.col, kind, msg.message)
+				: Death::format("{}: {}", kind, msg.message), msg.type == asMSGTYPE_ERROR);
+		}
+#endif
 #if defined(DEATH_TRACE)
 		TraceLevel level;
 		switch (msg.type) {

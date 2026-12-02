@@ -1039,7 +1039,7 @@ header is gated behind `#if defined(WITH_RHI_GXM)`.
 
 ## Editor support
 
-[`../VSCodeExtension`](../VSCodeExtension/README.md) is a Visual Studio Code extension for this
+[`../VSCodeShaderExtension`](../VSCodeShaderExtension/README.md) is a Visual Studio Code extension for this
 language: highlighting, context-aware completion, hovers, an outline, `#include` navigation and live
 diagnostics obtained by running `ShaderCompiler <file> --check` on the buffer. It also exposes the
 five inspection dumps (`--check`, `--hlsl`, `--vulkan`, `--cg`, `--essl100-check`) as side-by-side
