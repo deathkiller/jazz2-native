@@ -26,6 +26,11 @@ namespace Jazz2::Actors::Collectibles
 		}
 	}
 
+	CollectibleBase::IlluminateLights::IlluminateLights()
+		: _time(0.0f)
+	{
+	}
+
 	void CollectibleBase::IlluminateLights::Create(float elapsedFrames)
 	{
 		// The same swarm for every object, as JJ2+ shows it
@@ -64,7 +69,7 @@ namespace Jazz2::Actors::Collectibles
 	}
 
 	CollectibleBase::CollectibleBase()
-		: _scoreValue(0), _timeLeft(0.0f), _phase(0.0f), _startingY(0.0f), _untouched(true)
+		: _scoreValue(0), _timeLeft(0.0f), _phase(0.0f), _startingY(0.0f), _pickupDelay(0.0f), _untouched(true)
 	{
 	}
 
@@ -134,26 +139,15 @@ namespace Jazz2::Actors::Collectibles
 		}
 	}
 
-	void CollectibleBase::OnSerializeState(Stream& dest)
+	void CollectibleBase::OnPersistState(ActorStateArchive& ar)
 	{
-		ActorBase::OnSerializeState(dest);
+		ActorBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>(_untouched ? 1 : 0);
-		dest.WriteVariableInt32(_scoreValue);
-		dest.WriteValueAsLE<float>(_timeLeft);
-		dest.WriteValueAsLE<float>(_phase);
-		dest.WriteValueAsLE<float>(_startingY);
-	}
-
-	void CollectibleBase::OnDeserializeState(Stream& src)
-	{
-		ActorBase::OnDeserializeState(src);
-
-		_untouched = (src.ReadValue<std::uint8_t>() != 0);
-		_scoreValue = src.ReadVariableInt32();
-		_timeLeft = src.ReadValueAsLE<float>();
-		_phase = src.ReadValueAsLE<float>();
-		_startingY = src.ReadValueAsLE<float>();
+		ar.Bool(_untouched);
+		ar.VariableInt32(_scoreValue);
+		ar.ValueAsLE(_timeLeft);
+		ar.ValueAsLE(_phase);
+		ar.ValueAsLE(_startingY);
 	}
 
 	void CollectibleBase::OnEmitLights(SmallVectorImpl<LightEmitter>& lights)

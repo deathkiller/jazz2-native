@@ -119,24 +119,15 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Caterpillar::OnSerializeState(Stream& dest)
+	void Caterpillar::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteVariableInt32(_state);
-		dest.WriteVariableInt32(_count);
-		dest.WriteValueAsLE<float>(_time);
-	}
+		ar.VariableInt32(_state);
+		ar.VariableInt32(_count);
+		ar.ValueAsLE(_time);
 
-	void Caterpillar::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_state = src.ReadVariableInt32();
-		_count = src.ReadVariableInt32();
-		_time = src.ReadValueAsLE<float>();
-
-		if (_state < StateIdle || _state > StateDisoriented) {
+		if (ar.IsLoading() && (_state < StateIdle || _state > StateDisoriented)) {
 			_state = StateIdle;
 		}
 	}
@@ -193,6 +184,20 @@ namespace Jazz2::Actors::Enemies
 		SetAnimation((AnimState)7);
 
 		async_return true;
+	}
+
+	EventType Caterpillar::Smoke::GetPersistentType() const
+	{
+		return EventType::EnemyShotCaterpillarSmoke;
+	}
+
+	void Caterpillar::Smoke::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_time);
+		ar.ValueAsLE(_baseSpeed.X);
+		ar.ValueAsLE(_baseSpeed.Y);
 	}
 
 	void Caterpillar::Smoke::OnUpdate(float timeMult)

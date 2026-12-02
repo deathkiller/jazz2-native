@@ -30,8 +30,7 @@ namespace Jazz2::Actors::Enemies
 		}
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		static constexpr float WalkSpeed = 1.45f;

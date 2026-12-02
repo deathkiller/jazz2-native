@@ -34,6 +34,10 @@ namespace Jazz2::Actors::Environment
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		EventType GetPersistentType() const override;
+		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+		void OnPersistState(ActorStateArchive& ar) override;
+		void OnStateRestored() override;
 		void OnUpdate(float timeMult) override;
 		void OnAnimationFinished() override;
 

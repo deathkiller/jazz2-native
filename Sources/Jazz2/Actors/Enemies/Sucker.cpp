@@ -122,35 +122,31 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Sucker::OnSerializeState(Stream& dest)
+	EventType Sucker::GetPersistentType() const
 	{
-		EnemyBase::OnSerializeState(dest);
-
-		dest.WriteVariableInt32(_cycle);
-		dest.WriteValueAsLE<float>(_cycleTimer);
-
-		std::uint8_t flags = 0;
-		if (_stuck) flags |= 0x01;
-		if (_currentTransition != nullptr) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
+		return EventType::SpawnedSucker;
 	}
 
-	void Sucker::OnDeserializeState(Stream& src)
+	void Sucker::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnDeserializeState(src);
+		EnemyBase::OnPersistState(ar);
 
-		_cycle = src.ReadVariableInt32();
-		_cycleTimer = src.ReadValueAsLE<float>();
+		ar.VariableInt32(_cycle);
+		ar.ValueAsLE(_cycleTimer);
+		ar.Bool(_stuck);
+		ar.Value<std::uint8_t>(_fallStage);
 
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_stuck = ((flags & 0x01) != 0);
-		_fallStage = FallStage::None;
-		CanCollideWithShots = true;
-		if ((flags & 0x02) != 0) {
-			// Deflating was interrupted, finish it as its transition callback would
-			_speed.X = 0;
-			SetAnimation(AnimState::Walk);
+		if (!ar.IsLoading()) {
+			return;
+		}
+
+		if (_fallStage == FallStage::Deflating) {
+			// The deflating transition isn't restored, it falls as its callback would make it
+			_fallStage = FallStage::Falling;
+			SetAnimation(AnimState::Fall);
 			SetState(ActorState::ApplyGravitation, true);
+		} else if (_fallStage != FallStage::Falling) {
+			_fallStage = FallStage::None;
 		}
 	}
 

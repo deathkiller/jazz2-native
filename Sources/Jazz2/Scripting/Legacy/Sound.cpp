@@ -181,6 +181,7 @@ namespace Jazz2::Scripting
 		if (stream == nullptr || !stream->IsValid()) {
 			return false;
 		}
+		RecordScriptLoad(ScriptLoadKind::Sample, { sampleId }, path, {});
 		if (ContentResolver::Get().IsHeadless()) {
 			// Loaded as far as the script is concerned, a dedicated server plays nothing
 			return true;

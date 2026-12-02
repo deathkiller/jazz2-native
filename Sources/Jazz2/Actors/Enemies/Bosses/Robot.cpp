@@ -40,6 +40,50 @@ namespace Jazz2::Actors::Bosses
 		async_return true;
 	}
 
+	bool Robot::RestartsAfterDeath() const
+	{
+		// The fight of its remote control starts over after a death, so does it
+		return true;
+	}
+
+	void Robot::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.VariableInt32(_state);
+		ar.VariableInt32(_counter);
+		ar.VariableInt32(_shots);
+		ar.VariableInt32(_attackPhase);
+		ar.Bool(_ballThrown);
+		for (float* value : { &_ticks, &_gaitPhase, &_gaitBase, &_tickAcc, &_ballSpeed, &_deathAcc, &_originPos.X, &_originPos.Y }) {
+			ar.ValueAsLE(*value);
+		}
+		// The loops run their own length in ticks, which the stored animation doesn't keep
+		float loopTime = (_currentTransition == nullptr ? _renderer.AnimTime : 0.0f);
+		ar.ValueAsLE(loopTime);
+
+		if (ar.IsSaving()) {
+			return;
+		}
+		switch (_state) {
+			case StateCopter:
+			case StateRunning: {
+				SetAnimationTicks(_state == StateCopter ? CopterLoopTicks : RunLoopTicks);
+				_renderer.AnimTime = std::clamp(loopTime, 0.0f, std::max(_renderer.AnimDuration, 0.0f));
+				break;
+			}
+			case StateLanding:
+			case StateAttacking: {
+				// The clip that was playing goes on from where it was, so it still starts the next step
+				PlayStateClip();
+				if (_currentTransition != nullptr) {
+					_renderer.AnimTime = std::clamp(_ticks / 70.0f, 0.0f, std::max(_renderer.AnimDuration, 0.0f));
+				}
+				break;
+			}
+		}
+	}
+
 	void Robot::Activate()
 	{
 		if (_levelHandler->IsReforged()) {
@@ -91,15 +135,7 @@ namespace Jazz2::Actors::Bosses
 					_speed.Y = 0.0f;
 					_state = StateLanding;
 					_ticks = 0.0f;
-					// The landing ends with its animation, the timer is only a fallback
-					SetTransition((AnimState)1073741829, false, [this]() {
-						if (_state == StateLanding) {
-							SetState(ActorState::ApplyGravitation, true);
-							_gaitBase = FastGaitSpeed;
-							StartRunning();
-						}
-					});
-					SetAnimationTicks(LandingTicks);
+					PlayStateClip();
 				} else {
 					_speed.Y = DropSpeed;
 				}
@@ -242,13 +278,7 @@ namespace Jazz2::Actors::Bosses
 
 		PlaySfx("AttackStart"_s);
 		SetAnimation(AnimState::Idle);
-		// Each clip runs its exact length in ticks and starts the next one when it ends, so no idle frame shows between them
-		SetTransition((AnimState)1073741824, false, [this]() {
-			if (_state == StateAttacking && _attackPhase == 0) {
-				StartShot();
-			}
-		});
-		SetAnimationTicks(AttackStartTicks);
+		PlayStateClip();
 	}
 
 	void Robot::StartShot()
@@ -257,12 +287,7 @@ namespace Jazz2::Actors::Bosses
 		_ballThrown = false;
 		_ticks = 0.0f;
 		PlaySfx("Attack"_s);
-		SetTransition((AnimState)1073741825, false, [this]() {
-			if (_state == StateAttacking && _attackPhase == 1) {
-				EndShot();
-			}
-		});
-		SetAnimationTicks(ShotTicks);
+		PlayStateClip();
 	}
 
 	void Robot::EndShot()
@@ -280,14 +305,55 @@ namespace Jazz2::Actors::Bosses
 			_attackPhase = 2;
 			_ticks = 0.0f;
 			PlaySfx("AttackEnd"_s);
-			SetTransition((AnimState)1073741826, false, [this]() {
-				if (_state == StateAttacking && _attackPhase == 2) {
-					StartIdle();
-				}
-			});
-			SetAnimationTicks(AttackEndTicks);
+			PlayStateClip();
 		} else {
 			StartShot();
+		}
+	}
+
+	void Robot::PlayStateClip()
+	{
+		// Each clip runs its exact length in ticks and starts the next step when it ends, the timers are only a fallback
+		if (_state == StateLanding) {
+			SetTransition((AnimState)1073741829, false, [this]() {
+				if (_state == StateLanding) {
+					SetState(ActorState::ApplyGravitation, true);
+					_gaitBase = FastGaitSpeed;
+					StartRunning();
+				}
+			});
+			SetAnimationTicks(LandingTicks);
+			return;
+		}
+
+		switch (_attackPhase) {
+			case 0: {
+				SetTransition((AnimState)1073741824, false, [this]() {
+					if (_state == StateAttacking && _attackPhase == 0) {
+						StartShot();
+					}
+				});
+				SetAnimationTicks(AttackStartTicks);
+				break;
+			}
+			case 1: {
+				SetTransition((AnimState)1073741825, false, [this]() {
+					if (_state == StateAttacking && _attackPhase == 1) {
+						EndShot();
+					}
+				});
+				SetAnimationTicks(ShotTicks);
+				break;
+			}
+			case 2: {
+				SetTransition((AnimState)1073741826, false, [this]() {
+					if (_state == StateAttacking && _attackPhase == 2) {
+						StartIdle();
+					}
+				});
+				SetAnimationTicks(AttackEndTicks);
+				break;
+			}
 		}
 	}
 
@@ -378,6 +444,11 @@ namespace Jazz2::Actors::Bosses
 		}
 	}
 
+	Robot::SpikeBall::SpikeBall()
+		: _launchSpeed(2.0f), _timeLeft(Lifetime)
+	{
+	}
+
 	Task<bool> Robot::SpikeBall::OnActivatedAsync(const ActorActivationDetails& details)
 	{
 		SetFacingLeft(details.Params[0] != 0);
@@ -394,6 +465,24 @@ namespace Jazz2::Actors::Bosses
 		SetAnimation((AnimState)1073741827);
 
 		async_return true;
+	}
+
+	EventType Robot::SpikeBall::GetPersistentType() const
+	{
+		return EventType::EnemyShotRobotSpikeBall;
+	}
+
+	void Robot::SpikeBall::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = (IsFacingLeft() ? 1 : 0);
+	}
+
+	void Robot::SpikeBall::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_launchSpeed);
+		ar.ValueAsLE(_timeLeft);
 	}
 
 	void Robot::SpikeBall::OnUpdate(float timeMult)

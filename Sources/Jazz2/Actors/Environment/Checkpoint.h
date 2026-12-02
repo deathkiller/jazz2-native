@@ -38,8 +38,7 @@ namespace Jazz2::Actors::Environment
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdateHitbox() override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		std::uint8_t _theme;

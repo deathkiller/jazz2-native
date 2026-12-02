@@ -10,7 +10,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	ToasterShot::ToasterShot()
-		: _crossAccel(0.0f), _followOffsetY(0.0f), _followLeft(0.0f), _hiddenLeft(0.0f), _fired(0), _vertical(false), _burning(false)
+		: _crossAccel(0.0f), _followOffsetY(0.0f), _followLeft(0.0f), _hiddenLeft(0.0f), _vertical(false), _burning(false)
 	{
 	}
 
@@ -37,6 +37,21 @@ namespace Jazz2::Actors::Weapons
 		_timeLeft = (frameCount > 0 ? float(frameCount) * TicksPerAnimFrame : 35.0f) * TicksToFrames;
 
 		async_return true;
+	}
+
+	EventType ToasterShot::GetPersistentType() const
+	{
+		return EventType::WeaponToaster;
+	}
+
+	void ToasterShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		for (float* value : { &_crossAccel, &_followOffsetY, &_followLeft, &_hiddenLeft }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.Flags8(_vertical, _burning);
 	}
 
 	void ToasterShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)

@@ -158,29 +158,26 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Bat::OnSerializeState(Stream& dest)
+	void Bat::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_batState);
-		dest.WriteValueAsLE<float>((float)_counter);
-	}
+		ar.Value<std::uint8_t>(_batState);
+		ar.ValueAsLE<float>(_counter);
 
-	void Bat::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		std::uint8_t state = src.ReadValue<std::uint8_t>();
-		_batState = (state <= (std::uint8_t)BatState::Flying ? (BatState)state : BatState::Hanging);
-		_counter = (std::int32_t)src.ReadValueAsLE<float>();
-		_frame = 0;
-		_speedPerTickY = 0.0f;
-		switch (_batState) {
-			case BatState::Hanging: SetAnimation(AnimState::Idle); break;
-			case BatState::Waking: SetAnimation(AnimTakeoffEnd); break;
-			case BatState::Flying: SetAnimation(AnimState::Walk); break;
+		if (ar.IsLoading()) {
+			if (_batState > BatState::Flying) {
+				_batState = BatState::Hanging;
+			}
+			_frame = 0;
+			_speedPerTickY = 0.0f;
+			switch (_batState) {
+				case BatState::Hanging: SetAnimation(AnimState::Idle); break;
+				case BatState::Waking: SetAnimation(AnimTakeoffEnd); break;
+				case BatState::Flying: SetAnimation(AnimState::Walk); break;
+			}
+			SetAnimationFrame(_batState == BatState::Waking ? 1 : 0);
 		}
-		SetAnimationFrame(_batState == BatState::Waking ? 1 : 0);
 	}
 
 	void Bat::OnUpdateHitbox()

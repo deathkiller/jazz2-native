@@ -265,6 +265,7 @@ namespace Jazz2::Scripting
 			return;
 		}
 		_tileTypes[tileId] = type;
+		_tileTypeWrites[tileId] = true;
 		// The types the game draws, the others (as the caption) are drawn as ordinary tiles
 		tileMap->SetTileModifier(tileId, type == 3 ? 0 : (type == 1 ? Tiles::TileMap::TranslucentTileAlpha : 255), type == 5);
 	}

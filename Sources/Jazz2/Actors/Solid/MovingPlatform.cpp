@@ -10,6 +10,7 @@
 namespace Jazz2::Actors::Solid
 {
 	MovingPlatform::MovingPlatform()
+		: _bodyHidden(false)
 	{
 	}
 
@@ -199,18 +200,15 @@ namespace Jazz2::Actors::Solid
 		}
 	}
 
-	void MovingPlatform::OnSerializeState(Stream& dest)
+	void MovingPlatform::OnPersistState(ActorStateArchive& ar)
 	{
-		SolidObjectBase::OnSerializeState(dest);
+		SolidObjectBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_phase);
-	}
+		ar.ValueAsLE(_phase);
 
-	void MovingPlatform::OnDeserializeState(Stream& src)
-	{
-		SolidObjectBase::OnDeserializeState(src);
-
-		_phase = src.ReadValueAsLE<float>();
+		if (!ar.IsLoading()) {
+			return;
+		}
 
 		// The platform is solid only while it carries a player, who attaches again on the next update
 		SetState(ActorState::IsSolidObject, false);

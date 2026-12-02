@@ -29,6 +29,7 @@ namespace Jazz2::Actors::Bosses
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		bool OnPerish(ActorBase* collider) override;
 

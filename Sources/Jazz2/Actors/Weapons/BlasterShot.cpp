@@ -13,7 +13,6 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	BlasterShot::BlasterShot()
-		: _fired(0)
 	{
 	}
 
@@ -44,6 +43,11 @@ namespace Jazz2::Actors::Weapons
 		_renderer.SetBlendingPreset(DrawableNode::BlendingPreset::Additive);
 
 		async_return true;
+	}
+
+	EventType BlasterShot::GetPersistentType() const
+	{
+		return EventType::WeaponBlaster;
 	}
 
 	void BlasterShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)

@@ -15,6 +15,9 @@ namespace Jazz2::Actors::Bosses
 	{
 		DEATH_RUNTIME_OBJECT(BossBase);
 
+		// Makes its parts again, see ActorBase::CreatePersistentActor()
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		Bolly();
@@ -51,6 +54,7 @@ namespace Jazz2::Actors::Bosses
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		bool OnPerish(ActorBase* collider) override;
 
@@ -134,10 +138,15 @@ namespace Jazz2::Actors::Bosses
 			friend class Bolly;
 
 		public:
+			/** @brief Creates a new instance */
+			Rocket();
+
 			bool OnHandleCollision(ActorBase* other) override;
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 			void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -148,7 +157,7 @@ namespace Jazz2::Actors::Bosses
 
 		private:
 			float _timeLeft;
-				bool _launched = false;
+			bool _launched;
 		};
 #endif
 
@@ -166,6 +175,9 @@ namespace Jazz2::Actors::Bosses
 		float _nextShotTick;
 		Vector2f _aimPos;
 		std::weak_ptr<ActorBase> _target;
+		// Health of the ball of each segment of a restored chain (0 = shot off), applied when the parts are made
+		std::int32_t _restoredBallHealth[MaxChainLength / ChainPiecesPerSegment];
+		bool _hasRestoredChain;
 
 		static Vector2f GetChainDirection(float chainPhase, std::int32_t index);
 		//void UpdateTurret(float timeMult);

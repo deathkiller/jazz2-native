@@ -28,8 +28,7 @@ namespace Jazz2::Actors::Enemies
 		void OnUpdateHitbox() override;
 		void OnAnimationFinished() override;
 		bool OnPerish(ActorBase* collider) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	public:
 #ifndef DOXYGEN_GENERATING_OUTPUT
@@ -41,6 +40,8 @@ namespace Jazz2::Actors::Enemies
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
 			void OnUpdateHitbox() override;
 			bool OnPerish(ActorBase* collider) override;
 			void OnHitFloor(float timeMult) override;

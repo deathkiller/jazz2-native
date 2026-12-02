@@ -825,6 +825,12 @@
     <ClInclude Include="Jazz2\LevelHandler.h">
       <Filter>Header Files\Jazz2</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\StateArchive.h">
+      <Filter>Header Files\Jazz2</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Actors\ActorStateArchive.h">
+      <Filter>Header Files\Jazz2\Actors</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Events\EventMap.h">
       <Filter>Header Files\Jazz2\Events</Filter>
     </ClInclude>
@@ -1531,6 +1537,12 @@
       <Filter>Header Files\Jazz2\Scripting</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Scripting\ScriptInspector.h">
+      <Filter>Header Files\Jazz2\Scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Scripting\ScriptStateSerializer.h">
+      <Filter>Header Files\Jazz2\Scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Scripting\LevelScriptStateSession.h">
       <Filter>Header Files\Jazz2\Scripting</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Scripting\ScriptLoader.h">
@@ -2930,6 +2942,9 @@
     <ClCompile Include="Jazz2\LevelHandler.cpp">
       <Filter>Source Files\Jazz2</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\StateArchive.cpp">
+      <Filter>Source Files\Jazz2</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Events\EventMap.cpp">
       <Filter>Source Files\Jazz2\Events</Filter>
     </ClCompile>
@@ -3443,6 +3458,12 @@
     <ClCompile Include="Jazz2\Actors\ActorBase.cpp">
       <Filter>Source Files\Jazz2\Actors</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Actors\ActorStateArchive.cpp">
+      <Filter>Source Files\Jazz2\Actors</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Actors\PersistentActors.cpp">
+      <Filter>Source Files\Jazz2\Actors</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\PreferencesCache.cpp">
       <Filter>Source Files\Jazz2</Filter>
     </ClCompile>
@@ -3711,6 +3732,15 @@
       <Filter>Source Files\Jazz2\Scripting</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Scripting\ScriptInspector.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\ScriptStateSerializer.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\LevelScriptStateSections.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\LevelScriptStateSession.cpp">
       <Filter>Source Files\Jazz2\Scripting</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Scripting\ScriptLoader.cpp">

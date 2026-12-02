@@ -28,8 +28,7 @@ namespace Jazz2::Actors::Environment
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		void OnTriggeredEvent(EventType eventType, std::uint8_t* eventParams) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		enum class RockState : std::uint8_t {

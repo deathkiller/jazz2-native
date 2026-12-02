@@ -22,6 +22,9 @@ namespace Jazz2::Actors::Bosses
 	{
 		DEATH_RUNTIME_OBJECT(BossBase);
 
+		// Makes its parts again, see ActorBase::CreatePersistentActor()
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		Bilsy();
@@ -36,6 +39,7 @@ namespace Jazz2::Actors::Bosses
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
@@ -78,6 +82,9 @@ namespace Jazz2::Actors::Bosses
 			DEATH_RUNTIME_OBJECT(EnemyBase);
 
 		public:
+			/** @brief Creates a new instance */
+			Fireball();
+
 			/** @brief Sets the player the fireball homes in on */
 			void SetTarget(const std::shared_ptr<ActorBase>& target) { _target = target; }
 
@@ -85,6 +92,9 @@ namespace Jazz2::Actors::Bosses
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 			void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -101,6 +111,7 @@ namespace Jazz2::Actors::Bosses
 			float _timeLeft;
 			float _heading;
 			float _speedValue;
+			std::uint8_t _theme;
 			std::weak_ptr<ActorBase> _target;
 
 			void FollowTarget(float timeMult);

@@ -32,6 +32,32 @@ namespace Jazz2::Actors::Weapons
 		async_return true;
 	}
 
+	EventType Thunderbolt::GetPersistentType() const
+	{
+		return EventType::WeaponThunderbolt;
+	}
+
+	void Thunderbolt::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_lightProgress);
+		ar.ValueAsLE(_farPoint.X);
+		ar.ValueAsLE(_farPoint.Y);
+		ar.ValueAsLE(_initialLayer);
+		bool flippedY = _renderer.IsFlippedY();
+		ar.Flags8(_hit, _firedUp, _initialShot, flippedY);
+
+		if (ar.IsLoading()) {
+			_renderer.SetFlippedY(flippedY);
+			if (_currentAnimation != nullptr) {
+				_renderer.UpdateAnchor();
+			}
+			// The beam reaches to the far point, which the base didn't know yet
+			OnUpdateHitbox();
+		}
+	}
+
 	void Thunderbolt::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)
 	{
 		angle += Random().FastFloat(-0.16f, 0.16f);

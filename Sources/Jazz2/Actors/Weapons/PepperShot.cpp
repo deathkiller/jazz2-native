@@ -11,7 +11,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	PepperShot::PepperShot()
-		: _fired(0), _fireball(false)
+		: _fireball(false)
 	{
 	}
 
@@ -47,6 +47,17 @@ namespace Jazz2::Actors::Weapons
 		PlaySfx("Fire"_s);
 
 		async_return true;
+	}
+
+	EventType PepperShot::GetPersistentType() const
+	{
+		return EventType::WeaponPepper;
+	}
+
+	void PepperShot::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		ShotBase::GetPersistentParams(params);
+		params[1] = (_fireball ? 1 : 0);
 	}
 
 	void PepperShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)

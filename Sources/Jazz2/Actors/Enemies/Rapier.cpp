@@ -178,31 +178,21 @@ namespace Jazz2::Actors::Enemies
 		return _originPos + Vector2f(sinf(angle) * FloatRadius, cosf(angle * 2.0f) * FloatRadius);
 	}
 
-	void Rapier::OnSerializeState(Stream& dest)
+	void Rapier::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_rapierState);
-		dest.WriteVariableInt32(_counter);
-		dest.WriteVariableInt32(_floatCounter);
-		dest.WriteValueAsLE<float>(_speedPerTick.X);
-		dest.WriteValueAsLE<float>(_speedPerTick.Y);
-		dest.WriteValueAsLE<float>(_returnFrom.X);
-		dest.WriteValueAsLE<float>(_returnFrom.Y);
-	}
+		ar.Value<std::uint8_t>(_rapierState);
+		ar.VariableInt32(_counter);
+		ar.VariableInt32(_floatCounter);
+		ar.ValueAsLE(_speedPerTick.X);
+		ar.ValueAsLE(_speedPerTick.Y);
+		ar.ValueAsLE(_returnFrom.X);
+		ar.ValueAsLE(_returnFrom.Y);
 
-	void Rapier::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		std::uint8_t state = src.ReadValue<std::uint8_t>();
-		_rapierState = (state <= (std::uint8_t)RapierState::Returning ? (RapierState)state : RapierState::Floating);
-		_counter = src.ReadVariableInt32();
-		_floatCounter = src.ReadVariableInt32();
-		_speedPerTick.X = src.ReadValueAsLE<float>();
-		_speedPerTick.Y = src.ReadValueAsLE<float>();
-		_returnFrom.X = src.ReadValueAsLE<float>();
-		_returnFrom.Y = src.ReadValueAsLE<float>();
+		if (ar.IsLoading() && _rapierState > RapierState::Returning) {
+			_rapierState = RapierState::Floating;
+		}
 	}
 
 	bool Rapier::OnPerish(ActorBase* collider)

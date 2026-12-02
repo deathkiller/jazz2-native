@@ -201,25 +201,19 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void LizardFloat::OnSerializeState(Stream& dest)
+	void LizardFloat::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_attackTime);
-		dest.WriteValueAsLE<float>(_moveTime);
-	}
+		ar.ValueAsLE(_attackTime);
+		ar.ValueAsLE(_moveTime);
 
-	void LizardFloat::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_attackTime = src.ReadValueAsLE<float>();
-		_moveTime = src.ReadValueAsLE<float>();
-		_awake = true;
-
-		// The copter was created again at the spawn position
-		if (_copter != nullptr) {
-			_copter->MoveInstantly(Vector2f(_pos.X, _pos.Y + 4.0f), MoveType::Absolute | MoveType::Force);
+		if (ar.IsLoading()) {
+			_awake = true;
+			// The copter was created again at the spawn position
+			if (_copter != nullptr) {
+				_copter->MoveInstantly(Vector2f(_pos.X, _pos.Y + 4.0f), MoveType::Absolute | MoveType::Force);
+			}
 		}
 	}
 

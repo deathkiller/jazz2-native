@@ -296,16 +296,18 @@ namespace Jazz2::Actors
 		 * until the player steps off it.
 		 */
 		void ReceiveReturnCarryOver(ExitType exitType, const PlayerCarryOver& carryOver);
-		/** @brief Initializes player state from a stream */
+		/** @brief Initializes player state from a stream of a saved game of an older version, which resumes at the checkpoint */
 		void InitializeFromStream(ILevelHandler* levelHandler, Stream& src, std::uint16_t version);
-		/** @brief Serializes player state to a stream */
-		void SerializeResumableToStream(Stream& dest);
-#if defined(WITH_EDITOR)
 		/**
-		 * @brief Takes the current state of another player, for a restarted play-test
+		 * @brief Writes or restores the effects that last only a while, for a saved game
 		 *
-		 * Unlike @ref SerializeResumableToStream(), takes the state as it is now, not as it was at the checkpoint.
+		 * The shield, the sugar rush, the invulnerability, the dizziness, the airboard and the copters, which a special
+		 * level doesn't take over, so they aren't in @ref OnPersistState(). A lizard copter is taken from the objects
+		 * of the level, so they have to be restored first.
 		 */
+		void PersistTransientState(StateArchive& ar);
+#if defined(WITH_EDITOR)
+		/** @brief Takes the current state of another player, for a restarted play-test */
 		void TakeOverPlayTestState(const Player& other);
 #endif
 
@@ -472,6 +474,8 @@ namespace Jazz2::Actors
 			std::uint16_t baseLayer, bool facingLeft, float timeMult, float& revUpTime, float& sparkCooldown);
 		/** @brief Spawns bird companion */
 		bool SpawnBird(std::uint8_t type, Vector2f pos);
+		/** @brief Takes back a bird companion restored from a level state, `false` if the player already has one */
+		bool RestoreBird(const std::shared_ptr<Environment::Bird>& bird);
 		/** @brief Disables controls for specified time */
 		bool DisableControllable(float timeout);
 		/** @brief Sets checkpoint */
@@ -1421,8 +1425,7 @@ namespace Jazz2::Actors
 		bool OnTileDeactivated() override;
 		bool OnPerish(ActorBase* collider) override;
 		void OnUpdate(float timeMult) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdateHitbox() override;
 		bool OnDraw(RenderQueue& renderQueue) override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;

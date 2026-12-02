@@ -9,7 +9,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	RFShot::RFShot()
-		: _smokeTimer(3.0f), _blastDelayLeft(BlastDelayUnarmed), _hiddenLeft(0.0f), _spread(0.0f), _fired(0)
+		: _smokeTimer(3.0f), _blastDelayLeft(BlastDelayUnarmed), _hiddenLeft(0.0f), _spread(0.0f)
 	{
 	}
 
@@ -37,6 +37,20 @@ namespace Jazz2::Actors::Weapons
 		PlaySfx("Fire"_s, 0.4f);
 
 		async_return true;
+	}
+
+	EventType RFShot::GetPersistentType() const
+	{
+		return EventType::WeaponRF;
+	}
+
+	void RFShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		for (float* value : { &_smokeTimer, &_blastDelayLeft, &_hiddenLeft, &_spread }) {
+			ar.ValueAsLE(*value);
+		}
 	}
 
 	void RFShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)

@@ -121,25 +121,18 @@ namespace Jazz2::Actors::Enemies
 		});
 	}
 
-	void Dragon::OnSerializeState(Stream& dest)
+	void Dragon::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>(_attacking ? 1 : 0);
-		dest.WriteValueAsLE<float>(_attacking ? _stateTime : 0.0f);
-		dest.WriteValueAsLE<float>(_attackTime);
-	}
+		ar.Bool(_attacking);
+		float stateTime = (_attacking ? _stateTime : 0.0f);
+		ar.ValueAsLE(stateTime);
+		ar.ValueAsLE(_attackTime);
 
-	void Dragon::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_attacking = (src.ReadValue<std::uint8_t>() != 0);
-		float stateTime = src.ReadValueAsLE<float>();
-		if (_attacking) {
+		if (ar.IsLoading() && _attacking) {
 			_stateTime = stateTime;
 		}
-		_attackTime = src.ReadValueAsLE<float>();
 	}
 
 	bool Dragon::OnPerish(ActorBase* collider)
@@ -172,6 +165,23 @@ namespace Jazz2::Actors::Enemies
 		_timeLeft = 60.0f;
 
 		async_return true;
+	}
+
+	EventType Dragon::Fire::GetPersistentType() const
+	{
+		return EventType::EnemyShotDragonFire;
+	}
+
+	void Dragon::Fire::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = (IsFacingLeft() ? 1 : 0);
+	}
+
+	void Dragon::Fire::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
 	}
 
 	void Dragon::Fire::OnUpdate(float timeMult)

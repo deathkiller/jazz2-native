@@ -13,7 +13,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	ElectroShot::ElectroShot()
-		: _currentStep(0.0f), _particleSpawnTime(0.0f), _fired(0)
+		: _currentStep(0.0f), _particleSpawnTime(0.0f)
 	{
 	}
 
@@ -39,6 +39,19 @@ namespace Jazz2::Actors::Weapons
 		_renderer.SetDrawEnabled(false);
 
 		async_return true;
+	}
+
+	EventType ElectroShot::GetPersistentType() const
+	{
+		return EventType::WeaponElectro;
+	}
+
+	void ElectroShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_currentStep);
+		ar.ValueAsLE(_particleSpawnTime);
 	}
 
 	void ElectroShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)

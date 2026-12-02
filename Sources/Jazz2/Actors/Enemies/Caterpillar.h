@@ -15,6 +15,9 @@ namespace Jazz2::Actors::Enemies
 	{
 		DEATH_RUNTIME_OBJECT(EnemyBase);
 
+		// Makes the smoke again from a level state snapshot
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		Caterpillar();
@@ -27,8 +30,7 @@ namespace Jazz2::Actors::Enemies
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		static constexpr std::int32_t StateIdle = 0;
@@ -61,6 +63,8 @@ namespace Jazz2::Actors::Enemies
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 
 		private:

@@ -32,8 +32,8 @@ namespace Jazz2::Actors::Enemies
 			return 0.0f;
 		}
 		bool OnPerish(ActorBase* collider) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		EventType GetPersistentType() const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnHitFloor(float timeMult) override;
 		void OnHitWall(float timeMult) override;
 		float GetGravityModifier(float baseGravity, bool isRising) const override;

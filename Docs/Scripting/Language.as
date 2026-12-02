@@ -79,6 +79,39 @@ with this reference, completes members and hooks, and reports the errors of a sc
 checks a script without starting with `/script-check <script> <output.json>`, and writes its whole API with
 `/script-api <output.json>`, for other editors too.
 
+@section language-state State in saved games
+
+A level script doesn't start over when a saved game is resumed or when the player returns from a bonus level. The
+game keeps the state of the script with the level as it was saved or left, and restores it once @ref onLevelLoad()
+(and @ref onLevelBegin(), if the level was saved before it began) ran, before the script runs on:
+
+- Global variables of every kind - numbers, strings, arrays, dictionaries, objects of script classes and handles
+	between them, handles to functions and delegates - matched by their names and types, so a script changed since
+	keeps what still fits
+- The objects a script made with `jjAddObject()`, the objects of the level a script touched and the bullets in
+	flight, with their fields, `var[]` and behaviors, under the same object IDs as before
+- Handles to players, layers, animations, particles, object templates, pixel maps and streams - a pixel map or a
+	stream that more handles lead to is still shared by them
+- The palette in use, the timer and other fields of the players only scripts see, the templates of the objects,
+	events written by `jjEventSet()`, the music in use, the color of the darkness, `jjEnabledASFunctions[]`,
+	`jjWeapons[]`, `jjCharacters[]` and the particles
+- The layers - their properties, sprite modes, textures and order, the layers scripts made with their tiles, and
+	the tiles scripts wrote with `jjTileSet()` or `jjLAYER::tileSet()`
+- Animated tiles, tile types and images saved into tiles
+- Animations, samples and tiles a script loaded after @ref onLevelLoad(), which are loaded again in the same order -
+	the animations and frames of the sets get the same indices of `jjAnimations[]` and `jjAnimFrames[]` as before
+
+Constructors of script classes don't run when objects are restored, except for objects held by value in an array the
+script has already, e.g. a global `array<Foo>` filled while the level was played - the elements the state adds to it
+are made by the constructor of `Foo` first. A dictionary holds copies of objects, which are made as copies are. A
+handle to an object that wasn't kept gets an inactive object with the fields it had, as in JJ2+.
+
+The state is restored whole or not at all. If an object of a script class held something of the game that can't be
+kept (a canvas, a tile), or the state is damaged, nothing of it is restored, and the script goes on as its
+@ref onLevelLoad() and @ref onLevelBegin() left it - with the objects it made there, but without those it made
+later. When a player dies, nothing is restored - the script keeps its state and gets @ref onLevelReload(), as in
+JJ2+.
+
 @section language-debugger Debugger
 
 Started with `/script-debug[:port]`, the game listens on `127.0.0.1` (port 29170 by default) for an editor that speaks

@@ -77,20 +77,12 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void TurtleTube::OnSerializeState(Stream& dest)
+	void TurtleTube::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>(_onWater ? 1 : 0);
-		dest.WriteValueAsLE<float>(_phase);
-	}
-
-	void TurtleTube::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_onWater = (src.ReadValue<std::uint8_t>() != 0);
-		_phase = src.ReadValueAsLE<float>();
+		ar.Bool(_onWater);
+		ar.ValueAsLE(_phase);
 	}
 
 	bool TurtleTube::OnPerish(ActorBase* collider)

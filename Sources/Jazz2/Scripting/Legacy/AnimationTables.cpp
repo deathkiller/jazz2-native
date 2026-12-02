@@ -348,6 +348,21 @@ namespace Jazz2::Scripting::Legacy
 		return set;
 	}
 
+	std::uint32_t AnimationTables::IndexOf(const jjANIMSET& set)
+	{
+		return set._index;
+	}
+
+	std::uint32_t AnimationTables::IndexOf(const jjANIMATION& anim)
+	{
+		return anim._index;
+	}
+
+	std::uint32_t AnimationTables::IndexOf(const jjANIMFRAME& frame)
+	{
+		return frame._index;
+	}
+
 	jjANIMATION* AnimationTables::GetAnimation(std::uint32_t index)
 	{
 		jjANIMATION* anim = EnsureAnimation(index);
@@ -384,6 +399,56 @@ namespace Jazz2::Scripting::Legacy
 		jjANIMSET* set = EnsureSet(std::uint32_t(setID));
 		ResolveSet(*set);
 		return set->firstAnim;
+	}
+
+	std::uint32_t AnimationTables::GetAnimationCount() const
+	{
+		return std::uint32_t(_animations.size());
+	}
+
+	std::uint32_t AnimationTables::GetFrameCount() const
+	{
+		return std::uint32_t(_frames.size());
+	}
+
+	ArrayView<const AnimationTables::SetPlacement> AnimationTables::GetSetPlacements() const
+	{
+		return arrayView(_setPlacements.data(), _setPlacements.size());
+	}
+
+	bool AnimationTables::PadTables(std::uint32_t animationCount, std::uint32_t frameCount)
+	{
+		if (_animations.size() > animationCount || _frames.size() > frameCount || animationCount > MaxAnimations || frameCount > MaxFrames) {
+			return false;
+		}
+		if (animationCount > 0) {
+			EnsureAnimation(animationCount - 1);
+		}
+		if (frameCount > 0) {
+			EnsureFrame(frameCount - 1);
+		}
+		return true;
+	}
+
+	bool AnimationTables::PlaceSet(std::uint32_t setID, std::uint32_t firstAnim, std::uint32_t firstFrame)
+	{
+		if (setID >= SetCount) {
+			return false;
+		}
+		jjANIMSET* set = EnsureSet(setID);
+		if (!set->_resolved) {
+			if (!PadTables(firstAnim, firstFrame)) {
+				return false;
+			}
+			ResolveSet(*set);
+		}
+		// Where it got its animations, a script may have changed its `firstAnim` since
+		for (const SetPlacement& placement : _setPlacements) {
+			if (placement.SetID == setID) {
+				return (placement.FirstAnim == firstAnim && placement.FirstFrame == firstFrame);
+			}
+		}
+		return false;
 	}
 
 	void AnimationTables::TagAnimation(jjANIMATION& anim, std::uint32_t setID, std::uint32_t load, std::uint32_t place, std::uint32_t ownFirstFrame)
@@ -1249,6 +1314,7 @@ namespace Jazz2::Scripting::Legacy
 
 		auto& resolver = ContentResolver::Get();
 		std::uint32_t firstAnim = std::uint32_t(_animations.size());
+		_setPlacements.push_back({ set._index, firstAnim, std::uint32_t(_frames.size()) });
 		for (std::uint32_t i = 0; i < animCount; i++) {
 			jjANIMATION* anim = AddAnimation();
 			TagAnimation(*anim, set._index, 0, i, std::uint32_t(_frames.size()));

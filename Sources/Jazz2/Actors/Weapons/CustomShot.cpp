@@ -20,7 +20,8 @@ namespace Jazz2::Actors::Weapons
 	CustomShot::CustomShot()
 		: _slot(WeaponType::Blaster), _basedOn(WeaponType::Blaster), _pierceLeft(0), _bouncesLeft(0),
 			_baseStrength(0), _lookStep(0.0f), _particleSpawnTime(0.0f),
-			_farPoint(Vector2f::Zero), _direction(1.0f, 0.0f), _fired(0), _detonated(false), _bubbleInWater(false), _flipX(false)
+			_farPoint(Vector2f::Zero), _direction(1.0f, 0.0f), _detonated(false), _bubbleInWater(false), _isBubble(false),
+			_altSprite(false), _flipX(false)
 	{
 	}
 
@@ -34,7 +35,8 @@ namespace Jazz2::Actors::Weapons
 		const WeaponDefinition& definition = _levelHandler->GetWeaponDefinition(_slot);
 		_basedOn = definition.GetCustom().GetBasedOn(_slot);
 		_options = ((_upgrades & 0x01) != 0 ? definition.GetCustom().ShotPowered : definition.GetCustom().Shot);
-		if ((details.Params[2] & IsBubble) != 0) {
+		_isBubble = ((details.Params[2] & IsBubble) != 0);
+		if (_isBubble) {
 			_options = WeaponShotOptions();
 			_options.Sprite.Metadata = "Common/AmbientBubbles"_s;
 			_options.Speed = 1.5f;
@@ -57,10 +59,18 @@ namespace Jazz2::Actors::Weapons
 		SetState(ActorState::SkipPerPixelCollisions, true);
 		SetState(ActorState::ApplyGravitation, false);
 
-		// Either of the two sprites, and which way they're flipped, at random
-		const WeaponSprite& sprite = (!_options.AltSprite.IsEmpty() && Random().NextBool() ? _options.AltSprite : _options.Sprite);
-		_flipX = (_options.FlipX == ShotFlip::Flipped || (_options.FlipX == ShotFlip::Random && Random().NextBool()));
-		bool flipY = (_options.FlipY == ShotFlip::Flipped || (_options.FlipY == ShotFlip::Random && Random().NextBool()));
+		// Either of the two sprites, and which way they're flipped, at random, a restored shot takes what it had
+		bool restored = ((details.Params[2] & IsRestored) != 0);
+		if (restored) {
+			_altSprite = (!_options.AltSprite.IsEmpty() && (details.Params[2] & UsesAltSprite) != 0);
+			_flipX = ((details.Params[2] & FlipsX) != 0);
+		} else {
+			_altSprite = (!_options.AltSprite.IsEmpty() && Random().NextBool());
+			_flipX = (_options.FlipX == ShotFlip::Flipped || (_options.FlipX == ShotFlip::Random && Random().NextBool()));
+		}
+		const WeaponSprite& sprite = (_altSprite ? _options.AltSprite : _options.Sprite);
+		bool flipY = (restored ? (details.Params[2] & FlipsY) != 0
+			: (_options.FlipY == ShotFlip::Flipped || (_options.FlipY == ShotFlip::Random && Random().NextBool())));
 
 		String path = _levelHandler->GetWeapons().GetSpriteMetadataPath(sprite);
 		AnimState state = AnimState(sprite.AnimState);
@@ -92,6 +102,68 @@ namespace Jazz2::Actors::Weapons
 		}
 
 		async_return true;
+	}
+
+	EventType CustomShot::GetPersistentType() const
+	{
+		return EventType::WeaponCustom;
+	}
+
+	void CustomShot::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		ShotBase::GetPersistentParams(params);
+		params[1] = std::uint8_t(_slot);
+		params[2] = IsRestored;
+		if (_isBubble) params[2] |= IsBubble;
+		if (_altSprite) params[2] |= UsesAltSprite;
+		if (_flipX) params[2] |= FlipsX;
+		if (_renderer.IsFlippedY()) params[2] |= FlipsY;
+	}
+
+	void CustomShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		for (float* value : { &_lookStep, &_particleSpawnTime, &_farPoint.X, &_farPoint.Y, &_direction.X, &_direction.Y }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.VariableInt32(_pierceLeft);
+		ar.VariableInt32(_bouncesLeft);
+		ar.VariableInt32(_baseStrength);
+		// A script may have changed the weapon since, the options of the level are only restored after the objects
+		ar.Flags8(_detonated, _bubbleInWater);
+
+		std::uint8_t hitCount = 0;
+		if (ar.IsSaving()) {
+			for (const auto& hit : _hitActors) {
+				if (!hit.expired()) {
+					hitCount++;
+				}
+			}
+		}
+		ar.Value(hitCount);
+		if (ar.IsSaving()) {
+			for (const auto& hit : _hitActors) {
+				if (std::shared_ptr<ActorBase> actor = hit.lock()) {
+					ar.Ref(actor);
+				}
+			}
+			return;
+		}
+
+		_hitActors.clear();
+		for (std::uint8_t i = 0; i < hitCount; i++) {
+			std::shared_ptr<ActorBase> actor;
+			ar.Ref(actor);
+			if (actor != nullptr) {
+				_hitActors.push_back(actor);
+			}
+		}
+
+		// The base faces the sprite the way the shot flies, a flipped one shows the other side
+		TurnTo(IsFacingLeft());
+		// A beam reaches to its far point, which the base didn't know yet
+		OnUpdateHitbox();
 	}
 
 	void CustomShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)
@@ -372,8 +444,8 @@ namespace Jazz2::Actors::Weapons
 		}
 		bool overlapping = false;
 		_levelHandler->FindCollisionActorsByAABB(this, AABBInner, [this, &overlapping](ActorBase* actor) {
-			for (const ActorBase* hit : _hitActors) {
-				if (hit == actor) {
+			for (const auto& hit : _hitActors) {
+				if (hit.lock().get() == actor) {
 					overlapping = true;
 					return false;
 				}
@@ -390,13 +462,13 @@ namespace Jazz2::Actors::Weapons
 			return false;
 		}
 
-		for (const ActorBase* hit : _hitActors) {
-			if (hit == other) {
+		for (const auto& hit : _hitActors) {
+			if (hit.lock().get() == other) {
 				return false;
 			}
 		}
 		if (_hitActors.size() < MaxRememberedHits) {
-			_hitActors.push_back(other);
+			_hitActors.push_back(other->weak_from_this());
 		}
 
 		if (_options.Trigger != ShotTrigger::Contact || _pierceLeft <= 0) {

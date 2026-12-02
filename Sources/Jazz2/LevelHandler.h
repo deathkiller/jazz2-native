@@ -519,6 +519,8 @@ namespace Jazz2
 		// Strength of the echo of the sounds, 0 for none (see SetSfxEcho())
 		float _sfxEcho;
 		SmallVector<std::shared_ptr<AudioBufferPlayer>> _playingSounds;
+		// Sounds of objects being restored, not started yet (see _activatingRestoredActors)
+		SmallVector<std::shared_ptr<AudioBufferPlayer>, 0> _restoringSounds;
 		std::shared_ptr<AudioBufferPlayer> _sugarRushMusic;
 
 		// A quieter repeat of a sound, played later while the sounds echo (see SetSfxEcho())
@@ -542,6 +544,8 @@ namespace Jazz2
 		std::unique_ptr<UI::InGameConsole> _console;
 		std::shared_ptr<UI::Menu::InGameMenu> _pauseMenu;
 		std::shared_ptr<Actors::Bosses::BossBase> _activeBoss;
+		// Restored objects are being activated, their sounds are started afterwards only if they loop
+		bool _activatingRestoredActors;
 
 		// Actors (and the water and weather that go with them) at the last checkpoint, restored when a player dies,
 		// taken at the end of the frame the checkpoint was activated in, when all actors are updated
@@ -553,6 +557,13 @@ namespace Jazz2
 		std::shared_ptr<const LevelStateSnapshot> _leftLevelState;
 		// Special levels that were completed from this level, they cannot be entered from it again (see CanTakeLevelExit())
 		SmallVector<String, 0> _completedSpecialLevels;
+		// State of the script of a restored level, applied once the script started (see ApplyPendingScriptState())
+		struct PendingScriptRestore {
+			LevelStateSnapshot State;
+			// The restored objects by their indices in the snapshot
+			SmallVector<std::weak_ptr<Actors::ActorBase>, 0> RestoredActors;
+		};
+		PendingScriptRestore _pendingScriptRestore;
 
 		BitArray _pressedKeys;
 		std::uint32_t _overrideActions;
@@ -754,11 +765,15 @@ namespace Jazz2
 
 		// Level state snapshots, see CanUseLevelStateSnapshots()
 		void CreateCheckpointSnapshot();
-		void RestoreCheckpointSnapshot();
-		void SerializeActorsToStream(Stream& dest);
-		void InitializeActorsFromStream(Stream& src);
+		bool RestoreCheckpointSnapshot();
+		void ApplyPendingScriptState();
+		// The objects of the level, a checkpoint without the shots and without what survives a death anyway
+		void SerializeActorsToStream(Stream& dest, bool forCheckpoint, Actors::ActorStateContext& context);
+		bool InitializeActorsFromStream(MemoryStream& src, Actors::ActorStateContext& context);
 		void SerializeLevelState(Stream& dest, StringView specialLevel, bool secretExit);
 		bool InitializeFromLevelState(const LevelStateSnapshot& state, const LevelInitialization& levelInit);
+		// Resumes a saved game of v7 or later, at the very moment it was saved
+		bool InitializeFromSavedState(Stream& src);
 
 		void CheatKill(ArrayView<Actors::Player* const> targets);
 		void CheatGod(ArrayView<Actors::Player* const> targets);

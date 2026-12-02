@@ -25,8 +25,7 @@ namespace Jazz2::Actors::Collectibles
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		bool OnDraw(RenderQueue& renderQueue) override;
 
 		void OnCollect(Player* player) override;
@@ -45,7 +44,7 @@ namespace Jazz2::Actors::Collectibles
 		float _speed;
 		float _phase;
 		bool _collected;
-		std::int32_t _gemCount = 8;
+		std::int32_t _gemCount;
 		float _collectedPhase;
 
 		SmallVector<ChainPiece, 0> _pieces;

@@ -136,31 +136,21 @@ namespace Jazz2::Actors::Enemies
 		return _originPos + Vector2f(sinf(angle) * SwimRadius, cosf(angle * 2.0f) * SwimRadius);
 	}
 
-	void Fish::OnSerializeState(Stream& dest)
+	void Fish::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteVariableInt32(_state);
-		dest.WriteVariableInt32(_counter);
-		dest.WriteVariableInt32(_swimCounter);
-		dest.WriteValueAsLE<float>(_speedPerTick.X);
-		dest.WriteValueAsLE<float>(_speedPerTick.Y);
-		dest.WriteValueAsLE<float>(_returnFrom.X);
-		dest.WriteValueAsLE<float>(_returnFrom.Y);
-	}
+		ar.VariableInt32(_state);
+		ar.VariableInt32(_counter);
+		ar.VariableInt32(_swimCounter);
+		ar.ValueAsLE(_speedPerTick.X);
+		ar.ValueAsLE(_speedPerTick.Y);
+		ar.ValueAsLE(_returnFrom.X);
+		ar.ValueAsLE(_returnFrom.Y);
 
-	void Fish::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_state = src.ReadVariableInt32();
-		_counter = src.ReadVariableInt32();
-		_swimCounter = src.ReadVariableInt32();
-		_speedPerTick.X = src.ReadValueAsLE<float>();
-		_speedPerTick.Y = src.ReadValueAsLE<float>();
-		_returnFrom.X = src.ReadValueAsLE<float>();
-		_returnFrom.Y = src.ReadValueAsLE<float>();
-		SetAnimation(_state == StateDashing ? AnimState::TransitionAttack : AnimState::Idle);
+		if (ar.IsLoading()) {
+			SetAnimation(_state == StateDashing ? AnimState::TransitionAttack : AnimState::Idle);
+		}
 	}
 
 	bool Fish::OnPerish(ActorBase* collider)

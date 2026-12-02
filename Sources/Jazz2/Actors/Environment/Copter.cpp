@@ -79,28 +79,34 @@ namespace Jazz2::Actors::Environment
 #endif
 	}
 
-	void Copter::OnSerializeState(Stream& dest)
+	EventType Copter::GetPersistentType() const
 	{
-		ActorBase::OnSerializeState(dest);
-
-		dest.WriteValue<std::uint8_t>((std::uint8_t)((std::uint8_t)_state | (_ridden ? 0x80 : 0x00)));
-		dest.WriteValueAsLE<float>(_phase);
+		// The copter a floating lizard holds is made again by the lizard
+		return (_state == State::Mounted && !_ridden ? EventType::Empty : EventType::SpawnedCopter);
 	}
 
-	void Copter::OnDeserializeState(Stream& src)
+	void Copter::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
 	{
-		ActorBase::OnDeserializeState(src);
+		params[0] = (_state == State::Mounted ? 1 : 0);
+	}
 
-		// A copter taken by a player is destroyed right away, so there is no rider to restore. The noise
-		// of an unmounted copter is only fading out, so it's not started again.
-		std::uint8_t state = src.ReadValue<std::uint8_t>();
-		_state = (State)(state & 0x7f);
-		_phase = src.ReadValueAsLE<float>();
-		// The rider is not restored with it, so a ridden one stays hidden until its timer ends it
-		_ridden = ((state & 0x80) != 0);
-		if (_ridden) {
-			_renderer.SetDrawEnabled(false);
-			SetState(ActorState::CollideWithOtherActors, false);
+	void Copter::OnPersistState(ActorStateArchive& ar)
+	{
+		ActorBase::OnPersistState(ar);
+
+		// The noise of an unmounted copter is only fading out, so it's not started again
+		std::uint8_t state = (std::uint8_t)((std::uint8_t)_state | (_ridden ? 0x80 : 0x00));
+		ar.Value(state);
+		ar.ValueAsLE(_phase);
+
+		if (ar.IsLoading()) {
+			_state = (State)(state & 0x7f);
+			// Hidden until its timer ends it, unless a resumed rider takes it again (see PrepareForRider())
+			_ridden = ((state & 0x80) != 0);
+			if (_ridden) {
+				_renderer.SetDrawEnabled(false);
+				SetState(ActorState::CollideWithOtherActors, false);
+			}
 		}
 	}
 
@@ -137,6 +143,20 @@ namespace Jazz2::Actors::Environment
 		}
 
 		return ActorBase::OnHandleCollision(other);
+	}
+
+	bool Copter::IsRidden() const
+	{
+		return _ridden;
+	}
+
+	void Copter::PrepareForRider()
+	{
+		// As before it was taken, the rider takes it again (see OnDetach())
+		_state = State::Mounted;
+		_ridden = false;
+		_renderer.SetDrawEnabled(true);
+		_renderer.SetAlphaF(1.0f);
 	}
 
 	void Copter::Unmount(float timeLeft)

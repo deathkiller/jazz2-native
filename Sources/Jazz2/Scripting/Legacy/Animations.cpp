@@ -189,7 +189,7 @@ namespace Jazz2::Scripting
 		jjANIMSET* jjANIMSET::load(std::uint32_t fileSetID, const String& filename, std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite)
 		{
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-			owner->GetAnimationTables().LoadSet(*this, fileSetID, filename, firstAnimToOverwrite, firstFrameToOverwrite);
+			owner->LoadAnimSet(*this, fileSetID, filename, firstAnimToOverwrite, firstFrameToOverwrite);
 			// The handle returned is a new reference
 			AddRef();
 			return this;
@@ -204,7 +204,7 @@ namespace Jazz2::Scripting
 			}
 
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-			owner->GetAnimationTables().AllocateSet(*this, ArrayView<const std::uint32_t>(counts.data(), counts.size()));
+			owner->AllocateAnimSet(*this, ArrayView<const std::uint32_t>(counts.data(), counts.size()));
 			AddRef();
 			return this;
 		}

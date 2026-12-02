@@ -86,11 +86,23 @@ namespace Jazz2
 			dest.Write(value.data(), (std::int64_t)value.size());
 		}
 
+		// Bytes left in a stream, or INT64_MAX while its size isn't known (a stream being decompressed)
+		std::int64_t GetRemainingBytes(const Stream& src)
+		{
+			std::int64_t size = src.GetSize();
+			return (size >= 0 ? std::max<std::int64_t>(size - src.GetPosition(), 0) : INT64_MAX);
+		}
+
 		String ReadSnapshotString(Stream& src)
 		{
 			std::uint32_t size = src.ReadVariableUint32();
+			if (std::int64_t(size) > GetRemainingBytes(src)) {
+				return {};
+			}
 			String value(NoInit, size);
-			src.Read(value.data(), size);
+			if (src.Read(value.data(), size) != std::int64_t(size)) {
+				return {};
+			}
 			return value;
 		}
 
@@ -103,13 +115,25 @@ namespace Jazz2
 			}
 		}
 
-		void ReadSnapshotData(Stream& src, LevelStateSnapshot& data)
+		bool ReadSnapshotData(Stream& src, LevelStateSnapshot& data)
 		{
+			// Read in pieces, a damaged size can't take more memory than the stream has
+			constexpr std::uint32_t ChunkSize = 64 * 1024;
 			std::uint32_t size = src.ReadVariableUint32();
-			data.resize_for_overwrite(size);
-			if (size > 0) {
-				src.Read(data.data(), size);
+			data.clear();
+			if (std::int64_t(size) > GetRemainingBytes(src)) {
+				return false;
 			}
+			while (data.size() < size) {
+				std::size_t offset = data.size();
+				std::uint32_t chunkSize = std::min<std::uint32_t>(size - std::uint32_t(offset), ChunkSize);
+				data.resize_for_overwrite(offset + chunkSize);
+				if (src.Read(data.data() + offset, chunkSize) != std::int64_t(chunkSize)) {
+					data.clear();
+					return false;
+				}
+			}
+			return true;
 		}
 
 		void AssignSnapshotData(LevelStateSnapshot& data, const MemoryStream& stream)
@@ -122,9 +146,15 @@ namespace Jazz2
 		{
 			std::uint32_t count = src.ReadVariableUint32();
 			values.clear();
-			values.reserve(count);
+			values.reserve(std::min<std::uint32_t>(count, 64));
 			for (std::uint32_t i = 0; i < count; i++) {
-				values.push_back(ReadSnapshotString(src));
+				// Each one takes at least a byte, nothing more is read at the end of the stream
+				std::int64_t position = src.GetPosition();
+				String value = ReadSnapshotString(src);
+				if (src.GetPosition() == position) {
+					break;
+				}
+				values.push_back(Death::move(value));
 			}
 		}
 
@@ -229,7 +259,7 @@ namespace Jazz2
 #if defined(WITH_AUDIO)
 			_musicStartDelay(0), _sfxEcho(0.0f),
 #endif
-			_checkpointSnapshotPending(false), _pressedKeys(ValueInit, (std::size_t)Keys::Count),
+			_activatingRestoredActors(false), _checkpointSnapshotPending(false), _pressedKeys(ValueInit, (std::size_t)Keys::Count),
 			_overrideActions(0), _overrideMovement(0.0f, 0.0f)
 	{
 	}
@@ -339,6 +369,11 @@ namespace Jazz2
 	{
 		ZoneScopedC(0x4876AF);
 
+		if (version >= 7) {
+			return InitializeFromSavedState(src);
+		}
+
+		// An older saved game is resumed at the checkpoint
 		std::uint8_t flags = src.ReadValue<std::uint8_t>();
 
 		std::uint8_t stringSize = src.ReadValue<std::uint8_t>();
@@ -427,21 +462,29 @@ namespace Jazz2
 
 		if (version >= 5) {
 			// Actors as they were at the checkpoint, their events are marked active, so they are not spawned twice
-			ReadSnapshotData(src, _checkpointSnapshot);
+			if (!ReadSnapshotData(src, _checkpointSnapshot)) {
+				LOGE("Cannot resume level \"{}\", the saved state is damaged", _levelName);
+				return false;
+			}
 			if (!_checkpointSnapshot.empty()) {
 				if (!_eventMap->InitializeActiveStateFromStream(src)) {
 					LOGE("Cannot resume level \"{}\", it was changed since the state was saved", _levelName);
 					return false;
 				}
 				if (CanUseLevelStateSnapshots()) {
-					RestoreCheckpointSnapshot();
+					if (!RestoreCheckpointSnapshot()) {
+						return false;
+					}
 				} else {
 					_checkpointSnapshot.clear();
 				}
 			}
 
 			LevelStateSnapshot returnLevelState;
-			ReadSnapshotData(src, returnLevelState);
+			if (!ReadSnapshotData(src, returnLevelState)) {
+				LOGE("Cannot resume level \"{}\", the saved state is damaged", _levelName);
+				return false;
+			}
 			if (!returnLevelState.empty()) {
 				_returnLevelState = std::make_shared<LevelStateSnapshot>(Death::move(returnLevelState));
 			}
@@ -468,6 +511,8 @@ namespace Jazz2
 		_console->OnInitialized();
 
 #if defined(DEATH_DEBUG)
+		Actors::ActorBase::CheckPersistentTypes();
+
 		// Run on the first frame, once the viewports exist (see OnBeginFrame())
 		const AppConfiguration& config = theApplication().GetAppConfiguration();
 		for (std::int32_t i = 0; i + 1 < config.GetArgc(); i++) {
@@ -1451,6 +1496,11 @@ namespace Jazz2
 			}
 		}
 
+		// A limited view is at least as wide as the viewports, which are known only now (a restored level is limited before)
+		if (!_players.empty() && _tileMap != nullptr && (_levelBounds.X != 0 || _levelBounds.W != _tileMap->GetLevelBounds().X)) {
+			LimitCameraView(_players[0], _players[0]->GetPos(), _levelBounds.X, _levelBounds.W);
+		}
+
 		// Viewports must be registered in reverse order (registered later = drawn earlier). The scene pass composites
 		// everything to the screen, so it is registered first; the overlay pass must render its UI texture before the
 		// scene pass reads it (to composite it into the scene buffer), so it is registered after.
@@ -1591,7 +1641,7 @@ namespace Jazz2
 #if defined(WITH_AUDIO)
 		bool looping = ((flags & SfxFlags::Looping) == SfxFlags::Looping);
 		auto player = PlaySfxOnce(buffer, pos, sourceRelative, gain, pitch, looping);
-		if (player != nullptr && !looping) {
+		if (player != nullptr && !looping && !_activatingRestoredActors) {
 			QueueSfxEchoes(buffer, pos, sourceRelative, gain, pitch);
 		}
 		return player;
@@ -1606,9 +1656,12 @@ namespace Jazz2
 		if (buffer == nullptr) {
 			return nullptr;
 		}
-		auto& player = _playingSounds.emplace_back(_assignedViewports.size() > 1
-			? std::make_shared<AudioBufferPlayerForSplitscreen>(buffer, _assignedViewports)
-			: std::make_shared<AudioBufferPlayer>(buffer));
+		std::shared_ptr<AudioBufferPlayer> player;
+		if (_assignedViewports.size() > 1) {
+			player = std::make_shared<AudioBufferPlayerForSplitscreen>(buffer, _assignedViewports);
+		} else {
+			player = std::make_shared<AudioBufferPlayer>(buffer);
+		}
 		player->SetPosition(Vector3f(pos.X, pos.Y, 100.0f));
 		player->SetGain(gain * PreferencesCache::MasterVolume * PreferencesCache::SfxVolume);
 		player->SetSourceRelative(sourceRelative);
@@ -1621,7 +1674,12 @@ namespace Jazz2
 			player->SetPitch(pitch);
 		}
 
-		player->Play();
+		if (_activatingRestoredActors) {
+			_restoringSounds.push_back(player);
+		} else {
+			player->Play();
+			_playingSounds.push_back(player);
+		}
 		return player;
 	}
 
@@ -1678,7 +1736,9 @@ namespace Jazz2
 			std::int32_t idx = (it->second.Buffers.size() > 1 ? Random().Next(0, (std::int32_t)it->second.Buffers.size()) : 0);
 			auto* buffer = &it->second.Buffers[idx]->Buffer;
 			auto player = PlaySfxOnce(buffer, pos, false, gain, pitch, false);
-			QueueSfxEchoes(buffer, pos, false, gain, pitch);
+			if (!_activatingRestoredActors) {
+				QueueSfxEchoes(buffer, pos, false, gain, pitch);
+			}
 			return player;
 		}
 #endif
@@ -2423,53 +2483,136 @@ namespace Jazz2
 
 	bool LevelHandler::SerializeResumableToStream(Stream& dest)
 	{
+		// The level exactly as it is now, its checkpoint included (since v7)
 		std::uint8_t flags = 0;
 		if (_isReforged) flags |= 0x01;
 		if (_cheatsUsed) flags |= 0x02;
 		dest.WriteValue<std::uint8_t>(flags);
+		dest.WriteVariableUint64(_elapsedMillisecondsBegin + (std::uint64_t)(_elapsedFrames * FrameTimer::SecondsPerFrame * 1000.0f));
 
-		auto p = _levelName.partition('/');
+		MemoryStream state(64 * 1024);
+		SerializeLevelState(state, {}, false);
+		dest.WriteVariableUint32((std::uint32_t)state.GetSize());
+		dest.Write(state.GetBuffer(), state.GetSize());
 
-		dest.WriteValue<std::uint8_t>((std::uint8_t)p[0].size());
-		dest.Write(p[0].data(), (std::uint32_t)p[0].size());
-		dest.WriteValue<std::uint8_t>((std::uint8_t)p[2].size());
-		dest.Write(p[2].data(), (std::uint32_t)p[2].size());
-
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_difficulty);
-		dest.WriteVariableUint64(_elapsedMillisecondsBegin);
-		dest.WriteValueAsLE<float>(_checkpointFrames);
-		dest.WriteValueAsLE<float>(_waterLevel);
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_weatherType);
-		dest.WriteValue<std::uint8_t>(_weatherIntensity);
-
-		_tileMap->SerializeResumableToStream(dest, true);
-		_eventMap->SerializeResumableToStream(dest, true);
-
-		std::size_t playerCount = _players.size();
-		dest.WriteValue<std::uint8_t>((std::uint8_t)playerCount);
-		for (std::size_t i = 0; i < playerCount; i++) {
-			_players[i]->SerializeResumableToStream(dest);
+		// What a special level doesn't take over, so it isn't in the state of the level
+		dest.WriteValue<std::uint8_t>((std::uint8_t)_players.size());
+		for (Actors::Player* player : _players) {
+			MemoryStream transientState(32);
+			StateArchive ar(transientState, false);
+			player->PersistTransientState(ar);
+			dest.WriteValue<std::uint8_t>(player->GetPlayerIndex());
+			dest.WriteVariableUint32((std::uint32_t)transientState.GetSize());
+			dest.Write(transientState.GetBuffer(), transientState.GetSize());
 		}
 
-		// Actors as they were at the checkpoint, with the active state of events that goes with them (since v5)
-		if (_checkpointSnapshotPending) {
-			CreateCheckpointSnapshot();
-		}
-		WriteSnapshotData(dest, &_checkpointSnapshot);
-		if (!_checkpointSnapshot.empty()) {
-			_eventMap->SerializeActiveStateToStream(dest, true);
-		}
-
-		// Also the level to return to, if it's a special level
-		WriteSnapshotData(dest, _returnLevelState.get());
-
-		// Special levels that cannot be entered again, they stay completed even if the level is resumed at an earlier
-		// checkpoint (since v6)
-		dest.WriteVariableUint32((std::uint32_t)_completedSpecialLevels.size());
-		for (const String& level : _completedSpecialLevels) {
-			WriteSnapshotString(dest, level);
+		// The boss is stored with the other objects in the middle of its fight, which goes on with it
+		Actors::ActorBase* boss = _activeBoss.get();
+		if (boss != nullptr && !boss->GetState(Actors::ActorState::IsDestroyed) && boss->GetHealth() > 0) {
+			dest.WriteValue<std::uint8_t>(1);
+			dest.WriteVariableInt32(boss->_originTile.X);
+			dest.WriteVariableInt32(boss->_originTile.Y);
+		} else {
+			dest.WriteValue<std::uint8_t>(0);
 		}
 
+		// Where the music is, a module by its position in the order list, another stream by its frame
+#if defined(WITH_AUDIO)
+		AudioModuleState moduleState = {};
+		std::int64_t musicFrame = (_music != nullptr ? _music->GetPlaybackPosition() : -1);
+		if (_music != nullptr && _music->GetModuleState(moduleState)) {
+			dest.WriteValue<std::uint8_t>(1);
+			dest.WriteVariableInt32(moduleState.Order);
+			dest.WriteVariableInt32(moduleState.Row);
+		} else if (musicFrame >= 0) {
+			dest.WriteValue<std::uint8_t>(2);
+			dest.WriteVariableUint64(std::uint64_t(musicFrame));
+		} else
+#endif
+		{
+			dest.WriteValue<std::uint8_t>(0);
+		}
+		return true;
+	}
+
+	bool LevelHandler::InitializeFromSavedState(Stream& src)
+	{
+		std::uint8_t flags = src.ReadValue<std::uint8_t>();
+		LevelInitialization levelInit;
+		levelInit.IsReforged = ((flags & 0x01) != 0);
+		levelInit.CheatsUsed = ((flags & 0x02) != 0);
+		levelInit.ElapsedMilliseconds = src.ReadVariableUint64();
+		for (auto& carryOver : levelInit.PlayerCarryOvers) {
+			carryOver.Type = PlayerType::None;
+		}
+
+		LevelStateSnapshot state;
+		if (!ReadSnapshotData(src, state)) {
+			LOGE("Cannot resume the level, the saved state is damaged");
+			return false;
+		}
+		if (!InitializeFromLevelState(state, levelInit)) {
+			return false;
+		}
+
+		LevelStateSnapshot transientState;
+		std::uint32_t playerCount = src.ReadValue<std::uint8_t>();
+		for (std::uint32_t i = 0; i < playerCount; i++) {
+			std::uint8_t playerIndex = src.ReadValue<std::uint8_t>();
+			if (!ReadSnapshotData(src, transientState)) {
+				LOGW("Saved state of level \"{}\" is damaged, it's resumed without the effects of the players", _levelName);
+				return true;
+			}
+			for (Actors::Player* player : _players) {
+				if (player->GetPlayerIndex() == playerIndex) {
+					MemoryStream playerSrc(transientState.data(), (std::int64_t)transientState.size());
+					StateArchive ar(playerSrc, true);
+					player->PersistTransientState(ar);
+					if (ar.HasError() || playerSrc.GetPosition() != playerSrc.GetSize()) {
+						LOGW("Effects of player {} in level \"{}\" aren't restored", playerIndex, _levelName);
+					}
+					break;
+				}
+			}
+		}
+
+		if (src.ReadValue<std::uint8_t>() != 0) {
+			// The boss restored its fight itself, it's only the active one again (OnActivatedBoss() would start it over)
+			Vector2i bossTile;
+			bossTile.X = src.ReadVariableInt32();
+			bossTile.Y = src.ReadVariableInt32();
+			for (const auto& actor : _actors) {
+				if (actor->_originTile == bossTile && !actor->GetState(Actors::ActorState::IsDestroyed) &&
+					runtime_cast<Actors::Bosses::BossBase>(actor) != nullptr) {
+					_activeBoss = std::static_pointer_cast<Actors::Bosses::BossBase>(actor);
+					HandleBossActivated(_activeBoss.get(), nullptr);
+					break;
+				}
+			}
+		}
+
+		std::uint8_t musicPositionKind = src.ReadValue<std::uint8_t>();
+		if (musicPositionKind == 1) {
+			std::int32_t order = src.ReadVariableInt32();
+			std::int32_t row = src.ReadVariableInt32();
+#if defined(WITH_AUDIO)
+			if (_music != nullptr) {
+				_music->SetModulePosition(order, row);
+			}
+#else
+			static_cast<void>(order);
+			static_cast<void>(row);
+#endif
+		} else if (musicPositionKind == 2) {
+			std::int64_t frame = std::int64_t(src.ReadVariableUint64());
+#if defined(WITH_AUDIO)
+			if (_music != nullptr) {
+				_music->SeekToFrame(frame);
+			}
+#else
+			static_cast<void>(frame);
+#endif
+		}
 		return true;
 	}
 
@@ -2595,51 +2738,93 @@ namespace Jazz2
 			return;
 		}
 
+		// A script keeps its state when a player dies, as in JJ2+, so it isn't in the checkpoint
 		MemoryStream dest(16 * 1024);
 		dest.WriteValueAsLE<float>(_waterLevel);
 		dest.WriteValue<std::uint8_t>((std::uint8_t)_weatherType);
 		dest.WriteValue<std::uint8_t>(_weatherIntensity);
-		SerializeActorsToStream(dest);
+		Actors::ActorStateContext context(this);
+		SerializeActorsToStream(dest, true, context);
 		AssignSnapshotData(_checkpointSnapshot, dest);
 	}
 
-	void LevelHandler::RestoreCheckpointSnapshot()
+	bool LevelHandler::RestoreCheckpointSnapshot()
 	{
 		MemoryStream src(_checkpointSnapshot.data(), (std::int64_t)_checkpointSnapshot.size());
 		_waterLevel = src.ReadValueAsLE<float>();
 		_waterLevelTarget = FLT_MAX;
 		_weatherType = (WeatherType)src.ReadValue<std::uint8_t>();
 		_weatherIntensity = src.ReadValue<std::uint8_t>();
-		InitializeActorsFromStream(src);
+		Actors::ActorStateContext context(this);
+		return InitializeActorsFromStream(src, context);
 	}
 
-	void LevelHandler::SerializeActorsToStream(Stream& dest)
+	void LevelHandler::ApplyPendingScriptState()
+	{
+#if defined(WITH_ANGELSCRIPT)
+		if (_scripts != nullptr && !_pendingScriptRestore.State.empty()) {
+			_scripts->RestoreState(arrayView(_pendingScriptRestore.State.data(), _pendingScriptRestore.State.size()),
+				arrayView(_pendingScriptRestore.RestoredActors.data(), _pendingScriptRestore.RestoredActors.size()));
+		}
+#endif
+		_pendingScriptRestore = {};
+	}
+
+	void LevelHandler::SerializeActorsToStream(Stream& dest, bool forCheckpoint, Actors::ActorStateContext& context)
 	{
 		constexpr Actors::ActorState InstantiationFlags = Actors::ActorState::IsCreatedFromEventMap |
 			Actors::ActorState::IsFromGenerator | Actors::ActorState::Illuminated;
 
 		SmallVector<Actors::ActorBase*, 0> serializable;
 		SmallVector<Actors::ActorBase*, 0> respawnable;
+		SmallVector<Actors::ActorBase*, 0> persistent;
+		serializable.reserve(_actors.size());
 		for (auto& actor : _actors) {
-			// Players are handled separately, dying objects (with a death transition running) are already dead
-			if (actor->GetState(Actors::ActorState::IsDestroyed) || actor->GetState(Actors::ActorState::PreserveOnRollback) ||
+			// Players go separately, dying objects are dead already, what survives a death isn't in a checkpoint
+			if (actor->GetState(Actors::ActorState::IsDestroyed) || (forCheckpoint && actor->GetState(Actors::ActorState::PreserveOnRollback)) ||
 				actor->GetHealth() <= 0 || runtime_cast<Actors::Player>(actor) != nullptr) {
 				continue;
 			}
 
 			bool drivenByScript = false;
 #if defined(WITH_ANGELSCRIPT)
-			// What a level script drives is made again by its events and by the script, as JJ2+ starts all objects again after
-			// a death - a stored copy came back next to them, after every death once more
+			// What a script made itself is in the state of the script, it's made again from there
+			if (_scripts != nullptr && _scripts->IsKeptInScriptState(actor.get())) {
+				continue;
+			}
+			// What a level script drives is made again by its events and the script, as JJ2+ restarts objects after a death
 			drivenByScript = (actor->GetUpdateOverride() != nullptr);
 #endif
-			if (!drivenByScript && actor->GetState(Actors::ActorState::Initialized) && actor->IsSerializable() && _eventSpawner.CanSpawn(actor->_spawnEventType)) {
+			// Only an object of no event is kept by its kind
+			EventType persistentType = (actor->_spawnEventType == EventType::Empty ? actor->GetPersistentType() : EventType::Empty);
+			// A boss starts over after a death, so a checkpoint gets it from its event as it was before the fight
+			bool restartsAfterDeath = (forCheckpoint && actor->RestartsAfterDeath());
+			if (!drivenByScript && !restartsAfterDeath && actor->GetState(Actors::ActorState::Initialized) && actor->IsSerializable() && _eventSpawner.CanSpawn(actor->_spawnEventType)) {
 				serializable.push_back(actor.get());
 			} else if ((actor->_state & (Actors::ActorState::IsCreatedFromEventMap | Actors::ActorState::IsFromGenerator)) != Actors::ActorState::None) {
-				// Objects that cannot be stored are spawned again from their events, the others are transient
+				// Objects that cannot be stored are spawned again from their events
 				respawnable.push_back(actor.get());
+			} else if (persistentType != EventType::Empty && actor->GetState(Actors::ActorState::Initialized) &&
+				!(forCheckpoint && Actors::ActorBase::IsLeftOutOfCheckpoint(persistentType))) {
+				// Objects of no event (shots, what enemies leave behind) are made again by their kind
+				persistent.push_back(actor.get());
 			}
 		}
+
+		// The objects refer to each other by their indices, see Actors::ActorStateArchive::Ref()
+		context.AddStored(arrayView(serializable.data(), serializable.size()));
+		context.AddStored(arrayView(persistent.data(), persistent.size()));
+
+		MemoryStream actorState(1024);
+		auto writeActorState = [&dest, &actorState, &context](Actors::ActorBase* actor) {
+			// With its size, an object that reads back less or more can't break the objects that follow
+			actorState.Seek(0, SeekOrigin::Begin);
+			actorState.SetSize(0);
+			Actors::ActorStateArchive ar(actorState, false, context);
+			actor->OnPersistState(ar);
+			dest.WriteVariableUint32((std::uint32_t)actorState.GetSize());
+			dest.Write(actorState.GetBuffer(), actorState.GetSize());
+		};
 
 		dest.WriteVariableUint32((std::uint32_t)serializable.size());
 		for (Actors::ActorBase* actor : serializable) {
@@ -2650,13 +2835,7 @@ namespace Jazz2
 			dest.WriteVariableInt32(actor->_spawnPos.Z);
 			dest.WriteVariableUint32((std::uint32_t)(actor->_state & InstantiationFlags));
 			dest.WriteValueAsLE<float>(actor->_spawnFrames);
-
-			// Each object is stored with its size, so a single object that doesn't read back exactly what it wrote
-			// cannot break all the objects that follow
-			MemoryStream actorState(256);
-			actor->OnSerializeState(actorState);
-			dest.WriteVariableUint32((std::uint32_t)actorState.GetSize());
-			dest.Write(actorState.GetBuffer(), actorState.GetSize());
+			writeActorState(actor);
 		}
 
 		dest.WriteVariableUint32((std::uint32_t)respawnable.size());
@@ -2665,49 +2844,157 @@ namespace Jazz2
 			dest.WriteVariableInt32(actor->_originTile.Y);
 			dest.WriteValue<std::uint8_t>(actor->GetState(Actors::ActorState::IsFromGenerator) ? 1 : 0);
 		}
+
+		dest.WriteVariableUint32((std::uint32_t)persistent.size());
+		for (Actors::ActorBase* actor : persistent) {
+			std::uint8_t params[Events::EventSpawner::SpawnParamsSize] = {};
+			actor->GetPersistentParams(params);
+			dest.WriteValueAsLE<std::uint16_t>((std::uint16_t)actor->GetPersistentType());
+			dest.Write(params, sizeof(params));
+			dest.WriteVariableInt32(actor->_spawnPos.X);
+			dest.WriteVariableInt32(actor->_spawnPos.Y);
+			dest.WriteVariableInt32(actor->_spawnPos.Z);
+			writeActorState(actor);
+		}
 	}
 
-	void LevelHandler::InitializeActorsFromStream(Stream& src)
+	bool LevelHandler::InitializeActorsFromStream(MemoryStream& src, Actors::ActorStateContext& context)
 	{
-		SmallVector<std::uint8_t, 0> actorState;
+		// Everything is read first, nothing changes if it's damaged; the states are read in place
+		struct StoredActor {
+			EventType Type;
+			std::uint8_t Params[Events::EventSpawner::SpawnParamsSize];
+			Vector3i SpawnPos;
+			Actors::ActorState Flags;
+			float SpawnFrames;
+			const std::uint8_t* State;
+			std::uint32_t StateSize;
+			bool Persistent;
+			bool Failed;
+		};
+		struct RespawnedEvent {
+			Vector2i Tile;
+			bool FromGenerator;
+		};
 
-		std::uint32_t actorCount = src.ReadVariableUint32();
-		for (std::uint32_t i = 0; i < actorCount; i++) {
-			EventType eventType = (EventType)src.ReadValueAsLE<std::uint16_t>();
-			std::uint8_t eventParams[Events::EventSpawner::SpawnParamsSize];
-			src.Read(eventParams, sizeof(eventParams));
-			Vector3i spawnPos;
-			spawnPos.X = src.ReadVariableInt32();
-			spawnPos.Y = src.ReadVariableInt32();
-			spawnPos.Z = src.ReadVariableInt32();
-			Actors::ActorState flags = (Actors::ActorState)src.ReadVariableUint32();
-			float spawnFrames = src.ReadValueAsLE<float>();
-			std::uint32_t actorStateSize = src.ReadVariableUint32();
-			actorState.resize_for_overwrite(actorStateSize);
-			src.Read(actorState.data(), actorStateSize);
+		StateArchive ar(src, true);
+		SmallVector<StoredActor, 0> storedActors;
+		SmallVector<RespawnedEvent, 0> respawnedEvents;
+		auto readStoredActor = [&ar, &src, &storedActors](bool persistent) {
+			StoredActor& stored = storedActors.emplace_back();
+			stored.Persistent = persistent;
+			ar.ValueAsLE<std::uint16_t>(stored.Type);
+			ar.Bytes(stored.Params, sizeof(stored.Params));
+			ar.VariableInt32(stored.SpawnPos.X);
+			ar.VariableInt32(stored.SpawnPos.Y);
+			ar.VariableInt32(stored.SpawnPos.Z);
+			if (!persistent) {
+				ar.VariableUint32(stored.Flags);
+				stored.Flags &= Actors::ActorState::InstantiationFlags;
+				ar.ValueAsLE(stored.SpawnFrames);
+			}
+			ar.Count(stored.StateSize);
+			stored.State = (ar.HasError() ? nullptr : src.GetCurrentPointer(stored.StateSize));
+		};
 
-			// The object is spawned again exactly as the first time, and only then its live state is applied
-			std::shared_ptr<Actors::ActorBase> actor = _eventSpawner.SpawnEvent(eventType, eventParams, flags, spawnPos);
-			if (actor == nullptr) {
-				if ((flags & (Actors::ActorState::IsCreatedFromEventMap | Actors::ActorState::IsFromGenerator)) != Actors::ActorState::None) {
-					Vector2i originTile = _eventMap->GetOriginTile(Vector2i(spawnPos.X, spawnPos.Y), eventType);
-					if ((flags & Actors::ActorState::IsFromGenerator) == Actors::ActorState::IsFromGenerator) {
-						_eventMap->ResetGenerator(originTile.X, originTile.Y);
-					}
-					_eventMap->Deactivate(originTile.X, originTile.Y);
+		// The fewest bytes a stored object, an event to spawn again and an object kept by its kind take
+		std::uint32_t actorCount = 0;
+		ar.Count(actorCount, 27);
+		storedActors.reserve(actorCount);
+		for (std::uint32_t i = 0; i < actorCount && !ar.HasError(); i++) {
+			readStoredActor(false);
+		}
+		std::uint32_t respawnCount = 0;
+		ar.Count(respawnCount, 3);
+		respawnedEvents.reserve(respawnCount);
+		for (std::uint32_t i = 0; i < respawnCount && !ar.HasError(); i++) {
+			RespawnedEvent& respawned = respawnedEvents.emplace_back();
+			ar.VariableInt32(respawned.Tile.X);
+			ar.VariableInt32(respawned.Tile.Y);
+			ar.Bool(respawned.FromGenerator);
+		}
+		// A checkpoint of a saved game of an older version ends here
+		std::uint32_t persistentCount = 0;
+		if (ar.GetRemainingBytes() > 0) {
+			ar.Count(persistentCount, 22);
+		}
+		storedActors.reserve(storedActors.size() + persistentCount);
+		for (std::uint32_t i = 0; i < persistentCount && !ar.HasError(); i++) {
+			readStoredActor(true);
+		}
+		if (ar.HasError()) {
+			LOGE("Objects of level \"{}\" can't be restored, their state is damaged", _levelName);
+			return false;
+		}
+
+		auto deactivateEvent = [this](const StoredActor& stored) {
+			if ((stored.Flags & (Actors::ActorState::IsCreatedFromEventMap | Actors::ActorState::IsFromGenerator)) != Actors::ActorState::None) {
+				Vector2i originTile = _eventMap->GetOriginTile(Vector2i(stored.SpawnPos.X, stored.SpawnPos.Y), stored.Type);
+				if ((stored.Flags & Actors::ActorState::IsFromGenerator) == Actors::ActorState::IsFromGenerator) {
+					_eventMap->ResetGenerator(originTile.X, originTile.Y);
 				}
+				_eventMap->Deactivate(originTile.X, originTile.Y);
+			}
+		};
+
+		for (const RespawnedEvent& respawned : respawnedEvents) {
+			if (respawned.FromGenerator) {
+				_eventMap->ResetGenerator(respawned.Tile.X, respawned.Tile.Y);
+			}
+			_eventMap->Deactivate(respawned.Tile.X, respawned.Tile.Y);
+		}
+
+		// All the objects are made first, so they can refer to each other in any order; one that can't be made keeps its index
+		context.ReserveRestored(storedActors.size());
+		_activatingRestoredActors = true;
+		for (const StoredActor& stored : storedActors) {
+			std::shared_ptr<Actors::ActorBase> actor;
+			if (stored.Persistent) {
+				actor = Actors::ActorBase::CreatePersistentActor(stored.Type);
+				if (actor != nullptr) {
+					actor->OnActivated(Actors::ActorActivationDetails(this, stored.SpawnPos, stored.Params));
+				} else {
+					LOGW("Object of unknown kind {} isn't restored", (std::uint32_t)stored.Type);
+				}
+			} else {
+				// The object is spawned again exactly as the first time, and only then its live state is applied
+				actor = _eventSpawner.SpawnEvent(stored.Type, stored.Params, stored.Flags, stored.SpawnPos);
+				if (actor != nullptr) {
+					actor->_spawnFrames = stored.SpawnFrames;
+				} else {
+					deactivateEvent(stored);
+				}
+			}
+			context.AddRestored(Death::move(actor));
+		}
+		_activatingRestoredActors = false;
+
+		ArrayView<const std::shared_ptr<Actors::ActorBase>> restored = context.GetRestored();
+		for (std::size_t i = 0; i < restored.size(); i++) {
+			Actors::ActorBase* actor = restored[i].get();
+			if (actor == nullptr) {
 				continue;
 			}
-
-			actor->_spawnFrames = spawnFrames;
-
-			MemoryStream actorStateStream(actorState.data(), (std::int64_t)actorStateSize);
-			actor->OnDeserializeState(actorStateStream);
-			if (actorStateStream.GetPosition() != (std::int64_t)actorStateSize) {
-				LOGW("Object of event type {} read {} bytes of its state instead of {}", (std::uint32_t)eventType,
-					actorStateStream.GetPosition(), actorStateSize);
+			StoredActor& stored = storedActors[i];
+			MemoryStream stateSrc(stored.State, std::int64_t(stored.StateSize));
+			Actors::ActorStateArchive stateAr(stateSrc, true, context);
+			actor->OnPersistState(stateAr);
+			if (stateAr.HasError() || stateSrc.GetPosition() != stateSrc.GetSize()) {
+				LOGW("Object of event type {} (kind {}) isn't restored, it read {} of {} bytes of its state", (std::uint32_t)actor->_spawnEventType,
+					(std::uint32_t)stored.Type, stateSrc.GetPosition(), stored.StateSize);
+				stored.Failed = true;
+				actor->_state |= Actors::ActorState::IsDestroyed;
+				if (!stored.Persistent) {
+					deactivateEvent(stored);
+				}
 			}
+		}
 
+		for (std::size_t i = 0; i < restored.size(); i++) {
+			const std::shared_ptr<Actors::ActorBase>& actor = restored[i];
+			if (actor == nullptr || storedActors[i].Failed) {
+				continue;
+			}
 			AddActor(actor);
 
 			// The events are marked as active, so the objects are not spawned for the second time
@@ -2719,16 +3006,28 @@ namespace Jazz2
 			}
 		}
 
-		std::uint32_t respawnCount = src.ReadVariableUint32();
-		for (std::uint32_t i = 0; i < respawnCount; i++) {
-			std::int32_t x = src.ReadVariableInt32();
-			std::int32_t y = src.ReadVariableInt32();
-			bool fromGenerator = (src.ReadValue<std::uint8_t>() != 0);
-			if (fromGenerator) {
-				_eventMap->ResetGenerator(x, y);
+		for (std::size_t i = 0; i < restored.size(); i++) {
+			if (restored[i] != nullptr && !storedActors[i].Failed) {
+				restored[i]->OnStateRestored();
 			}
-			_eventMap->Deactivate(x, y);
 		}
+		for (std::size_t i = 0; i < restored.size(); i++) {
+			if (storedActors[i].Failed) {
+				context.DropRestored(i);
+			}
+		}
+
+#if defined(WITH_AUDIO)
+		// A looping sound an object keeps goes on, the sounds the objects make as new ones aren't heard
+		for (auto& sound : _restoringSounds) {
+			if (sound->IsLooping() && sound.use_count() > 1) {
+				sound->Play();
+				_playingSounds.push_back(Death::move(sound));
+			}
+		}
+		_restoringSounds.clear();
+#endif
+		return true;
 	}
 
 	void LevelHandler::SerializeLevelState(Stream& dest, StringView specialLevel, bool secretExit)
@@ -2759,29 +3058,46 @@ namespace Jazz2
 		_tileMap->SerializeSnapshotToStream(dest);
 		_eventMap->SerializeSnapshotToStream(dest);
 
+		Actors::ActorStateContext context(this);
 		dest.WriteValue<std::uint8_t>((std::uint8_t)_players.size());
 		for (Actors::Player* player : _players) {
 			dest.WriteValue<std::uint8_t>(player->GetPlayerIndex());
 			dest.WriteValue<std::uint8_t>((std::uint8_t)player->GetPersistentPlayerType());
 			MemoryStream playerState(512);
-			static_cast<Actors::ActorBase*>(player)->OnSerializeState(playerState);
+			Actors::ActorStateArchive ar(playerState, false, context);
+			static_cast<Actors::ActorBase*>(player)->OnPersistState(ar);
 			dest.WriteVariableUint32((std::uint32_t)playerState.GetSize());
 			dest.Write(playerState.GetBuffer(), playerState.GetSize());
 		}
 
-		SerializeActorsToStream(dest);
+		SerializeActorsToStream(dest, false, context);
 
 		WriteSnapshotData(dest, &_checkpointSnapshot);
 		// A special level can lead to another special level, then both of them have to be returned from
 		WriteSnapshotData(dest, _returnLevelState.get());
 
 		// The special level the state is left to is stored as completed already, because the state is restored only
-		// once it's completed (see PrepareNextLevelInitialization())
-		dest.WriteVariableUint32((std::uint32_t)_completedSpecialLevels.size() + 1);
+		// once it's completed (see PrepareNextLevelInitialization()); a saved game leaves to none
+		dest.WriteVariableUint32((std::uint32_t)_completedSpecialLevels.size() + (specialLevel.empty() ? 0 : 1));
 		for (const String& level : _completedSpecialLevels) {
 			WriteSnapshotString(dest, level);
 		}
-		WriteSnapshotString(dest, specialLevel);
+		if (!specialLevel.empty()) {
+			WriteSnapshotString(dest, specialLevel);
+		}
+
+		// The script as it is now, it refers to the stored objects by their indices; written in place, its size afterwards
+		std::int64_t scriptStateSizePosition = dest.GetPosition();
+		dest.WriteValueAsLE<std::uint32_t>(0);
+#if defined(WITH_ANGELSCRIPT)
+		if (_scripts != nullptr) {
+			_scripts->SerializeState(dest, context);
+		}
+#endif
+		std::int64_t scriptStateEnd = dest.GetPosition();
+		dest.Seek(scriptStateSizePosition, SeekOrigin::Begin);
+		dest.WriteValueAsLE<std::uint32_t>((std::uint32_t)(scriptStateEnd - scriptStateSizePosition - (std::int64_t)sizeof(std::uint32_t)));
+		dest.Seek(scriptStateEnd, SeekOrigin::Begin);
 	}
 
 	bool LevelHandler::InitializeFromLevelState(const LevelStateSnapshot& state, const LevelInitialization& levelInit)
@@ -2852,15 +3168,22 @@ namespace Jazz2
 			return false;
 		}
 
-		SmallVector<std::uint8_t, 0> playerState;
+		Actors::ActorStateContext context(this);
+		LevelStateSnapshot playerState;
 		std::uint32_t playerCount = src.ReadValue<std::uint8_t>();
+		if (playerCount > (std::uint32_t)ControlScheme::MaxSupportedPlayers) {
+			LOGE("Cannot restore level \"{}\", the state is damaged", _levelName);
+			return false;
+		}
 		_players.reserve(playerCount);
 		for (std::uint32_t i = 0; i < playerCount; i++) {
 			std::uint8_t playerIndex = src.ReadValue<std::uint8_t>();
 			PlayerType playerType = (PlayerType)src.ReadValue<std::uint8_t>();
-			std::uint32_t playerStateSize = src.ReadVariableUint32();
-			playerState.resize_for_overwrite(playerStateSize);
-			src.Read(playerState.data(), playerStateSize);
+			if (playerIndex >= ControlScheme::MaxSupportedPlayers || playerType < PlayerType::Jazz || playerType > PlayerType::Bird2 ||
+				!ReadSnapshotData(src, playerState)) {
+				LOGE("Cannot restore level \"{}\", the state is damaged", _levelName);
+				return false;
+			}
 
 			std::shared_ptr<Actors::Player> player = CreateResumablePlayer((std::int32_t)i);
 			Actors::Player* ptr = player.get();
@@ -2870,11 +3193,17 @@ namespace Jazz2
 
 			// The viewport has to be assigned before the state is applied, see Initialize(Stream&, std::uint16_t)
 			AssignViewport(ptr);
-			MemoryStream playerStateStream(playerState.data(), (std::int64_t)playerStateSize);
-			static_cast<Actors::ActorBase*>(ptr)->OnDeserializeState(playerStateStream);
+			MemoryStream playerStateStream(playerState.data(), (std::int64_t)playerState.size());
+			Actors::ActorStateArchive ar(playerStateStream, true, context);
+			static_cast<Actors::ActorBase*>(ptr)->OnPersistState(ar);
 
 			_players.push_back(ptr);
 			AddActor(player);
+
+			if (ar.HasError() || playerStateStream.GetPosition() != playerStateStream.GetSize()) {
+				LOGE("Cannot restore level \"{}\", the state of a player is damaged", _levelName);
+				return false;
+			}
 
 			// Apply the progress made in the special level, the player appears on the spot the level was left from
 			if (i < (std::uint32_t)LevelInitialization::MaxPlayerCount && levelInit.PlayerCarryOvers[i].Type != PlayerType::None) {
@@ -2890,17 +3219,27 @@ namespace Jazz2
 		// because some of them derive their phase from the elapsed time when they're spawned
 		_elapsedFrames = elapsedFrames;
 
-		InitializeActorsFromStream(src);
-
-		ReadSnapshotData(src, _checkpointSnapshot);
-
 		LevelStateSnapshot returnLevelState;
-		ReadSnapshotData(src, returnLevelState);
+		if (!InitializeActorsFromStream(src, context) || !ReadSnapshotData(src, _checkpointSnapshot) || !ReadSnapshotData(src, returnLevelState)) {
+			LOGE("Cannot restore level \"{}\", the state is damaged", _levelName);
+			return false;
+		}
 		if (!returnLevelState.empty()) {
 			_returnLevelState = std::make_shared<LevelStateSnapshot>(Death::move(returnLevelState));
 		}
 
 		ReadSnapshotStrings(src, _completedSpecialLevels);
+		_pendingScriptRestore = {};
+		std::uint32_t scriptStateSize = (GetRemainingBytes(src) >= (std::int64_t)sizeof(std::uint32_t) ? src.ReadValueAsLE<std::uint32_t>() : 0);
+		if (scriptStateSize > 0 && (std::int64_t)scriptStateSize <= GetRemainingBytes(src)) {
+			_pendingScriptRestore.State.resize_for_overwrite(scriptStateSize);
+			src.Read(_pendingScriptRestore.State.data(), scriptStateSize);
+			auto restored = context.GetRestored();
+			_pendingScriptRestore.RestoredActors.reserve(restored.size());
+			for (const auto& actor : restored) {
+				_pendingScriptRestore.RestoredActors.push_back(actor);
+			}
+		}
 
 		if (!_players.empty() && (levelBoundsLeft != _levelBounds.X || levelBoundsWidth != _levelBounds.W)) {
 			LimitCameraView(_players[0], _players[0]->GetPos(), levelBoundsLeft, levelBoundsWidth);
@@ -2912,6 +3251,11 @@ namespace Jazz2
 		resolver.PreloadDeferredAnimations();
 
 		OnInitialized();
+
+		// The level was left after it began, onLevelBegin() won't run again, see ProcessEvents()
+		if (_checkpointCreated) {
+			ApplyPendingScriptState();
+		}
 
 		return true;
 	}
@@ -3085,12 +3429,14 @@ namespace Jazz2
 				_checkpointCreated = true;
 				_eventMap->CreateCheckpointForRollback();
 				_tileMap->CreateCheckpointForRollback();
-				CreateCheckpointSnapshot();
 #if defined(WITH_ANGELSCRIPT)
 				if (_scripts != nullptr) {
 					_scripts->OnLevelBegin();
 				}
 #endif
+				// A resumed game gets the state of its script once the script began, before it runs for the first time
+				ApplyPendingScriptState();
+				CreateCheckpointSnapshot();
 			}
 		}
 

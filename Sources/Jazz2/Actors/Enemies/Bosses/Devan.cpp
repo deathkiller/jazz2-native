@@ -39,8 +39,9 @@ namespace Jazz2::Actors::Bosses
 	static constexpr AnimState DemonFireball = (AnimState)36;
 
 	Devan::Devan()
-		: _state(State::Waiting), _stateTime(0.0f), _endText(0), _shots(0), _isDemon(false),
-			_isDead(false), _evalAcc(0.0f), _jumpTicks(0.0f)
+		: _state(State::Waiting), _stateTime(0.0f), _attackTime(0.0f), _shots(0), _isDemon(false), _isDead(false), _endText(0),
+			_evalAcc(0.0f), _demonTicks(0.0f), _hoverSet(false), _hoverX(0.0f), _hoverY(0.0f), _jumpTicks(0.0f), _jumpLaunched(false),
+			_fellOffLedge(false)
 	{
 	}
 
@@ -81,6 +82,36 @@ namespace Jazz2::Actors::Bosses
 		SetState(ActorState::CollideWithOtherActors, true);
 
 		return true;
+	}
+
+	void Devan::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		ar.VariableInt32(_state);
+		for (float* value : { &_stateTime, &_attackTime, &_lastPos.X, &_lastPos.Y, &_originPos.X, &_originPos.Y, &_evalAcc, &_demonTicks,
+			&_hoverX, &_hoverY, &_demonVel.X, &_demonVel.Y, &_jumpTicks }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.VariableInt32(_shots);
+		ar.Flags8(_isDemon, _isDead, _hoverSet, _jumpLaunched, _fellOffLedge);
+		ar.Ref(_demonTarget);
+
+		std::uint32_t transition = (_currentTransition != nullptr ? (std::uint32_t)_currentTransition->State : UINT32_MAX);
+		float animDuration = _renderer.AnimDuration;
+		float animTime = _renderer.AnimTime;
+		ar.VariableUint32(transition);
+		ar.ValueAsLE(animDuration);
+		ar.ValueAsLE(animTime);
+
+		if (ar.IsSaving()) {
+			return;
+		}
+		if (transition != UINT32_MAX) {
+			PlayTransition((AnimState)transition);
+		}
+		_renderer.AnimDuration = animDuration;
+		_renderer.AnimTime = animTime;
 	}
 
 	void Devan::OnUpdate(float timeMult)
@@ -140,13 +171,7 @@ namespace Jazz2::Actors::Bosses
 					_renderer.SetDrawEnabled(true);
 
 					_state = State::Transition;
-					SetTransition(AnimState::TransitionWarpIn, false, [this]() {
-						_state = State::Idling;
-						_stateTime = IdleTime;
-
-						SetState(ActorState::IsInvulnerable, false);
-						_canHurtPlayer = true;
-					});
+					PlayTransition(AnimState::TransitionWarpIn);
 				}
 
 				break;
@@ -181,18 +206,7 @@ namespace Jazz2::Actors::Bosses
 					_levelHandler->AddActor(gun);
 
 					_state = State::Transition;
-					SetTransition(DisarmedStart, false, [this]() {
-						SetAnimation(DemonFly);
-						SetTransition(DemonTransformStart, false, [this]() {
-							SetState(ActorState::ApplyGravitation, false);
-							_state = State::DemonFlying;
-							_attackTime = DemonFlightTime;
-							_demonTicks = 0.0f;
-							_hoverSet = false;
-
-							_lastPos = _pos;
-						});
-					});
+					PlayTransition(DisarmedStart);
 					break;
 				}
 
@@ -253,9 +267,7 @@ namespace Jazz2::Actors::Bosses
 					_state = State::Transition;
 
 					SetState(ActorState::SkipPerPixelCollisions, false);
-					SetTransition(CrouchEnd, false, [this]() {
-						StartRunning();
-					});
+					PlayTransition(CrouchEnd);
 				}
 				break;
 			}
@@ -271,37 +283,14 @@ namespace Jazz2::Actors::Bosses
 
 			case State::DemonSpewingFireball: {
 				_state = State::Transition;
-				SetTransition(DemonSpewFireball, false, [this]() {
-					PlaySfx("SpitFireball"_s);
-
-					std::shared_ptr<Fireball> fireball = std::make_shared<Fireball>();
-					std::uint8_t fireballParams[2] = { (std::uint8_t)(IsFacingLeft() ? 1 : 0), (std::uint8_t)GetDifficultyIndex() };
-					fireball->OnActivated(ActorActivationDetails(
-						_levelHandler,
-						Vector3i((std::int32_t)_pos.X + (IsFacingLeft() ? -26 : 26), (std::int32_t)_pos.Y - 14, _renderer.GetLayer() + 2),
-						fireballParams
-					));
-					_levelHandler->AddActor(fireball);
-
-					SetTransition(DemonSpewFireballEnd, false, [this]() {
-						_state = State::DemonFlying;
-
-						_attackTime = DemonFlightTime;
-						_demonTicks = 0.0f;
-						_hoverSet = false;
-					});
-				});
+				PlayTransition(DemonSpewFireball);
 				break;
 			}
 
 			case State::Falling: {
 				if (GetState(ActorState::CanJump)) {
 					_state = State::Transition;
-					SetTransition(DisorientedStart, false, [this]() {
-						_state = State::Disoriented;
-						_stateTime = DisorientedTicks / TicksPerFrame;
-						SetAnimation(Disoriented);
-					});
+					PlayTransition(DisorientedStart);
 				}
 				break;
 			}
@@ -309,9 +298,7 @@ namespace Jazz2::Actors::Bosses
 			case State::Disoriented: {
 				if (_stateTime <= 0.0f) {
 					_state = State::Transition;
-					SetTransition(DisorientedWarpOut, false, [this]() {
-						BossBase::OnPerish(nullptr);
-					});
+					PlayTransition(DisorientedWarpOut);
 				}
 				break;
 			}
@@ -347,13 +334,7 @@ namespace Jazz2::Actors::Bosses
 		SetState(ActorState::ApplyGravitation, false);
 
 		_state = State::Transition;
-		SetTransition(DemonTransformEnd, false, [this]() {
-			SetState(ActorState::ApplyGravitation, true);
-
-			_isDemon = false;
-			_state = State::Falling;
-			SetAnimation(AnimState::Freefall);
-		});
+		PlayTransition(DemonTransformEnd);
 
 		return false;
 	}
@@ -441,23 +422,106 @@ namespace Jazz2::Actors::Bosses
 		MoveInstantly(_lastPos, MoveType::Absolute | MoveType::Force);
 	}
 
-	void Devan::Shoot()
+	void Devan::PlayTransition(AnimState state)
 	{
-		PlaySfx("Shoot"_s);
+		SetTransition(state, false, [this, state]() {
+			OnTransitionFinished(state);
+		});
+	}
 
-		SetTransition(ShootInProgress, false, [this]() {
-			std::shared_ptr<Bullet> bullet = std::make_shared<Bullet>();
-			std::uint8_t bulletParams[2] = { (std::uint8_t)(IsFacingLeft() ? 1 : 0), (std::uint8_t)GetDifficultyIndex() };
-			bullet->OnActivated(ActorActivationDetails(
-				_levelHandler,
-				Vector3i((std::int32_t)_pos.X + (IsFacingLeft() ? -24 : 24), (std::int32_t)_pos.Y + 2, _renderer.GetLayer() + 2),
-				bulletParams
-			));
-			_levelHandler->AddActor(bullet);
+	void Devan::OnTransitionFinished(AnimState state)
+	{
+		switch (state) {
+			case AnimState::TransitionWarpIn: {
+				_state = State::Idling;
+				_stateTime = IdleTime;
 
-			_shots++;
+				SetState(ActorState::IsInvulnerable, false);
+				_canHurtPlayer = true;
+				break;
+			}
+			case DisarmedStart: {
+				SetAnimation(DemonFly);
+				PlayTransition(DemonTransformStart);
+				break;
+			}
+			case DemonTransformStart: {
+				SetState(ActorState::ApplyGravitation, false);
+				_state = State::DemonFlying;
+				_attackTime = DemonFlightTime;
+				_demonTicks = 0.0f;
+				_hoverSet = false;
 
-			SetTransition(ShootEnd, false, [this]() {
+				_lastPos = _pos;
+				break;
+			}
+			case DemonSpewFireball: {
+				PlaySfx("SpitFireball"_s);
+
+				std::shared_ptr<Fireball> fireball = std::make_shared<Fireball>();
+				std::uint8_t fireballParams[2] = { (std::uint8_t)(IsFacingLeft() ? 1 : 0), (std::uint8_t)GetDifficultyIndex() };
+				fireball->OnActivated(ActorActivationDetails(
+					_levelHandler,
+					Vector3i((std::int32_t)_pos.X + (IsFacingLeft() ? -26 : 26), (std::int32_t)_pos.Y - 14, _renderer.GetLayer() + 2),
+					fireballParams
+				));
+				_levelHandler->AddActor(fireball);
+
+				PlayTransition(DemonSpewFireballEnd);
+				break;
+			}
+			case DemonSpewFireballEnd: {
+				_state = State::DemonFlying;
+
+				_attackTime = DemonFlightTime;
+				_demonTicks = 0.0f;
+				_hoverSet = false;
+				break;
+			}
+			case DemonTransformEnd: {
+				SetState(ActorState::ApplyGravitation, true);
+
+				_isDemon = false;
+				_state = State::Falling;
+				SetAnimation(AnimState::Freefall);
+				break;
+			}
+			case DisorientedStart: {
+				_state = State::Disoriented;
+				_stateTime = DisorientedTicks / TicksPerFrame;
+				SetAnimation(Disoriented);
+				break;
+			}
+			case DisorientedWarpOut: {
+				BossBase::OnPerish(nullptr);
+				break;
+			}
+			case AnimState::TransitionRunToIdle: {
+				PlayTransition(ShootStart);
+				SetAnimationTicks(ShootStartTicks);
+				break;
+			}
+			case ShootStart: {
+				Shoot();
+				break;
+			}
+			case ShootInProgress: {
+				std::shared_ptr<Bullet> bullet = std::make_shared<Bullet>();
+				std::uint8_t bulletParams[2] = { (std::uint8_t)(IsFacingLeft() ? 1 : 0), (std::uint8_t)GetDifficultyIndex() };
+				bullet->OnActivated(ActorActivationDetails(
+					_levelHandler,
+					Vector3i((std::int32_t)_pos.X + (IsFacingLeft() ? -24 : 24), (std::int32_t)_pos.Y + 2, _renderer.GetLayer() + 2),
+					bulletParams
+				));
+				_levelHandler->AddActor(bullet);
+
+				_shots++;
+
+				PlayTransition(ShootEnd);
+				SetAnimationTicks(ShotRecoverTicks);
+				break;
+			}
+			case ShootEnd: {
 				// It keeps firing while the player stays in front of it and level with it, a shot every 8 ticks
 				bool again = false;
 				if (_shots < MaxShots) {
@@ -473,17 +537,31 @@ namespace Jazz2::Actors::Bosses
 				} else {
 					Run();
 				}
-			});
-			SetAnimationTicks(ShotRecoverTicks);
-		});
+				break;
+			}
+			case CrouchEnd:
+			case ShootEnd2: {
+				StartRunning();
+				break;
+			}
+			default: {
+				// Nothing follows the other transitions (crouching, turning)
+				break;
+			}
+		}
+	}
+
+	void Devan::Shoot()
+	{
+		PlaySfx("Shoot"_s);
+
+		PlayTransition(ShootInProgress);
 		SetAnimationTicks(ShotAimTicks);
 	}
 
 	void Devan::Run()
 	{
-		SetTransition(ShootEnd2, false, [this]() {
-			StartRunning();
-		});
+		PlayTransition(ShootEnd2);
 		SetAnimationTicks(ShootEndTicks);
 	}
 
@@ -534,12 +612,7 @@ namespace Jazz2::Actors::Bosses
 				_shots = 0;
 				_state = State::Transition;
 				// The lengths of the shooting animations are measured in JJ2+
-				SetTransition(AnimState::TransitionRunToIdle, false, [this]() {
-					SetTransition(ShootStart, false, [this]() {
-						Shoot();
-					});
-					SetAnimationTicks(ShootStartTicks);
-				});
+				PlayTransition(AnimState::TransitionRunToIdle);
 				SetAnimationTicks(RunStopTicks);
 			} else if (distanceSqr > CrouchDistanceSqr && player->HasFiredWithin(RecentFireFrames)) {
 				Crouch();
@@ -574,6 +647,7 @@ namespace Jazz2::Actors::Bosses
 		SetAnimation(AnimState::Jump);
 	}
 	Devan::DisarmedGun::DisarmedGun()
+		: _timeLeft(0.0f)
 	{
 	}
 
@@ -595,6 +669,23 @@ namespace Jazz2::Actors::Bosses
 		async_return true;
 	}
 
+	EventType Devan::DisarmedGun::GetPersistentType() const
+	{
+		return EventType::SpawnedDevanDisarmedGun;
+	}
+
+	void Devan::DisarmedGun::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = (IsFacingLeft() ? 1 : 0);
+	}
+
+	void Devan::DisarmedGun::OnPersistState(ActorStateArchive& ar)
+	{
+		ActorBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
+	}
+
 	void Devan::DisarmedGun::OnUpdate(float timeMult)
 	{
 		ActorBase::OnUpdate(timeMult);
@@ -610,6 +701,7 @@ namespace Jazz2::Actors::Bosses
 	}
 
 	Devan::Bullet::Bullet()
+		: _timeLeft(0.0f)
 	{
 	}
 
@@ -629,6 +721,24 @@ namespace Jazz2::Actors::Bosses
 		SetAnimation(DevanBullet);
 
 		async_return true;
+	}
+
+	EventType Devan::Bullet::GetPersistentType() const
+	{
+		return EventType::EnemyShotDevanBullet;
+	}
+
+	void Devan::Bullet::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = (IsFacingLeft() ? 1 : 0);
+		params[1] = (std::uint8_t)GetDifficultyIndex();
+	}
+
+	void Devan::Bullet::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
 	}
 
 	void Devan::Bullet::OnUpdate(float timeMult)
@@ -683,6 +793,7 @@ namespace Jazz2::Actors::Bosses
 	}
 
 	Devan::Fireball::Fireball()
+		: _timeLeft(0.0f)
 	{
 	}
 
@@ -702,6 +813,24 @@ namespace Jazz2::Actors::Bosses
 		SetAnimation(DemonFireball);
 
 		async_return true;
+	}
+
+	EventType Devan::Fireball::GetPersistentType() const
+	{
+		return EventType::EnemyShotDevanFireball;
+	}
+
+	void Devan::Fireball::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = (IsFacingLeft() ? 1 : 0);
+		params[1] = (std::uint8_t)GetDifficultyIndex();
+	}
+
+	void Devan::Fireball::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
 	}
 
 	void Devan::Fireball::OnUpdate(float timeMult)

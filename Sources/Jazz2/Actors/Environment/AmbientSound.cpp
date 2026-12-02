@@ -85,18 +85,18 @@ namespace Jazz2::Actors::Environment
 			_sound->SetPosition(Vector3f(_pos.X, _pos.Y, 100.0f));
 		}
 
-		// A looping ambience that reports itself stopped was stopped by something other than this actor,
-		// which starts it once and otherwise only stops it in the destructor. The audio device releases
-		// every player when it decides the output has gone away (see
-		// AudioDeviceBase::CheckForStalledSources()), and nothing would ever start this one again - the
-		// region would simply be silent for the rest of the level. Retried about once a second, so a
-		// device that is genuinely gone is not asked every frame.
-		if (_sound != nullptr && _sound->IsStopped()) {
+		// One it got no sound for or that something else stopped (a lost device) is started again about once a second
+		bool silent = (_sound == nullptr ? _gain > 0.0f : (!_sound->IsPlaying() && !_sound->IsPaused()));
+		if (silent) {
 			if (_restartDelay > 0.0f) {
 				_restartDelay -= timeMult;
 			} else {
 				_restartDelay = RestartDelay;
-				_sound->Play();
+				if (_sound == nullptr) {
+					StartSound();
+				} else {
+					_sound->Play();
+				}
 			}
 		}
 	}

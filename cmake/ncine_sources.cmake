@@ -351,8 +351,11 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/LevelInitialization.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/PreferencesCache.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Resources.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/StateArchive.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/WeaponDefinition.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/ActorBase.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/ActorStateArchive.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/PersistentActors.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Player.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/PlayerCorpse.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/SolidObjectBase.cpp
@@ -498,6 +501,8 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/Stream.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/DapChannel.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptLoader.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptStateSections.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptStateSession.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptTools.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterArray.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterDictionary.cpp
@@ -509,6 +514,7 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptDebugger.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptInspector.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptLoader.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptStateSerializer.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptPlayerWrapper.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Tiles/TileMap.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Tiles/TileSet.cpp

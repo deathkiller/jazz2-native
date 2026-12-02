@@ -27,13 +27,18 @@ namespace Jazz2::Actors::Environment
 
 		/** @brief Unmounts from the assigned actor */
 		void Unmount(float timeLeft);
+		/** @brief Returns `true` if a player rides it */
+		bool IsRidden() const;
+		/** @brief Makes a copter restored without its rider (see @ref IsRidden()) mounted by nobody, so a player can take it again */
+		void PrepareForRider();
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
 		void OnDetach(ActorBase* parent) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		EventType GetPersistentType() const override;
+		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		// Longer than any ride, in frames

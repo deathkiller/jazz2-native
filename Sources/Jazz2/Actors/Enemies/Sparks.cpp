@@ -96,22 +96,14 @@ namespace Jazz2::Actors::Enemies
 		return std::max(speed - Acceleration, target);
 	}
 
-	void Sparks::OnSerializeState(Stream& dest)
+	void Sparks::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_speedPerTick.X);
-		dest.WriteValueAsLE<float>(_speedPerTick.Y);
-		dest.WriteValue<std::uint8_t>(0);	// Unused
-	}
-
-	void Sparks::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_speedPerTick.X = src.ReadValueAsLE<float>();
-		_speedPerTick.Y = src.ReadValueAsLE<float>();
-		src.ReadValue<std::uint8_t>();	// Unused
+		ar.ValueAsLE(_speedPerTick.X);
+		ar.ValueAsLE(_speedPerTick.Y);
+		std::uint8_t unused = 0;
+		ar.Value(unused);
 	}
 
 	bool Sparks::OnPerish(ActorBase* collider)

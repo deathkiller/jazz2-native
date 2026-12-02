@@ -12,7 +12,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Bosses
 {
 	Bubba::Bubba()
-		: _state(State::Waiting), _ticks(0.0f), _tornadoSpeed(0.0f), _tornadoMoveTicks(0.0f), _fireballSpawned(false)
+		: _state(State::Waiting), _ticks(0.0f), _tornadoSpeed(0.0f), _tornadoMoveTicks(0.0f), _fireballSpawned(false), _endText(0)
 	{
 	}
 
@@ -66,12 +66,49 @@ namespace Jazz2::Actors::Bosses
 		return true;
 	}
 
+	void Bubba::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		ar.Value<std::uint8_t>(_state);
+		for (float* value : { &_ticks, &_vel.X, &_vel.Y, &_homePos.X, &_homePos.Y, &_tornadoTarget.X, &_tornadoTarget.Y, &_tornadoSpeed, &_tornadoMoveTicks }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.Bool(_fireballSpawned);
+		ar.Ref(_target);
+		// Its animations are timed to its states, the transitions too
+		std::uint32_t transition = (_currentTransition != nullptr ? (std::uint32_t)_currentTransition->State : UINT32_MAX);
+		float animDuration = _renderer.AnimDuration;
+		float animTime = _renderer.AnimTime;
+		ar.VariableUint32(transition);
+		ar.ValueAsLE(animDuration);
+		ar.ValueAsLE(animTime);
+
+		if (ar.IsSaving()) {
+			return;
+		}
+		if (transition != UINT32_MAX) {
+			if (_state == State::Spewing && (AnimState)transition == AnimState::Shoot) {
+				SetSpewTransition();
+			} else {
+				SetTransition((AnimState)transition, false);
+			}
+		}
+		_renderer.AnimDuration = animDuration;
+		_renderer.AnimTime = animTime;
+	}
+
 	void Bubba::OnUpdate(float timeMult)
 	{
 		BossBase::OnUpdate(timeMult);
 
 		if (_frozenTimeLeft > 0.0f || _state == State::Waiting) {
 			return;
+		}
+
+		// The noise of a restored tornado starts again
+		if (_tornadoNoise == nullptr && (_state == State::TornadoWindUp || _state == State::TornadoMoving)) {
+			_tornadoNoise = PlaySfx("Tornado"_s);
 		}
 
 		float ticks = timeMult * TicksPerFrame;
@@ -265,6 +302,11 @@ namespace Jazz2::Actors::Bosses
 		_ticks = 0.0f;
 		_fireballSpawned = false;
 		PlaySfx("Sneeze"_s);
+		SetSpewTransition();
+	}
+
+	void Bubba::SetSpewTransition()
+	{
 		// The whole spew plays over the state, its last frames after the fireball, as measured in the original
 		SetTransition(AnimState::Shoot, false, [this]() {
 			if (_state == State::Spewing) {
@@ -319,6 +361,11 @@ namespace Jazz2::Actors::Bosses
 		}
 	}
 
+	Bubba::Fireball::Fireball()
+		: _timeLeft(0.0f)
+	{
+	}
+
 	Task<bool> Bubba::Fireball::OnActivatedAsync(const ActorActivationDetails& details)
 	{
 		SetFacingLeft(details.Params[0] != 0);
@@ -336,6 +383,24 @@ namespace Jazz2::Actors::Bosses
 		SetAnimation((AnimState)1073741834);
 
 		async_return true;
+	}
+
+	EventType Bubba::Fireball::GetPersistentType() const
+	{
+		return EventType::EnemyShotBubbaFireball;
+	}
+
+	void Bubba::Fireball::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = (IsFacingLeft() ? 1 : 0);
+		params[1] = (std::uint8_t)GetDifficultyIndex();
+	}
+
+	void Bubba::Fireball::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
 	}
 
 	void Bubba::Fireball::OnUpdate(float timeMult)

@@ -185,7 +185,7 @@ namespace Jazz2::Tiles
 	}
 
 	TileMap::TileMap(StringView tileSetPath, std::uint16_t captionTileId, bool applyPalette)
-		: _owner(nullptr), _sprLayerIndex(-1), _pitType(PitType::FallForever), _hasRollbackCheckpoint(false),
+		: _owner(nullptr), _sprLayerIndex(-1), _loadedLayerCount(0), _pitType(PitType::FallForever), _hasRollbackCheckpoint(false),
 			_renderCommandsCount(0), _renderCommandsPeak(0), _renderCommandsPeakAge(0), _collapsingTimer(0.0f),
 			_animatedTilesOffset(0), _tileSetPath(tileSetPath), _captionTileId(captionTileId), _tilesOverridden(false), _diffuseDeferred(false),
 			_triggerState(ValueInit, TriggerCount), _triggerStateForRollback(ValueInit, TriggerCount)
@@ -440,6 +440,9 @@ namespace Jazz2::Tiles
 
 	void TileMap::OnEndFrame()
 	{
+		if DEATH_UNLIKELY(!_retiredLayerPasses.empty()) {
+			_retiredLayerPasses.clear();
+		}
 		if DEATH_UNLIKELY(!_layerPaletteRows.empty()) {
 			ReleaseLayerPalettes(false);
 		}
@@ -3857,6 +3860,7 @@ namespace Jazz2::Tiles
 		}
 
 		TileMapLayer& newLayer = _layers.emplace_back();
+		_loadedLayerCount = std::int32_t(_layers.size());
 		newLayer.LayoutSize = Vector2i(record.Width, record.Height);
 		newLayer.Visible = ((record.Flags & Formats::LayerRecord::Visible) != 0);
 		newLayer.Description = MakeLayerDescription(record);
@@ -5273,6 +5277,13 @@ namespace Jazz2::Tiles
 		}
 		tile.Flags = (LayerTileFlags)flags;
 		layer.Layout.Set(layoutIndex, tile);
+
+		if (layerIndex < _loadedLayerCount) {
+			if (layer.ChangedTiles.empty()) {
+				layer.ChangedTiles.resize((std::size_t(layer.LayoutSize.X) * std::size_t(layer.LayoutSize.Y) + 63) / 64);
+			}
+			layer.ChangedTiles[std::size_t(layoutIndex) / 64] |= (std::uint64_t(1) << (layoutIndex % 64));
+		}
 		return true;
 	}
 
@@ -5440,6 +5451,8 @@ namespace Jazz2::Tiles
 			if (isWanted(_layerPasses[i])) {
 				i++;
 			} else {
+				// A script may change the layer in a draw callback, when its texture is already in the queue of the frame
+				_retiredLayerPasses.push_back(Death::move(_layerPasses[i].Pass));
 				_layerPasses.erase(_layerPasses.begin() + i);
 			}
 		}

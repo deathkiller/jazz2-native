@@ -128,25 +128,19 @@ namespace Jazz2::Actors::Enemies
 		return Vector2i((std::int32_t)std::floor((pos.X - 1.0f) / TileSize), (std::int32_t)std::floor((pos.Y - 1.0f) / TileSize));
 	}
 
-	void WaypointFlight::Serialize(Stream& dest) const
+	void WaypointFlight::Persist(StateArchive& ar, Vector2f pos)
 	{
-		dest.WriteVariableInt32(_angle);
-		dest.WriteValueAsLE<float>(_speedPerTick.X);
-		dest.WriteValueAsLE<float>(_speedPerTick.Y);
-		dest.WriteValueAsLE<float>(_pushPerTick.X);
-		dest.WriteValueAsLE<float>(_pushPerTick.Y);
-		dest.WriteValueAsLE<float>(_waitTicks);
-	}
+		ar.VariableInt32(_angle);
+		ar.ValueAsLE(_speedPerTick.X);
+		ar.ValueAsLE(_speedPerTick.Y);
+		ar.ValueAsLE(_pushPerTick.X);
+		ar.ValueAsLE(_pushPerTick.Y);
+		ar.ValueAsLE(_waitTicks);
 
-	void WaypointFlight::Deserialize(Stream& src, Vector2f pos)
-	{
-		_angle = src.ReadVariableInt32() & 1023;
-		_speedPerTick.X = src.ReadValueAsLE<float>();
-		_speedPerTick.Y = src.ReadValueAsLE<float>();
-		_pushPerTick.X = src.ReadValueAsLE<float>();
-		_pushPerTick.Y = src.ReadValueAsLE<float>();
-		_waitTicks = src.ReadValueAsLE<float>();
-		_lastTile = GetTile(pos);
-		_facingChange = 0;
+		if (ar.IsLoading()) {
+			_angle &= 1023;
+			_lastTile = GetTile(pos);
+			_facingChange = 0;
+		}
 	}
 }

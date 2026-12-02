@@ -15,8 +15,8 @@ namespace Jazz2::Actors::Weapons
 {
 	ShotBase::ShotBase()
 		: _lastRicochet(nullptr), _timeLeft(0), _carriedSpeedX(0.0f), _acceleration(0.0f), _accelerationDir(Vector2f::Zero),
-			_speedCap(0.0f), _timeRate(1.0f), _strength(0), _ricochetCount(0), _ricochetLimit(0), _upgrades(0), _carriedDecays(false),
-			_frozenDuration(0.0f)
+			_gunspotPos(Vector2f::Zero), _speedCap(0.0f), _timeRate(1.0f), _strength(0), _ricochetCount(0), _ricochetLimit(0), _upgrades(0),
+			_fired(0), _carriedDecays(false), _frozenDuration(0.0f)
 	{
 	}
 
@@ -72,6 +72,28 @@ namespace Jazz2::Actors::Weapons
 		SetState(ActorState::CanBeFrozen, false);
 
 		async_return true;
+	}
+
+	void ShotBase::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = _upgrades;
+	}
+
+	void ShotBase::OnPersistState(ActorStateArchive& ar)
+	{
+		ActorBase::OnPersistState(ar);
+
+		// The upgrades are in the parameters it's activated with
+		ar.Ref(_owner);
+		for (float* value : { &_timeLeft, &_carriedSpeedX, &_acceleration, &_accelerationDir.X, &_accelerationDir.Y, &_speedCap, &_timeRate,
+			&_frozenDuration, &_gunspotPos.X, &_gunspotPos.Y }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.ValueAsLE(_strength);
+		ar.Value(_ricochetCount);
+		ar.Value(_ricochetLimit);
+		ar.Value(_fired);
+		ar.Bool(_carriedDecays);
 	}
 
 	Player* ShotBase::GetOwner()

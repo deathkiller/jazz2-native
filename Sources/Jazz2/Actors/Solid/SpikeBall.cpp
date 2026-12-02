@@ -94,18 +94,15 @@ namespace Jazz2::Actors::Solid
 		AABBInner.B -= 8.0f;
 	}
 
-	void SpikeBall::OnSerializeState(Stream& dest)
+	void SpikeBall::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_phase);
-	}
+		ar.ValueAsLE(_phase);
 
-	void SpikeBall::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_phase = src.ReadValueAsLE<float>();
+		if (!ar.IsLoading()) {
+			return;
+		}
 
 		float scale = 1.0f;
 		GetPhasePosition((std::int32_t)_pieces.size(), &scale);

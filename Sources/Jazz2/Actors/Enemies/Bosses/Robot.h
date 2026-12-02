@@ -20,6 +20,9 @@ namespace Jazz2::Actors::Bosses
 	{
 		DEATH_RUNTIME_OBJECT(Enemies::EnemyBase);
 
+		// Makes its parts again, see ActorBase::CreatePersistentActor()
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		Robot();
@@ -36,9 +39,9 @@ namespace Jazz2::Actors::Bosses
 		bool IsDeathFinished() const;
 
 	protected:
-		// Activated and controlled by DevanRemote, which is never restored, so it has to come back dormant too
-		bool IsSerializable() const override { return false; }
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		bool RestartsAfterDeath() const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnHealthChanged(ActorBase* collider) override;
 		bool OnPerish(ActorBase* collider) override;
@@ -86,11 +89,17 @@ namespace Jazz2::Actors::Bosses
 		class SpikeBall : public Enemies::EnemyBase
 		{
 		public:
+			/** @brief Creates a new instance */
+			SpikeBall();
+
 			/** @brief Sets the horizontal launch speed in pixels per original tick */
 			void SetLaunchSpeed(float speedPerTick) { _launchSpeed = speedPerTick; }
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 			void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -105,8 +114,8 @@ namespace Jazz2::Actors::Bosses
 			/** @brief Gravity in pixels per frame squared (1/16 per original tick squared) */
 			static constexpr float Gravity = 0.0625f * TicksPerFrame * TicksPerFrame;
 
-			float _launchSpeed = 2.0f;
-			float _timeLeft = Lifetime;
+			float _launchSpeed;
+			float _timeLeft;
 		};
 #endif
 
@@ -129,6 +138,7 @@ namespace Jazz2::Actors::Bosses
 		void StartAttack(float distanceSqr);
 		void StartShot();
 		void EndShot();
+		void PlayStateClip();
 		void LogicTick();
 		void UpdateAttack(float timeMult);
 		void UpdateDying(float timeMult);

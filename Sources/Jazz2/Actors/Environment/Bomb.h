@@ -27,10 +27,12 @@ namespace Jazz2::Actors::Environment
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		EventType GetPersistentType() const override;
+		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		float _timeLeft;
+		std::uint8_t _theme;
 	};
 }

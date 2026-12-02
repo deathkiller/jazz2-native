@@ -29,10 +29,12 @@ namespace Jazz2::Actors::Enemies
 		bool OnPerish(ActorBase* collider) override;
 		bool OnHandleCollision(ActorBase* other) override;
 		void OnHitFloor(float timeMult) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		EventType GetPersistentType() const override;
+		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		float _lastAngle;
+		std::uint8_t _theme;
 	};
 }

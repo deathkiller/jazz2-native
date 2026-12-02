@@ -11,6 +11,11 @@ namespace Jazz2::Actors::Bosses
 		return false;
 	}
 
+	bool BossBase::RestartsAfterDeath() const
+	{
+		return true;
+	}
+
 	bool BossBase::OnTileDeactivated()
 	{
 		// Boss cannot be deactivated

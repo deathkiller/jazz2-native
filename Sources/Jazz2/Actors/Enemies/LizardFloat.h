@@ -33,8 +33,7 @@ namespace Jazz2::Actors::Enemies
 		bool OnTileDeactivated() override;
 		void OnUpdate(float timeMult) override;
 		bool OnPerish(ActorBase* collider) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		/** @brief Distance within which a player wakes it up, as measured in JJ2+ */

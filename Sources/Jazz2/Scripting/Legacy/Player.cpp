@@ -138,6 +138,7 @@ namespace Jazz2::Scripting
 			_infiniteAmmo[std::int32_t(WeaponType::Blaster)] = 99;
 		}
 		jjPLAYER::~jjPLAYER() {
+			SetTimerCallback(nullptr);
 			if (_absentPaletteOffset >= 0) {
 				ContentResolver::Get().ReleasePaletteOffset(_absentPaletteOffset);
 			}
@@ -1474,12 +1475,22 @@ namespace Jazz2::Scripting
 		}
 		void jjPLAYER::timerFunction(const String& functionName) {
 			asIScriptFunction* func = _levelScriptLoader->GetMainModule()->GetFunctionByName(String::nullTerminatedView(functionName).data());
-			_timerCallback = func;
+			if (func != nullptr) {
+				func->AddRef();
+			}
+			SetTimerCallback(func);
 		}
 		void jjPLAYER::timerFunctionPtr(void* function) {
-			_timerCallback = function;
+			// A handle passed to the application comes with a reference of its own
+			SetTimerCallback(static_cast<asIScriptFunction*>(function));
 		}
 		void jjPLAYER::timerFunctionFuncPtr(void* function) {
+			SetTimerCallback(static_cast<asIScriptFunction*>(function));
+		}
+		void jjPLAYER::SetTimerCallback(asIScriptFunction* function) {
+			if (_timerCallback != nullptr) {
+				static_cast<asIScriptFunction*>(_timerCallback)->Release();
+			}
 			_timerCallback = function;
 		}
 

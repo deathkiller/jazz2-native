@@ -50,6 +50,48 @@ namespace Jazz2::Actors::Bosses
 		return true;
 	}
 
+	void TurtleBoss::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		ar.VariableInt32(_state);
+		for (float* value : { &_walkTicks, &_turnAcc, &_attackAcc, &_attackTicks, &_attackEndStart }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.Flags8(_maceThrown, _aimCaptured);
+		ar.ValueAsLE(_aimPos.X);
+		ar.ValueAsLE(_aimPos.Y);
+		ar.Ref(_target);
+		ar.Ref(_mace);
+
+		if (ar.IsSaving() || _state != StateAttacking) {
+			return;
+		}
+
+		// The clip that was playing goes on from where it was
+		if (_attackTicks < _attackEndStart) {
+			float time = _attackTicks / 70.0f;
+			PlayAttackClips();
+			if (_currentTransition != nullptr && time >= _renderer.AnimDuration) {
+				time -= _renderer.AnimDuration;
+				ForceCancelTransition();
+				SetTransition((AnimState)1073741825, false);
+			}
+			if (_currentTransition != nullptr) {
+				if (time < _renderer.AnimDuration) {
+					_renderer.AnimTime = time;
+				} else {
+					ForceCancelTransition();
+				}
+			}
+		} else {
+			PlayAttackEndClip();
+			if (_currentTransition != nullptr) {
+				_renderer.AnimTime = std::clamp((_attackTicks - _attackEndStart) / 70.0f, 0.0f, std::max(_renderer.AnimDuration, 0.0f));
+			}
+		}
+	}
+
 	void TurtleBoss::OnUpdate(float timeMult)
 	{
 		BossBase::OnUpdate(timeMult);
@@ -157,11 +199,26 @@ namespace Jazz2::Actors::Bosses
 		PlaySfx("AttackStart"_s);
 		// It stands while the mace is out, once the throw animations are over
 		SetAnimation(AnimState::Idle);
+		PlayAttackClips();
+	}
+
+	void TurtleBoss::PlayAttackClips()
+	{
 		SetTransition((AnimState)1073741824, false, [this]() {
 			if (_state == StateAttacking) {
 				SetTransition((AnimState)1073741825, false);
 			}
 		});
+	}
+
+	void TurtleBoss::PlayAttackEndClip()
+	{
+		SetTransition((AnimState)1073741826, false, [this]() {
+			if (_state == StateAttacking) {
+				SetAnimation(AnimState::Idle);
+			}
+		});
+		SetAnimationTicks(AttackEndTicks);
 	}
 
 	void TurtleBoss::UpdateAttacking(float timeMult)
@@ -203,12 +260,7 @@ namespace Jazz2::Actors::Bosses
 			StartWalking();
 		} else if (_attackTicks >= _attackEndStart && _attackTicks - ticks < _attackEndStart) {
 			PlaySfx("AttackEnd"_s);
-			SetTransition((AnimState)1073741826, false, [this]() {
-				if (_state == StateAttacking) {
-					SetAnimation(AnimState::Idle);
-				}
-			});
-			SetAnimationTicks(AttackEndTicks);
+			PlayAttackEndClip();
 		}
 	}
 
@@ -251,6 +303,21 @@ namespace Jazz2::Actors::Bosses
 #endif
 
 		async_return true;
+	}
+
+	EventType TurtleBoss::Mace::GetPersistentType() const
+	{
+		return EventType::EnemyShotTurtleBossMace;
+	}
+
+	void TurtleBoss::Mace::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.Ref(_owner);
+		for (float* value : { &_originPos.X, &_originPos.Y, &_aim.X, &_aim.Y, &_clock, &_clockStep }) {
+			ar.ValueAsLE(*value);
+		}
 	}
 
 	void TurtleBoss::Mace::OnUpdate(float timeMult)

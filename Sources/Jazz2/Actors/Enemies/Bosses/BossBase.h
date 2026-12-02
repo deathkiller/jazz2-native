@@ -20,7 +20,11 @@ namespace Jazz2::Actors::Bosses
 		DEATH_RUNTIME_OBJECT(Enemies::EnemyBase);
 
 	public:
-		/** @brief Called when the boss is activated */
+		/**
+		 * @brief Called when the boss is activated
+		 *
+		 * Not called for a boss restored in the middle of its fight, its stored state has everything this sets up.
+		 */
 		virtual bool OnActivatedBoss() = 0;
 		/** @brief Called when the boss is deactivated */
 		virtual void OnDeactivatedBoss() {};
@@ -29,10 +33,8 @@ namespace Jazz2::Actors::Bosses
 		virtual bool OnPlayerDied();
 
 	protected:
-		// A restored boss has to come back fresh and dormant, its sub-actors and multi-phase fight can't be resumed,
-		// so it's spawned again by the event map instead
-		bool IsSerializable() const override { return false; }
 		bool OnTileDeactivated() override;
+		bool RestartsAfterDeath() const override;
 		float GetTurnLookAhead() const override {
 			return 0.0f;
 		}

@@ -869,6 +869,13 @@ namespace Jazz2::Scripting::Legacy
 		_levelScripts->EndObjectDraws(_actor, previousDraws);
 	}
 
+	void ScriptObjectHost::ResumeAtTick(std::int32_t tick)
+	{
+		if (_nextTick < 0) {
+			_nextTick = tick;
+		}
+	}
+
 	bool ScriptObjectHost::UpdateTick(Actors::ActorBase* actor, bool firstTick)
 	{
 		// What the object of the game does in a tick, its time is in units of the 60 frames in a second
@@ -3923,6 +3930,7 @@ namespace Jazz2::Scripting
 		slot.OwnerFacingLeft = (firing && _firingBullet.OwnerFacingLeft);
 		slot.Replica = (firing && _firingBullet.Replica);
 		slot.ClientHits = (firing && _firingBullet.ClientHits);
+		slot.CreatedByScript = false;
 		if (object != nullptr) {
 			object->objectID = std::int16_t(objectId);
 		}

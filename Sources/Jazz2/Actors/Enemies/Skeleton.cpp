@@ -57,18 +57,11 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Skeleton::OnSerializeState(Stream& dest)
+	void Skeleton::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>(_stuck ? 1 : 0);
-	}
-
-	void Skeleton::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_stuck = (src.ReadValue<std::uint8_t>() != 0);
+		ar.Bool(_stuck);
 	}
 
 	void Skeleton::OnUpdateHitbox()

@@ -32,6 +32,8 @@ namespace Jazz2::Actors::Weapons
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		EventType GetPersistentType() const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -49,12 +51,10 @@ namespace Jazz2::Actors::Weapons
 		/** @brief Ticks one frame of the flame's animation lasts */
 		static constexpr float TicksPerAnimFrame = 8.0f;
 
-		Vector2f _gunspotPos;
 		float _crossAccel;
 		float _followOffsetY;
 		float _followLeft;
 		float _hiddenLeft;
-		std::uint8_t _fired;
 		bool _vertical;
 		bool _burning;
 	};

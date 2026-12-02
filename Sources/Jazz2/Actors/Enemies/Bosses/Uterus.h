@@ -29,6 +29,7 @@ namespace Jazz2::Actors::Bosses
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
@@ -87,6 +88,7 @@ namespace Jazz2::Actors::Bosses
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 			bool OnPerish(ActorBase* collider) override;
@@ -109,6 +111,7 @@ namespace Jazz2::Actors::Bosses
 		bool _hasShield;
 		bool _touchable;
 
+		void DestroyShieldParts();
 		void FollowNearestPlayer(float timeMult);
 		void UpdateVulnerability();
 		void SpawnCrab();

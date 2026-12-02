@@ -28,8 +28,7 @@ namespace Jazz2::Actors::Environment
 		void OnUpdateHitbox() override;
 		void OnAnimationFinished() override;
 		bool OnHandleCollision(ActorBase* other) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		/** @brief Speed the steam lifts a player at, 1 px per tick of the original */

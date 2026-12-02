@@ -143,31 +143,17 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Turtle::OnSerializeState(Stream& dest)
+	void Turtle::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		std::uint8_t flags = 0;
-		if (_isAttacking) flags |= 0x01;
-		if (_isTurning) flags |= 0x02;
-		if (_isWithdrawn) flags |= 0x04;
-		if (_isDodging) flags |= 0x08;
-		if (_currentTransition != nullptr) flags |= 0x10;
-		dest.WriteValue<std::uint8_t>(flags);
-		dest.WriteValueAsLE<float>(_dodgeCooldown);
-	}
+		bool inTransition = (_currentTransition != nullptr);
+		ar.Flags8(_isAttacking, _isTurning, _isWithdrawn, _isDodging, inTransition);
+		ar.ValueAsLE(_dodgeCooldown);
 
-	void Turtle::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_isAttacking = ((flags & 0x01) != 0);
-		_isTurning = ((flags & 0x02) != 0);
-		_isWithdrawn = ((flags & 0x04) != 0);
-		_isDodging = ((flags & 0x08) != 0);
-		bool inTransition = ((flags & 0x10) != 0);
-		_dodgeCooldown = src.ReadValueAsLE<float>();
+		if (!ar.IsLoading()) {
+			return;
+		}
 
 		// Transition callbacks cannot be restored, so finish the interrupted action as they would
 		if (_isAttacking) {

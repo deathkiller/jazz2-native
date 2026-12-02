@@ -279,27 +279,19 @@ namespace Jazz2::Actors::Environment
 		UpdateHitbox(50, 50);
 	}
 
-	void RollingRock::OnSerializeState(Stream& dest)
+	void RollingRock::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_rockState);
-		dest.WriteValueAsLE<float>(_time);
-		dest.WriteValueAsLE<float>(_speedPerTick.X);
-		dest.WriteValueAsLE<float>(_speedPerTick.Y);
-		dest.WriteValueAsLE<float>(_accelerationX);
-	}
+		ar.Value<std::uint8_t>(_rockState);
+		ar.ValueAsLE(_time);
+		ar.ValueAsLE(_speedPerTick.X);
+		ar.ValueAsLE(_speedPerTick.Y);
+		ar.ValueAsLE(_accelerationX);
 
-	void RollingRock::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		std::uint8_t state = src.ReadValue<std::uint8_t>();
-		_rockState = (state <= (std::uint8_t)RockState::Done ? (RockState)state : RockState::Idle);
-		_time = src.ReadValueAsLE<float>();
-		_speedPerTick.X = src.ReadValueAsLE<float>();
-		_speedPerTick.Y = src.ReadValueAsLE<float>();
-		_accelerationX = src.ReadValueAsLE<float>();
+		if (ar.IsLoading() && _rockState > RockState::Done) {
+			_rockState = RockState::Idle;
+		}
 	}
 
 	void RollingRock::OnTriggeredEvent(EventType eventType, std::uint8_t* eventParams)

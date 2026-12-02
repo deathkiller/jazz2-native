@@ -554,6 +554,8 @@ namespace Jazz2::Scripting
 			bool _textureStars = false;
 			// The image jjPIXELMAP::makeTexture() gave the layer (TEXTURE::CUSTOM) as the script made it, see SetCustomTexture()
 			std::unique_ptr<std::uint8_t[]> _customTexture;
+			// A script gave the layer of the level another texture, it's kept with the state of the script then
+			bool _textureChanged;
 
 			// Sets a component of the fade color and makes the layer drawn with it
 			void SetTextureColor(std::int32_t index, std::uint8_t value);

@@ -33,6 +33,8 @@ namespace Jazz2::Actors::Weapons
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		EventType GetPersistentType() const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 		bool OnPerish(ActorBase* collider) override;
@@ -47,12 +49,10 @@ namespace Jazz2::Actors::Weapons
 		/** @brief @ref _blastDelayLeft when the fuse has not been lit, so reaching a wall twice cannot restart it */
 		static constexpr float BlastDelayUnarmed = -1.0f;
 
-		Vector2f _gunspotPos;
 		float _smokeTimer;
 		/** @brief Counts @ref BlastDelayTicks down once a wall has been reached; @ref BlastDelayUnarmed until then */
 		float _blastDelayLeft;
 		float _hiddenLeft;
 		float _spread;
-		std::uint8_t _fired;
 	};
 }

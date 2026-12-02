@@ -9,7 +9,7 @@
 namespace Jazz2::Actors::Collectibles
 {
 	GemRing::GemRing()
-		: _phase(0.0f), _collected(false), _collectedPhase(0.0f)
+		: _phase(0.0f), _collected(false), _gemCount(8), _collectedPhase(0.0f)
 	{
 	}
 
@@ -96,24 +96,15 @@ namespace Jazz2::Actors::Collectibles
 		);
 	}
 
-	void GemRing::OnSerializeState(Stream& dest)
+	void GemRing::OnPersistState(ActorStateArchive& ar)
 	{
-		CollectibleBase::OnSerializeState(dest);
+		CollectibleBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_phase);
-		dest.WriteValue<std::uint8_t>(_collected ? 1 : 0);
-		dest.WriteValueAsLE<float>(_collectedPhase);
-	}
+		ar.ValueAsLE(_phase);
+		ar.Bool(_collected);
+		ar.ValueAsLE(_collectedPhase);
 
-	void GemRing::OnDeserializeState(Stream& src)
-	{
-		CollectibleBase::OnDeserializeState(src);
-
-		_phase = src.ReadValueAsLE<float>();
-		_collected = (src.ReadValue<std::uint8_t>() != 0);
-		_collectedPhase = src.ReadValueAsLE<float>();
-
-		if (_collected) {
+		if (ar.IsLoading() && _collected) {
 			// Pieces grow by the same rate as the collected phase advances
 			for (auto& piece : _pieces) {
 				piece.Scale = 0.8f + _collectedPhase * 0.02f;

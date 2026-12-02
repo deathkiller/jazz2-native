@@ -260,24 +260,18 @@ namespace Jazz2::Actors::Environment
 		}
 	}
 
-	void Spring::OnSerializeState(Stream& dest)
+	void Spring::OnPersistState(ActorStateArchive& ar)
 	{
-		ActorBase::OnSerializeState(dest);
+		ActorBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_state);
-		dest.WriteValueAsLE<float>(_cooldown);
-	}
+		State state = _state;
+		ar.Value<std::uint8_t>(state);
+		ar.ValueAsLE(_cooldown);
 
-	void Spring::OnDeserializeState(Stream& src)
-	{
-		ActorBase::OnDeserializeState(src);
-
-		State state = (State)src.ReadValue<std::uint8_t>();
-		if (_state == State::Frozen && state != State::Frozen) {
+		if (ar.IsLoading() && _state == State::Frozen && state != State::Frozen) {
 			// The spring was melted already, the renderer is switched back in OnUpdate() like the first time
 			_state = State::Heated;
 		}
-		_cooldown = src.ReadValueAsLE<float>();
 	}
 
 	void Spring::OnUpdateHitbox()

@@ -76,29 +76,14 @@ namespace Jazz2::Actors::Enemies
 		_stateTime -= timeMult;
 	}
 
-	void Helmut::OnSerializeState(Stream& dest)
+	void Helmut::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_stateTime);
-		dest.WriteValueAsLE<float>(0.0f);	// Unused
-
-		std::uint8_t flags = 0;
-		if (_idling) flags |= 0x01;
-		if (_stuck) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
-	}
-
-	void Helmut::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_stateTime = src.ReadValueAsLE<float>();
-		src.ReadValueAsLE<float>();	// Unused
-
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_idling = ((flags & 0x01) != 0);
-		_stuck = ((flags & 0x02) != 0);
+		ar.ValueAsLE(_stateTime);
+		float unused = 0.0f;
+		ar.ValueAsLE(unused);
+		ar.Flags8(_idling, _stuck);
 	}
 
 	void Helmut::OnUpdateHitbox()

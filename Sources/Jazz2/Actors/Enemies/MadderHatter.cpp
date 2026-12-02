@@ -118,27 +118,15 @@ namespace Jazz2::Actors::Enemies
 		});
 	}
 
-	void MadderHatter::OnSerializeState(Stream& dest)
+	void MadderHatter::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_attackTime);
+		ar.ValueAsLE(_attackTime);
+		bool attacking = (_currentTransition != nullptr);
+		ar.Flags8(_stuck, attacking);
 
-		std::uint8_t flags = 0;
-		if (_stuck) flags |= 0x01;
-		if (_currentTransition != nullptr) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
-	}
-
-	void MadderHatter::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_attackTime = src.ReadValueAsLE<float>();
-
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_stuck = ((flags & 0x01) != 0);
-		if ((flags & 0x02) != 0) {
+		if (ar.IsLoading() && attacking) {
 			// The attack was interrupted, continue walking as the last transition callback would
 			SetAnimation(AnimState::Walk);
 			_attackTime = WalkTicks / TicksPerFrame;
@@ -189,6 +177,23 @@ namespace Jazz2::Actors::Enemies
 		SetAnimation((AnimState)1073741826);
 
 		async_return true;
+	}
+
+	EventType MadderHatter::BulletSpit::GetPersistentType() const
+	{
+		return EventType::EnemyShotMadderHatterBulletSpit;
+	}
+
+	void MadderHatter::BulletSpit::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = (IsFacingLeft() ? 1 : 0);
+	}
+
+	void MadderHatter::BulletSpit::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
 	}
 
 	void MadderHatter::BulletSpit::OnUpdate(float timeMult)

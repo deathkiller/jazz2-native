@@ -54,20 +54,12 @@ namespace Jazz2::Actors::Environment
 		}
 	}
 
-	void Moth::OnSerializeState(Stream& dest)
+	void Moth::OnPersistState(ActorStateArchive& ar)
 	{
-		ActorBase::OnSerializeState(dest);
+		ActorBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_timer);
-		dest.WriteVariableInt32(_direction);
-	}
-
-	void Moth::OnDeserializeState(Stream& src)
-	{
-		ActorBase::OnDeserializeState(src);
-
-		_timer = src.ReadValueAsLE<float>();
-		_direction = src.ReadVariableInt32();
+		ar.ValueAsLE(_timer);
+		ar.VariableInt32(_direction);
 	}
 
 	bool Moth::OnHandleCollision(ActorBase* other)

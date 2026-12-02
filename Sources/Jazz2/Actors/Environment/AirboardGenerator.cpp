@@ -36,21 +36,16 @@ namespace Jazz2::Actors::Environment
 		}
 	}
 
-	void AirboardGenerator::OnSerializeState(Stream& dest)
+	void AirboardGenerator::OnPersistState(ActorStateArchive& ar)
 	{
-		ActorBase::OnSerializeState(dest);
+		ActorBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>(_active ? 1 : 0);
-		dest.WriteValueAsLE<float>(_timeLeft);
-	}
+		ar.Bool(_active);
+		ar.ValueAsLE(_timeLeft);
 
-	void AirboardGenerator::OnDeserializeState(Stream& src)
-	{
-		ActorBase::OnDeserializeState(src);
-
-		_active = (src.ReadValue<std::uint8_t>() != 0);
-		_timeLeft = src.ReadValueAsLE<float>();
-		_renderer.SetDrawEnabled(_active);
+		if (ar.IsLoading()) {
+			_renderer.SetDrawEnabled(_active);
+		}
 	}
 
 	bool AirboardGenerator::OnHandleCollision(ActorBase* other)

@@ -12,7 +12,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	BouncerShot::BouncerShot()
-		: _fired(0), _bounces(0)
+		: _bounces(0)
 	{
 		// It bounces back off a slope like the original, it doesn't ride up it
 		_climbsSlopesInAir = false;
@@ -50,6 +50,18 @@ namespace Jazz2::Actors::Weapons
 		SetAnimation(state);
 
 		async_return true;
+	}
+
+	EventType BouncerShot::GetPersistentType() const
+	{
+		return EventType::WeaponBouncer;
+	}
+
+	void BouncerShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		ar.Value(_bounces);
 	}
 
 	void BouncerShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)

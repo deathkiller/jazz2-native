@@ -158,30 +158,22 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Raven::OnSerializeState(Stream& dest)
+	void Raven::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteVariableInt32((std::int32_t)_ravenState);
-		dest.WriteVariableInt32(_counter);
-		dest.WriteValueAsLE<float>(_speedPerTick.X);
-		dest.WriteValueAsLE<float>(_speedPerTick.Y);
-		dest.WriteVariableInt32(_angle);
-		dest.WriteVariableInt32(_angleStep);
-	}
+		std::int32_t state = (std::int32_t)_ravenState;
+		ar.VariableInt32(state);
+		ar.VariableInt32(_counter);
+		ar.ValueAsLE(_speedPerTick.X);
+		ar.ValueAsLE(_speedPerTick.Y);
+		ar.VariableInt32(_angle);
+		ar.VariableInt32(_angleStep);
 
-	void Raven::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		std::int32_t state = src.ReadVariableInt32();
-		_ravenState = (state >= 0 && state <= (std::int32_t)RavenState::Swooping ? (RavenState)state : RavenState::Perched);
-		_counter = src.ReadVariableInt32();
-		_speedPerTick.X = src.ReadValueAsLE<float>();
-		_speedPerTick.Y = src.ReadValueAsLE<float>();
-		_angle = src.ReadVariableInt32();
-		_angleStep = src.ReadVariableInt32();
-		SetAnimation(_ravenState == RavenState::Gliding ? AnimState::TransitionAttack : AnimState::Idle);
+		if (ar.IsLoading()) {
+			_ravenState = (state >= 0 && state <= (std::int32_t)RavenState::Swooping ? (RavenState)state : RavenState::Perched);
+			SetAnimation(_ravenState == RavenState::Gliding ? AnimState::TransitionAttack : AnimState::Idle);
+		}
 	}
 
 	bool Raven::OnPerish(ActorBase* collider)

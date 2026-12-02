@@ -73,18 +73,11 @@ namespace Jazz2::Actors::Collectibles
 		UpdateHitbox(20, 20);
 	}
 
-	void GemCollectible::OnSerializeState(Stream& dest)
+	void GemCollectible::OnPersistState(ActorStateArchive& ar)
 	{
-		CollectibleBase::OnSerializeState(dest);
+		CollectibleBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_ignoreTime);
-	}
-
-	void GemCollectible::OnDeserializeState(Stream& src)
-	{
-		CollectibleBase::OnDeserializeState(src);
-
-		_ignoreTime = src.ReadValueAsLE<float>();
+		ar.ValueAsLE(_ignoreTime);
 	}
 
 	void GemCollectible::OnCollect(Player* player)

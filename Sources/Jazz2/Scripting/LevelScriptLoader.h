@@ -3,6 +3,7 @@
 #if defined(WITH_ANGELSCRIPT) || defined(DOXYGEN_GENERATING_OUTPUT)
 
 #include "ScriptLoader.h"
+#include "ScriptStateSerializer.h"
 #include "Legacy/Definitions.h"
 #include "../ILevelHandler.h"
 #include "../Formats/LevelFile.h"
@@ -241,6 +242,27 @@ namespace Jazz2::Scripting
 		 */
 		static String FindOriginalScript(StringView cachedPath, bool& isIdentical);
 
+		/**
+		 * @brief Writes the state of the script, which is restored by @ref RestoreState() in another session of the level
+		 *
+		 * The state is kept with the level when it's left for a special level or saved. It's not restored when a player
+		 * dies, the script keeps its state as in JJ2+. The objects the level keeps by their kind are referred to by their
+		 * indices in @p context.
+		 */
+		void SerializeState(Stream& dest, const Actors::ActorStateContext& context);
+		/**
+		 * @brief Restores the state written by @ref SerializeState(), after `onLevelLoad()` and `onLevelBegin()` ran
+		 *
+		 * @p restoredActors are the objects the level restored, by the indices they had when the state was written.
+		 * Returns `false` if the state is damaged or can't be restored whole, nothing of it is restored then and the
+		 * script goes on as its `onLevelLoad()` and `onLevelBegin()` left it.
+		 */
+		bool RestoreState(ArrayView<const std::uint8_t> state, ArrayView<const std::weak_ptr<Actors::ActorBase>> restoredActors);
+		/** @brief Marks an object as made by a script, it's kept in the state of the script then */
+		void MarkCreatedByScript(std::int32_t objectId);
+		/** @brief Returns `true` if the state of the script makes the object again, so the level doesn't keep it */
+		bool IsKeptInScriptState(const Actors::ActorBase* actor) const;
+
 		/** @brief Returns the level handler this script is bound to */
 		LevelHandler* GetLevelHandler() const {
 			return _levelHandler;
@@ -275,6 +297,10 @@ namespace Jazz2::Scripting
 		 * Made on first use. The sprites scripts draw come from there, see @ref Legacy::AnimationTables.
 		 */
 		Legacy::AnimationTables& GetAnimationTables();
+		/** @brief Loads animations into a set as `jjANIMSET::load()`, one loaded after `onLevelLoad()` is kept with the state of the script */
+		void LoadAnimSet(Legacy::jjANIMSET& set, std::uint32_t fileSetID, StringView filename, std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite);
+		/** @brief Makes empty animations in a set as `jjANIMSET::allocate()`, one made after `onLevelLoad()` is kept with the state of the script */
+		void AllocateAnimSet(Legacy::jjANIMSET& set, ArrayView<const std::uint32_t> frameCounts);
 
 		/**
 		 * @brief Returns the event of a tile as the original stores it, see @ref Legacy::EventTranslator
@@ -1026,6 +1052,37 @@ namespace Jazz2::Scripting
 		// those tiles go
 		void ReapplyEventWrites();
 
+		// What scripts changed of the animated tiles, the tile types and the images of tiles, kept with the state of the script
+		HashMap<std::int32_t, bool> _animatedTileWrites;
+		HashMap<std::int32_t, bool> _tileTypeWrites;
+		struct TileImageWrite {
+			bool TrueColor;
+			std::unique_ptr<std::uint8_t[]> Pixels;
+		};
+		HashMap<std::int32_t, TileImageWrite> _tileImageWrites;
+		// What a script loaded after onLevelLoad(), loaded again in the same order with a restored state
+		enum class ScriptLoadKind : std::uint8_t {
+			AnimSet,
+			AllocatedAnimSet,
+			Sample,
+			Tiles,
+			TrueColorTiles
+		};
+		struct ScriptLoad {
+			ScriptLoadKind Kind;
+			std::int32_t Params[4];
+			String Name;
+			SmallVector<std::uint8_t, 0> Data;
+			// Where the tables of the animations ended before animations were loaded, they're loaded there again
+			std::uint32_t AnimsBefore;
+			std::uint32_t FramesBefore;
+		};
+		SmallVector<ScriptLoad, 0> _scriptLoads;
+		// onLevelLoad() ran, what a script loads from then on is recorded
+		bool _levelLoadDone;
+		// Writes and restores the state of the script, see SerializeState()
+		class StateSession;
+
 		// The objects of the level scripts reach by their object ID (jjObjects), the first entry is never used. The level
 		// owns the objects, an entry only follows its object.
 		struct ObjectSlot {
@@ -1056,6 +1113,8 @@ namespace Jazz2::Scripting
 			bool Replica;
 			// On the server, fired by a player of a client, it hits only what the client reports (see ApplyClientHit())
 			bool ClientHits;
+			// Made by jjAddObject() of a script, kept in the state of the script (see SerializeState())
+			bool CreatedByScript;
 		};
 		static constexpr std::int8_t NotSpread = INT8_MIN;
 		SmallVector<ObjectSlot, 0> _objectSlots;
@@ -1137,6 +1196,9 @@ namespace Jazz2::Scripting
 		// The particles moved in a tick are drawn after the scripts ran in it, which may remove them (see DrawParticles())
 		bool _particlesDrawPending;
 
+		// As many particles as JJ2+ has
+		static constexpr std::int32_t MaxParticles = 1024;
+
 		// Moves the particles by the ticks since the last update and draws them in the level
 		void UpdateParticles(std::int32_t currentTick);
 		void DrawParticles();
@@ -1193,6 +1255,12 @@ namespace Jazz2::Scripting
 		void ReleaseObjects();
 		// Calls `onLevelReload()` of the script
 		void CallLevelReload();
+		// Records what a script loaded (see _scriptLoads), returns the record or nullptr before onLevelLoad() ran
+		ScriptLoad* RecordScriptLoad(ScriptLoadKind kind, std::initializer_list<std::int32_t> params, StringView name, ArrayView<const std::uint8_t> data);
+		// Makes the particles on first use, as if they last moved in the tick
+		void EnsureParticles(std::int32_t movedTick);
+		// Sets the color the ambient light darkens to, its intensity stays (`jjSetDarknessColor()`)
+		void SetDarknessColor(const Vector3f& color);
 
 		// Looks the hooks of the script up in the module
 		void ResolveHooks();

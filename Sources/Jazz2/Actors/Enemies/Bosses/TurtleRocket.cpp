@@ -79,6 +79,26 @@ namespace Jazz2::Actors::Bosses
 		return true;
 	}
 
+	void TurtleRocket::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		ar.Value<std::uint8_t>(_state);
+		ar.VariableInt32(_counter);
+		ar.VariableInt32(_phase);
+		ar.VariableInt32(_vertical);
+		ar.VariableInt32(_anim);
+		for (float* value : { &_ticks, &_speedPerTick.X, &_speedPerTick.Y, &_target.X, &_target.Y }) {
+			ar.ValueAsLE(*value);
+		}
+		_flight.Persist(ar, _pos);
+
+		if (ar.IsLoading()) {
+			// Its frames are picked by hand, the restored animation may have reset their timing
+			SetAnimationFrame(std::clamp<std::int32_t>(_phase, 0, std::max<std::int32_t>(_renderer.FrameCount, 1) - 1));
+		}
+	}
+
 	void TurtleRocket::OnUpdate(float timeMult)
 	{
 		OnUpdateHitbox();

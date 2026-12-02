@@ -36,14 +36,16 @@ namespace Jazz2::Actors::Enemies
 		void OnHitFloor(float timeMult) override;
 		void OnHitWall(float timeMult) override;
 		bool OnPerish(ActorBase* collider) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		EventType GetPersistentType() const override;
+		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		static constexpr float DefaultSpeed = TicksPerFrame;
 		/** @brief Health of a lizard that has just lost its copter, the shot that knocked it down has already taken one */
 		static constexpr std::int32_t FallingHealth = 3;
 
+		std::uint8_t _theme;
 		bool _stuck;
 		bool _isFalling;
 	};

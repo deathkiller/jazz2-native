@@ -66,20 +66,14 @@ namespace Jazz2::Actors::Environment
 		UpdateHitbox(20, 20);
 	}
 
-	void Checkpoint::OnSerializeState(Stream& dest)
+	void Checkpoint::OnPersistState(ActorStateArchive& ar)
 	{
-		ActorBase::OnSerializeState(dest);
-
-		dest.WriteValue<std::uint8_t>(_activated ? 1 : 0);
-	}
-
-	void Checkpoint::OnDeserializeState(Stream& src)
-	{
-		ActorBase::OnDeserializeState(src);
+		ActorBase::OnPersistState(ar);
 
 		// The event tile remembers the activation, but the actor is resurrected with its original parameters
-		bool activated = (src.ReadValue<std::uint8_t>() != 0);
-		if (activated && !_activated) {
+		bool activated = _activated;
+		ar.Bool(activated);
+		if (ar.IsLoading() && activated && !_activated) {
 			_activated = true;
 			SetAnimation((AnimState)1);
 		}

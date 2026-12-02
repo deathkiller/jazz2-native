@@ -2,9 +2,8 @@
 
 #include "../../../Main.h"
 
+#include "../../StateArchive.h"
 #include "../../../nCine/Primitives/Vector2.h"
-
-#include <IO/Stream.h>
 
 using namespace Death::IO;
 using namespace nCine;
@@ -50,10 +49,8 @@ namespace Jazz2::Actors::Enemies
 		/** @brief Returns -1 if an event turned it to the left since the last call, 1 if to the right, 0 otherwise */
 		std::int32_t TakeFacingChange();
 
-		/** @brief Writes the state into a stream */
-		void Serialize(Stream& dest) const;
-		/** @brief Reads the state from a stream */
-		void Deserialize(Stream& src, Vector2f pos);
+		/** @brief Writes or restores the state, @p pos is the restored position of the flyer */
+		void Persist(StateArchive& ar, Vector2f pos);
 
 	private:
 		std::int32_t _angle;

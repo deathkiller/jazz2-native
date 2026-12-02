@@ -112,29 +112,13 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Demon::OnSerializeState(Stream& dest)
+	void Demon::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_attackTime);
-		dest.WriteValueAsLE<float>(_walkTime);
-
-		std::uint8_t flags = 0;
-		if (_attacking) flags |= 0x01;
-		if (_stuck) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
-	}
-
-	void Demon::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_attackTime = src.ReadValueAsLE<float>();
-		_walkTime = src.ReadValueAsLE<float>();
-
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_attacking = ((flags & 0x01) != 0);
-		_stuck = ((flags & 0x02) != 0);
+		ar.ValueAsLE(_attackTime);
+		ar.ValueAsLE(_walkTime);
+		ar.Flags8(_attacking, _stuck);
 	}
 
 	void Demon::OnUpdateHitbox()

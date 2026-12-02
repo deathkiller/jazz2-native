@@ -33,6 +33,8 @@ namespace Jazz2::Actors::Weapons
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		EventType GetPersistentType() const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -47,10 +49,8 @@ namespace Jazz2::Actors::Weapons
 		static constexpr std::int32_t HiddenUpdates = 2;
 		static constexpr std::int32_t HiddenUpdatesPoweredUp = 3;
 
-		Vector2f _gunspotPos;
 		float _particlesTime;
 		float _wavePhase;
-		std::uint8_t _fired;
 		bool _waves;
 	};
 }

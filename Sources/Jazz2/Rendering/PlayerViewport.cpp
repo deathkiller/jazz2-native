@@ -268,11 +268,15 @@ namespace Jazz2::Rendering
 
 	Vector2i PlayerViewport::GetViewportSize() const
 	{
+		// A restored level limits the view already while it's loaded, before the viewport is initialized
 #if !defined(RHI_CAP_POSTPROCESSING)
+		if (_view == nullptr) {
+			return Vector2i();
+		}
 		Recti viewportRect = _view->GetViewportRect();
 		return Vector2i(viewportRect.W, viewportRect.H);
 #else
-		return _viewTexture->GetSize();
+		return (_viewTexture != nullptr ? _viewTexture->GetSize() : Vector2i());
 #endif
 	}
 

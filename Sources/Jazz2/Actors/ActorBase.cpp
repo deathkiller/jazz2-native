@@ -226,62 +226,62 @@ namespace Jazz2::Actors
 		return (_spawnEventType != EventType::Empty);
 	}
 
-	void ActorBase::OnSerializeState(Stream& dest)
+	bool ActorBase::RestartsAfterDeath() const
 	{
-		dest.WriteValueAsLE<float>(_pos.X);
-		dest.WriteValueAsLE<float>(_pos.Y);
-		dest.WriteValueAsLE<float>(_speed.X);
-		dest.WriteValueAsLE<float>(_speed.Y);
-		dest.WriteValueAsLE<float>(_externalForce.X);
-		dest.WriteValueAsLE<float>(_externalForce.Y);
-		dest.WriteValueAsLE<float>(_internalForceY);
-		dest.WriteValueAsLE<float>(_elasticity);
-		dest.WriteValueAsLE<float>(_friction);
-		dest.WriteValueAsLE<float>(_frozenTimeLeft);
-		dest.WriteVariableInt32(_health);
-		dest.WriteVariableInt32(_maxHealth);
-		dest.WriteVariableUint32((std::uint32_t)(_state & SerializableStateMask));
-
-		// Transitions can't be restored without their callback
-		dest.WriteVariableUint32(_currentAnimation != nullptr ? (std::uint32_t)_currentAnimation->State : UINT32_MAX);
-		dest.WriteValueAsLE<float>(_currentTransition == nullptr ? _renderer.AnimTime : 0.0f);
-
-		std::uint8_t rendererFlags = 0;
-		if (_renderer.IsDrawEnabled()) rendererFlags |= 0x01;
-		if (_renderer.AnimPaused) rendererFlags |= 0x02;
-		dest.WriteValue<std::uint8_t>(rendererFlags);
-		dest.WriteValueAsLE<std::uint16_t>(_renderer.GetLayer());
-		dest.WriteValueAsLE<float>(_renderer.GetRotation());
-		dest.WriteValueAsLE<float>(_renderer.GetScale().X);
-		dest.WriteValueAsLE<float>(_renderer.GetScale().Y);
-		dest.WriteValueAsLE<float>(_renderer.GetAlpha());
+		return false;
 	}
 
-	void ActorBase::OnDeserializeState(Stream& src)
+	EventType ActorBase::GetPersistentType() const
 	{
-		_pos.X = src.ReadValueAsLE<float>();
-		_pos.Y = src.ReadValueAsLE<float>();
-		_speed.X = src.ReadValueAsLE<float>();
-		_speed.Y = src.ReadValueAsLE<float>();
-		_externalForce.X = src.ReadValueAsLE<float>();
-		_externalForce.Y = src.ReadValueAsLE<float>();
-		_internalForceY = src.ReadValueAsLE<float>();
-		_elasticity = src.ReadValueAsLE<float>();
-		_friction = src.ReadValueAsLE<float>();
-		_frozenTimeLeft = src.ReadValueAsLE<float>();
-		_health = src.ReadVariableInt32();
-		_maxHealth = src.ReadVariableInt32();
-		ActorState state = (ActorState)src.ReadVariableUint32();
-		_state = (_state & ~SerializableStateMask) | (state & SerializableStateMask);
+		return EventType::Empty;
+	}
 
-		std::uint32_t animState = src.ReadVariableUint32();
-		float animTime = src.ReadValueAsLE<float>();
-		std::uint8_t rendererFlags = src.ReadValue<std::uint8_t>();
-		std::uint16_t layer = src.ReadValueAsLE<std::uint16_t>();
-		float rotation = src.ReadValueAsLE<float>();
-		float scaleX = src.ReadValueAsLE<float>();
-		float scaleY = src.ReadValueAsLE<float>();
-		float alpha = src.ReadValueAsLE<float>();
+	void ActorBase::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+	}
+
+	void ActorBase::OnPersistState(ActorStateArchive& ar)
+	{
+		ar.ValueAsLE(_pos.X);
+		ar.ValueAsLE(_pos.Y);
+		ar.ValueAsLE(_speed.X);
+		ar.ValueAsLE(_speed.Y);
+		ar.ValueAsLE(_externalForce.X);
+		ar.ValueAsLE(_externalForce.Y);
+		ar.ValueAsLE(_internalForceY);
+		ar.ValueAsLE(_elasticity);
+		ar.ValueAsLE(_friction);
+		ar.ValueAsLE(_frozenTimeLeft);
+		ar.VariableInt32(_health);
+		ar.VariableInt32(_maxHealth);
+		std::uint32_t state = std::uint32_t(_state & SerializableStateMask);
+		ar.VariableUint32(state);
+
+		// Transitions can't be restored without their callback
+		std::uint32_t animState = (_currentAnimation != nullptr ? (std::uint32_t)_currentAnimation->State : UINT32_MAX);
+		ar.VariableUint32(animState);
+		float animTime = (_currentTransition == nullptr ? _renderer.AnimTime : 0.0f);
+		ar.ValueAsLE(animTime);
+
+		bool drawEnabled = _renderer.IsDrawEnabled();
+		bool animPaused = _renderer.AnimPaused;
+		ar.Flags8(drawEnabled, animPaused);
+		std::uint16_t layer = _renderer.GetLayer();
+		ar.ValueAsLE(layer);
+		float rotation = _renderer.GetRotation();
+		ar.ValueAsLE(rotation);
+		float scaleX = _renderer.GetScale().X;
+		float scaleY = _renderer.GetScale().Y;
+		ar.ValueAsLE(scaleX);
+		ar.ValueAsLE(scaleY);
+		float alpha = _renderer.GetAlpha();
+		ar.ValueAsLE(alpha);
+
+		if (ar.IsSaving()) {
+			return;
+		}
+
+		_state = (_state & ~SerializableStateMask) | (ActorState(state) & SerializableStateMask);
 
 		// A transition from the activation has a callback that doesn't fit the restored state
 		ForceCancelTransition();
@@ -295,8 +295,8 @@ namespace Jazz2::Actors
 			}
 		}
 
-		_renderer.SetDrawEnabled((rendererFlags & 0x01) != 0);
-		_renderer.AnimPaused = ((rendererFlags & 0x02) != 0 || _frozenTimeLeft > 0.0f);
+		_renderer.SetDrawEnabled(drawEnabled);
+		_renderer.AnimPaused = (animPaused || _frozenTimeLeft > 0.0f);
 		_renderer.SetLayer(layer);
 		_renderer.SetRotation(rotation);
 		_renderer.SetScale(scaleX, scaleY);
@@ -313,6 +313,10 @@ namespace Jazz2::Actors
 		if ((_state & ActorState::ForceDisableCollisions) != ActorState::ForceDisableCollisions) {
 			_state |= ActorState::IsDirty;
 		}
+	}
+
+	void ActorBase::OnStateRestored()
+	{
 	}
 
 	void ActorBase::OnAttach(ActorBase* parent)

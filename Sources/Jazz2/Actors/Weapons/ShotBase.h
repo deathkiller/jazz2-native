@@ -86,17 +86,25 @@ namespace Jazz2::Actors::Weapons
 		float _carriedSpeedX;
 		float _acceleration;
 		Vector2f _accelerationDir;
+		/** @brief Where the muzzle was when the shot was fired */
+		Vector2f _gunspotPos;
 		float _speedCap;
 		float _timeRate;
 		std::uint16_t _strength;
 		std::uint8_t _ricochetCount;
 		std::uint8_t _ricochetLimit;
 		std::uint8_t _upgrades;
+		/** @brief Updates since the shot was fired, up to 255 */
+		std::uint8_t _fired;
 		bool _carriedDecays;
 #endif
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
+		/** @brief Activates a restored shot with its upgrades (`Params[0]`), as when it was fired */
+		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+		/** @brief Stores the owner and the flight of the shot, a derived shot stores its own state after it */
+		void OnPersistState(ActorStateArchive& ar) override;
 		/** @brief Called on shot ricochet */
 		virtual void OnRicochet();
 		/** @brief Ricochet as the weapons of the game do it, mirrors the horizontal speed and randomizes the vertical one */

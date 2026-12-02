@@ -387,6 +387,12 @@ namespace Jazz2::Tiles
 		 * Scripts of JJ2+ refer to the layers by it (see @ref Formats::LayerPropertiesChunk).
 		 */
 		std::uint8_t OriginalNumber = 0;
+		/**
+		 * @brief Tiles @ref TileMap::SetTile() changed since the level was loaded, a bit for each, row by row
+		 *
+		 * Kept only for the layers of the level, empty until a tile of the layer changes.
+		 */
+		SmallVector<std::uint64_t, 0> ChangedTiles;
 	};
 
 	/**
@@ -1170,6 +1176,8 @@ namespace Jazz2::Tiles
 
 		ITileMapOwner* _owner;
 		std::int32_t _sprLayerIndex;
+		// The layers read from the level come first, see TileMapLayer::ChangedTiles
+		std::int32_t _loadedLayerCount;
 		bool _loadFailed = false;
 		TileMapViewOptions _viewOptions;
 		// Images drawn in place of the layer being drawn, see TileMapViewOptions::LayerOverride, and the areas of it drawn
@@ -1339,6 +1347,8 @@ namespace Jazz2::Tiles
 			std::unique_ptr<TexturedBackgroundPass> Pass;
 		};
 		SmallVector<LayerPass, 0> _layerPasses;
+		// Passes no layer needs anymore, kept until the frame that may still draw with them is over (see OnEndFrame())
+		SmallVector<std::unique_ptr<TexturedBackgroundPass>, 0> _retiredLayerPasses;
 		// The revision of the sprite palette the textured backgrounds were drawn in, they're drawn again when it changes
 		std::uint32_t _texturedPaletteRevision = 0;
 		// Whether a layer is keyed (see HasChromaKeyLayers()), the colors of the textured layers have to stay exact then, so

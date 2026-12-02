@@ -51,7 +51,7 @@ namespace Jazz2::Scripting
 
 	namespace Legacy
 	{
-		jjLAYER::jjLAYER() : _refCount(1) {
+		jjLAYER::jjLAYER() : _refCount(1), _textureChanged(false) {
 			BindTextureParams();
 		}
 		jjLAYER::~jjLAYER() {
@@ -476,6 +476,7 @@ namespace Jazz2::Scripting
 			if (!tileMap->SetLayerTexture(_layerIndex, ArrayView<const std::uint8_t>(drawn.get(), Size))) {
 				return false;
 			}
+			_textureChanged = true;
 			// The textured passes are drawn again with it
 			tileMap->InvalidateTexturedBackground();
 			return true;
@@ -500,6 +501,7 @@ namespace Jazz2::Scripting
 			if (value == 0) {
 				// TEXTURE::FROMTILES, the tiles at the top left of the layer
 				tileMap->SetLayerTexture(_layerIndex, {});
+				_textureChanged = true;
 			} else if (value > 0) {
 				// One of the textures of JJ2+, TEXTURE::CUSTOM is what jjPIXELMAP::makeTexture() sets
 				std::unique_ptr<std::uint8_t[]> pixels = std::make_unique<std::uint8_t[]>(std::size_t(Size) * Size);
@@ -508,6 +510,7 @@ namespace Jazz2::Scripting
 					return;
 				}
 				tileMap->SetLayerTexture(_layerIndex, ArrayView<const std::uint8_t>(pixels.get(), std::size_t(Size) * Size));
+				_textureChanged = true;
 			}
 			tileMap->InvalidateTexturedBackground();
 		}
@@ -865,9 +868,7 @@ namespace Jazz2::Scripting
 			if (_layerIndex < 0) {
 				return 0;
 			}
-			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-			auto tileMap = owner->GetLevelHandler()->TileMap();
-			if (tileMap != nullptr) {
+			if (auto* tileMap = ScriptLoader::FromActiveContext<LevelScriptLoader>()->GetLevelHandler()->TileMap()) {
 				tileMap->SetTile(_layerIndex, xTile, yTile, newTile);
 			}
 			return newTile;
@@ -1217,13 +1218,14 @@ namespace Jazz2::Scripting
 	}
 
 	void LevelScriptLoader::jjSetDarknessColor(jjPALCOLOR color) {
-		// The color the ambient light darkens to, the intensity stays (see Rendering::CombineRenderer)
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		LevelHandler* levelHandler = _this->_levelHandler;
-		Vector3f rgb(color.red / 255.0f, color.green / 255.0f, color.blue / 255.0f);
-		levelHandler->_defaultAmbientLight = Vector4f(rgb, levelHandler->_defaultAmbientLight.W);
-		for (auto& viewport : levelHandler->_assignedViewports) {
-			viewport->_ambientLight = Vector4f(rgb, viewport->_ambientLight.W);
+		_this->SetDarknessColor(Vector3f(color.red / 255.0f, color.green / 255.0f, color.blue / 255.0f));
+	}
+	void LevelScriptLoader::SetDarknessColor(const Vector3f& color) {
+		// The intensity of the ambient light stays (see Rendering::CombineRenderer)
+		_levelHandler->_defaultAmbientLight = Vector4f(color, _levelHandler->_defaultAmbientLight.W);
+		for (auto& viewport : _levelHandler->_assignedViewports) {
+			viewport->_ambientLight = Vector4f(color, viewport->_ambientLight.W);
 		}
 	}
 	// The textured background of the level is layer 8, its jjLAYER keeps how scripts set it (see jjLAYER::ApplyTexture()), the
@@ -1719,6 +1721,8 @@ namespace Jazz2::Scripting
 			return false;
 		}
 		numberOfTiles = std::uint32_t(tileMap->GetLoadedTileCount());
+		RecordScriptLoad(ScriptLoadKind::Tiles, { std::int32_t(firstTileId), std::int32_t(tileCount) }, fileName,
+			paletteRemapping != nullptr ? ArrayView<const std::uint8_t>(paletteRemapping, 256) : ArrayView<const std::uint8_t>());
 		return true;
 	}
 
@@ -1758,6 +1762,18 @@ namespace Jazz2::Scripting
 		}
 		_tileSetPixels[partCount - 1].TrueColorPalette = Death::move(colors);
 		numberOfTiles = std::uint32_t(tileMap->GetLoadedTileCount());
+
+		std::uint8_t paletteColors[ContentResolver::ColorsPerPalette * 3];
+		if (palette != nullptr) {
+			for (std::int32_t i = 0; i < ContentResolver::ColorsPerPalette; i++) {
+				const jjPALCOLOR& color = palette->getConstColor(std::uint8_t(i));
+				paletteColors[i * 3] = color.red;
+				paletteColors[i * 3 + 1] = color.green;
+				paletteColors[i * 3 + 2] = color.blue;
+			}
+		}
+		RecordScriptLoad(ScriptLoadKind::TrueColorTiles, { std::int32_t(firstTileId), std::int32_t(tileCount) }, fileName,
+			palette != nullptr ? arrayView(paletteColors) : ArrayView<const std::uint8_t>());
 		return true;
 	}
 
@@ -2002,6 +2018,7 @@ namespace Jazz2::Scripting
 				((value & TileMap::TileFlagFlipY) != 0 ? Formats::TileRecord::FlipY : 0));
 		}
 		tileMap->SetAnimatedTile(index, record);
+		_animatedTileWrites[index] = true;
 		return true;
 	}
 
@@ -2025,6 +2042,7 @@ namespace Jazz2::Scripting
 		AnimatedTile& animTile = _levelHandler->_tileMap->_animatedTiles[index];
 		animTile.FrameDuration = (fps > 0 ? 50.0f / fps : 0.0f);
 		animTile.FramesLeft = std::min(animTile.FramesLeft, animTile.FrameDuration);
+		_animatedTileWrites[index] = true;
 	}
 
 	// Makes the 8-bit tiles of a tile set true color tiles in the given colors, as jjTilesFromTileset32() imports them -
@@ -2184,6 +2202,11 @@ namespace Jazz2::Scripting
 		}
 
 		ContentResolver::Get().ApplyTileDiffuseOverride(*tileMap, tileId, pixels);
+
+		TileImageWrite& write = _tileImageWrites[tileId];
+		write.TrueColor = false;
+		write.Pixels = std::make_unique<std::uint8_t[]>(PixelCount);
+		std::memcpy(write.Pixels.get(), pixels, PixelCount);
 		return true;
 	}
 
@@ -2255,6 +2278,11 @@ namespace Jazz2::Scripting
 				data->TrueColor[fileTileId] = 1;
 			}
 		}
+
+		TileImageWrite& write = _tileImageWrites[tileId];
+		write.TrueColor = true;
+		write.Pixels = std::make_unique<std::uint8_t[]>(sizeof(rgba));
+		std::memcpy(write.Pixels.get(), rgba, sizeof(rgba));
 		return true;
 	}
 
@@ -2414,10 +2442,7 @@ namespace Jazz2::Scripting
 	std::uint16_t jjTileSet(std::uint8_t layer, std::int32_t xTile, std::int32_t yTile, std::uint16_t newTile) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		auto tileMap = owner->GetLevelHandler()->TileMap();
-		if (tileMap != nullptr && tileMap->SetTile(owner->GetLayerIndex(layer), xTile, yTile, newTile)) {
-			return newTile;
-		}
-		return 0;
+		return (tileMap != nullptr && tileMap->SetTile(owner->GetLayerIndex(layer), xTile, yTile, newTile) ? newTile : 0);
 	}
 	void jjGenerateSettableTileArea(std::uint8_t layer, std::int32_t xTile, std::int32_t yTile, std::int32_t width, std::int32_t height) {
 		// Every tile of a layer can be set already

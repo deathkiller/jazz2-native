@@ -28,6 +28,7 @@ namespace Jazz2::Actors::Bosses
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
 		bool OnPlayerDied() override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 
 	private:
@@ -38,5 +39,7 @@ namespace Jazz2::Actors::Bosses
 		bool _ending;
 		float _endDelay;
 		std::shared_ptr<Robot> _robot;
+
+		void WarpOut();
 	};
 }

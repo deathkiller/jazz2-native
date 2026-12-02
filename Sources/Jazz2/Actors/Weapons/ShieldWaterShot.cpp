@@ -13,7 +13,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	ShieldWaterShot::ShieldWaterShot()
-		: _fired(0)
+		: _age(0.0f), _turnedBack(false)
 	{
 	}
 
@@ -37,6 +37,19 @@ namespace Jazz2::Actors::Weapons
 		_renderer.SetBlendingPreset(DrawableNode::BlendingPreset::Additive);
 
 		async_return true;
+	}
+
+	EventType ShieldWaterShot::GetPersistentType() const
+	{
+		return EventType::WeaponShieldWater;
+	}
+
+	void ShieldWaterShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_age);
+		ar.Bool(_turnedBack);
 	}
 
 	void ShieldWaterShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)

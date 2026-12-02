@@ -12,6 +12,7 @@ namespace Jazz2::Actors::Enemies
 {
 	Lizard::Lizard()
 		:
+		_theme(0),
 		_stuck(false),
 		_isFalling(false)
 	{
@@ -33,7 +34,7 @@ namespace Jazz2::Actors::Enemies
 
 	Task<bool> Lizard::OnActivatedAsync(const ActorActivationDetails& details)
 	{
-		uint8_t theme = details.Params[0];
+		_theme = details.Params[0];
 		_isFalling = (details.Params[1] != 0);
 		bool isFacingLeft = (_isFalling ? details.Params[2] != 0 : Random().NextBool());
 
@@ -42,7 +43,7 @@ namespace Jazz2::Actors::Enemies
 
 		SetState(ActorState::CollideWithTilesetReduced, true);
 
-		switch (theme) {
+		switch (_theme) {
 			case 0:
 			default:
 				async_await RequestMetadataAsync("Enemy/Lizard"_s);
@@ -110,24 +111,25 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Lizard::OnSerializeState(Stream& dest)
+	EventType Lizard::GetPersistentType() const
 	{
-		EnemyBase::OnSerializeState(dest);
-
-		std::uint8_t flags = 0;
-		if (_stuck) flags |= 0x01;
-		if (_isFalling) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
+		return EventType::SpawnedLizard;
 	}
 
-	void Lizard::OnDeserializeState(Stream& src)
+	void Lizard::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
 	{
-		EnemyBase::OnDeserializeState(src);
+		// Activated as falling, so it isn't placed on the ground
+		params[0] = _theme;
+		params[1] = 1;
+		params[2] = (IsFacingLeft() ? 1 : 0);
+	}
+
+	void Lizard::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
 
 		// A lizard that fell from a copter is spawned falling again, it may have landed since
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_stuck = ((flags & 0x01) != 0);
-		_isFalling = ((flags & 0x02) != 0);
+		ar.Flags8(_stuck, _isFalling);
 	}
 
 	void Lizard::OnUpdateHitbox()

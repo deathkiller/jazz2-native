@@ -18,6 +18,9 @@ namespace Jazz2::Actors::Bosses
 	{
 		DEATH_RUNTIME_OBJECT(BossBase);
 
+		// Makes its parts again, see ActorBase::CreatePersistentActor()
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		Devan();
@@ -28,6 +31,7 @@ namespace Jazz2::Actors::Bosses
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
@@ -114,6 +118,9 @@ namespace Jazz2::Actors::Bosses
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 
@@ -128,14 +135,19 @@ namespace Jazz2::Actors::Bosses
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
-			float _timeLeft = 0.0f;
 			void OnUpdateHitbox() override;
 			void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 			bool OnPerish(ActorBase* collider) override;
 			void OnHitFloor(float timeMult) override;
 			void OnHitWall(float timeMult) override;
 			void OnHitCeiling(float timeMult) override;
+
+		private:
+			float _timeLeft;
 		};
 
 		class Fireball : public EnemyBase
@@ -145,6 +157,9 @@ namespace Jazz2::Actors::Bosses
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 			void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -165,25 +180,27 @@ namespace Jazz2::Actors::Bosses
 		bool _isDemon, _isDead;
 		Vector2f _lastPos, _originPos;
 		std::uint8_t _endText;
+		float _evalAcc;
+		float _demonTicks;
+		bool _hoverSet;
+		float _hoverX, _hoverY;
+		Vector2f _demonVel;
+		std::weak_ptr<ActorBase> _demonTarget;
+		float _jumpTicks;
+		bool _jumpLaunched;
+		bool _fellOffLedge;
 
 		void FollowNearestPlayer(State newState, float time);
 		void FollowNearestPlayerDemon(float timeMult);
+		// What follows a transition depends only on its animation, so a restored one goes on the same way
+		void PlayTransition(AnimState state);
+		void OnTransitionFinished(AnimState state);
 		void Shoot();
 		void Run();
 		void Crouch();
 		void StartRunning();
 		void Jump();
 		void Evaluate();
-		float _evalAcc;
-		float _demonTicks = 0.0f;
-		bool _hoverSet = false;
-		float _hoverX = 0.0f, _hoverY = 0.0f;
-		Vector2f _demonVel;
-		std::weak_ptr<ActorBase> _demonTarget;
-		float _jumpTicks;
-		bool _jumpLaunched = false;
-		bool _fellOffLedge = false;
-
 		void Land();
 	};
 }

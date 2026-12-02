@@ -76,6 +76,21 @@ namespace Jazz2::Actors::Bosses
 		return true;
 	}
 
+	void Bilsy::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		ar.VariableInt32(_state);
+		ar.ValueAsLE(_stateTime);
+		ar.Bool(_fireballThrown);
+		ar.ValueAsLE(_originPos.X);
+		ar.ValueAsLE(_originPos.Y);
+		ar.Ref(_target);
+		// The appear, vanish and throw animations are stretched to their state
+		ar.ValueAsLE(_renderer.AnimDuration);
+		ar.ValueAsLE(_renderer.AnimTime);
+	}
+
 	void Bilsy::OnUpdate(float timeMult)
 	{
 		BossBase::OnUpdate(timeMult);
@@ -229,9 +244,14 @@ namespace Jazz2::Actors::Bosses
 		PlaySfx("Appear"_s, 0.8f);
 	}
 
+	Bilsy::Fireball::Fireball()
+		: _timeLeft(0.0f), _heading(0.0f), _speedValue(0.0f), _theme(0)
+	{
+	}
+
 	Task<bool> Bilsy::Fireball::OnActivatedAsync(const ActorActivationDetails& details)
 	{
-		uint8_t theme = details.Params[0];
+		_theme = details.Params[0];
 		SetFacingLeft(details.Params[1] != 0);
 		_timeLeft = Lifetime;
 		_heading = (IsFacingLeft() ? fPi : 0.0f);
@@ -245,7 +265,7 @@ namespace Jazz2::Actors::Bosses
 		_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * (_speedValue / 8.0f) * TicksPerFrame;
 		_speed.Y = 0.0f;
 
-		switch (theme) {
+		switch (_theme) {
 			case 0:
 			default:
 				async_await RequestMetadataAsync("Boss/Bilsy"_s);
@@ -261,6 +281,27 @@ namespace Jazz2::Actors::Bosses
 		PlaySfx("FireStart"_s);
 
 		async_return true;
+	}
+
+	EventType Bilsy::Fireball::GetPersistentType() const
+	{
+		return EventType::EnemyShotBilsyFireball;
+	}
+
+	void Bilsy::Fireball::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		params[0] = _theme;
+		params[1] = (IsFacingLeft() ? 1 : 0);
+	}
+
+	void Bilsy::Fireball::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
+		ar.ValueAsLE(_heading);
+		ar.ValueAsLE(_speedValue);
+		ar.Ref(_target);
 	}
 
 	void Bilsy::Fireball::OnUpdate(float timeMult)

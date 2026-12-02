@@ -15,6 +15,9 @@ namespace Jazz2::Actors::Enemies
 	{
 		DEATH_RUNTIME_OBJECT(EnemyBase);
 
+		// Makes the spit again from a level state snapshot
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		MadderHatter();
@@ -30,8 +33,7 @@ namespace Jazz2::Actors::Enemies
 		}
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		static constexpr float DefaultSpeed = 0.76f * TicksPerFrame;
@@ -53,6 +55,9 @@ namespace Jazz2::Actors::Enemies
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 			bool OnPerish(ActorBase* collider) override;

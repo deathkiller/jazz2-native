@@ -68,36 +68,26 @@ namespace Jazz2::Actors::Enemies
 		return (_isAttacking ? ReplaceLevelGravity(LeapGravity, baseGravity) : baseGravity);
 	}
 
-	void LabRat::OnSerializeState(Stream& dest)
+	void LabRat::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		std::uint8_t flags = 0;
-		if (_isAttacking) flags |= 0x01;
-		if (_canAttack) flags |= 0x02;
-		if (_isWaiting) flags |= 0x08;
-		dest.WriteValue<std::uint8_t>(flags);
-		dest.WriteValueAsLE<float>(0.0f);	// Unused
-		dest.WriteValueAsLE<float>(_attackTime);
-		dest.WriteValueAsLE<float>(0.0f);	// Unused
-	}
+		bool idling = false;
+		ar.Flags8(_isAttacking, _canAttack, idling, _isWaiting);
+		float unused = 0.0f;
+		ar.ValueAsLE(unused);
+		ar.ValueAsLE(_attackTime);
+		ar.ValueAsLE(unused);
 
-	void LabRat::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
+		if (!ar.IsLoading()) {
+			return;
+		}
 
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_isAttacking = ((flags & 0x01) != 0);
-		_canAttack = ((flags & 0x02) != 0);
-		_isWaiting = ((flags & 0x08) != 0);
 		if (_isWaiting) {
 			SetAnimation(AnimState::Idle);
 		}
-		src.ReadValueAsLE<float>();	// Unused
-		_attackTime = src.ReadValueAsLE<float>();
-		src.ReadValueAsLE<float>();	// Unused
 
-		if ((flags & 0x04) != 0) {
+		if (idling) {
 			// It no longer idles, an idling one from an older state walks on
 			SetAnimation(AnimState::Walk);
 			_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;

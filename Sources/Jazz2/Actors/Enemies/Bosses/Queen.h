@@ -16,6 +16,9 @@ namespace Jazz2::Actors::Bosses
 	{
 		DEATH_RUNTIME_OBJECT(BossBase);
 
+		// Makes its parts again, see ActorBase::CreatePersistentActor()
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		Queen();
@@ -29,6 +32,7 @@ namespace Jazz2::Actors::Bosses
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 
 	private:
@@ -88,6 +92,8 @@ namespace Jazz2::Actors::Bosses
 		{
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			bool OnPerish(ActorBase* collider) override;
 

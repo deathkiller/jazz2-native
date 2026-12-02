@@ -2603,6 +2603,7 @@ namespace Jazz2::Scripting
 			}
 			std::int32_t id = owner->AddObjectFromEvent(eventID, xPixel, yPixel);
 			if (id > 0) {
+				owner->MarkCreatedByScript(id);
 				jjOBJ* obj = owner->GetObjectById(id);
 				obj->creator = PackCreator(creatorType, creatorID);
 				obj->_clientLocal = !owner->GetLevelHandler()->IsServer();
@@ -2618,6 +2619,7 @@ namespace Jazz2::Scripting
 			// The event has no object in the game (OBJECT::SHARD, OBJECT::EXPLOSION...), a script-controlled one stands in, as
 			// JJ2+ makes every object a script asks for
 			id = owner->AddScriptControlledObject(eventID, xPixel, yPixel, nullptr);
+			owner->MarkCreatedByScript(id);
 			if (auto* wrapper = runtime_cast<ScriptLegacyObject>(owner->GetScriptObject(id))) {
 				jjOBJ* obj = wrapper->GetObject();
 				obj->creator = PackCreator(creatorType, creatorID);
@@ -2647,6 +2649,7 @@ namespace Jazz2::Scripting
 			// The object of the game the event has, driven by the behavior, so the behavior can run the object's own one
 			std::int32_t id = owner->AddObjectFromEvent(eventID, xPixel, yPixel);
 			if (id > 0) {
+				owner->MarkCreatedByScript(id);
 				jjOBJ* obj = owner->GetObjectById(id);
 				obj->behavior = function;
 				obj->creator = PackCreator(creatorType, creatorID);
@@ -2659,6 +2662,7 @@ namespace Jazz2::Scripting
 
 			// The event has no object in the game, a script-controlled one stands in
 			id = owner->AddScriptControlledObject(eventID, xPixel, yPixel, function.function);
+			owner->MarkCreatedByScript(id);
 			// Record the creator on the persistent jjOBJ so scripts can read it back
 			if (auto* wrapper = runtime_cast<ScriptLegacyObject>(owner->GetScriptObject(id))) {
 				jjOBJ* obj = wrapper->GetObject();
@@ -3297,8 +3301,13 @@ namespace Jazz2::Scripting
 		return ScriptLoader::FromActiveContext<LevelScriptLoader>()->AddScriptParticle(std::uint32_t(particleType));
 	}
 
-	// As many as JJ2+ has (`jjParticles`)
-	static constexpr std::int32_t MaxParticles = 1024;
+	void LevelScriptLoader::EnsureParticles(std::int32_t movedTick)
+	{
+		if (_particles == nullptr) {
+			_particles = std::make_unique<Legacy::jjPARTICLE[]>(MaxParticles);
+			_particlesTick = movedTick;
+		}
+	}
 
 	Legacy::jjPARTICLE* LevelScriptLoader::GetScriptParticle(std::int32_t index)
 	{
@@ -3308,10 +3317,7 @@ namespace Jazz2::Scripting
 			}
 			return nullptr;
 		}
-		if (_particles == nullptr) {
-			_particles = std::make_unique<Legacy::jjPARTICLE[]>(MaxParticles);
-			_particlesTick = GetGameTick();
-		}
+		EnsureParticles(GetGameTick());
 		return &_particles[index];
 	}
 
@@ -3320,10 +3326,7 @@ namespace Jazz2::Scripting
 		if (type == Legacy::particleNONE || (type > Legacy::particleSTAR && type != Legacy::particleTILE)) {
 			return nullptr;
 		}
-		if (_particles == nullptr) {
-			_particles = std::make_unique<Legacy::jjPARTICLE[]>(MaxParticles);
-			_particlesTick = GetGameTick();
-		}
+		EnsureParticles(GetGameTick());
 
 		Legacy::jjPARTICLE* particle = nullptr;
 		for (std::int32_t i = 0; i < MaxParticles; i++) {
@@ -3398,10 +3401,7 @@ namespace Jazz2::Scripting
 			float px = std::floor(x), py = std::floor(y);
 			return (tileMap != nullptr && !tileMap->IsTileEmpty(AABBf(px, py, px, py), params));
 		};
-		if (_particles == nullptr) {
-			_particles = std::make_unique<Legacy::jjPARTICLE[]>(MaxParticles);
-			_particlesTick = currentTick - 1;
-		}
+		EnsureParticles(currentTick - 1);
 		if (_particlesTick >= currentTick) {
 			// Drawn already in this tick, the level keeps what was drawn until the next one
 			return;

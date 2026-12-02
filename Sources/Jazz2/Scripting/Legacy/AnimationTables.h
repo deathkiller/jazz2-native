@@ -55,6 +55,16 @@ namespace Jazz2::Scripting::Legacy
 		 */
 		static constexpr std::uint32_t FirstSetAnim = 256;
 
+		/** @brief Where a set of the original got its animations and frames in the tables, see @ref GetSetPlacements() */
+		struct SetPlacement {
+			/** @brief Set ID */
+			std::uint32_t SetID;
+			/** @brief Index of its first animation */
+			std::uint32_t FirstAnim;
+			/** @brief Index of its first frame */
+			std::uint32_t FirstFrame;
+		};
+
 		/** @brief Creates the tables for the animation file of the given version of the game */
 		explicit AnimationTables(bool isTSF);
 		/** @brief Destroys the tables, restoring the graphics of the game they changed */
@@ -84,9 +94,38 @@ namespace Jazz2::Scripting::Legacy
 		jjANIMATION* GetAnimation(std::uint32_t index);
 		/** @brief Returns the entry of a frame with its image read, AddRef'd, or `nullptr` with a script exception if it's out of the table */
 		jjANIMFRAME* GetFrame(std::uint32_t index);
+		/** @brief Returns the index a set has in the table */
+		static std::uint32_t IndexOf(const jjANIMSET& set);
+		/** @brief Returns the index an animation has in the table */
+		static std::uint32_t IndexOf(const jjANIMATION& anim);
+		/** @brief Returns the index a frame has in the table */
+		static std::uint32_t IndexOf(const jjANIMFRAME& frame);
 
 		/** @brief Returns the index of the first animation of a set, 0 if the set isn't loaded */
 		std::uint32_t GetFirstAnim(std::int32_t setID);
+		/** @brief Returns the number of entries of the animation table */
+		std::uint32_t GetAnimationCount() const;
+		/** @brief Returns the number of entries of the frame table */
+		std::uint32_t GetFrameCount() const;
+		/**
+		 * @brief Returns the sets of the original in the order they got their animations, which is the order of the tables
+		 *
+		 * A set gets them when it's first used, so the indices of the tables depend on what used the sets in which order.
+		 */
+		ArrayView<const SetPlacement> GetSetPlacements() const;
+		/**
+		 * @brief Adds empty entries to the tables up to the given numbers of entries
+		 *
+		 * Returns `false` if a table has more entries already, or would have too many.
+		 */
+		bool PadTables(std::uint32_t animationCount, std::uint32_t frameCount);
+		/**
+		 * @brief Gives a set of the original its animations at the place of the tables it had them in another session
+		 *
+		 * The tables are padded up to the place first. A set used already keeps its place. Returns `false` if the set
+		 * doesn't get the place, because the tables are past it or the set has another one.
+		 */
+		bool PlaceSet(std::uint32_t setID, std::uint32_t firstAnim, std::uint32_t firstFrame);
 		/** @brief Returns the frame count and the first frame of an animation, `false` if there's no such animation */
 		bool GetAnimationFrames(std::uint32_t animIndex, std::uint32_t& frameCount, std::uint32_t& firstFrame);
 		/**
@@ -262,6 +301,8 @@ namespace Jazz2::Scripting::Legacy
 		SmallVector<jjANIMSET*, 0> _sets;
 		SmallVector<jjANIMATION*, 0> _animations;
 		SmallVector<jjANIMFRAME*, 0> _frames;
+		// The sets of the original in the order they got their animations, see GetSetPlacements()
+		SmallVector<SetPlacement, 0> _setPlacements;
 		SmallVector<NativeAnimation, 0> _natives;
 		// Graphics of single frames that no animation shows, see ResolveFrame()
 		HashMap<std::uint32_t, FrameGraphics> _frameGraphics;

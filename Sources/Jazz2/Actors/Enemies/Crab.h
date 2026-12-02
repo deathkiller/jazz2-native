@@ -28,8 +28,8 @@ namespace Jazz2::Actors::Enemies
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
 		float GetGravityModifier(float baseGravity, bool isRising) const override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		EventType GetPersistentType() const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		static constexpr float DefaultSpeed = TicksPerFrame;

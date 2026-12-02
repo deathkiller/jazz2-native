@@ -18,11 +18,7 @@ namespace Jazz2::Actors::Bosses
 
 	Uterus::~Uterus()
 	{
-		for (std::int32_t i = 0; i < MaxShieldPartCount; i++) {
-			if (_shields[i] != nullptr) {
-				_shields[i]->SetState(ActorState::IsDestroyed, true);
-			}
-		}
+		DestroyShieldParts();
 	}
 
 	void Uterus::Preload(const ActorActivationDetails& details)
@@ -65,6 +61,8 @@ namespace Jazz2::Actors::Bosses
 		_touchable = false;
 		SetAnimation((AnimState)1073741825);
 
+		// A fight restored from a checkpoint reached during it already has its shield
+		DestroyShieldParts();
 		_shieldCount = GetDifficultyIndex() * 2 + 4;
 		for (std::int32_t i = 0; i < _shieldCount; i++) {
 			_shields[i] = std::make_shared<ShieldPart>();
@@ -76,6 +74,78 @@ namespace Jazz2::Actors::Bosses
 			_levelHandler->AddActor(_shields[i]);
 		}
 		return true;
+	}
+
+	void Uterus::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		ar.VariableInt32(_state);
+		for (float* value : { &_originPos.X, &_originPos.Y, &_lastPos.X, &_lastPos.Y, &_phase, &_angle, &_crabTicks }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.Flags8(_hasShield, _touchable);
+
+		// The shield parts aren't stored by the level, they are made again here, each with its size
+		ar.VariableInt32(_shieldCount);
+		if (ar.IsSaving()) {
+			for (std::int32_t i = 0; i < _shieldCount; i++) {
+				ShieldPart* part = _shields[i].get();
+				bool present = (part != nullptr && part->GetHealth() > 0 && !part->GetState(ActorState::IsDestroyed));
+				ar.Bool(present);
+				if (present) {
+					ar.Framed([part](ActorStateArchive& nested) {
+						part->OnPersistState(nested);
+					});
+				}
+			}
+			return;
+		}
+
+		DestroyShieldParts();
+		if (_shieldCount < 0 || _shieldCount > MaxShieldPartCount) {
+			_shieldCount = 0;
+			ar.SetError();
+			return;
+		}
+		for (std::int32_t i = 0; i < _shieldCount; i++) {
+			bool present = false;
+			ar.Bool(present);
+			if (!present) {
+				continue;
+			}
+			std::shared_ptr<ShieldPart> part = std::make_shared<ShieldPart>();
+			part->OnActivated(ActorActivationDetails(
+				_levelHandler,
+				Vector3i(std::int32_t(_pos.X), std::int32_t(_pos.Y), _renderer.GetLayer() + 2)
+			));
+			bool restored = ar.Framed([&part](ActorStateArchive& nested) {
+				part->OnPersistState(nested);
+			});
+			if (restored) {
+				_levelHandler->AddActor(part);
+				_shields[i] = Death::move(part);
+			}
+		}
+
+		// Only the clip of opening or closing is played again from where it was
+		if (_state == StateActive && _phase >= OpenStartTick) {
+			bool closing = (_phase >= CloseStartTick);
+			if (SetTransition(closing ? (AnimState)1073741824 : (AnimState)1073741826, false)) {
+				float time = (_phase - (closing ? CloseStartTick : OpenStartTick)) / 70.0f;
+				_renderer.AnimTime = std::clamp(time, 0.0f, std::max(_renderer.AnimDuration, 0.0f));
+			}
+		}
+	}
+
+	void Uterus::DestroyShieldParts()
+	{
+		for (std::int32_t i = 0; i < MaxShieldPartCount; i++) {
+			if (_shields[i] != nullptr) {
+				_shields[i]->SetState(ActorState::IsDestroyed, true);
+				_shields[i] = nullptr;
+			}
+		}
 	}
 
 	bool Uterus::OnHandleCollision(ActorBase* other)
@@ -249,6 +319,15 @@ namespace Jazz2::Actors::Bosses
 		SetAnimation((AnimState)1073741827);
 
 		async_return true;
+	}
+
+	void Uterus::ShieldPart::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(Phase);
+		ar.ValueAsLE(FallTime);
+		ar.ValueAsLE(ReturnTime);
 	}
 
 	void Uterus::ShieldPart::OnUpdate(float timeMult)

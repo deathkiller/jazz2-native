@@ -152,23 +152,14 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Monkey::OnSerializeState(Stream& dest)
+	void Monkey::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		std::uint8_t flags = 0;
-		if (_stuck) flags |= 0x01;
-		if (_currentTransition != nullptr) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
-	}
+		bool throwing = (_currentTransition != nullptr);
+		ar.Flags8(_stuck, throwing);
 
-	void Monkey::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_stuck = ((flags & 0x01) != 0);
-		if (_isWalking && (flags & 0x02) != 0) {
+		if (ar.IsLoading() && _isWalking && throwing) {
 			// Throwing was interrupted, continue walking as the last transition callback would
 			_speed.X = (IsFacingLeft() ? -1 : 1) * GetWalkSpeed();
 		}
@@ -297,6 +288,19 @@ namespace Jazz2::Actors::Enemies
 		_soundThrow = PlaySfx("BananaThrow"_s);
 
 		async_return true;
+	}
+
+	EventType Monkey::Banana::GetPersistentType() const
+	{
+		return EventType::EnemyShotMonkeyBanana;
+	}
+
+	void Monkey::Banana::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		std::uint32_t distance = (std::uint32_t)(std::abs(_speed.X) * 32.0f + 0.5f);
+		params[0] = (IsFacingLeft() ? 1 : 0);
+		params[1] = distance & 0xff;
+		params[2] = (distance >> 8) & 0xff;
 	}
 
 	void Monkey::Banana::OnUpdateHitbox()

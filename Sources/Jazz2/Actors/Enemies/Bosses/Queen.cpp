@@ -66,6 +66,40 @@ namespace Jazz2::Actors::Bosses
 		return true;
 	}
 
+	void Queen::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		ar.VariableInt32(_state);
+		ar.VariableInt32(_hits);
+		ar.VariableInt32(_backstepLoops);
+		ar.ValueAsLE(_ticks);
+		ar.ValueAsLE(_idleTicks);
+		ar.ValueAsLE(_originPos.X);
+		ar.ValueAsLE(_originPos.Y);
+
+		if (ar.IsSaving()) {
+			return;
+		}
+
+		// Her shield is in the stored flags, only the clip of the current action is played again from where it was
+		AnimState clip;
+		switch (_state) {
+			case StateScream: clip = (AnimState)1073741824; break;
+			case StateStomp: clip = (AnimState)1073741825; break;
+			case StateBackstep: clip = (AnimState)1073741826; break;
+			case StateLedge: clip = (AnimState)1073741827; break;
+			default: clip = AnimState::Default; break;
+		}
+		if (clip != AnimState::Default && SetTransition(clip, false)) {
+			_renderer.AnimTime = std::clamp(_ticks / 70.0f, 0.0f, std::max(_renderer.AnimDuration, 0.0f));
+		}
+
+		if (_block != nullptr) {
+			_block->MoveInstantly(Vector2f(_pos.X, _pos.Y - 32.0f), MoveType::Absolute | MoveType::Force);
+		}
+	}
+
 	void Queen::OnUpdate(float timeMult)
 	{
 		TileCollisionParams params = { TileDestructType::Weapon | TileDestructType::Speed, _speed.Y >= 0.0f, WeaponType::Blaster, 1 };
@@ -352,6 +386,18 @@ namespace Jazz2::Actors::Bosses
 		PlaySfx("BrickFalling"_s, 0.3f);
 
 		async_return true;
+	}
+
+	EventType Queen::Brick::GetPersistentType() const
+	{
+		return EventType::EnemyShotQueenBrick;
+	}
+
+	void Queen::Brick::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
 	}
 
 	void Queen::Brick::OnUpdate(float timeMult)

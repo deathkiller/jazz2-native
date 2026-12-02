@@ -255,6 +255,8 @@ namespace Jazz2::Scripting::Legacy
 		static std::int32_t GetTouchForce(LevelScriptLoader* levelScripts, jjOBJ& obj, Actors::Player& player);
 		/** @brief Runs the behavior for the tick the object is made in, before its first update, see @ref LevelScriptLoader::RunNewObjectBehavior() */
 		void RunFirstTick();
+		/** @brief Continues a restored object from the tick, the ticks before ran before the state was stored */
+		void ResumeAtTick(std::int32_t tick);
 		/** @brief Runs the object's own update, as `jjOBJ::behave()` with a behavior of the game */
 		void RunOwnBehavior(bool draw);
 		/**

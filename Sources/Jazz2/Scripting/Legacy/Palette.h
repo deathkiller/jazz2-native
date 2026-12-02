@@ -76,6 +76,8 @@ namespace Jazz2::Scripting
 		 */
 		class jjPAL
 		{
+			friend class Scripting::LevelScriptLoader;
+
 		public:
 			/** @brief Creates a new instance */
 			jjPAL();

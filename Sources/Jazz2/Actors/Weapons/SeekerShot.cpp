@@ -19,7 +19,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	SeekerShot::SeekerShot()
-		: _fired(0), _searchTicks(1.0f), _hasTarget(false), _targetPos(Vector2f::Zero)
+		: _searchTicks(1.0f), _hasTarget(false), _targetPos(Vector2f::Zero)
 	{
 	}
 
@@ -46,6 +46,21 @@ namespace Jazz2::Actors::Weapons
 		PlaySfx("Fire"_s);
 
 		async_return true;
+	}
+
+	EventType SeekerShot::GetPersistentType() const
+	{
+		return EventType::WeaponSeeker;
+	}
+
+	void SeekerShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		for (float* value : { &_searchTicks, &_targetPos.X, &_targetPos.Y }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.Bool(_hasTarget);
 	}
 
 	void SeekerShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)
@@ -90,7 +105,9 @@ namespace Jazz2::Actors::Weapons
 
 		FollowNeareastEnemy(timeMult);
 
-		_fired++;
+		if (_fired < 255) {
+			_fired++;
+		}
 		RevealPastMuzzle(_gunspotPos);
 
 		ShotBase::OnUpdate(timeMult);

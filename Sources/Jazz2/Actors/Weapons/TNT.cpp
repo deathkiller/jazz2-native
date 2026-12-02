@@ -47,6 +47,30 @@ namespace Jazz2::Actors::Weapons
 		async_return true;
 	}
 
+	EventType TNT::GetPersistentType() const
+	{
+		return EventType::WeaponTNT;
+	}
+
+	void TNT::OnPersistState(ActorStateArchive& ar)
+	{
+		ActorBase::OnPersistState(ar);
+
+		ar.Ref(_owner);
+		ar.ValueAsLE(_proximityLeft);
+		ar.ValueAsLE(_timeLeft);
+		ar.ValueAsLE(_lightIntensity);
+		ar.VariableInt32(_preexplosionTime);
+		ar.Bool(_isExploded);
+
+		// The explosion isn't stored, it plays again to its end
+		if (ar.IsLoading() && _isExploded) {
+			SetTransition(AnimState::TransitionActivate, false, [this]() {
+				DecreaseHealth(INT32_MAX);
+			});
+		}
+	}
+
 	bool TNT::OnHandleCollision(ActorBase* other)
 	{
 		if (auto* tnt = runtime_cast<TNT>(other)) {

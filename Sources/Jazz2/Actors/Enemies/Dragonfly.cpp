@@ -227,34 +227,19 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Dragonfly::OnSerializeState(Stream& dest)
+	void Dragonfly::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteVariableInt32(_state);
-		dest.WriteVariableInt32(_counter);
-		dest.WriteValueAsLE<float>(_basePos.X);
-		dest.WriteValueAsLE<float>(_basePos.Y);
-		dest.WriteValueAsLE<float>(_speedPerTick.X);
-		dest.WriteValueAsLE<float>(_speedPerTick.Y);
-		dest.WriteVariableInt32(_phase);
-		dest.WriteVariableInt32(_wobbleTime);
-		dest.WriteValue<std::uint8_t>(_behind ? 1 : 0);
-	}
-
-	void Dragonfly::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_state = src.ReadVariableInt32();
-		_counter = src.ReadVariableInt32();
-		_basePos.X = src.ReadValueAsLE<float>();
-		_basePos.Y = src.ReadValueAsLE<float>();
-		_speedPerTick.X = src.ReadValueAsLE<float>();
-		_speedPerTick.Y = src.ReadValueAsLE<float>();
-		_phase = src.ReadVariableInt32();
-		_wobbleTime = src.ReadVariableInt32();
-		_behind = (src.ReadValue<std::uint8_t>() != 0);
+		ar.VariableInt32(_state);
+		ar.VariableInt32(_counter);
+		ar.ValueAsLE(_basePos.X);
+		ar.ValueAsLE(_basePos.Y);
+		ar.ValueAsLE(_speedPerTick.X);
+		ar.ValueAsLE(_speedPerTick.Y);
+		ar.VariableInt32(_phase);
+		ar.VariableInt32(_wobbleTime);
+		ar.Bool(_behind);
 	}
 
 	void Dragonfly::OnHitWall(float timeMult)

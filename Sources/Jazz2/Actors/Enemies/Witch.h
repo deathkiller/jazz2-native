@@ -15,6 +15,9 @@ namespace Jazz2::Actors::Enemies
 	{
 		DEATH_RUNTIME_OBJECT(EnemyBase);
 
+		// Makes the magic bullet again from a level state snapshot
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		Witch();
@@ -28,8 +31,7 @@ namespace Jazz2::Actors::Enemies
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
 		bool OnTileDeactivated() override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		/** @brief Largest horizontal offset to the target that she follows, her speed is a third of it per original tick */
@@ -67,6 +69,8 @@ namespace Jazz2::Actors::Enemies
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 			void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;

@@ -8,7 +8,7 @@
 namespace Jazz2::Actors::Environment
 {
 	Bomb::Bomb()
-		: _timeLeft(Random().NextFloat(40.0f, 90.0f))
+		: _timeLeft(Random().NextFloat(40.0f, 90.0f)), _theme(0)
 	{
 	}
 
@@ -24,13 +24,13 @@ namespace Jazz2::Actors::Environment
 
 	Task<bool> Bomb::OnActivatedAsync(const ActorActivationDetails& details)
 	{
-		std::uint8_t theme = details.Params[0];
+		_theme = details.Params[0];
 		SetFacingLeft(details.Params[1] != 0);
 
 		_health = INT32_MAX;
 		_elasticity = 0.3f;
 
-		switch (theme) {
+		switch (_theme) {
 			case 0: async_await RequestMetadataAsync("Object/Bomb"_s); break;
 			case 1: async_await RequestMetadataAsync("Enemy/LizardFloat"_s); break;
 			case 2: async_await RequestMetadataAsync("Enemy/LizardFloatXmas"_s); break;
@@ -55,18 +55,22 @@ namespace Jazz2::Actors::Environment
 		}
 	}
 
-	void Bomb::OnSerializeState(Stream& dest)
+	EventType Bomb::GetPersistentType() const
 	{
-		ActorBase::OnSerializeState(dest);
-
-		dest.WriteValueAsLE<float>(_timeLeft);
+		return EventType::EnemyShotBomb;
 	}
 
-	void Bomb::OnDeserializeState(Stream& src)
+	void Bomb::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
 	{
-		ActorBase::OnDeserializeState(src);
+		params[0] = _theme;
+		params[1] = (IsFacingLeft() ? 1 : 0);
+	}
 
-		_timeLeft = src.ReadValueAsLE<float>();
+	void Bomb::OnPersistState(ActorStateArchive& ar)
+	{
+		ActorBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
 	}
 
 	void Bomb::OnUpdateHitbox()

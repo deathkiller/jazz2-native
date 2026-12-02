@@ -27,6 +27,8 @@ namespace Jazz2::Actors::Weapons
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		EventType GetPersistentType() const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
@@ -44,9 +46,7 @@ namespace Jazz2::Actors::Weapons
 		/** @brief Updates a bubble is hidden for after it starts */
 		static constexpr std::int32_t HiddenUpdates = 7;
 
-		Vector2f _gunspotPos;
-		float _age = 0.0f;
-		std::uint8_t _fired;
-		bool _turnedBack = false;
+		float _age;
+		bool _turnedBack;
 	};
 }

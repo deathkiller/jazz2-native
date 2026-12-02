@@ -29,6 +29,9 @@ namespace Jazz2::Actors::Weapons
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		EventType GetPersistentType() const override;
+		/** @brief Activates a restored shot with its upgrades (`Params[0]`) and whether it's a fireball (`Params[1]`) */
+		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
 		void OnUpdate(float timeMult) override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 		bool OnPerish(ActorBase* collider) override;
@@ -36,8 +39,6 @@ namespace Jazz2::Actors::Weapons
 		void OnRicochet() override;
 
 	private:
-		Vector2f _gunspotPos;
-		std::uint8_t _fired;
 		bool _fireball;
 	};
 }

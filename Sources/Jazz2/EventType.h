@@ -11,8 +11,9 @@ namespace Jazz2
 		checkpoint markers, destructible/modifier scenery tiles, trigger and warp markers, lights, environment objects,
 		enemies and bosses, collectibles and containers. Values below @ref EventType::Count are the well-known events
 		stored in the event map; @ref EventType::Generator marks a generator that repeatedly spawns another event, and
-		the `0x2000`-range values are projectiles/objects remotable in multiplayer. The event spawner maps each value
-		to the actor it instantiates.
+		the `0x2000`-range values are kinds of objects made by no event (shots, what enemies leave behind), which a level
+		state keeps (see @ref Actors::ActorBase::GetPersistentType()). The event spawner maps each value below
+		@ref EventType::Count to the actor it instantiates. The values are stored in saved games, so they never change.
 	*/
 	enum class EventType : std::uint16_t
 	{
@@ -187,16 +188,46 @@ namespace Jazz2
 
 		Generator = 0x1000,					/**< Generator (spawns another event repeatedly) */
 
-		// Multiplayer-only remotable actors
-		WeaponBlaster = 0x2001,				/**< Remotable Blaster projectile */
-		WeaponBouncer = 0x2002,				/**< Remotable Bouncer projectile */
-		WeaponElectro = 0x2003,				/**< Remotable Electro projectile */
-		WeaponFreezer = 0x2004,				/**< Remotable Freezer projectile */
-		WeaponPepper = 0x2005,				/**< Remotable Pepper projectile */
-		WeaponRF = 0x2006,					/**< Remotable RF projectile */
-		WeaponSeeker = 0x2007,				/**< Remotable Seeker projectile */
-		WeaponThunderbolt = 0x2008,			/**< Remotable Thunderbolt projectile */
-		WeaponTNT = 0x2009,					/**< Remotable TNT */
-		WeaponToaster = 0x200A,				/**< Remotable Toaster projectile */
+		// Objects of no event, made again by their kind when a level state is restored (see Actors::ActorBase::GetPersistentType())
+		// Shots of the players
+		WeaponBlaster = 0x2001,				/**< Blaster shot */
+		WeaponBouncer = 0x2002,				/**< Bouncer shot */
+		WeaponElectro = 0x2003,				/**< Electro-Blaster shot */
+		WeaponFreezer = 0x2004,				/**< Freezer shot */
+		WeaponPepper = 0x2005,				/**< Pepper Spray shot */
+		WeaponRF = 0x2006,					/**< RF missile */
+		WeaponSeeker = 0x2007,				/**< Seeker missile */
+		WeaponThunderbolt = 0x2008,			/**< Thunderbolt */
+		WeaponTNT = 0x2009,					/**< TNT */
+		WeaponToaster = 0x200A,				/**< Toaster flame */
+		WeaponCustom = 0x200B,				/**< Shot of a custom weapon */
+		WeaponShieldFire = 0x200C,			/**< Shot of the fire shield */
+		WeaponShieldLightning = 0x200D,		/**< Shot of the lightning shield */
+		WeaponShieldWater = 0x200E,			/**< Shot of the water shield */
+
+		// Shots of enemies and bosses
+		EnemyShotBilsyFireball = 0x2100,	/**< Fireball of Bilsy */
+		EnemyShotBollyRocket = 0x2101,		/**< Rocket of Bolly */
+		EnemyShotBubbaFireball = 0x2102,	/**< Fireball of Bubba */
+		EnemyShotDevanBullet = 0x2103,		/**< Bullet of Devan */
+		EnemyShotDevanFireball = 0x2104,	/**< Fireball of Devan */
+		EnemyShotDragonFire = 0x2105,		/**< Fire of a dragon */
+		EnemyShotMadderHatterBulletSpit = 0x2106,	/**< Spit of a Madder Hatter */
+		EnemyShotMonkeyBanana = 0x2107,		/**< Banana of a monkey */
+		EnemyShotQueenBrick = 0x2108,		/**< Brick of the Queen */
+		EnemyShotRobotSpikeBall = 0x2109,	/**< Spike ball of the Robot */
+		EnemyShotTurtleBossMace = 0x210A,	/**< Mace of the tough turtle boss */
+		EnemyShotWitchMagicBullet = 0x210B,	/**< Magic bullet of a witch */
+		EnemyShotCaterpillarSmoke = 0x210C,	/**< Smoke of a caterpillar */
+		EnemyShotBomb = 0x210D,				/**< Bomb dropped by a floating lizard */
+
+		// What enemies leave behind or make, and the others
+		SpawnedLizard = 0x2200,				/**< Lizard that lost its copter */
+		SpawnedSucker = 0x2201,				/**< Sucker that a floating sucker becomes */
+		SpawnedTurtleShell = 0x2202,		/**< Shell of a turtle */
+		SpawnedCrab = 0x2203,				/**< Crab of the Uterus boss */
+		SpawnedDevanDisarmedGun = 0x2204,	/**< Gun Devan lost */
+		SpawnedBird = 0x2205,				/**< Bird of a player, freed from a cage */
+		SpawnedCopter = 0x2206,				/**< Copter of a lizard */
 	};
 }

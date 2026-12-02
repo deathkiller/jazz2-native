@@ -57,18 +57,11 @@ namespace Jazz2::Actors::Enemies
 		EnemyBase::OnUpdate(timeMult);
 	}
 
-	void SuckerFloat::OnSerializeState(Stream& dest)
+	void SuckerFloat::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_phase);
-	}
-
-	void SuckerFloat::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_phase = src.ReadValueAsLE<float>();
+		ar.ValueAsLE(_phase);
 	}
 
 	bool SuckerFloat::OnPerish(ActorBase* collider)

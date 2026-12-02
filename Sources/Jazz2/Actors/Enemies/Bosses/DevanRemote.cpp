@@ -69,15 +69,46 @@ namespace Jazz2::Actors::Bosses
 		return false;
 	}
 
+	void DevanRemote::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		// An exploding robot isn't stored, its fight goes on from the end
+		bool robotExploding = (!_ending && _robot != nullptr && _robot->GetHealth() <= 0);
+		ar.Flags8(_ending, robotExploding);
+		ar.ValueAsLE(_endDelay);
+		ar.Ref(_robot);
+		std::uint32_t transition = (_currentTransition != nullptr ? (std::uint32_t)_currentTransition->State : UINT32_MAX);
+		float animTime = _renderer.AnimTime;
+		ar.VariableUint32(transition);
+		ar.ValueAsLE(animTime);
+
+		if (ar.IsSaving()) {
+			return;
+		}
+		if (robotExploding) {
+			_robot = nullptr;
+			_ending = true;
+			_endDelay = WarpOutDelay;
+
+			StringView text = _levelHandler->GetLevelText(_endText, -1, '|');
+			_levelHandler->ShowLevelText(text);
+		}
+		if ((AnimState)transition == AnimState::TransitionWarpOut) {
+			WarpOut();
+			_renderer.AnimTime = animTime;
+		}
+	}
+
 	void DevanRemote::OnUpdate(float timeMult)
 	{
 		BossBase::OnUpdate(timeMult);
 
-		if (_robot == nullptr) {
-			return;
-		}
-
 		if (!_ending) {
+			if (_robot == nullptr) {
+				return;
+			}
+
 			if (_robot->GetHealth() > 0) {
 				_health = _robot->GetHealth();
 			} else {
@@ -97,11 +128,16 @@ namespace Jazz2::Actors::Bosses
 				_robot = nullptr;
 
 				PlaySfx("WarpOut"_s);
-				SetTransition(AnimState::TransitionWarpOut, false, [this]() {
-					_renderer.SetDrawEnabled(false);
-					DecreaseHealth(INT32_MAX);
-				});
+				WarpOut();
 			}
 		}
+	}
+
+	void DevanRemote::WarpOut()
+	{
+		SetTransition(AnimState::TransitionWarpOut, false, [this]() {
+			_renderer.SetDrawEnabled(false);
+			DecreaseHealth(INT32_MAX);
+		});
 	}
 }

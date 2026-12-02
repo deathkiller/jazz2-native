@@ -28,6 +28,8 @@ namespace Jazz2::Actors::Weapons
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		EventType GetPersistentType() const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 		bool OnPerish(ActorBase* collider) override;
@@ -35,8 +37,6 @@ namespace Jazz2::Actors::Weapons
 		void OnRicochet() override;
 
 	private:
-		Vector2f _gunspotPos;
-		std::int32_t _fired;
 		float _searchTicks;
 		bool _hasTarget;
 		Vector2f _targetPos;

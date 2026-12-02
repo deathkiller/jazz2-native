@@ -15,7 +15,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	FreezerShot::FreezerShot()
-		: _particlesTime(1.0f), _wavePhase(0.0f), _fired(0), _waves(false)
+		: _particlesTime(1.0f), _wavePhase(0.0f), _waves(false)
 	{
 	}
 
@@ -49,6 +49,20 @@ namespace Jazz2::Actors::Weapons
 		SetAnimation(state);
 
 		async_return true;
+	}
+
+	EventType FreezerShot::GetPersistentType() const
+	{
+		return EventType::WeaponFreezer;
+	}
+
+	void FreezerShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_particlesTime);
+		ar.ValueAsLE(_wavePhase);
+		ar.Bool(_waves);
 	}
 
 	void FreezerShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)

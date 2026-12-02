@@ -55,8 +55,7 @@ namespace Jazz2::Actors::Solid
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		bool OnPerish(ActorBase* collider) override;
 		bool OnDraw(RenderQueue& renderQueue) override;
 
@@ -88,7 +87,7 @@ namespace Jazz2::Actors::Solid
 		PlatformType _type;
 		float _speed;
 		bool _isSwing;
-		bool _bodyHidden = false;
+		bool _bodyHidden;
 		float _phase;
 		Vector2f _originPos, _lastPos;
 

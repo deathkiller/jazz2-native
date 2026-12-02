@@ -37,6 +37,10 @@ namespace Jazz2::Actors::Weapons
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+		EventType GetPersistentType() const override;
+		/** @brief Activates a restored shot with its upgrades, its weapon and the sprite it was given, without the sound of firing */
+		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -46,11 +50,15 @@ namespace Jazz2::Actors::Weapons
 
 	private:
 		static constexpr std::int32_t MaxRememberedHits = 16;
+		// Flags of the parameters of a restored shot, which takes the sprite it had instead of a random one
+		static constexpr std::uint8_t IsRestored = 0x80;
+		static constexpr std::uint8_t UsesAltSprite = 0x04;
+		static constexpr std::uint8_t FlipsX = 0x08;
+		static constexpr std::uint8_t FlipsY = 0x10;
 
 		WeaponType _slot;
 		WeaponType _basedOn;
 		WeaponShotOptions _options;
-		Vector2f _gunspotPos;
 		std::int32_t _pierceLeft;
 		std::int32_t _bouncesLeft;
 		std::int32_t _baseStrength;
@@ -61,11 +69,12 @@ namespace Jazz2::Actors::Weapons
 		Vector2f _farPoint;
 		// The way it flies, kept while it stands still, see WeaponShotOptions::Acceleration
 		Vector2f _direction;
-		// Identity only, never dereferenced, an enemy is hit once while the shot passes through it
-		SmallVector<const ActorBase*, MaxRememberedHits> _hitActors;
-		std::uint8_t _fired;
+		// An enemy is hit once while the shot passes through it
+		SmallVector<std::weak_ptr<ActorBase>, MaxRememberedHits> _hitActors;
 		bool _detonated;
 		bool _bubbleInWater;
+		bool _isBubble;
+		bool _altSprite;
 		bool _flipX;
 
 		void TurnTo(bool left);

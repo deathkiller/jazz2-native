@@ -14,7 +14,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Environment
 {
 	Bird::Bird()
-		: _owner(nullptr), _fireCooldown(60.0f), _attackTime(0.0f)
+		: _type(0), _owner(nullptr), _fireCooldown(60.0f), _attackTime(0.0f)
 	{
 	}
 
@@ -59,6 +59,37 @@ namespace Jazz2::Actors::Environment
 		SetAnimation(AnimState::Idle);
 
 		async_return true;
+	}
+
+	EventType Bird::GetPersistentType() const
+	{
+		// One flying away is gone in a moment, it isn't kept
+		return (_owner != nullptr ? EventType::SpawnedBird : EventType::Empty);
+	}
+
+	void Bird::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
+	{
+		// The owner is found by its index when activated, as by Player::SpawnBird()
+		params[0] = _type;
+		params[1] = (_owner != nullptr ? _owner->GetPlayerIndex() : 0);
+	}
+
+	void Bird::OnPersistState(ActorStateArchive& ar)
+	{
+		ActorBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_fireCooldown);
+		ar.ValueAsLE(_attackTime);
+	}
+
+	void Bird::OnStateRestored()
+	{
+		ActorBase::OnStateRestored();
+
+		// The player keeps its bird to lose it on a hit, one that already has another lets this one go
+		if (_owner != nullptr && !_owner->RestoreBird(std::static_pointer_cast<Bird>(shared_from_this()))) {
+			FlyAway();
+		}
 	}
 
 	void Bird::OnUpdate(float timeMult)

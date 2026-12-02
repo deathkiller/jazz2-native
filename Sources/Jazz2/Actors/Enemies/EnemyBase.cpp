@@ -262,26 +262,13 @@ namespace Jazz2::Actors::Enemies
 		return !IsInvulnerable() && CanCollideWithShots;
 	}
 
-	void EnemyBase::OnSerializeState(Stream& dest)
+	void EnemyBase::OnPersistState(ActorStateArchive& ar)
 	{
-		ActorBase::OnSerializeState(dest);
+		ActorBase::OnPersistState(ar);
 
-		std::uint8_t flags = 0;
-		if (CanCollideWithShots) flags |= 0x01;
-		if (_canHurtPlayer) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
+		ar.Flags8(CanCollideWithShots, _canHurtPlayer);
 		// Score is cleared once it's awarded, so the same enemy cannot be scored twice
-		dest.WriteVariableUint32(_scoreValue);
-	}
-
-	void EnemyBase::OnDeserializeState(Stream& src)
-	{
-		ActorBase::OnDeserializeState(src);
-
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		CanCollideWithShots = ((flags & 0x01) != 0);
-		_canHurtPlayer = ((flags & 0x02) != 0);
-		_scoreValue = src.ReadVariableUint32();
+		ar.VariableUint32(_scoreValue);
 	}
 
 	void EnemyBase::OnHealthChanged(ActorBase* collider)

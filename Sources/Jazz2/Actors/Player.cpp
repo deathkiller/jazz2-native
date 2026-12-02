@@ -6738,32 +6738,26 @@ namespace Jazz2::Actors
 
 	namespace
 	{
-		void WriteInventoryState(Stream& dest, const Player::InventoryState& inventory)
+		void PersistInventoryState(StateArchive& ar, Player::InventoryState& inventory)
 		{
-			dest.WriteVariableInt32(inventory.Coins);
-			dest.WriteVariableInt32(inventory.FoodEaten);
-			for (std::int32_t gems : inventory.Gems) {
-				dest.WriteVariableInt32(gems);
-			}
-			dest.WriteVariableInt32((std::int32_t)WeaponType::Count);
-			for (std::int32_t i = 0; i < (std::int32_t)WeaponType::Count; i++) {
-				dest.WriteValueAsLE<std::uint16_t>(inventory.WeaponAmmo[i]);
-				dest.WriteValue<std::uint8_t>(inventory.WeaponUpgrades[i]);
-			}
-		}
-
-		void ReadInventoryState(Stream& src, Player::InventoryState& inventory)
-		{
-			inventory.Coins = src.ReadVariableInt32();
-			inventory.FoodEaten = src.ReadVariableInt32();
+			ar.VariableInt32(inventory.Coins);
+			ar.VariableInt32(inventory.FoodEaten);
 			for (std::int32_t& gems : inventory.Gems) {
-				gems = src.ReadVariableInt32();
+				ar.VariableInt32(gems);
 			}
-			std::int32_t weaponCount = src.ReadVariableInt32();
+			std::int32_t weaponCount = (std::int32_t)WeaponType::Count;
+			ar.VariableInt32(weaponCount);
+			// Ammo and upgrades take 3 bytes per weapon
+			if (ar.IsLoading() && (weaponCount < 0 || std::int64_t(weaponCount) * 3 > ar.GetRemainingBytes())) {
+				ar.SetError();
+				weaponCount = 0;
+			}
 			for (std::int32_t i = 0; i < weaponCount; i++) {
-				std::uint16_t ammo = src.ReadValueAsLE<std::uint16_t>();
-				std::uint8_t upgrades = src.ReadValue<std::uint8_t>();
-				if (i < (std::int32_t)WeaponType::Count) {
+				std::uint16_t ammo = (i < (std::int32_t)WeaponType::Count ? inventory.WeaponAmmo[i] : 0);
+				std::uint8_t upgrades = (i < (std::int32_t)WeaponType::Count ? inventory.WeaponUpgrades[i] : 0);
+				ar.ValueAsLE(ammo);
+				ar.Value(upgrades);
+				if (ar.IsLoading() && i < (std::int32_t)WeaponType::Count) {
 					inventory.WeaponAmmo[i] = ammo;
 					inventory.WeaponUpgrades[i] = upgrades;
 				}
@@ -6771,56 +6765,56 @@ namespace Jazz2::Actors
 		}
 	}
 
-	void Player::OnSerializeState(Stream& dest)
+	void Player::OnPersistState(ActorStateArchive& ar)
 	{
 		// Only the persistent state, temporary effects end with the level anyway
-		ActorBase::OnSerializeState(dest);
+		ActorBase::OnPersistState(ar);
 
-		dest.WriteValue<std::uint8_t>((std::uint8_t)GetPersistentPlayerType());
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_playerTypeOriginal);
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_checkpointPlayerType);
-		dest.WriteVariableInt32(_lives);
-		dest.WriteVariableInt32(_score);
-		WriteInventoryState(dest, _inventory);
-		WriteInventoryState(dest, _inventoryCheckpoint);
-		for (std::int32_t gems : _gemsTotal) {
-			dest.WriteVariableInt32(gems);
+		PlayerType playerType = GetPersistentPlayerType();
+		ar.Value<std::uint8_t>(playerType);
+		ar.Value<std::uint8_t>(_playerTypeOriginal);
+		ar.Value<std::uint8_t>(_checkpointPlayerType);
+		if (ar.IsLoading()) {
+			// Invulnerability is not restored, the flag would stay set forever without the time that clears it
+			SetState(ActorState::IsInvulnerable, false);
+			auto isPlayable = [](PlayerType type) {
+				return (type >= PlayerType::Jazz && type <= PlayerType::Bird2);
+			};
+			if (!isPlayable(playerType) || !isPlayable(_playerTypeOriginal) || !isPlayable(_checkpointPlayerType)) {
+				ar.SetError();
+				return;
+			}
+			MorphToInstantly(playerType);
 		}
-		dest.WriteValueAsLE<float>(_checkpointPos.X);
-		dest.WriteValueAsLE<float>(_checkpointPos.Y);
-		dest.WriteValueAsLE<float>(_checkpointLight);
-		dest.WriteValueAsLE<float>(_currentAmbientLight);
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_currentWeapon);
-		// Goes last, so older builds can skip it and older states end without it
-		dest.WriteValue<std::uint8_t>((std::uint8_t)GetPlayerTypeBeforeMorph());
-	}
 
-	void Player::OnDeserializeState(Stream& src)
-	{
-		ActorBase::OnDeserializeState(src);
-
-		// Invulnerability is not restored, the flag would stay set forever without the time that clears it
-		SetState(ActorState::IsInvulnerable, false);
-
-		PlayerType playerType = (PlayerType)src.ReadValue<std::uint8_t>();
-		_playerTypeOriginal = (PlayerType)src.ReadValue<std::uint8_t>();
-		_checkpointPlayerType = (PlayerType)src.ReadValue<std::uint8_t>();
-		MorphToInstantly(playerType);
-
-		_lives = src.ReadVariableInt32();
-		_score = src.ReadVariableInt32();
-		ReadInventoryState(src, _inventory);
-		ReadInventoryState(src, _inventoryCheckpoint);
+		ar.VariableInt32(_lives);
+		ar.VariableInt32(_score);
+		PersistInventoryState(ar, _inventory);
+		PersistInventoryState(ar, _inventoryCheckpoint);
 		for (std::int32_t& gems : _gemsTotal) {
-			gems = src.ReadVariableInt32();
+			ar.VariableInt32(gems);
 		}
-		_checkpointPos.X = src.ReadValueAsLE<float>();
-		_checkpointPos.Y = src.ReadValueAsLE<float>();
-		_checkpointLight = src.ReadValueAsLE<float>();
-		float ambientLight = src.ReadValueAsLE<float>();
+		ar.ValueAsLE(_checkpointPos.X);
+		ar.ValueAsLE(_checkpointPos.Y);
+		ar.ValueAsLE(_checkpointLight);
+		float ambientLight = _currentAmbientLight;
+		ar.ValueAsLE(ambientLight);
+		WeaponType currentWeapon = _currentWeapon;
+		ar.Value<std::uint8_t>(currentWeapon);
+		// Goes last, older states end without it
+		PlayerType beforeMorph = GetPlayerTypeBeforeMorph();
+		if (ar.IsSaving() || ar.GetRemainingBytes() > 0) {
+			ar.Value<std::uint8_t>(beforeMorph);
+		} else {
+			beforeMorph = PlayerType::None;
+		}
+
+		if (ar.IsSaving()) {
+			return;
+		}
+
 		_levelHandler->SetAmbientLight(this, ambientLight);
 
-		WeaponType currentWeapon = (WeaponType)src.ReadValue<std::uint8_t>();
 		if ((std::int32_t)currentWeapon >= (std::int32_t)WeaponType::Count || _inventory.WeaponAmmo[(std::int32_t)currentWeapon] == 0) {
 			currentWeapon = WeaponType::Blaster;
 		}
@@ -6836,7 +6830,6 @@ namespace Jazz2::Actors
 			auto isCharacter = [](PlayerType type) {
 				return (type == PlayerType::Jazz || type == PlayerType::Spaz || type == PlayerType::Lori);
 			};
-			PlayerType beforeMorph = (src.GetPosition() < src.GetSize() ? (PlayerType)src.ReadValue<std::uint8_t>() : PlayerType::None);
 			if (!isCharacter(beforeMorph)) {
 				beforeMorph = (isCharacter(_checkpointPlayerType) ? _checkpointPlayerType : _playerTypeOriginal);
 			}
@@ -6902,31 +6895,93 @@ namespace Jazz2::Actors
 		}
 	}
 
-	void Player::SerializeResumableToStream(Stream& dest)
+	void Player::PersistTransientState(StateArchive& ar)
 	{
-		dest.WriteVariableInt32(_playerIndex);
-		// The player is resumed at the checkpoint, so also with the type it had there
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_checkpointPlayerType);
-		dest.WriteValue<std::uint8_t>((std::uint8_t)_playerTypeOriginal);
-		dest.WriteValueAsLE<float>(_checkpointPos.X);
-		dest.WriteValueAsLE<float>(_checkpointPos.Y);
-		dest.WriteValueAsLE<float>(_checkpointLight);
-		dest.WriteVariableInt32(_lives);
-		dest.WriteVariableInt32(_inventoryCheckpoint.Coins);
-		dest.WriteVariableInt32(_inventoryCheckpoint.FoodEaten);
-		dest.WriteVariableInt32(_score);
-		dest.WriteVariableInt32(_inventoryCheckpoint.Gems[0]);
-		dest.WriteVariableInt32(_inventoryCheckpoint.Gems[1]);
-		dest.WriteVariableInt32(_inventoryCheckpoint.Gems[2]);
-		dest.WriteVariableInt32(_inventoryCheckpoint.Gems[3]);
-		dest.WriteVariableInt32(_gemsTotal[0]);
-		dest.WriteVariableInt32(_gemsTotal[1]);
-		dest.WriteVariableInt32(_gemsTotal[2]);
-		dest.WriteVariableInt32(_gemsTotal[3]);
-		dest.WriteVariableInt32(std::int32_t(arraySize(_inventoryCheckpoint.WeaponAmmo)));
-		dest.WriteVariableInt32((std::int32_t)_currentWeapon);
-		dest.Write(_inventoryCheckpoint.WeaponAmmo, sizeof(_inventoryCheckpoint.WeaponAmmo));
-		dest.Write(_inventoryCheckpoint.WeaponUpgrades, sizeof(_inventoryCheckpoint.WeaponUpgrades));
+		ShieldType shield = _activeShield;
+		float shieldTime = (_activeShield != ShieldType::None ? _activeShieldTime : 0.0f);
+		float sugarRushLeft = _sugarRushLeft;
+		InvulnerableType invulnerableType = GetInvulnerableType();
+		float invulnerableTime = (invulnerableType != InvulnerableType::Shielded ? _invulnerableTime : 0.0f);
+		float dizzyTime = _dizzyTime;
+		Modifier modifier = _activeModifier;
+		float copterFramesLeft = _copterFramesLeft;
+		ar.Value<std::uint8_t>(shield);
+		ar.ValueAsLE(shieldTime);
+		ar.ValueAsLE(sugarRushLeft);
+		ar.Value<std::uint8_t>(invulnerableType);
+		ar.ValueAsLE(invulnerableTime);
+		ar.ValueAsLE(dizzyTime);
+		ar.Value<std::uint8_t>(modifier);
+		ar.ValueAsLE(copterFramesLeft);
+
+		if (ar.IsSaving()) {
+			return;
+		}
+		if (ar.HasError() || shield >= ShieldType::Count || invulnerableType > InvulnerableType::Shielded || modifier > Modifier::LizardCopter) {
+			ar.SetError();
+			return;
+		}
+
+		if (shield != ShieldType::None && shieldTime > 0.0f) {
+			// The shield switches to the blaster as it's picked up, the player could have switched since
+			WeaponType weapon = _currentWeapon;
+			SetShield(shield, shieldTime);
+			if (_currentWeapon != weapon) {
+				SetCurrentWeapon(weapon, SetCurrentWeaponReason::Rollback);
+			}
+		}
+		if (sugarRushLeft > 0.0f) {
+			ActivateSugarRush(sugarRushLeft);
+		}
+		if (invulnerableTime > 0.0f && invulnerableType != InvulnerableType::Shielded) {
+			SetInvulnerability(invulnerableTime, invulnerableType);
+		}
+		if (dizzyTime > 0.0f) {
+			SetDizzy(dizzyTime);
+		}
+		switch (modifier) {
+			case Modifier::Airboard: {
+				SetModifier(Modifier::Airboard);
+				break;
+			}
+			case Modifier::Copter: {
+				if (SetModifier(Modifier::Copter) && copterFramesLeft > 0.0f) {
+					SetCopterFlight(copterFramesLeft);
+				}
+				break;
+			}
+			case Modifier::LizardCopter: {
+				// The copter is an object of the level, restored with the others but without its rider
+				std::shared_ptr<ActorBase> nearest;
+				float nearestDistance = FLT_MAX;
+				for (const std::shared_ptr<ActorBase>& actor : _levelHandler->GetActors()) {
+					auto* copter = runtime_cast<Environment::Copter>(actor.get());
+					if (copter != nullptr && copter->IsRidden()) {
+						float distance = (copter->GetPos() - _pos).SqrLength();
+						if (distance < nearestDistance) {
+							nearestDistance = distance;
+							nearest = actor;
+						}
+					}
+				}
+				if (nearest != nullptr) {
+					static_cast<Environment::Copter*>(nearest.get())->PrepareForRider();
+				} else {
+					// The copter of a lizard isn't an object of an event, it's made again as the lizard makes it
+					nearest = std::make_shared<Environment::Copter>();
+					std::uint8_t copterParams[1] = { 1 };
+					nearest->OnActivated(ActorActivationDetails(_levelHandler,
+						Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - 2), copterParams));
+					_levelHandler->AddActor(nearest);
+				}
+				if (SetModifier(Modifier::LizardCopter, nearest) && copterFramesLeft > 0.0f) {
+					SetCopterFlight(copterFramesLeft);
+				}
+				break;
+			}
+			default:
+				break;
+		}
 	}
 
 #if defined(WITH_EDITOR)
@@ -8156,6 +8211,16 @@ namespace Jazz2::Actors
 			birdParams
 		));
 		_levelHandler->AddActor(_spawnedBird);
+		return true;
+	}
+
+	bool Player::RestoreBird(const std::shared_ptr<Environment::Bird>& bird)
+	{
+		if (_spawnedBird != nullptr && _spawnedBird != bird) {
+			return false;
+		}
+
+		_spawnedBird = bird;
 		return true;
 	}
 

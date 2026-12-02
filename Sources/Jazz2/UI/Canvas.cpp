@@ -784,9 +784,8 @@ namespace Jazz2::UI
 		if (_renderCommandsCount < _renderCommands.size()) {
 			command = _renderCommands[_renderCommandsCount].get();
 			command->SetType(RenderCommand::Type::Sprite);
-			// A pooled command may still reference a palette texture at unit 1 from a previous frame; that texture
-			// can have been freed since (e.g., a menu section's preview palette that was destroyed on navigating
-			// back), so clear it to avoid binding a dangling pointer. Palette draws re-bind unit 1 after renting.
+			// Textures of a previous frame may be freed since, an untextured draw (the transition) would bind them
+			command->GetMaterial().SetTexture(0, nullptr);
 			command->GetMaterial().SetTexture(1, nullptr);
 			// The same for the copy of the scene a keyed sprite of a level script samples at unit 2
 			command->GetMaterial().SetTexture(2, nullptr);

@@ -82,25 +82,13 @@ namespace Jazz2::Actors::Enemies
 		return (player != nullptr);
 	}
 
-	void FatChick::OnSerializeState(Stream& dest)
+	void FatChick::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		std::uint8_t flags = 0;
-		if (_isAttacking) flags |= 0x01;
-		if (_stuck) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
-	}
+		ar.Flags8(_isAttacking, _stuck);
 
-	void FatChick::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_isAttacking = ((flags & 0x01) != 0);
-		_stuck = ((flags & 0x02) != 0);
-
-		if (_isAttacking) {
+		if (ar.IsLoading() && _isAttacking) {
 			// The attack transition was interrupted, finish it as its callback would
 			_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
 			_isAttacking = false;

@@ -668,6 +668,7 @@
     <ClInclude Include="Jazz2\Scripting\Legacy\Stream.h" />
     <ClInclude Include="Jazz2\Scripting\Legacy\WorldCanvas.h" />
     <ClInclude Include="Jazz2\Scripting\LevelScriptLoader.h" />
+    <ClInclude Include="Jazz2\Scripting\LevelScriptStateSession.h" />
     <ClInclude Include="Jazz2\Scripting\RegisterArray.h" />
     <ClInclude Include="Jazz2\Scripting\RegisterDictionary.h" />
     <ClInclude Include="Jazz2\Scripting\RegisterImGuiBindings.h" />
@@ -679,6 +680,7 @@
     <ClInclude Include="Jazz2\Scripting\DapChannel.h" />
     <ClInclude Include="Jazz2\Scripting\ScriptInspector.h" />
     <ClInclude Include="Jazz2\Scripting\ScriptLoader.h" />
+    <ClInclude Include="Jazz2\Scripting\ScriptStateSerializer.h" />
     <ClInclude Include="Jazz2\Scripting\ScriptPlayerWrapper.h" />
     <ClInclude Include="Jazz2\SfxFlags.h" />
     <ClInclude Include="Jazz2\ShieldType.h" />
@@ -985,6 +987,8 @@
     <ClInclude Include="Jazz2\ILevelHandler.h" />
     <ClInclude Include="Jazz2\IStateHandler.h" />
     <ClInclude Include="Jazz2\LevelHandler.h" />
+    <ClInclude Include="Jazz2\StateArchive.h" />
+    <ClInclude Include="Jazz2\Actors\ActorStateArchive.h" />
     <ClInclude Include="Jazz2\Tests\PhysicsProbe.h" />
     <ClInclude Include="Jazz2\LevelInitialization.h" />
     <ClInclude Include="Jazz2\Tiles\LayerTypes.h" />
@@ -1036,6 +1040,8 @@
     <ClCompile Include="Dependencies\jsoncpp\value.cpp" />
     <ClCompile Include="Dependencies\jsoncpp\writer.cpp" />
     <ClCompile Include="Jazz2\Actors\ActorBase.cpp" />
+    <ClCompile Include="Jazz2\Actors\ActorStateArchive.cpp" />
+    <ClCompile Include="Jazz2\Actors\PersistentActors.cpp" />
     <ClCompile Include="Jazz2\Actors\Collectibles\CarrotCollectible.cpp" />
     <ClCompile Include="Jazz2\Actors\Collectibles\CarrotFlyCollectible.cpp" />
     <ClCompile Include="Jazz2\Actors\Collectibles\CarrotInvincibleCollectible.cpp" />
@@ -1212,6 +1218,8 @@
     <ClCompile Include="Jazz2\Scripting\Legacy\Sound.cpp" />
     <ClCompile Include="Jazz2\Scripting\Legacy\Stream.cpp" />
     <ClCompile Include="Jazz2\Scripting\LevelScriptLoader.cpp" />
+    <ClCompile Include="Jazz2\Scripting\LevelScriptStateSections.cpp" />
+    <ClCompile Include="Jazz2\Scripting\LevelScriptStateSession.cpp" />
     <ClCompile Include="Jazz2\Scripting\LevelScriptTools.cpp" />
     <ClCompile Include="Jazz2\Scripting\ScriptDebugger.cpp" />
     <ClCompile Include="Jazz2\Scripting\DapChannel.cpp" />
@@ -1224,6 +1232,7 @@
     <ClCompile Include="Jazz2\Scripting\RegisterString.cpp" />
     <ClCompile Include="Jazz2\Scripting\ScriptActorWrapper.cpp" />
     <ClCompile Include="Jazz2\Scripting\ScriptLoader.cpp" />
+    <ClCompile Include="Jazz2\Scripting\ScriptStateSerializer.cpp" />
     <ClCompile Include="Jazz2\Scripting\ScriptPlayerWrapper.cpp" />
     <ClCompile Include="Jazz2\UI\Canvas.cpp" />
     <ClCompile Include="Jazz2\UI\Cinematics.cpp" />
@@ -1584,6 +1593,7 @@
     <ClCompile Include="Jazz2\Formats\LevelTextsChunk.cpp" />
     <ClCompile Include="Jazz2\Formats\WeaponsChunk.cpp" />
     <ClCompile Include="Jazz2\LevelHandler.cpp" />
+    <ClCompile Include="Jazz2\StateArchive.cpp" />
     <ClCompile Include="Jazz2\Tests\PhysicsProbe.cpp" />
     <ClCompile Include="Jazz2\Tiles\LayerTypes.cpp" />
     <ClCompile Include="Jazz2\Tiles\TileMap.cpp" />

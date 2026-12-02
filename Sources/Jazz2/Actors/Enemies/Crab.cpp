@@ -100,25 +100,20 @@ namespace Jazz2::Actors::Enemies
 		return ReplaceLevelGravity(FallGravity, baseGravity);
 	}
 
-	void Crab::OnSerializeState(Stream& dest)
+	EventType Crab::GetPersistentType() const
 	{
-		EnemyBase::OnSerializeState(dest);
-
-		std::uint8_t flags = 0;
-		if (_canJumpPrev) flags |= 0x01;
-		if (_stuck) flags |= 0x02;
-		dest.WriteValue<std::uint8_t>(flags);
+		return EventType::SpawnedCrab;
 	}
 
-	void Crab::OnDeserializeState(Stream& src)
+	void Crab::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnDeserializeState(src);
+		EnemyBase::OnPersistState(ar);
 
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_canJumpPrev = ((flags & 0x01) != 0);
-		_stuck = ((flags & 0x02) != 0);
+		ar.Flags8(_canJumpPrev, _stuck);
+		ar.ValueAsLE(_noiseCooldown);
+		ar.ValueAsLE(_stepCooldown);
 		// A landing in progress is not restored, so it walks on right away
-		if (_canJumpPrev && _speed.X == 0.0f) {
+		if (ar.IsLoading() && _canJumpPrev && _speed.X == 0.0f) {
 			_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
 		}
 	}

@@ -105,21 +105,15 @@ namespace Jazz2::Actors::Enemies
 		return (_airborne ? ReplaceLevelGravity(HopGravity, baseGravity) : baseGravity);
 	}
 
-	void Fencer::OnSerializeState(Stream& dest)
+	void Fencer::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_stateTime);
-		dest.WriteValue<std::uint8_t>(_currentTransition != nullptr ? 1 : 0);
-	}
+		ar.ValueAsLE(_stateTime);
+		bool isAttacking = (_currentTransition != nullptr);
+		ar.Bool(isAttacking);
 
-	void Fencer::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_stateTime = src.ReadValueAsLE<float>();
-		bool isAttacking = (src.ReadValue<std::uint8_t>() != 0);
-		if (isAttacking) {
+		if (ar.IsLoading() && isAttacking) {
 			// The attack jump is stopped in its transition callback
 			_speed.X = 0.0f;
 		}

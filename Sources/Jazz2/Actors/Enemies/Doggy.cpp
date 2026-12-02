@@ -203,24 +203,16 @@ namespace Jazz2::Actors::Enemies
 		_noiseCooldown = (30.0f + Random().Next(0, 32)) / TicksPerFrame;
 	}
 
-	void Doggy::OnSerializeState(Stream& dest)
+	void Doggy::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_attackTime);
-		std::uint8_t flags = 0;
-		if (_stuck) flags |= 0x01;
-		dest.WriteValue<std::uint8_t>(flags);
-	}
+		ar.ValueAsLE(_attackTime);
+		ar.Flags8(_stuck);
 
-	void Doggy::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_attackTime = src.ReadValueAsLE<float>();
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-		_stuck = ((flags & 0x01) != 0);
-		SetState(ActorState::ApplyGravitation, !IsAttacking());
+		if (ar.IsLoading()) {
+			SetState(ActorState::ApplyGravitation, !IsAttacking());
+		}
 	}
 
 	void Doggy::OnUpdateHitbox()

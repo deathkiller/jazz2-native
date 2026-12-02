@@ -37,6 +37,9 @@ namespace Jazz2::Actors::Collectibles
 		class IlluminateLights
 		{
 		public:
+			/** @brief Creates a new instance */
+			IlluminateLights();
+
 			/** @brief Seeds the swarm at @p elapsedFrames of the level, every swarm is in the same phase at the same time */
 			void Create(float elapsedFrames);
 			/** @brief Returns `true` if the swarm hasn't been seeded yet */
@@ -60,7 +63,7 @@ namespace Jazz2::Actors::Collectibles
 			};
 
 			SmallVector<Light, 0> _lights;
-			float _time = 0.0f;
+			float _time;
 		};
 
 		/** @brief Creates a new instance */
@@ -85,8 +88,7 @@ namespace Jazz2::Actors::Collectibles
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
-		void OnSerializeState(Stream& dest) override;
-		void OnDeserializeState(Stream& src) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 		// Every observer reproduces the swarm from the remoted ActorState::Illuminated instead
 		void OnEmitRemotedLights(SmallVectorImpl<LightEmitter>& lights) override { }
@@ -103,7 +105,7 @@ namespace Jazz2::Actors::Collectibles
 	private:
 		float _phase;
 		float _startingY;
-		float _pickupDelay = 0.0f;
+		float _pickupDelay;
 		std::unique_ptr<IlluminateLights> _illuminateLights;
 
 	protected:

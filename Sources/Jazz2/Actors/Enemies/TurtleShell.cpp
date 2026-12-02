@@ -17,7 +17,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Enemies
 {
 	TurtleShell::TurtleShell()
-		: _lastAngle(0.0f)
+		: _lastAngle(0.0f), _theme(0)
 	{
 	}
 
@@ -51,8 +51,8 @@ namespace Jazz2::Actors::Enemies
 		EventParamsReader params(details);
 		_speed.X = params.GetFloat(0);
 		_externalForce.Y = params.GetFloat(4);
-		uint8_t theme = params.GetUint8(8);
-		switch (theme) {
+		_theme = params.GetUint8(8);
+		switch (_theme) {
 			case 0:
 			default:
 				async_await RequestMetadataAsync("Enemy/TurtleShell"_s);
@@ -104,18 +104,22 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void TurtleShell::OnSerializeState(Stream& dest)
+	EventType TurtleShell::GetPersistentType() const
 	{
-		EnemyBase::OnSerializeState(dest);
-
-		dest.WriteValueAsLE<float>(_lastAngle);
+		return EventType::SpawnedTurtleShell;
 	}
 
-	void TurtleShell::OnDeserializeState(Stream& src)
+	void TurtleShell::GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const
 	{
-		EnemyBase::OnDeserializeState(src);
+		// No speed, so it isn't thrown out again with its sound
+		params[8] = _theme;
+	}
 
-		_lastAngle = src.ReadValueAsLE<float>();
+	void TurtleShell::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_lastAngle);
 	}
 
 	void TurtleShell::OnUpdateHitbox()

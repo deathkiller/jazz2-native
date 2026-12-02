@@ -144,21 +144,16 @@ namespace Jazz2::Actors::Enemies
 		}
 	}
 
-	void Witch::OnSerializeState(Stream& dest)
+	void Witch::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		dest.WriteValueAsLE<float>(_attackTime);
-		dest.WriteValue<std::uint8_t>(_playerHit ? 1 : 0);
-	}
+		ar.ValueAsLE(_attackTime);
+		ar.Bool(_playerHit);
 
-	void Witch::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_attackTime = src.ReadValueAsLE<float>();
-		_playerHit = (src.ReadValue<std::uint8_t>() != 0);
-		_awake = true;
+		if (ar.IsLoading()) {
+			_awake = true;
+		}
 	}
 
 	void Witch::OnUpdateHitbox()
@@ -210,6 +205,19 @@ namespace Jazz2::Actors::Enemies
 		SetAnimation((AnimState)1073741828);
 
 		async_return true;
+	}
+
+	EventType Witch::MagicBullet::GetPersistentType() const
+	{
+		return EventType::EnemyShotWitchMagicBullet;
+	}
+
+	void Witch::MagicBullet::OnPersistState(ActorStateArchive& ar)
+	{
+		ActorBase::OnPersistState(ar);
+
+		ar.Ref(_owner);
+		ar.ValueAsLE(_time);
 	}
 
 	void Witch::MagicBullet::OnUpdate(float timeMult)

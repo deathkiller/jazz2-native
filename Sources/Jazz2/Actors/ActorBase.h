@@ -11,6 +11,7 @@
 #include "../../nCine/Audio/AudioBufferPlayer.h"
 #include "../../nCine/Graphics/BaseSprite.h"
 #include "../../nCine/Graphics/SceneNode.h"
+#include "ActorStateArchive.h"
 
 #include <cstring>
 
@@ -536,6 +537,19 @@ namespace Jazz2::Actors
 		/** @brief Adds the lights of the object and of its update override */
 		void EmitLights(SmallVectorImpl<LightEmitter>& lights);
 
+		/**
+		 * @brief Makes an object of a kind a level state keeps, see @ref GetPersistentType()
+		 *
+		 * It's then activated and gets its state as when it was stored. Returns `nullptr` for an unknown kind.
+		 */
+		static std::shared_ptr<ActorBase> CreatePersistentActor(EventType type);
+		/** @brief Returns `true` if a checkpoint doesn't keep objects of a kind (shots, what a boss fight made) */
+		static bool IsLeftOutOfCheckpoint(EventType type);
+#if defined(DEATH_DEBUG) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/** @brief Logs a kind @ref CreatePersistentActor() doesn't make again as that kind, once, in debug builds only */
+		static void CheckPersistentTypes();
+#endif
+
 	protected:
 		/** @brief Actor renderer */
 		class ActorRenderer : public BaseSprite
@@ -766,20 +780,38 @@ namespace Jazz2::Actors
 		 * can opt out by overriding it.
 		 */
 		virtual bool IsSerializable() const;
+		/** @brief Returns `true` if a death restarts the object (a boss fight), a checkpoint then makes it again from its event */
+		virtual bool RestartsAfterDeath() const;
 		/**
-		 * @brief Serializes the live state of the object to a level state snapshot
+		 * @brief Returns the kind of an object that isn't made by an event but is kept in a level state snapshot
 		 *
-		 * State set from the event parameters needn't be stored, the object is spawned again with them. Derived
-		 * classes call the base first and read the data back in the same order.
+		 * @ref EventType::Empty for the others. Such an object is made again by @ref CreatePersistentActor(),
+		 * activated with @ref GetPersistentParams() at the position it was activated at, and gets its state by
+		 * @ref OnPersistState(). An object it refers to is stored by @ref ActorStateArchive::Ref().
 		 */
-		virtual void OnSerializeState(Stream& dest);
+		virtual EventType GetPersistentType() const;
 		/**
-		 * @brief Restores the live state of the object from a level state snapshot
+		 * @brief Writes the parameters the object is activated with again, see @ref GetPersistentType()
 		 *
-		 * Called after @ref OnActivatedAsync(), before the object is added to the level. Running transitions
-		 * aren't restored, so the restored state must not wait for a transition callback.
+		 * @p params is all zero.
 		 */
-		virtual void OnDeserializeState(Stream& src);
+		virtual void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const;
+		/**
+		 * @brief Writes or restores the live state of the object in a level state snapshot
+		 *
+		 * The same code serves both directions, see @ref StateArchive. State set from the event parameters needn't
+		 * be stored, the object is spawned again with them. Derived classes call the base first. When loading, it's
+		 * called after @ref OnActivatedAsync(), before the object is added to the level. Running transitions aren't
+		 * restored, so the restored state must not wait for a transition callback.
+		 */
+		virtual void OnPersistState(ActorStateArchive& ar);
+		/**
+		 * @brief Called when every object of a level state snapshot has its state restored
+		 *
+		 * The objects are in the level already. For fix-ups that need the state of other objects, see
+		 * @ref ActorStateArchive::Ref().
+		 */
+		virtual void OnStateRestored();
 
 		/** @brief Called when the object is attached to an another object */
 		virtual void OnAttach(ActorBase* parent);

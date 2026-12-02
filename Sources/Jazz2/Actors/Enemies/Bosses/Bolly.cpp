@@ -13,7 +13,8 @@
 namespace Jazz2::Actors::Bosses
 {
 	Bolly::Bolly()
-		: _state(StateWaiting), _endText(0), _noiseCooldown(0.0f), _chainPhase(0.0f), _ticks(0.0f), _targetAcc(0.0f), _nextShotTick(FirstShotTick)
+		: _state(StateWaiting), _endText(0), _noiseCooldown(0.0f), _chainPhase(0.0f), _ticks(0.0f), _targetAcc(0.0f), _nextShotTick(FirstShotTick),
+			_restoredBallHealth{}, _hasRestoredChain(false)
 	{
 	}
 
@@ -94,6 +95,11 @@ namespace Jazz2::Actors::Bosses
 		std::int32_t difficulty = GetDifficultyIndex();
 		std::int32_t chainLength = (difficulty == 0 ? EasyChainLength : (difficulty == 1 ? NormalChainLength : HardChainLength));
 		for (std::int32_t i = 0; i < chainLength; i++) {
+			std::int32_t ballHealth = (_hasRestoredChain ? _restoredBallHealth[i / ChainPiecesPerSegment] : ChainBallHealth);
+			if (ballHealth <= 0) {
+				continue;
+			}
+
 			_chain[i] = std::make_shared<BollyPart>();
 			std::uint8_t chainParams[1] = { std::uint8_t(IsChainBall(i) ? ChainBallAnimation : ChainPieceAnimation) };
 			_chain[i]->OnActivated(ActorActivationDetails(
@@ -101,8 +107,12 @@ namespace Jazz2::Actors::Bosses
 				Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - (IsChainBall(i) ? 2 : 4)),
 				chainParams
 			));
+			if (IsChainBall(i)) {
+				_chain[i]->_health = ballHealth;
+			}
 			_levelHandler->AddActor(_chain[i]);
 		}
+		_hasRestoredChain = false;
 	}
 
 	bool Bolly::OnActivatedBoss()
@@ -114,6 +124,37 @@ namespace Jazz2::Actors::Bosses
 		_targetAcc = 0.0f;
 		PickTarget();
 		return true;
+	}
+
+	void Bolly::OnPersistState(ActorStateArchive& ar)
+	{
+		BossBase::OnPersistState(ar);
+
+		ar.VariableInt32(_state);
+		for (float* value : { &_originPos.X, &_originPos.Y, &_noiseCooldown, &_chainPhase, &_ticks, &_targetAcc, &_nextShotTick, &_aimPos.X, &_aimPos.Y }) {
+			ar.ValueAsLE(*value);
+		}
+		ar.Ref(_target);
+
+		// The parts are made again by the boss, only what is left of the chain is stored
+		for (std::int32_t i = 0; i < std::int32_t(arraySize(_restoredBallHealth)); i++) {
+			std::int32_t ballHealth = 0;
+			if (ar.IsSaving()) {
+				if (_bottom == nullptr) {
+					ballHealth = (_hasRestoredChain ? _restoredBallHealth[i] : ChainBallHealth);
+				} else {
+					const auto& ball = _chain[i * ChainPiecesPerSegment + 2];
+					ballHealth = (ball != nullptr && !ball->GetState(ActorState::IsDestroyed) ? std::max<std::int32_t>(ball->GetHealth(), 0) : 0);
+				}
+			}
+			ar.VariableInt32(ballHealth);
+			if (ar.IsLoading()) {
+				_restoredBallHealth[i] = ballHealth;
+			}
+		}
+		if (ar.IsLoading()) {
+			_hasRestoredChain = true;
+		}
 	}
 
 	void Bolly::OnUpdate(float timeMult)
@@ -394,6 +435,11 @@ namespace Jazz2::Actors::Bosses
 		return EnemyBase::OnPerish(collider);
 	}
 
+	Bolly::Rocket::Rocket()
+		: _timeLeft(0.0f), _launched(false)
+	{
+	}
+
 	Task<bool> Bolly::Rocket::OnActivatedAsync(const ActorActivationDetails& details)
 	{
 		SetState(ActorState::IsInvulnerable, true);
@@ -407,6 +453,19 @@ namespace Jazz2::Actors::Bosses
 		SetAnimation((AnimState)5);
 
 		async_return true;
+	}
+
+	EventType Bolly::Rocket::GetPersistentType() const
+	{
+		return EventType::EnemyShotBollyRocket;
+	}
+
+	void Bolly::Rocket::OnPersistState(ActorStateArchive& ar)
+	{
+		EnemyBase::OnPersistState(ar);
+
+		ar.ValueAsLE(_timeLeft);
+		ar.Bool(_launched);
 	}
 
 	void Bolly::Rocket::OnUpdate(float timeMult)

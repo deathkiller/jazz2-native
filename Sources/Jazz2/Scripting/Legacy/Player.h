@@ -1242,6 +1242,8 @@ namespace Jazz2::Scripting
 			void Rebind(Actors::Player* player);
 			// The player died, the fight with the boss is over for it
 			void LeaveBossFight();
+			// Takes over the reference of the function, the previous one is released
+			void SetTimerCallback(asIScriptFunction* function);
 			// Whether the script ended the boss fight of a boss of the game for the player (activateBoss(false))
 			bool HidesNativeBossMeter() const {
 				return (_syncedOnce && _syncedBossActive && !bossActive);

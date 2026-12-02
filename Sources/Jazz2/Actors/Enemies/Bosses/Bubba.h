@@ -17,6 +17,9 @@ namespace Jazz2::Actors::Bosses
 	{
 		DEATH_RUNTIME_OBJECT(BossBase);
 
+		// Makes its parts again, see ActorBase::CreatePersistentActor()
+		friend class Actors::ActorBase;
+
 	public:
 		/** @brief Creates a new instance */
 		Bubba();
@@ -34,6 +37,7 @@ namespace Jazz2::Actors::Bosses
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
+		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
@@ -92,10 +96,16 @@ namespace Jazz2::Actors::Bosses
 			DEATH_RUNTIME_OBJECT(EnemyBase);
 
 		public:
+			/** @brief Creates a new instance */
+			Fireball();
+
 			bool OnHandleCollision(ActorBase* other) override;
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
+			EventType GetPersistentType() const override;
+			void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
+			void OnPersistState(ActorStateArchive& ar) override;
 			void OnUpdate(float timeMult) override;
 			void OnUpdateHitbox() override;
 			void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -124,6 +134,7 @@ namespace Jazz2::Actors::Bosses
 		void Decide();
 		void StartJump();
 		void StartSpew();
+		void SetSpewTransition();
 		void StartTornado(Player* target);
 		bool HasGroundBelow(float dy) const;
 		void Land();

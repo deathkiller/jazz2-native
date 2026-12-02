@@ -82,18 +82,11 @@ namespace Jazz2::Actors::Enemies
 		SetAnimationFrame(std::min(frame, std::max<std::int32_t>(_renderer.FrameCount, 1) - 1));
 	}
 
-	void Butterfly::OnSerializeState(Stream& dest)
+	void Butterfly::OnPersistState(ActorStateArchive& ar)
 	{
-		EnemyBase::OnSerializeState(dest);
+		EnemyBase::OnPersistState(ar);
 
-		_flight.Serialize(dest);
-	}
-
-	void Butterfly::OnDeserializeState(Stream& src)
-	{
-		EnemyBase::OnDeserializeState(src);
-
-		_flight.Deserialize(src, _pos);
+		_flight.Persist(ar, _pos);
 	}
 
 	bool Butterfly::OnPerish(ActorBase* collider)

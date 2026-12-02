@@ -13,7 +13,6 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	ShieldLightningShot::ShieldLightningShot()
-		: _fired(0)
 	{
 	}
 
@@ -44,6 +43,23 @@ namespace Jazz2::Actors::Weapons
 		_renderer.SetBlendingPreset(DrawableNode::BlendingPreset::Additive);
 
 		async_return true;
+	}
+
+	EventType ShieldLightningShot::GetPersistentType() const
+	{
+		return EventType::WeaponShieldLightning;
+	}
+
+	void ShieldLightningShot::OnPersistState(ActorStateArchive& ar)
+	{
+		ShotBase::OnPersistState(ar);
+
+#if defined(WITH_AUDIO)
+		if (ar.IsLoading()) {
+			// The crackling isn't stored, it starts again
+			_noise = PlaySfx("Fire"_s, 0.5f, 6.0f);
+		}
+#endif
 	}
 
 	void ShieldLightningShot::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)
