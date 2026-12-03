@@ -316,13 +316,13 @@ namespace Jazz2::Multiplayer
 		return true;
 	}
 
-	bool MpLevelHandler::Initialize(Stream& src, std::uint16_t version)
+	bool MpLevelHandler::Initialize(Stream& src)
 	{
 		// Restoring a resumable state - only local cooperative sessions are ever saved (see SerializeResumableToStream).
 		// The base deserializes the level and players (the players are created as LocalPlayerOnServer via the overridden
 		// CreateResumablePlayer); the multiplayer-specific setup is applied afterwards so the match runs like a fresh one.
 		_suppressRemoting = true;
-		bool initialized = LevelHandler::Initialize(src, version);
+		bool initialized = LevelHandler::Initialize(src);
 		_suppressRemoting = false;
 		if (!initialized) {
 			return false;
@@ -9016,7 +9016,7 @@ namespace Jazz2::Multiplayer
 	{
 		// Restoring a resumable (local cooperative) session: give each player its own local peer descriptor and create
 		// it as a LocalPlayerOnServer, mirroring SpawnPlayers(). The player's state is restored afterwards by the base
-		// from the stream (Player::InitializeFromStream activates the actor at its checkpoint).
+		// from the saved game.
 		auto peerDesc = _networkManager->AddLocalPlayer(index);
 		// The state is restored from the stream by the base, so a leftover descriptor snapshot must not be applied
 		peerDesc->HasCarryOver = false;

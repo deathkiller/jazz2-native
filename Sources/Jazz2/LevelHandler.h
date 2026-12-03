@@ -155,7 +155,7 @@ namespace Jazz2
 		~LevelHandler() override;
 
 		bool Initialize(const LevelInitialization& levelInit) override;
-		bool Initialize(Stream& src, std::uint16_t version) override;
+		bool Initialize(Stream& src) override;
 
 		Events::EventSpawner* EventSpawner() override;
 		Events::EventMap* EventMap() override;
@@ -765,15 +765,13 @@ namespace Jazz2
 
 		// Level state snapshots, see CanUseLevelStateSnapshots()
 		void CreateCheckpointSnapshot();
-		bool RestoreCheckpointSnapshot();
+		void RestoreCheckpointSnapshot();
 		void ApplyPendingScriptState();
 		// The objects of the level, a checkpoint without the shots and without what survives a death anyway
 		void SerializeActorsToStream(Stream& dest, bool forCheckpoint, Actors::ActorStateContext& context);
 		bool InitializeActorsFromStream(MemoryStream& src, Actors::ActorStateContext& context);
 		void SerializeLevelState(Stream& dest, StringView specialLevel, bool secretExit);
 		bool InitializeFromLevelState(const LevelStateSnapshot& state, const LevelInitialization& levelInit);
-		// Resumes a saved game of v7 or later, at the very moment it was saved
-		bool InitializeFromSavedState(Stream& src);
 
 		void CheatKill(ArrayView<Actors::Player* const> targets);
 		void CheatGod(ArrayView<Actors::Player* const> targets);

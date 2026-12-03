@@ -6839,62 +6839,6 @@ namespace Jazz2::Actors
 		}
 	}
 
-	void Player::InitializeFromStream(ILevelHandler* levelHandler, Stream& src, std::uint16_t version)
-	{
-		std::uint8_t playerIndex = src.ReadVariableInt32();
-		PlayerType playerType = (PlayerType)src.ReadValue<std::uint8_t>();
-		PlayerType playerTypeOriginal = (PlayerType)src.ReadValue<std::uint8_t>();
-		float checkpointPosX = src.ReadValueAsLE<float>();
-		float checkpointPosY = src.ReadValueAsLE<float>();
-
-		std::uint8_t playerParams[2] = { (std::uint8_t)playerType, (std::uint8_t)playerIndex };
-		OnActivated(Actors::ActorActivationDetails(
-			levelHandler,
-			Vector3i((std::int32_t)checkpointPosX, (std::int32_t)checkpointPosY, ILevelHandler::PlayerZ - playerIndex),
-			playerParams
-		));
-
-		_playerTypeOriginal = playerTypeOriginal;
-
-		_checkpointLight = src.ReadValueAsLE<float>();
-		_lives = src.ReadVariableInt32();
-		_inventory.Coins = src.ReadVariableInt32();
-		_inventoryCheckpoint.Coins = _inventory.Coins;
-		_inventory.FoodEaten = src.ReadVariableInt32();
-		_inventoryCheckpoint.FoodEaten = _inventory.FoodEaten;
-		_score = src.ReadVariableInt32();
-
-		_inventory.Gems[0] = src.ReadVariableInt32();
-		if (version >= 3) {
-			// Gem types are split since v3.0.0
-			_inventory.Gems[1] = src.ReadVariableInt32();
-			_inventory.Gems[2] = src.ReadVariableInt32();
-			_inventory.Gems[3] = src.ReadVariableInt32();
-
-			_gemsTotal[0] = src.ReadVariableInt32();
-			_gemsTotal[1] = src.ReadVariableInt32();
-			_gemsTotal[2] = src.ReadVariableInt32();
-			_gemsTotal[3] = src.ReadVariableInt32();
-		}
-		std::memcpy(_inventoryCheckpoint.Gems, _inventory.Gems, sizeof(_inventory.Gems));
-
-		levelHandler->SetAmbientLight(this, _checkpointLight);
-
-		std::int32_t weaponCount = src.ReadVariableInt32();
-		DEATH_ASSERT(weaponCount == std::int32_t(arraySize(_inventoryCheckpoint.WeaponAmmo)), "Weapon count mismatch", );
-		_currentWeapon = (WeaponType)src.ReadVariableInt32();
-		src.Read(_inventoryCheckpoint.WeaponAmmo, sizeof(_inventoryCheckpoint.WeaponAmmo));
-		src.Read(_inventoryCheckpoint.WeaponUpgrades, sizeof(_inventoryCheckpoint.WeaponUpgrades));
-
-		std::memcpy(_inventory.WeaponAmmo, _inventoryCheckpoint.WeaponAmmo, sizeof(_inventoryCheckpoint.WeaponAmmo));
-		std::memcpy(_inventory.WeaponUpgrades, _inventoryCheckpoint.WeaponUpgrades, sizeof(_inventoryCheckpoint.WeaponUpgrades));
-
-		// Reset current weapon to Blaster if player has no ammo on checkpoint
-		if (_inventory.WeaponAmmo[(std::int32_t)_currentWeapon] == 0) {
-			SetCurrentWeapon(WeaponType::Blaster, SetCurrentWeaponReason::Rollback);
-		}
-	}
-
 	void Player::PersistTransientState(StateArchive& ar)
 	{
 		ShieldType shield = _activeShield;
@@ -6953,7 +6897,7 @@ namespace Jazz2::Actors
 			case Modifier::LizardCopter: {
 				// The copter is an object of the level, restored with the others but without its rider
 				std::shared_ptr<ActorBase> nearest;
-				float nearestDistance = FLT_MAX;
+				float nearestDistance = std::numeric_limits<float>::max();
 				for (const std::shared_ptr<ActorBase>& actor : _levelHandler->GetActors()) {
 					auto* copter = runtime_cast<Environment::Copter>(actor.get());
 					if (copter != nullptr && copter->IsRidden()) {

@@ -365,138 +365,6 @@ namespace Jazz2
 		return true;
 	}
 
-	bool LevelHandler::Initialize(Stream& src, std::uint16_t version)
-	{
-		ZoneScopedC(0x4876AF);
-
-		if (version >= 7) {
-			return InitializeFromSavedState(src);
-		}
-
-		// An older saved game is resumed at the checkpoint
-		std::uint8_t flags = src.ReadValue<std::uint8_t>();
-
-		std::uint8_t stringSize = src.ReadValue<std::uint8_t>();
-		String episodeName(NoInit, stringSize);
-		src.Read(episodeName.data(), stringSize);
-
-		stringSize = src.ReadValue<std::uint8_t>();
-		String levelFileName(NoInit, stringSize);
-		src.Read(levelFileName.data(), stringSize);
-
-		_levelName = episodeName + '/' + levelFileName;
-
-		_difficulty = (GameDifficulty)src.ReadValue<std::uint8_t>();
-		_isReforged = (flags & 0x01) != 0;
-		_cheatsUsed = (flags & 0x02) != 0;
-		if (version >= 3) {
-			_elapsedMillisecondsBegin = src.ReadVariableUint64();
-		}
-		_checkpointFrames = src.ReadValueAsLE<float>();
-
-		auto& resolver = ContentResolver::Get();
-		// Scoped, because both overloads return early when the level cannot be loaded - see LoadingScope
-		ContentResolver::LoadingScope loadingScope(resolver);
-
-#if defined(RHI_CAP_POSTPROCESSING)
-		// Only the post-processing combine samples it (see CombineRenderer); the direct tier never binds it,
-		// so an RGBA8 64x64 would sit there for the whole level without ever being read
-		_noiseTexture = resolver.GetNoiseTexture();
-#endif
-
-		_rootNode = CreateRootNode();
-		_rootNode->SetVisitOrderState(SceneNode::VisitOrderState::Disabled);
-
-		_console = std::make_unique<UI::InGameConsole>(this);
-
-		LevelDescriptor descriptor;
-		if (!LoadLevel(descriptor)) {
-			LOGE("Cannot load level \"{}\"", _levelName);
-			return false;
-		}
-
-		// TRANSLATORS: Debug message in the console when a level is loaded, {} is level name
-		_console->WriteLine(UI::MessageLevel::Debug, _f("Level \"{}\" initialized", descriptor.DisplayName));
-
-		AttachComponents(Death::move(descriptor));
-
-		// All components are ready, deserialize the rest of state
-		_waterLevel = src.ReadValueAsLE<float>();
-		_waterLevelTarget = FLT_MAX;
-		_weatherType = (WeatherType)src.ReadValue<std::uint8_t>();
-		_weatherIntensity = src.ReadValue<std::uint8_t>();
-
-		// The level is loaded again by its name, and it can have changed since the state was saved (the level editor saves
-		// into the user content, which shadows the shipped levels); such a state doesn't fit it and can't be resumed
-		if (!_tileMap->InitializeFromStream(src) || !_eventMap->InitializeFromStream(src)) {
-			LOGE("Cannot resume level \"{}\", it was changed since the state was saved", _levelName);
-			return false;
-		}
-
-		std::uint32_t playerCount = src.ReadValue<std::uint8_t>();
-		_players.reserve(playerCount);
-
-		for (std::uint32_t i = 0; i < playerCount; i++) {
-			std::shared_ptr<Actors::Player> player = CreateResumablePlayer((std::int32_t)i);
-			Actors::Player* ptr = player.get();
-
-			// The viewport has to be assigned before the state is applied. InitializeFromStream() restores the
-			// ambient light the checkpoint was taken in by calling SetAmbientLight(), and that only records the
-			// value on the player itself when no viewport targets it yet - the viewport would then be constructed
-			// with the level's default light and keep it, so a level saved in a darkened section resumed at full
-			// brightness. SpawnPlayers() assigns it before ReceiveLevelCarryOver() for the same reason.
-			AssignViewport(ptr);
-			player->InitializeFromStream(this, src, version);
-
-			_players.push_back(ptr);
-			AddActor(player);
-		}
-
-		_hud = CreateHUD();
-		_hud->BeginFadeIn(false);
-
-		OnInitialized();
-
-		// Set it at the end, so ambient light transition is skipped
-		_elapsedFrames = _checkpointFrames;
-
-		if (version >= 5) {
-			// Actors as they were at the checkpoint, their events are marked active, so they are not spawned twice
-			if (!ReadSnapshotData(src, _checkpointSnapshot)) {
-				LOGE("Cannot resume level \"{}\", the saved state is damaged", _levelName);
-				return false;
-			}
-			if (!_checkpointSnapshot.empty()) {
-				if (!_eventMap->InitializeActiveStateFromStream(src)) {
-					LOGE("Cannot resume level \"{}\", it was changed since the state was saved", _levelName);
-					return false;
-				}
-				if (CanUseLevelStateSnapshots()) {
-					if (!RestoreCheckpointSnapshot()) {
-						return false;
-					}
-				} else {
-					_checkpointSnapshot.clear();
-				}
-			}
-
-			LevelStateSnapshot returnLevelState;
-			if (!ReadSnapshotData(src, returnLevelState)) {
-				LOGE("Cannot resume level \"{}\", the saved state is damaged", _levelName);
-				return false;
-			}
-			if (!returnLevelState.empty()) {
-				_returnLevelState = std::make_shared<LevelStateSnapshot>(Death::move(returnLevelState));
-			}
-		}
-
-		if (version >= 6) {
-			ReadSnapshotStrings(src, _completedSpecialLevels);
-		}
-
-		return true;
-	}
-
 	void LevelHandler::OnInitialized()
 	{
 		auto& resolver = ContentResolver::Get();
@@ -2535,8 +2403,10 @@ namespace Jazz2
 		return true;
 	}
 
-	bool LevelHandler::InitializeFromSavedState(Stream& src)
+	bool LevelHandler::Initialize(Stream& src)
 	{
+		ZoneScopedC(0x4876AF);
+
 		std::uint8_t flags = src.ReadValue<std::uint8_t>();
 		LevelInitialization levelInit;
 		levelInit.IsReforged = ((flags & 0x01) != 0);
@@ -2748,7 +2618,7 @@ namespace Jazz2
 		AssignSnapshotData(_checkpointSnapshot, dest);
 	}
 
-	bool LevelHandler::RestoreCheckpointSnapshot()
+	void LevelHandler::RestoreCheckpointSnapshot()
 	{
 		MemoryStream src(_checkpointSnapshot.data(), (std::int64_t)_checkpointSnapshot.size());
 		_waterLevel = src.ReadValueAsLE<float>();
@@ -2756,7 +2626,7 @@ namespace Jazz2
 		_weatherType = (WeatherType)src.ReadValue<std::uint8_t>();
 		_weatherIntensity = src.ReadValue<std::uint8_t>();
 		Actors::ActorStateContext context(this);
-		return InitializeActorsFromStream(src, context);
+		InitializeActorsFromStream(src, context);
 	}
 
 	void LevelHandler::ApplyPendingScriptState()
@@ -3191,7 +3061,7 @@ namespace Jazz2
 			std::uint8_t playerParams[2] = { (std::uint8_t)playerType, playerIndex };
 			player->OnActivated(Actors::ActorActivationDetails(this, Vector3i(0, 0, PlayerZ - playerIndex), playerParams));
 
-			// The viewport has to be assigned before the state is applied, see Initialize(Stream&, std::uint16_t)
+			// The viewport first, so the ambient light the state restores reaches it (see SetAmbientLight())
 			AssignViewport(ptr);
 			MemoryStream playerStateStream(playerState.data(), (std::int64_t)playerState.size());
 			Actors::ActorStateArchive ar(playerStateStream, true, context);

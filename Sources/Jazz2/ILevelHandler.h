@@ -77,8 +77,8 @@ namespace Jazz2
 
 		/** @brief Initializes the level handler from @ref LevelInitialization */
 		virtual bool Initialize(const LevelInitialization& levelInit) = 0;
-		/** @brief Initializes the level handler from resumable state */
-		virtual bool Initialize(Stream& src, std::uint16_t version) = 0;
+		/** @brief Initializes the level handler from a saved game, it resumes at the moment it was saved */
+		virtual bool Initialize(Stream& src) = 0;
 
 		/** @brief Returns event spawner for the level */
 		virtual Events::EventSpawner* EventSpawner() = 0;

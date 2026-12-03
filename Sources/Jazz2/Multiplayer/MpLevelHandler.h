@@ -128,7 +128,7 @@ namespace Jazz2::Multiplayer
 		~MpLevelHandler() override;
 
 		bool Initialize(const LevelInitialization& levelInit) override;
-		bool Initialize(Stream& src, std::uint16_t version) override;
+		bool Initialize(Stream& src) override;
 
 		bool IsLocalSession() const override;
 		bool IsServer() const override;

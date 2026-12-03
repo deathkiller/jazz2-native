@@ -296,8 +296,6 @@ namespace Jazz2::Actors
 		 * until the player steps off it.
 		 */
 		void ReceiveReturnCarryOver(ExitType exitType, const PlayerCarryOver& carryOver);
-		/** @brief Initializes player state from a stream of a saved game of an older version, which resumes at the checkpoint */
-		void InitializeFromStream(ILevelHandler* levelHandler, Stream& src, std::uint16_t version);
 		/**
 		 * @brief Writes or restores the effects that last only a while, for a saved game
 		 *

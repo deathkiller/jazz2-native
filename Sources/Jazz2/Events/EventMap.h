@@ -236,14 +236,6 @@ namespace Jazz2::Events
 		bool InitializeFromStream(Stream& src);
 		/** @brief Serializes event map state to a stream */
 		void SerializeResumableToStream(Stream& dest, bool fromCheckpoint = false);
-		/**
-		 * @brief Initializes active state of all events from a stream
-		 *
-		 * Returns `false` if the state belongs to a layout of another size, nothing is changed then.
-		 */
-		bool InitializeActiveStateFromStream(Stream& src);
-		/** @brief Serializes active state of all events (the current one or at the last checkpoint) to a stream */
-		void SerializeActiveStateToStream(Stream& dest, bool fromCheckpoint = false);
 		/** @brief Restores complete live state of the event map (including the last checkpoint) from a snapshot */
 		bool InitializeSnapshotFromStream(Stream& src);
 		/** @brief Serializes complete live state of the event map (including the last checkpoint) to a snapshot */

@@ -12,6 +12,7 @@
 */
 
 #include "as_config.h"
+#include "as_scriptengine.h"
 #include "as_tokenizer.h"
 #include "as_tokendef.h"
 
@@ -93,7 +94,6 @@ END_AS_NAMESPACE
 #include "as_parser.h"
 #include "as_compiler.h"
 #include "as_builder.h"
-#include "as_scriptengine.h"
 #include "as_scriptfunction.h"
 #include "as_objecttype.h"
 #include "as_texts.h"

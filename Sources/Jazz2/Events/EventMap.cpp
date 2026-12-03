@@ -1211,47 +1211,6 @@ namespace Jazz2::Events
 		}
 	}
 
-	bool EventMap::InitializeActiveStateFromStream(Stream& src)
-	{
-		MarkAllActivationChanges();
-
-		std::int32_t layoutSize = src.ReadVariableInt32();
-		if ((layoutSize != GetLayoutCount() && layoutSize != _layoutSize.X * _layoutSize.Y) || layoutSize < 0 ||
-			std::size_t(layoutSize) > _eventLayout.size()) {
-			LOGE("Layout size mismatch ({} != {})", layoutSize, GetLayoutCount());
-			return false;
-		}
-
-		std::uint8_t bits = 0;
-		for (std::int32_t i = 0; i < layoutSize; i++) {
-			if ((i & 7) == 0) {
-				bits = src.ReadValue<std::uint8_t>();
-			}
-			if (EventTile* tile = _eventLayout.Find(i)) {
-				tile->IsEventActive = ((bits & (1 << (i & 7))) != 0);
-			}
-		}
-		return true;
-	}
-
-	void EventMap::SerializeActiveStateToStream(Stream& dest, bool fromCheckpoint)
-	{
-		std::int32_t layoutSize = GetLayoutCount();
-		bool useCheckpoint = (fromCheckpoint && _hasRollbackCheckpoint);
-		dest.WriteVariableInt32(layoutSize);
-
-		std::uint8_t bits = 0;
-		for (std::int32_t i = 0; i < layoutSize; i++) {
-			if (useCheckpoint ? _eventActiveForRollback[i] : _eventLayout[i].IsEventActive) {
-				bits |= (1 << (i & 7));
-			}
-			if ((i & 7) == 7 || i == layoutSize - 1) {
-				dest.WriteValue<std::uint8_t>(bits);
-				bits = 0;
-			}
-		}
-	}
-
 	bool EventMap::InitializeSnapshotFromStream(Stream& src)
 	{
 		MarkAllActivationChanges();
