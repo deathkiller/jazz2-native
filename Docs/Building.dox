@@ -479,8 +479,8 @@ The following parameters can be used to customize the build:
         libopenmpt's on the edge cases
 -   `NCINE_WITH_ANGELSCRIPT` (default @cpp ON @ce where native calling conventions are available) --- Enable [AngelScript](https://www.angelcode.com/angelscript/) scripting support
     -   Built from the bundled sources in `Sources/Dependencies/angelscript` (2.39.0 WIP), nothing is downloaded
-    -   On by default on **Windows**, **Linux** (x86, x64, ARM, ARM64 and RISC-V), **macOS**, **Android**, **iOS**,
-        **Nintendo Switch**, **PlayStation Vita** and **Emscripten**, off elsewhere
+    -   On by default on <b>Windows</b>, <b>Linux</b> (x86, x64, ARM, ARM64 and RISC-V), <b>macOS</b>, <b>Android</b>, <b>iOS</b>,
+        <b>Nintendo Switch</b>, <b>PlayStation Vita</b> and <b>Emscripten</b>, off elsewhere
     -   `NCINE_WITH_ANGELSCRIPT_MIXINS` (default @cpp ON @ce) --- Allow mixin functions (`mixin void f(T@ self)`,
         called as `obj.f()`) in scripts with the native API, scripts of JJ2+ never get them
     -   `NCINE_WITH_ANGELSCRIPT_HOT_RELOAD` (default @cpp ON @ce on <b>Windows</b>, <b>Linux</b> and <b>macOS</b>)

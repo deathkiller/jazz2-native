@@ -154,7 +154,7 @@ namespace nCine::RHI::RDP
 			The largest value a combiner cycle may compute, in the 0..1 scale of a colour register.
 
 			The combiner's arithmetic is 9-bit and its output clamp covers only HALF of the overflow
-			range. Measured on hardware with the doubling combiner below over a flat PRIM (see the
+			range. Measured on hardware with a doubling combiner over a flat PRIM (see the
 			hardware note in the ApplyPassToState clamp): doubling 176..191 comes back as 255, i.e. a
 			result between 1.0 and 1.5 saturates exactly as wanted - but doubling 192 and up comes back
 			as ZERO. A result of 1.5 or more wraps to black, the same wrap the blender has (and the same
@@ -167,19 +167,28 @@ namespace nCine::RHI::RDP
 			one that cannot - the split-multiplier gain, which asks for up to 3 - is clamped to it per
 			channel in ApplyPassToState.
 
-			The margin below 1.5 covers the combiner's own rounding: 0.745 packs to PRIM 190, and 190
-			doubled is 378, comfortably inside the clamping half.
+			The margin below 1.5 covers the combiner's own rounding: a gain of 1.49 packs the excess to
+			PRIM 125, and a 255 texel comes out near 379, comfortably inside the clamping half.
 		*/
 		constexpr float MaxCombinerResult = 1.49f;
 
-		// Two-cycle x2: cycle 0 modulates, cycle 1 adds the result to itself (the MUL mux has no ONE, but
-		// the SUBA mux does, so 2c = (1-0)*c + c)
-		const rdpq_combiner_t CombModulateX2 = RDPQ_COMBINER2((TEX0, 0, PRIM, 0), (TEX0, 0, PRIM, 0),
-			(ONE, ZERO, COMBINED, COMBINED), (0, 0, 0, COMBINED));
-		// x2 with an offset colour: ENV carries HALF the offset (set by the pass mapping below), so the
-		// doubling cycle restores it exactly - 2*(t*p + e/2) = 2*t*p + e
-		const rdpq_combiner_t CombModulateX2Offset = RDPQ_COMBINER2((TEX0, 0, PRIM, ENV), (TEX0, 0, PRIM, 0),
-			(ONE, ZERO, COMBINED, COMBINED), (0, 0, 0, COMBINED));
+		/*
+			texel * gain, a per-channel gain of 0..#MaxCombinerResult in ONE cycle:
+
+				(PRIM - ENV) * TEX0 + TEX0  =  texel * (1 + PRIM - ENV)
+
+			A channel with a gain above 1.0 puts the excess in PRIM and 0 in ENV, a channel below puts 0 in
+			PRIM and the shortfall in ENV, so every channel gets its exact gain. The alpha is the plain
+			modulate.
+
+			This replaced a two-cycle combiner that halved the gain into PRIM and doubled the result in the
+			second cycle. On hardware that one wedged the RDP (DP_STATUS 0x160, "stalled for RDRAM") in the
+			middle of a batch of colorized glyphs on the first-run screen, several times over two months, and
+			never in an emulator. Test ROMs settled it (2026-12): with the doubling folded into PRIM the game
+			ran, while point sampling or moving tiles 2..6 out of the way still hung. The exact trigger
+			inside two-cycle mode is unknown, so the renderer does not use two-cycle mode at all.
+		*/
+		const rdpq_combiner_t CombGain = RDPQ_COMBINER1((PRIM, ENV, TEX0, TEX0), (TEX0, 0, PRIM, 0));
 		// Untextured flat colour (the no-texture sprite programs, the water tint bands)
 		const rdpq_combiner_t CombFlat = RDPQ_COMBINER1((0, 0, 0, PRIM), (0, 0, 0, PRIM));
 		// Untextured gouraud (shaded strips - a gradient has no texture to modulate)
@@ -346,8 +355,8 @@ namespace nCine::RHI::RDP
 			// coverage - which in an RGBA16 surface is its alpha bit. The video output ignores it (the display
 			// resamples without anti-aliasing), but a render target drawn with its alpha afterwards came out with
 			// every glyph cell of the performance overlay solid, its transparent texels turned into the clear
-			// colour, whenever the text went out on anything but the cutout path (colorized text doubles on the
-			// two-cycle combiner). The threshold rejects only an alpha of exactly zero, so soft edges still blend.
+			// colour, whenever the text went out on anything but the cutout path (colorized text goes out on the
+			// gain combiner). The threshold rejects only an alpha of exactly zero, so soft edges still blend.
 			// A two-cycle draw keeps it only where that coverage is read back, in a render target: the hardware
 			// evaluates alpha compare a pixel off in two-cycle mode (libdragon's validator reports it on every
 			// such draw), and on the screen that would shift an edge of every colorized glyph for nothing.
@@ -2122,11 +2131,11 @@ namespace nCine::RHI::RDP
 			combiner's D slot takes the ENV register, so every pass stays ONE primitive:
 
 			  Modulate            (TEX0-0)*PRIM + 0        [+ ENV when the pass carries an offset colour]
+			                      above a gain of 1.0: (PRIM-ENV)*TEX0 + TEX0, see #CombGain
 			  Silhouette          RGB = PRIM, A = TEX0*PRIM  (an offset is a constant added to a constant,
 			                      so it folds into PRIM on the CPU)
 			  TintMix             (PRIM-TEX0)*PRIM_A + TEX0, opaque result, one cycle
-			  ModulateX2          two-cycle; cycle 1 doubles COMBINED; with an offset colour ENV carries
-			                      half of it, restored exactly by the doubling
+			  ModulateX2          Modulate with the colour doubled
 		*/
 		void ApplyPassToState(DrawState& state, const FixedFunctionPass& pass, const float* rgb) const
 		{
@@ -2156,11 +2165,15 @@ namespace nCine::RHI::RDP
 			// The accumulated colour of the merged passes (see SubmitQuad) rather than this pass's own,
 			// and the pass alpha alongside it
 			float color[4] = { rgb[0], rgb[1], rgb[2], pass.Color[3] };
+			if (pass.Tev == FixedFunctionPass::TevPreset::ModulateX2) {
+				color[0] *= 2.0f;
+				color[1] *= 2.0f;
+				color[2] *= 2.0f;
+			}
 			/*
-				A gain above 1.0 cannot ride PRIM alone (a colour register holds 0..1), so it is halved
-				into PRIM and restored by the two-cycle doubling combiner, whose output clamp is what
-				saturates the bright end - the saturation the other consoles get from their framebuffer
-				and the RDP's blender cannot give at all.
+				A gain above 1.0 cannot ride PRIM alone (a colour register holds 0..1), so it goes out on
+				#CombGain, whose output clamp is what saturates the bright end - the saturation the other
+				consoles get from their framebuffer and the RDP's blender cannot give at all.
 
 				That clamp only reaches to #MaxCombinerResult though, so the gain is capped there FIRST,
 				per channel. Per channel rather than by scaling the whole colour down: a channel already
@@ -2171,9 +2184,8 @@ namespace nCine::RHI::RDP
 				do it, including the ones the hardware could have rendered correctly.
 
 				Without the cap this was the bug that made bright colorized text change colour: a gain of
-				2.1 packs to PRIM 255, and the doubling combiner turns a bright texel's 255 into 510,
-				which wraps to 0 - so a red-leaning near-white glyph (2.1, 1.02, 1.02) came out CYAN,
-				its red channel black and its other two clamped to full.
+				2.1 doubled a bright texel's 255 into 510, which wraps to 0 - so a red-leaning near-white
+				glyph (2.1, 1.02, 1.02) came out CYAN, its red channel black and its other two clamped to full.
 			*/
 			const float offsetHeadroom[3] = {
 				pass.HasOffsetColor ? Saturate(pass.OffsetColor[0]) : 0.0f,
@@ -2186,14 +2198,6 @@ namespace nCine::RHI::RDP
 				if (color[i] > ceiling) {
 					color[i] = (ceiling > 0.0f ? ceiling : 0.0f);
 				}
-			}
-			const float peak = (color[0] > color[1] ? (color[0] > color[2] ? color[0] : color[2])
-				: (color[1] > color[2] ? color[1] : color[2]));
-			const bool doubled = (peak > 1.0f);
-			if (doubled) {
-				color[0] *= 0.5f;
-				color[1] *= 0.5f;
-				color[2] *= 0.5f;
 			}
 			state.EnvColor = 0;
 			if (state.Texture == nullptr) {
@@ -2212,26 +2216,26 @@ namespace nCine::RHI::RDP
 					case FixedFunctionPass::TevPreset::TintMix:
 						state.Combiner = CombTintMix;
 						break;
-					case FixedFunctionPass::TevPreset::ModulateX2:
+					default:	// Modulate, and ModulateX2 with its colour doubled above
 						if (pass.HasOffsetColor) {
-							state.Combiner = CombModulateX2Offset;
-							state.EnvColor = PackRgba(QuantizeChannel(pass.OffsetColor[0] * 0.5f),
-								QuantizeChannel(pass.OffsetColor[1] * 0.5f), QuantizeChannel(pass.OffsetColor[2] * 0.5f), 0);
+							// The offset rides ENV in the combiner's D slot. #CombGain needs that slot for the
+							// texel, so with an offset the gain saturates at 1.0 instead (PRIM clamps when it is
+							// packed). The bright end still matches, because gain + offset is above 1.0 there and
+							// saturates either way; only the mid-tones of such a channel come out darker.
+							state.Combiner = CombModulateOffset;
+							state.EnvColor = PackRgba(QuantizeChannel(pass.OffsetColor[0]),
+								QuantizeChannel(pass.OffsetColor[1]), QuantizeChannel(pass.OffsetColor[2]), 0);
+						} else if (color[0] > 1.0f || color[1] > 1.0f || color[2] > 1.0f) {
+							// 1 + PRIM - ENV per channel, one of the two always 0
+							state.Combiner = CombGain;
+							std::uint8_t shortfall[3];
+							for (std::int32_t i = 0; i < 3; i++) {
+								shortfall[i] = QuantizeChannel(1.0f - color[i]);
+								color[i] -= 1.0f;
+							}
+							state.EnvColor = PackRgba(shortfall[0], shortfall[1], shortfall[2], 0);
 						} else {
-							state.Combiner = CombModulateX2;
-						}
-						break;
-					default:
-						if (pass.HasOffsetColor) {
-							// The offset rides ENV in the combiner's D slot; under the doubling combiner
-							// it carries half of itself, restored exactly by cycle 1
-							state.Combiner = (doubled ? CombModulateX2Offset : CombModulateOffset);
-							const float offsetScale = (doubled ? 0.5f : 1.0f);
-							state.EnvColor = PackRgba(QuantizeChannel(pass.OffsetColor[0] * offsetScale),
-								QuantizeChannel(pass.OffsetColor[1] * offsetScale),
-								QuantizeChannel(pass.OffsetColor[2] * offsetScale), 0);
-						} else {
-							state.Combiner = (doubled ? CombModulateX2 : CombModulate);
+							state.Combiner = CombModulate;
 						}
 						break;
 				}
@@ -2265,7 +2269,7 @@ namespace nCine::RHI::RDP
 				a*(P0 + P1 + ... ) + dst*(1 - a)
 
 			which is one alpha-blended draw whose colour is the SUM. The sum then reaches the hardware
-			through PRIM (up to 1.0) or halved through the two-cycle doubling combiner, where the
+			through PRIM (up to 1.0) or through the gain combiner (#CombGain), where the
 			combiner's clamp provides the saturation the blender cannot - but only up to
 			#MaxCombinerResult, past which the combiner wraps to black just like the blender does, so
 			ApplyPassToState caps the sum there per channel before it is packed. Only geometrically
@@ -2914,8 +2918,9 @@ namespace nCine::RHI::RDP
 			triFmtShadeTex[i].tex_tile = rdpq_tile_t(i);
 		}
 		// A two-cycle draw samples through the tile AFTER its own as well - the texture unit fetches TEX1 from the
-		// next tile in the second cycle, whether the combiner reads it or not - so the colorized text drawn from the
-		// second TMEM slot (TILE1) reads through TILE2 too. Nothing ever programs that tile, and rdpq_init() resets the
+		// next tile in the second cycle, whether the combiner reads it or not - so a two-cycle draw from the second
+		// TMEM slot (TILE1) would read through TILE2 too. The dispatch no longer draws in two-cycle mode (see CombGain),
+		// but libdragon's own paths still do (the FMV's YUV conversion). Nothing ever programs that tile, and rdpq_init() resets the
 		// modes and the images but no tile descriptor: on a console it keeps whatever the RDP powered up with, while
 		// every emulator starts it zeroed. So the tiles the dispatch does not own (0 and 1 are the slots, 7 is
 		// libdragon's) get a harmless descriptor once: RGBA16 at the bottom of TMEM, one texel, clamped.
@@ -4220,8 +4225,8 @@ namespace nCine::RHI::RDP
 
 			The shortcut is EXACT, not an approximation of the generic path. The pass carries no offset
 			colour, no screen offset and no blend of its own, so the state it would compute is the
-			material's with PRIM replaced; its colour is saturated before being packed, so the two-cycle
-			doubling combiner the generic path reaches for above 1.0 is unreachable; and an axis-aligned
+			material's with PRIM replaced; its colour is saturated before being packed, so the gain
+			combiner the generic path reaches for above 1.0 is unreachable; and an axis-aligned
 			quad is exactly what SubmitQuadPrimitive() would have detected from the four corners anyway.
 			A rotated or untextured instance still needs the corner geometry and keeps the generic path.
 		*/
