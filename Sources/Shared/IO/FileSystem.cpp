@@ -1985,7 +1985,7 @@ namespace Death { namespace IO {
 #if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
 		String path = GetKnownFolderPath(FOLDERID_LocalAppData, "FOLDERID_LocalAppData");
 		return (path.empty() ? String{} : CombinePath(path, applicationName));
-#elif defined(DEATH_TARGET_UNIX) && !defined(DEATH_TARGET_APPLE) && !defined(DEATH_TARGET_ANDROID)
+#elif defined(DEATH_TARGET_UNIX)
 		String localStorage = GetLocalStorage();
 		return (localStorage.empty() ? String{} : CombinePath(localStorage, applicationName));
 #else

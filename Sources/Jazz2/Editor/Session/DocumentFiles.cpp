@@ -50,7 +50,7 @@
 #if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
 #	include <shellapi.h>
 #endif
-#if (defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_APPLE)) && !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_EMSCRIPTEN)
+#if (defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_APPLE)) && !defined(DEATH_TARGET_SWITCH)
 #	include <cerrno>
 #	include <fcntl.h>
 #	include <signal.h>
@@ -88,7 +88,7 @@ namespace Jazz2::Editor
 		{
 #if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
 			return std::uint32_t(::GetCurrentProcessId());
-#elif (defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_APPLE)) && !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_EMSCRIPTEN)
+#elif (defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_APPLE)) && !defined(DEATH_TARGET_SWITCH)
 			return std::uint32_t(::getpid());
 #else
 			return 0;
@@ -107,7 +107,7 @@ namespace Jazz2::Editor
 			bool running = (::GetExitCodeProcess(process, &exitCode) && exitCode == STILL_ACTIVE);
 			::CloseHandle(process);
 			return running;
-#elif (defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_APPLE)) && !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_EMSCRIPTEN)
+#elif (defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_APPLE)) && !defined(DEATH_TARGET_SWITCH)
 			return (::kill(pid_t(processId), 0) == 0 || errno == EPERM);
 #else
 			static_cast<void>(processId);
@@ -228,8 +228,7 @@ namespace Jazz2::Editor
 			info.lpParameters = parametersW.data();
 			info.nShow = SW_SHOWNORMAL;
 			return (::ShellExecuteExW(&info) != FALSE);
-#elif (defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_APPLE)) && !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_EMSCRIPTEN) && \
-	!defined(DEATH_TARGET_ANDROID) && !defined(DEATH_TARGET_IOS)
+#elif (defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_APPLE)) && !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_IOS)
 			SmallVector<String, 8> owned;
 			owned.push_back(String(program));
 			for (const String& argument : arguments) {

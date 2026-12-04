@@ -34,7 +34,7 @@ struct ipv6_mreq {
 	struct in6_addr ipv6mr_multiaddr; /* IPv6 multicast address */
 	unsigned int    ipv6mr_interface; /* Interface index */
 };
-#elif (defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX)) && !defined(DEATH_TARGET_EMSCRIPTEN)
+#elif defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX)
 #	include <ifaddrs.h>
 #	include <net/if.h>
 #elif defined(DEATH_TARGET_WINDOWS)

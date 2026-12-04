@@ -98,9 +98,9 @@ namespace Death {
 /**
 	@brief Unix target
 
-	Defined if the library is built for some Unix flavor (Linux, BSD, macOS, iOS, Android, ...).
-	Note that while the behavior of Emscripten is closely emulating Unix systems,
-	@ref DEATH_TARGET_UNIX is not defined there, only @ref DEATH_TARGET_EMSCRIPTEN.
+	Defined if the library is built for a Unix flavor that has no more specific target macro
+	(Linux, BSD, ...). It is not defined on Unix-like systems that have one --- @ref DEATH_TARGET_APPLE,
+	@ref DEATH_TARGET_ANDROID and @ref DEATH_TARGET_EMSCRIPTEN are defined there instead.
 */
 #define DEATH_TARGET_UNIX
 #undef DEATH_TARGET_UNIX
@@ -108,7 +108,8 @@ namespace Death {
 /**
 	@brief Apple target
 
-	Defined if the library is built for Apple platforms (macOS, iOS).
+	Defined if the library is built for Apple platforms (macOS, iOS). @ref DEATH_TARGET_UNIX is not
+	defined there.
 */
 #define DEATH_TARGET_APPLE
 #undef DEATH_TARGET_APPLE
@@ -159,7 +160,7 @@ namespace Death {
 /**
 	@brief Android target
 
-	Defined if the library is built for Android.
+	Defined if the library is built for Android. @ref DEATH_TARGET_UNIX is not defined there.
 */
 #define DEATH_TARGET_ANDROID
 #undef DEATH_TARGET_ANDROID

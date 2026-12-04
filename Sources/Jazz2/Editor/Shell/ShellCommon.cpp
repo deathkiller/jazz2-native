@@ -64,8 +64,7 @@ namespace Jazz2::Editor
 			case ParamUnit::Tiles: return _x("editor", "tiles");
 			// TRANSLATORS: Unit after the value of a parameter of an event, a count of game frames, keep it short
 			case ParamUnit::Frames: return _x("editor", "frames");
-			// TRANSLATORS: Unit after the value of a parameter of an event, symbol for seconds
-			case ParamUnit::Seconds: return _x("editor", "s");
+			case ParamUnit::Seconds: return "s"_s;
 			case ParamUnit::Percent: return "%"_s;
 			// TRANSLATORS: Unit after the value of a parameter of an event, short for degrees of an angle
 			case ParamUnit::Degrees: return _x("editor", "deg");

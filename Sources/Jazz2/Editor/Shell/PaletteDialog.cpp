@@ -1084,8 +1084,7 @@ namespace Jazz2::Editor
 		}
 		{
 			auto* row = right->Add<Stack>(Orientation::Horizontal, 2.0f);
-			// TRANSLATORS: Hue, saturation and value of a color, one letter each
-			AddChannel(row, session, selection, _x("editor", "H"), 359.0f, [](std::uint32_t entry) {
+			AddChannel(row, session, selection, "H"_s, 359.0f, [](std::uint32_t entry) {
 				float h, sat, v;
 				ToHsv(entry, h, sat, v);
 				return std::round(h);
@@ -1094,7 +1093,7 @@ namespace Jazz2::Editor
 				ToHsv(entry, h, sat, v);
 				return FromHsv(value, sat, v, entry);
 			});
-			AddChannel(row, session, selection, _x("editor", "S"), 100.0f, [](std::uint32_t entry) {
+			AddChannel(row, session, selection, "S"_s, 100.0f, [](std::uint32_t entry) {
 				float h, sat, v;
 				ToHsv(entry, h, sat, v);
 				return std::round(sat * 100.0f);
@@ -1103,7 +1102,7 @@ namespace Jazz2::Editor
 				ToHsv(entry, h, sat, v);
 				return FromHsv(h, value / 100.0f, v, entry);
 			});
-			AddChannel(row, session, selection, _x("editor", "V"), 100.0f, [](std::uint32_t entry) {
+			AddChannel(row, session, selection, "V"_s, 100.0f, [](std::uint32_t entry) {
 				float h, sat, v;
 				ToHsv(entry, h, sat, v);
 				return std::round(v * 100.0f);

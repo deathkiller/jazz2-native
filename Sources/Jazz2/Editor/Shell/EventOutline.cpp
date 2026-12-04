@@ -113,10 +113,9 @@ namespace Jazz2::Editor
 			String result;
 			std::uint8_t difficulties = event.Flags & Formats::EventRecord::DifficultyMask;
 			if (difficulties != 0 && difficulties != Formats::EventRecord::DifficultyMask) {
-				// TRANSLATORS: First letters of Easy, Normal and Hard in the list of events, keep each one letter
-				if ((difficulties & Formats::EventRecord::Easy) != 0) result += _x("editor", "E");
-				if ((difficulties & Formats::EventRecord::Normal) != 0) result += _x("editor", "N");
-				if ((difficulties & Formats::EventRecord::Hard) != 0) result += _x("editor", "H");
+				if ((difficulties & Formats::EventRecord::Easy) != 0) result += "E"_s;
+				if ((difficulties & Formats::EventRecord::Normal) != 0) result += "N"_s;
+				if ((difficulties & Formats::EventRecord::Hard) != 0) result += "H"_s;
 			}
 			if ((event.Flags & Formats::EventRecord::MultiplayerOnly) != 0) {
 				if (!result.empty()) {

@@ -948,8 +948,8 @@ namespace Jazz2::Editor
 			return ((readFlags() & Formats::EventRecord::Generator) != 0);
 		};
 		{
-			// TRANSLATORS: Label of the delay of a generator in the event properties (noun), "s" is its unit, short for seconds
-			auto* row = AddRow(rows, String(_x("editor", "Delay") + " ("_s + _x("editor", "s") + ")"_s), _x("editor", "Seconds before the object appears again"));
+			// TRANSLATORS: Label of the delay of a generator in the event properties (noun)
+			auto* row = AddRow(rows, String(_x("editor", "Delay") + " (s)"_s), _x("editor", "Seconds before the object appears again"));
 			auto* number = row->Add<NumberBox>([self]() {
 				Formats::EventRecord event;
 				return (self->GetPrimary(event) ? float(event.GeneratorDelay) : 0.0f);

@@ -1427,7 +1427,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:62
 #: Sources/Jazz2/Editor/Shell/HelpDialogs.cpp:547
 #: Sources/Jazz2/Editor/Shell/PackageDialog.cpp:492
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1379
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1378
 msgctxt "editor"
 msgid "Export"
 msgstr ""
@@ -3657,7 +3657,7 @@ msgid "Lowest speed of the player that breaks the tile, in pixels per frame"
 msgstr ""
 
 #. TRANSLATORS: Parameter of an event in the event properties
-#. TRANSLATORS: Label of the delay of a generator in the event properties (noun), "s" is its unit, short for seconds
+#. TRANSLATORS: Label of the delay of a generator in the event properties (noun)
 #. TRANSLATORS: Label of a property in the Animated Tiles dialog, a pause before the animation starts again, noun
 #: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:91
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:79
@@ -6200,7 +6200,7 @@ msgstr ""
 #. TRANSLATORS: Status messages after the level was exported or saved
 #. TRANSLATORS: Status message after the palette was saved into a file
 #: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:1115
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1399
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1398
 msgctxt "editor"
 msgid "Exported"
 msgstr ""
@@ -6771,7 +6771,7 @@ msgstr ""
 #. TRANSLATORS: Button in the Import Tile Set dialog, saves the tile set into the user content
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:692
 #: Sources/Jazz2/Editor/Shell/HelpDialogs.cpp:528
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1346
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1345
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:788
 msgctxt "editor"
 msgid "Import"
@@ -6828,7 +6828,7 @@ msgstr ""
 #. TRANSLATORS: The button that picks the next entry of the palette no tile of the level uses, keep it short
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:865
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1355
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1183
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1182
 msgctxt "editor"
 msgid "Next"
 msgstr ""
@@ -7224,56 +7224,37 @@ msgid ""
 "Do you want to save it now?"
 msgstr ""
 
-#. TRANSLATORS: First letters of Easy, Normal and Hard in the list of events, keep each one letter
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:117
-msgctxt "editor"
-msgid "E"
-msgstr ""
-
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:118
-#| msgid "No"
-msgctxt "editor"
-msgid "N"
-msgstr ""
-
-#. TRANSLATORS: Hue, saturation and value of a color, one letter each
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:119
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1088
-msgctxt "editor"
-msgid "H"
-msgstr ""
-
 #. TRANSLATORS: Short for "multiplayer only" in the list of events
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:126
+#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:125
 msgctxt "editor"
 msgid "MP"
 msgstr ""
 
 #. TRANSLATORS: Title of the dialog with the list of all events placed in the level
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:237
+#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:236
 #: Sources/Jazz2/Editor/Shell/ShellActions.cpp:137
 msgctxt "editor"
 msgid "Event List"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:250
+#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:249
 msgctxt "editor"
 msgid "Filter by name or parameters"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:258
+#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:257
 msgctxt "editor"
 msgid "The selected events are changed together in the event properties"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:267
+#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:266
 msgctxt "editor"
 msgid ""
 "Click to select the event and go to it, Ctrl+click to add it to the "
 "selection, Shift+click to select all from the last one"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:349
+#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:348
 #, c++-format
 msgctxt "editor"
 msgid "{} event"
@@ -7282,7 +7263,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: In the Event List dialog, how many events the filter shows of how many there are in the level
-#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:351
+#: Sources/Jazz2/Editor/Shell/EventOutline.cpp:350
 #, c++-format
 msgctxt "editor"
 msgid "{} of {}"
@@ -7488,13 +7469,6 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/EventPanels.cpp:931
 msgctxt "editor"
 msgid "The object appears again a while after it's gone"
-msgstr ""
-
-#. TRANSLATORS: Unit after the value of a parameter of an event, symbol for seconds
-#: Sources/Jazz2/Editor/Shell/EventPanels.cpp:952
-#: Sources/Jazz2/Editor/Shell/ShellCommon.cpp:68
-msgctxt "editor"
-msgid "s"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/EventPanels.cpp:952
@@ -10238,7 +10212,7 @@ msgstr ""
 #. TRANSLATORS: Name of an undo step in the history, a color of the palette of the level was changed
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:709
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1051
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1128
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1127
 msgctxt "editor"
 msgid "Palette color"
 msgstr ""
@@ -10392,22 +10366,12 @@ msgctxt "editor"
 msgid "Entries {} - {}"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1097
-msgctxt "editor"
-msgid "S"
-msgstr ""
-
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1106
-msgctxt "editor"
-msgid "V"
-msgstr ""
-
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1123
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1122
 msgctxt "editor"
 msgid "A color is written as #RRGGBB"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1143
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1142
 #, c++-format
 msgctxt "editor"
 msgid "{} tile can't be read from its tile set"
@@ -10415,12 +10379,12 @@ msgid_plural "{} tiles can't be read from their tile sets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1146
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1145
 msgctxt "editor"
 msgid "No tile uses it"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1146
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1145
 #, c++-format
 msgctxt "editor"
 msgid "{} pixel of tiles uses it"
@@ -10428,7 +10392,7 @@ msgid_plural "{} pixels of tiles use it"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1148
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1147
 #, c++-format
 msgctxt "editor"
 msgid "{} true color tile doesn't use the palette"
@@ -10437,115 +10401,115 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Options of the dropdown in the Level Palette dialog, which entries of the palette are crossed out (none, unused, shared with sprites, changed from the tile set)
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1158
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1157
 msgctxt "editor"
 msgid "Mark nothing"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1159
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1158
 msgctxt "editor"
 msgid "Mark unused"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1160
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1159
 msgctxt "editor"
 msgid "Mark sprite colors"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1161
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1160
 msgctxt "editor"
 msgid "Mark changed"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1181
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1180
 msgctxt "editor"
 msgid ""
 "Cross out the entries no tile of the level uses, those the sprites share, or "
 "those that differ from the palette of the tile set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1186
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1185
 msgctxt "editor"
 msgid ""
 "Some tiles can't be read from their tile sets, so it can't be told which "
 "entries are unused"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1187
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1186
 msgctxt "editor"
 msgid "The tiles of the level are true color ones, they don't use the palette"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1198
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1197
 msgctxt "editor"
 msgid "Every entry is used by the tiles of the level"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1201
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1200
 msgctxt "editor"
 msgid ""
 "Pick the next entry no tile of the level uses - sprites may still use it"
 msgstr ""
 
 #. TRANSLATORS: Button in the Level Palette dialog, makes the tiles that use the picked entry of the palette the brush
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1205
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1204
 msgctxt "editor"
 msgid "Tiles Using It"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1209
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1208
 msgctxt "editor"
 msgid ""
 "Make the tiles of the tile sets that use the entry the brush, the default "
 "tile set and the parts of extra ones the level takes"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1211
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1210
 msgctxt "editor"
 msgid "Keep the colors of sprites"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1212
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1211
 msgctxt "editor"
 msgid ""
 "The entries the sprites share with the level aren't changed nor moved, the "
 "sprites are drawn in the palette too"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1223
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1222
 msgctxt "editor"
 msgid "Move the picked entries an entry earlier"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1232
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1231
 msgctxt "editor"
 msgid "Move the picked entries an entry later"
 msgstr ""
 
 #. TRANSLATORS: Button in the Level Palette dialog, swaps the first and the last picked entry of the palette (verb)
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1235
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1234
 msgctxt "editor"
 msgid "Swap"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, two entries of the palette of the level were swapped
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1242
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1241
 msgctxt "editor"
 msgid "Swap palette entries"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1246
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1245
 msgctxt "editor"
 msgid ""
 "Swap the first and the last picked entry, Shift+click picks the other one"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1248
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1247
 msgctxt "editor"
 msgid "Keep the look of the level"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1249
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1248
 msgctxt "editor"
 msgid ""
 "Moved colors take their pixels with them, the tiles of the default tile set "
@@ -10555,22 +10519,22 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Options of the dropdown in the Level Palette dialog, how the colors of a gradient are stepped (evenly as they look, by red, green and blue, or around the color wheel)
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1262
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1261
 msgctxt "editor"
 msgid "As they look"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1263
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1262
 msgctxt "editor"
 msgid "Red, green, blue"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1264
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1263
 msgctxt "editor"
 msgid "Around the hue"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1284
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1283
 msgctxt "editor"
 msgid ""
 "Even steps of how the colors look, of their red, green and blue, or around "
@@ -10578,18 +10542,18 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Button in the Level Palette dialog, fills the picked entries of the palette with a gradient
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1286
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1285
 msgctxt "editor"
 msgid "Gradient"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, entries of the palette of the level were filled with a gradient
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1290
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1289
 msgctxt "editor"
 msgid "Palette gradient"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1298
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1297
 msgctxt "editor"
 msgid ""
 "Fill the picked entries with even steps from the color of the first to the "
@@ -10597,34 +10561,34 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Button in the Level Palette dialog, gives the picked entries the colors of the palette of the tile set
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1302
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1301
 msgctxt "editor"
 msgid "From Tile Set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1305
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1304
 msgctxt "editor"
 msgid "The palette of the tile set can't be read"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, entries of the palette of the level got the colors of the tile set
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1310
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1309
 msgctxt "editor"
 msgid "Palette from tile set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1316
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1315
 msgctxt "editor"
 msgid ""
 "Give the picked entries the colors of the palette of the default tile set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1331
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1330
 msgctxt "editor"
 msgid "The same as the palette of the tile set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1332
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1331
 #, c++-format
 msgctxt "editor"
 msgid "{} entry differs from the tile set"
@@ -10633,12 +10597,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Button in the Level Palette dialog, saves the palette of the level into its tile set
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1336
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1335
 msgctxt "editor"
 msgid "Into Tile Set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1339
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1338
 msgctxt "editor"
 msgid "Save the palette of the level into its default tile set, or a new one"
 msgstr ""
@@ -10646,20 +10610,20 @@ msgstr ""
 #. TRANSLATORS: Title of the file dialog that reads a palette from a file
 #. TRANSLATORS: Name of an undo step in the history, a palette was read from a file
 #. TRANSLATORS: Name of an undo step in the history, the palette of the level was read from a file
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1350
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1364
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1372
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1349
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1363
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1371
 msgctxt "editor"
 msgid "Import Palette"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1358
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1357
 #, c++-format
 msgctxt "editor"
 msgid "The palette can't be read: {}"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1367
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1366
 #, c++-format
 msgctxt "editor"
 msgid "{} color was imported"
@@ -10667,7 +10631,7 @@ msgid_plural "{} colors were imported"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1373
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1372
 #, c++-format
 msgctxt "editor"
 msgid "{} color was imported, the level has its own palette now"
@@ -10675,7 +10639,7 @@ msgid_plural "{} colors were imported, the level has its own palette now"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1377
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1376
 msgctxt "editor"
 msgid ""
 "Take the colors of a palette of another program, JASC (.pal), GIMP (.gpl) or "
@@ -10683,17 +10647,17 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Title of the file dialog that saves the palette into a file
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1391
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1390
 msgctxt "editor"
 msgid "Export Palette"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1395
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1394
 msgctxt "editor"
 msgid "The palette couldn't be saved"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1403
+#: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1402
 msgctxt "editor"
 msgid ""
 "Save the palette the level is shown in for another program, by the extension "
@@ -10933,12 +10897,12 @@ msgid "frames"
 msgstr ""
 
 #. TRANSLATORS: Unit after the value of a parameter of an event, short for degrees of an angle
-#: Sources/Jazz2/Editor/Shell/ShellCommon.cpp:71
+#: Sources/Jazz2/Editor/Shell/ShellCommon.cpp:70
 msgctxt "editor"
 msgid "deg"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/ShellCommon.cpp:166
+#: Sources/Jazz2/Editor/Shell/ShellCommon.cpp:165
 msgctxt "editor"
 msgid "The layer is locked"
 msgstr ""
