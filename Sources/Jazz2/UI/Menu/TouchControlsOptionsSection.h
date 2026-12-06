@@ -53,6 +53,8 @@ namespace Jazz2::UI::Menu
 			float CenterX;
 			float SaveLeft, ResetLeft;
 			float Row1Y, Row2Y, Row3Y;
+			float SliderRowY;			// Opacity slider of the focused button, below the hint
+			float SliderLeft;			// Left end of the slider track
 		};
 
 		static constexpr float MinScale = 0.5f;
@@ -64,6 +66,8 @@ namespace Jazz2::UI::Menu
 		static constexpr float BtnH = 20.0f;
 		static constexpr float ToggleW = 30.0f;
 		static constexpr float ToggleH = 16.0f;
+		static constexpr float SliderW = 114.0f;		// Track width, the label and the value on its sides span as wide as the hint text above
+		static constexpr float SliderH = 16.0f;
 
 		// Focused slot state
 		std::int32_t _focusedSlot;
@@ -89,6 +93,9 @@ namespace Jazz2::UI::Menu
 		float _tapDownTime;
 		float _tapDownX, _tapDownY;
 
+		// Pointer dragging the opacity slider
+		std::int32_t _sliderPointerId;
+
 		bool _isDirty;
 
 		// Helper: place the section's own bar and controls inside the safe area
@@ -103,6 +110,12 @@ namespace Jazz2::UI::Menu
 		static void ReAnchor(Jazz2::TouchButtonLayout& layout, float centerX, float centerY, float halfW, float halfH, Vector2i viewSize);
 		// Helper: get corner handle position (away from anchor)
 		Vector2f GetCornerHandlePos(Jazz2::TouchButtonSlot slot, Vector2i viewSize);
+
+		// Helper: is the point on the opacity slider (including a margin to make it easier to grab)
+		static bool IsOnOpacitySlider(const ChromeLayout& chrome, float px, float py);
+		// Helper: set opacity of the focused button from the touch position on the slider
+		void SetOpacityFromTouch(const ChromeLayout& chrome, float px);
+		void DrawOpacitySlider(const ChromeLayout& chrome, float opacity);
 
 		void DrawButtonPreview(Canvas* canvas, Jazz2::TouchButtonSlot slot, Vector2i viewSize, bool isFocused) const;
 		void DrawOutlineRect(float cx, float cy, float hw, float hh, std::uint16_t z, float thickness, Colorf color);		void DrawToggle(float left, float top, float w, float h, bool on);	};

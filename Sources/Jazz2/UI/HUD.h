@@ -340,7 +340,8 @@ namespace Jazz2::UI
 		TouchButtonInfo MakeTouchButton(PlayerAction action, AnimState state, Alignment align, float edgeX, float edgeY, float w, float h);
 		TouchButtonInfo CreateTouchButton(PlayerAction action, AnimState state, Alignment align, float x, float y, float w, float h);
 		bool IsOnButton(const TouchButtonInfo& button, float x, float y);
-		void DrawJoystick(float centerX, float centerY, float outerRadius, float innerRadius, float thumbX, float thumbY);
+		void DrawJoystick(float centerX, float centerY, float outerRadius, float innerRadius, float thumbX, float thumbY, float opacity);
+		static TouchButtonSlot GetTouchButtonSlot(std::uint32_t buttonIndex);
 #endif
 
 		void UpdateRgbLights(float timeMult, Rendering::PlayerViewport* viewport);
