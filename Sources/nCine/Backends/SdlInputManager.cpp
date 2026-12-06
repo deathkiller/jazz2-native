@@ -430,6 +430,26 @@ namespace nCine::Backends
 #if defined(WITH_SDL3)
 				SDL_free(fingers);
 #endif
+
+				// SDL removes a finger from the touch device before the event about its release is delivered, so the
+				// released finger is missing in the list above. Android and GLFW include it, and the code handling
+				// the release (e.g., a tap in the menu widgets) reads its position from there, so add it back.
+				if (event.type == SDL_FINGERUP && _touchEvent.Count < TouchEvent::MaxPointers) {
+					bool alreadyPresent = false;
+					for (unsigned int i = 0; i < _touchEvent.Count; i++) {
+						if (_touchEvent.Pointers[i].Id == _touchEvent.ActionIndex) {
+							alreadyPresent = true;
+							break;
+						}
+					}
+					if (!alreadyPresent) {
+						TouchEvent::Pointer& pointer = _touchEvent.Pointers[_touchEvent.Count++];
+						pointer.Id = _touchEvent.ActionIndex;
+						pointer.X = event.tfinger.x;
+						pointer.Y = event.tfinger.y;
+						pointer.Pressure = event.tfinger.pressure;
+					}
+				}
 				break;
 #endif
 		}
