@@ -207,6 +207,10 @@ namespace Jazz2::Tests
 		LevelHandler* _levelHandler;
 		std::int32_t _state;
 		std::int32_t _scenario;
+		// FirstScenario/LastScenario/ScenarioFilter, or what `/physics-probe:` overrides them with
+		std::int32_t _firstScenario;
+		std::int32_t _lastScenario;
+		String _scenarioFilter;
 		float _tick;
 		float _waited;
 		float _groundX, _groundY;

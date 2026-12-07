@@ -222,7 +222,9 @@ namespace Jazz2::Editor::EventCatalogParts
 				.WithDescription(_x("editor", "Moves the player instantly, without the warp animation")),
 			// TRANSLATORS: Checkbox of an event in the event properties, it counts a lap of a race
 			BoolField(_x("editor", "Set Lap"), 2)
-				.WithDescription(_x("editor", "Counts a lap, it's the finish line of a race"))
+				.WithDescription(_x("editor", "Counts a lap, it's the finish line of a race")),
+			UIntField(_x("editor", "Coins"), 3, 8, 0, 255, 0)
+				.WithDescription(_x("editor", "Coins needed, the remaining ones turn into gems"))
 		};
 
 		static const EventParamField WarpTargetFields[] = {
@@ -309,7 +311,7 @@ namespace Jazz2::Editor::EventCatalogParts
 				_x("editor", "Warps the player to a warp target with the same identifier."), WarpOriginFields, nullptr, 0, EventTraits::Area),
 			// TRANSLATORS: Name of an event, the place a warp leads to
 			DescribeEvent(EventType::WarpTarget, "WarpTarget", _x("editor", "Warp Target"), EventCategory::Warp,
-				_x("editor", "Where warps with the same identifier lead, a random one if there are more."), WarpTargetFields, nullptr, 0, EventTraits::None)
+				_x("editor", "Where warps with the same identifier lead, taken in turn if there are more."), WarpTargetFields, nullptr, 0, EventTraits::None)
 		};
 
 		return Events;

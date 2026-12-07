@@ -102,6 +102,7 @@ namespace Jazz2::Actors::Solid
 			return true;
 		} else if (auto* player = runtime_cast<Player>(other)) {
 			if (player->CanBreakSolidObjects()) {
+				player->BounceOffBrokenObject(false);
 				DestroyAndApplyToPlayer(player);
 				return true;
 			}

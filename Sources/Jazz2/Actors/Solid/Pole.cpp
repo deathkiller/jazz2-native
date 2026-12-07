@@ -1,5 +1,6 @@
 #include "Pole.h"
 #include "../../ILevelHandler.h"
+#include "../Player.h"
 #include "../Weapons/ShotBase.h"
 #include "../Weapons/FreezerShot.h"
 #include "../Weapons/Thunderbolt.h"
@@ -66,6 +67,40 @@ namespace Jazz2::Actors::Solid
 
 		ActorBase::OnUpdate(timeMult);
 
+		if (_fall == FallDirection::Fallen) {
+			// As in the original, a fallen pole is only a line from its base to its tip, players up to 28 px above it or 4 px
+			// under it are put on it, nothing collides with it otherwise. The original's position is 2 px further than ours
+			// (see GetPoleConverter()), its length is the current frame's height (a script may replace the frame with
+			// a shorter one) and our player stands 1.5 px higher.
+			SetState(ActorState::IsSolidObject, false);
+			float angle = _renderer.GetRotation();
+			const GenericGraphicResource* graphics = _currentAnimation->Base;
+			std::int32_t frameHeight = graphics->GetFrameRect(_renderer.CurrentFrame).H;
+			if (graphics->FrameRects.empty()) {
+				frameHeight -= GenericGraphicResource::FrameBorder * 2;
+			}
+			Vector2f base = _pos + Vector2f(2.0f, 2.0f);
+			Vector2f tip = base + Vector2f(std::sin(angle), -std::cos(angle)) * (float)frameHeight;
+			float left = std::min(base.X, tip.X);
+			float right = std::max(base.X, tip.X);
+			// A pole that ended up about upright has no slope to put anyone on
+			bool hasLine = (right - left > 1.0f);
+			for (auto* player : _levelHandler->GetPlayers()) {
+				Vector2f pos = player->GetPos();
+				if (hasLine && pos.X > left && pos.X < right && player->GetSpeed().Y > -Player::LegacyFrameRateScale) {
+					float lineY = base.Y + (pos.X - base.X) * (tip.Y - base.Y) / (tip.X - base.X);
+					float legacyY = pos.Y + 1.5f;
+					if (legacyY > lineY - 28.0f && legacyY < lineY + 4.0f) {
+						player->UpdateCarryingObject(this);
+						player->MoveInstantly(Vector2f(pos.X, lineY - 27.5f - 1.5f), MoveType::Absolute | MoveType::Force);
+						continue;
+					}
+				}
+				player->CancelCarryingObject(this);
+			}
+			return;
+		}
+
 		if (_fall != FallDirection::Left && _fall != FallDirection::Right) {
 			return;
 		}
@@ -84,9 +119,6 @@ namespace Jazz2::Actors::Solid
 					_angleVel = Bounce * _bouncesLeft * _angleVelLast;
 				} else {
 					_fall = FallDirection::Fallen;
-					if (_fallTime < 10.0f) {
-						SetState(ActorState::IsSolidObject, false);
-					}
 				}
 			} else {
 				_angleVel += FallMultiplier * timeMult;
@@ -105,9 +137,6 @@ namespace Jazz2::Actors::Solid
 					_angleVel = Bounce * _bouncesLeft * _angleVelLast;
 				} else {
 					_fall = FallDirection::Fallen;
-					if (_fallTime < 10.0f) {
-						SetState(ActorState::IsSolidObject, false);
-					}
 				}
 			} else {
 				_angleVel -= FallMultiplier * timeMult;

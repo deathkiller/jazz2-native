@@ -77,21 +77,37 @@ namespace Jazz2::Actors
 		}
 	}
 
+	static inline Vector2i GetTileCoords(float x, float y)
+	{
+		return Vector2i((std::int32_t)x / TileSet::DefaultTileSize, (std::int32_t)y / TileSet::DefaultTileSize);
+	}
+
+	// Returns `true` and remembers the tile only when the position is in another tile than `lastTile`
+	static inline bool TryEnterTile(Vector2i& lastTile, float x, float y)
+	{
+		Vector2i tile = GetTileCoords(x, y);
+		if (tile == lastTile) {
+			return false;
+		}
+		lastTile = tile;
+		return true;
+	}
+
 	Player::Player()
 		:
-		// 0 = original colors; remote players get theirs from the network
+		// 0 = original colors, remote players get theirs from the network
 		_furColor(PreferencesCache::PlayerFurColor), _tubeCurled(false), _scriptShield(ShieldType::None), _jumpStrength(LegacyJumpSpeed),
-		_warpingTo(0), _lastSpring(nullptr), _pushObjectHoldTime(0.0f), _pushGapTicks(0.0f), _birdPose(0), _birdChargeDirY(0),
+		_warpingTo(0), _lastTriggerZoneTile(INT32_MIN, INT32_MIN), _lastSpring(nullptr), _pushObjectHoldTime(0.0f), _pushGapTicks(0.0f), _crouchTime(0.0f), _specialMoveInputLeft(0.0f), _copterJumpTicks(1000.0f), _warpTurn(0), _tubeWaitLeft(0.0f), _tubeWaitTile(INT32_MIN, INT32_MIN), _birdPose(0), _birdChargeDirY(0),
 		_isActivelyPushing(false), _wasActivelyPushing(false), _wasOnAccBelt(false), _pushContactThisFrame(false),
 		_kickPushedThisFrame(false), _kickWasPushing(false), _controllable(true), _controllableExternal(true),
 		_wasUpPressed(false), _wasDownPressed(false), _wasJumpPressed(false), _wasFirePressed(false), _isRunPressed(false),
 		_runActionSeeded(false), _fireReleasedWhileFrozen(false), _inDeathEvent(false), _revUpSfxActive(false), _isAttachedToPole(false),
 		_canPushFurther(false), _isFreefall(false), _inWater(false), _isLifting(false), _isSpring(false), _flyCheatActive(false),
 		_inIdleTransition(false), _inLedgeTransition(false), _stopPhaseChanging(false), _inHookIdleFlavor(false),
-		_copterCarried(false), _riseOwnedByJump(false), _copterPressAllowed(true), _loriKickShotUsed(false),
+		_copterCarried(false), _riseOwnedByJump(false), _loriKickShotUsed(false),
 		_stackCarrying(false), _beingStoodOn(false), _hPoleCarry(false), _springCarry(false), _revUpCarry(false),
 		_jumpReleased(false), _poleEnteredOnSpring(false), _riseFromFloatUp(false), _inFloatUpArea(false),
-		_crouchHeldBefore(false), _weaponAllowed(true), _birdPerched(false), _birdStanding(false), _birdCharging(false),
+		_inGravityFlipArea(false), _inGravityFlipAreaPrev(false), _weaponAllowed(true), _birdPerched(false), _birdStanding(false), _birdCharging(false),
 		_levelExitSuppressed(false), _lightHiddenByScript(false), _scriptHidesFlare(false), _scriptHidesShield(false),
 		_scriptHidesTrail(false), _scriptHidesSugarRush(false)
 	{
@@ -330,6 +346,78 @@ namespace Jazz2::Actors
 		return (_currentSpecialMove != SpecialMoveType::None);
 	}
 
+	void Player::BounceOffBrokenObject(bool isContainer)
+	{
+		if (_levelHandler->IsReforged()) {
+			return;
+		}
+
+		// In the original only a fast buttstomp or a sugar rush counts as an attack from above,
+		// a special move breaks the object and leaves the speed to the move
+		bool attacking = (_sugarRushLeft > 0.0f || (_currentSpecialMove == SpecialMoveType::Buttstomp && !IsButtstompStarting() &&
+			_speed.Y > LegacyAttackFallSpeed));
+		if (!attacking) {
+			return;
+		}
+
+		float speedY = _speed.Y;
+		if (isContainer) {
+			speedY = -LegacyContainerBounce - speedY * 0.5f;
+		}
+		speedY = -LegacyAttackBounce - speedY * 0.5f;
+		_speed.Y = speedY;
+		_internalForceY = 0.0f;
+		_externalForce.Y = 0.0f;
+		_jumpReleased = true;
+		_riseOwnedByJump = false;
+		SetState(ActorState::CanJump, false);
+		if (_currentSpecialMove == SpecialMoveType::Buttstomp) {
+			_controllable = true;
+			EndDamagingMove();
+		}
+		GrantInvulnerability(LegacyAttackBounceProtectTime, InvulnerableType::Transient);
+	}
+
+	bool Player::TryUseWarp(std::uint32_t warpId, bool fast, std::int32_t cost, Vector2f& target)
+	{
+		auto* events = _levelHandler->EventMap();
+		if (events == nullptr) {
+			return false;
+		}
+		// Advanced only once the warp is paid for
+		std::uint32_t turn = _warpTurn;
+		target = events->GetWarpTarget(warpId, turn);
+		if (target.X < 0.0f || target.Y < 0.0f) {
+			return false;
+		}
+
+		if (cost > _inventory.Coins) {
+			if (_bonusWarpTimer <= 0.0f) {
+				_levelHandler->HandlePlayerCoins(this, _inventory.Coins, _inventory.Coins);
+				PlaySfx("BonusWarpNotEnoughCoins"_s);
+				_bonusWarpTimer = 400.0f;
+			}
+			return false;
+		}
+		if (cost > 0) {
+			std::int32_t prevCoins = _inventory.Coins;
+			_inventory.Coins -= cost;
+			_levelHandler->HandlePlayerCoins(this, prevCoins, _inventory.Coins);
+			// The coins still lying in the level turn into gems, the held ones stay
+			if (_levelHandler->WarpsTransmuteCoins()) {
+				_levelHandler->TransmuteCoins();
+			}
+		}
+		_warpTurn = turn;
+
+		if (fast) {
+			constexpr float TileSize = Tiles::TileSet::DefaultTileSize;
+			target.X = std::floor(target.X / TileSize) * TileSize + std::fmod(std::max(_pos.X, 0.0f), TileSize);
+			target.Y = std::floor(target.Y / TileSize) * TileSize + std::fmod(std::max(_pos.Y, 0.0f), TileSize);
+		}
+		return true;
+	}
+
 	bool Player::CanMoveVertically() const
 	{
 		return (_inWater || _activeModifier != Modifier::None || IsBird() || _playerType == PlayerType::Spectate);
@@ -501,8 +589,8 @@ namespace Jazz2::Actors
 		}
 #endif
 
-		// Weapon switching; the frog and the first bird have no weapons
-		if (_playerType != PlayerType::Frog && _playerType != PlayerType::Bird) {
+		// Weapon switching; the frog and the first bird have no weapons, and a frozen player can't switch, as in the original
+		if (_playerType != PlayerType::Frog && _playerType != PlayerType::Bird && _frozenTimeLeft <= 0.0f) {
 			bool isGamepad;
 			if (_levelHandler->PlayerActionHit(this, PlayerAction::ChangeWeapon, true, isGamepad)) {
 				if (!isGamepad || PreferencesCache::WeaponWheel == WeaponWheelStyle::Disabled) {
@@ -622,8 +710,6 @@ namespace Jazz2::Actors
 				_maxAppliedSpeedX = 0.0f;
 				_maxRiseSpeed = 0.0f;
 			}
-			// The landing allowance is measured off the player only
-			_landingTolerance = LegacyLandingTolerance;
 		}
 		bool legacyFooting = (!_levelHandler->IsReforged() && !IsBird());
 		_footingGrace = legacyFooting;
@@ -634,6 +720,13 @@ namespace Jazz2::Actors
 		float snapSpeedX = (_springHoldLeft > 0.0f ? std::min(std::abs(_speed.X), LegacyCarryExitRunSpeed) : std::abs(_speed.X));
 		_airFloorSnapReach = (!legacyFooting ? 0.0f
 			: std::max(LegacyAirFloorSnap, std::floor(snapSpeedX / LegacyFrameRateScale) + LegacyAirFloorSnapDashExtra));
+		// The original steps onto ground within 4 px plus the speed in whole px/tick, and keeps to a floor below as far
+		// as it lands on one, only from 1 px/tick across; frame-rate independent, so Reforged uses the same reaches
+		float speedPerTick = std::floor(std::abs(_speed.X) / LegacyFrameRateScale);
+		_stepUpReach = (IsBird() ? 0.0f : LandingStepHeight + speedPerTick);
+		_stickDownReach = (IsBird() ? 0.0f
+			: _levelHandler->IsReforged() ? std::max(LegacyAirFloorSnap, speedPerTick + LegacyAirFloorSnapDashExtra)
+			: (std::abs(_speed.X) >= LegacyFrameRateScale ? _airFloorSnapReach : 0.0f));
 
 		// Tubes are exempt from speed clamps in both modes; only existing limits are raised (0 means no cap)
 		if (_inTubeTime > 0.0f) {
@@ -656,9 +749,10 @@ namespace Jazz2::Actors
 		}
 
 		// Process level bounds (if not warping)
-		if (_currentTransition == nullptr ||
+		bool boundsApply = (_currentTransition == nullptr ||
 			(_currentTransition->State != AnimState::TransitionWarpIn && _currentTransition->State != AnimState::TransitionWarpInFreefall &&
-				_currentTransition->State != AnimState::TransitionWarpOut && _currentTransition->State != AnimState::TransitionWarpOutFreefall)) {
+				_currentTransition->State != AnimState::TransitionWarpOut && _currentTransition->State != AnimState::TransitionWarpOutFreefall));
+		if (boundsApply) {
 			Vector2f lastPos = _pos;
 			Recti levelBounds = _levelHandler->GetLevelBounds();
 			if (lastPos.X < levelBounds.X) {
@@ -681,6 +775,8 @@ namespace Jazz2::Actors
 
 		// Custom implementation of `ActorBase::OnUpdate(timeMult)`
 		TileCollisionParams params = { TileDestructType::Collapse, _speed.Y >= 0.0f };
+		// Only from above, as in the original
+		params.CollapseAboveY = std::max(_pos.Y, 1.0f);
 		if (_currentSpecialMove == SpecialMoveType::Sidekick || _sugarRushLeft > 0.0f) {
 			params.DestructType |= TileDestructType::Special;
 		} else if (_currentSpecialMove == SpecialMoveType::Buttstomp || _currentSpecialMove == SpecialMoveType::Uppercut) {
@@ -712,6 +808,15 @@ namespace Jazz2::Actors
 		}
 		TryStandardMovement(timeMult, params);
 		_gravityFrameScale = 1.0f;
+
+		// The original bounds where the move ends too, otherwise the player stands past a scroll limit by one move
+		if (boundsApply) {
+			Recti levelBounds = _levelHandler->GetLevelBounds();
+			float boundedX = std::clamp(_pos.X, float(levelBounds.X), float(levelBounds.X + levelBounds.W));
+			if (boundedX != _pos.X) {
+				MoveInstantly(Vector2f(boundedX - _pos.X, 0.0f), MoveType::Relative | MoveType::Force);
+			}
+		}
 
 		if (_tubeHeldSpeedY < 0.0f) {
 			// A script launch keeps its speed while held under or overlapping a floor, as measured in JJ2+
@@ -805,9 +910,17 @@ namespace Jazz2::Actors
 
 	void Player::OnUpdateTimers(float timeMult)
 	{
+		// The original stops the player's other timers while it's frozen
+		float statusTimeMult = (_frozenTimeLeft > 0.0f ? 0.0f : timeMult);
+
+		// Counted whatever the player is doing, a press handled in HandleJump() starts it again
+		if (!_levelHandler->PlayerActionPressed(this, PlayerAction::Jump)) {
+			_copterJumpTicks = std::min(_copterJumpTicks + timeMult * LegacyFrameRateScale, 1000.0f);
+		}
+
 		// Invulnerability
 		if (_invulnerableTime > 0.0f) {
-			_invulnerableTime -= timeMult;
+			_invulnerableTime -= statusTimeMult;
 
 			if (_invulnerableTime <= 0.0f) {
 				SetState(ActorState::IsInvulnerable, false);
@@ -907,7 +1020,6 @@ namespace Jazz2::Actors
 		CountDown(_doubleJumpWindowLeft, timeMult);
 		CountDown(_onPinballPaddleTime, timeMult);
 		// Re-armed in HandleJump() while the key is down in the air
-		CountDown(_copterDeafLeft, timeMult);
 		if (_copterLandGraceLeft > 0.0f) {
 			_copterLandGraceLeft -= timeMult;
 			if (_copterLandGraceLeft <= 0.0f && !_copterCarried) {
@@ -1005,11 +1117,11 @@ namespace Jazz2::Actors
 		}
 		CountDown(_weaponFlareTime, timeMult);
 		// Dizziness
-		CountDown(_dizzyTime, timeMult);
+		CountDown(_dizzyTime, statusTimeMult);
 
 		// Shield
 		if (_activeShieldTime > 0.0f) {
-			_activeShieldTime -= timeMult;
+			_activeShieldTime -= statusTimeMult;
 			if (_activeShieldTime <= 0.0f) {
 				_activeShield = ShieldType::None;
 			}
@@ -1017,7 +1129,7 @@ namespace Jazz2::Actors
 
 		// Sugar Rush
 		if (_sugarRushLeft > 0.0f) {
-			_sugarRushLeft -= timeMult;
+			_sugarRushLeft -= statusTimeMult;
 
 			if (_sugarRushLeft > 0.0f) {
 				_sugarRushStarsTime -= timeMult;
@@ -1171,6 +1283,15 @@ namespace Jazz2::Actors
 			if (_controllableExternal &&
 				_currentSpecialMove == SpecialMoveType::Sidekick && _playerType == PlayerType::Lori) {
 				HandleWeaponFire(areaWeaponAllowed);
+			} else if (_controllableExternal && _specialMoveInputLeft > 0.0f &&
+				(_currentSpecialMove == SpecialMoveType::Uppercut || _currentSpecialMove == SpecialMoveType::Sidekick)) {
+				// The original reads the keys for the first ticks of the move, so it can still be turned and fire
+				_specialMoveInputLeft -= timeMult;
+				float playerMovement = _levelHandler->PlayerHorizontalMovement(this);
+				if (std::abs(playerMovement) > 0.4f) {
+					SetFacingLeft(playerMovement < 0.0f);
+				}
+				HandleWeaponFire(areaWeaponAllowed);
 			}
 			return;
 		}
@@ -1197,8 +1318,12 @@ namespace Jazz2::Actors
 		} else if (_inWater || _activeModifier != Modifier::None) {
 			HandleWaterAndModifierMovement(timeMult);
 		} else {
-			// Captured before this frame's crouch, to tell a crouch already held from Down + Jump on the same tick
-			_crouchHeldBefore = ((_currentAnimation->State & AnimState::Crouch) == AnimState::Crouch);
+			// Counted before this frame's crouch, so Down and Jump on the same tick give an ordinary jump
+			if ((_currentAnimation->State & AnimState::Crouch) == AnimState::Crouch && CanJump()) {
+				_crouchTime += timeMult;
+			} else {
+				_crouchTime = 0.0f;
+			}
 			HandleLookupAndCrouch(timeMult, canJumpPrev);
 			HandleJump(timeMult);
 			// After the jump, so a jump out of a wind-up isn't a launch
@@ -1612,6 +1737,38 @@ namespace Jazz2::Actors
 			_currentTransition->State == AnimState::TransitionButtstompStart);
 	}
 
+	Vector2f Player::GetFloorEventProbe() const
+	{
+		// The original reads floor events at one point ahead of the centre, not under it
+		return Vector2f(_pos.X + 15.0f, _pos.Y + 24.0f);
+	}
+
+	std::int32_t Player::GetLegacyAreaTileSum(Vector2f pos, EventType eventType, std::int32_t paramIndex) const
+	{
+		// The original reads the tile of the given point, the one right of it and the two below them
+		auto* events = _levelHandler->EventMap();
+		std::int32_t sum = 0;
+		for (std::int32_t y = 0; y < 2; y++) {
+			for (std::int32_t x = 0; x < 2; x++) {
+				std::uint8_t* p;
+				if (events->GetEventByPosition(pos.X + x * Tiles::TileSet::DefaultTileSize, pos.Y + y * Tiles::TileSet::DefaultTileSize, &p) == eventType) {
+					sum += (paramIndex < 0 ? 1 : (std::int32_t)p[paramIndex + 1] - (std::int32_t)p[paramIndex]);
+				}
+			}
+		}
+		return sum;
+	}
+
+	void Player::MoveUpToWall(float x)
+	{
+		// The original adds a push to the move, which then stops at a wall instead of not happening at all
+		for (float d = std::abs(x); d > 0.0f; d -= CollisionCheckStep) {
+			if (MoveInstantly(Vector2f(std::copysign(d, x), 0.0f), MoveType::Relative)) {
+				break;
+			}
+		}
+	}
+
 	std::int32_t Player::GetSlideStrength() const
 	{
 		// A floor event, applies only when standing on it
@@ -1620,7 +1777,8 @@ namespace Jazz2::Actors
 		}
 
 		std::uint8_t* p;
-		if (_levelHandler->EventMap()->GetEventByPosition(_pos.X, _pos.Y + 32, &p) != EventType::ModifierSlide) {
+		Vector2f floorProbe = GetFloorEventProbe();
+		if (_levelHandler->EventMap()->GetEventByPosition(floorProbe.X, floorProbe.Y, &p) != EventType::ModifierSlide) {
 			return -1;
 		}
 
@@ -1635,7 +1793,8 @@ namespace Jazz2::Actors
 		}
 
 		std::uint8_t* p;
-		if (_levelHandler->EventMap()->GetEventByPosition(_pos.X, _pos.Y + 32, &p) != EventType::AreaHForce) {
+		Vector2f floorProbe = GetFloorEventProbe();
+		if (_levelHandler->EventMap()->GetEventByPosition(floorProbe.X, floorProbe.Y, &p) != EventType::AreaHForce) {
 			return 0;
 		}
 
@@ -1650,7 +1809,8 @@ namespace Jazz2::Actors
 		}
 
 		if (_isRunPressed) {
-			_dashGraceLeft = LegacyDashGraceTicks;
+			// The original's run counter rises half as fast as it falls, so a short press dashes on only briefly
+			_dashGraceLeft = std::min(_dashGraceLeft + timeMult * 0.5f, LegacyDashGraceTicks);
 			return;
 		}
 		if (_dashGraceLeft <= 0.0f) {
@@ -1684,8 +1844,8 @@ namespace Jazz2::Actors
 		if (_levelHandler->IsReforged()) {
 			return true;
 		}
-		// Must be grounded, so no uppercut in mid-air
-		return (_crouchHeldBefore && CanJump());
+		// Must be grounded, so no uppercut in mid-air; the original also wants the crouch held for 5 ticks
+		return (_crouchTime * LegacyFrameRateScale >= LegacySpecialMoveCrouchTicks && CanJump());
 	}
 
 	void Player::ResetLegacyMovementState()
@@ -1854,7 +2014,8 @@ namespace Jazz2::Actors
 						}
 						_speed.X = std::clamp(_speed.X + acceleration * timeMult * (isFacingLeft ? -1 : 1), -maxDashSpeed * playerMovementVelocity, maxDashSpeed * playerMovementVelocity);
 					} else if (_suspendType == SuspendType::Vine) {
-						if (_wasFirePressed) {
+						// The original holds still on a vine for as long as the shooting pose lasts
+						if (_levelHandler->IsReforged() ? _wasFirePressed : _fireFramesLeft > 0.0f) {
 							_speed.X = 0.0f;
 						} else {
 							// Run doubles the vine speed (measured in the original)
@@ -1863,6 +2024,14 @@ namespace Jazz2::Actors
 								maxVineSpeed *= (_levelHandler->IsReforged() ? 1.6f : 2.0f);
 							}
 							_speed.X = std::clamp(_speed.X + acceleration * timeMult * (isFacingLeft ? -1 : 1), -maxVineSpeed * playerMovementVelocity, maxVineSpeed * playerMovementVelocity);
+							// Measured in the original: from 1 px/tick the speed follows the climbing pose, 1 + sin of its
+							// frame (doubled with Run), and the tick's push comes on top
+							if (!_levelHandler->IsReforged() && std::abs(_speed.X) >= LegacyFrameRateScale &&
+								(_currentAnimation->State & AnimState::Walk) == AnimState::Walk) {
+								std::int32_t frame = (_renderer.CurrentFrame - _renderer.FirstFrame) & 0x0F;
+								float swing = (1.0f + std::sin(float(frame) * fPi / 8.0f)) * (_isRunPressed ? 2.0f : 1.0f);
+								_speed.X = (swing * LegacyFrameRateScale + acceleration / LegacyFrameRateScale) * (isFacingLeft ? -1.0f : 1.0f);
+							}
 						}
 					} else if (_inWater && !_levelHandler->IsReforged()) {
 						// Water has its own cap and acceleration, keyed on Run; the original settles one step above the cap
@@ -1883,6 +2052,9 @@ namespace Jazz2::Actors
 				if (CanJump()) {
 					_wasUpPressed = _wasDownPressed = false;
 				}
+			} else if (!_levelHandler->IsReforged() && (_suspendType == SuspendType::Vine || _suspendType == SuspendType::Hook)) {
+				// The original stops dead on a vine once no direction is held
+				_speed.X = 0.0f;
 			} else if (_inTubeTime <= 0.0f && _currentSpecialMove != SpecialMoveType::Sidekick) {
 				// A sidekick owns its speed for its fixed distance, so it isn't braked
 				float absSpeedX = std::abs(_speed.X);
@@ -2288,6 +2460,8 @@ namespace Jazz2::Actors
 				_pos.Y < _levelHandler->GetPlayerWaterLevel() + LegacyWaterJumpDepth) {
 				_inWater = false;
 				_speed.Y = -(_jumpStrength + LegacyWaterJumpBoost);
+				// The original gives the double jump and the copter back with it
+				ResetAirJumps();
 				_jumpReleased = false;
 				_riseFromFloatUp = false;
 				_riseOwnedByJump = true;
@@ -2460,26 +2634,16 @@ namespace Jazz2::Actors
 				CancelRevUp();
 			}
 
-			// The copter's own deaf window, re-armed by each airborne press (measured in the original);
-			// read before re-arming it
-			if (!_levelHandler->IsReforged() && !CanJump()) {
-				_copterPressAllowed = (_copterDeafLeft <= 0.0f);
-				// Re-armed by a press, not a held key, so holding Jump lets the copter start on the way down
-				if (!_wasJumpPressed) {
-					_copterDeafLeft = LegacyJumpCooldown;
-				}
-				// A press during a jump's rise restores the held rise gravity, see GetGravityModifier()
-				if (_riseOwnedByJump) {
-					_jumpReleased = false;
-				}
-			} else {
-				_copterPressAllowed = true;
+			// A press during a jump's rise restores the held rise gravity, see GetGravityModifier()
+			if (!_levelHandler->IsReforged() && !CanJump() && _riseOwnedByJump) {
+				_jumpReleased = false;
 			}
 
 			if (!_wasJumpPressed) {
 				_wasJumpPressed = true;
 
-				if (_suspendType == SuspendType::None && _jumpTime <= 0.0f) {
+				// Only Reforged waits between jumps, the original launches again as soon as it lands
+				if (_suspendType == SuspendType::None && (_jumpTime <= 0.0f || !_levelHandler->IsReforged())) {
 					if (_isLifting && CanJump() && _currentSpecialMove == SpecialMoveType::None) {
 						SetState(ActorState::CanJump, false);
 						SetAnimation(_currentAnimation->State & ~(AnimState::Lookup | AnimState::Crouch));
@@ -2525,6 +2689,8 @@ namespace Jazz2::Actors
 				// Reset only now, the double jump in HandleSpecialJump() reads how long the key was up
 				_jumpUpTime = 0.0f;
 			}
+			// The original's count of ticks since the last press starts again from 15 while the copter is up
+			_copterJumpTicks = ((_currentAnimation->State & AnimState::Copter) == AnimState::Copter ? LegacyCopterHeldJumpTicks : 0.0f);
 
 			if (_suspendType != SuspendType::None) {
 				// Drop off hook/vine
@@ -2558,8 +2724,9 @@ namespace Jazz2::Actors
 				if (_copterFramesLeft > 0.0f && !_copterCarried) {
 					SetCopterFlight(GetCopterFlightTime(), IsFlyCheatActive() ? FlightType::Cheat : FlightType::Normal);
 				}
-			// The Down gate isn't the original's rule, but it's closer than none until the real one is known
-			} else if (_currentSpecialMove == SpecialMoveType::None && _jumpTime <= 0.0f && !_levelHandler->PlayerActionPressed(this, PlayerAction::Down)) {
+			// The original jumps with Down held too (the buttstomp follows in the air), Reforged doesn't
+			} else if (_currentSpecialMove == SpecialMoveType::None && (_jumpTime <= 0.0f || !_levelHandler->IsReforged()) &&
+				(!_levelHandler->IsReforged() || !_levelHandler->PlayerActionPressed(this, PlayerAction::Down))) {
 				// Standard jump
 				if (IsContinuousJumpAllowed() || _levelHandler->PlayerActionHit(this, PlayerAction::Jump)) {
 					BeginStandardJump(timeMult);
@@ -2739,12 +2906,11 @@ namespace Jazz2::Actors
 	{
 		// Outside Reforged the input runs before the move, so this is the speed at the press, as in the original
 		float copterSpeedY = _speed.Y;
-		// The original refuses to start the copter past a fall speed, already flying is exempt
 		bool alreadyFlying = ((_currentAnimation->State & AnimState::Copter) == AnimState::Copter);
-		// `_copterPressAllowed` is the deaf window every press re-arms, see HandleJump()
+		// The original starts the copter while falling, on a press 5 to 29 ticks after the last one, counting from 15
+		// while the copter was up; the same window as the double jump, which a fall speed only seemed to set
 		bool copterSpeedAllowed = (_levelHandler->IsReforged() ? copterSpeedY > 0.01f
-			: (copterSpeedY > LegacyCopterEngageMinSpeed && (alreadyFlying ||
-				(_copterPressAllowed && copterSpeedY < LegacyCopterEngageMaxSpeed))));
+			: (copterSpeedY > LegacyCopterEngageMinSpeed && _copterJumpTicks >= LegacyAirJumpMinUpTicks && _copterJumpTicks < LegacyAirJumpMaxUpTicks));
 		bool copterTimeLeft = (_copterAirTime < profile.CopterDurationMax / LegacyFrameRateScale);
 		if (copterSpeedAllowed && copterTimeLeft && !CanJump() && (_currentAnimation->State & (AnimState::Fall | AnimState::Copter)) != AnimState::Idle) {
 			SetState(ActorState::ApplyGravitation, false);
@@ -2857,6 +3023,7 @@ namespace Jazz2::Actors
 			}
 			_renderer.AnimDuration = LegacyGroundMoveWindUp;
 		}
+		_specialMoveInputLeft = (_levelHandler->IsReforged() ? 0.0f : LegacySpecialMoveInputTicks / LegacyFrameRateScale);
 	}
 
 	float Player::GetCopterFlightTime() const
@@ -2960,7 +3127,13 @@ namespace Jazz2::Actors
 							_levelHandler->PlayerExecuteRumble(this, rumbleEffect);
 						}
 
-						_fireFramesLeft = 20.0f;
+						// The original holds the shooting pose until 10 ticks past the fire interval
+						if (_levelHandler->IsReforged()) {
+							_fireFramesLeft = 20.0f;
+						} else {
+							std::int32_t fastFire = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
+							_fireFramesLeft = GetFireIntervalFrames(fastFire) + LegacyShootPoseExtraTicks / LegacyFrameRateScale;
+						}
 					}
 				}
 			}
@@ -3500,7 +3673,10 @@ namespace Jazz2::Actors
 				other->DecreaseHealth(INT32_MAX, this);
 				handled = true;
 
-				if (_currentSpecialMove == SpecialMoveType::Buttstomp) {
+				if (!_levelHandler->IsReforged()) {
+					// The original bounces off a shell like off an enemy, a special move just goes through
+					BounceOffBrokenObject(false);
+				} else if (_currentSpecialMove == SpecialMoveType::Buttstomp) {
 					removeSpecialMove = true;
 					_speed.Y *= -0.6f;
 					SetState(ActorState::CanJump, false);
@@ -3528,12 +3704,17 @@ namespace Jazz2::Actors
 					Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() + 2), Explosion::Type::Small);
 
 					if (_sugarRushLeft > 0.0f) {
-						if (!_inWater && CanJump()) {
-							_speed.Y = 3;
-							SetState(ActorState::CanJump, false);
-							_externalForce.Y = -0.6f;
+						if (!_levelHandler->IsReforged()) {
+							// As in the original, a sugar rush bounces off an enemy like a buttstomp, from any speed
+							BounceOffBrokenObject(false);
+						} else {
+							if (!_inWater && CanJump()) {
+								_speed.Y = 3;
+								SetState(ActorState::CanJump, false);
+								_externalForce.Y = -0.6f;
+							}
+							_speed.Y *= -0.5f;
 						}
-						_speed.Y *= -0.5f;
 					}
 					if (_currentSpecialMove == SpecialMoveType::Buttstomp) {
 						removeSpecialMove = true;
@@ -3608,25 +3789,7 @@ namespace Jazz2::Actors
 			handled = true;
 		} else if (auto* bonusWarp = runtime_cast<Environment::BonusWarp>(other)) {
 			if (_currentTransition == nullptr || _currentTransitionCancellable) {
-				auto cost = bonusWarp->GetCost();
-				if (cost <= _inventory.Coins) {
-					std::int32_t prevCoins = _inventory.Coins;
-					_inventory.Coins -= cost;
-					bonusWarp->Activate(this);
-
-					if (cost > 0) {
-						_levelHandler->HandlePlayerCoins(this, prevCoins, _inventory.Coins);
-						// The coins still lying in the level turn into gems, the held ones stay
-						if (_levelHandler->WarpsTransmuteCoins()) {
-							_levelHandler->TransmuteCoins();
-						}
-					}
-				} else if (_bonusWarpTimer <= 0.0f) {
-					_levelHandler->HandlePlayerCoins(this, _inventory.Coins, _inventory.Coins);
-					PlaySfx("BonusWarpNotEnoughCoins"_s);
-
-					_bonusWarpTimer = 400.0f;
-				}
+				bonusWarp->Activate(this);
 			}
 
 			handled = true;
@@ -3709,8 +3872,6 @@ namespace Jazz2::Actors
 
 		ResetAirJumps();
 		_isFreefall = false;
-		// The copter's deaf window belongs to the airtime that armed it
-		_copterDeafLeft = 0.0f;
 
 		SetState(ActorState::IsSolidObject, true);
 	}
@@ -4155,7 +4316,7 @@ namespace Jazz2::Actors
 			// `_beingStoodOn` is the cosmetic online case, shown only while grounded and still
 			newState = AnimState::Lift;
 		} else if (CanJump() && _isActivelyPushing && _pushFramesLeft > 0.0f && _keepRunningTime <= 0.0f && _fireFramesLeft <= 0.0f &&
-			(_levelHandler->IsReforged() || _pushPressTicks > LegacyPushPoseTicks) &&
+			(_levelHandler->IsReforged() || _canPushFurther || _pushPressTicks > LegacyPushPoseTicks) &&
 			(_pushContactThisFrame || std::abs(_speed.X) <= MaxPushingSpeed)) {
 			// The grace timer stops flicker, but only while still in contact or held to the push speed
 			newState = AnimState::Push;
@@ -4183,8 +4344,13 @@ namespace Jazz2::Actors
 				float absSpeedX = std::abs(_speed.X);
 				// The threshold must track the actual walk cap
 				float dashAnimThreshold = (_levelHandler->IsReforged() ? MaxRunningSpeed : LegacyDashAnimSpeed);
-				// Measured in the original: a run-in-place carry picks the pose by the Run key, not by the speed
-				if (!_levelHandler->IsReforged() && _revUpCarry && _keepRunningTime > 0.0f) {
+				// The original climbs a vine in one pose at any speed, its speed follows that pose's frames
+				if (!_levelHandler->IsReforged() && _suspendType != SuspendType::None) {
+					if (absSpeedX > 0.0f) {
+						composite |= AnimState::Walk;
+					}
+				} else if (!_levelHandler->IsReforged() && _revUpCarry && _keepRunningTime > 0.0f) {
+					// Measured in the original: a run-in-place carry picks the pose by the Run key, not by the speed
 					composite |= (_isRunPressed ? AnimState::Dash : AnimState::Run);
 				} else if (absSpeedX > dashAnimThreshold) {
 					composite |= AnimState::Dash;
@@ -4237,8 +4403,9 @@ namespace Jazz2::Actors
 			bool holdIdleTimer = (!_levelHandler->IsReforged() && _currentTransition != nullptr);
 			if (holdIdleTimer) {
 				// Not idle while a transition is playing
-			} else if (_idleTime > (_levelHandler->IsReforged() ? 600.0f : LegacyIdleBoredTime)) {
-				_idleTime = 0.0f;
+			} else if (_idleTime > (_levelHandler->IsReforged() ? 600.0f : (_playerType == PlayerType::Jazz ? LegacyJazzIdleBoredTime : LegacyIdleBoredTime))) {
+				// The original's Jazz waits longer for the first one, then counts on from 70 ticks
+				_idleTime = (!_levelHandler->IsReforged() && _playerType == PlayerType::Jazz ? LegacyJazzIdleBoredTime - LegacyIdleBoredTime : 0.0f);
 
 				if (_currentTransition == nullptr) {
 					constexpr StringView IdleBored[] = {
@@ -4673,7 +4840,9 @@ namespace Jazz2::Actors
 					// The original descends in whole steps and hops when the last one ends deep in the floor
 					float fallen = _pos.Y - 1.0f - _stompDiveStartY;
 					float overshoot = std::ceil(fallen / LegacyButtstompStep) * LegacyButtstompStep - fallen;
-					if (fallen > 0.0f && overshoot >= LegacyButtstompHopDepth) {
+					// A held jump still launches from the floor the next tick, the hop doesn't take the footing away
+					bool jumpHeld = (IsContinuousJumpAllowed() && _levelHandler->PlayerActionPressed(this, PlayerAction::Jump));
+					if (fallen > 0.0f && overshoot >= LegacyButtstompHopDepth && !jumpHeld) {
 						_speed.Y = -LegacyButtstompHopSpeed;
 						_jumpReleased = true;
 						_riseOwnedByJump = false;
@@ -5057,6 +5226,7 @@ namespace Jazz2::Actors
 		areaWaterBlock = -1;
 		// Re-sampled below
 		_inFloatUpArea = false;
+		_inGravityFlipArea = false;
 
 		auto events = _levelHandler->EventMap();
 		if (events == nullptr) {
@@ -5108,9 +5278,19 @@ namespace Jazz2::Actors
 			HandleAreaEventAt(_pos.X, _pos.Y, timeMult, AreaEventPass::States, areaWeaponAllowed, areaWaterBlock);
 		}
 
+		// Entering or leaving an area that flips the gravity while inside
+		if (_inGravityFlipArea != _inGravityFlipAreaPrev) {
+			_inGravityFlipAreaPrev = _inGravityFlipArea;
+			SetGravityFlipped(!IsGravityFlipped());
+		}
+
 		// Leaving the tile of the last script callback lets it be called again
-		if (_lastCallbackTile != Vector2i((std::int32_t)_pos.X / Tiles::TileSet::DefaultTileSize, (std::int32_t)_pos.Y / Tiles::TileSet::DefaultTileSize)) {
+		Vector2i currentTile = GetTileCoords(_pos.X, _pos.Y);
+		if (_lastCallbackTile != currentTile) {
 			_lastCallbackTile = Vector2i(INT32_MIN, INT32_MIN);
+		}
+		if (_lastTriggerZoneTile != currentTile) {
+			_lastTriggerZoneTile = Vector2i(INT32_MIN, INT32_MIN);
 		}
 
 		// Cleared only after this frame's samples, so a path leaving the exit cannot take it on the way out
@@ -5134,6 +5314,11 @@ namespace Jazz2::Actors
 			bool floatUpFound = false;
 			for (std::int32_t i = 1; i <= sampleCount && !floatUpFound; i++) {
 				Vector2f samplePos = (i == sampleCount ? _pos : _frameStartPos + delta * ((float)i / sampleCount));
+				if (!_levelHandler->IsReforged()) {
+					// The original reads the tile of the centre, the one right of it, and the two below them
+					floatUpFound = (GetLegacyAreaTileSum(samplePos, EventType::AreaFloatUp, -1) != 0);
+					continue;
+				}
 				Vector2f off = samplePos - _pos;
 				floatUpFound =
 					(events->GetEventByPosition(samplePos.X, samplePos.Y, &p) == EventType::AreaFloatUp) ||
@@ -5168,7 +5353,14 @@ namespace Jazz2::Actors
 				}
 			}
 
-			if ((events->GetEventByPosition(_pos.X, _pos.Y, &p) == EventType::AreaHForce) ||
+			if (!_levelHandler->IsReforged()) {
+				// The original adds up the wind of the same four tiles, measured in the original as 0.5 px/tick per unit
+				// over a field one tile tall
+				std::int32_t wind = GetLegacyAreaTileSum(_pos, EventType::AreaHForce, 4);
+				if (wind != 0) {
+					MoveUpToWall(wind * LegacyWindTileFactor * timeMult);
+				}
+			} else if ((events->GetEventByPosition(_pos.X, _pos.Y, &p) == EventType::AreaHForce) ||
 				(events->GetEventByPosition(AABBInner.L - ExtendedHitbox, AABBInner.T - ExtendedHitbox, &p) == EventType::AreaHForce) ||
 				(events->GetEventByPosition(AABBInner.R + ExtendedHitbox, AABBInner.T - ExtendedHitbox, &p) == EventType::AreaHForce) ||
 				(events->GetEventByPosition(AABBInner.R + ExtendedHitbox, AABBInner.B + ExtendedHitbox, &p) == EventType::AreaHForce) ||
@@ -5177,15 +5369,14 @@ namespace Jazz2::Actors
 				std::uint8_t p1 = p[4];
 				std::uint8_t p2 = p[5];
 				if ((p2 != 0 || p1 != 0)) {
-					// Measured in the original, the direction comes from the signed parameter, not the event type
-					float factor = (_levelHandler->IsReforged() ? 0.7f : LegacyWindFactor);
-					MoveInstantly(Vector2f((p2 - p1) * factor * timeMult, 0), MoveType::Relative);
+					MoveInstantly(Vector2f((p2 - p1) * 0.7f * timeMult, 0), MoveType::Relative);
 				}
 			}
 
 			if (GetState(ActorState::CanJump)) {
 				// Floor events
-				switch (events->GetEventByPosition(_pos.X, _pos.Y + 32, &p)) {
+				Vector2f floorProbe = GetFloorEventProbe();
+				switch (events->GetEventByPosition(floorProbe.X, floorProbe.Y, &p)) {
 					case EventType::AreaHForce: {
 						std::uint8_t p1 = p[0];
 						std::uint8_t p2 = p[1];
@@ -5193,8 +5384,11 @@ namespace Jazz2::Actors
 						std::uint8_t p4 = p[3];
 						if (p2 != 0 || p1 != 0) {
 							// Position move like the wind, measured in the original at twice its strength
-							float factor = (_levelHandler->IsReforged() ? 0.7f : LegacyBeltFactor);
-							MoveInstantly(Vector2f((p2 - p1) * factor * timeMult, 0), MoveType::Relative);
+							if (_levelHandler->IsReforged()) {
+								MoveInstantly(Vector2f((p2 - p1) * 0.7f * timeMult, 0), MoveType::Relative);
+							} else {
+								MoveUpToWall((p2 - p1) * LegacyBeltFactor * timeMult);
+							}
 						}
 						// Accelerating belt (Reforged only), the non-Reforged one must come after the brake in HandleHorizontalMovement()
 						if ((p4 != 0 || p3 != 0) && _levelHandler->IsReforged()) {
@@ -5224,7 +5418,11 @@ namespace Jazz2::Actors
 				}
 				case EventType::AreaNoFire: {
 					if (p[0] == 0) {
-						areaWeaponAllowed = false;
+						if (p[1] == 1) {
+							_inGravityFlipArea = true;
+						} else {
+							areaWeaponAllowed = false;
+						}
 					}
 					break;
 				}
@@ -5254,8 +5452,9 @@ namespace Jazz2::Actors
 						_currentTransition->State == AnimState::TransitionHookShootToHook ||
 						_currentTransition->State == AnimState::TransitionShootToIdle ||
 						_currentTransition->State == AnimState::TransitionUppercutEnd)) {
-					Vector2f c = events->GetWarpTarget(p[0]);
-					if (c.X >= 0.0f && c.Y >= 0.0f) {
+					// A coin warp that doesn't show itself charges whoever enters its tile
+					Vector2f c;
+					if (TryUseWarp(p[0], p[1] != 0, p[3], c)) {
 						WarpFlags flags = WarpFlags::Default;
 						if (p[1] != 0) {
 							flags |= WarpFlags::Fast;
@@ -5309,12 +5508,39 @@ namespace Jazz2::Actors
 				return InitialPoleStage(false, Vector2f(x, y));
 			}
 			case EventType::ModifierTube: { // XSpeed, YSpeed, Wait Time, Trig Sample, Become No-clip, No-clip Only
-				// TODO: Implement other parameters
 				bool becomeNoclip = (p[4] != 0);
 				bool noclipOnly = (p[5] != 0);
 				if (noclipOnly == GetState(ActorState::CollideWithTileset)) {
 					// Noclip Only tubes are for noclip players only, and the other way around
 					break;
+				}
+
+				// As in the original, a tube with a wait holds the player at its middle first (35 ticks a unit), then
+				// launches it, and the tile it launched from doesn't hold it again until another one does
+				Vector2i tubeTile = GetTileCoords(x, y);
+				if (p[2] != 0 && (_tubeWaitLeft > 0.0f || tubeTile != _tubeWaitTile)) {
+					if (tubeTile != _tubeWaitTile) {
+						_tubeWaitTile = tubeTile;
+						_tubeWaitLeft = p[2] * LegacyTubeWaitTicks / LegacyFrameRateScale;
+						EndDamagingMove();
+						SetAnimation(AnimState::Dash | AnimState::Jump);
+					}
+					_tubeWaitLeft -= timeMult;
+					if (_tubeWaitLeft > 0.0f) {
+						// Halfway to pixel 15 of the tile every tick
+						Vector2f centre = Vector2f(float(tubeTile.X * Tiles::TileSet::DefaultTileSize) + TubeSnapY,
+							float(tubeTile.Y * Tiles::TileSet::DefaultTileSize) + TubeSnapY);
+						float pull = 1.0f - std::pow(0.5f, timeMult * LegacyFrameRateScale);
+						MoveInstantly((centre - _pos) * pull, MoveType::Relative | MoveType::Force);
+						_speed = Vector2f::Zero;
+						_externalForce = Vector2f::Zero;
+						_internalForceY = 0.0f;
+						_tubeBallPoseLeft = TubeBallPoseTime;
+						_controllable = false;
+						_inTubeTime = TubeControlTime;
+						SetState(ActorState::CanJump | ActorState::ApplyGravitation, false);
+						return true;
+					}
 				}
 
 				// The warp-out pose a player can still be in from a warp just before isn't drawn over the ball
@@ -5421,9 +5647,7 @@ namespace Jazz2::Actors
 					(_currentTransition->State != AnimState::TransitionWarpIn && _currentTransition->State != AnimState::TransitionWarpOut &&
 					 _currentTransition->State != AnimState::TransitionWarpInFreefall && _currentTransition->State != AnimState::TransitionWarpOutFreefall)) {
 					// Called once on entering the tile, not on every frame the player stays in it
-					Vector2i tile = Vector2i((std::int32_t)x / Tiles::TileSet::DefaultTileSize, (std::int32_t)y / Tiles::TileSet::DefaultTileSize);
-					if (tile != _lastCallbackTile) {
-						_lastCallbackTile = tile;
+					if (TryEnterTile(_lastCallbackTile, x, y)) {
 						_levelHandler->BroadcastTriggeredEvent(this, EventType::AreaCallback, p);
 					}
 				}
@@ -5439,8 +5663,8 @@ namespace Jazz2::Actors
 				break;
 			}
 			case EventType::AreaFlyOff: {
-				// Ends the flying carrot too, outside Reforged it has no duration of its own
-				if ((_activeModifier == Modifier::Airboard || _activeModifier == Modifier::Copter) && !IsFlyCheatActive()) {
+				// Ends any flight, the flying carrot (no duration of its own outside Reforged) and a ridden copter too
+				if (_activeModifier != Modifier::None && !IsFlyCheatActive()) {
 					SetModifier(Modifier::None);
 				}
 				// A bird reverts, as at a Revert Morph area
@@ -5460,21 +5684,43 @@ namespace Jazz2::Actors
 			}
 			case EventType::AreaMorphToFrog: {
 				if (_playerType != PlayerType::Frog) {
+					// The original's frog doesn't fly
+					if (_activeModifier != Modifier::None && !IsFlyCheatActive()) {
+						SetModifier(Modifier::None);
+					}
 					MorphTo(PlayerType::Frog);
 					return true;
 				}
 				break;
 			}
 			case EventType::AreaNoFire: {
-				// Only the permanent switches, the temporary block (0) is handled in the state pass
-				switch (p[0]) {
-					case 1: _weaponAllowed = true; break;
-					case 2: _weaponAllowed = false; break;
+				// Only the permanent switches, the temporary one (0) is handled in the state pass. JJ2+ also turns the
+				// gravity (1) instead of firing, and toggles (3) once on entering a tile.
+				bool gravity = (p[1] == 1);
+				bool toggle = (p[0] == 3 && TryEnterTile(_lastTriggerZoneTile, x, y));
+				if (gravity) {
+					// Relative to a flip the player is standing in, as the original flips one bit against the other
+					bool flipped = (IsGravityFlipped() != _inGravityFlipAreaPrev);
+					switch (p[0]) {
+						case 1: flipped = false; break;
+						case 2: flipped = true; break;
+						case 3: if (toggle) { flipped = !flipped; } break;
+					}
+					SetGravityFlipped(flipped != _inGravityFlipAreaPrev);
+				} else {
+					switch (p[0]) {
+						case 1: _weaponAllowed = true; break;
+						case 2: _weaponAllowed = false; break;
+						case 3: if (toggle) { _weaponAllowed = !_weaponAllowed; } break;
+					}
 				}
 				break;
 			}
 			case EventType::TriggerZone: { // Trigger ID, Turn On, Switch
-				_levelHandler->SetTrigger(p[0], p[2] != 0 ? !_levelHandler->GetTrigger(p[0]) : p[1] != 0);
+				// Once on entering the tile, as in the original, or a switch would flip on every frame
+				if (TryEnterTile(_lastTriggerZoneTile, x, y)) {
+					_levelHandler->SetTrigger(p[0], p[2] != 0 ? !_levelHandler->GetTrigger(p[0]) : p[1] != 0);
+				}
 				break;
 			}
 
@@ -5497,7 +5743,7 @@ namespace Jazz2::Actors
 		// The area of the body each side is judged on, as left, top, right, bottom around the position
 		struct HurtScan { Direction Dir; float L, T, R, B; };
 		static const HurtScan Scans[] = {
-			{ Direction::Up, -12.0f, -16.0f, 12.0f, 16.0f },
+			{ Direction::Up, -12.0f, -3.0f, 12.0f, 28.0f },
 			{ Direction::Down, -12.0f, -28.0f, 12.0f, 4.0f },
 			{ Direction::Left, -12.0f, -4.0f, 13.0f, 16.0f },
 			{ Direction::Right, -12.0f, -4.0f, 13.0f, 16.0f }
@@ -5682,13 +5928,18 @@ namespace Jazz2::Actors
 					_inventory.FoodEaten = foodEaten;
 				}
 
-				// Remove all fast fires and Blaster upgrades
-				_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] = 0;
+				// As in the original, the fast fire is gone but the Blaster keeps the power-up it had at the checkpoint
+				_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] &= 0x01;
 
-				// Reset current weapon to Blaster if player has no ammo on checkpoint
-				if (_inventory.WeaponAmmo[(std::int32_t)_currentWeapon] == 0) {
-					SetCurrentWeapon(WeaponType::Blaster, SetCurrentWeaponReason::Rollback);
+				// And the highest weapon with ammo is taken
+				WeaponType respawnWeapon = WeaponType::Blaster;
+				for (std::int32_t i = (std::int32_t)WeaponType::Count - 1; i > 0; i--) {
+					if (_inventory.WeaponAmmo[i] != 0) {
+						respawnWeapon = (WeaponType)i;
+						break;
+					}
 				}
+				SetCurrentWeapon(respawnWeapon, SetCurrentWeaponReason::Rollback);
 
 				if (_sugarRushLeft > 0.0f) {
 					_sugarRushLeft = 0.0f;
@@ -6983,6 +7234,10 @@ namespace Jazz2::Actors
 			_levelHandler->HandlePlayerWarped(this, posPrev, flags);
 		} else {
 			EndDamagingMove();
+			// The original ends any flight with a warp that isn't fast, only the copter ears are kept
+			if (_activeModifier != Modifier::None && !IsFlyCheatActive()) {
+				SetModifier(Modifier::None);
+			}
 			SetState(ActorState::IsInvulnerable, true);
 			SetState(ActorState::ApplyGravitation, false);
 
@@ -7213,6 +7468,10 @@ namespace Jazz2::Actors
 
 			_controllableTimeout = PoleLaunchControlTimeout;
 			_lastPoleTime = 10.0f;
+			// The original rolls up into the ball for a while after any pole and can't shoot meanwhile
+			if (!_levelHandler->IsReforged()) {
+				_tubeBallPoseLeft = TubeBallPoseTime;
+			}
 
 			PlayPlayerSfx("HookAttach"_s, 0.8f, 1.2f);
 		}
@@ -7382,7 +7641,8 @@ namespace Jazz2::Actors
 		if (_currentTransition != nullptr && _currentTransition->State == AnimState::TransitionLedgeClimb) {
 			ForceCancelTransition();
 			MoveInstantly(Vector2f(IsFacingLeft() ? 6.0f : -6.0f, 0.0f), MoveType::Relative | MoveType::Force);
-		} else if ((_activeModifier == Modifier::Copter || _activeModifier == Modifier::LizardCopter) && !IsFlyCheatActive()) {
+		} else if ((_activeModifier == Modifier::LizardCopter || (_activeModifier == Modifier::Copter && !legacyHurt)) && !IsFlyCheatActive()) {
+			// The original lets go only of a copter that is ridden, the flying carrot is kept
 			SetModifier(Modifier::None);
 		}
 
@@ -7405,7 +7665,7 @@ namespace Jazz2::Actors
 			_dashGraceLeft = 0.0f;
 		}
 		CancelRevUp();
-		if (!IsFlyCheatActive()) {
+		if (!IsFlyCheatActive() && !legacyHurt) {
 			_copterFramesLeft = 0.0f;
 		}
 		_pushFramesLeft = 0.0f;
@@ -7804,7 +8064,8 @@ namespace Jazz2::Actors
 
 	bool Player::AddFastFire(std::int32_t count)
 	{
-		const std::int32_t FastFireLimit = 9;
+		// Ten pickups reach the original's floor of 6 ticks
+		const std::int32_t FastFireLimit = 10;
 
 		std::int32_t current = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
 		if (current >= FastFireLimit) {

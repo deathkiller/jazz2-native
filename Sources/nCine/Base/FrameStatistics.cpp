@@ -136,9 +136,18 @@ namespace nCine
 		}
 		_drawCallSum = 0.0;
 		_renderCommandSum = 0.0;
-		// The counters are forgotten as well, so a backend that stops reporting one does not leave it frozen on
-		// screen with its last value
-		_counterCount = 0;
+		// The counters keep the order they were first reported in, or rows reported in a different order next time swap
+		// places. Only one that wasn't reported in the whole interval is forgotten, so it isn't left on screen frozen.
+		std::uint32_t kept = 0;
+		for (std::uint32_t i = 0; i < _counterCount; i++) {
+			if (_counters[i].Frames > 0) {
+				CounterAccumulator& counter = _counters[kept++];
+				counter = _counters[i];
+				counter.Sum = 0.0;
+				counter.Frames = 0;
+			}
+		}
+		_counterCount = kept;
 	}
 
 	void FrameStatistics::PublishSnapshot()

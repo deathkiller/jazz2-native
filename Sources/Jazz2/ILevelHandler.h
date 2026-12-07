@@ -124,6 +124,8 @@ namespace Jazz2
 		virtual float GetPlayerWaterLevel() const = 0;
 		/** @brief Returns default invulnerable time when a player is hurt */
 		virtual float GetHurtInvulnerableTime() const = 0;
+		/** @brief Returns how long a shield from a monitor lasts, relative to single player */
+		virtual float GetShieldDurationScale() const = 0;
 		/**
 		 * @brief Returns `true` if a boss health bar should be shown, together with the boss' health
 		 *

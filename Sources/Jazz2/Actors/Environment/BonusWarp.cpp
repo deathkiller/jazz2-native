@@ -52,14 +52,8 @@ namespace Jazz2::Actors::Environment
 
 	void BonusWarp::Activate(Player* player)
 	{
-		auto events = _levelHandler->EventMap();
-		if (events == nullptr) {
-			return;
-		}
-
-		Vector2f targetPos = events->GetWarpTarget(_warpTarget);
-		if (targetPos.X < 0.0f || targetPos.Y < 0.0f) {
-			// Warp target not found
+		Vector2f targetPos;
+		if (!player->TryUseWarp(_warpTarget, _fast, _cost, targetPos)) {
 			return;
 		}
 

@@ -10,10 +10,6 @@
 
 #include <atomic>
 
-#if defined(DEATH_TARGET_APPLE)
-#	include <pthread.h>
-#endif
-
 #if defined(DEATH_TARGET_MORPHOS)
 // MorphOS's <pthread.h> turns exec's Wait(), WaitIO() and WaitPort() into macros that add a
 // cancellation point - and a macro named Wait rewrites every Wait() member declared below
@@ -33,37 +29,25 @@ namespace Death { namespace Threading {
 	};
 #endif
 
-	/** @brief Lightweight event implementation */
+	/**
+		@brief Lightweight event implementation
+
+		The event is a single 32-bit value that is waited on with the platform's wait-on-address primitive, which is
+		emulated on platforms that don't have one (e.g., Windows 7). It needs no kernel object and no cleanup.
+
+		Unlike a Win32 auto-reset event, @ref AutoResetEvent doesn't count signals that arrive while a woken waiter
+		hasn't consumed the previous one yet. If several threads are waiting, several quick @ref SetEvent() calls
+		can therefore release fewer threads than there were calls. It's meant for waking a worker that then
+		processes everything that's pending, don't use it as a semaphore.
+	*/
 	template<EventType Type>
 	class Event
 	{
 	public:
 		/** @brief Creates the event, optionally starting in the signaled state */
-		explicit Event(bool isSignaled = false) noexcept
+		explicit constexpr Event(bool isSignaled = false) noexcept
 			: _isSignaled(isSignaled ? 1 : 0)
 		{
-			if DEATH_LIKELY(Implementation::IsWaitOnAddressSupported()) {
-				Implementation::InitializeWaitOnAddress();
-			} else {
-#if defined(DEATH_TARGET_WINDOWS)
-				_fallbackEvent = ::CreateEvent(nullptr, TRUE, isSignaled, nullptr);
-#elif !defined(__DEATH_ALWAYS_USE_WAKEONADDRESS)
-				pthread_mutex_init(&_mutex, nullptr);
-				pthread_cond_init(&_cond, nullptr);
-#endif
-			}
-		}
-
-		~Event() noexcept
-		{
-			if DEATH_UNLIKELY(!Implementation::IsWaitOnAddressSupported()) {
-#if defined(DEATH_TARGET_WINDOWS)
-				::CloseHandle(_fallbackEvent);
-#elif !defined(__DEATH_ALWAYS_USE_WAKEONADDRESS)
-				pthread_mutex_destroy(&_mutex);
-				pthread_cond_destroy(&_cond);
-#endif
-			}
 		}
 
 		// Cannot change memory location
@@ -75,97 +59,76 @@ namespace Death { namespace Threading {
 		/** @brief Sets the state of the event to nonsignaled, causing threads to block, returns the previous state of the event */
 		bool ResetEvent() noexcept
 		{
-			bool result;
-			if DEATH_LIKELY(Implementation::IsWaitOnAddressSupported()) {
-				result = !!_isSignaled.exchange(0);
-			} else {
-#if defined(DEATH_TARGET_WINDOWS)
-				::ResetEvent(_fallbackEvent);
-				result = !!_isSignaled.exchange(0);
-#elif !defined(__DEATH_ALWAYS_USE_WAKEONADDRESS)
-				pthread_mutex_lock(&_mutex);
-				result = !!_isSignaled;
-				_isSignaled = 0L;
-				pthread_mutex_unlock(&_mutex);
-#else
-				result = false;
-#endif
-			}
-			return result;
+			// Checking first avoids taking the cache line exclusively when there's nothing to reset
+			return (_isSignaled.load(std::memory_order_relaxed) != 0 &&
+					_isSignaled.exchange(0, std::memory_order_acq_rel) != 0);
 		}
 
 		/** @brief Sets the state of the event to signaled, allowing one or more waiting threads to proceed */
 		void SetEvent() noexcept
 		{
-			if DEATH_LIKELY(Implementation::IsWaitOnAddressSupported()) {
-				// Nobody can be waiting on an already signaled event, so the wake (a syscall on most platforms)
-				// is skipped then. This must stay an RMW, a plain load could be reordered before the caller's
-				// preceding stores and lose the wake-up.
-				if (_isSignaled.exchange(1, std::memory_order_acq_rel) == 0) {
-					#pragma warning(suppress: 4127) // Conditional expression is constant
-					if constexpr (Type == EventType::AutoReset) {
-						Implementation::WakeByAddressSingle(_isSignaled);
-					} else {
-						Implementation::WakeByAddressAll(_isSignaled);
-					}
-				}
-			} else {
-#if defined(DEATH_TARGET_WINDOWS)
-				_isSignaled.store(1, std::memory_order_release);
-				::SetEvent(_fallbackEvent);
-#elif !defined(__DEATH_ALWAYS_USE_WAKEONADDRESS)
-				pthread_mutex_lock(&_mutex);
-				_isSignaled.store(1, std::memory_order_relaxed);
+			// The wake (a syscall on most platforms) is skipped if the event was already signaled. Nobody can be
+			// waiting on a signaled manual-reset event then. An auto-reset event may have a woken waiter that hasn't
+			// consumed the previous signal yet, so signals arriving in that window coalesce (see the class docs).
+			// This must stay an RMW, a plain load could be reordered before the caller's preceding stores and lose
+			// the wake-up.
+			if (_isSignaled.exchange(1, std::memory_order_acq_rel) == 0) {
 				if constexpr (Type == EventType::AutoReset) {
-					pthread_cond_signal(&_cond);
+					Implementation::WakeByAddressSingle(_isSignaled);
 				} else {
-					pthread_cond_broadcast(&_cond);
+					Implementation::WakeByAddressAll(_isSignaled);
 				}
-				pthread_mutex_unlock(&_mutex);
-#endif
 			}
 		}
 
-		/** @brief Checks if the event is currently signaled, this will not reset the event (unlike Win32 auto-reset event objects) */ 
+		/** @brief Checks if the event is currently signaled, this will not reset the event (unlike Win32 auto-reset event objects) */
 		bool IsSignaled() const noexcept
 		{
 			return !!_isSignaled.load(std::memory_order_acquire);
 		}
 
-		/** @brief Blocks the current thread until the event receives a signal */
+		/** @brief Blocks the current thread until the event receives a signal or the timeout elapses, returns `false` on timeout */
 		bool Wait(std::uint32_t timeoutMilliseconds) noexcept
 		{
+			// Fast path, no need to read the clock if the event is already signaled
+			if (TryAcquireEvent()) {
+				return true;
+			}
 			if (timeoutMilliseconds == 0) {
-				return TryAcquireEvent();
-			} else if (timeoutMilliseconds == Implementation::Infinite) {
+				return false;
+			}
+			if (timeoutMilliseconds == Implementation::Infinite) {
 				return Wait();
 			}
 
-			std::uint64_t startTime = Environment::QueryUnbiasedInterruptTime();
-			std::uint64_t elapsedMilliseconds = 0;
+			const std::uint64_t startTime = Environment::QueryUnbiasedInterruptTime();
+			std::uint32_t remainingMilliseconds = timeoutMilliseconds;
 
-			while (!TryAcquireEvent()) {
+			while (true) {
+				if (!Implementation::WaitOnAddress(_isSignaled, 0, remainingMilliseconds)) {
+					// Timed out, but the event may have been signaled right at the deadline, or the wake-up meant for
+					// this waiter may have raced with the timeout. Not consuming it here could leave the event signaled
+					// while another waiter keeps sleeping (later SetEvent() calls would skip the wake-up then).
+					return TryAcquireEvent();
+				}
+				if (TryAcquireEvent()) {
+					return true;
+				}
+
+				// Woken spuriously or another thread consumed the signal first
+				std::uint64_t elapsedMilliseconds = (Environment::QueryUnbiasedInterruptTime() - startTime) / (10 * 1000);
 				if (elapsedMilliseconds >= timeoutMilliseconds) {
 					return false;
 				}
-
-				std::uint32_t newTimeout = static_cast<std::uint32_t>(timeoutMilliseconds - elapsedMilliseconds);
-				if (!WaitForSignal(newTimeout)) {
-					return false;
-				}
-
-				std::uint64_t currTime = Environment::QueryUnbiasedInterruptTime();
-				elapsedMilliseconds = (currTime - startTime) / (10 * 1000);
+				remainingMilliseconds = static_cast<std::uint32_t>(timeoutMilliseconds - elapsedMilliseconds);
 			}
-
-			return true;
 		}
 
 		/** @overload */
 		bool Wait() noexcept
 		{
 			while (!TryAcquireEvent()) {
-				if (!WaitForSignal(Implementation::Infinite)) {
+				if (!Implementation::WaitOnAddress(_isSignaled, 0, Implementation::Infinite)) {
 					return false;
 				}
 			}
@@ -176,7 +139,6 @@ namespace Death { namespace Threading {
 	private:
 		bool TryAcquireEvent() noexcept
 		{
-			#pragma warning(suppress: 4127) // Conditional expression is constant
 			if constexpr (Type == EventType::AutoReset) {
 				return ResetEvent();
 			} else {
@@ -184,55 +146,7 @@ namespace Death { namespace Threading {
 			}
 		}
 
-		bool WaitForSignal(std::uint32_t timeoutMilliseconds) noexcept
-		{
-			if DEATH_LIKELY(Implementation::IsWaitOnAddressSupported()) {
-				return Implementation::WaitOnAddress(_isSignaled, 0, timeoutMilliseconds);
-			} else {
-#if defined(DEATH_TARGET_WINDOWS)
-				return (::WaitForSingleObject(_fallbackEvent, timeoutMilliseconds) == WAIT_OBJECT_0);
-#elif !defined(__DEATH_ALWAYS_USE_WAKEONADDRESS)
-				bool result = true;
-				if (timeoutMilliseconds == Implementation::Infinite) {
-					pthread_mutex_lock(&_mutex);
-					while (!_isSignaled) {
-						pthread_cond_wait(&_cond, &_mutex);
-					}
-					pthread_mutex_unlock(&_mutex);
-				} else {
-					struct timespec ts;
-					clock_gettime(CLOCK_REALTIME, &ts);	// pthread supports only CLOCK_REALTIME here, CLOCK_MONOTONIC was added later
-					ts.tv_sec += timeoutMilliseconds / 1000;
-					ts.tv_nsec += (timeoutMilliseconds % 1000) * 1000000;
-
-					if (ts.tv_nsec >= 1000000000) {
-						ts.tv_sec += ts.tv_nsec / 1000000000;
-						ts.tv_nsec %= 1000000000;
-					}
-
-					pthread_mutex_lock(&_mutex);
-					while (!_isSignaled) {
-						if (pthread_cond_timedwait(&_cond, &_mutex, &ts) == ETIMEDOUT) {
-							result = false;
-							break;
-						}
-					}
-					pthread_mutex_unlock(&_mutex);
-				}
-				return result;
-#else
-				return false;
-#endif
-			}
-		}
-
 		std::atomic_int32_t _isSignaled;
-#if defined(DEATH_TARGET_WINDOWS)
-		HANDLE _fallbackEvent;
-#elif !defined(__DEATH_ALWAYS_USE_WAKEONADDRESS)
-		pthread_mutex_t _mutex;
-		pthread_cond_t _cond;
-#endif
 	};
 
 	/** @brief Event object that will atomically revert to an unsignaled state anytime a @relativeref{Event<Type>,Wait()} call succeeds */

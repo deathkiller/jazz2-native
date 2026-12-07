@@ -212,6 +212,12 @@ namespace Jazz2::Events
 		std::int32_t GetWarpByPosition(float x, float y);
 		/** @brief Returns target position for specified warp */
 		Vector2f GetWarpTarget(std::uint32_t id);
+		/**
+		 * @brief Returns target position for specified warp, taking several targets in turn
+		 *
+		 * The @p turn counter picks the target and is advanced, as each player of the original counts its own warps.
+		 */
+		Vector2f GetWarpTarget(std::uint32_t id, std::uint32_t& turn);
 		/** @brief Returns `true` if any target of specified warp lies within @p distance of @p pos */
 		bool IsNearWarpTarget(std::uint32_t id, Vector2f pos, float distance) const;
 

@@ -418,6 +418,13 @@ namespace Jazz2::Multiplayer
 		return (serverConfig.GameMode == MpGameMode::Cooperation ? 180.0f : 80.0f);
 	}
 
+	float MpLevelHandler::GetShieldDurationScale() const
+	{
+		// As in the original, shields last half as long outside cooperation
+		const auto& serverConfig = _networkManager->GetServerConfiguration();
+		return (serverConfig.GameMode == MpGameMode::Cooperation ? 1.0f : 0.5f);
+	}
+
 	bool MpLevelHandler::GetActiveBossHealth(std::int32_t& health, std::int32_t& maxHealth) const
 	{
 		if (_isServer) {

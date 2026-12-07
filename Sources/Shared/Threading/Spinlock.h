@@ -31,6 +31,9 @@ namespace Death { namespace Threading {
 
 	/**
 		@brief Lightweight spinlock implementation
+
+		Satisfies the standard *Lockable* requirements, so it can be used with @cpp std::lock_guard @ce and
+		@cpp std::unique_lock @ce. Use it only for very short critical sections.
 	*/
 	class Spinlock
 	{
@@ -43,12 +46,21 @@ namespace Death { namespace Threading {
 		/** @brief Acquires the lock, busy-waiting until it becomes available */
 		void lock() noexcept
 		{
+			// Exchange first, a load before it would cost the uncontended case an extra cache-coherence round-trip
 			std::uint32_t spins = 0;
-			do {
+			while DEATH_UNLIKELY(_state.exchange(State::Locked, std::memory_order_acquire) == State::Locked) {
+				// Spin on a plain load, so waiting threads don't keep taking the cache line from the holder
 				while (_state.load(std::memory_order_relaxed) == State::Locked) {
 					Backoff(spins);
 				}
-			} while (_state.exchange(State::Locked, std::memory_order_acquire) == State::Locked);
+			}
+		}
+
+		/** @brief Tries to acquire the lock without waiting, returns `true` on success */
+		bool try_lock() noexcept
+		{
+			return (_state.load(std::memory_order_relaxed) == State::Free &&
+					_state.exchange(State::Locked, std::memory_order_acquire) == State::Free);
 		}
 
 		/** @brief Releases the lock */

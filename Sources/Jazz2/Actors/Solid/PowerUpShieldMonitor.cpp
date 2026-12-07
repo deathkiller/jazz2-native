@@ -112,7 +112,8 @@ namespace Jazz2::Actors::Solid
 
 	void PowerUpShieldMonitor::DestroyAndApplyToPlayer(Player* player, bool byShot)
 	{
-		if (player->SetShield(_shieldType, (byShot ? ShotShieldDuration : StompShieldDuration))) {
+		float duration = (byShot ? ShotShieldDuration : StompShieldDuration) * _levelHandler->GetShieldDurationScale();
+		if (player->SetShield(_shieldType, duration)) {
 			PlaySfx("Break"_s);
 			DecreaseHealth(INT32_MAX, player);
 		}

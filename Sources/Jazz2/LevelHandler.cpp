@@ -592,6 +592,11 @@ namespace Jazz2
 		return 180.0f;
 	}
 
+	float LevelHandler::GetShieldDurationScale() const
+	{
+		return 1.0f;
+	}
+
 	bool LevelHandler::GetActiveBossHealth(std::int32_t& health, std::int32_t& maxHealth) const
 	{
 		health = 0;

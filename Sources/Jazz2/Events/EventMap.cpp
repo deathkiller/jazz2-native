@@ -750,14 +750,24 @@ namespace Jazz2::Events
 
 	Vector2f EventMap::GetWarpTarget(std::uint32_t id)
 	{
+		std::uint32_t turn = nCine::Random().Next();
+		return GetWarpTarget(id, turn);
+	}
+
+	Vector2f EventMap::GetWarpTarget(std::uint32_t id, std::uint32_t& turn)
+	{
 		std::int32_t targetCount = 0;
 		for (auto& target : _warpTargets) {
 			if (target.Id == id) {
 				targetCount++;
 			}
 		}
+		if (targetCount == 0) {
+			return Vector2f(-1.0f, -1.0f);
+		}
 
-		std::int32_t selectedTarget = nCine::Random().Next(0, targetCount);
+		std::int32_t selectedTarget = (std::int32_t)(turn % (std::uint32_t)targetCount);
+		turn++;
 		for (auto& target : _warpTargets) {
 			if (target.Id != id) {
 				continue;

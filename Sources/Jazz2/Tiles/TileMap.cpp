@@ -888,6 +888,12 @@ namespace Jazz2::Tiles
 			std::abs(params.SpeedColumnX - (float)(tx * TileSet::DefaultTileSize + TileSet::DefaultTileSize / 2)) < 16.0f);
 	}
 
+	static bool IsAboveCollapsingTile(const TileCollisionParams& params, std::int32_t ty)
+	{
+		// The original starts the collapse only for a player whose centre is above the tile's top and 7 px more
+		return (params.CollapseAboveY == 0.0f || params.CollapseAboveY < (float)(ty * TileSet::DefaultTileSize + 7));
+	}
+
 	bool TileMap::IsTileEmpty(const AABBf& aabb, TileCollisionParams& params)
 	{
 		if (_sprLayerIndex == -1) {
@@ -961,7 +967,7 @@ namespace Jazz2::Tiles
 				} else if (tile.DestructType == TileDestructType::Collapse && ((params.DestructType & TileDestructType::Collapse) == TileDestructType::Collapse ||
 					((params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon && params.UsedWeaponType == WeaponType::TNT))) {
 					// O(1) membership check via a runtime tile flag instead of scanning _activeCollapsingTiles
-					if ((tile.Flags & LayerTileFlags::Collapsing) != LayerTileFlags::Collapsing) {
+					if ((tile.Flags & LayerTileFlags::Collapsing) != LayerTileFlags::Collapsing && IsAboveCollapsingTile(params, y)) {
 						tile.Flags |= LayerTileFlags::Collapsing;
 						_activeCollapsingTiles.emplace_back(x, y);
 						params.TilesDestroyed++;
@@ -1089,7 +1095,7 @@ namespace Jazz2::Tiles
 					}
 				} else if ((tile.DestructType & TileDestructType::Collapse) == TileDestructType::Collapse && ((params.DestructType & TileDestructType::Collapse) == TileDestructType::Collapse ||
 					((params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon && params.UsedWeaponType == WeaponType::TNT))) {
-					if ((tile.Flags & LayerTileFlags::Collapsing) != LayerTileFlags::Collapsing) {
+					if ((tile.Flags & LayerTileFlags::Collapsing) != LayerTileFlags::Collapsing && IsAboveCollapsingTile(params, y)) {
 						return true;
 					}
 				}
@@ -1398,7 +1404,16 @@ namespace Jazz2::Tiles
 					it = _activeCollapsingTiles.eraseUnordered(it);
 					continue;
 				} else {
-					tile.TileParams = 4;
+					// Frames shown for the period of its FPS
+					std::int32_t tileIndex = tilePos.X + tilePos.Y * layoutSize.X;
+					std::uint8_t periodFrames = DefaultCollapseFramePeriod;
+					for (const auto& entry : _collapseFramePeriods) {
+						if (entry.TileIndex == tileIndex) {
+							periodFrames = entry.Frames;
+							break;
+						}
+					}
+					tile.TileParams = std::uint16_t(periodFrames - 1);
 				}
 			} else {
 				tile.TileParams--;
@@ -4410,11 +4425,26 @@ namespace Jazz2::Tiles
 			case EventType::SceneryDestructSpeed:
 				SetTileDestructibleEventParams(tile, TileDestructType::Speed, tileParams[0]);
 				break;
-			case EventType::SceneryCollapse:
+			case EventType::SceneryCollapse: {
 				// The delay takes 16 bits, a wait of the original longer than 10 would wrap around in one byte
-				// TODO: Framerate (tileParams[2]) not used
 				SetTileDestructibleEventParams(tile, TileDestructType::Collapse, std::uint16_t(tileParams[0] | (tileParams[1] << 8)));
+				// The original shows each frame of the collapse for 70 / FPS + 1 ticks, 8 without an FPS
+				float periodTicks = (tileParams[2] == 0 ? 8.0f : float(70 / tileParams[2] + 1));
+				std::uint8_t periodFrames = (std::uint8_t)std::clamp((std::int32_t)std::round(periodTicks * 60.0f / 70.0f), 1, 255);
+				std::int32_t tileIndex = x + y * _layers[_sprLayerIndex].LayoutSize.X;
+				bool found = false;
+				for (auto& entry : _collapseFramePeriods) {
+					if (entry.TileIndex == tileIndex) {
+						entry.Frames = periodFrames;
+						found = true;
+						break;
+					}
+				}
+				if (!found) {
+					_collapseFramePeriods.push_back({ tileIndex, periodFrames });
+				}
 				break;
+			}
 		}
 	}
 

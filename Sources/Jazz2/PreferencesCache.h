@@ -342,6 +342,13 @@ namespace Jazz2
 		 * a file and `/max-fps:` to pin the tick rate being measured.
 		 */
 		static bool PhysicsProbe;
+		/**
+		 * @brief Scenarios the physics probe runs instead of its compiled-in selection
+		 *
+		 * Set with `/physics-probe:<first>-<last>` (an index range, either end may be empty) or
+		 * `/physics-probe:<prefixes>` (comma-separated name prefixes), so one build can run a sweep in parallel sections.
+		 */
+		static String PhysicsProbeSelection;
 #endif
 		/**
 		 * @brief How much of the performance metrics is visible

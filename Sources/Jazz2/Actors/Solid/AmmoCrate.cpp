@@ -10,6 +10,7 @@
 namespace Jazz2::Actors::Solid
 {
 	AmmoCrate::AmmoCrate()
+		: _isWeaponCrate(false)
 	{
 	}
 
@@ -35,7 +36,8 @@ namespace Jazz2::Actors::Solid
 		Movable = true;
 
 		WeaponType weaponType = (WeaponType)details.Params[0];
-		if (weaponType != WeaponType::Blaster) {
+		_isWeaponCrate = (weaponType != WeaponType::Blaster);
+		if (_isWeaponCrate) {
 			AddContent(EventType::Ammo, 5, &details.Params[0], 1);
 		}
 
@@ -78,6 +80,7 @@ namespace Jazz2::Actors::Solid
 			return true;
 		} else if (auto* player = runtime_cast<Player>(other)) {
 			if (player->CanBreakSolidObjects()) {
+				player->BounceOffBrokenObject(!_isWeaponCrate);
 				DecreaseHealth(INT32_MAX, player);
 				return true;
 			}

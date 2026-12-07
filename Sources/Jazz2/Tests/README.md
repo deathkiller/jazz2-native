@@ -85,6 +85,12 @@ Three controls, on both probes, and they combine:
 | `FirstScenario` | index to start at |
 | `LastScenario` | index to stop after; `-1` for "to the end" |
 
+On this side the same can be given at run time instead, without a rebuild: `/physics-probe:<first>-<last>` selects
+an index range (either end may be empty, `/physics-probe:471-`) and `/physics-probe:<prefixes>` a filter. One build
+can then run a full sweep in parallel sections, each instance with its own exe copy, `/config` copy and log, e.g.
+`0-120`, `121-235`, `236-350`, `351-470` and `471-` (about 27 minutes instead of 80). Extract each section's log
+with `-Split` into the same directory; the comparison joins on names.
+
 **Prefer the filter.** It selects by name, and the same string works unchanged on both probes — which matters
 because the two have never numbered scenarios alike (`sp_lori_side_rock` is 386 here and 381 there), so a
 pair of index ranges has to be re-derived for each side and quietly selects different scenarios when it is

@@ -259,7 +259,8 @@ namespace Jazz2::Compatibility
 				{ JJ2ParamUInt, 5 }		// FPS
 			}, eventParams);
 
-			std::uint16_t waitTime = ReadUint16(eventParams, 0) * 25;
+			// The original waits 70/4 ticks per unit, which is 15 frames
+			std::uint16_t waitTime = ReadUint16(eventParams, 0) * 15;
 			return { EventType::SceneryCollapse, { (std::uint8_t)(waitTime & 0xff), (std::uint8_t)((waitTime >> 8) & 0xff), eventParams[1] } };
 		});
 
@@ -366,22 +367,20 @@ namespace Jazz2::Compatibility
 			return { EventType::AreaHForce, { 0, 0, 0, (std::uint8_t)jj2Params } };
 		});
 
-		Add(JJ2Event::MODIFIER_WIND_LEFT, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
-			// TODO: Use single variable
-			std::uint8_t left, right;
-			if (jj2Params > 127) {
-				left = (std::uint8_t)(256 - jj2Params);
-				right = 0;
-			} else {
-				left = 0;
-				right = (std::uint8_t)jj2Params;
-			}
-
-			return { EventType::AreaHForce, { 0, 0, 0, 0, left, right } };
-		});
-		Add(JJ2Event::MODIFIER_WIND_RIGHT, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
-			return { EventType::AreaHForce, { 0, 0, 0, 0, 0, (uint8_t)jj2Params } };
-		});
+		// The original pushes by the signed strength whichever event it is, with no strength by 4 units in its direction
+		auto windConverter = [](std::int32_t defaultStrength) {
+			return [defaultStrength](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
+				std::int32_t strength = (std::int8_t)(jj2Params & 0xFF);
+				if (strength == 0) {
+					strength = defaultStrength;
+				}
+				std::uint8_t left = (std::uint8_t)(strength < 0 ? -strength : 0);
+				std::uint8_t right = (std::uint8_t)(strength > 0 ? strength : 0);
+				return { EventType::AreaHForce, { 0, 0, 0, 0, left, right } };
+			};
+		};
+		Add(JJ2Event::MODIFIER_WIND_LEFT, windConverter(-4));
+		Add(JJ2Event::MODIFIER_WIND_RIGHT, windConverter(4));
 
 		Add(JJ2Event::MODIFIER_SET_WATER, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
 			std::uint8_t eventParams[16];
@@ -515,16 +514,12 @@ namespace Jazz2::Compatibility
 				{ JJ2ParamUInt, 2 }		// Var (JJ2+)
 			}, eventParams);
 
-			// TODO: Gravity (1) and Invisibility (2) is not supported yet
-			if (eventParams[1] != 0) {
-				return { EventType::Empty };
-			}
-			// TODO: Toggle is not supported yet
-			if (eventParams[0] == 3) {
+			// Firing (0) and gravity (1), invisibility (2) is not supported yet
+			if (eventParams[1] > 1) {
 				return { EventType::Empty };
 			}
 
-			return { EventType::AreaNoFire, { eventParams[0] } };
+			return { EventType::AreaNoFire, { eventParams[0], eventParams[1] } };
 		});
 
 		Add(JJ2Event::WATER_BLOCK, ParamIntToParamList(EventType::AreaWaterBlock, {{
@@ -596,10 +591,11 @@ namespace Jazz2::Compatibility
 				{ JJ2ParamBool, 1 }		// Fast (JJ2+)
 			}, eventParams);
 
-			if (eventParams[1] > 0 || eventParams[3] != 0) {
+			// Only a warp that shows itself is an object, a hidden one charges its coins over the whole tile like the original
+			if (eventParams[3] != 0) {
 				return { EventType::WarpCoinBonus, { eventParams[0], eventParams[4], eventParams[2], eventParams[1], eventParams[3] } };
 			} else {
-				return { EventType::WarpOrigin, { eventParams[0], eventParams[4], eventParams[2] } };
+				return { EventType::WarpOrigin, { eventParams[0], eventParams[4], eventParams[2], eventParams[1] } };
 			}
 		});
 		Add(JJ2Event::WARP_TARGET, ParamIntToParamList(EventType::WarpTarget, {{

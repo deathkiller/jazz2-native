@@ -702,12 +702,6 @@ namespace Jazz2::Actors
 		 * Like @ref _maxRiseSpeed, @ref _speed X keeps its momentum, as in the original's dash.
 		 */
 		float _maxAppliedSpeedX = 0.0f;
-		/**
-		 * @brief How far below a ledge's top a descending actor may land on it (0 = sub-step reach only)
-		 *
-		 * Only the player sets it, see @ref Player::LegacyLandingTolerance.
-		 */
-		float _landingTolerance = 0.0f;
 		/** @brief Whether footing found at the start of a tick holds for that tick, as the original's player */
 		bool _footingGrace = false;
 		/** @brief Whether each tick's gravity is applied before that tick's move, as the original's player */
@@ -728,6 +722,18 @@ namespace Jazz2::Actors
 		 * Only the player sets it, see @ref Player::LegacyAirFloorSnap.
 		 */
 		float _airFloorSnapReach = 0.0f;
+		/**
+		 * @brief How high a move that ends in solid ground may be lifted onto it within one original tick (0 = off)
+		 *
+		 * With it set, every sub-step covers at most one tick and the lift per tick is limited the same way
+		 * whatever the frame rate. Only the player sets it.
+		 */
+		float _stepUpReach;
+		/** @brief How far below a free move the ground keeps an actor on it within one tick, with @ref _stepUpReach */
+		float _stickDownReach;
+		// What is left of both reaches in the current tick, refilled with time
+		float _stepUpBudget;
+		float _stickDownBudget;
 		float _unstuckCooldown;
 		float _frozenTimeLeft;
 		std::int32_t _maxHealth;
@@ -1014,6 +1020,13 @@ namespace Jazz2::Actors
 		bool IsSupportedAfterMove(float stepX, float stepY);
 		// Resolves one bounded sub-step of the standard movement, returns `false` if the actor couldn't move at all
 		bool TryMoveSubstep(float stepX, float stepY, float currentGravity, float currentElasticity, Tiles::TileCollisionParams& params, MovementResult& result);
+		// Lifts a blocked move onto what blocked it, the landscape (@p blockedByTiles) within what is left of @ref _stepUpReach,
+		// returns `true` if it moved
+		bool TryStepUp(float stepX, float stepY, Tiles::TileCollisionParams& params, bool blockedByTiles);
+		// Returns `true` if the landscape, not only a solid object, is in the way of a relative move
+		bool IsMoveBlockedByTiles(float stepX, float stepY, const Tiles::TileCollisionParams& params);
+		// Tries the move a little higher or lower to follow a slope, as actors without a step reach move on the ground
+		bool TrySlopeSearch(float stepX, float stepY, Tiles::TileCollisionParams& params);
 
 		bool IsCollidingWithAngled(ActorBase* other);
 		bool IsCollidingWithAngled(const AABBf& aabb);

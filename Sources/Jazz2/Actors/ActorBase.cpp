@@ -63,7 +63,8 @@ namespace Jazz2::Actors
 
 	ActorBase::ActorBase()
 		: _levelHandler(nullptr), _metadata(nullptr), _currentAnimation(nullptr), _currentTransition(nullptr),
-			_internalForceY(0.0f), _elasticity(0.0f), _friction(1.5f), _unstuckCooldown(0.0f), _frozenTimeLeft(0.0f), _maxHealth(1), _health(1),
+			_internalForceY(0.0f), _elasticity(0.0f), _friction(1.5f), _stepUpReach(0.0f), _stickDownReach(0.0f),
+			_stepUpBudget(0.0f), _stickDownBudget(0.0f), _unstuckCooldown(0.0f), _frozenTimeLeft(0.0f), _maxHealth(1), _health(1),
 			_spawnFrames(0.0f), _spawnPos(0, 0, 0), _spawnEventParams{}, _spawnEventType(EventType::Empty), _thawPending(false), _currentTransitionCancellable(false), _gravityFlipped(false),
 			_renderer(this), _collisionProxyID(Collisions::NullNode), _state(ActorState::None)
 	{
@@ -518,11 +519,21 @@ namespace Jazz2::Actors
 					substepCount = MaxMovementSubsteps;
 				}
 			}
+			// The step and stick reaches are per original tick, so no sub-step may cover more than one
+			float frameTicks = timeMult * Player::LegacyFrameRateScale;
+			if (_stepUpReach > 0.0f) {
+				substepCount = std::clamp(std::max(substepCount, (std::int32_t)std::ceil(frameTicks - 0.01f)), 1, MaxMovementSubsteps);
+			}
 			float stepX = effectiveSpeedX / substepCount;
 			float stepY = effectiveSpeedY / substepCount;
+			float substepTicks = frameTicks / substepCount;
 
 			MovementResult result = {};
 			for (std::int32_t i = 0; i < substepCount; i++) {
+				if (_stepUpReach > 0.0f) {
+					_stepUpBudget = std::min(_stepUpReach, _stepUpBudget + _stepUpReach * substepTicks);
+					_stickDownBudget = std::min(_stickDownReach, _stickDownBudget + _stickDownReach * substepTicks);
+				}
 				MovementResult stepResult = {};
 				bool stepMoved = TryMoveSubstep(stepX, stepY, currentGravity, currentElasticity, params, stepResult);
 
@@ -567,10 +578,21 @@ namespace Jazz2::Actors
 						MoveAlongGravity(Vector2f(0.0f, snapDiff), MoveType::Relative, params);
 					}
 					// Measured in the original: this landing keeps its fall speed, so a fall faster than the
-					// step height loses the next tick's whole move
+					// step height loses the next tick's whole move. It only snaps at the end of a tick though,
+					// a tick that reaches the floor before ending steps onto it instead and loses nothing.
 					if (_landingStall && _speed.Y / Player::LegacyFrameRateScale >
 						LandingStepHeight + std::floor(std::abs(_speed.X) / Player::LegacyFrameRateScale)) {
-						_moveStallLeft = 1.0f / Player::LegacyFrameRateScale;
+						float fallPerTick = std::max(effectiveSpeedY / frameTicks, 0.001f);
+						float gapAtStart = ToGravitySpace(_pos - posBefore).Y;
+						float frameStartTick = _levelHandler->GetElapsedFrames() * Player::LegacyFrameRateScale;
+						float ticksToReach = std::max((gapAtStart - _airFloorSnapReach) / fallPerTick, 0.0f);
+						float tickEnd = std::ceil(frameStartTick + ticksToReach - 0.001f) - frameStartTick;
+						if (tickEnd < 0.001f) {
+							tickEnd += 1.0f;
+						}
+						if (fallPerTick * tickEnd <= gapAtStart + 0.001f) {
+							_moveStallLeft = 1.0f / Player::LegacyFrameRateScale;
+						}
 					}
 				}
 			}
@@ -587,6 +609,9 @@ namespace Jazz2::Actors
 			if (result.HitWall && !hitCalled) {
 				OnHitWall(timeMult);
 			}
+		} else if (_stepUpReach > 0.0f) {
+			_stepUpBudget = _stepUpReach;
+			_stickDownBudget = _stickDownReach;
 		}
 
 		// An actor that didn't move may be inside solid geometry, check it unless something else places it
@@ -671,22 +696,44 @@ namespace Jazz2::Actors
 	bool ActorBase::TryMoveSubstep(float stepX, float stepY, float currentGravity, float currentElasticity, TileCollisionParams& params, MovementResult& result)
 	{
 		if (GetState(ActorState::CanJump | ActorState::ApplyGravitation)) {
-			// Ground-bound movement tries angles from a bit over 45 degrees down to 45 degrees up to stick to slopes.
-			// A downward candidate needs ground under it, otherwise gaps are fallen into instead of jumped over.
 			bool success = false;
-			// Whole check steps, otherwise the height found on a flat floor wobbles with the frame time
-			float maxYDiff = std::ceil(std::max(3.0f, std::abs(stepX) + 2.5f) / CollisionCheckStep) * CollisionCheckStep;
-			for (float yDiff = maxYDiff + stepY; yDiff >= -maxYDiff + stepY; yDiff -= CollisionCheckStep) {
-				if (yDiff > stepY && !IsSupportedAfterMove(stepX, yDiff)) {
-					continue;
-				}
-				if (MoveAlongGravity(Vector2f(stepX, yDiff), MoveType::Relative, params)) {
-					success = true;
-					break;
-				}
+			// Footing on a solid object (a fallen pole) keeps the slope search of other actors, the step is for the landscape
+			bool onObject = false;
+			if (_stepUpReach > 0.0f) {
+				AABBf feet = ToGravitySpace(AABBInner);
+				feet.T = feet.B;
+				feet.B += CollisionCheckStep;
+				auto* tiles = _levelHandler->TileMap();
+				TileCollisionParams probeParams = { TileDestructType::None, true };
+				onObject = ((tiles == nullptr || tiles->IsTileEmpty(ToGravitySpace(feet), probeParams)) && IsSupportedAfterMove(0.0f, 0.0f));
 			}
-
-			if (success) {
+			if (_stepUpReach > 0.0f && !onObject) {
+				// As in the original, a free move keeps to a floor close below it, a move that ends in the floor
+				// is lifted onto it if that's close enough, anything else is a wall
+				if (MoveAlongGravity(Vector2f(stepX, stepY), MoveType::Relative, params)) {
+					if (stepX != 0.0f && _stickDownBudget >= CollisionCheckStep && !IsSupportedAfterMove(0.0f, 0.0f)) {
+						for (float drop = CollisionCheckStep; drop <= _stickDownBudget; drop += CollisionCheckStep) {
+							if (IsSupportedAfterMove(0.0f, drop)) {
+								if (MoveAlongGravity(Vector2f(0.0f, drop), MoveType::Relative, params)) {
+									_stickDownBudget -= drop;
+								}
+								break;
+							}
+						}
+					}
+					return true;
+				}
+				if (stepX != 0.0f) {
+					// The same for a solid object in the way
+					if (IsMoveBlockedByTiles(stepX, stepY, params)) {
+						if (TryStepUp(stepX, stepY, params, true)) {
+							return true;
+						}
+					} else if (TrySlopeSearch(stepX, stepY, params)) {
+						return true;
+					}
+				}
+			} else if (TrySlopeSearch(stepX, stepY, params)) {
 				return true;
 			}
 
@@ -718,18 +765,22 @@ namespace Jazz2::Actors
 			return true;
 		}
 
+		// The original lifts a move that ends in solid ground onto it in the air too, rising or falling
+		if (_stepUpReach > 0.0f && stepX != 0.0f && TryStepUp(stepX, stepY, params, IsMoveBlockedByTiles(stepX, stepY, params))) {
+			// Without gravity the landing wouldn't be noticed otherwise, as below
+			if (stepY > 0.0f && currentGravity <= 0.0f) {
+				result.HitFloor = true;
+			}
+			return true;
+		}
+
 		// First, attempt to move horizontally as much as possible
 		float xDiff = std::abs(stepX);
 		// Mostly-horizontal airborne movement climbs gentle upslopes instead of stopping at their foot
 		bool movedHorizontally = MoveAlongGravity(Vector2f(stepX, 0.0f), MoveType::Relative, params);
 		// `>=` so a jump into a 45 degree slope keeps its momentum, as in the original
-		if (!movedHorizontally && _climbsSlopesInAir && std::abs(stepX) >= std::abs(stepY)) {
+		if (!movedHorizontally && _stepUpReach <= 0.0f && _climbsSlopesInAir && std::abs(stepX) >= std::abs(stepY)) {
 			float maxClimb = std::abs(stepX) + 2.5f;
-			// Landing on a ledge edge reaches `_landingTolerance`, only when really descending
-			// so walls don't get easier to mount
-			if (stepY > CollisionCheckStep && _landingTolerance > 0.0f) {
-				maxClimb = std::max(maxClimb, _landingTolerance);
-			}
 			for (float yUp = CollisionCheckStep; yUp <= maxClimb; yUp += CollisionCheckStep) {
 				if (MoveAlongGravity(Vector2f(stepX, -yUp), MoveType::Relative, params)) {
 					movedHorizontally = true;
@@ -781,6 +832,47 @@ namespace Jazz2::Actors
 		}
 
 		return (xDiff > std::numeric_limits<float>::epsilon() || yDiff > std::numeric_limits<float>::epsilon());
+	}
+
+	bool ActorBase::IsMoveBlockedByTiles(float stepX, float stepY, const TileCollisionParams& params)
+	{
+		auto* tiles = _levelHandler->TileMap();
+		TileCollisionParams probeParams = { TileDestructType::None, params.Downwards };
+		return (tiles != nullptr && !tiles->IsTileEmpty(AABBInner + ToGravitySpace(Vector2f(stepX, stepY)), probeParams));
+	}
+
+	bool ActorBase::TrySlopeSearch(float stepX, float stepY, TileCollisionParams& params)
+	{
+		// Ground-bound movement tries angles from a bit over 45 degrees down to 45 degrees up to stick to slopes.
+		// A downward candidate needs ground under it, otherwise gaps are fallen into instead of jumped over.
+		// Whole check steps, otherwise the height found on a flat floor wobbles with the frame time
+		float maxYDiff = std::ceil(std::max(3.0f, std::abs(stepX) + 2.5f) / CollisionCheckStep) * CollisionCheckStep;
+		for (float yDiff = maxYDiff + stepY; yDiff >= -maxYDiff + stepY; yDiff -= CollisionCheckStep) {
+			if (yDiff > stepY && !IsSupportedAfterMove(stepX, yDiff)) {
+				continue;
+			}
+			if (MoveAlongGravity(Vector2f(stepX, yDiff), MoveType::Relative, params)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool ActorBase::TryStepUp(float stepX, float stepY, TileCollisionParams& params, bool blockedByTiles)
+	{
+		// The original's step is for the landscape, in whole rows of overlap (up to half a pixel more than the reach itself).
+		// A solid object in the way (a fallen pole, a ramp) only gets the small lift other actors have, so it can be walked
+		// onto but not stepped over.
+		float maxLift = (blockedByTiles ? _stepUpBudget + CollisionCheckStep : std::max(3.0f, std::abs(stepX) + 2.5f));
+		for (float lift = CollisionCheckStep; lift <= maxLift; lift += CollisionCheckStep) {
+			if (MoveAlongGravity(Vector2f(stepX, stepY - lift), MoveType::Relative, params)) {
+				if (blockedByTiles) {
+					_stepUpBudget = std::max(_stepUpBudget - lift, 0.0f);
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	bool ActorBase::TryUnstuck()

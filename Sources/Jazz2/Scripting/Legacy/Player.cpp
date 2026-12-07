@@ -414,23 +414,21 @@ namespace Jazz2::Scripting
 		}
 
 		// `fastfire` of JJ2 is the delay between the shots of the blaster, 35 ticks without any fast fire - the game counts the
-		// fast fires, each takes 2.76 frames off the 30 frames of the blaster (see Player::FireCurrentWeapon())
-		constexpr float FastFireDefaultTicks = 35.0f;
-		constexpr float TicksPerFastFire = 2.76f * 70.0f / 60.0f;
-		constexpr std::int32_t MaxFastFires = 9;
+		// fast fires, each takes 3 ticks off down to 6 (see Player::GetFireIntervalFrames())
+		constexpr std::int32_t MaxFastFires = 10;
 
 		std::int32_t jjPLAYER::get_fastfire() const {
 			if (_player == nullptr) {
 				return {};
 			}
 			std::int32_t count = (_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
-			return std::int32_t(std::round(FastFireDefaultTicks - count * TicksPerFastFire));
+			return std::int32_t(std::max(Actors::Player::FireMinHoldTicks, Actors::Player::FireBaseHoldTicks - count * Actors::Player::FireFastFireStepTicks));
 		}
 		std::int32_t jjPLAYER::set_fastfire(std::int32_t value) {
 			if (_player == nullptr) {
 				return {};
 			}
-			std::int32_t count = std::clamp(std::int32_t(std::round((FastFireDefaultTicks - value) / TicksPerFastFire)), 0, MaxFastFires);
+			std::int32_t count = std::clamp(std::int32_t(std::ceil((Actors::Player::FireBaseHoldTicks - value) / Actors::Player::FireFastFireStepTicks)), 0, MaxFastFires);
 			_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] = (std::uint8_t)((_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] & 0x1) | (count << 1));
 			return value;
 		}
@@ -1684,7 +1682,7 @@ namespace Jazz2::Scripting
 			}
 			// The weapon waits for the next shot as after one the player fired (see Player::FireCurrentWeapon())
 			std::int32_t fastFire = (_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
-			_player->_weaponCooldown = std::max(_player->_weaponCooldown, 30.0f - (fastFire * 2.76f));
+			_player->_weaponCooldown = std::max(_player->_weaponCooldown, Actors::Player::GetFireIntervalFrames(fastFire));
 			if (shot == nullptr) {
 				return 0;
 			}

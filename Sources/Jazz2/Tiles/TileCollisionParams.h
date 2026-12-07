@@ -26,6 +26,8 @@ namespace Jazz2::Tiles
 		float Speed;
 		/** @brief Centre of the column in which a fast vertical move breaks speed tiles, 0 for none */
 		float SpeedColumnX;
+		/** @brief Height a collapsing tile must be below to start collapsing, 0 for any */
+		float CollapseAboveY;
 		/** @brief Number of destroyed tiles */
 		/*out*/ std::int32_t TilesDestroyed;
 	};

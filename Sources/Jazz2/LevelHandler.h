@@ -177,6 +177,7 @@ namespace Jazz2
 		float GetWaterLevel() const override;
 		float GetPlayerWaterLevel() const override;
 		float GetHurtInvulnerableTime() const override;
+		float GetShieldDurationScale() const override;
 		bool GetActiveBossHealth(std::int32_t& health, std::int32_t& maxHealth) const override;
 
 		ArrayView<const std::shared_ptr<Actors::ActorBase>> GetActors() const override;

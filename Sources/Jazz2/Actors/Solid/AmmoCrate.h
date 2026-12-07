@@ -27,5 +27,9 @@ namespace Jazz2::Actors::Solid
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnPerish(ActorBase* collider) override;
+
+	private:
+		// A crate of one weapon's ammo, not the generic one, which the player bounces off like off a monitor
+		bool _isWeaponCrate;
 	};
 }

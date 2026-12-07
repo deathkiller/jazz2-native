@@ -71,6 +71,7 @@ namespace Jazz2
 	std::int32_t PreferencesCache::MaxFps = PreferencesCache::UseVsync;
 #if defined(WITH_PHYSICS_PROBE)
 	bool PreferencesCache::PhysicsProbe = false;
+	String PreferencesCache::PhysicsProbeSelection;
 #endif
 	PerformanceMetricsLevel PreferencesCache::PerformanceMetrics = PerformanceMetricsLevel::Off;
 	bool PreferencesCache::KeepAspectRatioInCinematics = false;
@@ -1537,6 +1538,9 @@ namespace
 			else if (arg == "/physics-probe"_s) {
 				// Runs movement scenarios and logs each tick (see Tests/PhysicsProbe.h), use with /log:file: and /max-fps:
 				PhysicsProbe = true;
+			} else if (arg.hasPrefix("/physics-probe:"_s)) {
+				PhysicsProbe = true;
+				PhysicsProbeSelection = arg.exceptPrefix("/physics-probe:"_s);
 			}
 #	endif
 #	if !defined(DEATH_TARGET_EMSCRIPTEN)

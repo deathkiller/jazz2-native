@@ -141,6 +141,7 @@ namespace Jazz2::Multiplayer
 		bool CanEventDisappear(EventType eventType) const override;
 		bool CanFreezeActor(Actors::ActorBase* actor, Actors::ActorBase* shooter) override;
 		float GetHurtInvulnerableTime() const override;
+		float GetShieldDurationScale() const override;
 		bool GetActiveBossHealth(std::int32_t& health, std::int32_t& maxHealth) const override;
 
 		float GetDefaultAmbientLight() const override;

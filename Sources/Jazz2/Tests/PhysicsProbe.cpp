@@ -3,6 +3,7 @@
 #if defined(WITH_PHYSICS_PROBE)
 
 #include "../LevelHandler.h"
+#include "../PreferencesCache.h"
 #include "../Events/EventMap.h"
 #include "../Events/EventSpawner.h"
 // The probe puts these in front of the player
@@ -27,10 +28,32 @@ using namespace nCine;
 namespace Jazz2::Tests
 {
 	PhysicsProbe::PhysicsProbe(LevelHandler* levelHandler)
-		: _levelHandler(levelHandler), _state(StatePrime), _scenario(FirstScenario), _tick(0.0f), _waited(0.0f),
+		: _levelHandler(levelHandler), _state(StatePrime), _scenario(FirstScenario), _firstScenario(FirstScenario),
+			_lastScenario(LastScenario), _scenarioFilter(ScenarioFilter), _tick(0.0f), _waited(0.0f),
 			_groundX(0.0f), _groundY(0.0f), _lastY(0.0f), _startFrames(0.0f), _still(0), _copterAttachTick(-1), _onCopter(false), _scenarioActionDone(false), _defaultWaterLevel(0.0f), _waterRaised(false), _copterEndTick(-1),
 			_freezeDone(false), _boxHome(-1.0f, -1.0f), _pushable(0.0f, 0.0f), _turtle(0.0f, 0.0f)
 	{
+		// `/physics-probe:<first>-<last>` selects an index range (either end may be empty), anything else is a filter
+		StringView selection = PreferencesCache::PhysicsProbeSelection;
+		if (!selection.empty()) {
+			StringView dash = selection.find('-');
+			bool isRange = !dash.empty();
+			for (char c : selection) {
+				if (c != '-' && (c < '0' || c > '9')) {
+					isRange = false;
+					break;
+				}
+			}
+			if (isRange) {
+				StringView first = selection.prefix(dash.begin());
+				StringView last = selection.suffix(dash.end());
+				_firstScenario = (first.empty() ? 0 : (std::int32_t)std::strtol(String(first).data(), nullptr, 10));
+				_lastScenario = (last.empty() ? -1 : (std::int32_t)std::strtol(String(last).data(), nullptr, 10));
+			} else {
+				_scenarioFilter = selection;
+			}
+			_scenario = _firstScenario;
+		}
 	}
 
 	void PhysicsProbe::ScanFloor(Actors::Player* player, std::int32_t row)
@@ -180,10 +203,10 @@ namespace Jazz2::Tests
 
 	bool PhysicsProbe::IsScenarioSelected(Actors::Player* player, std::int32_t s)
 	{
-		if (s < FirstScenario || (LastScenario >= 0 && s > LastScenario)) {
+		if (s < _firstScenario || (_lastScenario >= 0 && s > _lastScenario)) {
 			return false;
 		}
-		if (ScenarioFilter[0] == '\0') {
+		if (_scenarioFilter.empty()) {
 			return true;
 		}
 		StringView name;
@@ -194,7 +217,7 @@ namespace Jazz2::Tests
 		}
 		// Comma-separated prefixes, spaces around them ignored. Compared against the name's own length
 		// because a StringView is not null-terminated - it points into the string literal in the switch.
-		for (const char* f = ScenarioFilter; *f != '\0'; ) {
+		for (const char* f = _scenarioFilter.data(); *f != '\0'; ) {
 			while (*f == ' ' || *f == ',') {
 				f++;
 			}
@@ -2959,8 +2982,8 @@ namespace Jazz2::Tests
 	{
 		// Same shape as the original game's probe: wait for the player to land after the level starts and
 		// remember where, then run every scenario from exactly that spot
-		if (_scenario < FirstScenario) {
-			_scenario = FirstScenario;
+		if (_scenario < _firstScenario) {
+			_scenario = _firstScenario;
 		}
 		if (_state == StateDone || _levelHandler->_players.empty()) {
 			return;
@@ -3089,9 +3112,9 @@ namespace Jazz2::Tests
 					// raised has been mistaken for scenarios that stopped working more than once.
 					// Deliberately NOT under the `[probe] ` prefix: ExtractTrace.ps1 turns every one of those
 					// into a CSV row, so a note logged there would land in the data as a malformed scenario.
-					if (FirstScenario != 0 || LastScenario >= 0 || ScenarioFilter[0] != '\0') {
+					if (_firstScenario != 0 || _lastScenario >= 0 || !_scenarioFilter.empty()) {
 						LOGI("[probe-info] PARTIAL RUN - first={} last={} filter=\"{}\" - NOT a full sweep",
-							FirstScenario, LastScenario, ScenarioFilter);
+							_firstScenario, _lastScenario, _scenarioFilter);
 					}
 					LOGI("[probe] scenario,tick,x,y,xs,ys,right,left,run,jump,down,up,fire,sm,mod,ms,objx,objy,ctrl,trans,crouch,jrel,spr,camx,camy,anim,frame,tranim,susp,ftick");
 					_startFrames = _levelHandler->_elapsedFrames;
