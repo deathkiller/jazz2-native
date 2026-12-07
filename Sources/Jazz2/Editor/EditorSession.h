@@ -336,6 +336,7 @@ namespace Jazz2::Editor
 		Flags GetFlags() const override;
 		StringView GetNewestVersion() const override;
 		float GetInitializationProgress() const override;
+		SceneViewInfo GetLastSceneView() const override;
 		void RefreshCacheLevels(bool recreateAll, Compatibility::ConversionProgress progress = {}) override;
 
 	private:

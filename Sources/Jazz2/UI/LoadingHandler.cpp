@@ -1,5 +1,6 @@
 ﻿#include "LoadingHandler.h"
 #include "Menu/Tweening.h"
+#include "../PreferencesCache.h"
 
 #include "../../nCine/Application.h"
 #include "../../nCine/CommonConstants.h"
@@ -40,6 +41,7 @@ namespace Jazz2::UI
 		constexpr std::uint16_t ProgressTrackLayer = 955;
 		constexpr std::uint16_t ProgressBarLayer = 956;
 		constexpr std::uint16_t IndicatorLayer = 960;
+		constexpr std::uint16_t SideBarsLayer = 970;
 
 		struct AuraColor
 		{
@@ -275,7 +277,9 @@ namespace Jazz2::UI
 			// The indicator's whole cell, which is also what the progress bar below is placed against: the
 			// frames are trimmed to the pixels they ink, so a single frame's extent moves as it animates
 			Vector2f cellSize = Vector2f(base->FrameDimensions.X, base->FrameDimensions.Y);
-			Vector2f cellPos = Vector2f(ViewSize.X - cellSize.X - 50.0f, ViewSize.Y - cellSize.Y - 40.0f);
+			// In the corner of a 16:9 box, a wider view keeps it in the middle as the menu does
+			Recti box = Rendering::UpscaleRenderPass::CalculateGameArea(ViewSize, Rendering::UpscaleRenderPass::StandardAspect);
+			Vector2f cellPos = Vector2f(box.X + box.W - cellSize.X - 50.0f, ViewSize.Y - cellSize.Y - 40.0f);
 
 			Vector2i texSize = base->TextureDiffuse->GetSize();
 			Recti frameRect = base->GetFrameRect(frame);
@@ -306,7 +310,7 @@ namespace Jazz2::UI
 				// Ends where the indicator's cell begins and is centered on it, so the two read as one element.
 				// A view too narrow for the whole bar gets a shorter one instead of one running off the edge.
 				float right = std::round(cellPos.X - BarSpacing);
-				float left = std::max(right - BarWidth, BarMarginLeft);
+				float left = std::max(right - BarWidth, box.X + BarMarginLeft);
 				float top = std::round(cellPos.Y + (cellSize.Y - BarHeight) * 0.5f);
 				float width = right - left;
 
@@ -332,6 +336,11 @@ namespace Jazz2::UI
 				DrawTexture(*_owner->_auraTexture, scrimCenter - scrimSize * 0.5f, AuraScrimLayer, scrimSize,
 					Vector4f(1.0f, 0.0f, 1.0f, 0.0f), Colorf(0.0f, 0.0f, 0.0f, AuraScrimOpacity * _owner->_aura));
 			}
+		}
+
+		if (!PreferencesCache::ExtendUltrawideView) {
+			// Bars at the sides of a view much wider than 16:9, as the menu has
+			DrawSideBars(Rendering::UpscaleRenderPass::CalculateGameArea(ViewSize, Rendering::UpscaleRenderPass::MaxFillAspect), SideBarsLayer);
 		}
 
 		return true;

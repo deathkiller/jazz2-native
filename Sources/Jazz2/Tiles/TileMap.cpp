@@ -1593,9 +1593,9 @@ namespace Jazz2::Tiles
 		// Save the tile X at the left border so that we can roll back to it at the start of every row
 		std::int32_t tileXs = tileX;
 
-		// Calculate the last coordinates we want to draw to
-		float x3 = x1 + (TileSet::DefaultTileSize * 2) + cullingRect.W;
-		float y3 = y1 + (TileSet::DefaultTileSize * 2) + cullingRect.H;
+		// The last coordinates to draw to, three tiles past x1/y1 always reach past the far edge of the view (two didn't)
+		float x3 = x1 + (TileSet::DefaultTileSize * 3) + cullingRect.W;
+		float y3 = y1 + (TileSet::DefaultTileSize * 3) + cullingRect.H;
 
 #if defined(WITH_RHI_SOFTWARE) || defined(DEATH_TARGET_N64) || (defined(TILEMAP_OPAQUE_COVERAGE) && defined(WITH_ANGELSCRIPT))
 		// Whether every non-zero entry of the sprite palette (row 0, the one tile layers sample) is fully

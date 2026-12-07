@@ -81,6 +81,7 @@ namespace Jazz2
 	bool PreferencesCache::UnalignedViewport = false;
 	bool PreferencesCache::PreferVerticalSplitscreen = false;
 	bool PreferencesCache::PreferZoomOut = true;
+	bool PreferencesCache::ExtendUltrawideView = true;
 #if defined(RHI_LOW_POWER_GPU)
 	// Forced off (no menu item), the shader compiles dithering out on low-power GPUs anyway
 	DitheringScope PreferencesCache::Dithering = DitheringScope::None;
@@ -1135,6 +1136,7 @@ namespace
 					UnalignedViewport = ((boolOptions & BoolOptions::UnalignedViewport) == BoolOptions::UnalignedViewport);
 					PreferVerticalSplitscreen = ((boolOptions & BoolOptions::PreferVerticalSplitscreen) == BoolOptions::PreferVerticalSplitscreen);
 					PreferZoomOut = ((boolOptions & BoolOptions::PreferZoomOut) == BoolOptions::PreferZoomOut);
+					ExtendUltrawideView = ((boolOptions & BoolOptions::ExtendUltrawideView) == BoolOptions::ExtendUltrawideView);
 					Dithering = DitheringScope((std::uint64_t(boolOptions) >> DitheringShift) & 0x03);
 					if (Dithering == DitheringScope::None && (boolOptions & BoolOptions::Reserved) == BoolOptions::Reserved) {
 						// Dithering of the background layers of older versions
@@ -1660,6 +1662,7 @@ namespace
 		if (UnalignedViewport) boolOptions |= BoolOptions::UnalignedViewport;
 		if (PreferVerticalSplitscreen) boolOptions |= BoolOptions::PreferVerticalSplitscreen;
 		if (PreferZoomOut) boolOptions |= BoolOptions::PreferZoomOut;
+		if (ExtendUltrawideView) boolOptions |= BoolOptions::ExtendUltrawideView;
 		boolOptions |= BoolOptions((std::uint64_t(Dithering) & 0x03) << DitheringShift);
 		if (EnableReforgedGameplay) boolOptions |= BoolOptions::EnableReforgedGameplay;
 		if (EnableReforgedCamera) boolOptions |= BoolOptions::EnableReforgedCamera;

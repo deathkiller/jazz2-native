@@ -1,4 +1,6 @@
 program Antialiasing;
+// The interface drawn over the scene, premultiplied, its coverage is filtered along with the colors
+variant OVERLAY;
 
 uniform mat4 uProjectionMatrix;
 uniform mat4 uViewMatrix;
@@ -25,13 +27,28 @@ void vertex() {
 	vTexSizeInv = 1.0 / texRect.xy;
 }
 
-vec3 cubicHermite(vec3 A, vec3 B, vec3 C, vec3 D, float t) {
+// Only the overlay filters the coverage too
+#if OVERLAY
+#define PIX vec4
+#else
+#define PIX vec3
+#endif
+
+PIX Fetch(vec2 uv) {
+#if OVERLAY
+	return texture(uTexture, uv);
+#else
+	return texture(uTexture, uv).rgb;
+#endif
+}
+
+PIX cubicHermite(PIX A, PIX B, PIX C, PIX D, float t) {
 	float t2 = t*t;
 	float t3 = t*t*t;
-	vec3 a = -A/2.0 + (3.0*B)/2.0 - (3.0*C)/2.0 + D/2.0;
-	vec3 b = A - (5.0*B)/2.0 + 2.0*C - D / 2.0;
-	vec3 c = -A/2.0 + C/2.0;
-	vec3 d = B;
+	PIX a = -A/2.0 + (3.0*B)/2.0 - (3.0*C)/2.0 + D/2.0;
+	PIX b = A - (5.0*B)/2.0 + 2.0*C - D / 2.0;
+	PIX c = -A/2.0 + C/2.0;
+	PIX d = B;
 	return a*t3 + b*t2 + c*t + d;
 }
 
@@ -40,30 +57,36 @@ void fragment() {
 	vec2 pixel = floor(vPixelCoords) * vTexSizeInv - vec2(vTexSizeInv * 0.5);
 	vec2 vTexSizeInv2 = 2.0 * vTexSizeInv;
 
-	vec3 C00 = texture(uTexture, pixel + vec2(-vTexSizeInv.x, -vTexSizeInv.y)).rgb;
-	vec3 C10 = texture(uTexture, pixel + vec2(0.0, -vTexSizeInv.y)).rgb;
-	vec3 C20 = texture(uTexture, pixel + vec2(vTexSizeInv.x, -vTexSizeInv.y)).rgb;
-	vec3 C30 = texture(uTexture, pixel + vec2(vTexSizeInv2.x, -vTexSizeInv.y)).rgb;
+	PIX C00 = Fetch(pixel + vec2(-vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C10 = Fetch(pixel + vec2(0.0, -vTexSizeInv.y));
+	PIX C20 = Fetch(pixel + vec2(vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C30 = Fetch(pixel + vec2(vTexSizeInv2.x, -vTexSizeInv.y));
 
-	vec3 C01 = texture(uTexture, pixel + vec2(-vTexSizeInv.x, 0.0)).rgb;
-	vec3 C11 = texture(uTexture, pixel + vec2(0.0, 0.0)).rgb;
-	vec3 C21 = texture(uTexture, pixel + vec2(vTexSizeInv.x, 0.0)).rgb;
-	vec3 C31 = texture(uTexture, pixel + vec2(vTexSizeInv2.x, 0.0)).rgb;
+	PIX C01 = Fetch(pixel + vec2(-vTexSizeInv.x, 0.0));
+	PIX C11 = Fetch(pixel + vec2(0.0, 0.0));
+	PIX C21 = Fetch(pixel + vec2(vTexSizeInv.x, 0.0));
+	PIX C31 = Fetch(pixel + vec2(vTexSizeInv2.x, 0.0));
 
-	vec3 C02 = texture(uTexture, pixel + vec2(-vTexSizeInv.x , vTexSizeInv.y)).rgb;
-	vec3 C12 = texture(uTexture, pixel + vec2(0.0, vTexSizeInv.y)).rgb;
-	vec3 C22 = texture(uTexture, pixel + vec2(vTexSizeInv.x , vTexSizeInv.y)).rgb;
-	vec3 C32 = texture(uTexture, pixel + vec2(vTexSizeInv2.x, vTexSizeInv.y)).rgb;
+	PIX C02 = Fetch(pixel + vec2(-vTexSizeInv.x , vTexSizeInv.y));
+	PIX C12 = Fetch(pixel + vec2(0.0, vTexSizeInv.y));
+	PIX C22 = Fetch(pixel + vec2(vTexSizeInv.x , vTexSizeInv.y));
+	PIX C32 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv.y));
 
-	vec3 C03 = texture(uTexture, pixel + vec2(-vTexSizeInv.x, vTexSizeInv2.y)).rgb;
-	vec3 C13 = texture(uTexture, pixel + vec2(0.0, vTexSizeInv2.y)).rgb;
-	vec3 C23 = texture(uTexture, pixel + vec2(vTexSizeInv.x, vTexSizeInv2.y)).rgb;
-	vec3 C33 = texture(uTexture, pixel + vec2(vTexSizeInv2.x, vTexSizeInv2.y)).rgb;
+	PIX C03 = Fetch(pixel + vec2(-vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C13 = Fetch(pixel + vec2(0.0, vTexSizeInv2.y));
+	PIX C23 = Fetch(pixel + vec2(vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C33 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv2.y));
 
-	vec3 CP0X = cubicHermite(C00, C10, C20, C30, frac.x);
-	vec3 CP1X = cubicHermite(C01, C11, C21, C31, frac.x);
-	vec3 CP2X = cubicHermite(C02, C12, C22, C32, frac.x);
-	vec3 CP3X = cubicHermite(C03, C13, C23, C33, frac.x);
+	PIX CP0X = cubicHermite(C00, C10, C20, C30, frac.x);
+	PIX CP1X = cubicHermite(C01, C11, C21, C31, frac.x);
+	PIX CP2X = cubicHermite(C02, C12, C22, C32, frac.x);
+	PIX CP3X = cubicHermite(C03, C13, C23, C33, frac.x);
 
-	COLOR = vec4(cubicHermite(CP0X, CP1X, CP2X, CP3X, frac.y), 1.0);
+	PIX result = cubicHermite(CP0X, CP1X, CP2X, CP3X, frac.y);
+#if OVERLAY
+	// The curve may overshoot; colors aren't limited by the coverage, light drawn additively has none
+	COLOR = clamp(result, vec4(0.0), vec4(1.0));
+#else
+	COLOR = vec4(result, 1.0);
+#endif
 }

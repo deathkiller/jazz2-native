@@ -208,7 +208,7 @@ namespace Jazz2::Multiplayer
 	// TODO: levelState is unused, it needs to be set after LevelState::InitialUpdatePending is processed
 	MpLevelHandler::MpLevelHandler(IRootController* root, NetworkManager* networkManager, MpLevelHandler::LevelState levelState)
 		: LevelHandler(root), _networkManager(networkManager), _updateTimeLeft(1.0f), _gameTimeLeft(0.0f),
-			_levelState(LevelState::InitialUpdatePending), _forceResyncPending(true), _enableSpawning(true), _enqueuedPlaylistChange(false), _lastSpawnedActorId(-1), _spectateFollowActorId(SpectateFreeCamera), _spectateFocusActorId(SpectateFreeCamera), _waitingForPlayerCount(0),
+			_levelState(LevelState::InitialUpdatePending), _relevanceScale(1.0f, 1.0f), _forceResyncPending(true), _enableSpawning(true), _enqueuedPlaylistChange(false), _lastSpawnedActorId(-1), _spectateFollowActorId(SpectateFreeCamera), _spectateFocusActorId(SpectateFreeCamera), _waitingForPlayerCount(0),
 			_lastUpdated(0), _lastObjectDrawsUpdate(0), _seqNumWarped(0), _lastSentPressedActions(0), _suppressRemoting(false), _ignorePackets(false), _changingCharacterInLobby(false),
 			_controllableExternal(true), _autoWeightTreasure(false), _activePoll(VoteType::None), _activePollTimeLeft(0.0f), _recalcPositionInRoundTime(0.0f),
 			_overtimeTimeLeft(0.0f), _overtimeStarted(false), _raceFinishedCount(0), _roundStartedFrames(0.0f),
@@ -471,6 +471,10 @@ namespace Jazz2::Multiplayer
 
 	void MpLevelHandler::OnBeginFrame()
 	{
+		// Once per frame, every relevance test of the frame grows its box by it
+		Vector2i worldViewBound = GetWorldViewBound();
+		_relevanceScale = Vector2f((float)worldViewBound.X / (float)DefaultWidth, (float)worldViewBound.Y / (float)DefaultHeight);
+
 		LevelHandler::OnBeginFrame();
 
 		if (_isServer) {
@@ -524,6 +528,11 @@ namespace Jazz2::Multiplayer
 
 	void MpLevelHandler::OnEndFrame()
 	{
+		// The server allowed or forbade the larger view (a playlist entry, `/set`, a level script), it eases to the new size
+		if (_sceneSize.Y > 0 && !_assignedViewports.empty() && _appliedWorldViewBound != GetWorldViewBound()) {
+			CommitViewports();
+		}
+
 		LevelHandler::OnEndFrame();
 
 		if (_isServer && !_pendingScriptPlayerChanges.empty()) {
@@ -1453,13 +1462,16 @@ namespace Jazz2::Multiplayer
 		}
 
 		// The active game mode decides what reaching the level exit means; the host carries out that decision.
-		switch (_gameMode->OnLevelExitReached(*this, static_cast<MpPlayer*>(initiator))) {
+		auto* mpPlayer = runtime_cast<MpPlayer>(initiator);	// nullptr for a defeated boss or a level script
+		switch (_gameMode->OnLevelExitReached(*this, mpPlayer)) {
 			case LevelExitAction::Ignore:
 				// Competitive modes with no level-exit win condition (Battle / TeamBattle / Capture The Flag)
 				return;
 			case LevelExitAction::WarpToStartIncrementLap: {
 				// Race / TeamRace: warp the finisher back to the start line and count a lap (unless already warping)
-				auto* mpPlayer = static_cast<MpPlayer*>(initiator);
+				if (mpPlayer == nullptr) {
+					return;
+				}
 				if (mpPlayer->_currentTransition == nullptr ||
 					(mpPlayer->_currentTransition->State != AnimState::TransitionWarpIn && mpPlayer->_currentTransition->State != AnimState::TransitionWarpOut &&
 						mpPlayer->_currentTransition->State != AnimState::TransitionWarpInFreefall && mpPlayer->_currentTransition->State != AnimState::TransitionWarpOutFreefall)) {
@@ -1471,7 +1483,7 @@ namespace Jazz2::Multiplayer
 			case LevelExitAction::EndGameForInitiator:
 				// Treasure Hunt / Team Treasure Hunt: the escaping player (with enough treasure) wins the round
 				CalculatePositionInRound();
-				EndGame(static_cast<MpPlayer*>(initiator));
+				EndGame(mpPlayer);
 				return;
 			case LevelExitAction::ChangeToNextLevel:
 				break;	// Cooperation: proceed to the shared level-change code below
@@ -3036,6 +3048,11 @@ namespace Jazz2::Multiplayer
 		if (serverConfig.AutoBalanceTeams) {
 			flags |= 0x80;
 		}
+		// Appended after the rest, a client that doesn't know them stops reading before; resolved as the stacking
+		std::uint8_t flags2 = 0;
+		if (IsExtendedViewAllowed()) {
+			flags2 |= 0x01;
+		}
 
 		for (auto& [peer, peerDesc] : *_networkManager->GetPeers()) {
 			// Local splitscreen players read the game mode straight from the server configuration
@@ -3043,7 +3060,7 @@ namespace Jazz2::Multiplayer
 				continue;
 			}
 
-			MemoryStream packet(27);
+			MemoryStream packet(28);
 			packet.WriteValue<std::uint8_t>((std::uint8_t)LevelPropertyType::GameMode);
 			packet.WriteValue<std::uint8_t>(flags);
 			packet.WriteValue<std::uint8_t>((std::uint8_t)serverConfig.GameMode);
@@ -3056,6 +3073,7 @@ namespace Jazz2::Multiplayer
 			packet.WriteVariableUint32(serverConfig.TotalLaps);
 			packet.WriteVariableUint32(serverConfig.TotalTreasureCollected);
 			packet.WriteValue<std::uint8_t>(serverConfig.ColorizePlayersByTeam ? 1 : 0);
+			packet.WriteValue<std::uint8_t>(flags2);
 
 			_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::LevelSetProperty, packet);
 		}
@@ -3444,6 +3462,25 @@ namespace Jazz2::Multiplayer
 
 					SynchronizeGameMode();
 					std::size_t length = formatInto(infoBuffer, "Team selection set to \f[w:80]\f[c:#707070]{}\f[/c]\f[/w]", serverConfig.AllowTeamSelection ? "Enabled"_s : "Disabled"_s);
+					SendMessage(peer, UI::MessageLevel::Confirm, { infoBuffer, length });
+					return true;
+				} else if (variableName == "extendedview"_s) {
+					auto boolValue = StringUtils::lowercase(value.trimmed());
+					auto& serverConfig = _networkManager->GetServerConfiguration();
+					if (boolValue == "false"_s || boolValue == "off"_s || boolValue == "0"_s) {
+						serverConfig.AllowExtendedView = false;
+						serverConfig.AllowExtendedViewSet = true;
+					} else if (boolValue == "true"_s || boolValue == "on"_s || boolValue == "1"_s) {
+						serverConfig.AllowExtendedView = true;
+						serverConfig.AllowExtendedViewSet = true;
+					} else if (boolValue == "default"_s) {
+						serverConfig.AllowExtendedViewSet = false;
+					} else {
+						return false;
+					}
+
+					SynchronizeGameMode();
+					std::size_t length = formatInto(infoBuffer, "Extended view set to \f[w:80]\f[c:#707070]{}\f[/c]\f[/w]", IsExtendedViewAllowed() ? "Enabled"_s : "Disabled"_s);
 					SendMessage(peer, UI::MessageLevel::Confirm, { infoBuffer, length });
 					return true;
 				}
@@ -6101,10 +6138,15 @@ namespace Jazz2::Multiplayer
 				std::uint32_t totalLaps = packet.ReadVariableUint32();
 				std::uint32_t totalTreasureCollected = packet.ReadVariableUint32();
 				bool colorizePlayersByTeam = (packet.ReadValue<std::uint8_t>() != 0);
+				// Not sent by older servers, where it reads as zero
+				std::uint8_t flags2 = packet.ReadValue<std::uint8_t>();
 
 				LOGD("[MP] ServerPacketType::LevelSetProperty::GameMode - mode: {}", gameMode);
 
 				auto& serverConfig = _networkManager->GetServerConfiguration();
+				// Already resolved by the server; the view eases to the new size, see OnEndFrame()
+				serverConfig.AllowExtendedView = (flags2 & 0x01) != 0;
+				serverConfig.AllowExtendedViewSet = true;
 				serverConfig.GameMode = gameMode;
 				serverConfig.ColorizePlayersByTeam = colorizePlayersByTeam;
 				serverConfig.ReforgedGameplay = (flags & 0x01) != 0;
@@ -8938,6 +8980,75 @@ namespace Jazz2::Multiplayer
 		return std::make_unique<UI::Multiplayer::MpHUD>(this);
 	}
 
+	LevelHandler::ViewportSetup MpLevelHandler::GetViewportSetup(std::int32_t width, std::int32_t height)
+	{
+		using Rendering::UpscaleRenderPass;
+
+		ViewportSetup setup = LevelHandler::GetViewportSetup(width, height);
+		_appliedWorldViewBound = GetWorldViewBound();
+#if defined(WITH_EDITOR)
+		// The level editor shows and reveals a play-test at the size of the game view
+		if (IsEditorPlayTest()) {
+			return setup;
+		}
+#endif
+		Vector2i bound = Vector2i(DefaultWidth, DefaultHeight);
+		if constexpr (UpscaleRenderPass::HasExtendedView) {
+			bound = GetWorldViewBound();
+		}
+		setup.SceneBound = bound;
+		if (_isLocalSession) {
+			// Everybody shares the screen, as in a single-player game
+			if (bound != Vector2i(DefaultWidth, DefaultHeight)) {
+				setup.SceneSize = UpscaleRenderPass::CalculateViewSize(width, height, bound.X, bound.Y);
+				setup.GameArea = UpscaleRenderPass::CalculateGameArea(setup.SceneSize, GetLocalMaxViewAspect());
+			}
+		} else if constexpr (UpscaleRenderPass::HasExtendedView) {
+			// Online, wider than 16:9 never shows more - a little wider shows fewer rows, a lot wider gets bars at the sides
+			float maxAspect = std::min(UpscaleRenderPass::MaxFillAspect, GetMaxViewAspect());
+			setup.SceneSize = UpscaleRenderPass::CalculateFairViewSize(width, height, bound.X, bound.Y, maxAspect);
+			setup.GameArea = UpscaleRenderPass::CalculateGameArea(setup.SceneSize, maxAspect);
+		} else {
+			// The interface shares the view with the world here, so a display wider than 16:9 gets bars at the sides
+			setup.GameArea = UpscaleRenderPass::CalculateGameArea(setup.SceneSize, UpscaleRenderPass::StandardAspect);
+		}
+		return setup;
+	}
+
+	Vector2i MpLevelHandler::CalculateMaxWorldViewSize() const
+	{
+		// The server activates the events around the remote players too, whose views it doesn't know
+		Vector2i size = LevelHandler::CalculateMaxWorldViewSize();
+		if (_isServer && !_isLocalSession) {
+			Vector2i bound = GetWorldViewBound();
+			size.X = std::max(size.X, bound.X);
+			size.Y = std::max(size.Y, bound.Y);
+		}
+		return size;
+	}
+
+	bool MpLevelHandler::CanReleaseViewTransition() const
+	{
+		return (LevelHandler::CanReleaseViewTransition() && (_inGameLobby == nullptr || !_inGameLobby->IsVisible()));
+	}
+
+	Vector2i MpLevelHandler::GetWorldViewBound() const
+	{
+		using Rendering::UpscaleRenderPass;
+
+		if (!IsExtendedViewAllowed()) {
+			return Vector2i(DefaultWidth, DefaultHeight);
+		}
+		Vector2i bound = Vector2i(UpscaleRenderPass::ExtendedViewWidth, UpscaleRenderPass::ExtendedViewHeight);
+		// A level script may limit it, but never below the default view
+		Vector2i maxViewSize = GetMaxViewSize();
+		if (maxViewSize.X > 0 && maxViewSize.Y > 0) {
+			bound.X = std::clamp(maxViewSize.X, DefaultWidth, bound.X);
+			bound.Y = std::clamp(maxViewSize.Y, DefaultHeight, bound.Y);
+		}
+		return bound;
+	}
+
 	void MpLevelHandler::SpawnPlayers(const LevelInitialization& levelInit)
 	{
 		if (!_isServer) {
@@ -9841,6 +9952,16 @@ namespace Jazz2::Multiplayer
 				serverConfig.GameMode == MpGameMode::Cooperation);
 	}
 
+	bool MpLevelHandler::IsExtendedViewAllowed() const
+	{
+		// An explicit setting wins, unset Cooperation keeps its story view; a client gets the resolved value as explicit
+		const auto& serverConfig = _networkManager->GetServerConfiguration();
+		if (serverConfig.AllowExtendedViewSet) {
+			return serverConfig.AllowExtendedView;
+		}
+		return (serverConfig.GameMode != MpGameMode::Cooperation);
+	}
+
 	bool MpLevelHandler::IsLedgeClimbEnabled(const Actors::Player* player) const
 	{
 		// The server decides whether it can be used at all, the player can only turn it off - a remote player by the
@@ -10596,15 +10717,16 @@ namespace Jazz2::Multiplayer
 		}
 	}
 
-	bool MpLevelHandler::IsRelevantToPeer(const PeerDescriptor& peerDesc, Vector2f pos)
+	bool MpLevelHandler::IsRelevantToPeer(const PeerDescriptor& peerDesc, Vector2f pos) const
 	{
 		return (peerDesc.Player != nullptr && IsWithinRelevance(peerDesc.Player->_pos, pos, true));
 	}
 
-	bool MpLevelHandler::IsWithinRelevance(Vector2f center, Vector2f pos, bool wasRelevant)
+	bool MpLevelHandler::IsWithinRelevance(Vector2f center, Vector2f pos, bool wasRelevant) const
 	{
-		float halfWidth = (wasRelevant ? RelevanceLeaveHalfWidth : RelevanceEnterHalfWidth);
-		float halfHeight = (wasRelevant ? RelevanceLeaveHalfHeight : RelevanceEnterHalfHeight);
+		// The box grows with the largest view a peer may have
+		float halfWidth = (wasRelevant ? RelevanceLeaveHalfWidth : RelevanceEnterHalfWidth) * _relevanceScale.X;
+		float halfHeight = (wasRelevant ? RelevanceLeaveHalfHeight : RelevanceEnterHalfHeight) * _relevanceScale.Y;
 		return (std::abs(pos.X - center.X) <= halfWidth && std::abs(pos.Y - center.Y) <= halfHeight);
 	}
 
@@ -14205,6 +14327,9 @@ namespace Jazz2::Multiplayer
 		// The RESOLVED value, so a client does not have to know whether it was configured or inferred
 		if (IsPlayerStackingEnabled()) {
 			flags |= 0x10;
+		}
+		if (IsExtendedViewAllowed()) {
+			flags |= 0x20;
 		}
 
 		packet.ReserveCapacity(29 + _levelName.size());

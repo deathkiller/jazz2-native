@@ -589,8 +589,17 @@ namespace Jazz2::Resources
 		ResizeMonochrome,					/**< Monochrome upscaling */
 		ResizeSabr,							/**< SABR upscaling */
 		ResizeCleanEdge,					/**< CleanEdge upscaling */
+		// The interface drawn over a scene of another size, see Rendering::UpscaleRenderPass::HasExtendedView
+		ResizeHQ2xOverlay,					/**< Premultiplied overlay variant of @ref ResizeHQ2x */
+		Resize3xBrzOverlay,					/**< Premultiplied overlay variant of @ref Resize3xBrz */
+		ResizeCrtScanlinesOverlay,			/**< Premultiplied overlay variant of @ref ResizeCrtScanlines */
+		ResizeCrtShadowMaskOverlay,			/**< Premultiplied overlay variant of @ref ResizeCrtShadowMask */
+		ResizeCrtApertureGrilleOverlay,		/**< Premultiplied overlay variant of @ref ResizeCrtApertureGrille */
+		ResizeMonochromeOverlay,			/**< Premultiplied overlay variant of @ref ResizeMonochrome */
+		ResizeSabrOverlay,					/**< Premultiplied overlay variant of @ref ResizeSabr */
 #endif
 		Antialiasing,						/**< Antialiasing */
+		AntialiasingOverlay,				/**< Premultiplied overlay variant of @ref Antialiasing */
 		Transition,							/**< Screen transition effect */
 		TouchCircle,						/**< Touch control circle */
 

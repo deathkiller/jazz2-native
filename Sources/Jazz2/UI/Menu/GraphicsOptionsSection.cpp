@@ -4,6 +4,7 @@
 #include "../Font.h"
 #include "../../ContentResolver.h"
 #include "../../PreferencesCache.h"
+#include "../../Rendering/UpscaleRenderPass.h"
 
 #include "../../../nCine/Application.h"
 #include "../../../nCine/Base/FrameTimer.h"
@@ -298,6 +299,25 @@ namespace Jazz2::UI::Menu
 				_isDirty = true;
 			});
 #endif
+#if !defined(DEATH_TARGET_SWITCH)
+		// A display wider than 16:9 is shown more of the level to the sides, or a 16:9 box with bars
+		if constexpr (Rendering::UpscaleRenderPass::HasExtendedView) {
+#	if defined(DEATH_TARGET_WINDOWS_RT)
+			if (Environment::CurrentDeviceType != DeviceType::Xbox)
+#	endif
+			{
+				// TRANSLATORS: Menu item in Options > Graphics section, a display wider than 2:1 shows more of the level to the sides instead of black bars
+				list->Add<ChoiceItem>(_("Fill Ultrawide Screen"),
+					// TRANSLATORS: Option for on/off items in Options > Graphics section
+					[]() -> StringView { return (PreferencesCache::ExtendUltrawideView ? _("Enabled") : _("Disabled")); },
+					[this](std::int32_t) {
+						PreferencesCache::ExtendUltrawideView = !PreferencesCache::ExtendUltrawideView;
+						_root->ApplyPreferencesChanges(ChangedPreferencesType::Graphics);
+						_isDirty = true;
+					});
+			}
+		}
+#endif
 		// TRANSLATORS: Menu item in Options > Graphics section
 		list->Add<ListItem>(_("Safe Area"), [root]() { root->SwitchToSection<SafeAreaOptionsSection>(); });
 		// TRANSLATORS: Menu item in Options > Graphics section
@@ -378,6 +398,9 @@ namespace Jazz2::UI::Menu
 		if (PreferencesCache::PerformanceMetrics != PerformanceMetricsLevel::Off) {
 			Vector2i viewSize = canvas->ViewSize;
 			Rectf view = PreferencesCache::ApplySafeArea(Rectf(0.0f, 0.0f, (float)viewSize.X, (float)viewSize.Y), viewSize);
+			// Not in the bars at the sides of the view
+			Recti visible = _root->GetVisibleBounds();
+			view.Intersect(Rectf((float)visible.X, (float)visible.Y, (float)visible.W, (float)visible.H));
 			float metricsRight = view.X + view.W - 4.0f;
 			float metricsTop = view.Y + 1.0f;
 #if defined(DEATH_TARGET_ANDROID)

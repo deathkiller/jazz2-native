@@ -1,6 +1,7 @@
 #include "MenuTransition.h"
 #include "MenuSection.h"
 #include "../Canvas.h"
+#include "../../Rendering/UpscaleRenderPass.h"
 
 #include <algorithm>
 #include <utility>
@@ -87,8 +88,9 @@ namespace Jazz2::UI::Menu
 	void MenuTransition::ApplyTransform(Canvas* canvas, bool incoming, Vector2i viewSize) const
 	{
 		float p = _info.Ease(std::clamp(_progress, 0.0f, 1.0f));
-		float w = (float)viewSize.X;
+		// The width of the menu, a view wider than 16:9 keeps it in the middle
 		float h = (float)viewSize.Y;
+		float w = std::min((float)viewSize.X, h * Rendering::UpscaleRenderPass::StandardAspect);
 		bool forward = (_state == State::Forward);
 
 		Vector2f offset = Vector2f::Zero;
@@ -123,7 +125,7 @@ namespace Jazz2::UI::Menu
 					scale = 1.0f + 0.1f * p;
 					alpha = 1.0f - p;
 				}
-				Vector2f pivot = Vector2f(w * 0.5f, h * 0.5f);
+				Vector2f pivot = Vector2f(viewSize.X * 0.5f, h * 0.5f);
 				offset = pivot * (1.0f - scale);
 				break;
 			}

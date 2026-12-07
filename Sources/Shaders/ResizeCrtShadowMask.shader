@@ -1,4 +1,6 @@
 program ResizeCrtShadowMask;
+// The scene with an interface of another size over it, both shown through the same screen
+variant OVERLAY;
 
 #include "Include/ResizeCrtVs.inc"
 
@@ -16,6 +18,9 @@ program ResizeCrtShadowMask;
 #define shape 2.0
 
 uniform sampler2D uTexture : texture_unit(0);
+#if OVERLAY
+uniform sampler2D uTextureOverlay : texture_unit(1);
+#endif
 
 #if SIMPLE_LINEAR_GAMMA
 	float ToLinear1(float c) {
@@ -50,10 +55,18 @@ uniform sampler2D uTexture : texture_unit(0);
 // Also zero's off screen.
 vec3 Fetch(vec2 pos, vec2 off, vec2 texture_size) {
 	pos=(floor(pos*texture_size.xy+off)+vec2(0.5,0.5))/texture_size.xy;
-#if SIMPLE_LINEAR_GAMMA
-	return ToLinear(vec3(brightboost) * pow(texture(uTexture,pos.xy).rgb, 2.2));
+#if OVERLAY
+	// The interface is premultiplied and of another size, it's read in between its pixels
+	vec4 overlay = texture(uTextureOverlay,pos.xy);
+	vec3 rgb = overlay.rgb + texture(uTexture,pos.xy).rgb * (1.0 - overlay.a);
 #else
-	return ToLinear(vec3(brightboost) * texture(uTexture,pos.xy).rgb);
+	// Not "color", the software transpiler declines a local shadowing InstanceBlock::color
+	vec3 rgb = texture(uTexture,pos.xy).rgb;
+#endif
+#if SIMPLE_LINEAR_GAMMA
+	return ToLinear(vec3(brightboost) * pow(rgb, vec3(2.2)));
+#else
+	return ToLinear(vec3(brightboost) * rgb);
 #endif
 }
 

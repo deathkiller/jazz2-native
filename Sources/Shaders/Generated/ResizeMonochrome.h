@@ -182,6 +182,182 @@ void main() {
 		{ "uTexture", 0 },
 	};
 
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeMonochrome_OVERLAY_Vs[] =
+R"__SHDR__(#line 1
+
+out highp vec2 vPixelCoords;
+out highp vec2 vTexCoords;
+
+uniform mat4 uProjectionMatrix;
+uniform mat4 uViewMatrix;
+
+layout (std140) uniform InstanceBlock
+{
+	mat4 modelMatrix;
+	vec4 color;
+	vec4 texRect;
+	vec2 spriteSize;
+};
+
+
+
+uniform sampler2D uTextureOverlay;
+
+void main()
+{
+	vec2 aPosition = vec2(1.0 - float(gl_VertexID >> 1), float(gl_VertexID % 2));
+	vec4 position = vec4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+
+	gl_Position = uProjectionMatrix * uViewMatrix * modelMatrix * position;
+	vPixelCoords = aPosition * texRect.xy;
+	vTexCoords = aPosition;
+}
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeMonochrome_OVERLAY_Vs100[] =
+R"__SHDR__(attribute vec2 aQuadCorner;
+#line 1
+
+varying highp vec2 vPixelCoords;
+varying highp vec2 vTexCoords;
+
+uniform mat4 uProjectionMatrix;
+uniform mat4 uViewMatrix;
+
+	uniform mat4 modelMatrix;
+	uniform vec4 color;
+	uniform vec4 texRect;
+	uniform vec2 spriteSize;
+
+
+
+uniform sampler2D uTextureOverlay;
+
+void main()
+{
+	vec2 aPosition = vec2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	vec4 position = vec4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+
+	gl_Position = uProjectionMatrix * uViewMatrix * modelMatrix * position;
+	vPixelCoords = aPosition * texRect.xy;
+	vTexCoords = aPosition;
+}
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeMonochrome_OVERLAY_Fs[] =
+R"__SHDR__(#line 1
+
+#ifdef GL_ES
+precision mediump float;
+#endif
+
+in highp vec2 vPixelCoords;
+in highp vec2 vTexCoords;
+
+uniform sampler2D uTexture;
+uniform sampler2D uTextureOverlay;
+
+float dither4x4(vec2 cell, float brightness) {
+	vec2 fine = floor(cell);
+	vec2 coarse = floor(fine * 0.5);
+	float bayerValue = fract(fine.y * 0.5 + fine.x * fine.x * 0.75) + fract(coarse.y * 0.5 + coarse.x * coarse.x * 0.75) * 0.25 + 0.0625;
+	return brightness + (brightness < bayerValue ? -0.05 : 0.1);
+}
+
+out vec4 COLOR;
+
+void main() {
+	vec4 overlay = texture(uTextureOverlay, vTexCoords);
+	vec3 rgb = overlay.rgb + texture(uTexture, vTexCoords).rgb * (1.0 - overlay.a);
+	float gray = dot(((rgb - vec3(0.5)) * vec3(1.4, 1.2, 1.0)) + vec3(0.5), vec3(0.3, 0.7, 0.1));
+	gray = dither4x4(mod(vPixelCoords, 4.0), gray);
+	float palette = (abs(1.0 - gray) * 0.75) + 0.125;
+
+	if (palette < 0.25) {
+		rgb = vec3(0.675, 0.710, 0.420);
+	} else if (palette < 0.5) {
+		rgb = vec3(0.463, 0.518, 0.283);
+	} else if (palette < 0.75) {
+		rgb = vec3(0.247, 0.314, 0.247);
+	} else {
+		rgb = vec3(0.1, 0.134, 0.151);
+	}
+	COLOR = vec4(rgb, 1.0);
+}
+
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeMonochrome_OVERLAY_Fs100[] =
+R"__SHDR__(#line 1
+
+precision mediump float;
+
+varying highp vec2 vPixelCoords;
+varying highp vec2 vTexCoords;
+
+uniform sampler2D uTexture;
+uniform sampler2D uTextureOverlay;
+
+float dither4x4(vec2 cell, float brightness) {
+	vec2 fine = floor(cell);
+	vec2 coarse = floor(fine * 0.5);
+	float bayerValue = fract(fine.y * 0.5 + fine.x * fine.x * 0.75) + fract(coarse.y * 0.5 + coarse.x * coarse.x * 0.75) * 0.25 + 0.0625;
+	return brightness + (brightness < bayerValue ? -0.05 : 0.1);
+}
+
+
+void main() {
+	vec4 COLOR;
+	vec4 overlay = texture2D(uTextureOverlay, vTexCoords);
+	vec3 rgb = overlay.rgb + texture2D(uTexture, vTexCoords).rgb * (1.0 - overlay.a);
+	float gray = dot(((rgb - vec3(0.5)) * vec3(1.4, 1.2, 1.0)) + vec3(0.5), vec3(0.3, 0.7, 0.1));
+	gray = dither4x4(mod(vPixelCoords, 4.0), gray);
+	float palette = (abs(1.0 - gray) * 0.75) + 0.125;
+
+	if (palette < 0.25) {
+		rgb = vec3(0.675, 0.710, 0.420);
+	} else if (palette < 0.5) {
+		rgb = vec3(0.463, 0.518, 0.283);
+	} else if (palette < 0.75) {
+		rgb = vec3(0.247, 0.314, 0.247);
+	} else {
+		rgb = vec3(0.1, 0.134, 0.151);
+	}
+	COLOR = vec4(rgb, 1.0);
+	gl_FragColor = COLOR;
+}
+
+)__SHDR__";
+#endif
+
+	inline constexpr ShaderCompiler::Uniform ResizeMonochrome_OVERLAY_Uniforms[] = {
+		{ "uProjectionMatrix", ShaderCompiler::UniformType::Mat4, 0 },
+		{ "uViewMatrix", ShaderCompiler::UniformType::Mat4, 0 },
+	};
+
+	inline constexpr ShaderCompiler::BlockMember ResizeMonochrome_OVERLAY_Block0_Members[] = {
+		{ "modelMatrix", ShaderCompiler::UniformType::Mat4, 0, 0 },
+		{ "color", ShaderCompiler::UniformType::Vec4, 0, 64 },
+		{ "texRect", ShaderCompiler::UniformType::Vec4, 0, 80 },
+		{ "spriteSize", ShaderCompiler::UniformType::Vec2, 0, 96 },
+	};
+
+	inline constexpr ShaderCompiler::UniformBlock ResizeMonochrome_OVERLAY_Blocks[] = {
+		{ "InstanceBlock", 112, 0, 4, ResizeMonochrome_OVERLAY_Block0_Members },
+	};
+
+	inline constexpr ShaderCompiler::TextureBinding ResizeMonochrome_OVERLAY_Textures[] = {
+		{ "uTextureOverlay", 1 },
+		{ "uTexture", 0 },
+	};
+
 	inline constexpr ShaderCompiler::ProgramVariant ResizeMonochrome_Variants[] = {
 		{ "", "",
 #if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
@@ -212,8 +388,37 @@ void main() {
 #else
 			nullptr, nullptr },
 #endif
+		{ "OVERLAY", "OVERLAY",
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+			ResizeMonochrome_OVERLAY_Vs, ResizeMonochrome_OVERLAY_Fs,
+#else
+			nullptr, nullptr,
+#endif
+			2, ResizeMonochrome_OVERLAY_Uniforms, 1, ResizeMonochrome_OVERLAY_Blocks, 2, ResizeMonochrome_OVERLAY_Textures, 0, nullptr,
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+			ResizeMonochrome_OVERLAY_Vs100, ResizeMonochrome_OVERLAY_Fs100,
+#else
+			nullptr, nullptr,
+#endif
+#if defined(WITH_RHI_D3D11)
+			ResizeMonochrome_OVERLAY_VsHlsl, ResizeMonochrome_OVERLAY_FsHlsl,
+			ResizeMonochrome_OVERLAY_VsDxbc, ResizeMonochrome_OVERLAY_VsDxbcSize, ResizeMonochrome_OVERLAY_FsDxbc, ResizeMonochrome_OVERLAY_FsDxbcSize,
+#else
+			nullptr, nullptr,
+			nullptr, 0, nullptr, 0,
+#endif
+#if defined(WITH_RHI_VULKAN)
+			ResizeMonochrome_OVERLAY_VkVs, ResizeMonochrome_OVERLAY_VkVsSize, ResizeMonochrome_OVERLAY_VkFs, ResizeMonochrome_OVERLAY_VkFsSize,
+#else
+			nullptr, 0, nullptr, 0,
+#endif
+#if defined(WITH_RHI_METAL)
+			ResizeMonochrome_OVERLAY_VsMsl, ResizeMonochrome_OVERLAY_FsMsl },
+#else
+			nullptr, nullptr },
+#endif
 	};
 
-	inline constexpr ShaderCompiler::Program ResizeMonochrome = { "ResizeMonochrome", 0, 1, ResizeMonochrome_Variants };
+	inline constexpr ShaderCompiler::Program ResizeMonochrome = { "ResizeMonochrome", 0, 2, ResizeMonochrome_Variants };
 }
 #endif

@@ -128,6 +128,13 @@ namespace Jazz2::UI::Multiplayer
 		UpdateSpectateHud(timeMult);
 	}
 
+	float MpHUD::GetHudScale(const Rectf& view) const
+	{
+		// Any viewport smaller than the part of the view the world is shown in
+		Rectf area = _levelHandler->GetHudGameArea();
+		return (view.W < area.W - 1.0f || view.H < area.H - 1.0f ? SplitscreenHudScale : 1.0f);
+	}
+
 	void MpHUD::UpdateSpectateHud(float timeMult)
 	{
 		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
@@ -383,7 +390,7 @@ namespace Jazz2::UI::Multiplayer
 				Alignment::TopLeft, Font::DefaultColor, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
 		} else if (mpLevelHandler->_levelState == MpLevelHandler::LevelState::Running && mpLevelHandler->_overtimeStarted) {
 			// Somebody already finished the race, so the players still on the track are running out of time
-			float hudScale = (view.W < ViewSize.X - 1.0f || view.H < ViewSize.Y - 1.0f ? SplitscreenHudScale : 1.0f);
+			float hudScale = GetHudScale(view);
 			float overtimeX, overtimeY;
 			if (player->GetPlayerType() == PlayerType::Spectate) {
 				// Spectators get no race HUD at all, only the "Spectating" label this goes right underneath
@@ -428,7 +435,7 @@ namespace Jazz2::UI::Multiplayer
 		}
 
 		// Shrink the multiplayer HUD in splitscreen (any viewport smaller than the full screen) so it takes less room
-		_hudScale = (view.W < ViewSize.X - 1.0f || view.H < ViewSize.Y - 1.0f ? SplitscreenHudScale : 1.0f);
+		_hudScale = GetHudScale(view);
 
 		// Team score header (centered at the top) in team game modes
 		if (IsTeamGameMode(serverConfig.GameMode)) {
@@ -464,7 +471,7 @@ namespace Jazz2::UI::Multiplayer
 
 		// A spectator has no score HUD of its own, but the leaderboard and the minimap are scaled the same way the
 		// players' HUD is (see OnDrawScore()), so they don't take over a small splitscreen viewport
-		_hudScale = (view.W < ViewSize.X - 1.0f || view.H < ViewSize.Y - 1.0f ? SplitscreenHudScale : 1.0f);
+		_hudScale = GetHudScale(view);
 
 		// The controls are needed before the round starts too, a spectator can join during the pre-game
 		DrawSpectateControls(view, adjustedView, player);

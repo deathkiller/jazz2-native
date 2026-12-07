@@ -3,6 +3,7 @@
 #include "../Main.h"
 #include "LevelInitialization.h"
 #include "Compatibility/ConversionProgress.h"
+#include "../nCine/Primitives/Vector2.h"
 
 #if defined(WITH_MULTIPLAYER)
 #	include "Multiplayer/ServerInitialization.h"
@@ -42,6 +43,14 @@ namespace Jazz2
 		};
 
 		DEATH_PRIVATE_ENUM_FLAGS(Flags);
+
+		/** @brief How the previous state handler showed the world, see @ref GetLastSceneView() */
+		struct SceneViewInfo {
+			/** @brief Height of the view the world was shown at, 0 if unknown */
+			std::int32_t Height;
+			/** @brief The largest size the world could be shown at, empty for the default one */
+			nCine::Vector2i Bound;
+		};
 
 		/** @brief Creates a new instance */
 		IRootController() { }
@@ -100,6 +109,12 @@ namespace Jazz2
 		 * some other reason never shows a bar.
 		 */
 		virtual float GetInitializationProgress() const = 0;
+		/**
+		 * @brief Returns how the previous state handler showed the world
+		 *
+		 * A level whose view may be of another size eases from it to its own.
+		 */
+		virtual SceneViewInfo GetLastSceneView() const = 0;
 
 		/**
 		 * @brief Recreates level cache from `Source` directory

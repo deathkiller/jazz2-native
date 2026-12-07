@@ -65,6 +65,7 @@ namespace Jazz2::UI::Menu
 		Vector2i GetViewSize() const override {
 			return _canvasBackground->ViewSize;
 		}
+		Recti GetVisibleBounds() const override;
 
 		/** @brief Returns `true` if the level handler is on a local session */
 		bool IsLocalSession() const;
@@ -107,8 +108,6 @@ namespace Jazz2::UI::Menu
 
 		private:
 			InGameMenu* _owner;
-
-			void DrawViewportSeparators();
 		};
 
 		class MenuClippedCanvas : public Canvas

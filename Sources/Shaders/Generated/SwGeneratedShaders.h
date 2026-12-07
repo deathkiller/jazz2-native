@@ -1655,7 +1655,8 @@ static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_Fetch(const nCine:
 	(void)unis;
 	(void)in;
 	pos = (floor(pos * texture_size.xy() + off) + vec2(0.5f, 0.5f)) / texture_size.xy();
-	return ResizeCrtApertureGrille_ToLinear(in, vec3(1.1f) * swTexture(in, 0, pos.xy()).rgb());
+	vec3 rgb = swTexture(in, 0, pos.xy()).rgb();
+	return ResizeCrtApertureGrille_ToLinear(in, vec3(1.1f) * rgb);
 }
 
 static nCine::RHI::Software::sw::vec2 ResizeCrtApertureGrille_Dist(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 texture_size)
@@ -1849,6 +1850,274 @@ void ResizeCrtApertureGrille_Fragment(const nCine::RHI::Software::FragmentShader
 	packColor(COLOR, in.rgba);
 }
 
+		// --- ResizeCrtApertureGrille_OVERLAY ---
+struct ResizeCrtApertureGrille_OVERLAY_Uniforms
+{
+	nCine::RHI::Software::sw::vec2 vTexSize;
+	nCine::RHI::Software::sw::vec2 vViewSize;
+};
+
+void ResizeCrtApertureGrille_OVERLAY_ComputeVaryings(void* inputs, const std::uint8_t* instanceBlock)
+{
+	using namespace nCine::RHI::Software::sw;
+	ResizeCrtApertureGrille_OVERLAY_Uniforms* io = static_cast<ResizeCrtApertureGrille_OVERLAY_Uniforms*>(inputs);
+	(void)io;
+	(void)instanceBlock;
+	io->vTexSize = (*reinterpret_cast<const vec4*>(instanceBlock + 80)).xy();
+	io->vViewSize = (*reinterpret_cast<const vec2*>(instanceBlock + 96));
+}
+
+static float ResizeCrtApertureGrille_OVERLAY_ToLinear1(const nCine::RHI::Software::FragmentShaderInput& in, float c)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	if (1 == 0) {
+		return c;
+	}
+	return c <= 0.04045f ? c / 12.92f : pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_ToLinear(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 c)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	if (1 == 0) {
+		return c;
+	}
+	return vec3(ResizeCrtApertureGrille_OVERLAY_ToLinear1(in, c.r), ResizeCrtApertureGrille_OVERLAY_ToLinear1(in, c.g), ResizeCrtApertureGrille_OVERLAY_ToLinear1(in, c.b));
+}
+
+static float ResizeCrtApertureGrille_OVERLAY_ToSrgb1(const nCine::RHI::Software::FragmentShaderInput& in, float c)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	if (1 == 0) {
+		return c;
+	}
+	return c < 0.0031308f ? c * 12.92f : 1.055f * pow(c, 0.41666f) - 0.055f;
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_ToSrgb(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 c)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	if (1 == 0) {
+		return c;
+	}
+	return vec3(ResizeCrtApertureGrille_OVERLAY_ToSrgb1(in, c.r), ResizeCrtApertureGrille_OVERLAY_ToSrgb1(in, c.g), ResizeCrtApertureGrille_OVERLAY_ToSrgb1(in, c.b));
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_Fetch(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	pos = (floor(pos * texture_size.xy() + off) + vec2(0.5f, 0.5f)) / texture_size.xy();
+	vec4 overlay = swTexture(in, 1, pos.xy());
+	vec3 rgb = overlay.rgb() + swTexture(in, 0, pos.xy()).rgb() * (1.0f - overlay.a);
+	return ResizeCrtApertureGrille_OVERLAY_ToLinear(in, vec3(1.1f) * rgb);
+}
+
+static nCine::RHI::Software::sw::vec2 ResizeCrtApertureGrille_OVERLAY_Dist(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	pos = pos * texture_size.xy();
+	return -(pos - floor(pos) - vec2(0.5f, 0.5f));
+}
+
+static float ResizeCrtApertureGrille_OVERLAY_Gaus(const nCine::RHI::Software::FragmentShaderInput& in, float pos, float scale)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	return exp2(scale * pow(abs(pos), 2.0f));
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_Horz3(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 b = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(-1.0f, off), texture_size);
+	vec3 c = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(0.0f, off), texture_size);
+	vec3 d = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(1.0f, off), texture_size);
+	float dst = ResizeCrtApertureGrille_OVERLAY_Dist(in, pos, texture_size).x;
+	float scale = -3.0f;
+	float wb = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst - 1.0f, scale);
+	float wc = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 0.0f, scale);
+	float wd = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 1.0f, scale);
+	return (b * wb + c * wc + d * wd) / (wb + wc + wd);
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_Horz5(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 a = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(-2.0f, off), texture_size);
+	vec3 b = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(-1.0f, off), texture_size);
+	vec3 c = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(0.0f, off), texture_size);
+	vec3 d = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(1.0f, off), texture_size);
+	vec3 e = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(2.0f, off), texture_size);
+	float dst = ResizeCrtApertureGrille_OVERLAY_Dist(in, pos, texture_size).x;
+	float scale = -3.0f;
+	float wa = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst - 2.0f, scale);
+	float wb = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst - 1.0f, scale);
+	float wc = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 0.0f, scale);
+	float wd = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 1.0f, scale);
+	float we = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 2.0f, scale);
+	return (a * wa + b * wb + c * wc + d * wd + e * we) / (wa + wb + wc + wd + we);
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_Horz7(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 a = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(-3.0f, off), texture_size);
+	vec3 b = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(-2.0f, off), texture_size);
+	vec3 c = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(-1.0f, off), texture_size);
+	vec3 d = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(0.0f, off), texture_size);
+	vec3 e = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(1.0f, off), texture_size);
+	vec3 f = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(2.0f, off), texture_size);
+	vec3 g = ResizeCrtApertureGrille_OVERLAY_Fetch(in, pos, vec2(3.0f, off), texture_size);
+	float dst = ResizeCrtApertureGrille_OVERLAY_Dist(in, pos, texture_size).x;
+	float scale = -1.5f;
+	float wa = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst - 3.0f, scale);
+	float wb = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst - 2.0f, scale);
+	float wc = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst - 1.0f, scale);
+	float wd = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 0.0f, scale);
+	float we = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 1.0f, scale);
+	float wf = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 2.0f, scale);
+	float wg = ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + 3.0f, scale);
+	return (a * wa + b * wb + c * wc + d * wd + e * we + f * wf + g * wg) / (wa + wb + wc + wd + we + wf + wg);
+}
+
+static float ResizeCrtApertureGrille_OVERLAY_Scan(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	float dst = ResizeCrtApertureGrille_OVERLAY_Dist(in, pos, texture_size).y;
+	return ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + off, -8.0f);
+}
+
+static float ResizeCrtApertureGrille_OVERLAY_BloomScan(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	float dst = ResizeCrtApertureGrille_OVERLAY_Dist(in, pos, texture_size).y;
+	return ResizeCrtApertureGrille_OVERLAY_Gaus(in, dst + off, -2.0f);
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_Tri(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 a = ResizeCrtApertureGrille_OVERLAY_Horz3(in, pos, -1.0f, texture_size);
+	vec3 b = ResizeCrtApertureGrille_OVERLAY_Horz5(in, pos, 0.0f, texture_size);
+	vec3 c = ResizeCrtApertureGrille_OVERLAY_Horz3(in, pos, 1.0f, texture_size);
+	float wa = ResizeCrtApertureGrille_OVERLAY_Scan(in, pos, -1.0f, texture_size);
+	float wb = ResizeCrtApertureGrille_OVERLAY_Scan(in, pos, 0.0f, texture_size);
+	float wc = ResizeCrtApertureGrille_OVERLAY_Scan(in, pos, 1.0f, texture_size);
+	return a * wa + b * wb + c * wc;
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_Bloom(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 a = ResizeCrtApertureGrille_OVERLAY_Horz5(in, pos, -2.0f, texture_size);
+	vec3 b = ResizeCrtApertureGrille_OVERLAY_Horz7(in, pos, -1.0f, texture_size);
+	vec3 c = ResizeCrtApertureGrille_OVERLAY_Horz7(in, pos, 0.0f, texture_size);
+	vec3 d = ResizeCrtApertureGrille_OVERLAY_Horz7(in, pos, 1.0f, texture_size);
+	vec3 e = ResizeCrtApertureGrille_OVERLAY_Horz5(in, pos, 2.0f, texture_size);
+	float wa = ResizeCrtApertureGrille_OVERLAY_BloomScan(in, pos, -2.0f, texture_size);
+	float wb = ResizeCrtApertureGrille_OVERLAY_BloomScan(in, pos, -1.0f, texture_size);
+	float wc = ResizeCrtApertureGrille_OVERLAY_BloomScan(in, pos, 0.0f, texture_size);
+	float wd = ResizeCrtApertureGrille_OVERLAY_BloomScan(in, pos, 1.0f, texture_size);
+	float we = ResizeCrtApertureGrille_OVERLAY_BloomScan(in, pos, 2.0f, texture_size);
+	return a * wa + b * wb + c * wc + d * wd + e * we;
+}
+
+static nCine::RHI::Software::sw::vec2 ResizeCrtApertureGrille_OVERLAY_Warp(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	pos = pos * 2.0f - 1.0f;
+	pos *= vec2(1.0f + pos.y * pos.y * 0.0155f, 1.0f + pos.x * pos.x * 0.0205f);
+	return pos * 0.5f + 0.5f;
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtApertureGrille_OVERLAY_Mask(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 mask = vec3(0.7f, 0.7f, 0.7f);
+	pos.x = fract(pos.x / 3.0f);
+	if (pos.x < 0.333f) {
+		mask.r = 1.5f;
+	} else {
+		if (pos.x < 0.666f) {
+			mask.g = 1.5f;
+		} else {
+			mask.b = 1.5f;
+		}
+	}
+	return mask;
+}
+
+static nCine::RHI::Software::sw::vec4 ResizeCrtApertureGrille_OVERLAY_crt_lottes(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 texture_size, nCine::RHI::Software::sw::vec2 video_size, nCine::RHI::Software::sw::vec2 output_size, nCine::RHI::Software::sw::vec2 tex)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec2 pos = ResizeCrtApertureGrille_OVERLAY_Warp(in, tex.xy() * (texture_size.xy() / video_size.xy())) * (video_size.xy() / texture_size.xy());
+	vec3 outColor = ResizeCrtApertureGrille_OVERLAY_Tri(in, pos, texture_size);
+	outColor.rgb() += ResizeCrtApertureGrille_OVERLAY_Bloom(in, pos, texture_size) * 1.0f / 16.0f;
+	outColor.rgb() *= ResizeCrtApertureGrille_OVERLAY_Mask(in, floor(tex.xy() * (texture_size.xy() / video_size.xy()) * output_size.xy()) + vec2(0.5f, 0.5f));
+	return vec4(ResizeCrtApertureGrille_OVERLAY_ToSrgb(in, outColor.rgb()), 1.0f);
+}
+
+void ResizeCrtApertureGrille_OVERLAY_Fragment(const nCine::RHI::Software::FragmentShaderInput& in)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtApertureGrille_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtApertureGrille_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec4 COLOR;
+	COLOR = ResizeCrtApertureGrille_OVERLAY_crt_lottes(in, unis->vTexSize, unis->vTexSize, unis->vViewSize, vec2(in.u, in.v));
+	packColor(COLOR, in.rgba);
+}
+
 		// --- ResizeCrtShadowMask ---
 struct ResizeCrtShadowMask_Uniforms
 {
@@ -1921,7 +2190,8 @@ static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_Fetch(const nCine::RHI
 	(void)unis;
 	(void)in;
 	pos = (floor(pos * texture_size.xy() + off) + vec2(0.5f, 0.5f)) / texture_size.xy();
-	return ResizeCrtShadowMask_ToLinear(in, vec3(1.0f) * swTexture(in, 0, pos.xy()).rgb());
+	vec3 rgb = swTexture(in, 0, pos.xy()).rgb();
+	return ResizeCrtShadowMask_ToLinear(in, vec3(1.0f) * rgb);
 }
 
 static nCine::RHI::Software::sw::vec2 ResizeCrtShadowMask_Dist(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 texture_size)
@@ -2114,6 +2384,276 @@ void ResizeCrtShadowMask_Fragment(const nCine::RHI::Software::FragmentShaderInpu
 	(void)in;
 	vec4 COLOR;
 	COLOR = ResizeCrtShadowMask_crt_lottes(in, unis->vTexSize, unis->vTexSize, unis->vViewSize, vec2(in.u, in.v));
+	packColor(COLOR, in.rgba);
+}
+
+		// --- ResizeCrtShadowMask_OVERLAY ---
+struct ResizeCrtShadowMask_OVERLAY_Uniforms
+{
+	nCine::RHI::Software::sw::vec2 vTexSize;
+	nCine::RHI::Software::sw::vec2 vViewSize;
+};
+
+void ResizeCrtShadowMask_OVERLAY_ComputeVaryings(void* inputs, const std::uint8_t* instanceBlock)
+{
+	using namespace nCine::RHI::Software::sw;
+	ResizeCrtShadowMask_OVERLAY_Uniforms* io = static_cast<ResizeCrtShadowMask_OVERLAY_Uniforms*>(inputs);
+	(void)io;
+	(void)instanceBlock;
+	io->vTexSize = (*reinterpret_cast<const vec4*>(instanceBlock + 80)).xy();
+	io->vViewSize = (*reinterpret_cast<const vec2*>(instanceBlock + 96));
+}
+
+static float ResizeCrtShadowMask_OVERLAY_ToLinear1(const nCine::RHI::Software::FragmentShaderInput& in, float c)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	if (1 == 0) {
+		return c;
+	}
+	return c <= 0.04045f ? c / 12.92f : pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_ToLinear(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 c)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	if (1 == 0) {
+		return c;
+	}
+	return vec3(ResizeCrtShadowMask_OVERLAY_ToLinear1(in, c.r), ResizeCrtShadowMask_OVERLAY_ToLinear1(in, c.g), ResizeCrtShadowMask_OVERLAY_ToLinear1(in, c.b));
+}
+
+static float ResizeCrtShadowMask_OVERLAY_ToSrgb1(const nCine::RHI::Software::FragmentShaderInput& in, float c)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	if (1 == 0) {
+		return c;
+	}
+	return c < 0.0031308f ? c * 12.92f : 1.055f * pow(c, 0.41666f) - 0.055f;
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_ToSrgb(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 c)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	if (1 == 0) {
+		return c;
+	}
+	return vec3(ResizeCrtShadowMask_OVERLAY_ToSrgb1(in, c.r), ResizeCrtShadowMask_OVERLAY_ToSrgb1(in, c.g), ResizeCrtShadowMask_OVERLAY_ToSrgb1(in, c.b));
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_Fetch(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	pos = (floor(pos * texture_size.xy() + off) + vec2(0.5f, 0.5f)) / texture_size.xy();
+	vec4 overlay = swTexture(in, 1, pos.xy());
+	vec3 rgb = overlay.rgb() + swTexture(in, 0, pos.xy()).rgb() * (1.0f - overlay.a);
+	return ResizeCrtShadowMask_OVERLAY_ToLinear(in, vec3(1.0f) * rgb);
+}
+
+static nCine::RHI::Software::sw::vec2 ResizeCrtShadowMask_OVERLAY_Dist(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	pos = pos * texture_size.xy();
+	return -(pos - floor(pos) - vec2(0.5f, 0.5f));
+}
+
+static float ResizeCrtShadowMask_OVERLAY_Gaus(const nCine::RHI::Software::FragmentShaderInput& in, float pos, float scale)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	return exp2(scale * pow(abs(pos), 2.0f));
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_Horz3(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 b = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(-1.0f, off), texture_size);
+	vec3 c = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(0.0f, off), texture_size);
+	vec3 d = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(1.0f, off), texture_size);
+	float dst = ResizeCrtShadowMask_OVERLAY_Dist(in, pos, texture_size).x;
+	float scale = -3.0f;
+	float wb = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst - 1.0f, scale);
+	float wc = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 0.0f, scale);
+	float wd = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 1.0f, scale);
+	return (b * wb + c * wc + d * wd) / (wb + wc + wd);
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_Horz5(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 a = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(-2.0f, off), texture_size);
+	vec3 b = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(-1.0f, off), texture_size);
+	vec3 c = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(0.0f, off), texture_size);
+	vec3 d = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(1.0f, off), texture_size);
+	vec3 e = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(2.0f, off), texture_size);
+	float dst = ResizeCrtShadowMask_OVERLAY_Dist(in, pos, texture_size).x;
+	float scale = -3.0f;
+	float wa = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst - 2.0f, scale);
+	float wb = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst - 1.0f, scale);
+	float wc = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 0.0f, scale);
+	float wd = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 1.0f, scale);
+	float we = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 2.0f, scale);
+	return (a * wa + b * wb + c * wc + d * wd + e * we) / (wa + wb + wc + wd + we);
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_Horz7(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 a = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(-3.0f, off), texture_size);
+	vec3 b = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(-2.0f, off), texture_size);
+	vec3 c = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(-1.0f, off), texture_size);
+	vec3 d = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(0.0f, off), texture_size);
+	vec3 e = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(1.0f, off), texture_size);
+	vec3 f = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(2.0f, off), texture_size);
+	vec3 g = ResizeCrtShadowMask_OVERLAY_Fetch(in, pos, vec2(3.0f, off), texture_size);
+	float dst = ResizeCrtShadowMask_OVERLAY_Dist(in, pos, texture_size).x;
+	float scale = -1.5f;
+	float wa = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst - 3.0f, scale);
+	float wb = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst - 2.0f, scale);
+	float wc = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst - 1.0f, scale);
+	float wd = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 0.0f, scale);
+	float we = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 1.0f, scale);
+	float wf = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 2.0f, scale);
+	float wg = ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + 3.0f, scale);
+	return (a * wa + b * wb + c * wc + d * wd + e * we + f * wf + g * wg) / (wa + wb + wc + wd + we + wf + wg);
+}
+
+static float ResizeCrtShadowMask_OVERLAY_Scan(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	float dst = ResizeCrtShadowMask_OVERLAY_Dist(in, pos, texture_size).y;
+	return ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + off, -6.0f);
+}
+
+static float ResizeCrtShadowMask_OVERLAY_BloomScan(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, float off, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	float dst = ResizeCrtShadowMask_OVERLAY_Dist(in, pos, texture_size).y;
+	return ResizeCrtShadowMask_OVERLAY_Gaus(in, dst + off, -2.0f);
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_Tri(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 a = ResizeCrtShadowMask_OVERLAY_Horz3(in, pos, -1.0f, texture_size);
+	vec3 b = ResizeCrtShadowMask_OVERLAY_Horz5(in, pos, 0.0f, texture_size);
+	vec3 c = ResizeCrtShadowMask_OVERLAY_Horz3(in, pos, 1.0f, texture_size);
+	float wa = ResizeCrtShadowMask_OVERLAY_Scan(in, pos, -1.0f, texture_size);
+	float wb = ResizeCrtShadowMask_OVERLAY_Scan(in, pos, 0.0f, texture_size);
+	float wc = ResizeCrtShadowMask_OVERLAY_Scan(in, pos, 1.0f, texture_size);
+	return a * wa + b * wb + c * wc;
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_Bloom(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos, nCine::RHI::Software::sw::vec2 texture_size)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 a = ResizeCrtShadowMask_OVERLAY_Horz5(in, pos, -2.0f, texture_size);
+	vec3 b = ResizeCrtShadowMask_OVERLAY_Horz7(in, pos, -1.0f, texture_size);
+	vec3 c = ResizeCrtShadowMask_OVERLAY_Horz7(in, pos, 0.0f, texture_size);
+	vec3 d = ResizeCrtShadowMask_OVERLAY_Horz7(in, pos, 1.0f, texture_size);
+	vec3 e = ResizeCrtShadowMask_OVERLAY_Horz5(in, pos, 2.0f, texture_size);
+	float wa = ResizeCrtShadowMask_OVERLAY_BloomScan(in, pos, -2.0f, texture_size);
+	float wb = ResizeCrtShadowMask_OVERLAY_BloomScan(in, pos, -1.0f, texture_size);
+	float wc = ResizeCrtShadowMask_OVERLAY_BloomScan(in, pos, 0.0f, texture_size);
+	float wd = ResizeCrtShadowMask_OVERLAY_BloomScan(in, pos, 1.0f, texture_size);
+	float we = ResizeCrtShadowMask_OVERLAY_BloomScan(in, pos, 2.0f, texture_size);
+	return a * wa + b * wb + c * wc + d * wd + e * we;
+}
+
+static nCine::RHI::Software::sw::vec2 ResizeCrtShadowMask_OVERLAY_Warp(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	pos = pos * 2.0f - 1.0f;
+	pos *= vec2(1.0f + pos.y * pos.y * 0.031f, 1.0f + pos.x * pos.x * 0.041f);
+	return pos * 0.5f + 0.5f;
+}
+
+static nCine::RHI::Software::sw::vec3 ResizeCrtShadowMask_OVERLAY_Mask(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 pos)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec3 mask = vec3(0.55f, 0.55f, 0.55f);
+	pos.xy() = floor(pos.xy() * vec2(1.0f, 0.5f));
+	pos.x += pos.y * 3.0f;
+	pos.x = fract(pos.x / 6.0f);
+	if (pos.x < 0.333f) {
+		mask.r = 1.5f;
+	} else {
+		if (pos.x < 0.666f) {
+			mask.g = 1.5f;
+		} else {
+			mask.b = 1.5f;
+		}
+	}
+	return mask;
+}
+
+static nCine::RHI::Software::sw::vec4 ResizeCrtShadowMask_OVERLAY_crt_lottes(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec2 texture_size, nCine::RHI::Software::sw::vec2 video_size, nCine::RHI::Software::sw::vec2 output_size, nCine::RHI::Software::sw::vec2 tex)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec2 pos = ResizeCrtShadowMask_OVERLAY_Warp(in, tex.xy() * (texture_size.xy() / video_size.xy())) * (video_size.xy() / texture_size.xy());
+	vec3 outColor = ResizeCrtShadowMask_OVERLAY_Tri(in, pos, texture_size);
+	outColor.rgb() += ResizeCrtShadowMask_OVERLAY_Bloom(in, pos, texture_size) * 1.0f / 12.0f;
+	outColor.rgb() *= ResizeCrtShadowMask_OVERLAY_Mask(in, floor(tex.xy() * (texture_size.xy() / video_size.xy()) * output_size.xy()) + vec2(0.5f, 0.5f));
+	return vec4(ResizeCrtShadowMask_OVERLAY_ToSrgb(in, outColor.rgb()), 1.0f);
+}
+
+void ResizeCrtShadowMask_OVERLAY_Fragment(const nCine::RHI::Software::FragmentShaderInput& in)
+{
+	using namespace nCine::RHI::Software::sw;
+	const ResizeCrtShadowMask_OVERLAY_Uniforms* unis = static_cast<const ResizeCrtShadowMask_OVERLAY_Uniforms*>(in.userData);
+	(void)unis;
+	(void)in;
+	vec4 COLOR;
+	COLOR = ResizeCrtShadowMask_OVERLAY_crt_lottes(in, unis->vTexSize, unis->vTexSize, unis->vViewSize, vec2(in.u, in.v));
 	packColor(COLOR, in.rgba);
 }
 
@@ -3876,7 +4416,9 @@ void BatchedWhiteMask_USE_PALETTE_Fragment(const nCine::RHI::Software::FragmentS
 			{ "BatchedPartialWhiteMask", &BatchedPartialWhiteMask_Fragment, (std::uint32_t)sizeof(BatchedPartialWhiteMask_Uniforms), nullptr, 0, nullptr },
 			{ "BatchedPartialWhiteMask_USE_PALETTE", &BatchedPartialWhiteMask_USE_PALETTE_Fragment, (std::uint32_t)sizeof(BatchedPartialWhiteMask_USE_PALETTE_Uniforms), nullptr, 0, &BatchedPartialWhiteMask_USE_PALETTE_ComputeVaryings },
 			{ "ResizeCrtApertureGrille", &ResizeCrtApertureGrille_Fragment, (std::uint32_t)sizeof(ResizeCrtApertureGrille_Uniforms), nullptr, 0, &ResizeCrtApertureGrille_ComputeVaryings },
+			{ "ResizeCrtApertureGrille_OVERLAY", &ResizeCrtApertureGrille_OVERLAY_Fragment, (std::uint32_t)sizeof(ResizeCrtApertureGrille_OVERLAY_Uniforms), nullptr, 0, &ResizeCrtApertureGrille_OVERLAY_ComputeVaryings },
 			{ "ResizeCrtShadowMask", &ResizeCrtShadowMask_Fragment, (std::uint32_t)sizeof(ResizeCrtShadowMask_Uniforms), nullptr, 0, &ResizeCrtShadowMask_ComputeVaryings },
+			{ "ResizeCrtShadowMask_OVERLAY", &ResizeCrtShadowMask_OVERLAY_Fragment, (std::uint32_t)sizeof(ResizeCrtShadowMask_OVERLAY_Uniforms), nullptr, 0, &ResizeCrtShadowMask_OVERLAY_ComputeVaryings },
 			{ "ShieldFire", &ShieldFire_Fragment, (std::uint32_t)sizeof(ShieldFire_Uniforms), nullptr, 0, &ShieldFire_ComputeVaryings },
 			{ "ShieldLightning", &ShieldLightning_Fragment, (std::uint32_t)sizeof(ShieldLightning_Uniforms), nullptr, 0, &ShieldLightning_ComputeVaryings },
 			{ "SingleColor", &SingleColor_Fragment, (std::uint32_t)sizeof(SingleColor_Uniforms), nullptr, 0, nullptr },

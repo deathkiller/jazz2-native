@@ -971,6 +971,12 @@ namespace Jazz2::Editor
 		return _root->GetInitializationProgress();
 	}
 
+	IRootController::SceneViewInfo EditorSession::GetLastSceneView() const
+	{
+		// The editor reveals a play-test in its own way
+		return {};
+	}
+
 	void EditorSession::RefreshCacheLevels(bool recreateAll, Compatibility::ConversionProgress progress)
 	{
 	}

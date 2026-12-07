@@ -224,7 +224,8 @@ namespace Jazz2::Editor
 		viewport->_ambientLight.W = 1.0f;
 		viewport->_ambientLightTarget = 1.0f;
 
-		float gameplayScale = (_referenceViewSize.X > 0 ? float(_viewSize.X) / float(_referenceViewSize.X) : 1.0f);
+		// By the height, which a game view with bars at its sides keeps as well
+		float gameplayScale = (_referenceViewSize.Y > 0 ? float(_viewSize.Y) / float(_referenceViewSize.Y) : 1.0f);
 		_camera.SetView(_viewSize, gameplayScale);
 		_camera.SetLevelBounds(_levelBounds.As<float>());
 
@@ -414,10 +415,17 @@ namespace Jazz2::Editor
 
 	LevelHandler::ViewportSetup EditorLevelHandler::GetViewportSetup(std::int32_t width, std::int32_t height)
 	{
-		_referenceViewSize = Rendering::UpscaleRenderPass::CalculateViewSize(width, height, DefaultWidth, DefaultHeight);
+		// What a play-test shows of the level, see LevelHandler::GetViewportSetup()
+		Vector2i gameView = Rendering::UpscaleRenderPass::CalculateViewSize(width, height, DefaultWidth, DefaultHeight);
+		Recti gameArea = Rendering::UpscaleRenderPass::CalculateGameArea(gameView, PreferencesCache::ExtendUltrawideView
+			? Rendering::UpscaleRenderPass::MaxWideAspect : Rendering::UpscaleRenderPass::StandardAspect);
+		_referenceViewSize = Vector2i(gameArea.W, gameArea.H);
 
 		ViewportSetup setup;
 		setup.ViewSize = Vector2i(width, height);
+		setup.SceneSize = setup.ViewSize;
+		setup.SceneBound = Vector2i(DefaultWidth, DefaultHeight);
+		setup.GameArea = Recti(0, 0, width, height);
 		setup.Supersample = 1;
 		setup.NativeOutput = true;
 		return setup;

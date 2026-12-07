@@ -341,8 +341,12 @@ namespace Jazz2::UI::Menu
 	void HighscoresSection::DrawScoreRow(IMenuContainer* root, Canvas* canvas, const Rectf& bounds, std::int32_t& charOffset, bool isSelected, std::int32_t row)
 	{
 		auto& entry = _series[_selectedSeries].Items[row];
-		float centerX = canvas->ViewSize.X * 0.5f;
-		float nameX = centerX * 0.36f;
+		// Fractions of the half-width of the menu, which a view wider than 16:9 keeps in the middle
+		Recti contentBounds = root->GetContentBounds();
+		float left = (float)contentBounds.X;
+		float halfW = contentBounds.W * 0.5f;
+		float centerX = left + halfW;
+		float nameX = left + halfW * 0.36f;
 		float itemY = bounds.Y + bounds.H * 0.5f;
 		char stringBuffer[64];
 
@@ -380,13 +384,13 @@ namespace Jazz2::UI::Menu
 		}
 
 		u32tos(entry.Score, stringBuffer);
-		root->DrawStringShadow(stringBuffer, charOffset, centerX * 1.06f, itemY, IMenuContainer::MainLayer - 100, Alignment::Right,
+		root->DrawStringShadow(stringBuffer, charOffset, (left + halfW * 1.06f), itemY, IMenuContainer::MainLayer - 100, Alignment::Right,
 			(isSelected ? Colorf(0.48f, 0.48f, 0.48f, 0.5f) : Font::DefaultColor), 0.9f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f);
 
-		root->DrawElement(PickupGemRed, -1, centerX * 1.18f - 6.0f, itemY, IMenuContainer::MainLayer - 100, Alignment::Right, Colorf(1.0f, 1.0f, 1.0f, 0.8f), 0.46f, 0.46f);
+		root->DrawElement(PickupGemRed, -1, (left + halfW * 1.18f) - 6.0f, itemY, IMenuContainer::MainLayer - 100, Alignment::Right, Colorf(1.0f, 1.0f, 1.0f, 0.8f), 0.46f, 0.46f);
 
 		std::size_t length = formatInto(stringBuffer, "{} · {} · {} · {}", entry.Gems[0], entry.Gems[1], entry.Gems[2], entry.Gems[3]);
-		root->DrawStringShadow({ stringBuffer, length }, charOffset, centerX * 1.18f, itemY, IMenuContainer::MainLayer - 100, Alignment::Left,
+		root->DrawStringShadow({ stringBuffer, length }, charOffset, (left + halfW * 1.18f), itemY, IMenuContainer::MainLayer - 100, Alignment::Left,
 			(isSelected ? Colorf(0.48f, 0.48f, 0.48f, 0.5f) : Font::DefaultColor), 0.8f, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f);
 
 		// Every column here is placed as a fraction of the view's half-width while the text in it is drawn at
@@ -394,19 +398,19 @@ namespace Jazz2::UI::Menu
 		// gem counts are the widest of them and the elapsed time is the least important, so on a view too
 		// narrow to hold both the time is what gives way - measured against the string actually being drawn
 		// rather than a resolution threshold, because a long gem count crowds a wide view just the same.
-		float gemsRight = centerX * 1.18f + root->MeasureString({ stringBuffer, length }, 0.8f).X;
-		bool elapsedFits = (gemsRight + 12.0f < centerX * 1.58f - 12.0f);
+		float gemsRight = (left + halfW * 1.18f) + root->MeasureString({ stringBuffer, length }, 0.8f).X;
+		bool elapsedFits = (gemsRight + 12.0f < (left + halfW * 1.58f) - 12.0f);
 
 		std::int64_t elapsedSeconds = (entry.ElapsedMilliseconds / 1000);
 		if (elapsedSeconds > 0 && elapsedFits) {
-			root->DrawElement(PickupStopwatch, -1, centerX * 1.58f - 6.0f, itemY, IMenuContainer::MainLayer - 100, Alignment::Right, Colorf::White, 0.55f, 0.55f);
+			root->DrawElement(PickupStopwatch, -1, (left + halfW * 1.58f) - 6.0f, itemY, IMenuContainer::MainLayer - 100, Alignment::Right, Colorf::White, 0.55f, 0.55f);
 
 			std::int32_t elapsedHours = (std::int32_t)(elapsedSeconds / 3600);
 			std::int32_t elapsedMinutes = (std::int32_t)(elapsedSeconds / 60);
 			elapsedSeconds -= (elapsedMinutes * 60);
 			elapsedMinutes -= (elapsedHours * 60);
 			std::size_t length2 = formatInto(stringBuffer, "{}:{:.2}:{:.2}", elapsedHours, elapsedMinutes, elapsedSeconds);
-			root->DrawStringShadow({ stringBuffer, length2 }, charOffset, centerX * 1.72f, itemY, IMenuContainer::MainLayer - 100, Alignment::Right,
+			root->DrawStringShadow({ stringBuffer, length2 }, charOffset, (left + halfW * 1.72f), itemY, IMenuContainer::MainLayer - 100, Alignment::Right,
 				(isSelected ? Colorf(0.48f, 0.48f, 0.48f, 0.5f) : Font::DefaultColor), 0.8f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
 		}
 

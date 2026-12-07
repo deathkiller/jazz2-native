@@ -209,6 +209,29 @@ namespace Jazz2
 		void SetAmbientLight(Actors::Player* player, float value) override;
 
 		Vector2i GetViewSize() const override;
+		Vector2i GetSceneViewSize() const override;
+		Vector2i GetSceneViewBound() const override;
+		/** @brief Returns the part of the scene the world is shown in, see @ref GetSceneViewSize() */
+		Recti GetGameArea() const;
+		/**
+		 * @brief Returns the part of the view the world is shown in, in the coordinates of the HUD
+		 *
+		 * The whole view, unless there are bars at its sides.
+		 */
+		Rectf GetHudGameArea() const;
+		/**
+		 * @brief Returns the largest part of the level a player may be shown
+		 *
+		 * The events are activated far enough around the players for it, see @ref ActivateTileRange. Updated at the
+		 * beginning of each frame, see @ref CalculateMaxWorldViewSize().
+		 */
+		Vector2i GetMaxWorldViewSize() const;
+		/**
+		 * @brief Limits how much of the level the view may show, as `/maxresolution` of JJ2+ asks
+		 *
+		 * Never below the default view, see @ref DefaultWidth and @ref DefaultHeight. Zero for no limit.
+		 */
+		void SetMaxViewSize(Vector2i size);
 
 		void OnBeginFrame() override;
 		void OnEndFrame() override;
@@ -484,6 +507,18 @@ namespace Jazz2
 		Collisions::DynamicTreeBroadPhase _collisions;
 
 		Vector2i _viewSize;
+		// Size of the view the world is composited at and where the viewports are in it, see ViewportSetup
+		Vector2i _sceneSize;
+		Vector2i _sceneBound;
+		Recti _gameArea;
+		// The same in the coordinates of the HUD, see GetHudGameArea()
+		Rectf _hudGameArea;
+		// See GetMaxWorldViewSize()
+		Vector2i _maxWorldViewSize;
+		// Height of the world shown before this level, the viewports ease from it to their own (see UpdateViewTransition()), 0 if done
+		std::int32_t _viewTransitionFromHeight;
+		// Size a level script limited the view to, see SetMaxViewSize()
+		Vector2i _maxViewSize;
 		Rectf _viewBoundsTarget;
 		std::int64_t _elapsedMillisecondsBegin;
 		float _elapsedFrames;
@@ -582,8 +617,19 @@ namespace Jazz2
 
 		/** @brief How the viewports of the level are rendered, see @ref GetViewportSetup() */
 		struct ViewportSetup {
-			/** @brief Size of the view the scene is rendered at, in pixels */
+			/** @brief Size of the view the HUD and the menus are laid out in, in pixels */
 			Vector2i ViewSize;
+			/**
+			 * @brief Size of the view the world is composited at, in pixels
+			 *
+			 * The same as @ref ViewSize, unless the world is shown larger than the interface. The HUD is then drawn
+			 * at its own size over it.
+			 */
+			Vector2i SceneSize;
+			/** @brief Upper bound @ref SceneSize was fitted into, the view eases to its new size when it changes */
+			Vector2i SceneBound;
+			/** @brief Part of the scene the viewports are laid out in, the rest is left as bars at the sides */
+			Recti GameArea;
 			/** @brief Factor the scene is supersampled by, 1 for none */
 			std::int32_t Supersample;
 			/** @brief Whether the view is shown as it is, without the rescale shader --- for a view of the size of the window */
@@ -597,6 +643,16 @@ namespace Jazz2
 		 * The level editor renders it at the size of the window.
 		 */
 		virtual ViewportSetup GetViewportSetup(std::int32_t width, std::int32_t height);
+		/** @brief Returns `true` if the view may start easing to its own size, see @ref Rendering::PlayerViewport::StartViewTransition() */
+		virtual bool CanReleaseViewTransition() const;
+		/** @brief Returns the size the view is limited to by @ref SetMaxViewSize(), zero if it isn't */
+		Vector2i GetMaxViewSize() const;
+		/** @brief Returns the widest aspect ratio the world may be shown at by @ref SetMaxViewSize(), at least 16:9 */
+		float GetMaxViewAspect() const;
+		/** @brief Returns the widest aspect ratio the world is shown at on a display of this device, see @ref PreferencesCache::ExtendUltrawideView */
+		float GetLocalMaxViewAspect() const;
+		/** @brief Returns the largest part of the level a player may be shown now, see @ref GetMaxWorldViewSize() */
+		virtual Vector2i CalculateMaxWorldViewSize() const;
 		/**
 		 * @brief Loads the level of the handler into a level descriptor
 		 *
@@ -699,8 +755,10 @@ namespace Jazz2
 		/** @brief Returns `true` if the current level was entered through a secret exit and the exit type returns back from it */
 		bool ReturnsFromSecretLevel(ExitType exitType) const;
 
-		/** @brief Returns player viewport bounds */
-		Recti GetPlayerViewportBounds(std::int32_t w, std::int32_t h, std::int32_t index);
+		/** @brief Returns bounds of a player viewport inside the part of the scene the viewports are laid out in */
+		Recti GetPlayerViewportBounds(const Recti& area, std::int32_t index);
+		/** @brief Lets the view transitions of all viewports go on once the level is shown */
+		void UpdateViewTransition();
 		/** @brief Processes weather */
 		void ProcessWeather(float timeMult);
 		/** @brief Resolves collisions */

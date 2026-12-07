@@ -1495,8 +1495,8 @@ namespace Jazz2::Actors
 		}
 
 		// The box must match the drawn frame (not the cell), the per-pixel test samples the mask by it
-		const std::int32_t maskFrame1 = std::min(_renderer.CurrentFrame, res1->FrameCount - 1);
-		const std::int32_t maskFrame2 = std::min(other->_renderer.CurrentFrame, res2->FrameCount - 1);
+		const std::int32_t maskFrame1 = std::min(_renderer.CurrentFrame, res1->Base->FrameCount - 1);
+		const std::int32_t maskFrame2 = std::min(other->_renderer.CurrentFrame, res2->Base->FrameCount - 1);
 		const bool facingLeft1 = GetState(ActorState::IsFacingLeft);
 		const bool facingLeft2 = other->GetState(ActorState::IsFacingLeft);
 		const Recti frameRect1 = res1->Base->GetFrameRect(maskFrame1);
@@ -1648,8 +1648,8 @@ namespace Jazz2::Actors
 			return (IsCollidingWith(other) ? limit : 0);
 		}
 
-		const std::int32_t maskFrame1 = std::min(_renderer.CurrentFrame, res1->FrameCount - 1);
-		const std::int32_t maskFrame2 = std::min(other->_renderer.CurrentFrame, res2->FrameCount - 1);
+		const std::int32_t maskFrame1 = std::min(_renderer.CurrentFrame, res1->Base->FrameCount - 1);
+		const std::int32_t maskFrame2 = std::min(other->_renderer.CurrentFrame, res2->Base->FrameCount - 1);
 		const bool facingLeft1 = GetState(ActorState::IsFacingLeft);
 		const bool facingLeft2 = other->GetState(ActorState::IsFacingLeft);
 		const Recti frameRect1 = res1->Base->GetFrameRect(maskFrame1);
@@ -1705,7 +1705,7 @@ namespace Jazz2::Actors
 		}
 
 		// Sized and placed like the drawn frame, as above
-		const std::int32_t maskFrame = std::min(_renderer.CurrentFrame, res->FrameCount - 1);
+		const std::int32_t maskFrame = std::min(_renderer.CurrentFrame, res->Base->FrameCount - 1);
 		const bool facingLeft = GetState(ActorState::IsFacingLeft);
 		const Recti frameRectSelf = res->Base->GetFrameRect(maskFrame);
 		const Vector2i frameAnchorSelf = res->Base->GetFrameAnchor(maskFrame, facingLeft);
@@ -1763,8 +1763,8 @@ namespace Jazz2::Actors
 		}
 
 		// The transform maps the frame's own area (not the cell), the anchor is unflipped since Scaling mirrors it
-		const std::int32_t maskFrame1 = std::min(_renderer.CurrentFrame, res1->FrameCount - 1);
-		const std::int32_t maskFrame2 = std::min(other->_renderer.CurrentFrame, res2->FrameCount - 1);
+		const std::int32_t maskFrame1 = std::min(_renderer.CurrentFrame, res1->Base->FrameCount - 1);
+		const std::int32_t maskFrame2 = std::min(other->_renderer.CurrentFrame, res2->Base->FrameCount - 1);
 		const Recti frameRect1 = res1->Base->GetFrameRect(maskFrame1);
 		const Recti frameRect2 = res2->Base->GetFrameRect(maskFrame2);
 		const Vector2i frameAnchor1 = res1->Base->GetFrameAnchor(maskFrame1);
@@ -1871,7 +1871,7 @@ namespace Jazz2::Actors
 		}
 
 		// The transform maps the frame's own area, as above
-		const std::int32_t maskFrame = std::min(_renderer.CurrentFrame, res->FrameCount - 1);
+		const std::int32_t maskFrame = std::min(_renderer.CurrentFrame, res->Base->FrameCount - 1);
 		const Recti frameRectSelf = res->Base->GetFrameRect(maskFrame);
 		const Vector2i frameAnchorSelf = res->Base->GetFrameAnchor(maskFrame);
 
@@ -1910,7 +1910,7 @@ namespace Jazz2::Actors
 
 		Vector3f yPosInAABB = Vector3f::Zero * transform;
 
-		std::int32_t frame = std::min(_renderer.CurrentFrame, res->FrameCount - 1);
+		std::int32_t frame = std::min(_renderer.CurrentFrame, res->Base->FrameCount - 1);
 		std::int32_t dx = frameRectSelf.X;
 		std::int32_t dy = frameRectSelf.Y;
 		std::int32_t stride = res->Base->GetMaskStride();

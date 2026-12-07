@@ -267,6 +267,8 @@ namespace Jazz2::Scripting
 		LevelHandler* GetLevelHandler() const {
 			return _levelHandler;
 		}
+		/** @brief Returns `true` while a hook of the HUD runs, which draws in the coordinates of the HUD rather than of the level */
+		bool IsDrawingHud() const;
 
 		/**
 		 * @brief Plays a sound sample by its original sample index (see `SOUND::Sample`)
@@ -950,6 +952,8 @@ namespace Jazz2::Scripting
 		asIScriptFunction* _onDrawPlayerTimer;
 		asIScriptFunction* _onDrawScore;
 		asIScriptFunction* _onDrawGameModeHUD;
+		// A hook of the HUD is running, the view sizes and the cursor are then in the coordinates of the HUD
+		bool _drawingHud;
 		// `onDrawLayer1()` to `onDrawLayer8()`, and where they draw, made in the first update if the script has any of them
 		asIScriptFunction* _onDrawLayer[8] = {};
 		std::unique_ptr<Legacy::ScriptLayerCanvas> _layerCanvas;

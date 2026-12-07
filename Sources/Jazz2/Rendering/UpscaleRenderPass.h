@@ -6,6 +6,7 @@
 #include "../../nCine/Graphics/SceneNode.h"
 #include "../../nCine/Graphics/Camera.h"
 #include "../../nCine/Graphics/Viewport.h"
+#include "../../nCine/Graphics/RHI/RhiFwd.h"	// RHI_CAP_POSTPROCESSING and RHI_LOW_POWER_GPU for HasExtendedView
 
 using namespace nCine;
 
@@ -70,11 +71,49 @@ namespace Jazz2::Rendering
 		 */
 		static constexpr std::int32_t ReferenceViewHeight = 405;
 
+		/**
+		 * @brief Whether the world can be shown at @ref ExtendedViewWidth x @ref ExtendedViewHeight in multiplayer
+		 *
+		 * The interface keeps the default view then, so the world is composited at one size and the HUD drawn over
+		 * it at another, which needs the off-screen passes of the full tier. The consoles of older generations and
+		 * a low-power GPU are left out, they wouldn't afford the larger view and their panels are no larger anyway.
+		 */
+#if !defined(RHI_CAP_POSTPROCESSING) || defined(RHI_LOW_POWER_GPU) || defined(WITH_LIBRETRO) || \
+	defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || \
+	defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_PSP) || \
+	defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS)
+		static constexpr bool HasExtendedView = false;
+#else
+		static constexpr bool HasExtendedView = true;
+#endif
+
+		/**
+		 * @brief Upper bound of the world view in multiplayer, if the server allows it
+		 *
+		 * About as much of the level as the 800x600 of JJ2+, kept at 16:9 - exactly 4/3 of the default view, so it
+		 * is twice the pixels of a 1080p display and four times those of a 4K one.
+		 */
+		static constexpr std::int32_t ExtendedViewWidth = 960;
+		/** @brief Upper bound of the world view in multiplayer, if the server allows it, see @ref ExtendedViewWidth */
+		static constexpr std::int32_t ExtendedViewHeight = 540;
+
+		/** @brief Aspect ratio of the default view, a wider display keeps its rows and widens the view instead */
+		static constexpr float StandardAspect = 16.0f / 9.0f;
+		/** @brief Widest aspect ratio the world is ever shown at, a wider display gets bars at the sides */
+		static constexpr float MaxWideAspect = 32.0f / 9.0f;
+		/**
+		 * @brief Widest aspect ratio a view kept at 16:9 still fills instead of getting bars at the sides
+		 *
+		 * A maximized window loses some rows to its caption and the taskbar, it shows a little less of the level
+		 * vertically instead of thin bars.
+		 */
+		static constexpr float MaxFillAspect = 2.0f;
+
 		/** @} */
 
 		/** @brief Creates a new instance */
 		UpscaleRenderPass()
-			: _supersample(1), _resizeAtLogicalScale(false)	
+			: _supersample(1), _resizeAtLogicalScale(false), _resizeReadsOverlay(false), _overlayInput(nullptr)
 #if !defined(DISABLE_RESCALE_SHADERS)
 				, _resizeShader(nullptr)
 #endif
@@ -112,13 +151,53 @@ namespace Jazz2::Rendering
 		 * @brief Returns the logical view size for a target (drawable) of the given size
 		 *
 		 * The default size is the upper bound of the view - a smaller target gets a view of its own size, a
-		 * larger one is aspect-fitted into the bound. The bound is scaled by
+		 * larger one is aspect-fitted into the bound. A target wider than @ref StandardAspect keeps the rows of
+		 * the bound and gets a wider view instead, so an ultrawide display isn't shown less of the level and its
+		 * menus aren't squeezed into fewer rows. The bound is scaled by
 		 * @ref PreferencesCache::RenderingResolutionPercent, which is what makes the preference the most
 		 * the scene (and everything drawn in the same coordinate space) is rendered at. Every handler that
 		 * owns an upscale pass lays itself out through this, so the menu's view is the same size the level's
 		 * will be, and the lighting buffer (a fraction of the viewport, see @ref PlayerViewport) follows it.
 		 */
 		static Vector2i CalculateViewSize(std::int32_t targetWidth, std::int32_t targetHeight, std::int32_t defaultWidth, std::int32_t defaultHeight);
+
+		/**
+		 * @brief Returns the part of a view the world is shown in, centered and at most @p maxAspect wide
+		 *
+		 * The rest of the view is left as bars at the sides.
+		 */
+		static Recti CalculateGameArea(Vector2i viewSize, float maxAspect);
+		/**
+		 * @brief Returns the view size for a world that mustn't be shown wider or taller than the bound
+		 *
+		 * As @ref CalculateViewSize(), but a target wider than 16:9 gets the width of the bound with fewer rows, up to
+		 * @p maxAspect - a wider one keeps those rows, and @ref CalculateGameArea() with the same @p maxAspect leaves
+		 * bars at its sides.
+		 */
+		static Vector2i CalculateFairViewSize(std::int32_t targetWidth, std::int32_t targetHeight, std::int32_t boundWidth, std::int32_t boundHeight, float maxAspect);
+
+		/**
+		 * @brief Sets whether the input image is cleared to black every frame
+		 *
+		 * The scene is otherwise expected to cover the whole image every frame, which the player viewports don't
+		 * when they leave bars at the sides or an empty quarter in splitscreen.
+		 */
+		void SetClearEveryFrame(bool value);
+		/**
+		 * @brief Sets the overlay of another size shown over the scene, before @ref Initialize()
+		 *
+		 * Used only with a rescale shader that changes the whole picture, see @ref RescalesWholePicture(), which then
+		 * shows the overlay together with the scene. The overlay pass is shown as it is and taken off the screen, its
+		 * texture is drawn before the scene pass reads it.
+		 */
+		void SetOverlayInput(Texture* texture);
+
+		/**
+		 * @brief Returns `true` if the active rescale shader changes the whole picture (CRT, Monochrome)
+		 *
+		 * An overlay of another size can't be shown through it on its own without seams, see @ref SetOverlayInput().
+		 */
+		static bool RescalesWholePicture();
 
 		bool OnDraw(RenderQueue& renderQueue) override;
 
@@ -196,6 +275,8 @@ namespace Jazz2::Rendering
 
 	private:
 		bool _resizeAtLogicalScale;			// Edge-detection rescale shaders (HQ2x/3xBRZ/SABR) sample at the logical, not supersampled, scale
+		bool _resizeReadsOverlay;			// The rescale shader composites _overlayInput over the scene itself
+		Texture* _overlayInput;				// Overlay of another size shown over the scene (SetOverlayInput())
 		std::unique_ptr<SceneNode> _node;	// Input scene root that the rest of the rendering attaches to (GetNode())
 		Vector2i _logicalSize;				// Logical coordinate space the scene is drawn in (GetViewSize())
 		Vector2f _targetSize;				// Size this pass renders to: the window, or the antialiasing intermediate when active

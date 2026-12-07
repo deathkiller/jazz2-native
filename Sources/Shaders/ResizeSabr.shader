@@ -1,4 +1,6 @@
 program ResizeSabr;
+// The interface drawn over the scene, premultiplied, its coverage is blended along with the colors
+variant OVERLAY;
 
 uniform mat4 uProjectionMatrix;
 uniform mat4 uViewMatrix;
@@ -44,6 +46,21 @@ void vertex() {
 
 uniform sampler2D uTexture : texture_unit(0);
 
+// Only the overlay takes the coverage along
+#if OVERLAY
+#define PIX vec4
+#else
+#define PIX vec3
+#endif
+
+PIX Fetch(vec2 uv) {
+#if OVERLAY
+	return texture(uTexture, uv);
+#else
+	return texture(uTexture, uv).rgb;
+#endif
+}
+
 const vec4 Ai  = vec4( 1.0, -1.0, -1.0,  1.0);
 const vec4 B45 = vec4( 1.0,  1.0, -1.0, -1.0);
 const vec4 C45 = vec4( 1.5,  0.5, -0.5,  0.5);
@@ -69,8 +86,13 @@ bvec4 _or_(bvec4 A, bvec4 B) {
 	return bvec4(A.x || B.x, A.y || B.y, A.z || B.z, A.w || B.w);
 }
 
-vec4 lum_to(vec3 v0, vec3 v1, vec3 v2, vec3 v3) {
-	return vec4(dot(lum, v0), dot(lum, v1), dot(lum, v2), dot(lum, v3));
+vec4 lum_to(PIX v0, PIX v1, PIX v2, PIX v3) {
+#if OVERLAY
+	// Premultiplied, a translucent color differs from nothing only in its coverage
+	return vec4(dot(lum, v0.rgb) + v0.a, dot(lum, v1.rgb) + v1.a, dot(lum, v2.rgb) + v2.a, dot(lum, v3.rgb) + v3.a);
+#else
+	return vec4(dot(lum, v0.rgb), dot(lum, v1.rgb), dot(lum, v2.rgb), dot(lum, v3.rgb));
+#endif
 }
 
 vec4 lum_df(vec4 A, vec4 B) {
@@ -85,40 +107,45 @@ vec4 lum_wd(vec4 a, vec4 b, vec4 c, vec4 d, vec4 e, vec4 f, vec4 g, vec4 h) {
 	return lum_df(a, b) + lum_df(a, c) + lum_df(d, e) + lum_df(d, f) + 4.0 * lum_df(g, h);
 }
 
-float c_df(vec3 c1, vec3 c2) {
-	vec3 df = abs(c1 - c2);
+float c_df(PIX c1, PIX c2) {
+#if OVERLAY
+	vec4 df = abs(c1 - c2);
+	return df.r + df.g + df.b + df.a;
+#else
+	vec3 df = abs(c1.rgb - c2.rgb);
 	return df.r + df.g + df.b;
+#endif
 }
 
 void fragment() {
 	// Get mask values by performing texture lookup with the uniform sampler
-	vec3 P1  = texture(uTexture, xyp_1_2_3.xw   ).rgb;
-	vec3 P2  = texture(uTexture, xyp_1_2_3.yw   ).rgb;
-	vec3 P3  = texture(uTexture, xyp_1_2_3.zw   ).rgb;
+	PIX P1  = Fetch(xyp_1_2_3.xw   );
+	PIX P2  = Fetch(xyp_1_2_3.yw   );
+	PIX P3  = Fetch(xyp_1_2_3.zw   );
 
-	vec3 P6  = texture(uTexture, xyp_6_7_8.xw   ).rgb;
-	vec3 P7  = texture(uTexture, xyp_6_7_8.yw   ).rgb;
-	vec3 P8  = texture(uTexture, xyp_6_7_8.zw   ).rgb;
+	PIX P6  = Fetch(xyp_6_7_8.xw   );
+	PIX P7  = Fetch(xyp_6_7_8.yw   );
+	PIX P8  = Fetch(xyp_6_7_8.zw   );
 
-	vec3 P11 = texture(uTexture, xyp_11_12_13.xw).rgb;
-	vec3 P12 = texture(uTexture, xyp_11_12_13.yw).rgb;
-	vec3 P13 = texture(uTexture, xyp_11_12_13.zw).rgb;
+	PIX P11 = Fetch(xyp_11_12_13.xw);
+	PIX P12 = Fetch(xyp_11_12_13.yw);
+	PIX P13 = Fetch(xyp_11_12_13.zw);
 
-	vec3 P16 = texture(uTexture, xyp_16_17_18.xw).rgb;
-	vec3 P17 = texture(uTexture, xyp_16_17_18.yw).rgb;
-	vec3 P18 = texture(uTexture, xyp_16_17_18.zw).rgb;
+	PIX P16 = Fetch(xyp_16_17_18.xw);
+	PIX P17 = Fetch(xyp_16_17_18.yw);
+	PIX P18 = Fetch(xyp_16_17_18.zw);
 
-	vec3 P21 = texture(uTexture, xyp_21_22_23.xw).rgb;
-	vec3 P22 = texture(uTexture, xyp_21_22_23.yw).rgb;
-	vec3 P23 = texture(uTexture, xyp_21_22_23.zw).rgb;
+	PIX P21 = Fetch(xyp_21_22_23.xw);
+	PIX P22 = Fetch(xyp_21_22_23.yw);
+	PIX P23 = Fetch(xyp_21_22_23.zw);
 
-	vec3 P5  = texture(uTexture, xyp_5_10_15.xy ).rgb;
-	vec3 P10 = texture(uTexture, xyp_5_10_15.xz ).rgb;
-	vec3 P15 = texture(uTexture, xyp_5_10_15.xw ).rgb;
+	PIX P5  = Fetch(xyp_5_10_15.xy );
+	PIX P10 = Fetch(xyp_5_10_15.xz );
+	PIX P15 = Fetch(xyp_5_10_15.xw );
 
-	vec3 P9  = texture(uTexture, xyp_9_14_9.xy  ).rgb;
-	vec3 P14 = texture(uTexture, xyp_9_14_9.xz  ).rgb;
-	vec3 P19 = texture(uTexture, xyp_9_14_9.xw  ).rgb;
+	PIX P9  = Fetch(xyp_9_14_9.xy  );
+	PIX P14 = Fetch(xyp_9_14_9.xz  );
+	PIX P19 = Fetch(xyp_9_14_9.xw  );
 
 	// Store luminance values of each point in groups of 4
 	// so that we may operate on all four corners at once
@@ -182,17 +209,23 @@ void fragment() {
 	// mix amount for the rule in each corner
 	vec4 mac = final36 * max(ma30, ma60) + final30 * ma30 + final60 * ma60 + final45 * ma45 + finalrn * marn;
 
-	vec3 res1 = P12;
+	PIX res1 = P12;
 	res1 = mix(res1, mix(P13, P17, px.x), mac.x);
 	res1 = mix(res1, mix(P7, P13, px.y), mac.y);
 	res1 = mix(res1, mix(P11, P7, px.z), mac.z);
 	res1 = mix(res1, mix(P17, P11, px.w), mac.w);
 
-	vec3 res2 = P12;
+	PIX res2 = P12;
 	res2 = mix(res2, mix(P17, P11, px.w), mac.w);
 	res2 = mix(res2, mix(P11, P7, px.z), mac.z);
 	res2 = mix(res2, mix(P7, P13, px.y), mac.y);
 	res2 = mix(res2, mix(P13, P17, px.x), mac.x);
 
-	COLOR = vec4(mix(res1, res2, step(c_df(P12, res1), c_df(P12, res2))), 1.0);
+	PIX res = mix(res1, res2, step(c_df(P12, res1), c_df(P12, res2)));
+#if OVERLAY
+	// Colors aren't limited by the coverage, light drawn additively has none
+	COLOR = clamp(res, vec4(0.0), vec4(1.0));
+#else
+	COLOR = vec4(res.rgb, 1.0);
+#endif
 }

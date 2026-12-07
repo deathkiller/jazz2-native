@@ -1,4 +1,6 @@
 program ResizeHQ2x;
+// The interface drawn over the scene, premultiplied, its coverage is scaled along with the colors
+variant OVERLAY;
 
 uniform mat4 uProjectionMatrix;
 uniform mat4 uViewMatrix;
@@ -50,6 +52,21 @@ const float lum_add = 0.25;
 uniform sampler2D uTexture : texture_unit(0);
 
 void fragment() {
+#if OVERLAY
+	// Premultiplied, a translucent color differs from nothing only in its coverage, so the coverage takes part in the
+	// edges and is blended along with the colors
+	vec4 c00 = texture(uTexture, vTexCoords1.xy);
+	vec4 c10 = texture(uTexture, vTexCoords1.zw);
+	vec4 c20 = texture(uTexture, vTexCoords2.xy);
+	vec4 c01 = texture(uTexture, vTexCoords4.zw);
+	vec4 c11 = texture(uTexture, vTexCoords0.xy);
+	vec4 c21 = texture(uTexture, vTexCoords2.zw);
+	vec4 c02 = texture(uTexture, vTexCoords4.xy);
+	vec4 c12 = texture(uTexture, vTexCoords3.zw);
+	vec4 c22 = texture(uTexture, vTexCoords3.xy);
+	vec4 dt = vec4(1.0, 1.0, 1.0, 1.0);
+	vec4 dl = vec4(1.0, 1.0, 1.0, 0.0);
+#else
 	vec3 c00 = texture(uTexture, vTexCoords1.xy).xyz;
 	vec3 c10 = texture(uTexture, vTexCoords1.zw).xyz;
 	vec3 c20 = texture(uTexture, vTexCoords2.xy).xyz;
@@ -60,6 +77,8 @@ void fragment() {
 	vec3 c12 = texture(uTexture, vTexCoords3.zw).xyz;
 	vec3 c22 = texture(uTexture, vTexCoords3.xy).xyz;
 	vec3 dt = vec3(1.0, 1.0, 1.0);
+	vec3 dl = dt;
+#endif
 
 	float md1 = dot(abs(c00 - c22), dt);
 	float md2 = dot(abs(c02 - c20), dt);
@@ -73,16 +92,26 @@ void fragment() {
 	highp float t2 = w2 + w4;
 	highp float ww = max(t1, t2) + 0.0001;
 
+#if OVERLAY
+	highp vec4 cx = (w1 * c00 + w2 * c20 + w3 * c22 + w4 * c02 + ww * c11) / (t1 + t2 + ww);
+#else
 	highp vec3 cx = (w1 * c00 + w2 * c20 + w3 * c22 + w4 * c02 + ww * c11) / (t1 + t2 + ww);
+#endif
 
-	highp float lc1 = k / (0.12 * dot(c10 + c12 + cx, dt) + lum_add);
-	highp float lc2 = k / (0.12 * dot(c01 + c21 + cx, dt) + lum_add);
+	highp float lc1 = k / (0.12 * dot(c10 + c12 + cx, dl) + lum_add);
+	highp float lc2 = k / (0.12 * dot(c01 + c21 + cx, dl) + lum_add);
 
 	w1 = clamp(lc1 * dot(abs(cx - c10), dt) + mx, min_w, max_w);
 	w2 = clamp(lc2 * dot(abs(cx - c21), dt) + mx, min_w, max_w);
 	w3 = clamp(lc1 * dot(abs(cx - c12), dt) + mx, min_w, max_w);
 	w4 = clamp(lc2 * dot(abs(cx - c01), dt) + mx, min_w, max_w);
 
+#if OVERLAY
+	// The weights may overshoot; colors aren't limited by the coverage, light drawn additively has none
+	vec4 result = w1 * c10 + w2 * c21 + w3 * c12 + w4 * c01 + (1.0 - w1 - w2 - w3 - w4) * cx;
+	COLOR = clamp(result, vec4(0.0), vec4(1.0));
+#else
 	COLOR.xyz = w1 * c10 + w2 * c21 + w3 * c12 + w4 * c01 + (1.0 - w1 - w2 - w3 - w4) * cx;
 	COLOR.w = 1.0;
+#endif
 }

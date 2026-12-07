@@ -135,7 +135,7 @@ namespace Jazz2::UI::Menu
 	{
 		Canvas::OnDraw(renderQueue);
 
-		ViewSize = _owner->_root->_upscalePass.GetViewSize();
+		ViewSize = _owner->_root->GetViewSize();
 
 		_owner->_activeCanvas = ActiveCanvas::Background;
 
@@ -159,7 +159,7 @@ namespace Jazz2::UI::Menu
 		auto& viewports = _owner->_root->_assignedViewports;
 		for (std::size_t i = 0; i < viewports.size(); i++) {
 			auto& viewport = viewports[i];
-			Rectf scopedView = viewport->GetBounds();
+			Rectf scopedView = viewport->GetHudBounds();
 #if defined(RHI_CAP_POSTPROCESSING)
 			// The blurred background behind the pause menu comes from the bloom blur chain, which only the full
 			// post-processing tier builds; the direct tier darkens the frozen scene with a solid overlay instead.
@@ -179,7 +179,7 @@ namespace Jazz2::UI::Menu
 			}
 		}
 
-		DrawViewportSeparators();
+		HUD::DrawViewportSeparators(this, _owner->_root, ShadowLayer, 0.2f, 0.02f);
 
 #if defined(NCINE_HAS_TOUCH_CONTROLS)
 		if (_owner->_touchButtonsTimer > 0.0f && _owner->_sections.size() >= 2) {
@@ -225,6 +225,9 @@ namespace Jazz2::UI::Menu
 			// Version. These two are the only text in the menu placed against the view itself rather than
 			// against the content bounds, which already follow the safe area, so they take it off here
 			Rectf safeView = PreferencesCache::ApplySafeArea(Rectf(0.0f, 0.0f, (float)ViewSize.X, (float)ViewSize.Y), ViewSize);
+			// Within the menu, which a view wider than 16:9 keeps in the middle
+			Recti content = _owner->GetContentBounds();
+			safeView.Intersect(Rectf((float)content.X, 0.0f, (float)content.W, (float)ViewSize.Y));
 			Vector2f bottomRight = Vector2f(safeView.X + safeView.W, safeView.Y + safeView.H);
 			bottomRight.X -= 24.0f;
 			bottomRight.Y -= MenuLayout::Blend(4.0f, 10.0f, ViewSize);
@@ -243,39 +246,6 @@ namespace Jazz2::UI::Menu
 		return true;
 	}
 
-	void InGameMenu::MenuBackgroundCanvas::DrawViewportSeparators()
-	{
-		switch (_owner->_root->_assignedViewports.size()) {
-			case 2: {
-				if (PreferencesCache::PreferVerticalSplitscreen) {
-					std::int32_t halfW = ViewSize.X / 2;
-					DrawSolid(Vector2f(halfW - 1.0f, 0.0f), ShadowLayer, Vector2f(1.0f, ViewSize.Y), Colorf(0.0f, 0.0f, 0.0f, 0.2f));
-					DrawSolid(Vector2f(halfW, 0.0f), ShadowLayer, Vector2f(1.0f, ViewSize.Y), Colorf(1.0f, 1.0f, 1.0f, 0.02f), BlendMode::Additive);
-				} else {
-					std::int32_t halfH = ViewSize.Y / 2;
-					DrawSolid(Vector2f(0.0f, halfH - 1.0f), ShadowLayer, Vector2f(ViewSize.X, 1.0f), Colorf(1.0f, 1.0f, 1.0f, 0.02f), BlendMode::Additive);
-					DrawSolid(Vector2f(0.0f, halfH), ShadowLayer, Vector2f(ViewSize.X, 1.0f), Colorf(0.0f, 0.0f, 0.0f, 0.2f));
-				}
-				break;
-			}
-			case 3: {
-				std::int32_t halfW = (ViewSize.X + 1) / 2;
-				std::int32_t halfH = (ViewSize.Y + 1) / 2;
-				DrawSolid(Vector2f(halfW, halfH), ShadowLayer, Vector2f(halfW, halfH), Colorf::Black);
-				DEATH_FALLTHROUGH
-			}
-			case 4: {
-				std::int32_t halfW = (ViewSize.X + 1) / 2;
-				std::int32_t halfH = (ViewSize.Y + 1) / 2;
-				DrawSolid(Vector2f(halfW - 1.0f, 0.0f), ShadowLayer, Vector2f(1.0f, ViewSize.Y), Colorf(0.0f, 0.0f, 0.0f, 0.2f));
-				DrawSolid(Vector2f(halfW, 0.0f), ShadowLayer, Vector2f(1.0f, ViewSize.Y), Colorf(1.0f, 1.0f, 1.0f, 0.02f), BlendMode::Additive);
-				DrawSolid(Vector2f(0.0f, halfH - 1.0f), ShadowLayer, Vector2f(ViewSize.X, 1.0f), Colorf(1.0f, 1.0f, 1.0f, 0.02f), BlendMode::Additive);
-				DrawSolid(Vector2f(0.0f, halfH), ShadowLayer, Vector2f(ViewSize.X, 1.0f), Colorf(0.0f, 0.0f, 0.0f, 0.2f));
-				break;
-			}
-		}
-	}
-
 	bool InGameMenu::MenuClippedCanvas::OnDraw(RenderQueue& renderQueue)
 	{
 		if (_owner->_sections.empty()) {
@@ -284,7 +254,7 @@ namespace Jazz2::UI::Menu
 
 		Canvas::OnDraw(renderQueue);
 
-		ViewSize = _owner->_root->_upscalePass.GetViewSize();
+		ViewSize = _owner->_root->GetViewSize();
 
 		_owner->_activeCanvas = ActiveCanvas::Clipped;
 
@@ -297,13 +267,20 @@ namespace Jazz2::UI::Menu
 	{
 		Canvas::OnDraw(renderQueue);
 
-		ViewSize = _owner->_root->_upscalePass.GetViewSize();
+		ViewSize = _owner->_root->GetViewSize();
 
 		_owner->_activeCanvas = ActiveCanvas::Overlay;
 
 		_owner->DrawSections(this, ActiveCanvas::Overlay);
 
 		return true;
+	}
+
+	Recti InGameMenu::GetVisibleBounds() const
+	{
+		// Where the level is shown, the rest are bars
+		Rectf area = _root->GetHudGameArea();
+		return Recti((std::int32_t)area.X, (std::int32_t)area.Y, (std::int32_t)area.W, (std::int32_t)area.H);
 	}
 
 	void InGameMenu::ChangeLevel(LevelInitialization&& levelInit)

@@ -2615,8 +2615,13 @@ namespace Jazz2::Scripting
 	{
 		for (const auto& viewport : _levelHandler->_assignedViewports) {
 			if (viewport->GetTargetActor() == player) {
+				// From the left edge of the part the world is shown in, unless the HUD is drawn
+				if (_drawingHud) {
+					Rectf bounds = viewport->GetHudBounds();
+					return Vector2i(std::int32_t(bounds.X), std::int32_t(bounds.Y));
+				}
 				Rectf bounds = viewport->GetBounds();
-				return Vector2i(std::int32_t(bounds.X), std::int32_t(bounds.Y));
+				return Vector2i(std::int32_t(bounds.X) - _levelHandler->_gameArea.X, std::int32_t(bounds.Y) - _levelHandler->_gameArea.Y);
 			}
 		}
 		return {};

@@ -702,7 +702,7 @@ namespace Jazz2::UI::Menu
 		// The bar is centred in the row, not necessarily on the screen (e.g., with asymmetric safe-area insets)
 		float centerX = Bounds.X + Bounds.W * 0.5f;
 		// Only the central bar region reacts; tapping its left/right half nudges the value down/up
-		if (std::abs(x - centerX) < viewSize.X * 0.22f) {
+		if (std::abs(x - centerX) < root->GetContentBounds().W * 0.22f) {
 			Apply(root, x < centerX ? -StepSize : StepSize);
 			return true;
 		}

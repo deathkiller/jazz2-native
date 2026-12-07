@@ -320,8 +320,10 @@ namespace Jazz2::Editor
 		// The game draws its view at its own size, scaled up to the screen, the first player sees the level in its part
 		Vector2i viewSize = gameHandler->GetViewSize();
 		Vector2f viewPos(screenPos.X * float(viewSize.X) / screenSize.X, screenPos.Y * float(viewSize.Y) / screenSize.Y);
-		Rectf bounds = viewport->GetBounds();
-		Vector2f worldPos = viewport->ViewToWorld(Vector2f(viewPos.X - bounds.X, viewPos.Y - bounds.Y));
+		Rectf bounds = viewport->GetHudBounds();
+		// The view the camera draws in is larger than the bounds in splitscreen zoom-out
+		float toView = std::max((float)viewport->GetViewportSize().X, 1.0f) / std::max(bounds.W, 1.0f);
+		Vector2f worldPos = viewport->ViewToWorld(Vector2f(viewPos.X - bounds.X, viewPos.Y - bounds.Y) * toView);
 		return debug->TeleportPlayer(0, worldPos);
 	}
 

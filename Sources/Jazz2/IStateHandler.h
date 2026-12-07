@@ -37,6 +37,10 @@ namespace Jazz2
 
 		/** @brief Returns viewport size of the handler */
 		virtual nCine::Vector2i GetViewSize() const { return {}; }
+		/** @brief Returns size of the view the world is shown at, the same as @ref GetViewSize() unless it's larger than the interface */
+		virtual nCine::Vector2i GetSceneViewSize() const { return GetViewSize(); }
+		/** @brief Returns the largest size the world may be shown at, empty for the default one */
+		virtual nCine::Vector2i GetSceneViewBound() const { return {}; }
 
 		/** @brief Called at the beginning of each frame */
 		virtual void OnBeginFrame() {}

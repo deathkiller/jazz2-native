@@ -3,6 +3,7 @@
 #include "../Font.h"
 #include "../../PreferencesCache.h"
 #include "../../Input/ControlScheme.h"
+#include "../../Rendering/UpscaleRenderPass.h"
 
 #include "../../../nCine/Application.h"
 #include "../../../nCine/Base/Random.h"
@@ -165,9 +166,12 @@ namespace Jazz2::UI::Menu
 
 	void MenuContainerBase::UpdateContentBounds(Vector2i viewSize)
 	{
+		// A view wider than 16:9 lays the menu out in the middle of it, the background fills the rest
+		Recti box = Rendering::UpscaleRenderPass::CalculateGameArea(viewSize, Rendering::UpscaleRenderPass::StandardAspect);
+
 		// The full layout's header grows with a taller aspect ratio (portrait phones) and the compact one is
 		// a fixed sliver; the sizes between the two blend between them (see MenuLayout)
-		float fullHeaderY = std::clamp((200.0f * viewSize.Y / viewSize.X) - 40.0f, 30.0f, 70.0f);
+		float fullHeaderY = std::clamp((200.0f * viewSize.Y / box.W) - 40.0f, 30.0f, 70.0f);
 		float headerY = MenuLayout::Blend(8.0f, fullHeaderY, viewSize);
 		float footerY = MenuLayout::Blend(14.0f, 30.0f, viewSize);
 
@@ -180,7 +184,7 @@ namespace Jazz2::UI::Menu
 		std::int32_t safeTop = (std::int32_t)PreferencesCache::GetSafeAreaInset(SafeAreaEdge::Top, viewSize);
 		std::int32_t safeBottom = (std::int32_t)PreferencesCache::GetSafeAreaInset(SafeAreaEdge::Bottom, viewSize);
 
-		_contentBounds = Recti(0, safeTop + (std::int32_t)(headerY + 30.0f), viewSize.X,
+		_contentBounds = Recti(box.X, safeTop + (std::int32_t)(headerY + 30.0f), box.W,
 			viewSize.Y - safeTop - safeBottom - (std::int32_t)(headerY + footerY));
 	}
 

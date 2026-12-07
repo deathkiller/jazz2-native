@@ -258,8 +258,7 @@ namespace Jazz2::Scripting
 				}
 			}
 		} else if (command == "maxresolution"_s) {
-			// Only reported back by jjResolutionMaxWidth/Height, the view of the game is never larger than a script expects
-			// and has no trails to avoid - a script shrinking it would ask again after every change
+			// Reported back by jjResolutionMaxWidth/Height, it limits a larger view but never shrinks the default one
 			auto size = argument.partition('x');
 			char* endW = nullptr;
 			char* endH = nullptr;
@@ -271,6 +270,7 @@ namespace Jazz2::Scripting
 				_maxResolution = Vector2i(std::int32_t(w), std::int32_t(h));
 				checkedMaxSubVideoWidth = _maxResolution.X;
 				checkedMaxSubVideoHeight = _maxResolution.Y;
+				_levelHandler->SetMaxViewSize(_maxResolution);
 			}
 		} else if (command == "difficulty"_s) {
 			std::int32_t value = -1;
@@ -474,16 +474,22 @@ namespace Jazz2::Scripting
 		return (mapped != Keys::Unknown && input.GetKeyboardState().IsKeyDown(mapped));
 	}
 
-	// The position of the mouse in the view of the game, which the window shows scaled
+	// The position of the mouse in the view of the game, in the coordinates of the HUD while it's drawn
 	static Vector2i GetCursorInView() {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		auto& mouse = theApplication().GetInputManager().GetMouseState();
 		Vector2i windowSize = theApplication().GetResolution();
-		Vector2i viewSize = owner->GetLevelHandler()->GetViewSize();
+		LevelHandler* levelHandler = owner->GetLevelHandler();
+		bool inHud = owner->IsDrawingHud();
+		Vector2i viewSize = (inHud ? levelHandler->GetViewSize() : levelHandler->GetSceneViewSize());
 		if (windowSize.X <= 0 || windowSize.Y <= 0 || viewSize.X <= 0 || viewSize.Y <= 0) {
 			return Vector2i(mouse.X, mouse.Y);
 		}
-		return Vector2i(mouse.X * viewSize.X / windowSize.X, mouse.Y * viewSize.Y / windowSize.Y);
+		Vector2i pos = Vector2i(mouse.X * viewSize.X / windowSize.X, mouse.Y * viewSize.Y / windowSize.Y);
+		if (!inHud) {
+			pos.X -= levelHandler->GetGameArea().X;
+		}
+		return pos;
 	}
 
 	std::int32_t getCursorX() {

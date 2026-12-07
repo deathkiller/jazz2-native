@@ -53,7 +53,8 @@ namespace Jazz2::Rendering
 			_cameraViewCenterY(0.0f), _lookAheadDirectionX(1.0f), _lookAheadTurnTime(0.0f), _legacyCameraSpeed(0.0f),
 			_legacyCameraDrop(0.0f), _legacyCameraDirection(0), _legacyLookOffset(0.0f), _legacyQuakeTicks(0.0f),
 			_legacyQuakeOffset(Vector2f::Zero), _legacyQuakeShown(Vector2f::Zero), _legacyQuakeAccum(1.0f), _centerOnTargetProgress(0.0f),
-			_shakeDuration(0.0f), _cameraEaseProgress(1.0f), _cameraScale(1.0f), _freeCamera(false), _cameraFixedX(false), _cameraFixedY(false)
+			_shakeDuration(0.0f), _cameraEaseProgress(1.0f), _cameraScale(1.0f), _zoomFrom(1.0f), _zoomProgress(1.0f), _zoomHeld(false),
+			_freeCamera(false), _cameraFixedX(false), _cameraFixedY(false)
 	{
 		_ambientLight = levelHandler->_defaultAmbientLight;
 		_ambientLightTarget = _ambientLight.W;
@@ -266,6 +267,11 @@ namespace Jazz2::Rendering
 		return (_combineRenderer != nullptr ? _combineRenderer->GetBounds() : Rectf());
 	}
 
+	Rectf PlayerViewport::GetHudBounds() const
+	{
+		return _hudBounds;
+	}
+
 	Vector2i PlayerViewport::GetViewportSize() const
 	{
 		// A restored level limits the view already while it's loaded, before the viewport is initialized
@@ -396,12 +402,9 @@ namespace Jazz2::Rendering
 
 	PlayerViewport::WaterView PlayerViewport::GetWaterView() const
 	{
-		const Rectf bounds = GetBounds();
-		const float viewW = std::max(bounds.W, 1.0f);
-		const float viewH = std::max(bounds.H, 1.0f);
-
 		WaterView water;
-		water.Level = (_levelHandler->_waterLevel - _cameraPos.Y) * _cameraScale + bounds.H * 0.5f;
+		water.ViewSize = GetWaterViewSize();
+		water.Level = GetViewWaterLevel();
 		water.Time = _levelHandler->_elapsedFrames * 0.0018f;
 		water.CameraPos = _cameraPos * _cameraScale;
 
@@ -410,8 +413,8 @@ namespace Jazz2::Rendering
 			return float(value - std::floor(value));
 		};
 		constexpr double InvTau = 0.15915494309189535;
-		const double cx = double(water.CameraPos.X) / viewW;
-		const double cy = double(water.CameraPos.Y) / viewH;
+		const double cx = double(water.CameraPos.X) / water.ViewSize.X;
+		const double cy = double(water.CameraPos.Y) / water.ViewSize.Y;
 		const double t = double(water.Time);
 		water.WavePhase = Vector4f(frac((cx - t) * 60.0 * InvTau + 0.25), frac((cx - 2.0 * t) * 20.0 * InvTau + 0.25),
 			frac((cx + 2.0 * t) * 35.0 * InvTau), frac((cx + 4.0 * t) * 70.0 * InvTau + 0.25));
@@ -422,13 +425,24 @@ namespace Jazz2::Rendering
 		return water;
 	}
 
+	Vector2f PlayerViewport::GetWaterViewSize() const
+	{
+		// Not of the bounds, which are half of them in splitscreen zoom-out
+		const Vector2i viewSize = GetViewportSize();
+		return Vector2f(std::max((float)viewSize.X, 1.0f), std::max((float)viewSize.Y, 1.0f));
+	}
+
+	float PlayerViewport::GetViewWaterLevel() const
+	{
+		return (_levelHandler->_waterLevel - _cameraPos.Y) * _cameraScale + GetWaterViewSize().Y * 0.5f;
+	}
+
 	bool PlayerViewport::IsWaterInScene() const
 	{
 		if (_levelHandler->GetWaterDepth() == 0) {
 			return false;
 		}
-		const Rectf bounds = GetBounds();
-		if ((_levelHandler->_waterLevel - _cameraPos.Y) * _cameraScale + bounds.H * 0.5f >= bounds.H) {
+		if (GetViewWaterLevel() >= GetWaterViewSize().Y) {
 			// Nothing of the view is under the water
 			return false;
 		}
@@ -471,17 +485,17 @@ namespace Jazz2::Rendering
 		}
 
 		const WaterView water = GetWaterView();
-		const Rectf bounds = GetBounds();
+		const Vector2f& viewSize = water.ViewSize;
 		const Rectf cullingRect = _view->GetCullingRect();
 		const float invScale = 1.0f / _cameraScale;
 
 #if defined(RHI_CAP_POSTPROCESSING)
 		// From just above the crests down, the copy also covers the rows the surface reflects
-		const float waveMax = 0.0092f * bounds.H;
-		const float top = std::clamp(water.Level - waveMax - 4.0f, 0.0f, bounds.H);
-		const float copyTop = std::clamp((water.Level > 0.0f ? water.Level * 0.97f : water.Level) - waveMax - 0.005f * bounds.H - 6.0f, 0.0f, bounds.H);
+		const float waveMax = 0.0092f * viewSize.Y;
+		const float top = std::clamp(water.Level - waveMax - 4.0f, 0.0f, viewSize.Y);
+		const float copyTop = std::clamp((water.Level > 0.0f ? water.Level * 0.97f : water.Level) - waveMax - 0.005f * viewSize.Y - 6.0f, 0.0f, viewSize.Y);
 		const Vector2i targetSize = _viewTexture->GetSize();
-		const std::int32_t copyTopTexel = std::clamp<std::int32_t>(std::int32_t(copyTop * targetSize.Y / std::max(bounds.H, 1.0f)), 0, targetSize.Y);
+		const std::int32_t copyTopTexel = std::clamp<std::int32_t>(std::int32_t(copyTop * targetSize.Y / viewSize.Y), 0, targetSize.Y);
 		_waterCopyPass.SetScissor(Recti(0, copyTopTexel, targetSize.X, targetSize.Y - copyTopTexel));
 #else
 		// The console tiers rebuild the water over the whole view out of geometry (see Water.shader)
@@ -494,10 +508,10 @@ namespace Jazz2::Rendering
 			instanceBlock->GetUniform(Material::ColorUniformName)->SetFloatVector(Colorf::White.Data());
 		}
 		if (auto* uniform = material.Uniform("uViewSizeInv")) {
-			uniform->SetFloatValue(1.0f / std::max(bounds.W, 1.0f), 1.0f / std::max(bounds.H, 1.0f));
+			uniform->SetFloatValue(1.0f / viewSize.X, 1.0f / viewSize.Y);
 		}
 		if (auto* uniform = material.Uniform("uWaterLevel")) {
-			uniform->SetFloatValue(water.Level / std::max(bounds.H, 1.0f));
+			uniform->SetFloatValue(water.Level / viewSize.Y);
 		}
 		if (auto* uniform = material.Uniform("uTime")) {
 			uniform->SetFloatValue(water.Time);
@@ -544,6 +558,7 @@ namespace Jazz2::Rendering
 		_view->RequestSplitAtKey(_waterCommand.GetLayerSortKey(), _waterCopyPasses);
 #elif defined(WITH_RHI_SOFTWARE)
 		// The software backend applies its per-row water to what is drawn so far when the scene gets to this draw
+		const Rectf bounds = GetBounds();
 		RHI::Device::SetPendingSoftwareWater(std::int32_t(bounds.X), std::int32_t(bounds.Y), std::int32_t(bounds.W), std::int32_t(bounds.H),
 			water.Level, water.Time, water.CameraPos.Y);
 #endif
@@ -600,12 +615,22 @@ namespace Jazz2::Rendering
 			_camera->SetView(viewOrigin, 0.0f, _cameraScale);
 			return;
 		}
+
+		if (_zoomProgress < 1.0f && !_zoomHeld) {
+			// Cubic ease-in-out of the scale in log space, each step of the zoom looks as large as the one before
+			_zoomProgress = std::min(_zoomProgress + timeMult / ViewTransitionDuration, 1.0f);
+			float p = _zoomProgress;
+			float t = (p < 0.5f ? 4.0f * p * p * p : 1.0f - 4.0f * (1.0f - p) * (1.0f - p) * (1.0f - p));
+			_cameraScale = (_zoomProgress < 1.0f ? powf(_zoomFrom, 1.0f - t) : 1.0f);
+		}
+
 		if (_targetActor == nullptr) {
 			return;
 		}
 
-		// The position to focus on
+		// The position to focus on; the leads and the shake are sized by the view, the bounds by what it shows of the level
 		Vector2i halfView = GetViewportSize() / 2;
+		Vector2f halfWorld = GetHalfWorldViewSize();
 		Vector2f focusPos = _targetActor->GetPos();
 
 		// Smooth, cumulative look-ahead. The camera base is locked to the player (see the clamp below), so the camera
@@ -796,16 +821,16 @@ namespace Jazz2::Rendering
 		float viewCenterY = lerp(_cameraViewCenterY, focusPos.Y, centerOnTarget);
 		const auto alignView = [](float pos) { return (PreferencesCache::UnalignedViewport ? pos : floorFast(pos)); };
 		_centerOnTargetOffset = Vector2f::Zero;
-		if (_viewBounds.W > halfView.X * 2) {
-			const float minX = _viewBounds.X + halfView.X, maxX = _viewBounds.X + _viewBounds.W - halfView.X;
+		if (_viewBounds.W > halfWorld.X * 2.0f) {
+			const float minX = _viewBounds.X + halfWorld.X, maxX = _viewBounds.X + _viewBounds.W - halfWorld.X;
 			const float cameraX = std::clamp(focusPos.X + roundFast(lookAhead.X), minX, maxX);
 			_cameraPos.X = alignView(cameraX + _shakeOffset.X + _legacyQuakeShown.X);
 			_centerOnTargetOffset.X = alignView(std::clamp(focusPos.X, minX, maxX)) - alignView(cameraX);
 		} else {
 			_cameraPos.X = floorFast(_viewBounds.X + _viewBounds.W * 0.5f + _shakeOffset.X);
 		}
-		if (_viewBounds.H > halfView.Y * 2) {
-			const float minY = _viewBounds.Y + halfView.Y - 1.0f, maxY = _viewBounds.Y + _viewBounds.H - halfView.Y - 2.0f;
+		if (_viewBounds.H > halfWorld.Y * 2.0f) {
+			const float minY = _viewBounds.Y + halfWorld.Y - 1.0f, maxY = _viewBounds.Y + _viewBounds.H - halfWorld.Y - 2.0f;
 			// The vertical anchor is off the player by whole pixels too - floored on its own while it eases back onto the
 			// player, it stepped in other frames than the player did, which shook by a pixel on a moving platform
 			const float cameraY = std::clamp(focusPos.Y + roundFast(viewCenterY - focusPos.Y + lookAhead.Y), minY, maxY);
@@ -837,7 +862,41 @@ namespace Jazz2::Rendering
 			_cameraPos = Vector2f(alignView(lerp(_cameraEaseFrom.X, _cameraPos.X, t)), alignView(lerp(_cameraEaseFrom.Y, _cameraPos.Y, t)));
 		}
 
-		_camera->SetView(_cameraPos - halfView.As<float>(), 0.0f, 1.0f);
+		ApplyCameraView();
+	}
+
+	void PlayerViewport::ApplyCameraView()
+	{
+		// Screen = (world - center) * scale + half of the view in whole pixels, not snapped, so a zoom ends exactly where the unscaled view is
+		_camera->SetView(_cameraPos * _cameraScale - (GetViewportSize() / 2).As<float>(), 0.0f, _cameraScale);
+	}
+
+	Vector2f PlayerViewport::GetHalfWorldViewSize() const
+	{
+		return (GetViewportSize() / 2).As<float>() / _cameraScale;
+	}
+
+	void PlayerViewport::StartViewTransition(float fromScale, bool held)
+	{
+		if (_freeCamera || !(fromScale > 0.0f)) {
+			return;
+		}
+
+		// Relative to what is shown now, which may be the middle of another transition
+		fromScale *= _cameraScale;
+		if (std::abs(fromScale - 1.0f) < 0.01f) {
+			return;
+		}
+
+		_zoomFrom = fromScale;
+		_zoomProgress = 0.0f;
+		_zoomHeld = held;
+		_cameraScale = fromScale;
+	}
+
+	void PlayerViewport::ReleaseViewTransition()
+	{
+		_zoomHeld = false;
 	}
 
 	void PlayerViewport::ShakeCameraView(float duration)
@@ -915,6 +974,8 @@ namespace Jazz2::Rendering
 		_cameraPos = center;
 		_cameraLastPos = center;
 		_cameraScale = (scale > 0.0f ? scale : 1.0f);
+		_zoomProgress = 1.0f;
+		_zoomHeld = false;
 		_shakeDuration = 0.0f;
 		_shakeOffset = Vector2f::Zero;
 	}
@@ -923,6 +984,8 @@ namespace Jazz2::Rendering
 	{
 		_freeCamera = false;
 		_cameraScale = 1.0f;
+		_zoomProgress = 1.0f;
+		_zoomHeld = false;
 		WarpCameraToTarget(false);
 	}
 
@@ -933,12 +996,12 @@ namespace Jazz2::Rendering
 
 	Vector2f PlayerViewport::WorldToView(Vector2f worldPos) const
 	{
-		return (worldPos - _cameraPos) * _cameraScale + GetViewportSize().As<float>() * 0.5f;
+		return (worldPos - _cameraPos) * _cameraScale + (GetViewportSize() / 2).As<float>();
 	}
 
 	Vector2f PlayerViewport::ViewToWorld(Vector2f viewPos) const
 	{
-		return (viewPos - GetViewportSize().As<float>() * 0.5f) / _cameraScale + _cameraPos;
+		return (viewPos - (GetViewportSize() / 2).As<float>()) / _cameraScale + _cameraPos;
 	}
 
 	bool PlayerViewport::IsSmallView() const

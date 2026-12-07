@@ -1,4 +1,6 @@
 program ResizeMonochrome;
+// The scene with an interface of another size over it, both mapped together
+variant OVERLAY;
 
 uniform mat4 uProjectionMatrix;
 uniform mat4 uViewMatrix;
@@ -25,6 +27,9 @@ void vertex() {
 }
 
 uniform sampler2D uTexture : texture_unit(0);
+#if OVERLAY
+uniform sampler2D uTextureOverlay : texture_unit(1);
+#endif
 
 // @p cell is the position in the 4x4 pattern; Bayer threshold is computed, not looked up
 // (indexed tables don't compile on GLES 2.0 or PS3)
@@ -36,7 +41,13 @@ float dither4x4(vec2 cell, float brightness) {
 }
 
 void fragment() {
+#if OVERLAY
+	// The interface is premultiplied
+	vec4 overlay = texture(uTextureOverlay, vTexCoords);
+	vec3 rgb = overlay.rgb + texture(uTexture, vTexCoords).rgb * (1.0 - overlay.a);
+#else
 	vec3 rgb = texture(uTexture, vTexCoords).rgb;
+#endif
 	float gray = dot(((rgb - vec3(0.5)) * vec3(1.4, 1.2, 1.0)) + vec3(0.5), vec3(0.3, 0.7, 0.1));
 	gray = dither4x4(mod(vPixelCoords, 4.0), gray);
 	float palette = (abs(1.0 - gray) * 0.75) + 0.125;

@@ -481,6 +481,9 @@ namespace Jazz2::Multiplayer
 		/** @brief Loads the scripts of the level, a client the script the server offered */
 		void LoadLevelScripts(StringView fullPath) override;
 		std::unique_ptr<UI::HUD> CreateHUD() override;
+		ViewportSetup GetViewportSetup(std::int32_t width, std::int32_t height) override;
+		bool CanReleaseViewTransition() const override;
+		Vector2i CalculateMaxWorldViewSize() const override;
 		void SpawnPlayers(const LevelInitialization& levelInit) override;
 		std::shared_ptr<Actors::Player> CreateResumablePlayer(std::int32_t index) override;
 		void PrepareNextLevelInitialization(LevelInitialization& levelInit) override;
@@ -536,6 +539,16 @@ namespace Jazz2::Multiplayer
 		 * Meaningful only on the server, a client learns the outcome from whether the track is synchronized to it.
 		 */
 		bool IsMinimapAllowed() const;
+		/** @brief Returns `true` if players may be shown more of the level (per-level @ref ServerConfiguration::AllowExtendedView) */
+		bool IsExtendedViewAllowed() const;
+		/**
+		 * @brief Returns the largest view the world may be shown at to any player of the level
+		 *
+		 * The default view, or up to @ref Rendering::UpscaleRenderPass::ExtendedViewWidth x
+		 * @ref Rendering::UpscaleRenderPass::ExtendedViewHeight if @ref ServerConfiguration::AllowExtendedView, and the
+		 * level script doesn't limit it. Whether a client can show it doesn't matter, the server sizes what it sends by it.
+		 */
+		Vector2i GetWorldViewBound() const;
 		/** @brief Returns the player actor the given player is standing/landing on (one-way platform check), or `nullptr` */
 		Actors::ActorBase* FindPlayerToStandOn(Actors::Player* player, float timeMult) override;
 		/** @brief Called when a player requests to synchronize weapon ammo */
@@ -733,8 +746,9 @@ namespace Jazz2::Multiplayer
 		static constexpr std::uint64_t AntiCheatClockWindowMs = 10000;
 		static constexpr std::int64_t AntiCheatClockDriftToleranceMs = 1000;	// Per window, i.e. a client clock 10% faster
 
-		// Half extents of the box around a peer's player that is relevant to it, well over the largest view (720x405)
-		// to cover latency and the camera look-ahead, and left only through the larger one, so nothing flickers on the edge
+		// Half extents of the box around a peer's player that is relevant to it, well over the default view (720x405)
+		// to cover latency and the camera look-ahead, and left only through the larger one, so nothing flickers on the edge;
+		// grown with the view, see GetWorldViewBound()
 		static constexpr float RelevanceEnterHalfWidth = 720.0f;
 		static constexpr float RelevanceEnterHalfHeight = 480.0f;
 		static constexpr float RelevanceLeaveHalfWidth = 880.0f;
@@ -751,6 +765,8 @@ namespace Jazz2::Multiplayer
 		LevelState _levelState;
 		bool _isServer;
 		bool _isLocalSession;	// Local splitscreen session - there are no peers, so no packets are ever built
+		Vector2i _appliedWorldViewBound;	// GetWorldViewBound() the viewports were laid out for, see OnEndFrame()
+		Vector2f _relevanceScale;			// GetWorldViewBound() over the default view, updated once per frame (IsWithinRelevance())
 		bool _forceResyncPending;
 		bool _enableSpawning;
 		bool _enqueuedPlaylistChange; // Server: apply the next playlist entry once the end-of-level transition finishes
@@ -856,8 +872,8 @@ namespace Jazz2::Multiplayer
 		/** @brief Collects the remote peers that receive actor updates */
 		void CollectReplicationPeers(SmallVectorImpl<ReplicationPeer>& peers);
 		/** @brief Returns `true` if @p pos is close enough to the player of @p peerDesc */
-		static bool IsRelevantToPeer(const PeerDescriptor& peerDesc, Vector2f pos);
-		static bool IsWithinRelevance(Vector2f center, Vector2f pos, bool wasRelevant);
+		bool IsRelevantToPeer(const PeerDescriptor& peerDesc, Vector2f pos) const;
+		bool IsWithinRelevance(Vector2f center, Vector2f pos, bool wasRelevant) const;
 		/** @brief Returns `true` if a non-player actor at @p pos should exist and be updated on the peer */
 		bool IsActorRelevantToPeer(const ReplicationPeer& rp, Vector2f pos, bool wasRelevant) const;
 		/** @brief Returns `false` if creation of the actor is deferred for the peer, so it doesn't exist there */

@@ -367,7 +367,11 @@ namespace Jazz2::Multiplayer::GameModes
 		/** @brief Called when a player's gem count changes */
 		virtual void OnGemsCollected(IGameModeContext& ctx, Actors::Player* player, std::uint8_t gemType, std::int32_t prevCount, std::int32_t newCount) = 0;
 
-		/** @brief Decides what happens when the specified player reaches the level exit */
+		/**
+		 * @brief Decides what happens when the specified player reaches the level exit
+		 *
+		 * The player is `nullptr` if no player changes the level, as a defeated boss or a level script does.
+		 */
 		virtual LevelExitAction OnLevelExitReached(IGameModeContext& ctx, Actors::Player* player) = 0;
 		/** @brief Checks whether the round should end now, and who won */
 		virtual GameEndResult CheckGameEnds(IGameModeContext& ctx) = 0;

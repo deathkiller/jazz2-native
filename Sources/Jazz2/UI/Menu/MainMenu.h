@@ -63,6 +63,7 @@ namespace Jazz2::UI::Menu
 		void Reset();
 
 		Vector2i GetViewSize() const override;
+		Recti GetVisibleBounds() const override;
 
 		void OnBeginFrame() override;
 		void OnInitializeViewport(std::int32_t width, std::int32_t height) override;

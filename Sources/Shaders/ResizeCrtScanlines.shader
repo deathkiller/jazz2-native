@@ -1,4 +1,6 @@
 program ResizeCrtScanlines;
+// The scene with an interface of another size over it, both shown through the same screen
+variant OVERLAY;
 
 uniform mat4 uProjectionMatrix;
 uniform mat4 uViewMatrix;
@@ -26,6 +28,19 @@ void vertex() {
 }
 
 uniform sampler2D uTexture : texture_unit(0);
+#if OVERLAY
+uniform sampler2D uTextureOverlay : texture_unit(1);
+#endif
+
+vec3 Fetch(vec2 uv) {
+#if OVERLAY
+	// The interface is premultiplied
+	vec4 overlay = texture(uTextureOverlay, uv);
+	return overlay.rgb + texture(uTexture, uv).rgb * (1.0 - overlay.a);
+#else
+	return texture(uTexture, uv).rgb;
+#endif
+}
 
 vec3 toYiq(vec3 value) {
 	const mat3 yiqmat = mat3(
@@ -46,11 +61,11 @@ vec3 fromYiq(vec3 value) {
 void fragment() {
 	float y = vPixelCoords.y;
 	vec2 uv0 = vec2(vTexCoords.x, y / vOutputSize.y);
-	vec3 t0 = texture(uTexture, uv0).rgb;
+	vec3 t0 = Fetch(uv0);
 	float ymod = mod(vPixelCoords.y, 3.0);
 	if (ymod > 2.0) {
 		vec2 uv1 = vec2(vTexCoords.x, (y + 1.0) / vOutputSize.y);
-		vec3 t1 = texture(uTexture, uv1).rgb;
+		vec3 t1 = Fetch(uv1);
 		COLOR.rgb = (t0 + t1) * 0.25;
 	} else {
 		t0 = toYiq(t0);

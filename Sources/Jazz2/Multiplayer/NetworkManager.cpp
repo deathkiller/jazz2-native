@@ -364,6 +364,8 @@ namespace Jazz2::Multiplayer
 		serverConfig.PlayerStackingSet = false;
 		serverConfig.AllowMinimap = true;
 		serverConfig.AllowMinimapSet = false;
+		serverConfig.AllowExtendedView = true;
+		serverConfig.AllowExtendedViewSet = false;
 		serverConfig.EnableFreeCamera = true;
 		serverConfig.AllowJoinDuringRound = true;
 		serverConfig.JoinCooldownSecs = 0;
@@ -408,6 +410,8 @@ namespace Jazz2::Multiplayer
 		serverConfig.PlayerStackingSet = playlistEntry.PlayerStackingSet;
 		serverConfig.AllowMinimap = playlistEntry.AllowMinimap;
 		serverConfig.AllowMinimapSet = playlistEntry.AllowMinimapSet;
+		serverConfig.AllowExtendedView = playlistEntry.AllowExtendedView;
+		serverConfig.AllowExtendedViewSet = playlistEntry.AllowExtendedViewSet;
 		serverConfig.ColorizePlayersByTeam = playlistEntry.ColorizePlayersByTeam;
 		serverConfig.PlayerLives = playlistEntry.PlayerLives;
 		serverConfig.TeamLives = playlistEntry.TeamLives;
@@ -711,6 +715,12 @@ namespace Jazz2::Multiplayer
 					serverConfig.AllowMinimapSet = true;
 				}
 
+				bool allowExtendedView;
+				if (doc["AllowExtendedView"].get(allowExtendedView) == Json::SUCCESS) {
+					serverConfig.AllowExtendedView = allowExtendedView;
+					serverConfig.AllowExtendedViewSet = true;
+				}
+
 				bool colorizePlayersByTeam;
 				if (doc["ColorizePlayersByTeam"].get(colorizePlayersByTeam) == Json::SUCCESS) {
 					serverConfig.ColorizePlayersByTeam = colorizePlayersByTeam;
@@ -849,6 +859,8 @@ namespace Jazz2::Multiplayer
 						playlistEntry.PlayerStackingSet = serverConfig.PlayerStackingSet;
 						playlistEntry.AllowMinimap = serverConfig.AllowMinimap;
 						playlistEntry.AllowMinimapSet = serverConfig.AllowMinimapSet;
+						playlistEntry.AllowExtendedView = serverConfig.AllowExtendedView;
+						playlistEntry.AllowExtendedViewSet = serverConfig.AllowExtendedViewSet;
 						playlistEntry.ColorizePlayersByTeam = serverConfig.ColorizePlayersByTeam;
 						playlistEntry.PlayerLives = serverConfig.PlayerLives;
 						playlistEntry.TeamLives = serverConfig.TeamLives;
@@ -921,6 +933,12 @@ namespace Jazz2::Multiplayer
 						if (entry["AllowMinimap"].get(entryAllowMinimap) == Json::SUCCESS) {
 							playlistEntry.AllowMinimap = entryAllowMinimap;
 							playlistEntry.AllowMinimapSet = true;
+						}
+
+						bool entryAllowExtendedView;
+						if (entry["AllowExtendedView"].get(entryAllowExtendedView) == Json::SUCCESS) {
+							playlistEntry.AllowExtendedView = entryAllowExtendedView;
+							playlistEntry.AllowExtendedViewSet = true;
 						}
 
 						bool entryColorizePlayersByTeam;

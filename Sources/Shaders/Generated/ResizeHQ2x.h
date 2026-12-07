@@ -160,6 +160,7 @@ void main() {
 	vec3 c12 = texture(uTexture, vTexCoords3.zw).xyz;
 	vec3 c22 = texture(uTexture, vTexCoords3.xy).xyz;
 	vec3 dt = vec3(1.0, 1.0, 1.0);
+	vec3 dl = dt;
 
 	float md1 = dot(abs(c00 - c22), dt);
 	float md2 = dot(abs(c02 - c20), dt);
@@ -175,8 +176,8 @@ void main() {
 
 	highp vec3 cx = (w1 * c00 + w2 * c20 + w3 * c22 + w4 * c02 + ww * c11) / (t1 + t2 + ww);
 
-	highp float lc1 = k / (0.12 * dot(c10 + c12 + cx, dt) + lum_add);
-	highp float lc2 = k / (0.12 * dot(c01 + c21 + cx, dt) + lum_add);
+	highp float lc1 = k / (0.12 * dot(c10 + c12 + cx, dl) + lum_add);
+	highp float lc2 = k / (0.12 * dot(c01 + c21 + cx, dl) + lum_add);
 
 	w1 = clamp(lc1 * dot(abs(cx - c10), dt) + mx, min_w, max_w);
 	w2 = clamp(lc2 * dot(abs(cx - c21), dt) + mx, min_w, max_w);
@@ -223,6 +224,7 @@ void main() {
 	vec3 c12 = texture2D(uTexture, vTexCoords3.zw).xyz;
 	vec3 c22 = texture2D(uTexture, vTexCoords3.xy).xyz;
 	vec3 dt = vec3(1.0, 1.0, 1.0);
+	vec3 dl = dt;
 
 	float md1 = dot(abs(c00 - c22), dt);
 	float md2 = dot(abs(c02 - c20), dt);
@@ -238,8 +240,8 @@ void main() {
 
 	highp vec3 cx = (w1 * c00 + w2 * c20 + w3 * c22 + w4 * c02 + ww * c11) / (t1 + t2 + ww);
 
-	highp float lc1 = k / (0.12 * dot(c10 + c12 + cx, dt) + lum_add);
-	highp float lc2 = k / (0.12 * dot(c01 + c21 + cx, dt) + lum_add);
+	highp float lc1 = k / (0.12 * dot(c10 + c12 + cx, dl) + lum_add);
+	highp float lc2 = k / (0.12 * dot(c01 + c21 + cx, dl) + lum_add);
 
 	w1 = clamp(lc1 * dot(abs(cx - c10), dt) + mx, min_w, max_w);
 	w2 = clamp(lc2 * dot(abs(cx - c21), dt) + mx, min_w, max_w);
@@ -274,6 +276,267 @@ void main() {
 		{ "uTexture", 0 },
 	};
 
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeHQ2x_OVERLAY_Vs[] =
+R"__SHDR__(#line 1
+
+out vec2 vTexCoords0;
+out vec4 vTexCoords1;
+out vec4 vTexCoords2;
+out vec4 vTexCoords3;
+out vec4 vTexCoords4;
+
+uniform mat4 uProjectionMatrix;
+uniform mat4 uViewMatrix;
+
+layout (std140) uniform InstanceBlock
+{
+	mat4 modelMatrix;
+	vec4 color;
+	vec4 texRect;
+	vec2 spriteSize;
+};
+
+
+
+const float mx = 0.325;
+const float k = -0.250;
+const float max_w = 0.25;
+const float min_w = -0.05;
+const float lum_add = 0.25;
+
+void main()
+{
+	vec2 aPosition = vec2(1.0 - float(gl_VertexID >> 1), float(gl_VertexID % 2));
+	vec4 position = vec4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+
+	gl_Position = uProjectionMatrix * uViewMatrix * modelMatrix * position;
+
+	float x = 0.5 / texRect.x;
+	float y = 0.5 / texRect.y;
+	vec2 dg1 = vec2( x, y);
+	vec2 dg2 = vec2(-x, y);
+	vec2 dx = vec2(x, 0.0);
+	vec2 dy = vec2(0.0, y);
+
+	vTexCoords0.xy = aPosition;
+	vTexCoords1.xy = aPosition - dg1;
+	vTexCoords1.zw = aPosition - dy;
+	vTexCoords2.xy = aPosition - dg2;
+	vTexCoords2.zw = aPosition + dx;
+	vTexCoords3.xy = aPosition + dg1;
+	vTexCoords3.zw = aPosition + dy;
+	vTexCoords4.xy = aPosition + dg2;
+	vTexCoords4.zw = aPosition - dx;
+}
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeHQ2x_OVERLAY_Vs100[] =
+R"__SHDR__(attribute vec2 aQuadCorner;
+#line 1
+
+varying vec2 vTexCoords0;
+varying vec4 vTexCoords1;
+varying vec4 vTexCoords2;
+varying vec4 vTexCoords3;
+varying vec4 vTexCoords4;
+
+uniform mat4 uProjectionMatrix;
+uniform mat4 uViewMatrix;
+
+	uniform mat4 modelMatrix;
+	uniform vec4 color;
+	uniform vec4 texRect;
+	uniform vec2 spriteSize;
+
+
+
+const float mx = 0.325;
+const float k = -0.250;
+const float max_w = 0.25;
+const float min_w = -0.05;
+const float lum_add = 0.25;
+
+void main()
+{
+	vec2 aPosition = vec2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	vec4 position = vec4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+
+	gl_Position = uProjectionMatrix * uViewMatrix * modelMatrix * position;
+
+	float x = 0.5 / texRect.x;
+	float y = 0.5 / texRect.y;
+	vec2 dg1 = vec2( x, y);
+	vec2 dg2 = vec2(-x, y);
+	vec2 dx = vec2(x, 0.0);
+	vec2 dy = vec2(0.0, y);
+
+	vTexCoords0.xy = aPosition;
+	vTexCoords1.xy = aPosition - dg1;
+	vTexCoords1.zw = aPosition - dy;
+	vTexCoords2.xy = aPosition - dg2;
+	vTexCoords2.zw = aPosition + dx;
+	vTexCoords3.xy = aPosition + dg1;
+	vTexCoords3.zw = aPosition + dy;
+	vTexCoords4.xy = aPosition + dg2;
+	vTexCoords4.zw = aPosition - dx;
+}
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeHQ2x_OVERLAY_Fs[] =
+R"__SHDR__(#line 1
+
+#ifdef GL_ES
+precision mediump float;
+#endif
+
+in vec2 vTexCoords0;
+in vec4 vTexCoords1;
+in vec4 vTexCoords2;
+in vec4 vTexCoords3;
+in vec4 vTexCoords4;
+
+const float mx = 0.325;
+const float k = -0.250;
+const float max_w = 0.25;
+const float min_w = -0.05;
+const float lum_add = 0.25;
+
+uniform sampler2D uTexture;
+
+out vec4 COLOR;
+
+void main() {
+	vec4 c00 = texture(uTexture, vTexCoords1.xy);
+	vec4 c10 = texture(uTexture, vTexCoords1.zw);
+	vec4 c20 = texture(uTexture, vTexCoords2.xy);
+	vec4 c01 = texture(uTexture, vTexCoords4.zw);
+	vec4 c11 = texture(uTexture, vTexCoords0.xy);
+	vec4 c21 = texture(uTexture, vTexCoords2.zw);
+	vec4 c02 = texture(uTexture, vTexCoords4.xy);
+	vec4 c12 = texture(uTexture, vTexCoords3.zw);
+	vec4 c22 = texture(uTexture, vTexCoords3.xy);
+	vec4 dt = vec4(1.0, 1.0, 1.0, 1.0);
+	vec4 dl = vec4(1.0, 1.0, 1.0, 0.0);
+
+	float md1 = dot(abs(c00 - c22), dt);
+	float md2 = dot(abs(c02 - c20), dt);
+
+	highp float w1 = dot(abs(c22 - c11), dt) * md2;
+	highp float w2 = dot(abs(c02 - c11), dt) * md1;
+	highp float w3 = dot(abs(c00 - c11), dt) * md2;
+	highp float w4 = dot(abs(c20 - c11), dt) * md1;
+
+	highp float t1 = w1 + w3;
+	highp float t2 = w2 + w4;
+	highp float ww = max(t1, t2) + 0.0001;
+
+	highp vec4 cx = (w1 * c00 + w2 * c20 + w3 * c22 + w4 * c02 + ww * c11) / (t1 + t2 + ww);
+
+	highp float lc1 = k / (0.12 * dot(c10 + c12 + cx, dl) + lum_add);
+	highp float lc2 = k / (0.12 * dot(c01 + c21 + cx, dl) + lum_add);
+
+	w1 = clamp(lc1 * dot(abs(cx - c10), dt) + mx, min_w, max_w);
+	w2 = clamp(lc2 * dot(abs(cx - c21), dt) + mx, min_w, max_w);
+	w3 = clamp(lc1 * dot(abs(cx - c12), dt) + mx, min_w, max_w);
+	w4 = clamp(lc2 * dot(abs(cx - c01), dt) + mx, min_w, max_w);
+
+	vec4 result = w1 * c10 + w2 * c21 + w3 * c12 + w4 * c01 + (1.0 - w1 - w2 - w3 - w4) * cx;
+	COLOR = clamp(result, vec4(0.0), vec4(1.0));
+}
+
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeHQ2x_OVERLAY_Fs100[] =
+R"__SHDR__(#line 1
+
+precision mediump float;
+
+varying vec2 vTexCoords0;
+varying vec4 vTexCoords1;
+varying vec4 vTexCoords2;
+varying vec4 vTexCoords3;
+varying vec4 vTexCoords4;
+
+const float mx = 0.325;
+const float k = -0.250;
+const float max_w = 0.25;
+const float min_w = -0.05;
+const float lum_add = 0.25;
+
+uniform sampler2D uTexture;
+
+
+void main() {
+	vec4 COLOR;
+	vec4 c00 = texture2D(uTexture, vTexCoords1.xy);
+	vec4 c10 = texture2D(uTexture, vTexCoords1.zw);
+	vec4 c20 = texture2D(uTexture, vTexCoords2.xy);
+	vec4 c01 = texture2D(uTexture, vTexCoords4.zw);
+	vec4 c11 = texture2D(uTexture, vTexCoords0.xy);
+	vec4 c21 = texture2D(uTexture, vTexCoords2.zw);
+	vec4 c02 = texture2D(uTexture, vTexCoords4.xy);
+	vec4 c12 = texture2D(uTexture, vTexCoords3.zw);
+	vec4 c22 = texture2D(uTexture, vTexCoords3.xy);
+	vec4 dt = vec4(1.0, 1.0, 1.0, 1.0);
+	vec4 dl = vec4(1.0, 1.0, 1.0, 0.0);
+
+	float md1 = dot(abs(c00 - c22), dt);
+	float md2 = dot(abs(c02 - c20), dt);
+
+	highp float w1 = dot(abs(c22 - c11), dt) * md2;
+	highp float w2 = dot(abs(c02 - c11), dt) * md1;
+	highp float w3 = dot(abs(c00 - c11), dt) * md2;
+	highp float w4 = dot(abs(c20 - c11), dt) * md1;
+
+	highp float t1 = w1 + w3;
+	highp float t2 = w2 + w4;
+	highp float ww = max(t1, t2) + 0.0001;
+
+	highp vec4 cx = (w1 * c00 + w2 * c20 + w3 * c22 + w4 * c02 + ww * c11) / (t1 + t2 + ww);
+
+	highp float lc1 = k / (0.12 * dot(c10 + c12 + cx, dl) + lum_add);
+	highp float lc2 = k / (0.12 * dot(c01 + c21 + cx, dl) + lum_add);
+
+	w1 = clamp(lc1 * dot(abs(cx - c10), dt) + mx, min_w, max_w);
+	w2 = clamp(lc2 * dot(abs(cx - c21), dt) + mx, min_w, max_w);
+	w3 = clamp(lc1 * dot(abs(cx - c12), dt) + mx, min_w, max_w);
+	w4 = clamp(lc2 * dot(abs(cx - c01), dt) + mx, min_w, max_w);
+
+	vec4 result = w1 * c10 + w2 * c21 + w3 * c12 + w4 * c01 + (1.0 - w1 - w2 - w3 - w4) * cx;
+	COLOR = clamp(result, vec4(0.0), vec4(1.0));
+	gl_FragColor = COLOR;
+}
+
+)__SHDR__";
+#endif
+
+	inline constexpr ShaderCompiler::Uniform ResizeHQ2x_OVERLAY_Uniforms[] = {
+		{ "uProjectionMatrix", ShaderCompiler::UniformType::Mat4, 0 },
+		{ "uViewMatrix", ShaderCompiler::UniformType::Mat4, 0 },
+	};
+
+	inline constexpr ShaderCompiler::BlockMember ResizeHQ2x_OVERLAY_Block0_Members[] = {
+		{ "modelMatrix", ShaderCompiler::UniformType::Mat4, 0, 0 },
+		{ "color", ShaderCompiler::UniformType::Vec4, 0, 64 },
+		{ "texRect", ShaderCompiler::UniformType::Vec4, 0, 80 },
+		{ "spriteSize", ShaderCompiler::UniformType::Vec2, 0, 96 },
+	};
+
+	inline constexpr ShaderCompiler::UniformBlock ResizeHQ2x_OVERLAY_Blocks[] = {
+		{ "InstanceBlock", 112, 0, 4, ResizeHQ2x_OVERLAY_Block0_Members },
+	};
+
+	inline constexpr ShaderCompiler::TextureBinding ResizeHQ2x_OVERLAY_Textures[] = {
+		{ "uTexture", 0 },
+	};
+
 	inline constexpr ShaderCompiler::ProgramVariant ResizeHQ2x_Variants[] = {
 		{ "", "",
 #if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
@@ -304,8 +567,37 @@ void main() {
 #else
 			nullptr, nullptr },
 #endif
+		{ "OVERLAY", "OVERLAY",
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+			ResizeHQ2x_OVERLAY_Vs, ResizeHQ2x_OVERLAY_Fs,
+#else
+			nullptr, nullptr,
+#endif
+			2, ResizeHQ2x_OVERLAY_Uniforms, 1, ResizeHQ2x_OVERLAY_Blocks, 1, ResizeHQ2x_OVERLAY_Textures, 0, nullptr,
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+			ResizeHQ2x_OVERLAY_Vs100, ResizeHQ2x_OVERLAY_Fs100,
+#else
+			nullptr, nullptr,
+#endif
+#if defined(WITH_RHI_D3D11)
+			ResizeHQ2x_OVERLAY_VsHlsl, ResizeHQ2x_OVERLAY_FsHlsl,
+			ResizeHQ2x_OVERLAY_VsDxbc, ResizeHQ2x_OVERLAY_VsDxbcSize, ResizeHQ2x_OVERLAY_FsDxbc, ResizeHQ2x_OVERLAY_FsDxbcSize,
+#else
+			nullptr, nullptr,
+			nullptr, 0, nullptr, 0,
+#endif
+#if defined(WITH_RHI_VULKAN)
+			ResizeHQ2x_OVERLAY_VkVs, ResizeHQ2x_OVERLAY_VkVsSize, ResizeHQ2x_OVERLAY_VkFs, ResizeHQ2x_OVERLAY_VkFsSize,
+#else
+			nullptr, 0, nullptr, 0,
+#endif
+#if defined(WITH_RHI_METAL)
+			ResizeHQ2x_OVERLAY_VsMsl, ResizeHQ2x_OVERLAY_FsMsl },
+#else
+			nullptr, nullptr },
+#endif
 	};
 
-	inline constexpr ShaderCompiler::Program ResizeHQ2x = { "ResizeHQ2x", 0, 1, ResizeHQ2x_Variants };
+	inline constexpr ShaderCompiler::Program ResizeHQ2x = { "ResizeHQ2x", 0, 2, ResizeHQ2x_Variants };
 }
 #endif

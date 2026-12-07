@@ -95,6 +95,10 @@ in highp vec2 vOutputSize;
 
 uniform sampler2D uTexture;
 
+vec3 Fetch(vec2 uv) {
+	return texture(uTexture, uv).rgb;
+}
+
 vec3 toYiq(vec3 value) {
 	const mat3 yiqmat = mat3(
 		0.2989, 0.5870, 0.1140,
@@ -116,11 +120,11 @@ out vec4 COLOR;
 void main() {
 	float y = vPixelCoords.y;
 	vec2 uv0 = vec2(vTexCoords.x, y / vOutputSize.y);
-	vec3 t0 = texture(uTexture, uv0).rgb;
+	vec3 t0 = Fetch(uv0);
 	float ymod = mod(vPixelCoords.y, 3.0);
 	if (ymod > 2.0) {
 		vec2 uv1 = vec2(vTexCoords.x, (y + 1.0) / vOutputSize.y);
-		vec3 t1 = texture(uTexture, uv1).rgb;
+		vec3 t1 = Fetch(uv1);
 		COLOR.rgb = (t0 + t1) * 0.25;
 	} else {
 		t0 = toYiq(t0);
@@ -146,6 +150,10 @@ varying highp vec2 vOutputSize;
 
 uniform sampler2D uTexture;
 
+vec3 Fetch(vec2 uv) {
+	return texture2D(uTexture, uv).rgb;
+}
+
 vec3 toYiq(vec3 value) {
 	const mat3 yiqmat = mat3(
 		0.2989, 0.5870, 0.1140,
@@ -167,11 +175,11 @@ void main() {
 	vec4 COLOR;
 	float y = vPixelCoords.y;
 	vec2 uv0 = vec2(vTexCoords.x, y / vOutputSize.y);
-	vec3 t0 = texture2D(uTexture, uv0).rgb;
+	vec3 t0 = Fetch(uv0);
 	float ymod = mod(vPixelCoords.y, 3.0);
 	if (ymod > 2.0) {
 		vec2 uv1 = vec2(vTexCoords.x, (y + 1.0) / vOutputSize.y);
-		vec3 t1 = texture2D(uTexture, uv1).rgb;
+		vec3 t1 = Fetch(uv1);
 		COLOR.rgb = (t0 + t1) * 0.25;
 	} else {
 		t0 = toYiq(t0);
@@ -206,6 +214,214 @@ void main() {
 		{ "uTexture", 0 },
 	};
 
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeCrtScanlines_OVERLAY_Vs[] =
+R"__SHDR__(#line 1
+
+out highp vec2 vPixelCoords;
+out vec2 vTexCoords;
+out highp vec2 vOutputSize;
+
+uniform mat4 uProjectionMatrix;
+uniform mat4 uViewMatrix;
+
+layout (std140) uniform InstanceBlock
+{
+	mat4 modelMatrix;
+	vec4 color;
+	vec4 texRect;
+	vec2 spriteSize;
+};
+
+
+
+uniform sampler2D uTextureOverlay;
+
+void main()
+{
+	vec2 aPosition = vec2(1.0 - float(gl_VertexID >> 1), float(gl_VertexID % 2));
+	vec4 position = vec4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+
+	gl_Position = uProjectionMatrix * uViewMatrix * modelMatrix * position;
+	vPixelCoords = aPosition * spriteSize.xy;
+	vTexCoords = aPosition;
+	vOutputSize = spriteSize.xy;
+}
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeCrtScanlines_OVERLAY_Vs100[] =
+R"__SHDR__(attribute vec2 aQuadCorner;
+#line 1
+
+varying highp vec2 vPixelCoords;
+varying vec2 vTexCoords;
+varying highp vec2 vOutputSize;
+
+uniform mat4 uProjectionMatrix;
+uniform mat4 uViewMatrix;
+
+	uniform mat4 modelMatrix;
+	uniform vec4 color;
+	uniform vec4 texRect;
+	uniform vec2 spriteSize;
+
+
+
+uniform sampler2D uTextureOverlay;
+
+void main()
+{
+	vec2 aPosition = vec2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	vec4 position = vec4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+
+	gl_Position = uProjectionMatrix * uViewMatrix * modelMatrix * position;
+	vPixelCoords = aPosition * spriteSize.xy;
+	vTexCoords = aPosition;
+	vOutputSize = spriteSize.xy;
+}
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeCrtScanlines_OVERLAY_Fs[] =
+R"__SHDR__(#line 1
+
+#ifdef GL_ES
+precision mediump float;
+#endif
+
+in highp vec2 vPixelCoords;
+in vec2 vTexCoords;
+in highp vec2 vOutputSize;
+
+uniform sampler2D uTexture;
+uniform sampler2D uTextureOverlay;
+
+vec3 Fetch(vec2 uv) {
+	vec4 overlay = texture(uTextureOverlay, uv);
+	return overlay.rgb + texture(uTexture, uv).rgb * (1.0 - overlay.a);
+}
+
+vec3 toYiq(vec3 value) {
+	const mat3 yiqmat = mat3(
+		0.2989, 0.5870, 0.1140,
+		0.5959, -0.2744, -0.3216,
+		0.2115, -0.5229, 0.3114);
+	return value * yiqmat;
+}
+
+vec3 fromYiq(vec3 value) {
+	const mat3 rgbmat = mat3(
+		1.0, 0.956, 0.6210,
+		1.0, -0.272, -0.6474,
+		1.0, -1.106, 1.7046);
+	return value * rgbmat;
+}
+
+out vec4 COLOR;
+
+void main() {
+	float y = vPixelCoords.y;
+	vec2 uv0 = vec2(vTexCoords.x, y / vOutputSize.y);
+	vec3 t0 = Fetch(uv0);
+	float ymod = mod(vPixelCoords.y, 3.0);
+	if (ymod > 2.0) {
+		vec2 uv1 = vec2(vTexCoords.x, (y + 1.0) / vOutputSize.y);
+		vec3 t1 = Fetch(uv1);
+		COLOR.rgb = (t0 + t1) * 0.25;
+	} else {
+		t0 = toYiq(t0);
+		t0.r *= 1.1;
+		t0 = fromYiq(t0);
+		COLOR.rgb = t0;
+	}
+	COLOR.a = 1.0;
+}
+
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char ResizeCrtScanlines_OVERLAY_Fs100[] =
+R"__SHDR__(#line 1
+
+precision mediump float;
+
+varying highp vec2 vPixelCoords;
+varying vec2 vTexCoords;
+varying highp vec2 vOutputSize;
+
+uniform sampler2D uTexture;
+uniform sampler2D uTextureOverlay;
+
+vec3 Fetch(vec2 uv) {
+	vec4 overlay = texture2D(uTextureOverlay, uv);
+	return overlay.rgb + texture2D(uTexture, uv).rgb * (1.0 - overlay.a);
+}
+
+vec3 toYiq(vec3 value) {
+	const mat3 yiqmat = mat3(
+		0.2989, 0.5870, 0.1140,
+		0.5959, -0.2744, -0.3216,
+		0.2115, -0.5229, 0.3114);
+	return value * yiqmat;
+}
+
+vec3 fromYiq(vec3 value) {
+	const mat3 rgbmat = mat3(
+		1.0, 0.956, 0.6210,
+		1.0, -0.272, -0.6474,
+		1.0, -1.106, 1.7046);
+	return value * rgbmat;
+}
+
+
+void main() {
+	vec4 COLOR;
+	float y = vPixelCoords.y;
+	vec2 uv0 = vec2(vTexCoords.x, y / vOutputSize.y);
+	vec3 t0 = Fetch(uv0);
+	float ymod = mod(vPixelCoords.y, 3.0);
+	if (ymod > 2.0) {
+		vec2 uv1 = vec2(vTexCoords.x, (y + 1.0) / vOutputSize.y);
+		vec3 t1 = Fetch(uv1);
+		COLOR.rgb = (t0 + t1) * 0.25;
+	} else {
+		t0 = toYiq(t0);
+		t0.r *= 1.1;
+		t0 = fromYiq(t0);
+		COLOR.rgb = t0;
+	}
+	COLOR.a = 1.0;
+	gl_FragColor = COLOR;
+}
+
+)__SHDR__";
+#endif
+
+	inline constexpr ShaderCompiler::Uniform ResizeCrtScanlines_OVERLAY_Uniforms[] = {
+		{ "uProjectionMatrix", ShaderCompiler::UniformType::Mat4, 0 },
+		{ "uViewMatrix", ShaderCompiler::UniformType::Mat4, 0 },
+	};
+
+	inline constexpr ShaderCompiler::BlockMember ResizeCrtScanlines_OVERLAY_Block0_Members[] = {
+		{ "modelMatrix", ShaderCompiler::UniformType::Mat4, 0, 0 },
+		{ "color", ShaderCompiler::UniformType::Vec4, 0, 64 },
+		{ "texRect", ShaderCompiler::UniformType::Vec4, 0, 80 },
+		{ "spriteSize", ShaderCompiler::UniformType::Vec2, 0, 96 },
+	};
+
+	inline constexpr ShaderCompiler::UniformBlock ResizeCrtScanlines_OVERLAY_Blocks[] = {
+		{ "InstanceBlock", 112, 0, 4, ResizeCrtScanlines_OVERLAY_Block0_Members },
+	};
+
+	inline constexpr ShaderCompiler::TextureBinding ResizeCrtScanlines_OVERLAY_Textures[] = {
+		{ "uTextureOverlay", 1 },
+		{ "uTexture", 0 },
+	};
+
 	inline constexpr ShaderCompiler::ProgramVariant ResizeCrtScanlines_Variants[] = {
 		{ "", "",
 #if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
@@ -236,8 +452,37 @@ void main() {
 #else
 			nullptr, nullptr },
 #endif
+		{ "OVERLAY", "OVERLAY",
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+			ResizeCrtScanlines_OVERLAY_Vs, ResizeCrtScanlines_OVERLAY_Fs,
+#else
+			nullptr, nullptr,
+#endif
+			2, ResizeCrtScanlines_OVERLAY_Uniforms, 1, ResizeCrtScanlines_OVERLAY_Blocks, 2, ResizeCrtScanlines_OVERLAY_Textures, 0, nullptr,
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+			ResizeCrtScanlines_OVERLAY_Vs100, ResizeCrtScanlines_OVERLAY_Fs100,
+#else
+			nullptr, nullptr,
+#endif
+#if defined(WITH_RHI_D3D11)
+			ResizeCrtScanlines_OVERLAY_VsHlsl, ResizeCrtScanlines_OVERLAY_FsHlsl,
+			ResizeCrtScanlines_OVERLAY_VsDxbc, ResizeCrtScanlines_OVERLAY_VsDxbcSize, ResizeCrtScanlines_OVERLAY_FsDxbc, ResizeCrtScanlines_OVERLAY_FsDxbcSize,
+#else
+			nullptr, nullptr,
+			nullptr, 0, nullptr, 0,
+#endif
+#if defined(WITH_RHI_VULKAN)
+			ResizeCrtScanlines_OVERLAY_VkVs, ResizeCrtScanlines_OVERLAY_VkVsSize, ResizeCrtScanlines_OVERLAY_VkFs, ResizeCrtScanlines_OVERLAY_VkFsSize,
+#else
+			nullptr, 0, nullptr, 0,
+#endif
+#if defined(WITH_RHI_METAL)
+			ResizeCrtScanlines_OVERLAY_VsMsl, ResizeCrtScanlines_OVERLAY_FsMsl },
+#else
+			nullptr, nullptr },
+#endif
 	};
 
-	inline constexpr ShaderCompiler::Program ResizeCrtScanlines = { "ResizeCrtScanlines", 0, 1, ResizeCrtScanlines_Variants };
+	inline constexpr ShaderCompiler::Program ResizeCrtScanlines = { "ResizeCrtScanlines", 0, 2, ResizeCrtScanlines_Variants };
 }
 #endif

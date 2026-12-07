@@ -74,6 +74,11 @@ struct PsInput
 	float2 vTexSizeInv : TEXCOORD1;
 };
 
+float3 Fetch(float2 uv)
+{
+	return tex2D(uTexture, uv).xyz;
+}
+
 float3 cubicHermite(float3 A, float3 B, float3 C, float3 D, float t)
 {
 	float t2 = t * t;
@@ -92,27 +97,130 @@ float4 main(PsInput _input) : COLOR
 	float2 frac_ = frac(vPixelCoords);
 	float2 pixel_ = floor(vPixelCoords) * vTexSizeInv - ((float2)(vTexSizeInv * 0.5));
 	float2 vTexSizeInv2 = 2.0 * vTexSizeInv;
-	float3 C00 = tex2D(uTexture, pixel_ + float2(-vTexSizeInv.x, -vTexSizeInv.y)).xyz;
-	float3 C10 = tex2D(uTexture, pixel_ + float2(0.0, -vTexSizeInv.y)).xyz;
-	float3 C20 = tex2D(uTexture, pixel_ + float2(vTexSizeInv.x, -vTexSizeInv.y)).xyz;
-	float3 C30 = tex2D(uTexture, pixel_ + float2(vTexSizeInv2.x, -vTexSizeInv.y)).xyz;
-	float3 C01 = tex2D(uTexture, pixel_ + float2(-vTexSizeInv.x, 0.0)).xyz;
-	float3 C11 = tex2D(uTexture, pixel_ + float2(0.0, 0.0)).xyz;
-	float3 C21 = tex2D(uTexture, pixel_ + float2(vTexSizeInv.x, 0.0)).xyz;
-	float3 C31 = tex2D(uTexture, pixel_ + float2(vTexSizeInv2.x, 0.0)).xyz;
-	float3 C02 = tex2D(uTexture, pixel_ + float2(-vTexSizeInv.x, vTexSizeInv.y)).xyz;
-	float3 C12 = tex2D(uTexture, pixel_ + float2(0.0, vTexSizeInv.y)).xyz;
-	float3 C22 = tex2D(uTexture, pixel_ + float2(vTexSizeInv.x, vTexSizeInv.y)).xyz;
-	float3 C32 = tex2D(uTexture, pixel_ + float2(vTexSizeInv2.x, vTexSizeInv.y)).xyz;
-	float3 C03 = tex2D(uTexture, pixel_ + float2(-vTexSizeInv.x, vTexSizeInv2.y)).xyz;
-	float3 C13 = tex2D(uTexture, pixel_ + float2(0.0, vTexSizeInv2.y)).xyz;
-	float3 C23 = tex2D(uTexture, pixel_ + float2(vTexSizeInv.x, vTexSizeInv2.y)).xyz;
-	float3 C33 = tex2D(uTexture, pixel_ + float2(vTexSizeInv2.x, vTexSizeInv2.y)).xyz;
+	float3 C00 = Fetch(pixel_ + float2(-vTexSizeInv.x, -vTexSizeInv.y));
+	float3 C10 = Fetch(pixel_ + float2(0.0, -vTexSizeInv.y));
+	float3 C20 = Fetch(pixel_ + float2(vTexSizeInv.x, -vTexSizeInv.y));
+	float3 C30 = Fetch(pixel_ + float2(vTexSizeInv2.x, -vTexSizeInv.y));
+	float3 C01 = Fetch(pixel_ + float2(-vTexSizeInv.x, 0.0));
+	float3 C11 = Fetch(pixel_ + float2(0.0, 0.0));
+	float3 C21 = Fetch(pixel_ + float2(vTexSizeInv.x, 0.0));
+	float3 C31 = Fetch(pixel_ + float2(vTexSizeInv2.x, 0.0));
+	float3 C02 = Fetch(pixel_ + float2(-vTexSizeInv.x, vTexSizeInv.y));
+	float3 C12 = Fetch(pixel_ + float2(0.0, vTexSizeInv.y));
+	float3 C22 = Fetch(pixel_ + float2(vTexSizeInv.x, vTexSizeInv.y));
+	float3 C32 = Fetch(pixel_ + float2(vTexSizeInv2.x, vTexSizeInv.y));
+	float3 C03 = Fetch(pixel_ + float2(-vTexSizeInv.x, vTexSizeInv2.y));
+	float3 C13 = Fetch(pixel_ + float2(0.0, vTexSizeInv2.y));
+	float3 C23 = Fetch(pixel_ + float2(vTexSizeInv.x, vTexSizeInv2.y));
+	float3 C33 = Fetch(pixel_ + float2(vTexSizeInv2.x, vTexSizeInv2.y));
 	float3 CP0X = cubicHermite(C00, C10, C20, C30, frac_.x);
 	float3 CP1X = cubicHermite(C01, C11, C21, C31, frac_.x);
 	float3 CP2X = cubicHermite(C02, C12, C22, C32, frac_.x);
 	float3 CP3X = cubicHermite(C03, C13, C23, C33, frac_.x);
-	COLOR = float4(cubicHermite(CP0X, CP1X, CP2X, CP3X, frac_.y), 1.0);
+	float3 result = cubicHermite(CP0X, CP1X, CP2X, CP3X, frac_.y);
+	COLOR = float4(result, 1.0);
+	return COLOR;
+}
+)" },
+			{ "Antialiasing", "OVERLAY",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+static float2 aQuadCorner;
+static float4 gl_Position;
+static float2 vPixelCoords;
+static float2 vTexSizeInv;
+
+struct VsInput
+{
+	float2 aQuadCorner : TEXCOORD0;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vPixelCoords : TEXCOORD0;
+	float2 vTexSizeInv : TEXCOORD1;
+};
+
+VsOutput main(VsInput _input)
+{
+	aQuadCorner = _input.aQuadCorner;
+	float2 aPosition = float2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	float4 position = float4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+	gl_Position = mul(position, mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	vPixelCoords = aPosition * texRect.xy + 0.5;
+	vTexSizeInv = 1.0 / texRect.xy;
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vPixelCoords = vPixelCoords;
+	_output.vTexSizeInv = vTexSizeInv;
+	return _output;
+}
+)",
+				R"(uniform sampler2D uTexture : TEXUNIT0;
+
+static float2 vPixelCoords;
+static float2 vTexSizeInv;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vPixelCoords : TEXCOORD0;
+	float2 vTexSizeInv : TEXCOORD1;
+};
+
+float4 Fetch(float2 uv)
+{
+	return tex2D(uTexture, uv);
+}
+
+float4 cubicHermite(float4 A, float4 B, float4 C, float4 D, float t)
+{
+	float t2 = t * t;
+	float t3 = t * t * t;
+	float4 a = -A / 2.0 + 3.0 * B / 2.0 - 3.0 * C / 2.0 + D / 2.0;
+	float4 b = A - 5.0 * B / 2.0 + 2.0 * C - D / 2.0;
+	float4 c = -A / 2.0 + C / 2.0;
+	float4 d = B;
+	return a * t3 + b * t2 + c * t + d;
+}
+
+float4 main(PsInput _input) : COLOR
+{
+	vPixelCoords = _input.vPixelCoords;
+	vTexSizeInv = _input.vTexSizeInv;
+	float2 frac_ = frac(vPixelCoords);
+	float2 pixel_ = floor(vPixelCoords) * vTexSizeInv - ((float2)(vTexSizeInv * 0.5));
+	float2 vTexSizeInv2 = 2.0 * vTexSizeInv;
+	float4 C00 = Fetch(pixel_ + float2(-vTexSizeInv.x, -vTexSizeInv.y));
+	float4 C10 = Fetch(pixel_ + float2(0.0, -vTexSizeInv.y));
+	float4 C20 = Fetch(pixel_ + float2(vTexSizeInv.x, -vTexSizeInv.y));
+	float4 C30 = Fetch(pixel_ + float2(vTexSizeInv2.x, -vTexSizeInv.y));
+	float4 C01 = Fetch(pixel_ + float2(-vTexSizeInv.x, 0.0));
+	float4 C11 = Fetch(pixel_ + float2(0.0, 0.0));
+	float4 C21 = Fetch(pixel_ + float2(vTexSizeInv.x, 0.0));
+	float4 C31 = Fetch(pixel_ + float2(vTexSizeInv2.x, 0.0));
+	float4 C02 = Fetch(pixel_ + float2(-vTexSizeInv.x, vTexSizeInv.y));
+	float4 C12 = Fetch(pixel_ + float2(0.0, vTexSizeInv.y));
+	float4 C22 = Fetch(pixel_ + float2(vTexSizeInv.x, vTexSizeInv.y));
+	float4 C32 = Fetch(pixel_ + float2(vTexSizeInv2.x, vTexSizeInv.y));
+	float4 C03 = Fetch(pixel_ + float2(-vTexSizeInv.x, vTexSizeInv2.y));
+	float4 C13 = Fetch(pixel_ + float2(0.0, vTexSizeInv2.y));
+	float4 C23 = Fetch(pixel_ + float2(vTexSizeInv.x, vTexSizeInv2.y));
+	float4 C33 = Fetch(pixel_ + float2(vTexSizeInv2.x, vTexSizeInv2.y));
+	float4 CP0X = cubicHermite(C00, C10, C20, C30, frac_.x);
+	float4 CP1X = cubicHermite(C01, C11, C21, C31, frac_.x);
+	float4 CP2X = cubicHermite(C02, C12, C22, C32, frac_.x);
+	float4 CP3X = cubicHermite(C03, C13, C23, C33, frac_.x);
+	float4 result = cubicHermite(CP0X, CP1X, CP2X, CP3X, frac_.y);
+	COLOR = clamp(result, ((float4)0.0), ((float4)1.0));
 	return COLOR;
 }
 )" },
@@ -3808,16 +3916,26 @@ struct PsInput
 	float4 vTexCoords7 : TEXCOORD7;
 };
 
+float3 Fetch(float2 uv)
+{
+	return tex2D(uTexture, uv).xyz;
+}
+
 float DistYCbCr(float3 pixA, float3 pixB)
 {
 	const float3 w = float3(0.2627, 0.6780, 0.0593);
 	const float scaleB = 0.5 / (1.0 - w.z);
 	const float scaleR = 0.5 / (1.0 - w.x);
-	float3 diff = pixA - pixB;
+	float3 diff = pixA.xyz - pixB.xyz;
 	float Y = dot(diff, w);
 	float Cb = scaleB * (diff.z - Y);
 	float Cr = scaleR * (diff.x - Y);
 	return sqrt(1.0 * Y * (1.0 * Y) + Cb * Cb + Cr * Cr);
+}
+
+float PixelKey(float3 pix)
+{
+	return dot(pix.xyz, ReduceWeights);
 }
 
 bool IsPixEqual(float3 pixA, float3 pixB)
@@ -3832,11 +3950,11 @@ bool IsBlendingNeeded(int4 blend)
 
 void ScalePixel(int4 blend, float3 k[9], inout float3 dst[9])
 {
-	float v0 = dot(k[0], ReduceWeights);
-	float v4 = dot(k[4], ReduceWeights);
-	float v5 = dot(k[5], ReduceWeights);
-	float v7 = dot(k[7], ReduceWeights);
-	float v8 = dot(k[8], ReduceWeights);
+	float v0 = PixelKey(k[0]);
+	float v4 = PixelKey(k[4]);
+	float v5 = PixelKey(k[5]);
+	float v7 = PixelKey(k[7]);
+	float v8 = PixelKey(k[8]);
 	float dist_01_04 = DistYCbCr(k[1], k[4]);
 	float dist_03_08 = DistYCbCr(k[3], k[8]);
 	bool haveShallowLine = 2.2 * dist_01_04 <= dist_03_08 && v0 != v4 && v5 != v4;
@@ -3863,37 +3981,37 @@ float4 main(PsInput _input) : COLOR
 	vTexCoords7 = _input.vTexCoords7;
 	float2 f = frac(vPixelCoords);
 	float3 src[25];
-	src[21] = tex2D(uTexture, vTexCoords1.xw).xyz;
-	src[22] = tex2D(uTexture, vTexCoords1.yw).xyz;
-	src[23] = tex2D(uTexture, vTexCoords1.zw).xyz;
-	src[6] = tex2D(uTexture, vTexCoords2.xw).xyz;
-	src[7] = tex2D(uTexture, vTexCoords2.yw).xyz;
-	src[8] = tex2D(uTexture, vTexCoords2.zw).xyz;
-	src[5] = tex2D(uTexture, vTexCoords3.xw).xyz;
-	src[0] = tex2D(uTexture, vTexCoords3.yw).xyz;
-	src[1] = tex2D(uTexture, vTexCoords3.zw).xyz;
-	src[4] = tex2D(uTexture, vTexCoords4.xw).xyz;
-	src[3] = tex2D(uTexture, vTexCoords4.yw).xyz;
-	src[2] = tex2D(uTexture, vTexCoords4.zw).xyz;
-	src[15] = tex2D(uTexture, vTexCoords5.xw).xyz;
-	src[14] = tex2D(uTexture, vTexCoords5.yw).xyz;
-	src[13] = tex2D(uTexture, vTexCoords5.zw).xyz;
-	src[19] = tex2D(uTexture, vTexCoords6.xy).xyz;
-	src[18] = tex2D(uTexture, vTexCoords6.xz).xyz;
-	src[17] = tex2D(uTexture, vTexCoords6.xw).xyz;
-	src[9] = tex2D(uTexture, vTexCoords7.xy).xyz;
-	src[10] = tex2D(uTexture, vTexCoords7.xz).xyz;
-	src[11] = tex2D(uTexture, vTexCoords7.xw).xyz;
+	src[21] = Fetch(vTexCoords1.xw);
+	src[22] = Fetch(vTexCoords1.yw);
+	src[23] = Fetch(vTexCoords1.zw);
+	src[6] = Fetch(vTexCoords2.xw);
+	src[7] = Fetch(vTexCoords2.yw);
+	src[8] = Fetch(vTexCoords2.zw);
+	src[5] = Fetch(vTexCoords3.xw);
+	src[0] = Fetch(vTexCoords3.yw);
+	src[1] = Fetch(vTexCoords3.zw);
+	src[4] = Fetch(vTexCoords4.xw);
+	src[3] = Fetch(vTexCoords4.yw);
+	src[2] = Fetch(vTexCoords4.zw);
+	src[15] = Fetch(vTexCoords5.xw);
+	src[14] = Fetch(vTexCoords5.yw);
+	src[13] = Fetch(vTexCoords5.zw);
+	src[19] = Fetch(vTexCoords6.xy);
+	src[18] = Fetch(vTexCoords6.xz);
+	src[17] = Fetch(vTexCoords6.xw);
+	src[9] = Fetch(vTexCoords7.xy);
+	src[10] = Fetch(vTexCoords7.xz);
+	src[11] = Fetch(vTexCoords7.xw);
 	float v[9];
-	v[0] = dot(src[0], ReduceWeights);
-	v[1] = dot(src[1], ReduceWeights);
-	v[2] = dot(src[2], ReduceWeights);
-	v[3] = dot(src[3], ReduceWeights);
-	v[4] = dot(src[4], ReduceWeights);
-	v[5] = dot(src[5], ReduceWeights);
-	v[6] = dot(src[6], ReduceWeights);
-	v[7] = dot(src[7], ReduceWeights);
-	v[8] = dot(src[8], ReduceWeights);
+	v[0] = PixelKey(src[0]);
+	v[1] = PixelKey(src[1]);
+	v[2] = PixelKey(src[2]);
+	v[3] = PixelKey(src[3]);
+	v[4] = PixelKey(src[4]);
+	v[5] = PixelKey(src[5]);
+	v[6] = PixelKey(src[6]);
+	v[7] = PixelKey(src[7]);
+	v[8] = PixelKey(src[8]);
 	int4 blendResult = ((int4)0);
 	if (!(v[0] == v[1] && v[3] == v[2] || v[0] == v[3] && v[1] == v[2])) {
 		float dist_03_01 = DistYCbCr(src[4], src[0]) + DistYCbCr(src[0], src[8]) + DistYCbCr(src[14], src[2]) + DistYCbCr(src[2], src[10]) + 4.0 * DistYCbCr(src[3], src[1]);
@@ -4012,7 +4130,328 @@ float4 main(PsInput _input) : COLOR
 		dst[1] = tempDst7;
 	}
 	float3 res = lerp(lerp(dst[6], lerp(dst[7], dst[8], ((float3)(step(two_third, f.x)))), ((float3)(step(one_third, f.x)))), lerp(lerp(dst[5], lerp(dst[0], dst[1], ((float3)(step(two_third, f.x)))), ((float3)(step(one_third, f.x)))), lerp(dst[4], lerp(dst[3], dst[2], ((float3)(step(two_third, f.x)))), ((float3)(step(one_third, f.x)))), ((float3)(step(two_third, f.y)))), ((float3)(step(one_third, f.y))));
-	COLOR = float4(res, 1.0);
+	COLOR = float4(res.xyz, 1.0);
+	return COLOR;
+}
+)" },
+			{ "Resize3xBrz", "OVERLAY",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+static const float one_third = 1.0 / 3.0;
+static const float two_third = 2.0 / 3.0;
+static const float3 ReduceWeights = float3(65536.0, 256.0, 1.0);
+
+static float2 aQuadCorner;
+static float4 gl_Position;
+static float2 vPixelCoords;
+static float4 vTexCoords1;
+static float4 vTexCoords2;
+static float4 vTexCoords3;
+static float4 vTexCoords4;
+static float4 vTexCoords5;
+static float4 vTexCoords6;
+static float4 vTexCoords7;
+
+struct VsInput
+{
+	float2 aQuadCorner : TEXCOORD0;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vPixelCoords : TEXCOORD0;
+	float4 vTexCoords1 : TEXCOORD1;
+	float4 vTexCoords2 : TEXCOORD2;
+	float4 vTexCoords3 : TEXCOORD3;
+	float4 vTexCoords4 : TEXCOORD4;
+	float4 vTexCoords5 : TEXCOORD5;
+	float4 vTexCoords6 : TEXCOORD6;
+	float4 vTexCoords7 : TEXCOORD7;
+};
+
+VsOutput main(VsInput _input)
+{
+	aQuadCorner = _input.aQuadCorner;
+	float2 aPosition = float2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	float4 position = float4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+	gl_Position = mul(position, mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	float dx = 1.0 / texRect.x;
+	float dy = 1.0 / texRect.y;
+	float2 texCoord = aPosition + float2(0.0000001, 0.0000001);
+	vPixelCoords = texCoord * texRect.xy;
+	vTexCoords1 = texCoord.xxxy + float4(-dx, 0, dx, -2.0 * dy);
+	vTexCoords2 = texCoord.xxxy + float4(-dx, 0, dx, -dy);
+	vTexCoords3 = texCoord.xxxy + float4(-dx, 0, dx, 0);
+	vTexCoords4 = texCoord.xxxy + float4(-dx, 0, dx, dy);
+	vTexCoords5 = texCoord.xxxy + float4(-dx, 0, dx, 2.0 * dy);
+	vTexCoords6 = texCoord.xyyy + float4(-2.0 * dx, -dy, 0, dy);
+	vTexCoords7 = texCoord.xyyy + float4(2.0 * dx, -dy, 0, dy);
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vPixelCoords = vPixelCoords;
+	_output.vTexCoords1 = vTexCoords1;
+	_output.vTexCoords2 = vTexCoords2;
+	_output.vTexCoords3 = vTexCoords3;
+	_output.vTexCoords4 = vTexCoords4;
+	_output.vTexCoords5 = vTexCoords5;
+	_output.vTexCoords6 = vTexCoords6;
+	_output.vTexCoords7 = vTexCoords7;
+	return _output;
+}
+)",
+				R"(uniform sampler2D uTexture : TEXUNIT0;
+
+static const float one_third = 1.0 / 3.0;
+static const float two_third = 2.0 / 3.0;
+static const float3 ReduceWeights = float3(65536.0, 256.0, 1.0);
+
+static float2 vPixelCoords;
+static float4 vTexCoords1;
+static float4 vTexCoords2;
+static float4 vTexCoords3;
+static float4 vTexCoords4;
+static float4 vTexCoords5;
+static float4 vTexCoords6;
+static float4 vTexCoords7;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vPixelCoords : TEXCOORD0;
+	float4 vTexCoords1 : TEXCOORD1;
+	float4 vTexCoords2 : TEXCOORD2;
+	float4 vTexCoords3 : TEXCOORD3;
+	float4 vTexCoords4 : TEXCOORD4;
+	float4 vTexCoords5 : TEXCOORD5;
+	float4 vTexCoords6 : TEXCOORD6;
+	float4 vTexCoords7 : TEXCOORD7;
+};
+
+float4 Fetch(float2 uv)
+{
+	return tex2D(uTexture, uv);
+}
+
+float DistYCbCr(float4 pixA, float4 pixB)
+{
+	const float3 w = float3(0.2627, 0.6780, 0.0593);
+	const float scaleB = 0.5 / (1.0 - w.z);
+	const float scaleR = 0.5 / (1.0 - w.x);
+	float3 diff = pixA.xyz - pixB.xyz;
+	float Y = dot(diff, w);
+	float Cb = scaleB * (diff.z - Y);
+	float Cr = scaleR * (diff.x - Y);
+	float A = pixA.w - pixB.w;
+	return sqrt(1.0 * Y * (1.0 * Y) + Cb * Cb + Cr * Cr + A * A);
+}
+
+float PixelKey(float4 pix)
+{
+	float4 q = floor(pix * 63.0 + 0.5);
+	return dot(q, float4(262144.0, 4096.0, 64.0, 1.0));
+}
+
+bool IsPixEqual(float4 pixA, float4 pixB)
+{
+	return DistYCbCr(pixA, pixB) < 30.0 / 255.0;
+}
+
+bool IsBlendingNeeded(int4 blend)
+{
+	return any((blend != ((int4)0)));
+}
+
+void ScalePixel(int4 blend, float4 k[9], inout float4 dst[9])
+{
+	float v0 = PixelKey(k[0]);
+	float v4 = PixelKey(k[4]);
+	float v5 = PixelKey(k[5]);
+	float v7 = PixelKey(k[7]);
+	float v8 = PixelKey(k[8]);
+	float dist_01_04 = DistYCbCr(k[1], k[4]);
+	float dist_03_08 = DistYCbCr(k[3], k[8]);
+	bool haveShallowLine = 2.2 * dist_01_04 <= dist_03_08 && v0 != v4 && v5 != v4;
+	bool haveSteepLine = 2.2 * dist_03_08 <= dist_01_04 && v0 != v8 && v7 != v8;
+	bool needBlend = blend[2] != 0;
+	bool doLineBlend = blend[2] >= 2 || !(blend[1] != 0 && !IsPixEqual(k[0], k[4]) || blend[3] != 0 && !IsPixEqual(k[0], k[8]) || IsPixEqual(k[4], k[3]) && IsPixEqual(k[3], k[2]) && IsPixEqual(k[2], k[1]) && IsPixEqual(k[1], k[8]) && !IsPixEqual(k[0], k[2]));
+	float4 blendPix = DistYCbCr(k[0], k[1]) <= DistYCbCr(k[0], k[3]) ? k[1] : k[3];
+	dst[1] = lerp(dst[1], blendPix, ((float4)(needBlend && doLineBlend ? (haveSteepLine ? 0.750 : haveShallowLine ? 0.250 : 0.125) : 0.000)));
+	dst[2] = lerp(dst[2], blendPix, ((float4)(needBlend ? (doLineBlend ? (!haveShallowLine && !haveSteepLine ? 0.875 : 1.000) : 0.4545939598) : 0.000)));
+	dst[3] = lerp(dst[3], blendPix, ((float4)(needBlend && doLineBlend ? (haveShallowLine ? 0.750 : haveSteepLine ? 0.250 : 0.125) : 0.000)));
+	dst[4] = lerp(dst[4], blendPix, ((float4)(needBlend && doLineBlend && haveShallowLine ? 0.250 : 0.000)));
+	dst[8] = lerp(dst[8], blendPix, ((float4)(needBlend && doLineBlend && haveSteepLine ? 0.250 : 0.000)));
+}
+
+float4 main(PsInput _input) : COLOR
+{
+	vPixelCoords = _input.vPixelCoords;
+	vTexCoords1 = _input.vTexCoords1;
+	vTexCoords2 = _input.vTexCoords2;
+	vTexCoords3 = _input.vTexCoords3;
+	vTexCoords4 = _input.vTexCoords4;
+	vTexCoords5 = _input.vTexCoords5;
+	vTexCoords6 = _input.vTexCoords6;
+	vTexCoords7 = _input.vTexCoords7;
+	float2 f = frac(vPixelCoords);
+	float4 src[25];
+	src[21] = Fetch(vTexCoords1.xw);
+	src[22] = Fetch(vTexCoords1.yw);
+	src[23] = Fetch(vTexCoords1.zw);
+	src[6] = Fetch(vTexCoords2.xw);
+	src[7] = Fetch(vTexCoords2.yw);
+	src[8] = Fetch(vTexCoords2.zw);
+	src[5] = Fetch(vTexCoords3.xw);
+	src[0] = Fetch(vTexCoords3.yw);
+	src[1] = Fetch(vTexCoords3.zw);
+	src[4] = Fetch(vTexCoords4.xw);
+	src[3] = Fetch(vTexCoords4.yw);
+	src[2] = Fetch(vTexCoords4.zw);
+	src[15] = Fetch(vTexCoords5.xw);
+	src[14] = Fetch(vTexCoords5.yw);
+	src[13] = Fetch(vTexCoords5.zw);
+	src[19] = Fetch(vTexCoords6.xy);
+	src[18] = Fetch(vTexCoords6.xz);
+	src[17] = Fetch(vTexCoords6.xw);
+	src[9] = Fetch(vTexCoords7.xy);
+	src[10] = Fetch(vTexCoords7.xz);
+	src[11] = Fetch(vTexCoords7.xw);
+	float v[9];
+	v[0] = PixelKey(src[0]);
+	v[1] = PixelKey(src[1]);
+	v[2] = PixelKey(src[2]);
+	v[3] = PixelKey(src[3]);
+	v[4] = PixelKey(src[4]);
+	v[5] = PixelKey(src[5]);
+	v[6] = PixelKey(src[6]);
+	v[7] = PixelKey(src[7]);
+	v[8] = PixelKey(src[8]);
+	int4 blendResult = ((int4)0);
+	if (!(v[0] == v[1] && v[3] == v[2] || v[0] == v[3] && v[1] == v[2])) {
+		float dist_03_01 = DistYCbCr(src[4], src[0]) + DistYCbCr(src[0], src[8]) + DistYCbCr(src[14], src[2]) + DistYCbCr(src[2], src[10]) + 4.0 * DistYCbCr(src[3], src[1]);
+		float dist_00_02 = DistYCbCr(src[5], src[3]) + DistYCbCr(src[3], src[13]) + DistYCbCr(src[7], src[1]) + DistYCbCr(src[1], src[11]) + 4.0 * DistYCbCr(src[0], src[2]);
+		bool dominantGradient = 3.6 * dist_03_01 < dist_00_02;
+		blendResult[2] = dist_03_01 < dist_00_02 && v[0] != v[1] && v[0] != v[3] ? (dominantGradient ? 2 : 1) : 0;
+	}
+	if (!(v[5] == v[0] && v[4] == v[3] || v[5] == v[4] && v[0] == v[3])) {
+		float dist_04_00 = DistYCbCr(src[17], src[5]) + DistYCbCr(src[5], src[7]) + DistYCbCr(src[15], src[3]) + DistYCbCr(src[3], src[1]) + 4.0 * DistYCbCr(src[4], src[0]);
+		float dist_05_03 = DistYCbCr(src[18], src[4]) + DistYCbCr(src[4], src[14]) + DistYCbCr(src[6], src[0]) + DistYCbCr(src[0], src[2]) + 4.0 * DistYCbCr(src[5], src[3]);
+		bool dominantGradient = 3.6 * dist_05_03 < dist_04_00;
+		blendResult[3] = dist_04_00 > dist_05_03 && v[0] != v[5] && v[0] != v[3] ? (dominantGradient ? 2 : 1) : 0;
+	}
+	if (!(v[7] == v[8] && v[0] == v[1] || v[7] == v[0] && v[8] == v[1])) {
+		float dist_00_08 = DistYCbCr(src[5], src[7]) + DistYCbCr(src[7], src[23]) + DistYCbCr(src[3], src[1]) + DistYCbCr(src[1], src[9]) + 4.0 * DistYCbCr(src[0], src[8]);
+		float dist_07_01 = DistYCbCr(src[6], src[0]) + DistYCbCr(src[0], src[2]) + DistYCbCr(src[22], src[8]) + DistYCbCr(src[8], src[10]) + 4.0 * DistYCbCr(src[7], src[1]);
+		bool dominantGradient = 3.6 * dist_07_01 < dist_00_08;
+		blendResult[1] = dist_00_08 > dist_07_01 && v[0] != v[7] && v[0] != v[1] ? (dominantGradient ? 2 : 1) : 0;
+	}
+	if (!(v[6] == v[7] && v[5] == v[0] || v[6] == v[5] && v[7] == v[0])) {
+		float dist_05_07 = DistYCbCr(src[18], src[6]) + DistYCbCr(src[6], src[22]) + DistYCbCr(src[4], src[0]) + DistYCbCr(src[0], src[8]) + 4.0 * DistYCbCr(src[5], src[7]);
+		float dist_06_00 = DistYCbCr(src[19], src[5]) + DistYCbCr(src[5], src[3]) + DistYCbCr(src[21], src[7]) + DistYCbCr(src[7], src[1]) + 4.0 * DistYCbCr(src[6], src[0]);
+		bool dominantGradient = 3.6 * dist_05_07 < dist_06_00;
+		blendResult[0] = dist_05_07 < dist_06_00 && v[0] != v[5] && v[0] != v[7] ? (dominantGradient ? 2 : 1) : 0;
+	}
+	float4 dst[9];
+	dst[0] = src[0];
+	dst[1] = src[0];
+	dst[2] = src[0];
+	dst[3] = src[0];
+	dst[4] = src[0];
+	dst[5] = src[0];
+	dst[6] = src[0];
+	dst[7] = src[0];
+	dst[8] = src[0];
+	if (IsBlendingNeeded(blendResult)) {
+		float4 k[9];
+		float4 tempDst8;
+		float4 tempDst7;
+		k[8] = src[8];
+		k[7] = src[7];
+		k[6] = src[6];
+		k[5] = src[5];
+		k[4] = src[4];
+		k[3] = src[3];
+		k[2] = src[2];
+		k[1] = src[1];
+		k[0] = src[0];
+		ScalePixel(blendResult.xyzw, k, dst);
+		k[8] = src[6];
+		k[7] = src[5];
+		k[6] = src[4];
+		k[5] = src[3];
+		k[4] = src[2];
+		k[3] = src[1];
+		k[2] = src[8];
+		k[1] = src[7];
+		tempDst8 = dst[8];
+		tempDst7 = dst[7];
+		dst[8] = dst[6];
+		dst[7] = dst[5];
+		dst[6] = dst[4];
+		dst[5] = dst[3];
+		dst[4] = dst[2];
+		dst[3] = dst[1];
+		dst[2] = tempDst8;
+		dst[1] = tempDst7;
+		ScalePixel(blendResult.wxyz, k, dst);
+		k[8] = src[4];
+		k[7] = src[3];
+		k[6] = src[2];
+		k[5] = src[1];
+		k[4] = src[8];
+		k[3] = src[7];
+		k[2] = src[6];
+		k[1] = src[5];
+		tempDst8 = dst[8];
+		tempDst7 = dst[7];
+		dst[8] = dst[6];
+		dst[7] = dst[5];
+		dst[6] = dst[4];
+		dst[5] = dst[3];
+		dst[4] = dst[2];
+		dst[3] = dst[1];
+		dst[2] = tempDst8;
+		dst[1] = tempDst7;
+		ScalePixel(blendResult.zwxy, k, dst);
+		k[8] = src[2];
+		k[7] = src[1];
+		k[6] = src[8];
+		k[5] = src[7];
+		k[4] = src[6];
+		k[3] = src[5];
+		k[2] = src[4];
+		k[1] = src[3];
+		tempDst8 = dst[8];
+		tempDst7 = dst[7];
+		dst[8] = dst[6];
+		dst[7] = dst[5];
+		dst[6] = dst[4];
+		dst[5] = dst[3];
+		dst[4] = dst[2];
+		dst[3] = dst[1];
+		dst[2] = tempDst8;
+		dst[1] = tempDst7;
+		ScalePixel(blendResult.yzwx, k, dst);
+		tempDst8 = dst[8];
+		tempDst7 = dst[7];
+		dst[8] = dst[6];
+		dst[7] = dst[5];
+		dst[6] = dst[4];
+		dst[5] = dst[3];
+		dst[4] = dst[2];
+		dst[3] = dst[1];
+		dst[2] = tempDst8;
+		dst[1] = tempDst7;
+	}
+	float4 res = lerp(lerp(dst[6], lerp(dst[7], dst[8], ((float4)(step(two_third, f.x)))), ((float4)(step(one_third, f.x)))), lerp(lerp(dst[5], lerp(dst[0], dst[1], ((float4)(step(two_third, f.x)))), ((float4)(step(one_third, f.x)))), lerp(dst[4], lerp(dst[3], dst[2], ((float4)(step(two_third, f.x)))), ((float4)(step(one_third, f.x)))), ((float4)(step(two_third, f.y)))), ((float4)(step(one_third, f.y))));
+	COLOR = clamp(res, ((float4)0.0), ((float4)1.0));
 	return COLOR;
 }
 )" },
@@ -4399,7 +4838,252 @@ float3 ToSrgb(float3 c)
 float3 Fetch(float2 pos, float2 off, float2 texture_size)
 {
 	pos = (floor(pos * texture_size.xy + off) + float2(0.5, 0.5)) / texture_size.xy;
-	return ToLinear(((float3)1.1) * tex2D(uTexture, pos.xy).xyz);
+	float3 rgb = tex2D(uTexture, pos.xy).xyz;
+	return ToLinear(((float3)1.1) * rgb);
+}
+
+float2 Dist(float2 pos, float2 texture_size)
+{
+	pos = pos * texture_size.xy;
+	return -(pos - floor(pos) - float2(0.5, 0.5));
+}
+
+float Gaus(float pos, float scale)
+{
+	return exp2(scale * pow(abs(pos), 2.0));
+}
+
+float3 Horz3(float2 pos, float off, float2 texture_size)
+{
+	float3 b = Fetch(pos, float2(-1.0, off), texture_size);
+	float3 c = Fetch(pos, float2(0.0, off), texture_size);
+	float3 d = Fetch(pos, float2(1.0, off), texture_size);
+	float dst = Dist(pos, texture_size).x;
+	float scale = -3.0;
+	float wb = Gaus(dst - 1.0, scale);
+	float wc = Gaus(dst + 0.0, scale);
+	float wd = Gaus(dst + 1.0, scale);
+	return (b * wb + c * wc + d * wd) / (wb + wc + wd);
+}
+
+float3 Horz5(float2 pos, float off, float2 texture_size)
+{
+	float3 a = Fetch(pos, float2(-2.0, off), texture_size);
+	float3 b = Fetch(pos, float2(-1.0, off), texture_size);
+	float3 c = Fetch(pos, float2(0.0, off), texture_size);
+	float3 d = Fetch(pos, float2(1.0, off), texture_size);
+	float3 e = Fetch(pos, float2(2.0, off), texture_size);
+	float dst = Dist(pos, texture_size).x;
+	float scale = -3.0;
+	float wa = Gaus(dst - 2.0, scale);
+	float wb = Gaus(dst - 1.0, scale);
+	float wc = Gaus(dst + 0.0, scale);
+	float wd = Gaus(dst + 1.0, scale);
+	float we = Gaus(dst + 2.0, scale);
+	return (a * wa + b * wb + c * wc + d * wd + e * we) / (wa + wb + wc + wd + we);
+}
+
+float3 Horz7(float2 pos, float off, float2 texture_size)
+{
+	float3 a = Fetch(pos, float2(-3.0, off), texture_size);
+	float3 b = Fetch(pos, float2(-2.0, off), texture_size);
+	float3 c = Fetch(pos, float2(-1.0, off), texture_size);
+	float3 d = Fetch(pos, float2(0.0, off), texture_size);
+	float3 e = Fetch(pos, float2(1.0, off), texture_size);
+	float3 f = Fetch(pos, float2(2.0, off), texture_size);
+	float3 g = Fetch(pos, float2(3.0, off), texture_size);
+	float dst = Dist(pos, texture_size).x;
+	float scale = -1.5;
+	float wa = Gaus(dst - 3.0, scale);
+	float wb = Gaus(dst - 2.0, scale);
+	float wc = Gaus(dst - 1.0, scale);
+	float wd = Gaus(dst + 0.0, scale);
+	float we = Gaus(dst + 1.0, scale);
+	float wf = Gaus(dst + 2.0, scale);
+	float wg = Gaus(dst + 3.0, scale);
+	return (a * wa + b * wb + c * wc + d * wd + e * we + f * wf + g * wg) / (wa + wb + wc + wd + we + wf + wg);
+}
+
+float Scan(float2 pos, float off, float2 texture_size)
+{
+	float dst = Dist(pos, texture_size).y;
+	return Gaus(dst + off, -8.0);
+}
+
+float BloomScan(float2 pos, float off, float2 texture_size)
+{
+	float dst = Dist(pos, texture_size).y;
+	return Gaus(dst + off, -2.0);
+}
+
+float3 Tri(float2 pos, float2 texture_size)
+{
+	float3 a = Horz3(pos, -1.0, texture_size);
+	float3 b = Horz5(pos, 0.0, texture_size);
+	float3 c = Horz3(pos, 1.0, texture_size);
+	float wa = Scan(pos, -1.0, texture_size);
+	float wb = Scan(pos, 0.0, texture_size);
+	float wc = Scan(pos, 1.0, texture_size);
+	return a * wa + b * wb + c * wc;
+}
+
+float3 Bloom(float2 pos, float2 texture_size)
+{
+	float3 a = Horz5(pos, -2.0, texture_size);
+	float3 b = Horz7(pos, -1.0, texture_size);
+	float3 c = Horz7(pos, 0.0, texture_size);
+	float3 d = Horz7(pos, 1.0, texture_size);
+	float3 e = Horz5(pos, 2.0, texture_size);
+	float wa = BloomScan(pos, -2.0, texture_size);
+	float wb = BloomScan(pos, -1.0, texture_size);
+	float wc = BloomScan(pos, 0.0, texture_size);
+	float wd = BloomScan(pos, 1.0, texture_size);
+	float we = BloomScan(pos, 2.0, texture_size);
+	return a * wa + b * wb + c * wc + d * wd + e * we;
+}
+
+float2 Warp(float2 pos)
+{
+	pos = pos * 2.0 - 1.0;
+	pos *= float2(1.0 + pos.y * pos.y * 0.0155, 1.0 + pos.x * pos.x * 0.0205);
+	return pos * 0.5 + 0.5;
+}
+
+float3 Mask(float2 pos)
+{
+	float3 mask = float3(0.7, 0.7, 0.7);
+	pos.x = frac(pos.x / 3.0);
+	if (pos.x < 0.333) {
+		mask.x = 1.5;
+	} else {
+		if (pos.x < 0.666) {
+			mask.y = 1.5;
+		} else {
+			mask.z = 1.5;
+		}
+	}
+	return mask;
+}
+
+float4 crt_lottes(float2 texture_size, float2 video_size, float2 output_size, float2 tex)
+{
+	float2 pos = Warp(tex.xy * (texture_size.xy / video_size.xy)) * (video_size.xy / texture_size.xy);
+	float3 outColor = Tri(pos, texture_size);
+	outColor.xyz += Bloom(pos, texture_size) * 1.0 / 16.0;
+	outColor.xyz *= Mask(floor(tex.xy * (texture_size.xy / video_size.xy) * output_size.xy) + float2(0.5, 0.5));
+	return float4(ToSrgb(outColor.xyz), 1.0);
+}
+
+float4 main(PsInput _input) : COLOR
+{
+	vTexCoords = _input.vTexCoords;
+	vTexSize = _input.vTexSize;
+	vViewSize = _input.vViewSize;
+	COLOR = crt_lottes(vTexSize, vTexSize, vViewSize, vTexCoords);
+	return COLOR;
+}
+)" },
+			{ "ResizeCrtApertureGrille", "OVERLAY",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+uniform sampler2D uTextureOverlay : TEXUNIT1;
+
+static float2 aQuadCorner;
+static float4 gl_Position;
+static float2 vTexCoords;
+static float2 vTexSize;
+static float2 vViewSize;
+
+struct VsInput
+{
+	float2 aQuadCorner : TEXCOORD0;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vTexCoords : TEXCOORD0;
+	float2 vTexSize : TEXCOORD1;
+	float2 vViewSize : TEXCOORD2;
+};
+
+VsOutput main(VsInput _input)
+{
+	aQuadCorner = _input.aQuadCorner;
+	float2 aPosition = float2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	float4 position = float4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+	gl_Position = mul(position, mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	vTexCoords = aPosition;
+	vTexSize = texRect.xy;
+	vViewSize = spriteSize;
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vTexCoords = vTexCoords;
+	_output.vTexSize = vTexSize;
+	_output.vViewSize = vViewSize;
+	return _output;
+}
+)",
+				R"(uniform sampler2D uTexture : TEXUNIT0;
+uniform sampler2D uTextureOverlay : TEXUNIT1;
+
+static float2 vTexCoords;
+static float2 vTexSize;
+static float2 vViewSize;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vTexCoords : TEXCOORD0;
+	float2 vTexSize : TEXCOORD1;
+	float2 vViewSize : TEXCOORD2;
+};
+
+float ToLinear1(float c)
+{
+	if (1 == 0) {
+		return c;
+	}
+	return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
+float3 ToLinear(float3 c)
+{
+	if (1 == 0) {
+		return c;
+	}
+	return float3(ToLinear1(c.x), ToLinear1(c.y), ToLinear1(c.z));
+}
+
+float ToSrgb1(float c)
+{
+	if (1 == 0) {
+		return c;
+	}
+	return c < 0.0031308 ? c * 12.92 : 1.055 * pow(c, 0.41666) - 0.055;
+}
+
+float3 ToSrgb(float3 c)
+{
+	if (1 == 0) {
+		return c;
+	}
+	return float3(ToSrgb1(c.x), ToSrgb1(c.y), ToSrgb1(c.z));
+}
+
+float3 Fetch(float2 pos, float2 off, float2 texture_size)
+{
+	pos = (floor(pos * texture_size.xy + off) + float2(0.5, 0.5)) / texture_size.xy;
+	float4 overlay = tex2D(uTextureOverlay, pos.xy);
+	float3 rgb = overlay.xyz + tex2D(uTexture, pos.xy).xyz * (1.0 - overlay.w);
+	return ToLinear(((float3)1.1) * rgb);
 }
 
 float2 Dist(float2 pos, float2 texture_size)
@@ -4603,6 +5287,11 @@ struct PsInput
 	float2 vOutputSize : TEXCOORD2;
 };
 
+float3 Fetch(float2 uv)
+{
+	return tex2D(uTexture, uv).xyz;
+}
+
 float3 toYiq(float3 value)
 {
 	const float3x3 yiqmat = float3x3(0.2989, 0.5870, 0.1140, 0.5959, -0.2744, -0.3216, 0.2115, -0.5229, 0.3114);
@@ -4622,11 +5311,115 @@ float4 main(PsInput _input) : COLOR
 	vOutputSize = _input.vOutputSize;
 	float y = vPixelCoords.y;
 	float2 uv0 = float2(vTexCoords.x, y / vOutputSize.y);
-	float3 t0 = tex2D(uTexture, uv0).xyz;
+	float3 t0 = Fetch(uv0);
 	float ymod = (vPixelCoords.y - (3.0) * floor((vPixelCoords.y) / (3.0)));
 	if (ymod > 2.0) {
 		float2 uv1 = float2(vTexCoords.x, (y + 1.0) / vOutputSize.y);
-		float3 t1 = tex2D(uTexture, uv1).xyz;
+		float3 t1 = Fetch(uv1);
+		COLOR.xyz = (t0 + t1) * 0.25;
+	} else {
+		t0 = toYiq(t0);
+		t0.x *= 1.1;
+		t0 = fromYiq(t0);
+		COLOR.xyz = t0;
+	}
+	COLOR.w = 1.0;
+	return COLOR;
+}
+)" },
+			{ "ResizeCrtScanlines", "OVERLAY",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+uniform sampler2D uTextureOverlay : TEXUNIT1;
+
+static float2 aQuadCorner;
+static float4 gl_Position;
+static float2 vPixelCoords;
+static float2 vTexCoords;
+static float2 vOutputSize;
+
+struct VsInput
+{
+	float2 aQuadCorner : TEXCOORD0;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vPixelCoords : TEXCOORD0;
+	float2 vTexCoords : TEXCOORD1;
+	float2 vOutputSize : TEXCOORD2;
+};
+
+VsOutput main(VsInput _input)
+{
+	aQuadCorner = _input.aQuadCorner;
+	float2 aPosition = float2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	float4 position = float4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+	gl_Position = mul(position, mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	vPixelCoords = aPosition * spriteSize.xy;
+	vTexCoords = aPosition;
+	vOutputSize = spriteSize.xy;
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vPixelCoords = vPixelCoords;
+	_output.vTexCoords = vTexCoords;
+	_output.vOutputSize = vOutputSize;
+	return _output;
+}
+)",
+				R"(uniform sampler2D uTexture : TEXUNIT0;
+uniform sampler2D uTextureOverlay : TEXUNIT1;
+
+static float2 vPixelCoords;
+static float2 vTexCoords;
+static float2 vOutputSize;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vPixelCoords : TEXCOORD0;
+	float2 vTexCoords : TEXCOORD1;
+	float2 vOutputSize : TEXCOORD2;
+};
+
+float3 Fetch(float2 uv)
+{
+	float4 overlay = tex2D(uTextureOverlay, uv);
+	return overlay.xyz + tex2D(uTexture, uv).xyz * (1.0 - overlay.w);
+}
+
+float3 toYiq(float3 value)
+{
+	const float3x3 yiqmat = float3x3(0.2989, 0.5870, 0.1140, 0.5959, -0.2744, -0.3216, 0.2115, -0.5229, 0.3114);
+	return mul(yiqmat, value);
+}
+
+float3 fromYiq(float3 value)
+{
+	const float3x3 rgbmat = float3x3(1.0, 0.956, 0.6210, 1.0, -0.272, -0.6474, 1.0, -1.106, 1.7046);
+	return mul(rgbmat, value);
+}
+
+float4 main(PsInput _input) : COLOR
+{
+	vPixelCoords = _input.vPixelCoords;
+	vTexCoords = _input.vTexCoords;
+	vOutputSize = _input.vOutputSize;
+	float y = vPixelCoords.y;
+	float2 uv0 = float2(vTexCoords.x, y / vOutputSize.y);
+	float3 t0 = Fetch(uv0);
+	float ymod = (vPixelCoords.y - (3.0) * floor((vPixelCoords.y) / (3.0)));
+	if (ymod > 2.0) {
+		float2 uv1 = float2(vTexCoords.x, (y + 1.0) / vOutputSize.y);
+		float3 t1 = Fetch(uv1);
 		COLOR.xyz = (t0 + t1) * 0.25;
 	} else {
 		t0 = toYiq(t0);
@@ -4733,7 +5526,254 @@ float3 ToSrgb(float3 c)
 float3 Fetch(float2 pos, float2 off, float2 texture_size)
 {
 	pos = (floor(pos * texture_size.xy + off) + float2(0.5, 0.5)) / texture_size.xy;
-	return ToLinear(((float3)1.0) * tex2D(uTexture, pos.xy).xyz);
+	float3 rgb = tex2D(uTexture, pos.xy).xyz;
+	return ToLinear(((float3)1.0) * rgb);
+}
+
+float2 Dist(float2 pos, float2 texture_size)
+{
+	pos = pos * texture_size.xy;
+	return -(pos - floor(pos) - float2(0.5, 0.5));
+}
+
+float Gaus(float pos, float scale)
+{
+	return exp2(scale * pow(abs(pos), 2.0));
+}
+
+float3 Horz3(float2 pos, float off, float2 texture_size)
+{
+	float3 b = Fetch(pos, float2(-1.0, off), texture_size);
+	float3 c = Fetch(pos, float2(0.0, off), texture_size);
+	float3 d = Fetch(pos, float2(1.0, off), texture_size);
+	float dst = Dist(pos, texture_size).x;
+	float scale = -3.0;
+	float wb = Gaus(dst - 1.0, scale);
+	float wc = Gaus(dst + 0.0, scale);
+	float wd = Gaus(dst + 1.0, scale);
+	return (b * wb + c * wc + d * wd) / (wb + wc + wd);
+}
+
+float3 Horz5(float2 pos, float off, float2 texture_size)
+{
+	float3 a = Fetch(pos, float2(-2.0, off), texture_size);
+	float3 b = Fetch(pos, float2(-1.0, off), texture_size);
+	float3 c = Fetch(pos, float2(0.0, off), texture_size);
+	float3 d = Fetch(pos, float2(1.0, off), texture_size);
+	float3 e = Fetch(pos, float2(2.0, off), texture_size);
+	float dst = Dist(pos, texture_size).x;
+	float scale = -3.0;
+	float wa = Gaus(dst - 2.0, scale);
+	float wb = Gaus(dst - 1.0, scale);
+	float wc = Gaus(dst + 0.0, scale);
+	float wd = Gaus(dst + 1.0, scale);
+	float we = Gaus(dst + 2.0, scale);
+	return (a * wa + b * wb + c * wc + d * wd + e * we) / (wa + wb + wc + wd + we);
+}
+
+float3 Horz7(float2 pos, float off, float2 texture_size)
+{
+	float3 a = Fetch(pos, float2(-3.0, off), texture_size);
+	float3 b = Fetch(pos, float2(-2.0, off), texture_size);
+	float3 c = Fetch(pos, float2(-1.0, off), texture_size);
+	float3 d = Fetch(pos, float2(0.0, off), texture_size);
+	float3 e = Fetch(pos, float2(1.0, off), texture_size);
+	float3 f = Fetch(pos, float2(2.0, off), texture_size);
+	float3 g = Fetch(pos, float2(3.0, off), texture_size);
+	float dst = Dist(pos, texture_size).x;
+	float scale = -1.5;
+	float wa = Gaus(dst - 3.0, scale);
+	float wb = Gaus(dst - 2.0, scale);
+	float wc = Gaus(dst - 1.0, scale);
+	float wd = Gaus(dst + 0.0, scale);
+	float we = Gaus(dst + 1.0, scale);
+	float wf = Gaus(dst + 2.0, scale);
+	float wg = Gaus(dst + 3.0, scale);
+	return (a * wa + b * wb + c * wc + d * wd + e * we + f * wf + g * wg) / (wa + wb + wc + wd + we + wf + wg);
+}
+
+float Scan(float2 pos, float off, float2 texture_size)
+{
+	float dst = Dist(pos, texture_size).y;
+	return Gaus(dst + off, -6.0);
+}
+
+float BloomScan(float2 pos, float off, float2 texture_size)
+{
+	float dst = Dist(pos, texture_size).y;
+	return Gaus(dst + off, -2.0);
+}
+
+float3 Tri(float2 pos, float2 texture_size)
+{
+	float3 a = Horz3(pos, -1.0, texture_size);
+	float3 b = Horz5(pos, 0.0, texture_size);
+	float3 c = Horz3(pos, 1.0, texture_size);
+	float wa = Scan(pos, -1.0, texture_size);
+	float wb = Scan(pos, 0.0, texture_size);
+	float wc = Scan(pos, 1.0, texture_size);
+	return a * wa + b * wb + c * wc;
+}
+
+float3 Bloom(float2 pos, float2 texture_size)
+{
+	float3 a = Horz5(pos, -2.0, texture_size);
+	float3 b = Horz7(pos, -1.0, texture_size);
+	float3 c = Horz7(pos, 0.0, texture_size);
+	float3 d = Horz7(pos, 1.0, texture_size);
+	float3 e = Horz5(pos, 2.0, texture_size);
+	float wa = BloomScan(pos, -2.0, texture_size);
+	float wb = BloomScan(pos, -1.0, texture_size);
+	float wc = BloomScan(pos, 0.0, texture_size);
+	float wd = BloomScan(pos, 1.0, texture_size);
+	float we = BloomScan(pos, 2.0, texture_size);
+	return a * wa + b * wb + c * wc + d * wd + e * we;
+}
+
+float2 Warp(float2 pos)
+{
+	pos = pos * 2.0 - 1.0;
+	pos *= float2(1.0 + pos.y * pos.y * 0.031, 1.0 + pos.x * pos.x * 0.041);
+	return pos * 0.5 + 0.5;
+}
+
+float3 Mask(float2 pos)
+{
+	float3 mask = float3(0.55, 0.55, 0.55);
+	pos.xy = floor(pos.xy * float2(1.0, 0.5));
+	pos.x += pos.y * 3.0;
+	pos.x = frac(pos.x / 6.0);
+	if (pos.x < 0.333) {
+		mask.x = 1.5;
+	} else {
+		if (pos.x < 0.666) {
+			mask.y = 1.5;
+		} else {
+			mask.z = 1.5;
+		}
+	}
+	return mask;
+}
+
+float4 crt_lottes(float2 texture_size, float2 video_size, float2 output_size, float2 tex)
+{
+	float2 pos = Warp(tex.xy * (texture_size.xy / video_size.xy)) * (video_size.xy / texture_size.xy);
+	float3 outColor = Tri(pos, texture_size);
+	outColor.xyz += Bloom(pos, texture_size) * 1.0 / 12.0;
+	outColor.xyz *= Mask(floor(tex.xy * (texture_size.xy / video_size.xy) * output_size.xy) + float2(0.5, 0.5));
+	return float4(ToSrgb(outColor.xyz), 1.0);
+}
+
+float4 main(PsInput _input) : COLOR
+{
+	vTexCoords = _input.vTexCoords;
+	vTexSize = _input.vTexSize;
+	vViewSize = _input.vViewSize;
+	COLOR = crt_lottes(vTexSize, vTexSize, vViewSize, vTexCoords);
+	return COLOR;
+}
+)" },
+			{ "ResizeCrtShadowMask", "OVERLAY",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+uniform sampler2D uTextureOverlay : TEXUNIT1;
+
+static float2 aQuadCorner;
+static float4 gl_Position;
+static float2 vTexCoords;
+static float2 vTexSize;
+static float2 vViewSize;
+
+struct VsInput
+{
+	float2 aQuadCorner : TEXCOORD0;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vTexCoords : TEXCOORD0;
+	float2 vTexSize : TEXCOORD1;
+	float2 vViewSize : TEXCOORD2;
+};
+
+VsOutput main(VsInput _input)
+{
+	aQuadCorner = _input.aQuadCorner;
+	float2 aPosition = float2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	float4 position = float4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+	gl_Position = mul(position, mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	vTexCoords = aPosition;
+	vTexSize = texRect.xy;
+	vViewSize = spriteSize;
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vTexCoords = vTexCoords;
+	_output.vTexSize = vTexSize;
+	_output.vViewSize = vViewSize;
+	return _output;
+}
+)",
+				R"(uniform sampler2D uTexture : TEXUNIT0;
+uniform sampler2D uTextureOverlay : TEXUNIT1;
+
+static float2 vTexCoords;
+static float2 vTexSize;
+static float2 vViewSize;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vTexCoords : TEXCOORD0;
+	float2 vTexSize : TEXCOORD1;
+	float2 vViewSize : TEXCOORD2;
+};
+
+float ToLinear1(float c)
+{
+	if (1 == 0) {
+		return c;
+	}
+	return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
+float3 ToLinear(float3 c)
+{
+	if (1 == 0) {
+		return c;
+	}
+	return float3(ToLinear1(c.x), ToLinear1(c.y), ToLinear1(c.z));
+}
+
+float ToSrgb1(float c)
+{
+	if (1 == 0) {
+		return c;
+	}
+	return c < 0.0031308 ? c * 12.92 : 1.055 * pow(c, 0.41666) - 0.055;
+}
+
+float3 ToSrgb(float3 c)
+{
+	if (1 == 0) {
+		return c;
+	}
+	return float3(ToSrgb1(c.x), ToSrgb1(c.y), ToSrgb1(c.z));
+}
+
+float3 Fetch(float2 pos, float2 off, float2 texture_size)
+{
+	pos = (floor(pos * texture_size.xy + off) + float2(0.5, 0.5)) / texture_size.xy;
+	float4 overlay = tex2D(uTextureOverlay, pos.xy);
+	float3 rgb = overlay.xyz + tex2D(uTexture, pos.xy).xyz * (1.0 - overlay.w);
+	return ToLinear(((float3)1.0) * rgb);
 }
 
 float2 Dist(float2 pos, float2 texture_size)
@@ -4990,6 +6030,7 @@ float4 main(PsInput _input) : COLOR
 	float3 c12 = tex2D(uTexture, vTexCoords3.zw).xyz;
 	float3 c22 = tex2D(uTexture, vTexCoords3.xy).xyz;
 	float3 dt = float3(1.0, 1.0, 1.0);
+	float3 dl = dt;
 	float md1 = dot(abs(c00 - c22), dt);
 	float md2 = dot(abs(c02 - c20), dt);
 	float w1 = dot(abs(c22 - c11), dt) * md2;
@@ -5000,14 +6041,147 @@ float4 main(PsInput _input) : COLOR
 	float t2 = w2 + w4;
 	float ww = max(t1, t2) + 0.0001;
 	float3 cx = (w1 * c00 + w2 * c20 + w3 * c22 + w4 * c02 + ww * c11) / (t1 + t2 + ww);
-	float lc1 = k / (0.12 * dot(c10 + c12 + cx, dt) + lum_add);
-	float lc2 = k / (0.12 * dot(c01 + c21 + cx, dt) + lum_add);
+	float lc1 = k / (0.12 * dot(c10 + c12 + cx, dl) + lum_add);
+	float lc2 = k / (0.12 * dot(c01 + c21 + cx, dl) + lum_add);
 	w1 = clamp(lc1 * dot(abs(cx - c10), dt) + mx, min_w, max_w);
 	w2 = clamp(lc2 * dot(abs(cx - c21), dt) + mx, min_w, max_w);
 	w3 = clamp(lc1 * dot(abs(cx - c12), dt) + mx, min_w, max_w);
 	w4 = clamp(lc2 * dot(abs(cx - c01), dt) + mx, min_w, max_w);
 	COLOR.xyz = w1 * c10 + w2 * c21 + w3 * c12 + w4 * c01 + (1.0 - w1 - w2 - w3 - w4) * cx;
 	COLOR.w = 1.0;
+	return COLOR;
+}
+)" },
+			{ "ResizeHQ2x", "OVERLAY",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+static const float mx = 0.325;
+static const float k = -0.250;
+static const float max_w = 0.25;
+static const float min_w = -0.05;
+static const float lum_add = 0.25;
+
+static float2 aQuadCorner;
+static float4 gl_Position;
+static float2 vTexCoords0;
+static float4 vTexCoords1;
+static float4 vTexCoords2;
+static float4 vTexCoords3;
+static float4 vTexCoords4;
+
+struct VsInput
+{
+	float2 aQuadCorner : TEXCOORD0;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vTexCoords0 : TEXCOORD0;
+	float4 vTexCoords1 : TEXCOORD1;
+	float4 vTexCoords2 : TEXCOORD2;
+	float4 vTexCoords3 : TEXCOORD3;
+	float4 vTexCoords4 : TEXCOORD4;
+};
+
+VsOutput main(VsInput _input)
+{
+	aQuadCorner = _input.aQuadCorner;
+	float2 aPosition = float2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	float4 position = float4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+	gl_Position = mul(position, mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	float x = 0.5 / texRect.x;
+	float y = 0.5 / texRect.y;
+	float2 dg1 = float2(x, y);
+	float2 dg2 = float2(-x, y);
+	float2 dx = float2(x, 0.0);
+	float2 dy = float2(0.0, y);
+	vTexCoords0.xy = aPosition;
+	vTexCoords1.xy = aPosition - dg1;
+	vTexCoords1.zw = aPosition - dy;
+	vTexCoords2.xy = aPosition - dg2;
+	vTexCoords2.zw = aPosition + dx;
+	vTexCoords3.xy = aPosition + dg1;
+	vTexCoords3.zw = aPosition + dy;
+	vTexCoords4.xy = aPosition + dg2;
+	vTexCoords4.zw = aPosition - dx;
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vTexCoords0 = vTexCoords0;
+	_output.vTexCoords1 = vTexCoords1;
+	_output.vTexCoords2 = vTexCoords2;
+	_output.vTexCoords3 = vTexCoords3;
+	_output.vTexCoords4 = vTexCoords4;
+	return _output;
+}
+)",
+				R"(uniform sampler2D uTexture : TEXUNIT0;
+
+static const float mx = 0.325;
+static const float k = -0.250;
+static const float max_w = 0.25;
+static const float min_w = -0.05;
+static const float lum_add = 0.25;
+
+static float2 vTexCoords0;
+static float4 vTexCoords1;
+static float4 vTexCoords2;
+static float4 vTexCoords3;
+static float4 vTexCoords4;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vTexCoords0 : TEXCOORD0;
+	float4 vTexCoords1 : TEXCOORD1;
+	float4 vTexCoords2 : TEXCOORD2;
+	float4 vTexCoords3 : TEXCOORD3;
+	float4 vTexCoords4 : TEXCOORD4;
+};
+
+float4 main(PsInput _input) : COLOR
+{
+	vTexCoords0 = _input.vTexCoords0;
+	vTexCoords1 = _input.vTexCoords1;
+	vTexCoords2 = _input.vTexCoords2;
+	vTexCoords3 = _input.vTexCoords3;
+	vTexCoords4 = _input.vTexCoords4;
+	float4 c00 = tex2D(uTexture, vTexCoords1.xy);
+	float4 c10 = tex2D(uTexture, vTexCoords1.zw);
+	float4 c20 = tex2D(uTexture, vTexCoords2.xy);
+	float4 c01 = tex2D(uTexture, vTexCoords4.zw);
+	float4 c11 = tex2D(uTexture, vTexCoords0.xy);
+	float4 c21 = tex2D(uTexture, vTexCoords2.zw);
+	float4 c02 = tex2D(uTexture, vTexCoords4.xy);
+	float4 c12 = tex2D(uTexture, vTexCoords3.zw);
+	float4 c22 = tex2D(uTexture, vTexCoords3.xy);
+	float4 dt = float4(1.0, 1.0, 1.0, 1.0);
+	float4 dl = float4(1.0, 1.0, 1.0, 0.0);
+	float md1 = dot(abs(c00 - c22), dt);
+	float md2 = dot(abs(c02 - c20), dt);
+	float w1 = dot(abs(c22 - c11), dt) * md2;
+	float w2 = dot(abs(c02 - c11), dt) * md1;
+	float w3 = dot(abs(c00 - c11), dt) * md2;
+	float w4 = dot(abs(c20 - c11), dt) * md1;
+	float t1 = w1 + w3;
+	float t2 = w2 + w4;
+	float ww = max(t1, t2) + 0.0001;
+	float4 cx = (w1 * c00 + w2 * c20 + w3 * c22 + w4 * c02 + ww * c11) / (t1 + t2 + ww);
+	float lc1 = k / (0.12 * dot(c10 + c12 + cx, dl) + lum_add);
+	float lc2 = k / (0.12 * dot(c01 + c21 + cx, dl) + lum_add);
+	w1 = clamp(lc1 * dot(abs(cx - c10), dt) + mx, min_w, max_w);
+	w2 = clamp(lc2 * dot(abs(cx - c21), dt) + mx, min_w, max_w);
+	w3 = clamp(lc1 * dot(abs(cx - c12), dt) + mx, min_w, max_w);
+	w4 = clamp(lc2 * dot(abs(cx - c01), dt) + mx, min_w, max_w);
+	float4 result = w1 * c10 + w2 * c21 + w3 * c12 + w4 * c01 + (1.0 - w1 - w2 - w3 - w4) * cx;
+	COLOR = clamp(result, ((float4)0.0), ((float4)1.0));
 	return COLOR;
 }
 )" },
@@ -5078,6 +6252,97 @@ float4 main(PsInput _input) : COLOR
 	vPixelCoords = _input.vPixelCoords;
 	vTexCoords = _input.vTexCoords;
 	float3 rgb = tex2D(uTexture, vTexCoords).xyz;
+	float gray = dot((rgb - ((float3)0.5)) * float3(1.4, 1.2, 1.0) + ((float3)0.5), float3(0.3, 0.7, 0.1));
+	gray = dither4x4((vPixelCoords - (4.0) * floor((vPixelCoords) / (4.0))), gray);
+	float palette = abs(1.0 - gray) * 0.75 + 0.125;
+	if (palette < 0.25) {
+		rgb = float3(0.675, 0.710, 0.420);
+	} else {
+		if (palette < 0.5) {
+			rgb = float3(0.463, 0.518, 0.283);
+		} else {
+			if (palette < 0.75) {
+				rgb = float3(0.247, 0.314, 0.247);
+			} else {
+				rgb = float3(0.1, 0.134, 0.151);
+			}
+		}
+	}
+	COLOR = float4(rgb, 1.0);
+	return COLOR;
+}
+)" },
+			{ "ResizeMonochrome", "OVERLAY",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+uniform sampler2D uTextureOverlay : TEXUNIT1;
+
+static float2 aQuadCorner;
+static float4 gl_Position;
+static float2 vPixelCoords;
+static float2 vTexCoords;
+
+struct VsInput
+{
+	float2 aQuadCorner : TEXCOORD0;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vPixelCoords : TEXCOORD0;
+	float2 vTexCoords : TEXCOORD1;
+};
+
+VsOutput main(VsInput _input)
+{
+	aQuadCorner = _input.aQuadCorner;
+	float2 aPosition = float2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	float4 position = float4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+	gl_Position = mul(position, mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	vPixelCoords = aPosition * texRect.xy;
+	vTexCoords = aPosition;
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vPixelCoords = vPixelCoords;
+	_output.vTexCoords = vTexCoords;
+	return _output;
+}
+)",
+				R"(uniform sampler2D uTexture : TEXUNIT0;
+uniform sampler2D uTextureOverlay : TEXUNIT1;
+
+static float2 vPixelCoords;
+static float2 vTexCoords;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vPixelCoords : TEXCOORD0;
+	float2 vTexCoords : TEXCOORD1;
+};
+
+float dither4x4(float2 cell, float brightness)
+{
+	float2 fine = floor(cell);
+	float2 coarse = floor(fine * 0.5);
+	float bayerValue = frac(fine.y * 0.5 + fine.x * fine.x * 0.75) + frac(coarse.y * 0.5 + coarse.x * coarse.x * 0.75) * 0.25 + 0.0625;
+	return brightness + (brightness < bayerValue ? -0.05 : 0.1);
+}
+
+float4 main(PsInput _input) : COLOR
+{
+	vPixelCoords = _input.vPixelCoords;
+	vTexCoords = _input.vTexCoords;
+	float4 overlay = tex2D(uTextureOverlay, vTexCoords);
+	float3 rgb = overlay.xyz + tex2D(uTexture, vTexCoords).xyz * (1.0 - overlay.w);
 	float gray = dot((rgb - ((float3)0.5)) * float3(1.4, 1.2, 1.0) + ((float3)0.5), float3(0.3, 0.7, 0.1));
 	gray = dither4x4((vPixelCoords - (4.0) * floor((vPixelCoords) / (4.0))), gray);
 	float palette = abs(1.0 - gray) * 0.75 + 0.125;
@@ -5226,6 +6491,11 @@ struct PsInput
 	float4 xyp_21_22_23 : TEXCOORD8;
 };
 
+float3 Fetch(float2 uv)
+{
+	return tex2D(uTexture, uv).xyz;
+}
+
 bool4 _and_(bool4 A, bool4 B)
 {
 	return bool4(A.x && B.x, A.y && B.y, A.z && B.z, A.w && B.w);
@@ -5238,7 +6508,7 @@ bool4 _or_(bool4 A, bool4 B)
 
 float4 lum_to(float3 v0, float3 v1, float3 v2, float3 v3)
 {
-	return float4(dot(lum, v0), dot(lum, v1), dot(lum, v2), dot(lum, v3));
+	return float4(dot(lum, v0.xyz), dot(lum, v1.xyz), dot(lum, v2.xyz), dot(lum, v3.xyz));
 }
 
 float4 lum_df(float4 A, float4 B)
@@ -5258,7 +6528,7 @@ float4 lum_wd(float4 a, float4 b, float4 c, float4 d, float4 e, float4 f, float4
 
 float c_df(float3 c1, float3 c2)
 {
-	float3 df = abs(c1 - c2);
+	float3 df = abs(c1.xyz - c2.xyz);
 	return df.x + df.y + df.z;
 }
 
@@ -5273,27 +6543,27 @@ float4 main(PsInput _input) : COLOR
 	xyp_11_12_13 = _input.xyp_11_12_13;
 	xyp_16_17_18 = _input.xyp_16_17_18;
 	xyp_21_22_23 = _input.xyp_21_22_23;
-	float3 P1 = tex2D(uTexture, xyp_1_2_3.xw).xyz;
-	float3 P2 = tex2D(uTexture, xyp_1_2_3.yw).xyz;
-	float3 P3 = tex2D(uTexture, xyp_1_2_3.zw).xyz;
-	float3 P6 = tex2D(uTexture, xyp_6_7_8.xw).xyz;
-	float3 P7 = tex2D(uTexture, xyp_6_7_8.yw).xyz;
-	float3 P8 = tex2D(uTexture, xyp_6_7_8.zw).xyz;
-	float3 P11 = tex2D(uTexture, xyp_11_12_13.xw).xyz;
-	float3 P12 = tex2D(uTexture, xyp_11_12_13.yw).xyz;
-	float3 P13 = tex2D(uTexture, xyp_11_12_13.zw).xyz;
-	float3 P16 = tex2D(uTexture, xyp_16_17_18.xw).xyz;
-	float3 P17 = tex2D(uTexture, xyp_16_17_18.yw).xyz;
-	float3 P18 = tex2D(uTexture, xyp_16_17_18.zw).xyz;
-	float3 P21 = tex2D(uTexture, xyp_21_22_23.xw).xyz;
-	float3 P22 = tex2D(uTexture, xyp_21_22_23.yw).xyz;
-	float3 P23 = tex2D(uTexture, xyp_21_22_23.zw).xyz;
-	float3 P5 = tex2D(uTexture, xyp_5_10_15.xy).xyz;
-	float3 P10 = tex2D(uTexture, xyp_5_10_15.xz).xyz;
-	float3 P15 = tex2D(uTexture, xyp_5_10_15.xw).xyz;
-	float3 P9 = tex2D(uTexture, xyp_9_14_9.xy).xyz;
-	float3 P14 = tex2D(uTexture, xyp_9_14_9.xz).xyz;
-	float3 P19 = tex2D(uTexture, xyp_9_14_9.xw).xyz;
+	float3 P1 = Fetch(xyp_1_2_3.xw);
+	float3 P2 = Fetch(xyp_1_2_3.yw);
+	float3 P3 = Fetch(xyp_1_2_3.zw);
+	float3 P6 = Fetch(xyp_6_7_8.xw);
+	float3 P7 = Fetch(xyp_6_7_8.yw);
+	float3 P8 = Fetch(xyp_6_7_8.zw);
+	float3 P11 = Fetch(xyp_11_12_13.xw);
+	float3 P12 = Fetch(xyp_11_12_13.yw);
+	float3 P13 = Fetch(xyp_11_12_13.zw);
+	float3 P16 = Fetch(xyp_16_17_18.xw);
+	float3 P17 = Fetch(xyp_16_17_18.yw);
+	float3 P18 = Fetch(xyp_16_17_18.zw);
+	float3 P21 = Fetch(xyp_21_22_23.xw);
+	float3 P22 = Fetch(xyp_21_22_23.yw);
+	float3 P23 = Fetch(xyp_21_22_23.zw);
+	float3 P5 = Fetch(xyp_5_10_15.xy);
+	float3 P10 = Fetch(xyp_5_10_15.xz);
+	float3 P15 = Fetch(xyp_5_10_15.xw);
+	float3 P9 = Fetch(xyp_9_14_9.xy);
+	float3 P14 = Fetch(xyp_9_14_9.xz);
+	float3 P19 = Fetch(xyp_9_14_9.xw);
 	float4 p7 = lum_to(P7, P11, P17, P13);
 	float4 p8 = lum_to(P8, P6, P16, P18);
 	float4 p11 = p7.yzwx;
@@ -5346,7 +6616,266 @@ float4 main(PsInput _input) : COLOR
 	res2 = lerp(res2, lerp(P11, P7, ((float3)(px.z))), ((float3)(mac.z)));
 	res2 = lerp(res2, lerp(P7, P13, ((float3)(px.y))), ((float3)(mac.y)));
 	res2 = lerp(res2, lerp(P13, P17, ((float3)(px.x))), ((float3)(mac.x)));
-	COLOR = float4(lerp(res1, res2, ((float3)(step(c_df(P12, res1), c_df(P12, res2))))), 1.0);
+	float3 res = lerp(res1, res2, ((float3)(step(c_df(P12, res1), c_df(P12, res2)))));
+	COLOR = float4(res.xyz, 1.0);
+	return COLOR;
+}
+)" },
+			{ "ResizeSabr", "OVERLAY",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+static const float4 Ai = float4(1.0, -1.0, -1.0, 1.0);
+static const float4 B45 = float4(1.0, 1.0, -1.0, -1.0);
+static const float4 C45 = float4(1.5, 0.5, -0.5, 0.5);
+static const float4 B30 = float4(0.5, 2.0, -0.5, -2.0);
+static const float4 C30 = float4(1.0, 1.0, -0.5, 0.0);
+static const float4 B60 = float4(2.0, 0.5, -2.0, -0.5);
+static const float4 C60 = float4(2.0, 0.0, -1.0, 0.5);
+static const float4 M45 = float4(0.4, 0.4, 0.4, 0.4);
+static const float4 M30 = float4(0.2, 0.4, 0.2, 0.4);
+static const float4 M60 = M30.yxwz;
+static const float4 Mshift = ((float4)0.2);
+static const float coef = 2.0;
+static const float4 threshold = ((float4)0.32);
+static const float3 lum = float3(0.21, 0.72, 0.07);
+
+static float2 aQuadCorner;
+static float4 gl_Position;
+static float2 vTexSize;
+static float2 tc;
+static float4 xyp_1_2_3;
+static float4 xyp_5_10_15;
+static float4 xyp_6_7_8;
+static float4 xyp_9_14_9;
+static float4 xyp_11_12_13;
+static float4 xyp_16_17_18;
+static float4 xyp_21_22_23;
+
+struct VsInput
+{
+	float2 aQuadCorner : TEXCOORD0;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vTexSize : TEXCOORD0;
+	float2 tc : TEXCOORD1;
+	float4 xyp_1_2_3 : TEXCOORD2;
+	float4 xyp_5_10_15 : TEXCOORD3;
+	float4 xyp_6_7_8 : TEXCOORD4;
+	float4 xyp_9_14_9 : TEXCOORD5;
+	float4 xyp_11_12_13 : TEXCOORD6;
+	float4 xyp_16_17_18 : TEXCOORD7;
+	float4 xyp_21_22_23 : TEXCOORD8;
+};
+
+VsOutput main(VsInput _input)
+{
+	aQuadCorner = _input.aQuadCorner;
+	float2 aPosition = float2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	float4 position = float4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+	gl_Position = mul(position, mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	vTexSize = texRect.xy;
+	tc = aPosition * float2(1.0004, 1.0);
+	float x = 1.0 / vTexSize.x;
+	float y = 1.0 / vTexSize.y;
+	xyp_1_2_3 = tc.xxxy + float4(-x, 0.0, x, -2.0 * y);
+	xyp_6_7_8 = tc.xxxy + float4(-x, 0.0, x, -y);
+	xyp_11_12_13 = tc.xxxy + float4(-x, 0.0, x, 0.0);
+	xyp_16_17_18 = tc.xxxy + float4(-x, 0.0, x, y);
+	xyp_21_22_23 = tc.xxxy + float4(-x, 0.0, x, 2.0 * y);
+	xyp_5_10_15 = tc.xyyy + float4(-2.0 * x, -y, 0.0, y);
+	xyp_9_14_9 = tc.xyyy + float4(2.0 * x, -y, 0.0, y);
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vTexSize = vTexSize;
+	_output.tc = tc;
+	_output.xyp_1_2_3 = xyp_1_2_3;
+	_output.xyp_5_10_15 = xyp_5_10_15;
+	_output.xyp_6_7_8 = xyp_6_7_8;
+	_output.xyp_9_14_9 = xyp_9_14_9;
+	_output.xyp_11_12_13 = xyp_11_12_13;
+	_output.xyp_16_17_18 = xyp_16_17_18;
+	_output.xyp_21_22_23 = xyp_21_22_23;
+	return _output;
+}
+)",
+				R"(uniform sampler2D uTexture : TEXUNIT0;
+
+static const float4 Ai = float4(1.0, -1.0, -1.0, 1.0);
+static const float4 B45 = float4(1.0, 1.0, -1.0, -1.0);
+static const float4 C45 = float4(1.5, 0.5, -0.5, 0.5);
+static const float4 B30 = float4(0.5, 2.0, -0.5, -2.0);
+static const float4 C30 = float4(1.0, 1.0, -0.5, 0.0);
+static const float4 B60 = float4(2.0, 0.5, -2.0, -0.5);
+static const float4 C60 = float4(2.0, 0.0, -1.0, 0.5);
+static const float4 M45 = float4(0.4, 0.4, 0.4, 0.4);
+static const float4 M30 = float4(0.2, 0.4, 0.2, 0.4);
+static const float4 M60 = M30.yxwz;
+static const float4 Mshift = ((float4)0.2);
+static const float coef = 2.0;
+static const float4 threshold = ((float4)0.32);
+static const float3 lum = float3(0.21, 0.72, 0.07);
+
+static float2 vTexSize;
+static float2 tc;
+static float4 xyp_1_2_3;
+static float4 xyp_5_10_15;
+static float4 xyp_6_7_8;
+static float4 xyp_9_14_9;
+static float4 xyp_11_12_13;
+static float4 xyp_16_17_18;
+static float4 xyp_21_22_23;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vTexSize : TEXCOORD0;
+	float2 tc : TEXCOORD1;
+	float4 xyp_1_2_3 : TEXCOORD2;
+	float4 xyp_5_10_15 : TEXCOORD3;
+	float4 xyp_6_7_8 : TEXCOORD4;
+	float4 xyp_9_14_9 : TEXCOORD5;
+	float4 xyp_11_12_13 : TEXCOORD6;
+	float4 xyp_16_17_18 : TEXCOORD7;
+	float4 xyp_21_22_23 : TEXCOORD8;
+};
+
+float4 Fetch(float2 uv)
+{
+	return tex2D(uTexture, uv);
+}
+
+bool4 _and_(bool4 A, bool4 B)
+{
+	return bool4(A.x && B.x, A.y && B.y, A.z && B.z, A.w && B.w);
+}
+
+bool4 _or_(bool4 A, bool4 B)
+{
+	return bool4(A.x || B.x, A.y || B.y, A.z || B.z, A.w || B.w);
+}
+
+float4 lum_to(float4 v0, float4 v1, float4 v2, float4 v3)
+{
+	return float4(dot(lum, v0.xyz) + v0.w, dot(lum, v1.xyz) + v1.w, dot(lum, v2.xyz) + v2.w, dot(lum, v3.xyz) + v3.w);
+}
+
+float4 lum_df(float4 A, float4 B)
+{
+	return abs(A - B);
+}
+
+bool4 lum_eq(float4 A, float4 B)
+{
+	return (lum_df(A, B) < threshold);
+}
+
+float4 lum_wd(float4 a, float4 b, float4 c, float4 d, float4 e, float4 f, float4 g, float4 h)
+{
+	return lum_df(a, b) + lum_df(a, c) + lum_df(d, e) + lum_df(d, f) + 4.0 * lum_df(g, h);
+}
+
+float c_df(float4 c1, float4 c2)
+{
+	float4 df = abs(c1 - c2);
+	return df.x + df.y + df.z + df.w;
+}
+
+float4 main(PsInput _input) : COLOR
+{
+	vTexSize = _input.vTexSize;
+	tc = _input.tc;
+	xyp_1_2_3 = _input.xyp_1_2_3;
+	xyp_5_10_15 = _input.xyp_5_10_15;
+	xyp_6_7_8 = _input.xyp_6_7_8;
+	xyp_9_14_9 = _input.xyp_9_14_9;
+	xyp_11_12_13 = _input.xyp_11_12_13;
+	xyp_16_17_18 = _input.xyp_16_17_18;
+	xyp_21_22_23 = _input.xyp_21_22_23;
+	float4 P1 = Fetch(xyp_1_2_3.xw);
+	float4 P2 = Fetch(xyp_1_2_3.yw);
+	float4 P3 = Fetch(xyp_1_2_3.zw);
+	float4 P6 = Fetch(xyp_6_7_8.xw);
+	float4 P7 = Fetch(xyp_6_7_8.yw);
+	float4 P8 = Fetch(xyp_6_7_8.zw);
+	float4 P11 = Fetch(xyp_11_12_13.xw);
+	float4 P12 = Fetch(xyp_11_12_13.yw);
+	float4 P13 = Fetch(xyp_11_12_13.zw);
+	float4 P16 = Fetch(xyp_16_17_18.xw);
+	float4 P17 = Fetch(xyp_16_17_18.yw);
+	float4 P18 = Fetch(xyp_16_17_18.zw);
+	float4 P21 = Fetch(xyp_21_22_23.xw);
+	float4 P22 = Fetch(xyp_21_22_23.yw);
+	float4 P23 = Fetch(xyp_21_22_23.zw);
+	float4 P5 = Fetch(xyp_5_10_15.xy);
+	float4 P10 = Fetch(xyp_5_10_15.xz);
+	float4 P15 = Fetch(xyp_5_10_15.xw);
+	float4 P9 = Fetch(xyp_9_14_9.xy);
+	float4 P14 = Fetch(xyp_9_14_9.xz);
+	float4 P19 = Fetch(xyp_9_14_9.xw);
+	float4 p7 = lum_to(P7, P11, P17, P13);
+	float4 p8 = lum_to(P8, P6, P16, P18);
+	float4 p11 = p7.yzwx;
+	float4 p12 = lum_to(P12, P12, P12, P12);
+	float4 p13 = p7.wxyz;
+	float4 p14 = lum_to(P14, P2, P10, P22);
+	float4 p16 = p8.zwxy;
+	float4 p17 = p7.zwxy;
+	float4 p18 = p8.wxyz;
+	float4 p19 = lum_to(P19, P3, P5, P21);
+	float4 p22 = p14.wxyz;
+	float4 p23 = lum_to(P23, P9, P1, P15);
+	float2 fp = frac(tc * vTexSize);
+	float4 ma45 = smoothstep(C45 - M45, C45 + M45, Ai * fp.y + B45 * fp.x);
+	float4 ma30 = smoothstep(C30 - M30, C30 + M30, Ai * fp.y + B30 * fp.x);
+	float4 ma60 = smoothstep(C60 - M60, C60 + M60, Ai * fp.y + B60 * fp.x);
+	float4 marn = smoothstep(C45 - M45 + Mshift, C45 + M45 + Mshift, Ai * fp.y + B45 * fp.x);
+	float4 e45 = lum_wd(p12, p8, p16, p18, p22, p14, p17, p13);
+	float4 econt = lum_wd(p17, p11, p23, p13, p7, p19, p12, p18);
+	float4 e30 = lum_df(p13, p16);
+	float4 e60 = lum_df(p8, p17);
+	bool4 r45_1 = _and_((p12 != p13), (p12 != p17));
+	bool4 r45_2 = _and_((!lum_eq(p13, p7)), (!lum_eq(p13, p8)));
+	bool4 r45_3 = _and_((!lum_eq(p17, p11)), (!lum_eq(p17, p16)));
+	bool4 r45_4_1 = _and_((!lum_eq(p13, p14)), (!lum_eq(p13, p19)));
+	bool4 r45_4_2 = _and_((!lum_eq(p17, p22)), (!lum_eq(p17, p23)));
+	bool4 r45_4 = _and_(lum_eq(p12, p18), _or_(r45_4_1, r45_4_2));
+	bool4 r45_5 = _or_(lum_eq(p12, p16), lum_eq(p12, p8));
+	bool4 r45 = _and_(r45_1, _or_(_or_(_or_(r45_2, r45_3), r45_4), r45_5));
+	bool4 r30 = _and_((p12 != p16), (p11 != p16));
+	bool4 r60 = _and_((p12 != p8), (p7 != p8));
+	bool4 edr45 = _and_((e45 < econt), r45);
+	bool4 edrrn = (e45 <= econt);
+	bool4 edr30 = _and_((coef * e30 <= e60), r30);
+	bool4 edr60 = _and_((coef * e60 <= e30), r60);
+	float4 final45 = ((float4)_and_(_and_((!edr30), (!edr60)), edr45));
+	float4 final30 = ((float4)_and_(_and_(edr45, (!edr60)), edr30));
+	float4 final60 = ((float4)_and_(_and_(edr45, (!edr30)), edr60));
+	float4 final36 = ((float4)_and_(_and_(edr60, edr30), edr45));
+	float4 finalrn = ((float4)_and_((!edr45), edrrn));
+	float4 px = step(lum_df(p12, p17), lum_df(p12, p13));
+	float4 mac = final36 * max(ma30, ma60) + final30 * ma30 + final60 * ma60 + final45 * ma45 + finalrn * marn;
+	float4 res1 = P12;
+	res1 = lerp(res1, lerp(P13, P17, ((float4)(px.x))), ((float4)(mac.x)));
+	res1 = lerp(res1, lerp(P7, P13, ((float4)(px.y))), ((float4)(mac.y)));
+	res1 = lerp(res1, lerp(P11, P7, ((float4)(px.z))), ((float4)(mac.z)));
+	res1 = lerp(res1, lerp(P17, P11, ((float4)(px.w))), ((float4)(mac.w)));
+	float4 res2 = P12;
+	res2 = lerp(res2, lerp(P17, P11, ((float4)(px.w))), ((float4)(mac.w)));
+	res2 = lerp(res2, lerp(P11, P7, ((float4)(px.z))), ((float4)(mac.z)));
+	res2 = lerp(res2, lerp(P7, P13, ((float4)(px.y))), ((float4)(mac.y)));
+	res2 = lerp(res2, lerp(P13, P17, ((float4)(px.x))), ((float4)(mac.x)));
+	float4 res = lerp(res1, res2, ((float4)(step(c_df(P12, res1), c_df(P12, res2)))));
+	COLOR = clamp(res, ((float4)0.0), ((float4)1.0));
 	return COLOR;
 }
 )" },

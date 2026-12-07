@@ -234,6 +234,10 @@ namespace Jazz2::UI
 		// the coin and gem notifications - are inside it as well.
 		view = PreferencesCache::ApplySafeArea(view, ViewSize);
 		adjustedView = PreferencesCache::ApplySafeArea(adjustedView, ViewSize);
+		// Nothing goes into the bars at the sides of the world
+		Rectf gameArea = _levelHandler->GetHudGameArea();
+		view.Intersect(gameArea);
+		adjustedView.Intersect(gameArea);
 
 		std::int32_t charOffset = 0;
 		char stringBuffer[32];
@@ -241,7 +245,7 @@ namespace Jazz2::UI
 		for (std::size_t i = 0; i < _levelHandler->_assignedViewports.size(); i++) {
 			auto& viewport = _levelHandler->_assignedViewports[i];
 			if (auto* player = runtime_cast<Actors::Player>(viewport->GetTargetActor())) {
-				Rectf scopedView = viewport->GetBounds();
+				Rectf scopedView = viewport->GetHudBounds();
 				Rectf adjustedScopedView = scopedView;
 				float left = std::max(adjustedScopedView.X, adjustedView.X);
 				float right = std::min(adjustedScopedView.X + adjustedScopedView.W, adjustedView.X + adjustedView.W);
@@ -271,12 +275,15 @@ namespace Jazz2::UI
 					OnDrawPlayerTimer(scopedView, player);
 					OnDrawWeaponAmmo(adjustedScopedView, player);
 
-					DrawWeaponWheel(scopedView, player, viewport->_centerOnTargetOffset);
+					// From the pixels of the level, the view may be zoomed and of another size than the HUD
+					std::int32_t textureWidth = viewport->GetViewportSize().X;
+					float hudScale = (textureWidth > 0 ? viewport->GetHudBounds().W / (float)textureWidth : 1.0f);
+					DrawWeaponWheel(scopedView, player, viewport->_centerOnTargetOffset * (viewport->GetCameraScale() * hudScale));
 				}
 			}
 		}
 
-		DrawViewportSeparators();
+		DrawViewportSeparators(this, _levelHandler, 20, 0.4f, 0.1f);
 		OnDrawCoins(view, charOffset);
 		OnDrawGems(view, charOffset);
 		OnDrawActiveBoss(adjustedView);
@@ -591,6 +598,11 @@ namespace Jazz2::UI
 			_transitionState = TransitionState::None;
 			_transitionTime = 1.0f;
 		}
+	}
+
+	bool HUD::IsFadingIn() const
+	{
+		return (_transitionState == TransitionState::FadeIn || _transitionState == TransitionState::WaitingForFadeIn);
 	}
 
 	void HUD::BeginFadeOut(float delay)
@@ -1268,7 +1280,10 @@ namespace Jazz2::UI
 
 	Rectf HUD::GetSafeView() const
 	{
-		return PreferencesCache::ApplySafeArea(Rectf(0.0f, 0.0f, (float)ViewSize.X, (float)ViewSize.Y), ViewSize);
+		Rectf safeView = PreferencesCache::ApplySafeArea(Rectf(0.0f, 0.0f, (float)ViewSize.X, (float)ViewSize.Y), ViewSize);
+		// Nothing goes into the bars at the sides of the world
+		safeView.Intersect(_levelHandler->GetHudGameArea());
+		return safeView;
 	}
 
 	Input::InputDeviceType HUD::GetLastInputDevice(std::int32_t playerIndex) const
@@ -1405,36 +1420,32 @@ namespace Jazz2::UI
 		}
 	}
 
-	void HUD::DrawViewportSeparators()
+	void HUD::DrawViewportSeparators(Canvas* canvas, LevelHandler* levelHandler, std::uint16_t z, float shadowAlpha, float lightAlpha)
 	{
-		switch (_levelHandler->_assignedViewports.size()) {
-			case 2: {
-				if (PreferencesCache::PreferVerticalSplitscreen) {
-					std::int32_t halfW = ViewSize.X / 2;
-					DrawSolid(Vector2f(halfW - 1.0f, 0.0f), 20, Vector2f(1.0f, ViewSize.Y), Colorf(0.0f, 0.0f, 0.0f, 0.4f));
-					DrawSolid(Vector2f(halfW, 0.0f), 20, Vector2f(1.0f, ViewSize.Y), Colorf(1.0f, 1.0f, 1.0f, 0.1f), BlendMode::Additive);
-				} else {
-					std::int32_t halfH = ViewSize.Y / 2;
-					DrawSolid(Vector2f(0.0f, halfH - 1.0f), 20, Vector2f(ViewSize.X, 1.0f), Colorf(1.0f, 1.0f, 1.0f, 0.1f), BlendMode::Additive);
-					DrawSolid(Vector2f(0.0f, halfH), 20, Vector2f(ViewSize.X, 1.0f), Colorf(0.0f, 0.0f, 0.0f, 0.4f));
-				}
-				break;
-			}
-			case 3: {
-				std::int32_t halfW = (ViewSize.X + 1) / 2;
-				std::int32_t halfH = (ViewSize.Y + 1) / 2;
-				DrawSolid(Vector2f(halfW, halfH), 20, Vector2f(halfW, halfH), Colorf::Black);
-				DEATH_FALLTHROUGH
-			}
-			case 4: {
-				std::int32_t halfW = (ViewSize.X + 1) / 2;
-				std::int32_t halfH = (ViewSize.Y + 1) / 2;
-				DrawSolid(Vector2f(halfW - 1.0f, 0.0f), 20, Vector2f(1.0f, ViewSize.Y), Colorf(0.0f, 0.0f, 0.0f, 0.4f));
-				DrawSolid(Vector2f(halfW, 0.0f), 20, Vector2f(1.0f, ViewSize.Y), Colorf(1.0f, 1.0f, 1.0f, 0.1f), BlendMode::Additive);
-				DrawSolid(Vector2f(0.0f, halfH - 1.0f), 20, Vector2f(ViewSize.X, 1.0f), Colorf(1.0f, 1.0f, 1.0f, 0.1f), BlendMode::Additive);
-				DrawSolid(Vector2f(0.0f, halfH), 20, Vector2f(ViewSize.X, 1.0f), Colorf(0.0f, 0.0f, 0.0f, 0.4f));
-				break;
-			}
+		auto& viewports = levelHandler->_assignedViewports;
+		std::size_t count = viewports.size();
+		if (count < 2) {
+			return;
+		}
+
+		// Where the first viewport ends, inside the part of the view the world is shown in
+		Rectf area = levelHandler->GetHudGameArea();
+		Rectf first = viewports[0]->GetHudBounds();
+		float splitX = first.X + first.W;
+		float splitY = first.Y + first.H;
+		bool vertical = (count >= 3 || PreferencesCache::PreferVerticalSplitscreen);
+		bool horizontal = (count >= 3 || !PreferencesCache::PreferVerticalSplitscreen);
+
+		if (count == 3) {
+			canvas->DrawSolid(Vector2f(splitX, splitY), z, Vector2f(area.X + area.W - splitX, area.Y + area.H - splitY), Colorf::Black);
+		}
+		if (vertical) {
+			canvas->DrawSolid(Vector2f(splitX - 1.0f, area.Y), z, Vector2f(1.0f, area.H), Colorf(0.0f, 0.0f, 0.0f, shadowAlpha));
+			canvas->DrawSolid(Vector2f(splitX, area.Y), z, Vector2f(1.0f, area.H), Colorf(1.0f, 1.0f, 1.0f, lightAlpha), BlendMode::Additive);
+		}
+		if (horizontal) {
+			canvas->DrawSolid(Vector2f(area.X, splitY - 1.0f), z, Vector2f(area.W, 1.0f), Colorf(1.0f, 1.0f, 1.0f, lightAlpha), BlendMode::Additive);
+			canvas->DrawSolid(Vector2f(area.X, splitY), z, Vector2f(area.W, 1.0f), Colorf(0.0f, 0.0f, 0.0f, shadowAlpha));
 		}
 	}
 

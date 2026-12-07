@@ -392,6 +392,7 @@ Command | Description
 `/set kills`, `/set laps`, `/set treasure <n>` | Changes the win target of the current round
 `/set teamcount <2-4>` | Changes the number of teams, re-splits them and restarts the round
 `/set autobalance`, `/set teamselect`, `/set friendlyfire <on/off>` | Team rules of the current round
+`/set extendedview <on/off/default>` | Shows players more of the level (960x540) or the default view (720x405), until the next playlist entry; `default` lets the game mode decide
 `/set cheats <on/off>` | Allows or forbids cheats
 `/set anticheatkick <on/off>` | Allows or forbids anti-cheat kicks, see @ref multiplayer-config-anticheat
 `/set spawning <on/off>` | Stops or resumes player spawning

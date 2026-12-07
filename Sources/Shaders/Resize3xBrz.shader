@@ -1,4 +1,6 @@
 program Resize3xBrz;
+// The interface drawn over the scene, premultiplied, its coverage is blended along with the colors
+variant OVERLAY;
 
 uniform mat4 uProjectionMatrix;
 uniform mat4 uViewMatrix;
@@ -57,22 +59,54 @@ const float two_third = 2.0 / 3.0;
 
 uniform sampler2D uTexture : texture_unit(0);
 
+// Only the overlay takes the coverage along
+#if OVERLAY
+#define PIX vec4
+#else
+#define PIX vec3
+#endif
+
+PIX Fetch(vec2 uv) {
+#if OVERLAY
+	return texture(uTexture, uv);
+#else
+	return texture(uTexture, uv).rgb;
+#endif
+}
+
 // Packs a pixel into one number for exact comparison; needs 24 bits, so highp
 const highp vec3 ReduceWeights = vec3(65536.0, 256.0, 1.0);
 
-float DistYCbCr(vec3 pixA, vec3 pixB) {
+float DistYCbCr(PIX pixA, PIX pixB) {
 	const vec3 w = vec3(0.2627, 0.6780, 0.0593);
 	const float scaleB = 0.5 / (1.0 - w.b);
 	const float scaleR = 0.5 / (1.0 - w.r);
-	vec3 diff = pixA - pixB;
+	vec3 diff = pixA.rgb - pixB.rgb;
 	float Y = dot(diff, w);
 	float Cb = scaleB * (diff.b - Y);
 	float Cr = scaleR * (diff.r - Y);
 
+#if OVERLAY
+	// Premultiplied, a translucent color differs from nothing only in its coverage
+	float A = pixA.a - pixB.a;
+	return sqrt( ((LUMINANCE_WEIGHT * Y) * (LUMINANCE_WEIGHT * Y)) + (Cb * Cb) + (Cr * Cr) + (A * A) );
+#else
 	return sqrt( ((LUMINANCE_WEIGHT * Y) * (LUMINANCE_WEIGHT * Y)) + (Cb * Cb) + (Cr * Cr) );
+#endif
 }
 
-bool IsPixEqual(vec3 pixA, vec3 pixB) {
+// Packs a pixel into one number for exact comparison
+highp float PixelKey(PIX pix) {
+#if OVERLAY
+	// 6 bits of every channel with the coverage, still within the 24 bits highp keeps exact
+	highp vec4 q = floor(pix * 63.0 + 0.5);
+	return dot(q, vec4(262144.0, 4096.0, 64.0, 1.0));
+#else
+	return dot(pix.rgb, ReduceWeights);
+#endif
+}
+
+bool IsPixEqual(PIX pixA, PIX pixB) {
 	return (DistYCbCr(pixA, pixB) < EQUAL_COLOR_TOLERANCE);
 }
 
@@ -80,12 +114,12 @@ bool IsBlendingNeeded(ivec4 blend) {
 	return any(notEqual(blend, ivec4(BLEND_NONE)));
 }
 
-void ScalePixel(ivec4 blend, vec3 k[9], inout vec3 dst[9]) {
-	highp float v0 = dot(k[0], ReduceWeights);
-	highp float v4 = dot(k[4], ReduceWeights);
-	highp float v5 = dot(k[5], ReduceWeights);
-	highp float v7 = dot(k[7], ReduceWeights);
-	highp float v8 = dot(k[8], ReduceWeights);
+void ScalePixel(ivec4 blend, PIX k[9], inout PIX dst[9]) {
+	highp float v0 = PixelKey(k[0]);
+	highp float v4 = PixelKey(k[4]);
+	highp float v5 = PixelKey(k[5]);
+	highp float v7 = PixelKey(k[7]);
+	highp float v8 = PixelKey(k[8]);
 
 	float dist_01_04 = DistYCbCr(k[1], k[4]);
 	float dist_03_08 = DistYCbCr(k[3], k[8]);
@@ -97,7 +131,7 @@ void ScalePixel(ivec4 blend, vec3 k[9], inout vec3 dst[9]) {
 						 (blend[3] != BLEND_NONE && !IsPixEqual(k[0], k[8])) ||
 						 (IsPixEqual(k[4], k[3]) &&  IsPixEqual(k[3], k[2]) && IsPixEqual(k[2], k[1]) && IsPixEqual(k[1], k[8]) && !IsPixEqual(k[0], k[2]))));
 
-	vec3 blendPix = (DistYCbCr(k[0], k[1]) <= DistYCbCr(k[0], k[3])) ? k[1] : k[3];
+	PIX blendPix = (DistYCbCr(k[0], k[1]) <= DistYCbCr(k[0], k[3])) ? k[1] : k[3];
 	dst[1] = mix(dst[1], blendPix, (needBlend && doLineBlend) ? ((haveSteepLine) ? 0.750 : ((haveShallowLine) ? 0.250 : 0.125)) : 0.000);
 	dst[2] = mix(dst[2], blendPix, (needBlend) ? ((doLineBlend) ? ((!haveShallowLine && !haveSteepLine) ? 0.875 : 1.000) : 0.4545939598) : 0.000);
 	dst[3] = mix(dst[3], blendPix, (needBlend && doLineBlend) ? ((haveShallowLine) ? 0.750 : ((haveSteepLine) ? 0.250 : 0.125)) : 0.000);
@@ -107,40 +141,40 @@ void ScalePixel(ivec4 blend, vec3 k[9], inout vec3 dst[9]) {
 
 void fragment() {
 	vec2 f = fract(vPixelCoords);
-	vec3 src[25];
+	PIX src[25];
 
-	src[21] = texture(uTexture, vTexCoords1.xw).rgb;
-	src[22] = texture(uTexture, vTexCoords1.yw).rgb;
-	src[23] = texture(uTexture, vTexCoords1.zw).rgb;
-	src[ 6] = texture(uTexture, vTexCoords2.xw).rgb;
-	src[ 7] = texture(uTexture, vTexCoords2.yw).rgb;
-	src[ 8] = texture(uTexture, vTexCoords2.zw).rgb;
-	src[ 5] = texture(uTexture, vTexCoords3.xw).rgb;
-	src[ 0] = texture(uTexture, vTexCoords3.yw).rgb;
-	src[ 1] = texture(uTexture, vTexCoords3.zw).rgb;
-	src[ 4] = texture(uTexture, vTexCoords4.xw).rgb;
-	src[ 3] = texture(uTexture, vTexCoords4.yw).rgb;
-	src[ 2] = texture(uTexture, vTexCoords4.zw).rgb;
-	src[15] = texture(uTexture, vTexCoords5.xw).rgb;
-	src[14] = texture(uTexture, vTexCoords5.yw).rgb;
-	src[13] = texture(uTexture, vTexCoords5.zw).rgb;
-	src[19] = texture(uTexture, vTexCoords6.xy).rgb;
-	src[18] = texture(uTexture, vTexCoords6.xz).rgb;
-	src[17] = texture(uTexture, vTexCoords6.xw).rgb;
-	src[ 9] = texture(uTexture, vTexCoords7.xy).rgb;
-	src[10] = texture(uTexture, vTexCoords7.xz).rgb;
-	src[11] = texture(uTexture, vTexCoords7.xw).rgb;
+	src[21] = Fetch(vTexCoords1.xw);
+	src[22] = Fetch(vTexCoords1.yw);
+	src[23] = Fetch(vTexCoords1.zw);
+	src[ 6] = Fetch(vTexCoords2.xw);
+	src[ 7] = Fetch(vTexCoords2.yw);
+	src[ 8] = Fetch(vTexCoords2.zw);
+	src[ 5] = Fetch(vTexCoords3.xw);
+	src[ 0] = Fetch(vTexCoords3.yw);
+	src[ 1] = Fetch(vTexCoords3.zw);
+	src[ 4] = Fetch(vTexCoords4.xw);
+	src[ 3] = Fetch(vTexCoords4.yw);
+	src[ 2] = Fetch(vTexCoords4.zw);
+	src[15] = Fetch(vTexCoords5.xw);
+	src[14] = Fetch(vTexCoords5.yw);
+	src[13] = Fetch(vTexCoords5.zw);
+	src[19] = Fetch(vTexCoords6.xy);
+	src[18] = Fetch(vTexCoords6.xz);
+	src[17] = Fetch(vTexCoords6.xw);
+	src[ 9] = Fetch(vTexCoords7.xy);
+	src[10] = Fetch(vTexCoords7.xz);
+	src[11] = Fetch(vTexCoords7.xw);
 
 	highp float v[9];
-	v[0] = dot(src[0], ReduceWeights);
-	v[1] = dot(src[1], ReduceWeights);
-	v[2] = dot(src[2], ReduceWeights);
-	v[3] = dot(src[3], ReduceWeights);
-	v[4] = dot(src[4], ReduceWeights);
-	v[5] = dot(src[5], ReduceWeights);
-	v[6] = dot(src[6], ReduceWeights);
-	v[7] = dot(src[7], ReduceWeights);
-	v[8] = dot(src[8], ReduceWeights);
+	v[0] = PixelKey(src[0]);
+	v[1] = PixelKey(src[1]);
+	v[2] = PixelKey(src[2]);
+	v[3] = PixelKey(src[3]);
+	v[4] = PixelKey(src[4]);
+	v[5] = PixelKey(src[5]);
+	v[6] = PixelKey(src[6]);
+	v[7] = PixelKey(src[7]);
+	v[8] = PixelKey(src[8]);
 
 	ivec4 blendResult = ivec4(BLEND_NONE);
 
@@ -172,7 +206,7 @@ void fragment() {
 		blendResult[0] = ((dist_05_07 < dist_06_00) && (v[0] != v[5]) && (v[0] != v[7])) ? ((dominantGradient) ? BLEND_DOMINANT : BLEND_NORMAL) : BLEND_NONE;
 	}
 
-	vec3 dst[9];
+	PIX dst[9];
 	dst[0] = src[0];
 	dst[1] = src[0];
 	dst[2] = src[0];
@@ -185,9 +219,9 @@ void fragment() {
 
 	// Scale pixel
 	if (IsBlendingNeeded(blendResult)) {
-		vec3 k[9];
-		vec3 tempDst8;
-		vec3 tempDst7;
+		PIX k[9];
+		PIX tempDst8;
+		PIX tempDst7;
 
 		k[8] = src[8];
 		k[7] = src[7];
@@ -272,9 +306,14 @@ void fragment() {
 		dst[1] = tempDst7;
 	}
 
-	vec3 res = mix(mix(dst[6], mix(dst[7], dst[8], step(two_third, f.x)), step(one_third, f.x)),
+	PIX res = mix(mix(dst[6], mix(dst[7], dst[8], step(two_third, f.x)), step(one_third, f.x)),
 						   mix(mix(dst[5], mix(dst[0], dst[1], step(two_third, f.x)), step(one_third, f.x)),
 							   mix(dst[4], mix(dst[3], dst[2], step(two_third, f.x)), step(one_third, f.x)), step(two_third, f.y)),
 																											 step(one_third, f.y));
-	COLOR = vec4(res, 1.0);
+#if OVERLAY
+	// Colors aren't limited by the coverage, light drawn additively has none
+	COLOR = clamp(res, vec4(0.0), vec4(1.0));
+#else
+	COLOR = vec4(res.rgb, 1.0);
+#endif
 }

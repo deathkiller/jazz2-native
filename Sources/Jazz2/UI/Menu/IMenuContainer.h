@@ -131,6 +131,8 @@ namespace Jazz2::UI::Menu
 		virtual Vector2i GetViewSize() const = 0;
 		/** @brief Returns content bounds */
 		virtual Recti GetContentBounds() const = 0;
+		/** @brief Returns the part of the view that is shown, without the bars at its sides */
+		virtual Recti GetVisibleBounds() const = 0;
 #if defined(NCINE_HAS_TOUCH_CONTROLS)
 		/**
 		 * @brief Returns `true` if the menu is currently being driven by touch

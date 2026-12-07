@@ -108,8 +108,14 @@ namespace Jazz2::Rendering
 		float _cameraEaseProgress;
 		float _ambientLightTarget;
 		Vector4f _ambientLight;
-		// How many view pixels a world pixel takes, 1 in the game - only the free camera of the level editor zooms
+		// How many view pixels a world pixel takes, 1 except the editor's free camera and a view transition
 		float _cameraScale;
+		// Scale a view transition eases from and its progress from 0 to 1, see StartViewTransition()
+		float _zoomFrom;
+		float _zoomProgress;
+		bool _zoomHeld;
+		// Bounds in the coordinates of the HUD, see LevelHandler::ViewportSetup
+		Rectf _hudBounds;
 		// Whether the camera stays where it's put (see SetFreeCamera()) instead of following the target actor
 		bool _freeCamera;
 		// Whether a script fixed the camera on each axis, see _cameraFixedPos
@@ -136,8 +142,10 @@ namespace Jazz2::Rendering
 		/** @brief Registers the viewport and its render passes into the viewport chain */
 		void Register();
 
-		/** @brief Returns bounds of the viewport, empty until it's initialized */
+		/** @brief Returns bounds of the viewport in the scene, empty until it's initialized */
 		Rectf GetBounds() const;
+		/** @brief Returns bounds of the viewport in the coordinates of the HUD, empty until it's initialized */
+		Rectf GetHudBounds() const;
 		/** @brief Returns size of the viewport */
 		Vector2i GetViewportSize() const;
 #if defined(RHI_CAP_POSTPROCESSING)
@@ -155,6 +163,8 @@ namespace Jazz2::Rendering
 		/** @brief What the water needs, in the pixels of the view, shared by the combine pass and the water in the middle of the scene */
 		struct WaterView
 		{
+			/** @brief Size of the view, see @ref GetWaterViewSize() */
+			Vector2f ViewSize;
 			/** @brief Waterline from the top edge of the view, negative when all of it is under the water */
 			float Level;
 			/** @brief Animation time of the wave, the ripple and the rays */
@@ -171,6 +181,10 @@ namespace Jazz2::Rendering
 
 		/** @brief Returns what the water needs in the current frame */
 		WaterView GetWaterView() const;
+		/** @brief Returns size of the view the camera draws in, which the water is measured in, at least a pixel */
+		Vector2f GetWaterViewSize() const;
+		/** @brief Returns the waterline from the top edge of the view, see @ref WaterView::Level */
+		float GetViewWaterLevel() const;
 		/** @brief Returns `true` if the water is drawn in the middle of the scene in the current frame, see @ref DrawWater() */
 		bool IsWaterInScene() const;
 		/** @brief Returns `true` if the viewport has what the water in the middle of the scene needs, or there's nothing to have */
@@ -207,6 +221,19 @@ namespace Jazz2::Rendering
 		void SetFreeCamera(Vector2f center, float scale);
 		/** @brief Makes the camera follow the target actor again, at the scale of the game */
 		void SetFollowCamera();
+		/**
+		 * @brief Zooms the follow camera from a given scale to the scale of the game
+		 *
+		 * The view is shown at the size it was before - a scale above 1 for a view that got larger - and eases to its
+		 * own. With @p held the scale stays at @p fromScale until @ref ReleaseViewTransition() is called.
+		 */
+		void StartViewTransition(float fromScale, bool held);
+		/** @brief Lets a view transition held by @ref StartViewTransition() go on */
+		void ReleaseViewTransition();
+		/** @brief Places the camera of the view where its position is, at its scale */
+		void ApplyCameraView();
+		/** @brief Returns half of the part of the level the follow camera shows, in whole pixels of the view at the scale of the game */
+		Vector2f GetHalfWorldViewSize() const;
 		/** @brief Returns `true` if the camera is a free one, see @ref SetFreeCamera() */
 		bool IsFreeCamera() const {
 			return _freeCamera;
@@ -285,6 +312,8 @@ namespace Jazz2::Rendering
 		// How long (in frames at 60 FPS) the camera takes to get where a script fixed it, or back onto the target, unless
 		// it's instant - "roughly half a second" in JJ2+
 		static constexpr float CameraFixEaseDuration = 30.0f;
+		// Frames at 60 FPS a view transition takes, see StartViewTransition()
+		static constexpr float ViewTransitionDuration = 54.0f;
 
 		// --- The original's camera, used when PreferencesCache::EnableReforgedCamera is off ---
 		// Measured off the original tick by tick; see the camera section of Docs/MovementAccuracyReference.dox. All

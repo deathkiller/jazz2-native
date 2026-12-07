@@ -219,6 +219,10 @@ public:
 		return (permille < 0 ? -1.0f : permille * 0.001f);
 	}
 
+	SceneViewInfo GetLastSceneView() const override {
+		return _lastSceneView;
+	}
+
 #if defined(NCINE_HAS_WRITABLE_CACHE)
 	void RefreshCacheLevels(bool recreateAll, Compatibility::ConversionProgress progress) override;
 #else
@@ -236,6 +240,8 @@ private:
 	std::atomic<std::int32_t> _initializationProgress{-1};
 	std::int32_t _backInvokedTimeLeft = 0;
 	std::shared_ptr<IStateHandler> _currentHandler;
+	// How the previous state handler showed the world, see RememberSceneView()
+	SceneViewInfo _lastSceneView = {};
 	SmallVector<Pair<std::weak_ptr<void>, Function<void()>>> _pendingCallbacks;
 #if defined(WITH_THREADS)
 	std::mutex _pendingCallbacksLock;
@@ -261,6 +267,7 @@ private:
 	void OnAfterInitialize();
 	void SetStateHandler(std::shared_ptr<IStateHandler>&& handler);
 	void ReleasePreviousHandler();
+	void RememberSceneView();
 #if defined(WITH_MULTIPLAYER)
 	void RefreshNetworkLevelHandler();
 	std::shared_ptr<MpLevelHandler> AcquireNetworkLevelHandler();
@@ -1938,6 +1945,7 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 					bool elimination = (flags & 0x04) != 0;
 					bool enableSpectate = (flags & 0x08) != 0;
 					bool playerStacking = (flags & 0x10) != 0;
+					bool allowExtendedView = (flags & 0x20) != 0;
 
 					LevelInitialization levelInit(levelName, GameDifficulty::Normal, isReforged);
 					levelInit.IsLocalSession = false;
@@ -1952,6 +1960,8 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 					serverConfig.AllowedPlayerTypes = allowedPlayerTypes;
 					serverConfig.PlayerStacking = playerStacking;
 					serverConfig.PlayerStackingSet = true;
+					serverConfig.AllowExtendedView = allowExtendedView;
+					serverConfig.AllowExtendedViewSet = true;
 					serverConfig.InitialPlayerHealth = initialPlayerHealth;
 					serverConfig.MaxGameTimeSecs = maxGameTimeSecs;
 					serverConfig.TotalKills = totalKills;
@@ -2146,6 +2156,7 @@ void GameEventHandler::ReleasePreviousHandler()
 	}
 
 	Viewport::GetChain().clear();
+	RememberSceneView();
 	_currentHandler = nullptr;
 #if defined(WITH_MULTIPLAYER)
 	RefreshNetworkLevelHandler();
@@ -2156,8 +2167,18 @@ void GameEventHandler::ReleasePreviousHandler()
 	resolver.EndLoading();
 }
 
+void GameEventHandler::RememberSceneView()
+{
+	// The next level eases its view from it, see IRootController::GetLastSceneView()
+	_lastSceneView.Height = _currentHandler->GetSceneViewSize().Y;
+	_lastSceneView.Bound = _currentHandler->GetSceneViewBound();
+}
+
 void GameEventHandler::SetStateHandler(std::shared_ptr<IStateHandler>&& handler)
 {
+	if (_currentHandler != nullptr) {
+		RememberSceneView();
+	}
 	_currentHandler = Death::move(handler);
 
 	Viewport::GetChain().clear();

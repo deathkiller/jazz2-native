@@ -494,6 +494,8 @@ namespace Jazz2::UI
 		std::int32_t h = viewSize.Y;
 
 		_upscalePass.Initialize(w, h, width, height);
+		// The frame doesn't cover the bars around it
+		_upscalePass.SetClearEveryFrame(true);
 
 		// Viewports must be registered in reverse order
 		_upscalePass.Register();
@@ -1455,9 +1457,10 @@ namespace Jazz2::UI
 				frameSize = Vector2f(viewSize.X, viewSize.X * ratioSource);
 			}
 		} else {
-			// Try to adjust ratio a bit, otherwise show black bars or zoom it in
-			float ratio = std::clamp(ratioTarget, ratioSource - 0.16f, ratioSource);
-			frameSize = Vector2f(viewSize.X, viewSize.X * ratio);
+			// Try to adjust ratio a bit, otherwise zoom it in; wider than 2:1 gets a box with bars, or most would be cropped
+			Recti box = Rendering::UpscaleRenderPass::CalculateGameArea(viewSize, Rendering::UpscaleRenderPass::MaxFillAspect);
+			float ratio = std::clamp((float)box.H / box.W, ratioSource - 0.16f, ratioSource);
+			frameSize = Vector2f((float)box.W, box.W * ratio);
 		}
 
 		Vector2f frameOffset = (viewSize.As<float>() - frameSize) * 0.5f;

@@ -524,6 +524,14 @@ namespace Jazz2::UI
 		_currentRenderQueue->AddCommand(command);
 	}
 
+	void Canvas::DrawSideBars(const Recti& box, std::uint16_t z)
+	{
+		if (box.X > 0) {
+			DrawSolid(Vector2f::Zero, z, Vector2f((float)box.X, (float)ViewSize.Y), Colorf::Black);
+			DrawSolid(Vector2f((float)(box.X + box.W), 0.0f), z, Vector2f((float)(ViewSize.X - box.X - box.W), (float)ViewSize.Y), Colorf::Black);
+		}
+	}
+
 	RenderCommand* Canvas::RentGlyphCommand(const Texture& fontTexture, Shader* colorizeShader)
 	{
 		RenderCommand* command = RentRenderCommand();

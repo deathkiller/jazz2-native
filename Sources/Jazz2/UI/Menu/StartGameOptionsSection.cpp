@@ -138,6 +138,9 @@ namespace Jazz2::UI::Menu
 		// anchor lands there on a full-size view. Measured from the top of the safe area rather than from the
 		// top of the screen, or the top margin would be multiplied along with the anchor.
 		float artCenterY = (compactLayout ? center.Y + itemSpacing + 3.0f : safeView.Y + (center.Y - safeView.Y) * 1.4f);
+		// Within the menu, which a view wider than 16:9 keeps in the middle
+		Recti contentBounds = _root->GetContentBounds();
+		float artX = contentBounds.X + contentBounds.W * 0.18f;
 
 		AnimState selectedDifficultyImage;
 		switch (_selectedPlayerType) {
@@ -147,9 +150,9 @@ namespace Jazz2::UI::Menu
 			case 2: selectedDifficultyImage = MenuDifficultyLori; break;
 		}
 
-		_root->DrawElement(MenuDim, 0, center.X * 0.36f, artCenterY, IMenuContainer::ShadowLayer - 2, Alignment::Center, Colorf::White, 24.0f * artZoom, 36.0f * artZoom);
+		_root->DrawElement(MenuDim, 0, artX, artCenterY, IMenuContainer::ShadowLayer - 2, Alignment::Center, Colorf::White, 24.0f * artZoom, 36.0f * artZoom);
 
-		_root->DrawElement(selectedDifficultyImage, _selectedDifficulty, center.X * 0.36f, artCenterY + 3.0f, IMenuContainer::ShadowLayer, Alignment::Center, Colorf(0.0f, 0.0f, 0.0f, 0.2f * _imageTransition), 0.88f * artZoom, 0.88f * artZoom);
+		_root->DrawElement(selectedDifficultyImage, _selectedDifficulty, artX, artCenterY + 3.0f, IMenuContainer::ShadowLayer, Alignment::Center, Colorf(0.0f, 0.0f, 0.0f, 0.2f * _imageTransition), 0.88f * artZoom, 0.88f * artZoom);
 
 		if (_imageTransition < 1.0f) {
 			AnimState lastDifficultyImage;
@@ -159,10 +162,10 @@ namespace Jazz2::UI::Menu
 				case 1: lastDifficultyImage = MenuDifficultySpaz; break;
 				case 2: lastDifficultyImage = MenuDifficultyLori; break;
 			}
-			_root->DrawElement(lastDifficultyImage, _lastDifficulty, center.X * 0.36f, artCenterY, IMenuContainer::MainLayer, Alignment::Center, Colorf(1.0f, 1.0f, 1.0f, 1.0f - _imageTransition), 0.88f * artZoom, 0.88f * artZoom);
+			_root->DrawElement(lastDifficultyImage, _lastDifficulty, artX, artCenterY, IMenuContainer::MainLayer, Alignment::Center, Colorf(1.0f, 1.0f, 1.0f, 1.0f - _imageTransition), 0.88f * artZoom, 0.88f * artZoom);
 		}
 
-		_root->DrawElement(selectedDifficultyImage, _selectedDifficulty, center.X * 0.36f, artCenterY, IMenuContainer::MainLayer, Alignment::Center, Colorf(1.0f, 1.0f, 1.0f, _imageTransition), 0.88f * artZoom, 0.88f * artZoom);
+		_root->DrawElement(selectedDifficultyImage, _selectedDifficulty, artX, artCenterY, IMenuContainer::MainLayer, Alignment::Center, Colorf(1.0f, 1.0f, 1.0f, _imageTransition), 0.88f * artZoom, 0.88f * artZoom);
 
 		std::int32_t charOffset = 0;
 		for (std::int32_t i = 0; i < (std::int32_t)Item::Count; i++) {

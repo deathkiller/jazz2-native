@@ -35,6 +35,8 @@ layout (std140) uniform InstanceBlock
 
 
 
+#define PIX vec3
+
 void main()
 {
 	vec2 aPosition = vec2(1.0 - float(gl_VertexID >> 1), float(gl_VertexID % 2));
@@ -65,6 +67,8 @@ uniform mat4 uViewMatrix;
 
 
 
+#define PIX vec3
+
 void main()
 {
 	vec2 aPosition = vec2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
@@ -90,13 +94,19 @@ in vec2 vTexSizeInv;
 
 uniform sampler2D uTexture;
 
-vec3 cubicHermite(vec3 A, vec3 B, vec3 C, vec3 D, float t) {
+#define PIX vec3
+
+PIX Fetch(vec2 uv) {
+	return texture(uTexture, uv).rgb;
+}
+
+PIX cubicHermite(PIX A, PIX B, PIX C, PIX D, float t) {
 	float t2 = t*t;
 	float t3 = t*t*t;
-	vec3 a = -A/2.0 + (3.0*B)/2.0 - (3.0*C)/2.0 + D/2.0;
-	vec3 b = A - (5.0*B)/2.0 + 2.0*C - D / 2.0;
-	vec3 c = -A/2.0 + C/2.0;
-	vec3 d = B;
+	PIX a = -A/2.0 + (3.0*B)/2.0 - (3.0*C)/2.0 + D/2.0;
+	PIX b = A - (5.0*B)/2.0 + 2.0*C - D / 2.0;
+	PIX c = -A/2.0 + C/2.0;
+	PIX d = B;
 	return a*t3 + b*t2 + c*t + d;
 }
 
@@ -107,32 +117,33 @@ void main() {
 	vec2 pixel = floor(vPixelCoords) * vTexSizeInv - vec2(vTexSizeInv * 0.5);
 	vec2 vTexSizeInv2 = 2.0 * vTexSizeInv;
 
-	vec3 C00 = texture(uTexture, pixel + vec2(-vTexSizeInv.x, -vTexSizeInv.y)).rgb;
-	vec3 C10 = texture(uTexture, pixel + vec2(0.0, -vTexSizeInv.y)).rgb;
-	vec3 C20 = texture(uTexture, pixel + vec2(vTexSizeInv.x, -vTexSizeInv.y)).rgb;
-	vec3 C30 = texture(uTexture, pixel + vec2(vTexSizeInv2.x, -vTexSizeInv.y)).rgb;
+	PIX C00 = Fetch(pixel + vec2(-vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C10 = Fetch(pixel + vec2(0.0, -vTexSizeInv.y));
+	PIX C20 = Fetch(pixel + vec2(vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C30 = Fetch(pixel + vec2(vTexSizeInv2.x, -vTexSizeInv.y));
 
-	vec3 C01 = texture(uTexture, pixel + vec2(-vTexSizeInv.x, 0.0)).rgb;
-	vec3 C11 = texture(uTexture, pixel + vec2(0.0, 0.0)).rgb;
-	vec3 C21 = texture(uTexture, pixel + vec2(vTexSizeInv.x, 0.0)).rgb;
-	vec3 C31 = texture(uTexture, pixel + vec2(vTexSizeInv2.x, 0.0)).rgb;
+	PIX C01 = Fetch(pixel + vec2(-vTexSizeInv.x, 0.0));
+	PIX C11 = Fetch(pixel + vec2(0.0, 0.0));
+	PIX C21 = Fetch(pixel + vec2(vTexSizeInv.x, 0.0));
+	PIX C31 = Fetch(pixel + vec2(vTexSizeInv2.x, 0.0));
 
-	vec3 C02 = texture(uTexture, pixel + vec2(-vTexSizeInv.x , vTexSizeInv.y)).rgb;
-	vec3 C12 = texture(uTexture, pixel + vec2(0.0, vTexSizeInv.y)).rgb;
-	vec3 C22 = texture(uTexture, pixel + vec2(vTexSizeInv.x , vTexSizeInv.y)).rgb;
-	vec3 C32 = texture(uTexture, pixel + vec2(vTexSizeInv2.x, vTexSizeInv.y)).rgb;
+	PIX C02 = Fetch(pixel + vec2(-vTexSizeInv.x , vTexSizeInv.y));
+	PIX C12 = Fetch(pixel + vec2(0.0, vTexSizeInv.y));
+	PIX C22 = Fetch(pixel + vec2(vTexSizeInv.x , vTexSizeInv.y));
+	PIX C32 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv.y));
 
-	vec3 C03 = texture(uTexture, pixel + vec2(-vTexSizeInv.x, vTexSizeInv2.y)).rgb;
-	vec3 C13 = texture(uTexture, pixel + vec2(0.0, vTexSizeInv2.y)).rgb;
-	vec3 C23 = texture(uTexture, pixel + vec2(vTexSizeInv.x, vTexSizeInv2.y)).rgb;
-	vec3 C33 = texture(uTexture, pixel + vec2(vTexSizeInv2.x, vTexSizeInv2.y)).rgb;
+	PIX C03 = Fetch(pixel + vec2(-vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C13 = Fetch(pixel + vec2(0.0, vTexSizeInv2.y));
+	PIX C23 = Fetch(pixel + vec2(vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C33 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv2.y));
 
-	vec3 CP0X = cubicHermite(C00, C10, C20, C30, frac.x);
-	vec3 CP1X = cubicHermite(C01, C11, C21, C31, frac.x);
-	vec3 CP2X = cubicHermite(C02, C12, C22, C32, frac.x);
-	vec3 CP3X = cubicHermite(C03, C13, C23, C33, frac.x);
+	PIX CP0X = cubicHermite(C00, C10, C20, C30, frac.x);
+	PIX CP1X = cubicHermite(C01, C11, C21, C31, frac.x);
+	PIX CP2X = cubicHermite(C02, C12, C22, C32, frac.x);
+	PIX CP3X = cubicHermite(C03, C13, C23, C33, frac.x);
 
-	COLOR = vec4(cubicHermite(CP0X, CP1X, CP2X, CP3X, frac.y), 1.0);
+	PIX result = cubicHermite(CP0X, CP1X, CP2X, CP3X, frac.y);
+	COLOR = vec4(result, 1.0);
 }
 
 )__SHDR__";
@@ -149,13 +160,19 @@ varying vec2 vTexSizeInv;
 
 uniform sampler2D uTexture;
 
-vec3 cubicHermite(vec3 A, vec3 B, vec3 C, vec3 D, float t) {
+#define PIX vec3
+
+PIX Fetch(vec2 uv) {
+	return texture2D(uTexture, uv).rgb;
+}
+
+PIX cubicHermite(PIX A, PIX B, PIX C, PIX D, float t) {
 	float t2 = t*t;
 	float t3 = t*t*t;
-	vec3 a = -A/2.0 + (3.0*B)/2.0 - (3.0*C)/2.0 + D/2.0;
-	vec3 b = A - (5.0*B)/2.0 + 2.0*C - D / 2.0;
-	vec3 c = -A/2.0 + C/2.0;
-	vec3 d = B;
+	PIX a = -A/2.0 + (3.0*B)/2.0 - (3.0*C)/2.0 + D/2.0;
+	PIX b = A - (5.0*B)/2.0 + 2.0*C - D / 2.0;
+	PIX c = -A/2.0 + C/2.0;
+	PIX d = B;
 	return a*t3 + b*t2 + c*t + d;
 }
 
@@ -166,32 +183,33 @@ void main() {
 	vec2 pixel = floor(vPixelCoords) * vTexSizeInv - vec2(vTexSizeInv * 0.5);
 	vec2 vTexSizeInv2 = 2.0 * vTexSizeInv;
 
-	vec3 C00 = texture2D(uTexture, pixel + vec2(-vTexSizeInv.x, -vTexSizeInv.y)).rgb;
-	vec3 C10 = texture2D(uTexture, pixel + vec2(0.0, -vTexSizeInv.y)).rgb;
-	vec3 C20 = texture2D(uTexture, pixel + vec2(vTexSizeInv.x, -vTexSizeInv.y)).rgb;
-	vec3 C30 = texture2D(uTexture, pixel + vec2(vTexSizeInv2.x, -vTexSizeInv.y)).rgb;
+	PIX C00 = Fetch(pixel + vec2(-vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C10 = Fetch(pixel + vec2(0.0, -vTexSizeInv.y));
+	PIX C20 = Fetch(pixel + vec2(vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C30 = Fetch(pixel + vec2(vTexSizeInv2.x, -vTexSizeInv.y));
 
-	vec3 C01 = texture2D(uTexture, pixel + vec2(-vTexSizeInv.x, 0.0)).rgb;
-	vec3 C11 = texture2D(uTexture, pixel + vec2(0.0, 0.0)).rgb;
-	vec3 C21 = texture2D(uTexture, pixel + vec2(vTexSizeInv.x, 0.0)).rgb;
-	vec3 C31 = texture2D(uTexture, pixel + vec2(vTexSizeInv2.x, 0.0)).rgb;
+	PIX C01 = Fetch(pixel + vec2(-vTexSizeInv.x, 0.0));
+	PIX C11 = Fetch(pixel + vec2(0.0, 0.0));
+	PIX C21 = Fetch(pixel + vec2(vTexSizeInv.x, 0.0));
+	PIX C31 = Fetch(pixel + vec2(vTexSizeInv2.x, 0.0));
 
-	vec3 C02 = texture2D(uTexture, pixel + vec2(-vTexSizeInv.x , vTexSizeInv.y)).rgb;
-	vec3 C12 = texture2D(uTexture, pixel + vec2(0.0, vTexSizeInv.y)).rgb;
-	vec3 C22 = texture2D(uTexture, pixel + vec2(vTexSizeInv.x , vTexSizeInv.y)).rgb;
-	vec3 C32 = texture2D(uTexture, pixel + vec2(vTexSizeInv2.x, vTexSizeInv.y)).rgb;
+	PIX C02 = Fetch(pixel + vec2(-vTexSizeInv.x , vTexSizeInv.y));
+	PIX C12 = Fetch(pixel + vec2(0.0, vTexSizeInv.y));
+	PIX C22 = Fetch(pixel + vec2(vTexSizeInv.x , vTexSizeInv.y));
+	PIX C32 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv.y));
 
-	vec3 C03 = texture2D(uTexture, pixel + vec2(-vTexSizeInv.x, vTexSizeInv2.y)).rgb;
-	vec3 C13 = texture2D(uTexture, pixel + vec2(0.0, vTexSizeInv2.y)).rgb;
-	vec3 C23 = texture2D(uTexture, pixel + vec2(vTexSizeInv.x, vTexSizeInv2.y)).rgb;
-	vec3 C33 = texture2D(uTexture, pixel + vec2(vTexSizeInv2.x, vTexSizeInv2.y)).rgb;
+	PIX C03 = Fetch(pixel + vec2(-vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C13 = Fetch(pixel + vec2(0.0, vTexSizeInv2.y));
+	PIX C23 = Fetch(pixel + vec2(vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C33 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv2.y));
 
-	vec3 CP0X = cubicHermite(C00, C10, C20, C30, frac.x);
-	vec3 CP1X = cubicHermite(C01, C11, C21, C31, frac.x);
-	vec3 CP2X = cubicHermite(C02, C12, C22, C32, frac.x);
-	vec3 CP3X = cubicHermite(C03, C13, C23, C33, frac.x);
+	PIX CP0X = cubicHermite(C00, C10, C20, C30, frac.x);
+	PIX CP1X = cubicHermite(C01, C11, C21, C31, frac.x);
+	PIX CP2X = cubicHermite(C02, C12, C22, C32, frac.x);
+	PIX CP3X = cubicHermite(C03, C13, C23, C33, frac.x);
 
-	COLOR = vec4(cubicHermite(CP0X, CP1X, CP2X, CP3X, frac.y), 1.0);
+	PIX result = cubicHermite(CP0X, CP1X, CP2X, CP3X, frac.y);
+	COLOR = vec4(result, 1.0);
 	gl_FragColor = COLOR;
 }
 
@@ -215,6 +233,227 @@ void main() {
 	};
 
 	inline constexpr ShaderCompiler::TextureBinding Antialiasing_Textures[] = {
+		{ "uTexture", 0 },
+	};
+
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char Antialiasing_OVERLAY_Vs[] =
+R"__SHDR__(#line 1
+
+out vec2 vPixelCoords;
+out vec2 vTexSizeInv;
+
+uniform mat4 uProjectionMatrix;
+uniform mat4 uViewMatrix;
+
+layout (std140) uniform InstanceBlock
+{
+	mat4 modelMatrix;
+	vec4 color;
+	vec4 texRect;
+	vec2 spriteSize;
+};
+
+
+
+#define PIX vec4
+
+void main()
+{
+	vec2 aPosition = vec2(1.0 - float(gl_VertexID >> 1), float(gl_VertexID % 2));
+	vec4 position = vec4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+
+	gl_Position = uProjectionMatrix * uViewMatrix * modelMatrix * position;
+	vPixelCoords = aPosition * texRect.xy + 0.5;
+	vTexSizeInv = 1.0 / texRect.xy;
+}
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char Antialiasing_OVERLAY_Vs100[] =
+R"__SHDR__(attribute vec2 aQuadCorner;
+#line 1
+
+varying vec2 vPixelCoords;
+varying vec2 vTexSizeInv;
+
+uniform mat4 uProjectionMatrix;
+uniform mat4 uViewMatrix;
+
+	uniform mat4 modelMatrix;
+	uniform vec4 color;
+	uniform vec4 texRect;
+	uniform vec2 spriteSize;
+
+
+
+#define PIX vec4
+
+void main()
+{
+	vec2 aPosition = vec2(1.0 - (1.0 - aQuadCorner.x), aQuadCorner.y);
+	vec4 position = vec4(aPosition.x * spriteSize.x, aPosition.y * spriteSize.y, 0.0, 1.0);
+
+	gl_Position = uProjectionMatrix * uViewMatrix * modelMatrix * position;
+	vPixelCoords = aPosition * texRect.xy + 0.5;
+	vTexSizeInv = 1.0 / texRect.xy;
+}
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char Antialiasing_OVERLAY_Fs[] =
+R"__SHDR__(#line 1
+
+#ifdef GL_ES
+precision mediump float;
+#endif
+
+in vec2 vPixelCoords;
+in vec2 vTexSizeInv;
+
+uniform sampler2D uTexture;
+
+#define PIX vec4
+
+PIX Fetch(vec2 uv) {
+	return texture(uTexture, uv);
+}
+
+PIX cubicHermite(PIX A, PIX B, PIX C, PIX D, float t) {
+	float t2 = t*t;
+	float t3 = t*t*t;
+	PIX a = -A/2.0 + (3.0*B)/2.0 - (3.0*C)/2.0 + D/2.0;
+	PIX b = A - (5.0*B)/2.0 + 2.0*C - D / 2.0;
+	PIX c = -A/2.0 + C/2.0;
+	PIX d = B;
+	return a*t3 + b*t2 + c*t + d;
+}
+
+out vec4 COLOR;
+
+void main() {
+	vec2 frac = fract(vPixelCoords);
+	vec2 pixel = floor(vPixelCoords) * vTexSizeInv - vec2(vTexSizeInv * 0.5);
+	vec2 vTexSizeInv2 = 2.0 * vTexSizeInv;
+
+	PIX C00 = Fetch(pixel + vec2(-vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C10 = Fetch(pixel + vec2(0.0, -vTexSizeInv.y));
+	PIX C20 = Fetch(pixel + vec2(vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C30 = Fetch(pixel + vec2(vTexSizeInv2.x, -vTexSizeInv.y));
+
+	PIX C01 = Fetch(pixel + vec2(-vTexSizeInv.x, 0.0));
+	PIX C11 = Fetch(pixel + vec2(0.0, 0.0));
+	PIX C21 = Fetch(pixel + vec2(vTexSizeInv.x, 0.0));
+	PIX C31 = Fetch(pixel + vec2(vTexSizeInv2.x, 0.0));
+
+	PIX C02 = Fetch(pixel + vec2(-vTexSizeInv.x , vTexSizeInv.y));
+	PIX C12 = Fetch(pixel + vec2(0.0, vTexSizeInv.y));
+	PIX C22 = Fetch(pixel + vec2(vTexSizeInv.x , vTexSizeInv.y));
+	PIX C32 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv.y));
+
+	PIX C03 = Fetch(pixel + vec2(-vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C13 = Fetch(pixel + vec2(0.0, vTexSizeInv2.y));
+	PIX C23 = Fetch(pixel + vec2(vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C33 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv2.y));
+
+	PIX CP0X = cubicHermite(C00, C10, C20, C30, frac.x);
+	PIX CP1X = cubicHermite(C01, C11, C21, C31, frac.x);
+	PIX CP2X = cubicHermite(C02, C12, C22, C32, frac.x);
+	PIX CP3X = cubicHermite(C03, C13, C23, C33, frac.x);
+
+	PIX result = cubicHermite(CP0X, CP1X, CP2X, CP3X, frac.y);
+	COLOR = clamp(result, vec4(0.0), vec4(1.0));
+}
+
+)__SHDR__";
+#endif
+
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+	inline constexpr char Antialiasing_OVERLAY_Fs100[] =
+R"__SHDR__(#line 1
+
+precision mediump float;
+
+varying vec2 vPixelCoords;
+varying vec2 vTexSizeInv;
+
+uniform sampler2D uTexture;
+
+#define PIX vec4
+
+PIX Fetch(vec2 uv) {
+	return texture2D(uTexture, uv);
+}
+
+PIX cubicHermite(PIX A, PIX B, PIX C, PIX D, float t) {
+	float t2 = t*t;
+	float t3 = t*t*t;
+	PIX a = -A/2.0 + (3.0*B)/2.0 - (3.0*C)/2.0 + D/2.0;
+	PIX b = A - (5.0*B)/2.0 + 2.0*C - D / 2.0;
+	PIX c = -A/2.0 + C/2.0;
+	PIX d = B;
+	return a*t3 + b*t2 + c*t + d;
+}
+
+
+void main() {
+	vec4 COLOR;
+	vec2 frac = fract(vPixelCoords);
+	vec2 pixel = floor(vPixelCoords) * vTexSizeInv - vec2(vTexSizeInv * 0.5);
+	vec2 vTexSizeInv2 = 2.0 * vTexSizeInv;
+
+	PIX C00 = Fetch(pixel + vec2(-vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C10 = Fetch(pixel + vec2(0.0, -vTexSizeInv.y));
+	PIX C20 = Fetch(pixel + vec2(vTexSizeInv.x, -vTexSizeInv.y));
+	PIX C30 = Fetch(pixel + vec2(vTexSizeInv2.x, -vTexSizeInv.y));
+
+	PIX C01 = Fetch(pixel + vec2(-vTexSizeInv.x, 0.0));
+	PIX C11 = Fetch(pixel + vec2(0.0, 0.0));
+	PIX C21 = Fetch(pixel + vec2(vTexSizeInv.x, 0.0));
+	PIX C31 = Fetch(pixel + vec2(vTexSizeInv2.x, 0.0));
+
+	PIX C02 = Fetch(pixel + vec2(-vTexSizeInv.x , vTexSizeInv.y));
+	PIX C12 = Fetch(pixel + vec2(0.0, vTexSizeInv.y));
+	PIX C22 = Fetch(pixel + vec2(vTexSizeInv.x , vTexSizeInv.y));
+	PIX C32 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv.y));
+
+	PIX C03 = Fetch(pixel + vec2(-vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C13 = Fetch(pixel + vec2(0.0, vTexSizeInv2.y));
+	PIX C23 = Fetch(pixel + vec2(vTexSizeInv.x, vTexSizeInv2.y));
+	PIX C33 = Fetch(pixel + vec2(vTexSizeInv2.x, vTexSizeInv2.y));
+
+	PIX CP0X = cubicHermite(C00, C10, C20, C30, frac.x);
+	PIX CP1X = cubicHermite(C01, C11, C21, C31, frac.x);
+	PIX CP2X = cubicHermite(C02, C12, C22, C32, frac.x);
+	PIX CP3X = cubicHermite(C03, C13, C23, C33, frac.x);
+
+	PIX result = cubicHermite(CP0X, CP1X, CP2X, CP3X, frac.y);
+	COLOR = clamp(result, vec4(0.0), vec4(1.0));
+	gl_FragColor = COLOR;
+}
+
+)__SHDR__";
+#endif
+
+	inline constexpr ShaderCompiler::Uniform Antialiasing_OVERLAY_Uniforms[] = {
+		{ "uProjectionMatrix", ShaderCompiler::UniformType::Mat4, 0 },
+		{ "uViewMatrix", ShaderCompiler::UniformType::Mat4, 0 },
+	};
+
+	inline constexpr ShaderCompiler::BlockMember Antialiasing_OVERLAY_Block0_Members[] = {
+		{ "modelMatrix", ShaderCompiler::UniformType::Mat4, 0, 0 },
+		{ "color", ShaderCompiler::UniformType::Vec4, 0, 64 },
+		{ "texRect", ShaderCompiler::UniformType::Vec4, 0, 80 },
+		{ "spriteSize", ShaderCompiler::UniformType::Vec2, 0, 96 },
+	};
+
+	inline constexpr ShaderCompiler::UniformBlock Antialiasing_OVERLAY_Blocks[] = {
+		{ "InstanceBlock", 112, 0, 4, Antialiasing_OVERLAY_Block0_Members },
+	};
+
+	inline constexpr ShaderCompiler::TextureBinding Antialiasing_OVERLAY_Textures[] = {
 		{ "uTexture", 0 },
 	};
 
@@ -248,8 +487,37 @@ void main() {
 #else
 			nullptr, nullptr },
 #endif
+		{ "OVERLAY", "OVERLAY",
+#if defined(WITH_RHI_GL) && !defined(RHI_GL_PROFILE_ES2)
+			Antialiasing_OVERLAY_Vs, Antialiasing_OVERLAY_Fs,
+#else
+			nullptr, nullptr,
+#endif
+			2, Antialiasing_OVERLAY_Uniforms, 1, Antialiasing_OVERLAY_Blocks, 1, Antialiasing_OVERLAY_Textures, 0, nullptr,
+#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
+			Antialiasing_OVERLAY_Vs100, Antialiasing_OVERLAY_Fs100,
+#else
+			nullptr, nullptr,
+#endif
+#if defined(WITH_RHI_D3D11)
+			Antialiasing_OVERLAY_VsHlsl, Antialiasing_OVERLAY_FsHlsl,
+			Antialiasing_OVERLAY_VsDxbc, Antialiasing_OVERLAY_VsDxbcSize, Antialiasing_OVERLAY_FsDxbc, Antialiasing_OVERLAY_FsDxbcSize,
+#else
+			nullptr, nullptr,
+			nullptr, 0, nullptr, 0,
+#endif
+#if defined(WITH_RHI_VULKAN)
+			Antialiasing_OVERLAY_VkVs, Antialiasing_OVERLAY_VkVsSize, Antialiasing_OVERLAY_VkFs, Antialiasing_OVERLAY_VkFsSize,
+#else
+			nullptr, 0, nullptr, 0,
+#endif
+#if defined(WITH_RHI_METAL)
+			Antialiasing_OVERLAY_VsMsl, Antialiasing_OVERLAY_FsMsl },
+#else
+			nullptr, nullptr },
+#endif
 	};
 
-	inline constexpr ShaderCompiler::Program Antialiasing = { "Antialiasing", 0, 1, Antialiasing_Variants };
+	inline constexpr ShaderCompiler::Program Antialiasing = { "Antialiasing", 0, 2, Antialiasing_Variants };
 }
 #endif

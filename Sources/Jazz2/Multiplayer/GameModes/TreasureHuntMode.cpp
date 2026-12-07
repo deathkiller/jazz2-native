@@ -42,6 +42,10 @@ namespace Jazz2::Multiplayer::GameModes
 	{
 		// Reaching the exit only wins for a player holding enough treasure; bump them one ahead so they rank first,
 		// then let the host end the round (see MpLevelHandler::BeginLevelChange).
+		if (player == nullptr) {
+			// Only a player can escape with the treasure
+			return LevelExitAction::Ignore;
+		}
 		const auto& config = ctx.GetServerConfiguration();
 		auto& state = ctx.GetPlayerState(player);
 		if (state.TreasureCollected >= config.TotalTreasureCollected) {

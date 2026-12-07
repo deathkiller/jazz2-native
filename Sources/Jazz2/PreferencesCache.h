@@ -376,6 +376,14 @@ namespace Jazz2
 		static bool PreferVerticalSplitscreen;
 		/** @brief Whether viewport zoom out is preferred */
 		static bool PreferZoomOut;
+		/**
+		 * @brief Whether a display wider than 2:1 is filled, shown more of the level to the sides
+		 *
+		 * Up to @ref Rendering::UpscaleRenderPass::MaxWideAspect, otherwise the world and the menus keep a 2:1 box
+		 * (@ref Rendering::UpscaleRenderPass::MaxFillAspect) with bars at the sides. Never in an online game, which
+		 * keeps the box whatever this is.
+		 */
+		static bool ExtendUltrawideView;
 		/** @brief What is drawn in the colors of the 16-bit renderer of JJ2+ */
 		static DitheringScope Dithering;
 		/** @brief Whether blur effects are allowed */
@@ -675,7 +683,8 @@ namespace Jazz2
 			Dithering0 = 0x1000000000,
 			Dithering1 = 0x2000000000,
 			SwapJumpAndChangeWeaponInMenu = 0x4000000000,
-			EnableLogFile = 0x8000000000
+			EnableLogFile = 0x8000000000,
+			ExtendUltrawideView = 0x10000000000
 		};
 
 		DEATH_PRIVATE_ENUM_FLAGS(BoolOptions);

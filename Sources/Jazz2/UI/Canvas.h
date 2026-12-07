@@ -115,7 +115,9 @@ namespace Jazz2::UI
 		void DrawTextureWithPalette(const Texture& texture, const Texture& palette, Vector2f pos, std::uint16_t z, Vector2f size, const Vector4f& texCoords, const Colorf& color, float paletteOffset = 0.0f);
 		/** @brief Draws a solid rectangle, turned by `angle` in radians about its center */
 		void DrawSolid(Vector2f pos, std::uint16_t z, Vector2f size, const Colorf& color, BlendMode blending = BlendMode::Normal, float angle = 0.0f);
-		
+		/** @brief Draws black bars over the view at the sides of a horizontally centered box */
+		void DrawSideBars(const Recti& box, std::uint16_t z);
+
 		/** @brief Applies alignment settings to a given position vector */
 		static Vector2f ApplyAlignment(Alignment align, Vector2f vec, Vector2f size);
 

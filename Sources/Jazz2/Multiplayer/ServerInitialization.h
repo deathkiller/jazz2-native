@@ -118,6 +118,10 @@ namespace Jazz2::Multiplayer
 		 * @ref MpGameMode::Cooperation and for nothing else. Set, the configured value wins outright in every mode.
 		 */
 		bool AllowMinimapSet;
+		/** @brief Whether players may be shown more of the level, see @ref ServerConfiguration::AllowExtendedView */
+		bool AllowExtendedView;
+		/** @brief Whether @ref AllowExtendedView was given explicitly, see @ref ServerConfiguration::AllowExtendedViewSet */
+		bool AllowExtendedViewSet;
 	};
 
 	/**
@@ -250,6 +254,10 @@ namespace Jazz2::Multiplayer
 			-   Omit it and the game mode decides: the minimap is on for @cpp "Race" @ce, @cpp "TeamRace" @ce and @cpp "Cooperation" @ce and off everywhere else
 			-   Give it explicitly and that value wins in every mode
 			-   Players can still hide the minimap for themselves, but they can never show it if the server doesn't allow it
+		-   @cpp "AllowExtendedView" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players whose display is large enough are shown more of the level, 960x540 instead of 720x405
+			-   Omit it and the game mode decides: it's off for @cpp "Cooperation" @ce, whose story levels are made for the smaller view, and on everywhere else
+			-   Give it explicitly and that value wins in every mode
+			-   The HUD keeps its size, a display wider than 16:9 is never shown more than a 16:9 one
 		-   @cpp "ColorizePlayersByTeam" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players are recolored to their team color in team modes, forcing the first 2 character color sections (default is **true**)
 		-   @cpp "Elimination" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether elimination mode is enabled
 			-   If enabled, a player has a limited number of lives given by @cpp "TotalKills" @ce property
@@ -320,6 +328,7 @@ namespace Jazz2::Multiplayer
 				and @cpp "FriendlyFireCostsTeamPoint" @ce : The same as above, for this round
 			-   @cpp "PlayerStacking" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players can stand on top of each other in this round (default is decided by the game mode)
 			-   @cpp "AllowMinimap" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the minimap is available to players in this round (default is decided by the game mode)
+			-   @cpp "AllowExtendedView" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players are shown more of the level in this round (default is decided by the game mode)
 		-   @cpp "PlaylistIndex" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Index of the current playlist entry
 
 		In Cooperation, reaching the exit of a story level doesn't end the playlist entry: if the level has a next
@@ -442,6 +451,22 @@ namespace Jazz2::Multiplayer
 		 * @ref MpGameMode::Cooperation and for nothing else. Set, the configured value wins outright in every mode.
 		 */
 		bool AllowMinimapSet;
+		/**
+		 * @brief Whether players may be shown more of the level
+		 *
+		 * The world is then shown at up to @ref Rendering::UpscaleRenderPass::ExtendedViewWidth x
+		 * @ref Rendering::UpscaleRenderPass::ExtendedViewHeight instead of the default view to players whose display
+		 * is large enough. A display wider than 16:9 is never shown more than a 16:9 one. Only meaningful together
+		 * with @ref AllowExtendedViewSet - left unconfigured, the game mode decides.
+		 */
+		bool AllowExtendedView;
+		/**
+		 * @brief Whether @ref AllowExtendedView was given explicitly
+		 *
+		 * Unset, the larger view is allowed in every mode except @ref MpGameMode::Cooperation, whose story levels
+		 * are made for the default view. Set, the configured value wins outright in every mode.
+		 */
+		bool AllowExtendedViewSet;
 		/** @brief Whether players are recolored to their team color in team modes (forces the primary fur section, ignored in non-team modes) */
 		bool ColorizePlayersByTeam;
 		/** @brief Whether every player has limited number of lives, the game ends when only one player remains */

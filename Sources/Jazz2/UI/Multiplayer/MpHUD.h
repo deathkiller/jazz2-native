@@ -97,6 +97,8 @@ namespace Jazz2::UI::Multiplayer
 		void UpdateMinimapDots(float timeMult);
 		/** @brief Advances the animations of the spectator HUD of every local player */
 		void UpdateSpectateHud(float timeMult);
+		/** @brief Returns the scale of the multiplayer HUD in the given view, smaller in splitscreen */
+		float GetHudScale(const Rectf& view) const;
 
 		/**
 		 * @brief Draws the spectator controls along the bottom edge, the watched player and the join progress

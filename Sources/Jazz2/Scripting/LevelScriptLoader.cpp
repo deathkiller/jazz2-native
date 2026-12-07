@@ -225,7 +225,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler)
 		: _levelHandler(levelHandler), _onLevelUpdate(nullptr), _onLevelUpdateLastFrame(-1), _onDrawAmmo(nullptr),
 			_onDrawHealth(nullptr), _onDrawLives(nullptr), _onDrawPlayerTimer(nullptr), _onDrawScore(nullptr), _onDrawGameModeHUD(nullptr),
-			_enabledCallbacks(NoInit, 256), _localPlayerHookDepth(0), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _effectObject(nullptr), _particlesDrawPending(false), _levelLoadDone(false)
+			_drawingHud(false), _enabledCallbacks(NoInit, 256), _localPlayerHookDepth(0), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _effectObject(nullptr), _particlesDrawPending(false), _levelLoadDone(false)
 	{
 	}
 
@@ -1015,11 +1015,16 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		return handled;
 	}
 
+	bool LevelScriptLoader::IsDrawingHud() const
+	{
+		return _drawingHud;
+	}
+
 	void LevelScriptLoader::UpdateViewSize()
 	{
 		// The HUD callbacks set them for the view they draw, a script without any reads them too; before the views are
-		// made, they're of the size the game is made for
-		Vector2i viewSize = _levelHandler->GetViewSize();
+		// made, they're of the size the game is made for. In the pixels of the level, the HUD may be smaller.
+		Vector2i viewSize = Vector2i(_levelHandler->_gameArea.W, _levelHandler->_gameArea.H);
 		if (viewSize.X <= 0 || viewSize.Y <= 0) {
 			viewSize = Vector2i(LevelHandler::DefaultWidth, LevelHandler::DefaultHeight);
 		}
@@ -1453,7 +1458,12 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 		bool overrideDraw = false;
 		if (func != nullptr) {
-			// TODO: Move this somewhere
+			// In the coordinates of the HUD only for the hook, the rest of the script sees the view of the level again
+			std::int32_t* const videoSizes[6] = { &checkedMaxSubVideoWidth, &checkedMaxSubVideoHeight, &realVideoW, &realVideoH, &subVideoW, &subVideoH };
+			std::int32_t prevVideoSizes[6];
+			for (std::size_t i = 0; i < arraySize(videoSizes); i++) {
+				prevVideoSizes[i] = *videoSizes[i];
+			}
 			checkedMaxSubVideoWidth = (_maxResolution.X > 0 ? _maxResolution.X : (std::int32_t)view.W);
 			checkedMaxSubVideoHeight = (_maxResolution.Y > 0 ? _maxResolution.Y : (std::int32_t)view.H);
 			realVideoW = (std::int32_t)view.W;
@@ -1485,7 +1495,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				UI::HUD::MainLayer, UI::HUD::FontLayer - 1); // TODO: Cache this object ???
 			ctx->SetArgObject(1, canvasWrapper);
 
+			_drawingHud = true;
 			std::int32_t r = ctx->Execute();
+			_drawingHud = false;
 			if (r == asEXECUTION_FINISHED) {
 				overrideDraw = (ctx->GetReturnByte() != 0);
 			} else if (r == asEXECUTION_EXCEPTION) {
@@ -1497,6 +1509,10 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 			// TODO
 			asFreeMem(canvasWrapper);
+
+			for (std::size_t i = 0; i < arraySize(videoSizes); i++) {
+				*videoSizes[i] = prevVideoSizes[i];
+			}
 		}
 
 		return overrideDraw;
@@ -1536,7 +1552,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			std::uint16_t firstLayer = std::uint16_t(tileMap->_layers[index].Description.Depth + 1);
 			std::uint16_t lastLayer = std::uint16_t(number == 4 ? ILevelHandler::SpritePlaneZ - 1 : std::max<std::int32_t>(GetLayerDrawZ(number) - 1, firstLayer));
 			std::uint16_t drawCount = 0;
-			jjCANVAS layerCanvas(canvas, tileMap->GetGameplayLayerOrigin(index, view), view.W, &drawCount, firstLayer, lastLayer);
+			jjCANVAS layerCanvas(canvas, tileMap->GetLayerOrigin(index, view.Center(), view.GetSize()), view.W, &drawCount, firstLayer, lastLayer);
 
 			if (ctx == nullptr) {
 				OnBeforeScriptCall();

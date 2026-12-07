@@ -3154,16 +3154,19 @@ namespace Jazz2::Scripting::Legacy
 
 	bool ScriptObjectHost::IsOutOfActivationRange(LevelScriptLoader* levelScripts, const jjOBJ& obj)
 	{
-		// As measured in JJ2+, more than 30 tiles across or 25 tiles up or down from every player, where it is now
+		// As measured in JJ2+, 30 tiles across or 25 up or down from every player; past its 800x600 the margin beyond the view stays
 		constexpr float RangeX = 960.0f, RangeY = 800.0f;
 		if (!obj._deactivates || obj.state == sDEACTIVATE || obj.state == sKILL) {
 			return false;
 		}
+		Vector2i maxViewSize = levelScripts->GetLevelHandler()->GetMaxWorldViewSize();
+		float rangeX = std::max(RangeX, maxViewSize.X * 0.5f + (RangeX - 400.0f));
+		float rangeY = std::max(RangeY, maxViewSize.Y * 0.5f + (RangeY - 300.0f));
 		bool anyPlayer = false;
 		for (auto* player : levelScripts->GetLevelHandler()->GetPlayers()) {
 			anyPlayer = true;
 			Vector2f pos = player->GetPos();
-			if (std::abs(obj.xPos - pos.X) <= RangeX && std::abs(obj.yPos - pos.Y) <= RangeY) {
+			if (std::abs(obj.xPos - pos.X) <= rangeX && std::abs(obj.yPos - pos.Y) <= rangeY) {
 				return false;
 			}
 		}

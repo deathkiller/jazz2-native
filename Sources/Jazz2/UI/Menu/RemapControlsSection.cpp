@@ -415,9 +415,9 @@ namespace Jazz2::UI::Menu
 		_selectedColumn = std::min({ _selectedColumn, (std::int32_t)mapping.Targets.size(), MaxTargetCount - 1 });
 	}
 
-	const RemapControlsSection::RowLayout& RemapControlsSection::GetRowLayout(float viewWidth)
+	const RemapControlsSection::RowLayout& RemapControlsSection::GetRowLayout(float viewLeft, float viewWidth)
 	{
-		if (_layout.ViewWidth == viewWidth) {
+		if (_layout.ViewLeft == viewLeft && _layout.ViewWidth == viewWidth) {
 			return _layout;
 		}
 
@@ -444,11 +444,12 @@ namespace Jazz2::UI::Menu
 			}
 		}
 
+		_layout.ViewLeft = viewLeft;
 		_layout.ViewWidth = viewWidth;
-		_layout.NameX = nameX;
+		_layout.NameX = viewLeft + nameX;
 		// Whatever still doesn't fit in front of the first column is drawn smaller
 		_layout.NameWidth = firstColumnX - columnWidth * 0.5f - Gap - nameX;
-		_layout.FirstColumnX = firstColumnX;
+		_layout.FirstColumnX = viewLeft + firstColumnX;
 		_layout.ColumnWidth = columnWidth;
 		return _layout;
 	}
@@ -465,10 +466,12 @@ namespace Jazz2::UI::Menu
 
 	void RemapControlsSection::DrawRow(IMenuContainer* root, Canvas* canvas, const Rectf& bounds, std::int32_t& charOffset, bool isSelected, PlayerAction type, StringView name)
 	{
-		float centerX = canvas->ViewSize.X * 0.5f;
+		// Within the menu, which a view wider than 16:9 keeps in the middle
+		Recti contentBounds = root->GetContentBounds();
+		float centerX = contentBounds.X + contentBounds.W * 0.5f;
 		float itemY = bounds.Y + bounds.H * 0.5f;
 		char stringBuffer[16];
-		const RowLayout& layout = GetRowLayout((float)canvas->ViewSize.X);
+		const RowLayout& layout = GetRowLayout((float)contentBounds.X, (float)contentBounds.W);
 
 		const auto& mapping = ControlScheme::GetMappings(_playerIndex)[(std::int32_t)type];
 
@@ -591,8 +594,8 @@ namespace Jazz2::UI::Menu
 		}
 		auto& mapping = ControlScheme::GetMappings(_playerIndex)[(std::int32_t)_actions[newIndex]];
 
-		Vector2i viewSize = _root->GetViewSize();
-		const RowLayout& layout = GetRowLayout((float)viewSize.X);
+		Recti contentBounds = _root->GetContentBounds();
+		const RowLayout& layout = GetRowLayout((float)contentBounds.X, (float)contentBounds.W);
 		float firstColumnX = layout.FirstColumnX - layout.ColumnWidth * 0.5f;
 		float columnWidth = layout.ColumnWidth;
 

@@ -287,7 +287,7 @@ namespace Jazz2::Editor
 		ViewSize = _debug._levelHandler.GetViewSize();
 		for (const auto& viewport : _debug.GetViewports()) {
 			// Not across the views of the other players in splitscreen
-			const Rectf bounds = viewport->GetBounds();
+			const Rectf bounds = viewport->GetHudBounds();
 			ClipRect = bounds;
 			if (options.ShowEventZones) {
 				DrawEventZones(*viewport, bounds);
@@ -316,7 +316,9 @@ namespace Jazz2::Editor
 		const std::int32_t x2 = std::min<std::int32_t>(layoutSize.X - 1, (std::int32_t)std::floor((worldView.X + worldView.W) / TileSize));
 		const std::int32_t y2 = std::min<std::int32_t>(layoutSize.Y - 1, (std::int32_t)std::floor((worldView.Y + worldView.H) / TileSize));
 
-		const float scale = viewport.GetCameraScale();
+		// The view the camera draws in is larger than the bounds in splitscreen zoom-out
+		const float toBounds = bounds.W / std::max((float)viewport.GetViewportSize().X, 1.0f);
+		const float scale = viewport.GetCameraScale() * toBounds;
 		const Vector2f origin = Vector2f(bounds.X, bounds.Y);
 		for (std::int32_t y = y1; y <= y2; y++) {
 			for (std::int32_t x = x1; x <= x2; x++) {
@@ -328,7 +330,7 @@ namespace Jazz2::Editor
 				if (color.A <= 0.0f) {
 					continue;
 				}
-				const Vector2f pos = origin + viewport.WorldToView(Vector2f(x * TileSize, y * TileSize));
+				const Vector2f pos = origin + viewport.WorldToView(Vector2f(x * TileSize, y * TileSize)) * toBounds;
 				DrawSolid(pos, EventZoneLayer, Vector2f(TileSize * scale, TileSize * scale), color);
 			}
 		}
@@ -338,6 +340,7 @@ namespace Jazz2::Editor
 	{
 		const Rectf worldView = GetWorldView(viewport);
 		const Vector2f origin = Vector2f(bounds.X, bounds.Y);
+		const float toBounds = bounds.W / std::max((float)viewport.GetViewportSize().X, 1.0f);
 		for (const auto& actor : _debug._levelHandler.GetActors()) {
 			// The hitbox the collisions are tested with (see ActorBase::IsCollidingWith())
 			const AABBf& box = actor->AABBInner;
@@ -346,8 +349,8 @@ namespace Jazz2::Editor
 				continue;
 			}
 
-			const Vector2f topLeft = origin + viewport.WorldToView(Vector2f(box.L, box.T));
-			const Vector2f bottomRight = origin + viewport.WorldToView(Vector2f(box.R, box.B));
+			const Vector2f topLeft = origin + viewport.WorldToView(Vector2f(box.L, box.T)) * toBounds;
+			const Vector2f bottomRight = origin + viewport.WorldToView(Vector2f(box.R, box.B)) * toBounds;
 			const Rectf rect = Rectf(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y);
 			const Colorf color = GetHitboxColor(actor.get());
 			DrawSolid(Vector2f(rect.X, rect.Y), HitboxLayer, Vector2f(rect.W, rect.H), Colorf(color.R, color.G, color.B, 0.15f));

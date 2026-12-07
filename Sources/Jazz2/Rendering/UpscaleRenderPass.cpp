@@ -63,14 +63,92 @@ namespace Jazz2::Rendering
 		// "equal" branch could take the width from one and the height from the other and still be right, and
 		// once they are not, it cannot - a widescreen Wii (640x480 shown as 16:9, against a 720x405 bound
 		// whose ratio is also 16:9) came out 640x405, which is neither.
-		float w = (float)std::min(maxWidth, targetWidth);
-		float h = w / currentRatio;
+		float w, h;
 		const float heightLimit = (float)std::min(maxHeight, targetHeight);
-		if (h > heightLimit) {
+		if (currentRatio > StandardAspect + 0.01f) {
+			// Wider than 16:9 keeps the rows of the bound, see CalculateGameArea() for the world
 			h = heightLimit;
 			w = h * currentRatio;
+			if (w > (float)targetWidth) {
+				w = (float)targetWidth;
+				h = w / currentRatio;
+			}
+		} else {
+			w = (float)std::min(maxWidth, targetWidth);
+			h = w / currentRatio;
+			if (h > heightLimit) {
+				h = heightLimit;
+				w = h * currentRatio;
+			}
 		}
 		return Vector2i(std::max<std::int32_t>((std::int32_t)roundf(w), 1), std::max<std::int32_t>((std::int32_t)roundf(h), 1));
+	}
+
+	Recti UpscaleRenderPass::CalculateGameArea(Vector2i viewSize, float maxAspect)
+	{
+		std::int32_t width = viewSize.X;
+		if (viewSize.Y > 0 && (float)viewSize.X > (float)viewSize.Y * maxAspect + 1.0f) {
+			width = std::max<std::int32_t>((std::int32_t)roundf((float)viewSize.Y * maxAspect), 1);
+		}
+		return Recti((viewSize.X - width) / 2, 0, width, viewSize.Y);
+	}
+
+	Vector2i UpscaleRenderPass::CalculateFairViewSize(std::int32_t targetWidth, std::int32_t targetHeight, std::int32_t boundWidth, std::int32_t boundHeight, float maxAspect)
+	{
+		Vector2i viewSize = CalculateViewSize(targetWidth, targetHeight, boundWidth, boundHeight);
+		float ratio = (float)viewSize.X / (float)std::max(viewSize.Y, 1);
+		if (ratio <= StandardAspect + 0.01f) {
+			return viewSize;
+		}
+
+		// The width of the bound with fewer rows, the rows of the widest one beyond
+		float fillRatio = std::min(ratio, std::max(maxAspect, StandardAspect));
+		std::int32_t rows = std::clamp((std::int32_t)roundf((float)boundWidth / fillRatio), 1, boundHeight);
+		return CalculateViewSize(targetWidth, targetHeight, boundWidth, rows);
+	}
+
+	void UpscaleRenderPass::SetClearEveryFrame(bool value)
+	{
+		if (_view == nullptr) {
+			return;
+		}
+#if defined(RHI_CAP_POSTPROCESSING)
+		_view->SetClearMode(value ? Viewport::ClearMode::EveryFrame : Viewport::ClearMode::Never);
+		_view->SetClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+#else
+		// The direct tier draws into the screen buffer, which the backend clears once per frame
+		static_cast<void>(value);
+#endif
+	}
+
+	void UpscaleRenderPass::SetOverlayInput(Texture* texture)
+	{
+		_overlayInput = texture;
+	}
+
+#if !defined(DISABLE_RESCALE_SHADERS)
+	// The variant of a rescale shader changing the whole picture that shows an overlay with the scene, Count for the others
+	static PrecompiledShader GetWholePictureOverlayShader(RescaleMode mode)
+	{
+		switch (mode) {
+			case RescaleMode::CrtScanlines: return PrecompiledShader::ResizeCrtScanlinesOverlay;
+			case RescaleMode::CrtShadowMask: return PrecompiledShader::ResizeCrtShadowMaskOverlay;
+			case RescaleMode::CrtApertureGrille: return PrecompiledShader::ResizeCrtApertureGrilleOverlay;
+			case RescaleMode::Monochrome: return PrecompiledShader::ResizeMonochromeOverlay;
+			default: return PrecompiledShader::Count;
+		}
+	}
+#endif
+
+	bool UpscaleRenderPass::RescalesWholePicture()
+	{
+#if defined(DISABLE_RESCALE_SHADERS)
+		return false;
+#else
+		PrecompiledShader shader = GetWholePictureOverlayShader(PreferencesCache::ActiveRescaleMode & RescaleMode::TypeMask);
+		// Not compiled where there is no larger view
+		return (shader != PrecompiledShader::Count && ContentResolver::Get().GetShader(shader) != nullptr);
+#endif
 	}
 
 	void UpscaleRenderPass::Initialize(std::int32_t width, std::int32_t height, std::int32_t targetWidth, std::int32_t targetHeight, std::int32_t supersample, bool overlay, bool nativeOutput)
@@ -143,6 +221,8 @@ namespace Jazz2::Rendering
 			// Already at the size it's shown at, there is nothing to resolve
 			useAntialiasing = false;
 		}
+		// An overlay straight on the screen over a scene of another size gets the coverage-keeping rescale/AA variants
+		const bool overlayRescaled = (overlay && HasExtendedView && (targetWidth != width || targetHeight != height));
 		// Backends where the subpass is too expensive resolve supersampling alone with a linear screen pass instead
 		// (see RHI_LINEAR_SUPERSAMPLE_RESOLVE in RhiFwd.h); a rescale shader still gets the subpass it expects
 		bool linearResolve = false;
@@ -150,7 +230,7 @@ namespace Jazz2::Rendering
 		linearResolve = (!overlay && _supersample > 1 && !useAntialiasing &&
 			(PreferencesCache::ActiveRescaleMode & RescaleMode::TypeMask) == RescaleMode::None);
 #endif
-		if (!overlay && (_supersample > 1 || useAntialiasing) && !linearResolve) {
+		if ((!overlay || overlayRescaled) && (_supersample > 1 || useAntialiasing) && !linearResolve) {
 			float widthRatio, heightRatio;
 			float widthFrac = modff((float)targetWidth / textureWidth, &widthRatio);
 			float heightFrac = modff((float)targetHeight / textureHeight, &heightRatio);
@@ -159,10 +239,11 @@ namespace Jazz2::Rendering
 			std::int32_t requiredHeight = (std::int32_t)(heightFrac > 0.004f ? (textureHeight * (heightRatio + 1)) : targetHeight);
 
 			if (std::abs(requiredWidth - targetWidth) > 2 || std::abs(requiredHeight - targetHeight) > 2) {
+				// An overlay keeps its coverage through the resolve too
 				if (_antialiasing._target == nullptr) {
-					_antialiasing._target = std::make_unique<Texture>(nullptr, Texture::ColorTargetFormat, requiredWidth, requiredHeight);
+					_antialiasing._target = std::make_unique<Texture>(nullptr, targetFormat, requiredWidth, requiredHeight);
 				} else {
-					_antialiasing._target->Init(nullptr, Texture::ColorTargetFormat, requiredWidth, requiredHeight);
+					_antialiasing._target->Init(nullptr, targetFormat, requiredWidth, requiredHeight);
 				}
 				_antialiasing._target->SetMinFiltering(SamplerFilter::Linear);
 				_antialiasing._target->SetMagFiltering(SamplerFilter::Linear);
@@ -217,12 +298,16 @@ namespace Jazz2::Rendering
 			_antialiasing._view->SetRootNode(this);
 			_antialiasing._view->SetCamera(&_antialiasing._camera);
 			//_antialiasing._view->setClearMode(Viewport::ClearMode::Never);
+			if (overlay) {
+				// The overlay is composited onto it, so it starts transparent
+				_antialiasing._view->SetClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+			}
 
 			SceneNode& rootNode = theApplication().GetRootNode();
 			_antialiasing.SetParent(&rootNode);
 			SetParent(nullptr);
 
-			if (_antialiasing._renderCommand.GetMaterial().SetShader(ContentResolver::Get().GetShader(PrecompiledShader::Antialiasing))) {
+			if (_antialiasing._renderCommand.GetMaterial().SetShader(ContentResolver::Get().GetShader(overlay ? PrecompiledShader::AntialiasingOverlay : PrecompiledShader::Antialiasing))) {
 				_antialiasing._renderCommand.GetMaterial().ReserveUniformsDataMemory();
 				_antialiasing._renderCommand.GetGeometry().SetDrawParameters(PrimitiveType::TriangleStrip, 0, 4);
 				// Required to reset render command properly
@@ -232,6 +317,12 @@ namespace Jazz2::Rendering
 				if (textureUniform && textureUniform->GetIntValue(0) != 0) {
 					textureUniform->SetIntValue(0); // GL_TEXTURE0
 				}
+			}
+			if (overlay) {
+				// Composited over the scene as the overlay itself is, see below
+				_antialiasing._renderCommand.GetMaterial().SetBlendingEnabled(true);
+				_antialiasing._renderCommand.GetMaterial().SetBlendingFactors(BlendingFactor::One, BlendingFactor::OneMinusSrcAlpha);
+				_antialiasing._renderCommand.SetLayer(OverlayCompositeLayer);
 			}
 		} else {
 			_antialiasing._view = nullptr;
@@ -244,25 +335,49 @@ namespace Jazz2::Rendering
 		// Prepare render command
 #if !defined(DISABLE_RESCALE_SHADERS)
 		_resizeAtLogicalScale = false;
-		if (overlay || nativeOutput) {
-			// The overlay layer is composited at the native logical resolution straight onto the screen, so it must
-			// never go through a rescale (pixel-art upscaling) shader, and neither does a view already at the size
-			// of the window
+		_resizeReadsOverlay = false;
+		if ((overlay && !overlayRescaled) || nativeOutput) {
+			// An overlay in the scene buffer is rescaled with the scene, a view of the size of the window needs nothing
 			_resizeShader = nullptr;
 		} else {
-			switch (PreferencesCache::ActiveRescaleMode & RescaleMode::TypeMask) {
+			auto& resolver = ContentResolver::Get();
+			// An overlay over a scene of another size gets the variants that keep its coverage, CleanEdge keeps it by itself
+			const auto pick = [&resolver, overlay](PrecompiledShader shader, PrecompiledShader overlayShader) {
+				return resolver.GetShader(overlay ? overlayShader : shader);
+			};
+			const RescaleMode rescaleMode = (PreferencesCache::ActiveRescaleMode & RescaleMode::TypeMask);
+			// A whole-picture one can't show such an overlay alone without seams, the scene pass does (SetOverlayInput())
+			const auto pickWhole = [&](PrecompiledShader shader) -> Shader* {
+				if (overlay) {
+					return nullptr;
+				}
+				_resizeReadsOverlay = (_overlayInput != nullptr);
+				return resolver.GetShader(_resizeReadsOverlay ? GetWholePictureOverlayShader(rescaleMode) : shader);
+			};
+			switch (rescaleMode) {
 				// Edge-detection scalers derive their sample offsets from the input size; when the scene is supersampled
 				// they must use the logical size, otherwise they operate at the supersampled texel scale (offsets too
 				// small) and the effect comes out far too weak
-				case RescaleMode::HQ2x: _resizeShader = ContentResolver::Get().GetShader(PrecompiledShader::ResizeHQ2x); _resizeAtLogicalScale = true; break;
-				case RescaleMode::_3xBrz: _resizeShader = ContentResolver::Get().GetShader(PrecompiledShader::Resize3xBrz); _resizeAtLogicalScale = true; break;
-				case RescaleMode::CrtScanlines: _resizeShader = ContentResolver::Get().GetShader(PrecompiledShader::ResizeCrtScanlines); break;
-				case RescaleMode::CrtShadowMask: _resizeShader = ContentResolver::Get().GetShader(PrecompiledShader::ResizeCrtShadowMask); break;
-				case RescaleMode::CrtApertureGrille: _resizeShader = ContentResolver::Get().GetShader(PrecompiledShader::ResizeCrtApertureGrille); break;
-				case RescaleMode::Monochrome: _resizeShader = ContentResolver::Get().GetShader(PrecompiledShader::ResizeMonochrome); break;
-				case RescaleMode::Sabr: _resizeShader = ContentResolver::Get().GetShader(PrecompiledShader::ResizeSabr); _resizeAtLogicalScale = true; break;
-				case RescaleMode::CleanEdge: _resizeShader = ContentResolver::Get().GetShader(PrecompiledShader::ResizeCleanEdge); _resizeAtLogicalScale = true; break;
+				case RescaleMode::HQ2x: _resizeShader = pick(PrecompiledShader::ResizeHQ2x, PrecompiledShader::ResizeHQ2xOverlay); _resizeAtLogicalScale = true; break;
+				case RescaleMode::_3xBrz: _resizeShader = pick(PrecompiledShader::Resize3xBrz, PrecompiledShader::Resize3xBrzOverlay); _resizeAtLogicalScale = true; break;
+				case RescaleMode::CrtScanlines: _resizeShader = pickWhole(PrecompiledShader::ResizeCrtScanlines); break;
+				case RescaleMode::CrtShadowMask: _resizeShader = pickWhole(PrecompiledShader::ResizeCrtShadowMask); break;
+				case RescaleMode::CrtApertureGrille: _resizeShader = pickWhole(PrecompiledShader::ResizeCrtApertureGrille); break;
+				case RescaleMode::Monochrome: _resizeShader = pickWhole(PrecompiledShader::ResizeMonochrome); break;
+				case RescaleMode::Sabr: _resizeShader = pick(PrecompiledShader::ResizeSabr, PrecompiledShader::ResizeSabrOverlay); _resizeAtLogicalScale = true; break;
+				case RescaleMode::CleanEdge: _resizeShader = resolver.GetShader(PrecompiledShader::ResizeCleanEdge); _resizeAtLogicalScale = true; break;
 				default: _resizeShader = nullptr; break;
+			}
+
+			if (_resizeReadsOverlay) {
+				if (_resizeShader == nullptr) {
+					_resizeReadsOverlay = false;
+				} else {
+					// The CRT of Lottes reads it at the pixels of the scene, in between its own; the others at the pixels of the screen
+					const bool betweenPixels = (rescaleMode == RescaleMode::CrtShadowMask || rescaleMode == RescaleMode::CrtApertureGrille);
+					_overlayInput->SetMinFiltering(betweenPixels ? SamplerFilter::Linear : SamplerFilter::Nearest);
+					_overlayInput->SetMagFiltering(betweenPixels ? SamplerFilter::Linear : SamplerFilter::Nearest);
+				}
 			}
 		}
 
@@ -281,6 +396,10 @@ namespace Jazz2::Rendering
 			auto* textureUniform = _renderCommand.GetMaterial().Uniform(Material::TextureUniformName);
 			if (textureUniform && textureUniform->GetIntValue(0) != 0) {
 				textureUniform->SetIntValue(0); // GL_TEXTURE0
+			}
+			auto* overlayTextureUniform = _renderCommand.GetMaterial().Uniform("uTextureOverlay");
+			if (overlayTextureUniform && overlayTextureUniform->GetIntValue(0) != 1) {
+				overlayTextureUniform->SetIntValue(1); // GL_TEXTURE1
 			}
 		}
 
@@ -335,6 +454,11 @@ namespace Jazz2::Rendering
 		instanceBlock->GetUniform(Material::ColorUniformName)->SetFloatVector(Colorf::White.Data());
 
 		_renderCommand.GetMaterial().SetTexture(0, *_target);
+		if (_resizeReadsOverlay && _overlayInput != nullptr) {
+			_renderCommand.GetMaterial().SetTexture(1, *_overlayInput);
+		} else {
+			_renderCommand.GetMaterial().SetTexture(1, nullptr);
+		}
 
 		renderQueue.AddCommand(&_renderCommand);
 
