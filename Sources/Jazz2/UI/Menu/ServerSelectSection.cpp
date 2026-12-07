@@ -632,7 +632,7 @@ namespace Jazz2::UI::Menu
 
 		switch (event.Type) {
 			case TouchEventType::Down: {
-				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 				if (pointerIndex != -1) {
 					float y = event.Pointers[pointerIndex].Y * (float)viewSize.Y;
 					if (y < 80.0f) {
@@ -660,7 +660,7 @@ namespace Jazz2::UI::Menu
 			}
 			case TouchEventType::Move: {
 				if (_touchStart != Vector2f::Zero) {
-					std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+					std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 					if (pointerIndex != -1) {
 						Vector2f touchMove = Vector2f(event.Pointers[pointerIndex].X * viewSize.X, event.Pointers[pointerIndex].Y * viewSize.Y);
 						if (!_waitForIpInput && _availableHeight < _height) {

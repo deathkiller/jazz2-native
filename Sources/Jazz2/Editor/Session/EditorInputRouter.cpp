@@ -340,7 +340,8 @@ namespace Jazz2::Editor
 		auto positionOf = [screen](const TouchEvent::Pointer& pointer) {
 			return Vector2f(pointer.X * screen.X, pointer.Y * screen.Y);
 		};
-		const TouchEvent::Pointer* action = (event.ActionIndex >= 0 && event.ActionIndex < std::int32_t(event.Count) ? &event.Pointers[event.ActionIndex] : nullptr);
+		std::int32_t actionIndex = event.FindPointerIndex(event.ActionId);
+		const TouchEvent::Pointer* action = (actionIndex >= 0 ? &event.Pointers[actionIndex] : nullptr);
 		bool pressed = (event.Type == TouchEventType::Down || event.Type == TouchEventType::PointerDown);
 		bool released = (event.Type == TouchEventType::Up || event.Type == TouchEventType::PointerUp);
 
@@ -362,8 +363,8 @@ namespace Jazz2::Editor
 				return;
 			}
 			std::int32_t index = event.FindPointerIndex(_barTouchId);
-			if (index < 0) {
-				// Gone without being lifted, what it held isn't clicked
+			if (index < 0 || (event.Type == TouchEventType::Up && event.ActionId < 0)) {
+				// Gone without being lifted or taken away by the system, what it held isn't clicked
 				_barTouchId = -1;
 				surface->CancelPointerCapture();
 			} else if (event.Type == TouchEventType::Move) {
@@ -384,13 +385,10 @@ namespace Jazz2::Editor
 		// them goes as the only one
 		TouchEvent gameEvent = event;
 		gameEvent.Count = 0;
-		gameEvent.ActionIndex = -1;
+		gameEvent.ActionId = (event.ActionId != _barTouchId ? event.ActionId : -1);
 		for (std::uint32_t i = 0; i < event.Count && i < TouchEvent::MaxPointers; i++) {
 			if (event.Pointers[i].Id == _barTouchId) {
 				continue;
-			}
-			if (std::int32_t(i) == event.ActionIndex) {
-				gameEvent.ActionIndex = std::int32_t(gameEvent.Count);
 			}
 			gameEvent.Pointers[gameEvent.Count++] = event.Pointers[i];
 		}

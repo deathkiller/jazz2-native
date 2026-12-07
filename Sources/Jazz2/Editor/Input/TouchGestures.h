@@ -43,7 +43,7 @@ namespace Jazz2::Editor
 		Function<void(Vector2f)> PointerMove;
 		/** @brief Releases the pointer */
 		Function<void(Vector2f)> PointerUp;
-		/** @brief Cancels what the pointer started, a second finger came */
+		/** @brief Cancels what the pointer started, a second finger came or the system took the touch away */
 		Function<void()> PointerCancel;
 		/** @brief Moves the view by a distance in pixels of the screen and zooms it by a factor around a point */
 		Function<void(Vector2f, Vector2f, float)> PanZoom;

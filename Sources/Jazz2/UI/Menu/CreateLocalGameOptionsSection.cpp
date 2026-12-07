@@ -129,7 +129,7 @@ namespace Jazz2::UI::Menu
 				if (!Selected || PlayerType == nullptr || AvailableCharacters <= 0 || event.Type != TouchEventType::Up) {
 					return false;
 				}
-				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 				if (pointerIndex == -1) {
 					return false;
 				}

@@ -168,7 +168,7 @@ namespace Jazz2::UI::Menu
 	{
 		switch (event.Type) {
 			case TouchEventType::Down: {
-				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 				if (pointerIndex != -1) {
 					// X is kept normalized (for the centered-column hit test), Y in view pixels (for swipe distance)
 					_touchStart = Vector2f(event.Pointers[pointerIndex].X, event.Pointers[pointerIndex].Y * (float)viewSize.Y);
@@ -178,7 +178,7 @@ namespace Jazz2::UI::Menu
 			}
 			case TouchEventType::Move: {
 				if (_touchStart != Vector2f::Zero) {
-					std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+					std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 					if (pointerIndex != -1) {
 						_touchLast = Vector2f(event.Pointers[pointerIndex].X, event.Pointers[pointerIndex].Y * (float)viewSize.Y);
 					}

@@ -267,7 +267,7 @@ namespace Jazz2::UI::Menu
 	void StartGameOptionsSection::OnTouchEvent(const nCine::TouchEvent& event, Vector2i viewSize)
 	{
 		if (!_shouldStart && event.Type == TouchEventType::Down) {
-			std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+			std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 			if (pointerIndex != -1) {
 				float x = event.Pointers[pointerIndex].X * (float)viewSize.X;
 				float y = event.Pointers[pointerIndex].Y * (float)viewSize.Y;

@@ -243,7 +243,7 @@ namespace Jazz2::UI::Multiplayer
 			return;
 		}
 
-		std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+		std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 		if (pointerIndex == -1) {
 			return;
 		}

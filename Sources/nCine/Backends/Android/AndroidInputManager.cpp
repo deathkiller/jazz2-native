@@ -7,6 +7,7 @@
 
 #include <android/input.h>
 #include <android/sensor.h>
+#include <algorithm>
 #include <cstring> // for memset()
 
 #include <Utf8.h>
@@ -535,9 +536,10 @@ namespace nCine::Backends
 		float w = static_cast<float>(res.X);
 		float h = static_cast<float>(res.Y);
 
-		_touchEvent.Count = AMotionEvent_getPointerCount(event);
-		_touchEvent.ActionIndex = (action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
-		for (unsigned int i = 0; i < _touchEvent.Count && i < TouchEvent::MaxPointers; i++) {
+		_touchEvent.Count = std::min<std::uint32_t>(static_cast<std::uint32_t>(AMotionEvent_getPointerCount(event)), TouchEvent::MaxPointers);
+		const std::size_t actionIndex = (action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
+		_touchEvent.ActionId = AMotionEvent_getPointerId(event, actionIndex);
+		for (unsigned int i = 0; i < _touchEvent.Count; i++) {
 			TouchEvent::Pointer& pointer = _touchEvent.Pointers[i];
 			pointer.Id = AMotionEvent_getPointerId(event, i);
 			pointer.X = AMotionEvent_getX(event, i) / w;
@@ -561,6 +563,13 @@ namespace nCine::Backends
 			case AMOTION_EVENT_ACTION_POINTER_UP:
 				_touchEvent.Type = TouchEventType::PointerUp;
 				break;
+			case AMOTION_EVENT_ACTION_CANCEL:
+				// All pointers are gone without being lifted, nothing is released at a position
+				_touchEvent.Type = TouchEventType::Up;
+				_touchEvent.ActionId = -1;
+				break;
+			default:
+				return false;
 		}
 
 		_inputEventHandler->OnTouchEvent(_touchEvent);

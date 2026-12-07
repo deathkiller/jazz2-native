@@ -422,7 +422,7 @@ namespace Jazz2::UI::Menu
 		if (_waitForInput) {
 			// While entering a name, only the on-screen keyboard button and the top bar (which commits) respond
 			if (event.Type == TouchEventType::Down) {
-				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 				if (pointerIndex != -1) {
 					float x = event.Pointers[pointerIndex].X;
 					float y = event.Pointers[pointerIndex].Y * (float)viewSize.Y;
@@ -442,7 +442,7 @@ namespace Jazz2::UI::Menu
 		}
 
 		if (event.Type == TouchEventType::Down) {
-			std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+			std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 			if (pointerIndex != -1) {
 				float x = event.Pointers[pointerIndex].X;
 				float y = event.Pointers[pointerIndex].Y * (float)viewSize.Y;

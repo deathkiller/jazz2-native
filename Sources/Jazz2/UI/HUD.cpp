@@ -358,7 +358,7 @@ namespace Jazz2::UI
 			| (1 << (std::int32_t)PlayerAction::Buttstomp);
 
 		if (event.Type == TouchEventType::Down || event.Type == TouchEventType::PointerDown) {
-			int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+			int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 			if (pointerIndex != -1) {
 				float x = event.Pointers[pointerIndex].X * (float)ViewSize.X;
 				float y = event.Pointers[pointerIndex].Y * (float)ViewSize.Y;
@@ -369,7 +369,7 @@ namespace Jazz2::UI
 						_joystickActive = true;
 						_joystickOrigin = Vector2f(x, y);
 						_joystickCurrent = Vector2f(x, y);
-						_joystickPointerId = event.ActionIndex;
+						_joystickPointerId = event.ActionId;
 					}
 				}
 
@@ -385,7 +385,7 @@ namespace Jazz2::UI
 					}
 					if (button.Action != PlayerAction::None) {
 						if (button.CurrentPointerId == -1 && IsOnButton(button, x, y)) {
-							button.CurrentPointerId = event.ActionIndex;
+							button.CurrentPointerId = event.ActionId;
 							overrideActions |= (1 << (std::int32_t)button.Action);
 							if (button.Action == PlayerAction::Down) {
 								overrideActions |= (1 << (std::int32_t)PlayerAction::Buttstomp);
@@ -494,7 +494,7 @@ namespace Jazz2::UI
 			}
 
 		} else if (event.Type == TouchEventType::PointerUp) {
-			if (PreferencesCache::EnableTouchJoystick && _joystickActive && event.ActionIndex == _joystickPointerId) {
+			if (PreferencesCache::EnableTouchJoystick && _joystickActive && event.ActionId == _joystickPointerId) {
 				_joystickActive = false;
 				_joystickPointerId = -1;
 				overrideMovement = Vector2f(0.0f, 0.0f);
@@ -506,7 +506,7 @@ namespace Jazz2::UI
 				if (PreferencesCache::EnableTouchJoystick && i <= 4) {
 					continue;
 				}
-				if (button.CurrentPointerId == event.ActionIndex) {
+				if (button.CurrentPointerId == event.ActionId) {
 					button.CurrentPointerId = -1;
 					overrideActions &= ~(1 << (std::int32_t)button.Action);
 					if (button.Action == PlayerAction::Down) {

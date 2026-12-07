@@ -88,7 +88,9 @@ namespace nCine
 	/**
 		@brief Screen touch event
 		
-		Holds the snapshot of all active pointers together with the action that triggered the event.
+		Holds the snapshot of all active pointers together with the action that triggered the event. On @ref TouchEventType::Up
+		and @ref TouchEventType::PointerUp, the released pointer is still listed. Every event has one action, pointers that
+		come or go together are reported as separate events.
 	*/
 	class TouchEvent
 	{
@@ -99,7 +101,7 @@ namespace nCine
 		/** @brief State of a single touch pointer */
 		struct Pointer
 		{
-			/** @brief Pointer identifier */
+			/** @brief Pointer identifier, non-negative and stable while the pointer stays on the screen */
 			std::int32_t Id;
 			/** @brief Pointer position */
 			float X, Y;
@@ -108,14 +110,14 @@ namespace nCine
 		};
 
 		TouchEvent()
-			: Count(0), ActionIndex(-1) {}
+			: Count(0), ActionId(-1) {}
 
 		/** @brief Type of the event */
 		TouchEventType Type;
 		/** @brief Number of active pointers */
 		std::uint32_t Count;
-		/** @brief Index into @ref pointers of the pointer that triggered the event, or -1 */
-		std::int32_t ActionIndex;
+		/** @brief Identifier of the pointer that triggered the event, or -1, see @ref FindPointerIndex(); -1 on @ref TouchEventType::Up means the system cancelled the touch */
+		std::int32_t ActionId;
 		/** @brief Active pointers */
 		Pointer Pointers[MaxPointers];
 

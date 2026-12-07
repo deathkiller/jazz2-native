@@ -435,7 +435,7 @@ namespace Jazz2::UI::Menu
 				if (_draggedPointerId != -1) {
 					break;
 				}
-				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+				std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 				if (pointerIndex == -1) {
 					break;
 				}
@@ -463,7 +463,7 @@ namespace Jazz2::UI::Menu
 
 				if (bestEdge >= 0) {
 					_draggedEdge = bestEdge;
-					_draggedPointerId = event.ActionIndex;
+					_draggedPointerId = event.ActionId;
 					if (_list != nullptr) {
 						// Keep the row in step with the line being dragged, so the two never disagree
 						_list->SetSelectedIndex(bestEdge, false);
@@ -506,7 +506,7 @@ namespace Jazz2::UI::Menu
 			}
 			case TouchEventType::Up:
 			case TouchEventType::PointerUp: {
-				if (_draggedEdge >= 0 && event.ActionIndex == _draggedPointerId) {
+				if (_draggedEdge >= 0 && event.ActionId == _draggedPointerId) {
 					_draggedEdge = -1;
 					_draggedPointerId = -1;
 					return;

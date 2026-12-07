@@ -269,7 +269,7 @@ namespace nCine::Backends
 
 		Qt5Widget& _widget;
 
-		void UpdateTouchEvent(const QTouchEvent* event, TouchEventType type);
+		void DispatchTouchEvent(const QTouchEvent* event);
 
 		/** @brief Deleted copy constructor */
 		Qt5InputManager(const Qt5InputManager&) = delete;

@@ -574,35 +574,62 @@ namespace nCine::Backends
 		double cssHeight = 0.0;
 		emscripten_get_element_css_size("canvas", &cssWidth, &cssHeight);
 
-		TouchEvent touchEvent;
-		touchEvent.Count = std::min((unsigned int)event->numTouches, TouchEvent::MaxPointers);
-		switch (eventType) {
-			case EMSCRIPTEN_EVENT_TOUCHSTART:
-				touchEvent.Type = (touchEvent.Count >= 2 ? TouchEventType::PointerDown : TouchEventType::Down);
-				break;
-			case EMSCRIPTEN_EVENT_TOUCHMOVE:
-				touchEvent.Type = TouchEventType::Move;
-				break;
-			default:
-				touchEvent.Type = (touchEvent.Count >= 2 ? TouchEventType::PointerUp : TouchEventType::Up);
-				break;
+		if (inputManager->_inputEventHandler == nullptr) {
+			return 1;
 		}
 
-		for (int i = 0; i < touchEvent.Count; i++) {
-			auto& pointer = touchEvent.Pointers[i];
-			pointer.Id = event->touches[i].identifier;
-			pointer.X = (float)(event->touches[i].targetX / cssWidth);
-			pointer.Y = (float)(event->touches[i].targetY / cssHeight);
+		// The touches of the event are those on the screen and those that changed, each touch that came or went is
+		// reported as an event of its own
+		const bool isStart = (eventType == EMSCRIPTEN_EVENT_TOUCHSTART);
+		const bool isMove = (eventType == EMSCRIPTEN_EVENT_TOUCHMOVE);
+		const std::int32_t numTouches = std::min(event->numTouches, std::int32_t(sizeof(event->touches) / sizeof(event->touches[0])));
+		auto setPointer = [cssWidth, cssHeight](TouchEvent::Pointer& pointer, const EmscriptenTouchPoint& touch) {
+			pointer.Id = touch.identifier;
+			pointer.X = (float)(touch.targetX / cssWidth);
+			pointer.Y = (float)(touch.targetY / cssHeight);
 			pointer.Pressure = 1.0f;
+		};
 
-			if (!event->touches[i].isChanged) {
+		TouchEvent touchEvent;
+		for (std::int32_t i = 0; i < numTouches && touchEvent.Count < TouchEvent::MaxPointers; i++) {
+			if (!isStart || !event->touches[i].isChanged) {
+				setPointer(touchEvent.Pointers[touchEvent.Count++], event->touches[i]);
+			}
+		}
+
+		for (std::int32_t i = 0; i < numTouches; i++) {
+			const EmscriptenTouchPoint& touch = event->touches[i];
+			if (!touch.isChanged) {
 				continue;
 			}
-
-			touchEvent.ActionIndex = pointer.Id;
+			if (isMove) {
+				touchEvent.Type = TouchEventType::Move;
+				touchEvent.ActionId = touch.identifier;
+				inputManager->_inputEventHandler->OnTouchEvent(touchEvent);
+				break;
+			}
+			if (isStart) {
+				if (touchEvent.Count >= TouchEvent::MaxPointers) {
+					break;
+				}
+				setPointer(touchEvent.Pointers[touchEvent.Count++], touch);
+				touchEvent.Type = (touchEvent.Count == 1 ? TouchEventType::Down : TouchEventType::PointerDown);
+				touchEvent.ActionId = touch.identifier;
+				inputManager->_inputEventHandler->OnTouchEvent(touchEvent);
+			} else {
+				const std::int32_t index = touchEvent.FindPointerIndex(touch.identifier);
+				if (index < 0) {
+					continue;
+				}
+				touchEvent.Type = (touchEvent.Count == 1 ? TouchEventType::Up : TouchEventType::PointerUp);
+				touchEvent.ActionId = touch.identifier;
+				inputManager->_inputEventHandler->OnTouchEvent(touchEvent);
+				for (std::uint32_t j = std::uint32_t(index) + 1; j < touchEvent.Count; j++) {
+					touchEvent.Pointers[j - 1] = touchEvent.Pointers[j];
+				}
+				touchEvent.Count--;
+			}
 		}
-
-		inputManager->_inputEventHandler->OnTouchEvent(touchEvent);
 
 		return 1;
 	}

@@ -397,7 +397,7 @@ namespace Jazz2::UI
 		}
 
 		if (event.Type == TouchEventType::Down) {
-			std::int32_t pointerIndex = event.FindPointerIndex(event.ActionIndex);
+			std::int32_t pointerIndex = event.FindPointerIndex(event.ActionId);
 			if (pointerIndex != -1) {
 				float x = event.Pointers[pointerIndex].X;
 				float y = event.Pointers[pointerIndex].Y * (float)viewSize.Y;

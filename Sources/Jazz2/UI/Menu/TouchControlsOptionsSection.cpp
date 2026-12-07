@@ -363,7 +363,7 @@ namespace Jazz2::UI::Menu
 		switch (event.Type) {
 			case TouchEventType::Down:
 			case TouchEventType::PointerDown: {
-				std::int32_t pi = event.FindPointerIndex(event.ActionIndex);
+				std::int32_t pi = event.FindPointerIndex(event.ActionId);
 				if (pi == -1) break;
 
 				float px = event.Pointers[pi].X * (float)viewSize.X;
@@ -371,7 +371,7 @@ namespace Jazz2::UI::Menu
 
 				// Second finger while dragging → start pinch (any position)
 				if (_primaryPointerId != -1 && _secondaryPointerId == -1 && _focusedSlot >= 0) {
-					_secondaryPointerId = event.ActionIndex;
+					_secondaryPointerId = event.ActionId;
 					std::int32_t pIdx = event.FindPointerIndex(_primaryPointerId);
 					if (pIdx != -1) {
 						float dx = (event.Pointers[pi].X - event.Pointers[pIdx].X) * (float)viewSize.X;
@@ -396,7 +396,7 @@ namespace Jazz2::UI::Menu
 					float fdx = px - r.CenterX;
 					float fdy = py - r.CenterY;
 
-					_primaryPointerId = event.ActionIndex;
+					_primaryPointerId = event.ActionId;
 					_primaryStartX = px;
 					_primaryStartY = py;
 					_pinchStartDist = std::max(1.0f, std::sqrt(fdx * fdx + fdy * fdy));
@@ -421,7 +421,7 @@ namespace Jazz2::UI::Menu
 						_cornerHandleX = ch.X;
 						_cornerHandleY = ch.Y;
 
-						_primaryPointerId = event.ActionIndex;
+						_primaryPointerId = event.ActionId;
 						_primaryStartX = px;
 						_primaryStartY = py;
 						_slotEdgeOffsetAtStart = PreferencesCache::TouchButtons[i].EdgeOffset;
@@ -596,12 +596,12 @@ namespace Jazz2::UI::Menu
 			}
 
 			case TouchEventType::PointerUp: {
-				if (event.ActionIndex == _secondaryPointerId) {
+				if (event.ActionId == _secondaryPointerId) {
 					_secondaryPointerId = -1;
 					if (_editMode == EditMode::Resizing && _primaryPointerId != -1) {
 						_editMode = EditMode::Dragging;
 					}
-				} else if (event.ActionIndex == _primaryPointerId) {
+				} else if (event.ActionId == _primaryPointerId) {
 					if (_tapDownTime >= 0.0f && _tapDownTime < 30.0f && _focusedSlot >= 0) {
 						_bounceAnim[_focusedSlot] = 1.0f;
 						_root->PlaySfx("MenuSelect"_s, 0.35f);

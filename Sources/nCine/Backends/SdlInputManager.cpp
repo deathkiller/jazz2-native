@@ -123,6 +123,7 @@ namespace nCine::Backends
 	}
 
 	TouchEvent SdlInputManager::_touchEvent;
+	SdlInputManager::TouchFinger SdlInputManager::_touchFingers[TouchEvent::MaxPointers];
 	SdlMouseState SdlInputManager::_mouseState;
 	MouseEvent SdlInputManager::_mouseEvent;
 	SdlScrollEvent SdlInputManager::_scrollEvent;
@@ -291,6 +292,19 @@ namespace nCine::Backends
 		ImGuiSdlInput::ProcessEvent(&event);
 #endif
 
+#if defined(NCINE_HAS_TOUCH_CONTROLS)
+		// Where the macro is not defined the platform has a touch device the game doesn't use (the PS Vita's screen and
+		// rear pad sit under the hands that hold it), so finger events are dropped - see `NCINE_HAS_TOUCH_CONTROLS` in "Main.h"
+		if (event.type == SDL_FINGERDOWN || event.type == SDL_FINGERMOTION || event.type == SDL_FINGERUP
+#	if defined(WITH_SDL3) && SDL_VERSION_ATLEAST(3, 2, 0)
+			|| event.type == SDL_EVENT_FINGER_CANCELED
+#	endif
+			) {
+			// Fingers are tracked even without a handler (e.g., while ImGui has the keyboard), a lifted one would stay listed
+			HandleTouchEvent(event);
+			return;
+		}
+#endif
 		if (_inputEventHandler == nullptr) {
 			return;
 		}
@@ -386,52 +400,6 @@ namespace nCine::Backends
 				_joyHatEvent.HatId = event.jhat.hat;
 				_joyHatEvent.HatState = event.jhat.value;
 				break;
-#if defined(NCINE_HAS_TOUCH_CONTROLS)
-			// Where the macro is not defined the platform has a touch device the game doesn't use (the PS Vita's
-			// screen and rear pad sit under the hands that hold it), so a finger event is neither translated here
-			// nor dispatched below - see `NCINE_HAS_TOUCH_CONTROLS` in "Main.h"
-			case SDL_FINGERDOWN:
-			case SDL_FINGERMOTION:
-			case SDL_FINGERUP:
-				if (!SdlGfxDevice::IsMainWindow(event.tfinger.windowID)) {
-					return;
-				}
-
-#if defined(WITH_SDL3)
-				// SDL3: SDL_GetNumTouchFingers + SDL_GetTouchFinger(index) -> SDL_GetTouchFingers (array of pointers)
-				int fingerCount = 0;
-				// SDL3 renamed the SDL_TouchFingerEvent members touchId/fingerId to touchID/fingerID
-				SDL_Finger** fingers = SDL_GetTouchFingers(event.tfinger.touchID, &fingerCount);
-				_touchEvent.Count = fingerCount;
-				_touchEvent.ActionIndex = (std::int32_t)event.tfinger.fingerID;
-#else
-				_touchEvent.Count = SDL_GetNumTouchFingers(event.tfinger.touchId);
-				_touchEvent.ActionIndex = (std::int32_t)event.tfinger.fingerId;
-#endif
-
-				switch (event.type) {
-					case SDL_FINGERDOWN: _touchEvent.Type = (_touchEvent.Count == 1 ? TouchEventType::Down : TouchEventType::PointerDown); break;
-					case SDL_FINGERMOTION: _touchEvent.Type = TouchEventType::Move; break;
-					case SDL_FINGERUP: _touchEvent.Type = (_touchEvent.Count == 0 ? TouchEventType::Up : TouchEventType::PointerUp); break;
-				}
-
-				for (unsigned int i = 0; i < _touchEvent.Count; i++) {
-#if defined(WITH_SDL3)
-					SDL_Finger* finger = fingers[i];
-#else
-					SDL_Finger* finger = SDL_GetTouchFinger(event.tfinger.touchId, i);
-#endif
-					TouchEvent::Pointer& pointer = _touchEvent.Pointers[i];
-					pointer.Id = static_cast<std::int32_t>(finger->id);
-					pointer.X = finger->x;
-					pointer.Y = finger->y;
-					pointer.Pressure = finger->pressure;
-				}
-#if defined(WITH_SDL3)
-				SDL_free(fingers);
-#endif
-				break;
-#endif
 		}
 
 		// Calling the event handler method
@@ -473,13 +441,6 @@ namespace nCine::Backends
 				_joyMapping.OnJoyHatMoved(_joyHatEvent);
 				_inputEventHandler->OnJoyHatMoved(_joyHatEvent);
 				break;
-#if defined(NCINE_HAS_TOUCH_CONTROLS)
-			case SDL_FINGERDOWN:
-			case SDL_FINGERMOTION:
-			case SDL_FINGERUP:
-				_inputEventHandler->OnTouchEvent(_touchEvent);
-				break;
-#endif
 			default:
 				break;
 		}
@@ -754,6 +715,67 @@ namespace nCine::Backends
 		}
 		return deviceIndex;
 	}
+
+#if defined(NCINE_HAS_TOUCH_CONTROLS)
+	void SdlInputManager::HandleTouchEvent(const SDL_Event& event)
+	{
+		// SDL drops a lifted finger from its own list before the event is delivered and its finger identifiers can be
+		// pointers, so the fingers are tracked here and get small identifiers of their own
+#if defined(WITH_SDL3)
+		const SDL_TouchID touchId = event.tfinger.touchID;
+		const SDL_FingerID fingerId = event.tfinger.fingerID;
+#else
+		const SDL_TouchID touchId = event.tfinger.touchId;
+		const SDL_FingerID fingerId = event.tfinger.fingerId;
+#endif
+
+		std::int32_t index = -1;
+		for (std::uint32_t i = 0; i < _touchEvent.Count; i++) {
+			if (_touchFingers[i].TouchId == touchId && _touchFingers[i].FingerId == fingerId) {
+				index = std::int32_t(i);
+				break;
+			}
+		}
+
+		if (event.type == SDL_FINGERDOWN) {
+			if (index >= 0 || _touchEvent.Count >= TouchEvent::MaxPointers || !SdlGfxDevice::IsMainWindow(event.tfinger.windowID)) {
+				return;
+			}
+			std::int32_t id = 0;
+			while (_touchEvent.FindPointerIndex(id) >= 0) {
+				id++;
+			}
+			index = std::int32_t(_touchEvent.Count++);
+			_touchFingers[index].TouchId = touchId;
+			_touchFingers[index].FingerId = fingerId;
+			_touchEvent.Pointers[index].Id = id;
+			_touchEvent.Type = (_touchEvent.Count == 1 ? TouchEventType::Down : TouchEventType::PointerDown);
+		} else if (index < 0) {
+			return;
+		} else if (event.type == SDL_FINGERMOTION) {
+			_touchEvent.Type = TouchEventType::Move;
+		} else {
+			_touchEvent.Type = (_touchEvent.Count == 1 ? TouchEventType::Up : TouchEventType::PointerUp);
+		}
+
+		TouchEvent::Pointer& pointer = _touchEvent.Pointers[index];
+		pointer.X = event.tfinger.x;
+		pointer.Y = event.tfinger.y;
+		pointer.Pressure = event.tfinger.pressure;
+		_touchEvent.ActionId = pointer.Id;
+		if (_inputEventHandler != nullptr) {
+			_inputEventHandler->OnTouchEvent(_touchEvent);
+		}
+
+		if (_touchEvent.Type == TouchEventType::Up || _touchEvent.Type == TouchEventType::PointerUp) {
+			for (std::uint32_t i = std::uint32_t(index) + 1; i < _touchEvent.Count; i++) {
+				_touchEvent.Pointers[i - 1] = _touchEvent.Pointers[i];
+				_touchFingers[i - 1] = _touchFingers[i];
+			}
+			_touchEvent.Count--;
+		}
+	}
+#endif
 }
 
 #endif

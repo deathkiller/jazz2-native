@@ -183,7 +183,15 @@ namespace nCine::Backends
 	private:
 		static constexpr int MaxNumJoysticks = 16;
 
+		// SDL finger of the pointer at the same index in `_touchEvent`
+		struct TouchFinger
+		{
+			SDL_TouchID TouchId;
+			SDL_FingerID FingerId;
+		};
+
 		static TouchEvent _touchEvent;
+		static TouchFinger _touchFingers[TouchEvent::MaxPointers];
 		static SdlMouseState _mouseState;
 		static MouseEvent _mouseEvent;
 		static SdlScrollEvent _scrollEvent;
@@ -206,6 +214,7 @@ namespace nCine::Backends
 		SdlInputManager &operator=(const SdlInputManager &) = delete;
 
 		static void HandleJoyDeviceEvent(const SDL_Event &event);
+		static void HandleTouchEvent(const SDL_Event &event);
 		static int JoyInstanceIdToDeviceIndex(SDL_JoystickID instanceId);
 	};
 }

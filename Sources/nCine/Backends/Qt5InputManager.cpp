@@ -396,8 +396,7 @@ namespace nCine::Backends
 			return;
 		}
 
-		UpdateTouchEvent(event, TouchEventType::Down);
-		_inputEventHandler->OnTouchEvent(_touchEvent);
+		DispatchTouchEvent(event);
 	}
 
 	void Qt5InputManager::touchUpdateEvent(QTouchEvent* event)
@@ -406,16 +405,7 @@ namespace nCine::Backends
 			return;
 		}
 
-		// Qt5 has one update event for every change within a sequence, so the pointer count decides
-		// which of the three engine event types it is
-		const std::uint32_t previousCount = _touchEvent.Count;
-		const std::uint32_t newCount = static_cast<std::uint32_t>(event->touchPoints().size());
-		const TouchEventType type = (previousCount < newCount
-			? TouchEventType::PointerDown
-			: (previousCount > newCount ? TouchEventType::PointerUp : TouchEventType::Move));
-
-		UpdateTouchEvent(event, type);
-		_inputEventHandler->OnTouchEvent(_touchEvent);
+		DispatchTouchEvent(event);
 	}
 
 	void Qt5InputManager::touchEndEvent(QTouchEvent* event)
@@ -424,8 +414,7 @@ namespace nCine::Backends
 			return;
 		}
 
-		UpdateTouchEvent(event, TouchEventType::Up);
-		_inputEventHandler->OnTouchEvent(_touchEvent);
+		DispatchTouchEvent(event);
 	}
 
 	void Qt5InputManager::wheelEvent(QWheelEvent* event)
@@ -481,35 +470,60 @@ namespace nCine::Backends
 		}
 	}
 
-	void Qt5InputManager::UpdateTouchEvent(const QTouchEvent* event, TouchEventType type)
+	void Qt5InputManager::DispatchTouchEvent(const QTouchEvent* event)
 	{
+		// One Qt5 event can carry several changes, each pressed or released point is reported as an event of its own
 		const QList<QTouchEvent::TouchPoint>& touchPoints = event->touchPoints();
-
-		_touchEvent.Type = type;
-		_touchEvent.Count = std::min<std::uint32_t>(static_cast<std::uint32_t>(touchPoints.size()), TouchEvent::MaxPointers);
-		_touchEvent.ActionIndex = -1;
-
-		for (std::uint32_t i = 0; i < _touchEvent.Count; i++) {
-			TouchEvent::Pointer& pointer = _touchEvent.Pointers[i];
-			const QTouchEvent::TouchPoint& touchPoint = touchPoints.at(i);
-
+		const float width = static_cast<float>(std::max(_widget.width(), 1));
+		const float height = static_cast<float>(std::max(_widget.height(), 1));
+		auto setPointer = [width, height](TouchEvent::Pointer& pointer, const QTouchEvent::TouchPoint& touchPoint) {
 			pointer.Id = touchPoint.id();
-			pointer.X = touchPoint.pos().x();
-			pointer.Y = touchPoint.pos().y();
-			pointer.Pressure = touchPoint.pressure();
+			pointer.X = static_cast<float>(touchPoint.pos().x()) / width;
+			pointer.Y = static_cast<float>(touchPoint.pos().y()) / height;
+			pointer.Pressure = static_cast<float>(touchPoint.pressure());
+		};
 
-			// The pointer that triggered the event is the one Qt5 reports as changed
-			if (_touchEvent.ActionIndex < 0) {
-				const Qt::TouchPointStates state = touchPoint.state();
-				const bool isAction = ((type == TouchEventType::Down || type == TouchEventType::PointerDown)
-					? state.testFlag(Qt::TouchPointPressed)
-					: ((type == TouchEventType::Up || type == TouchEventType::PointerUp)
-						? state.testFlag(Qt::TouchPointReleased)
-						: state.testFlag(Qt::TouchPointMoved)));
-				if (isAction) {
-					_touchEvent.ActionIndex = static_cast<std::int32_t>(i);
-				}
+		_touchEvent.Count = 0;
+		for (const QTouchEvent::TouchPoint& touchPoint : touchPoints) {
+			if (!Qt::TouchPointStates(touchPoint.state()).testFlag(Qt::TouchPointPressed) && _touchEvent.Count < TouchEvent::MaxPointers) {
+				setPointer(_touchEvent.Pointers[_touchEvent.Count++], touchPoint);
 			}
+		}
+
+		for (const QTouchEvent::TouchPoint& touchPoint : touchPoints) {
+			if (Qt::TouchPointStates(touchPoint.state()).testFlag(Qt::TouchPointMoved) && _touchEvent.FindPointerIndex(touchPoint.id()) >= 0) {
+				_touchEvent.Type = TouchEventType::Move;
+				_touchEvent.ActionId = touchPoint.id();
+				_inputEventHandler->OnTouchEvent(_touchEvent);
+				break;
+			}
+		}
+
+		for (const QTouchEvent::TouchPoint& touchPoint : touchPoints) {
+			if (!Qt::TouchPointStates(touchPoint.state()).testFlag(Qt::TouchPointReleased)) {
+				continue;
+			}
+			const std::int32_t index = _touchEvent.FindPointerIndex(touchPoint.id());
+			if (index < 0) {
+				continue;
+			}
+			_touchEvent.Type = (_touchEvent.Count == 1 ? TouchEventType::Up : TouchEventType::PointerUp);
+			_touchEvent.ActionId = touchPoint.id();
+			_inputEventHandler->OnTouchEvent(_touchEvent);
+			for (std::uint32_t i = std::uint32_t(index) + 1; i < _touchEvent.Count; i++) {
+				_touchEvent.Pointers[i - 1] = _touchEvent.Pointers[i];
+			}
+			_touchEvent.Count--;
+		}
+
+		for (const QTouchEvent::TouchPoint& touchPoint : touchPoints) {
+			if (!Qt::TouchPointStates(touchPoint.state()).testFlag(Qt::TouchPointPressed) || _touchEvent.Count >= TouchEvent::MaxPointers) {
+				continue;
+			}
+			setPointer(_touchEvent.Pointers[_touchEvent.Count++], touchPoint);
+			_touchEvent.Type = (_touchEvent.Count == 1 ? TouchEventType::Down : TouchEventType::PointerDown);
+			_touchEvent.ActionId = touchPoint.id();
+			_inputEventHandler->OnTouchEvent(_touchEvent);
 		}
 	}
 }

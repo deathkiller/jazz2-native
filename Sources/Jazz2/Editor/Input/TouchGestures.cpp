@@ -24,12 +24,19 @@ namespace Jazz2::Editor
 	{
 		_slop = Slop * std::max(scale, 1.0f);
 
+		if (event.Type == TouchEventType::Up && event.ActionId < 0) {
+			// The system took all fingers away (e.g., by a gesture of its own), nothing is clicked or tapped
+			if ((_mode == Mode::Pointer || _mode == Mode::Interface) && PointerCancel) {
+				PointerCancel();
+			}
+			_fingers.clear();
+			Begin(Mode::None);
+			return;
+		}
+
 		// The fingers on the screen now, those that stay keep where they started
 		SmallVector<Finger, 4> next;
-		std::int32_t releasedId = -1;
-		if (event.Type == TouchEventType::PointerUp && event.ActionIndex >= 0 && event.ActionIndex < std::int32_t(event.Count)) {
-			releasedId = event.Pointers[event.ActionIndex].Id;
-		}
+		std::int32_t releasedId = (event.Type == TouchEventType::PointerUp ? event.ActionId : -1);
 		if (event.Type != TouchEventType::Up) {
 			for (std::uint32_t i = 0; i < event.Count && i < TouchEvent::MaxPointers; i++) {
 				const TouchEvent::Pointer& pointer = event.Pointers[i];
@@ -153,8 +160,8 @@ namespace Jazz2::Editor
 					}
 					Begin(Mode::None);
 				} else {
-					// One finger is left of more, it doesn't start anything
-					Begin(Mode::Ignored);
+					// One finger is left of more, it doesn't start anything, fingers are lifted one by one even in a tap
+					_maxMove = std::max(_maxMove, (_fingers[0].Position - _fingers[0].Start).Length());
 				}
 				break;
 			}
