@@ -1047,7 +1047,7 @@ namespace Jazz2::Editor
 			return DebugResult::Done;
 		} });
 		commands.push_back({ "/touch"_s, 1, "/touch down|pointerdown|move|pointerup|up <id> <x> <y> [<id> <x> <y> ...]"_s, [this](const Args& args) {
-			// In pixels of the screen, the index of the finger that came or went is the last one given
+			// In pixels of the screen, the finger that came or went is the last one given
 			TouchEvent event;
 			StringView type = args[1];
 			event.Type = (type == "down"_s ? TouchEventType::Down : type == "pointerdown"_s ? TouchEventType::PointerDown :
@@ -1060,7 +1060,12 @@ namespace Jazz2::Editor
 				pointer.Y = args.Float(i + 2, 0.0f) / screen.Y;
 				pointer.Pressure = 1.0f;
 			}
+#if defined(WITH_SDL2) || defined(WITH_SDL3) || defined(WITH_GLFW)
+			// The same meaning of `ActionIndex` as the backend, see TouchGestures::GetActionPointerIndex()
+			event.ActionIndex = (event.Count > 0 ? event.Pointers[event.Count - 1].Id : -1);
+#else
 			event.ActionIndex = std::int32_t(event.Count) - 1;
+#endif
 			_session.OnTouchEvent(event);
 			return DebugResult::Done;
 		} });

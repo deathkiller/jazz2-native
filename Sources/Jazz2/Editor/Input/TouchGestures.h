@@ -54,6 +54,16 @@ namespace Jazz2::Editor
 
 		TouchGestures();
 
+		/** @brief Returns the index of the pointer that triggered an event, or -1 */
+		static std::int32_t GetActionPointerIndex(const TouchEvent& event) {
+#if defined(WITH_SDL2) || defined(WITH_SDL3) || defined(WITH_GLFW)
+			// These backends report the identifier of the finger in `ActionIndex`, the others its index
+			return event.FindPointerIndex(event.ActionIndex);
+#else
+			return (event.ActionIndex >= 0 && event.ActionIndex < std::int32_t(event.Count) ? event.ActionIndex : -1);
+#endif
+		}
+
 		/** @brief Passes a touch event, with the size of the screen the positions are relative to */
 		void OnTouchEvent(const TouchEvent& event, Vector2f screenSize, float scale);
 		/** @brief Advances time, for the moment a finger waits and a long press */

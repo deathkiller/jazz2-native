@@ -340,7 +340,8 @@ namespace Jazz2::Editor
 		auto positionOf = [screen](const TouchEvent::Pointer& pointer) {
 			return Vector2f(pointer.X * screen.X, pointer.Y * screen.Y);
 		};
-		const TouchEvent::Pointer* action = (event.ActionIndex >= 0 && event.ActionIndex < std::int32_t(event.Count) ? &event.Pointers[event.ActionIndex] : nullptr);
+		std::int32_t actionIndex = TouchGestures::GetActionPointerIndex(event);
+		const TouchEvent::Pointer* action = (actionIndex >= 0 ? &event.Pointers[actionIndex] : nullptr);
 		bool pressed = (event.Type == TouchEventType::Down || event.Type == TouchEventType::PointerDown);
 		bool released = (event.Type == TouchEventType::Up || event.Type == TouchEventType::PointerUp);
 
@@ -384,14 +385,19 @@ namespace Jazz2::Editor
 		// them goes as the only one
 		TouchEvent gameEvent = event;
 		gameEvent.Count = 0;
+#if !defined(WITH_SDL2) && !defined(WITH_SDL3) && !defined(WITH_GLFW)
 		gameEvent.ActionIndex = -1;
+#endif
 		for (std::uint32_t i = 0; i < event.Count && i < TouchEvent::MaxPointers; i++) {
 			if (event.Pointers[i].Id == _barTouchId) {
 				continue;
 			}
+#if !defined(WITH_SDL2) && !defined(WITH_SDL3) && !defined(WITH_GLFW)
+			// An identifier stays valid as it is, an index has to follow the pointer to its new place
 			if (std::int32_t(i) == event.ActionIndex) {
 				gameEvent.ActionIndex = std::int32_t(gameEvent.Count);
 			}
+#endif
 			gameEvent.Pointers[gameEvent.Count++] = event.Pointers[i];
 		}
 		if (gameEvent.Count == 0) {

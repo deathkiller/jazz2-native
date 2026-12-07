@@ -27,8 +27,9 @@ namespace Jazz2::Editor
 		// The fingers on the screen now, those that stay keep where they started
 		SmallVector<Finger, 4> next;
 		std::int32_t releasedId = -1;
-		if (event.Type == TouchEventType::PointerUp && event.ActionIndex >= 0 && event.ActionIndex < std::int32_t(event.Count)) {
-			releasedId = event.Pointers[event.ActionIndex].Id;
+		std::int32_t actionIndex = GetActionPointerIndex(event);
+		if (event.Type == TouchEventType::PointerUp && actionIndex >= 0) {
+			releasedId = event.Pointers[actionIndex].Id;
 		}
 		if (event.Type != TouchEventType::Up) {
 			for (std::uint32_t i = 0; i < event.Count && i < TouchEvent::MaxPointers; i++) {
