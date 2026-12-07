@@ -154,8 +154,8 @@ namespace Jazz2::Editor
 					}
 					Begin(Mode::None);
 				} else {
-					// One finger is left of more, it doesn't start anything
-					Begin(Mode::Ignored);
+					// One finger is left of more, it doesn't start anything, but fingers lifted one after another still tap
+					_maxMove = std::max(_maxMove, (_fingers[0].Position - _fingers[0].Start).Length());
 				}
 				break;
 			}
