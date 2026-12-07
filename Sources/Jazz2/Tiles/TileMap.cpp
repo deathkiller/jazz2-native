@@ -4430,7 +4430,7 @@ namespace Jazz2::Tiles
 				SetTileDestructibleEventParams(tile, TileDestructType::Collapse, std::uint16_t(tileParams[0] | (tileParams[1] << 8)));
 				// The original shows each frame of the collapse for 70 / FPS + 1 ticks, 8 without an FPS
 				float periodTicks = (tileParams[2] == 0 ? 8.0f : float(70 / tileParams[2] + 1));
-				std::uint8_t periodFrames = (std::uint8_t)std::clamp((std::int32_t)std::round(periodTicks * 60.0f / 70.0f), 1, 255);
+				std::uint8_t periodFrames = (std::uint8_t)std::clamp<std::int32_t>((std::int32_t)std::round(periodTicks * 60.0f / 70.0f), 1, 255);
 				std::int32_t tileIndex = x + y * _layers[_sprLayerIndex].LayoutSize.X;
 				bool found = false;
 				for (auto& entry : _collapseFramePeriods) {

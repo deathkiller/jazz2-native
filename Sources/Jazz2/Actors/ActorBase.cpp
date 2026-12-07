@@ -522,7 +522,7 @@ namespace Jazz2::Actors
 			// The step and stick reaches are per original tick, so no sub-step may cover more than one
 			float frameTicks = timeMult * Player::LegacyFrameRateScale;
 			if (_stepUpReach > 0.0f) {
-				substepCount = std::clamp(std::max(substepCount, (std::int32_t)std::ceil(frameTicks - 0.01f)), 1, MaxMovementSubsteps);
+				substepCount = std::clamp<std::int32_t>(std::max(substepCount, (std::int32_t)std::ceil(frameTicks - 0.01f)), 1, MaxMovementSubsteps);
 			}
 			float stepX = effectiveSpeedX / substepCount;
 			float stepY = effectiveSpeedY / substepCount;

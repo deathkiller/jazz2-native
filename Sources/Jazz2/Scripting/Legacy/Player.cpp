@@ -428,7 +428,7 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			std::int32_t count = std::clamp(std::int32_t(std::ceil((Actors::Player::FireBaseHoldTicks - value) / Actors::Player::FireFastFireStepTicks)), 0, MaxFastFires);
+			std::int32_t count = std::clamp<std::int32_t>(std::int32_t(std::ceil((Actors::Player::FireBaseHoldTicks - value) / Actors::Player::FireFastFireStepTicks)), 0, MaxFastFires);
 			_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] = (std::uint8_t)((_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] & 0x1) | (count << 1));
 			return value;
 		}
