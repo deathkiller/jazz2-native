@@ -272,25 +272,25 @@ namespace Jazz2::UI::Menu
 
 		// TRANSLATORS: Slider in the touch controls layout editor to set transparency of the selected button, keep it short
 		_root->DrawStringShadow(_("Opacity"), charOffset, chrome.CenterX - HalfSpan, centerY + 1.0f,
-			IMenuContainer::FontLayer + 245, Alignment::Left,
+			IMenuContainer::FontLayer + 278, Alignment::Left,
 			Colorf(0.46f, 0.46f, 0.46f, 0.5f), 0.80f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
 
 		// Track
-		_root->DrawSolid(chrome.SliderLeft, centerY - 2.0f, IMenuContainer::FontLayer + 238, Alignment::TopLeft,
+		_root->DrawSolid(chrome.SliderLeft, centerY - 2.0f, IMenuContainer::FontLayer + 270, Alignment::TopLeft,
 			Vector2f(SliderW, 4.0f), Colorf(1.0f, 1.0f, 1.0f, 0.4f));
 		float t = (opacity - TouchButtonLayout::MinOpacity) / (1.0f - TouchButtonLayout::MinOpacity);
 		float knobX = chrome.SliderLeft + std::clamp(t, 0.0f, 1.0f) * SliderW;
-		_root->DrawSolid(chrome.SliderLeft, centerY - 2.0f, IMenuContainer::FontLayer + 240, Alignment::TopLeft,
+		_root->DrawSolid(chrome.SliderLeft, centerY - 2.0f, IMenuContainer::FontLayer + 272, Alignment::TopLeft,
 			Vector2f(knobX - chrome.SliderLeft, 4.0f), Colorf(0.35f, 0.65f, 1.0f, 0.9f));
 		// Knob
-		_root->DrawSolid(knobX - 5.0f, centerY - 7.0f, IMenuContainer::FontLayer + 242, Alignment::TopLeft,
+		_root->DrawSolid(knobX - 5.0f, centerY - 7.0f, IMenuContainer::FontLayer + 274, Alignment::TopLeft,
 			Vector2f(10.0f, 14.0f), Colorf(0.0f, 0.0f, 0.0f, 0.3f));
-		_root->DrawSolid(knobX - 4.0f, centerY - 6.0f, IMenuContainer::FontLayer + 244, Alignment::TopLeft,
+		_root->DrawSolid(knobX - 4.0f, centerY - 6.0f, IMenuContainer::FontLayer + 276, Alignment::TopLeft,
 			Vector2f(8.0f, 12.0f), Colorf(1.0f, 1.0f, 1.0f, 0.95f));
 
 		auto text = format("{}%", std::int32_t(opacity * 100.0f + 0.5f));
 		_root->DrawStringShadow(text, charOffset, chrome.CenterX + HalfSpan, centerY + 1.0f,
-			IMenuContainer::FontLayer + 245, Alignment::Right,
+			IMenuContainer::FontLayer + 278, Alignment::Right,
 			Colorf(0.46f, 0.46f, 0.46f, 0.5f), 0.80f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
 	}
 
@@ -429,8 +429,13 @@ namespace Jazz2::UI::Menu
 				float px = event.Pointers[pi].X * (float)viewSize.X;
 				float py = event.Pointers[pi].Y * (float)viewSize.Y;
 
+				// While the slider is held, other fingers must not change which button it adjusts
+				if (_sliderPointerId != -1) {
+					break;
+				}
+
 				// Opacity slider of the focused button, it takes precedence over everything below it
-				if (_focusedSlot >= 0 && _sliderPointerId == -1 && IsOnOpacitySlider(chrome, px, py)) {
+				if (_focusedSlot >= 0 && IsOnOpacitySlider(chrome, px, py)) {
 					_sliderPointerId = event.ActionId;
 					SetOpacityFromTouch(chrome, px);
 					break;

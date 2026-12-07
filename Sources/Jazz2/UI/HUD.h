@@ -4,6 +4,7 @@
 #include "Font.h"
 #include "PerformanceOverlay.h"
 #include "../LevelHandler.h"
+#include "../PreferencesCache.h"
 #include "../Actors/Player.h"
 #include "../Input/ControlScheme.h"
 #include "../Input/RgbLights.h"
