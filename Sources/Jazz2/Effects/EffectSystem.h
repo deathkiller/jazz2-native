@@ -361,7 +361,7 @@ namespace Jazz2::Effects
 		void RefreshLookColors();
 		Colorf GetLookColor(EffectLook look, std::int32_t shade, float alpha = 1.0f) const;
 		// Between two entries of the gradient, for colors that change smoothly
-		Colorf GetLookColor(EffectLook look, float shade, float alpha) const;
+		Colorf GetLookColorBlended(EffectLook look, float shade, float alpha) const;
 		std::int32_t ScaleCount(std::int32_t count) const;
 		Particle* AddParticle(ParticleKind kind, Vector2f pos, Vector2f speed, float life, EffectLook look, std::uint16_t depth);
 		Attachment* GetAttachment(EffectHandle handle);

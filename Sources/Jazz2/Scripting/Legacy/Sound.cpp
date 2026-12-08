@@ -123,7 +123,7 @@ namespace Jazz2::Scripting
 		}
 
 		// JJ2 volume is roughly 1-64 (0x40 = full) and 0 is the default of full volume; frequency 0 means the sample's natural rate
-		float gain = (volume <= 0 ? 63.0f : (float)std::min(volume, 64)) / 64.0f;
+		float gain = (volume <= 0 ? 63.0f : (float)std::min<std::int32_t>(volume, 64)) / 64.0f;
 		float pitch = (frequency <= 0 || buffer->GetFrequency() <= 0 ? 1.0f : (float)frequency / (float)buffer->GetFrequency());
 
 		return _levelHandler->PlaySfx(nullptr, {}, buffer, Vector3f(pos.X, pos.Y, 0.0f), sourceRelative, gain, pitch, SfxFlags::None);

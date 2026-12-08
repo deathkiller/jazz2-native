@@ -57,7 +57,7 @@ namespace Jazz2::Scripting
 	}
 	std::uint32_t LevelScriptLoader::GetActiveGameTicks() {
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		return std::uint32_t(std::max(_this->_onLevelUpdateLastFrame, 0));
+		return std::uint32_t(std::max<std::int32_t>(_this->_onLevelUpdateLastFrame, 0));
 	}
 
 	String getLevelFileName() {

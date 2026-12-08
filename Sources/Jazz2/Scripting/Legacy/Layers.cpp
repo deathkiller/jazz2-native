@@ -2533,7 +2533,7 @@ namespace Jazz2::Scripting
 		std::int32_t found;
 		if (lineLength <= 0 || !IsRegionMasked(AABBf((float)xPixel, (float)yPixel, (float)xPixel, (float)(yPixel + lineLength - 1))) ||
 			!FindMaskedPixel(xPixel, yPixel, 0, 1, lineLength, found)) {
-			return std::max(lineLength, 0) + 1;
+			return std::max<std::int32_t>(lineLength, 0) + 1;
 		}
 		return found + 1;
 	}

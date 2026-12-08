@@ -283,7 +283,7 @@ namespace Jazz2::Scripting
 				Recti spriteRect = base->GetFrameRect(frame);
 				if (rowCount > 0) {
 					// Only a band of rows, where it is in the whole frame (see DrawSwingingVineFrame())
-					firstRow = std::clamp(firstRow, 0, spriteRect.H);
+					firstRow = std::clamp<std::int32_t>(firstRow, 0, spriteRect.H);
 					rowCount = std::min(rowCount, spriteRect.H - firstRow);
 					if (rowCount <= 0) {
 						return;
@@ -385,7 +385,7 @@ namespace Jazz2::Scripting
 				if (base == nullptr || base->FrameCount <= 0 || base->FrameConfiguration.X <= 0) {
 					return AABBf(x, y, x, y);
 				}
-				std::int32_t frame = std::clamp(draw.Cell, 0, base->FrameCount - 1);
+				std::int32_t frame = std::clamp<std::int32_t>(draw.Cell, 0, base->FrameCount - 1);
 				std::uint8_t directionBits = std::uint8_t(draw.Direction);
 				bool flipX = (((directionBits & 0x80) != 0) != (draw.ScaleX < 0.0f));
 				bool flipY = ((((directionBits & 0x80) != 0) != ((directionBits & 0x40) != 0)) != (draw.ScaleY < 0.0f));
@@ -414,7 +414,7 @@ namespace Jazz2::Scripting
 				if (base == nullptr || base->FrameCount <= 0 || length <= 0) {
 					return;
 				}
-				frame = std::clamp(frame, 0, base->FrameCount - 1);
+				frame = std::clamp<std::int32_t>(frame, 0, base->FrameCount - 1);
 				std::int32_t frameHeight = base->GetFrameRect(frame).H;
 				if (frameHeight <= 0) {
 					return;
@@ -1904,7 +1904,7 @@ namespace Jazz2::Scripting
 			if (spritePos < 0 || order.empty()) {
 				index = -1;
 			} else {
-				std::int32_t pos = std::clamp(spritePos + (layerNumber - 4), 0, std::int32_t(order.size()) - 1);
+				std::int32_t pos = std::clamp<std::int32_t>(spritePos + (layerNumber - 4), 0, std::int32_t(order.size()) - 1);
 				index = (pos != spritePos ? order[pos] : -1);
 			}
 		} else {

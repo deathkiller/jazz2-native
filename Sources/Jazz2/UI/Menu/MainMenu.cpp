@@ -128,7 +128,7 @@ namespace Jazz2::UI::Menu
 		// A view much wider than 16:9 keeps the menu in a box with bars at the sides, unless it's shown wider
 		Vector2i viewSize = _upscalePass.GetViewSize();
 		return Rendering::UpscaleRenderPass::CalculateGameArea(viewSize, PreferencesCache::ExtendUltrawideView
-			? (float)viewSize.X / (float)std::max(viewSize.Y, 1) : Rendering::UpscaleRenderPass::MaxFillAspect);
+			? (float)viewSize.X / (float)std::max<std::int32_t>(viewSize.Y, 1) : Rendering::UpscaleRenderPass::MaxFillAspect);
 	}
 
 	void MainMenu::OnBeginFrame()

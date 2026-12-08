@@ -560,11 +560,11 @@ namespace Jazz2::Effects
 
 	Colorf EffectSystem::GetLookColor(EffectLook look, std::int32_t shade, float alpha) const
 	{
-		const Colorf& c = _lookColors[(std::int32_t)look][std::clamp(shade, 0, LookRampSize - 1)];
+		const Colorf& c = _lookColors[(std::int32_t)look][std::clamp<std::int32_t>(shade, 0, LookRampSize - 1)];
 		return Colorf(c.R, c.G, c.B, alpha);
 	}
 
-	Colorf EffectSystem::GetLookColor(EffectLook look, float shade, float alpha) const
+	Colorf EffectSystem::GetLookColorBlended(EffectLook look, float shade, float alpha) const
 	{
 		shade = std::clamp(shade, 0.0f, (float)(LookRampSize - 1));
 		std::int32_t index = std::min((std::int32_t)shade, LookRampSize - 2);
@@ -1041,8 +1041,8 @@ namespace Jazz2::Effects
 					// Cools from yellow through orange to red as it rises and shrinks
 					float shade = (float)p.Shade + std::pow(p.Age / 60.0f, 0.62f) * 7.0f;
 					float radius = p.Size + (p.SizeEnd - p.Size) * u;
-					PutDisc(GetVertices(p.Depth, DrawMode::Dithered), p.Pos, radius * 1.6f, GetLookColor(p.Look, shade, std::min(1.0f, k * 2.0f)));
-					PutDisc(GetVertices(p.Depth, DrawMode::Additive), p.Pos, radius * 2.2f, GetLookColor(p.Look, shade + 1.5f, 0.12f * k));
+					PutDisc(GetVertices(p.Depth, DrawMode::Dithered), p.Pos, radius * 1.6f, GetLookColorBlended(p.Look, shade, std::min(1.0f, k * 2.0f)));
+					PutDisc(GetVertices(p.Depth, DrawMode::Additive), p.Pos, radius * 2.2f, GetLookColorBlended(p.Look, shade + 1.5f, 0.12f * k));
 					break;
 				}
 				case ParticleKind::Twinkle: {
@@ -1080,8 +1080,8 @@ namespace Jazz2::Effects
 				// A hint of the flame it came out of, only for a moment
 				float warm = ((p.Flags & FlagWarm) != 0 ? 0.45f * std::exp(-14.0f * p.Age / 60.0f) : 0.0f);
 				auto layer = [&](float shadeOffset, float alphaScale) {
-					Colorf color = GetLookColor(p.Look, shade + shadeOffset, alpha * alphaScale);
-					return (warm > 0.01f ? Mix(color, GetLookColor(EffectLook::Fire, 2.0f + shadeOffset, alpha * alphaScale), warm) : color);
+					Colorf color = GetLookColorBlended(p.Look, shade + shadeOffset, alpha * alphaScale);
+					return (warm > 0.01f ? Mix(color, GetLookColorBlended(EffectLook::Fire, 2.0f + shadeOffset, alpha * alphaScale), warm) : color);
 				};
 
 				auto& v = GetVertices(p.Depth, DrawMode::Dithered);
@@ -1109,7 +1109,7 @@ namespace Jazz2::Effects
 		PutSolidDisc(v, pos, radius, GetLookColor(look, std::min(index + 2, LookRampSize - 1)));
 		PutSolidDisc(v, pos + Vector2f(-0.16f, -0.22f) * radius, radius * 0.78f, GetLookColor(look, index));
 		if (index <= 3 && radius > 1.8f) {
-			PutSolidDisc(v, pos + Vector2f(-0.28f, -0.34f) * radius, radius * 0.36f, GetLookColor(look, std::max(index - 1, 0)));
+			PutSolidDisc(v, pos + Vector2f(-0.28f, -0.34f) * radius, radius * 0.36f, GetLookColor(look, std::max<std::int32_t>(index - 1, 0)));
 		}
 	}
 
@@ -1416,7 +1416,7 @@ namespace Jazz2::Effects
 				if (lx > radius * 0.3f && level < 5) {
 					level++;
 				}
-				PutRect(v, (float)px, (float)py, 1.0f, 1.0f, colorOf(std::max(2, std::min(level, cap)), 1.0f));
+				PutRect(v, (float)px, (float)py, 1.0f, 1.0f, colorOf(std::max<std::int32_t>(2, std::min(level, cap)), 1.0f));
 			}
 		}
 
@@ -1658,7 +1658,7 @@ namespace Jazz2::Effects
 				continue;
 			}
 			const float seamY = GetSeamY(b);
-			const std::int32_t row = std::clamp((std::int32_t)seamY - b.MinY, 0, (std::int32_t)b.RowMinX.size() - 1);
+			const std::int32_t row = std::clamp<std::int32_t>((std::int32_t)seamY - b.MinY, 0, (std::int32_t)b.RowMinX.size() - 1);
 			const float rowMin = (float)b.RowMinX[row], rowMax = (float)b.RowMaxX[row];
 			if (rowMin >= rowMax) {
 				continue;
@@ -1669,7 +1669,7 @@ namespace Jazz2::Effects
 			const float width = rowMax - rowMin;
 			const float time = b.Age / 60.0f;
 			const float baseY = b.Origin.Y + std::floor(seamY) + 1.0f;
-			const std::int32_t count = std::clamp((std::int32_t)(width / 5.0f), 1, BodyTongues);
+			const std::int32_t count = std::clamp<std::int32_t>((std::int32_t)(width / 5.0f), 1, BodyTongues);
 			for (std::int32_t k = 0; k < count; k++) {
 				const float seed = b.TongueSeed[k];
 				const float sway = std::sin(time * 9.0f + seed) * 1.2f + std::sin(time * 23.0f + seed * 2.0f) * 0.6f;

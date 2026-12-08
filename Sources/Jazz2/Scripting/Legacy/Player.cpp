@@ -763,7 +763,7 @@ namespace Jazz2::Scripting
 		}
 		std::int32_t jjPLAYER::set_helicopter(std::int32_t value) {
 			if (_player != nullptr) {
-				_player->_copterFramesLeft = std::max(value, 0) * FrameTimer::FramesPerSecond / 70.0f;
+				_player->_copterFramesLeft = std::max<std::int32_t>(value, 0) * FrameTimer::FramesPerSecond / 70.0f;
 				ForwardChange(ScriptPlayerChange::Helicopter, value);
 			}
 			return value;
@@ -776,7 +776,7 @@ namespace Jazz2::Scripting
 		}
 		std::int32_t jjPLAYER::set_idle(std::int32_t value) {
 			if (_player != nullptr) {
-				_player->_idleTime = std::max(value, 0) * FrameTimer::FramesPerSecond / 70.0f;
+				_player->_idleTime = std::max<std::int32_t>(value, 0) * FrameTimer::FramesPerSecond / 70.0f;
 			}
 			return value;
 		}
@@ -788,7 +788,7 @@ namespace Jazz2::Scripting
 			if (_player->_inTubeTime > 0.0f) {
 				return (std::int32_t)(_player->_inTubeTime * 70.0f / FrameTimer::FramesPerSecond);
 			}
-			return std::max(_ballTime - (_levelScriptLoader->GetGameTick() - _ballTimeTick), 0);
+			return std::max<std::int32_t>(_ballTime - (_levelScriptLoader->GetGameTick() - _ballTimeTick), 0);
 		}
 		std::int32_t jjPLAYER::set_rolling(std::int32_t value) {
 			if (_player == nullptr) {
@@ -1907,7 +1907,7 @@ namespace Jazz2::Scripting
 				}
 			} else if (_player != nullptr && target != nullptr && playerHandling == HandlingEnemy && victim == nullptr) {
 				// An attacking player hurts an enemy that exists only for the script, as one a script made of another object
-				target->energy = std::int8_t(std::max(target->energy - 4, 0));
+				target->energy = std::int8_t(std::max<std::int32_t>(target->energy - 4, 0));
 				if (target->energy <= 0) {
 					target->state = sKILL;
 				}

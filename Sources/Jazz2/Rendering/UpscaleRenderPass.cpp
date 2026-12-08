@@ -96,14 +96,14 @@ namespace Jazz2::Rendering
 	Vector2i UpscaleRenderPass::CalculateFairViewSize(std::int32_t targetWidth, std::int32_t targetHeight, std::int32_t boundWidth, std::int32_t boundHeight, float maxAspect)
 	{
 		Vector2i viewSize = CalculateViewSize(targetWidth, targetHeight, boundWidth, boundHeight);
-		float ratio = (float)viewSize.X / (float)std::max(viewSize.Y, 1);
+		float ratio = (float)viewSize.X / (float)std::max<std::int32_t>(viewSize.Y, 1);
 		if (ratio <= StandardAspect + 0.01f) {
 			return viewSize;
 		}
 
 		// The width of the bound with fewer rows, the rows of the widest one beyond
 		float fillRatio = std::min(ratio, std::max(maxAspect, StandardAspect));
-		std::int32_t rows = std::clamp((std::int32_t)roundf((float)boundWidth / fillRatio), 1, boundHeight);
+		std::int32_t rows = std::clamp<std::int32_t>((std::int32_t)roundf((float)boundWidth / fillRatio), 1, boundHeight);
 		return CalculateViewSize(targetWidth, targetHeight, boundWidth, rows);
 	}
 

@@ -1506,8 +1506,8 @@ namespace Jazz2
 
 		// The viewports in the coordinates of the HUD, by their place in the part of the scene the world is shown in
 		const Rectf& hudArea = _hudGameArea;
-		const float hudScaleX = hudArea.W / (float)std::max(_gameArea.W, 1);
-		const float hudScaleY = hudArea.H / (float)std::max(_gameArea.H, 1);
+		const float hudScaleX = hudArea.W / (float)std::max<std::int32_t>(_gameArea.W, 1);
+		const float hudScaleY = hudArea.H / (float)std::max<std::int32_t>(_gameArea.H, 1);
 		for (std::size_t i = 0; i < _assignedViewports.size(); i++) {
 			Rendering::PlayerViewport& viewport = *_assignedViewports[i];
 			Recti bounds = GetPlayerViewportBounds(_gameArea, (std::int32_t)i);
@@ -3378,8 +3378,8 @@ namespace Jazz2
 			// A larger view grows the range by half of its excess on each side, so the margin past its edge stays the same
 			constexpr std::int32_t TwoTiles = TileSet::DefaultTileSize * 2;
 			Vector2i maxViewSize = GetMaxWorldViewSize();
-			std::int32_t rangeX = ActivateTileRange + (std::max(maxViewSize.X - DefaultWidth, 0) + TwoTiles - 1) / TwoTiles;
-			std::int32_t rangeY = ActivateTileRange + (std::max(maxViewSize.Y - DefaultHeight, 0) + TwoTiles - 1) / TwoTiles;
+			std::int32_t rangeX = ActivateTileRange + (std::max<std::int32_t>(maxViewSize.X - DefaultWidth, 0) + TwoTiles - 1) / TwoTiles;
+			std::int32_t rangeY = ActivateTileRange + (std::max<std::int32_t>(maxViewSize.Y - DefaultHeight, 0) + TwoTiles - 1) / TwoTiles;
 
 			std::size_t playerCount = _players.size();
 			SmallVector<AABBi, ControlScheme::MaxSupportedPlayers * 2> playerZones;

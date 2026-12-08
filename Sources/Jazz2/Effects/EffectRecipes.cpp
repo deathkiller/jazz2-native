@@ -174,7 +174,7 @@ namespace Jazz2::Effects
 			}
 			std::int32_t wispCount = ScaleCount(14);
 			for (std::int32_t i = 0; i < wispCount; i++) {
-				const float k = (float)i / (float)std::max(wispCount - 1, 1);
+				const float k = (float)i / (float)std::max<std::int32_t>(wispCount - 1, 1);
 				const float sideSign = ((i & 1) != 0 ? 1.0f : -1.0f);
 				addPuff(Vector2f(-1.0f, 0.0f), Vector2f((50.0f - 30.0f * k + _random.FastFloat(-5.0f, 5.0f)) * reach, sideSign * (8.0f + 30.0f * k) * _random.FastFloat(0.85f, 1.15f)),
 					1.6f, (4.2f + 3.0f * k) * _random.FastFloat(0.9f, 1.2f), 1.15f + 0.3f * k, 0.6f, 2.2f, 4.0f * riseScale,
@@ -190,7 +190,7 @@ namespace Jazz2::Effects
 		}
 		std::int32_t wispCount = ScaleCount(14);
 		for (std::int32_t i = 0; i < wispCount; i++) {
-			const float k = (float)i / (float)std::max(wispCount - 1, 1);
+			const float k = (float)i / (float)std::max<std::int32_t>(wispCount - 1, 1);
 			// Less spread between the wisps than in the recipe, so they keep together as one cloud
 			addPuff(Vector2f(-1.0f, 0.0f), Vector2f((115.0f - 75.0f * k + _random.FastFloat(-7.0f, 7.0f)) * reach, -6.0f - 10.0f * k + _random.FastFloat(-3.0f, 3.0f)),
 				1.4f, (3.6f + 2.6f * k) * _random.FastFloat(0.9f, 1.2f), 1.15f + 0.3f * k, 0.62f, 2.2f, 6.0f * riseScale,
@@ -345,11 +345,11 @@ namespace Jazz2::Effects
 #else
 		constexpr std::int32_t MaxBodyPixels = 2304;
 #endif
-		std::int32_t step = std::max((std::int32_t)std::ceil(std::sqrt((float)(rect.W * rect.H) / (float)MaxBodyPixels)), 1);
+		std::int32_t step = std::max<std::int32_t>((std::int32_t)std::ceil(std::sqrt((float)(rect.W * rect.H) / (float)MaxBodyPixels)), 1);
 		if (PreferencesCache::Particles == ParticleQuality::Low) {
 			step *= 2;
 		}
-		step = std::min(step, 64);
+		step = std::min<std::int32_t>(step, 64);
 
 		auto isSolid = [&](std::int32_t fx, std::int32_t fy) {
 			if (fx < 0 || fy < 0 || fx >= rect.W || fy >= rect.H) {
@@ -402,7 +402,7 @@ namespace Jazz2::Effects
 		const std::int32_t rows = body->MaxY - body->MinY;
 		body->RowMinX.assign(rows, INT16_MAX);
 		body->RowMaxX.assign(rows, INT16_MIN);
-		const float height = (float)std::max(rows, 1);
+		const float height = (float)std::max<std::int32_t>(rows, 1);
 		const float noisePhase = _random.FastFloat(0.0f, 64.0f);
 		Vector2f sum = Vector2f::Zero;
 		for (BodyPixel& pixel : body->Pixels) {
@@ -495,7 +495,7 @@ namespace Jazz2::Effects
 			// Flames, smoke and embers keep coming off the seam
 			const float strength = GetSeamStrength(b);
 			const float seamY = GetSeamY(b);
-			const std::int32_t row = std::clamp((std::int32_t)seamY - b.MinY, 0, (std::int32_t)b.RowMinX.size() - 1);
+			const std::int32_t row = std::clamp<std::int32_t>((std::int32_t)seamY - b.MinY, 0, (std::int32_t)b.RowMinX.size() - 1);
 			const std::int32_t x0 = b.RowMinX[row], x1 = b.RowMaxX[row];
 			if (strength > 0.05f && x0 < x1) {
 				auto at = [&]() {

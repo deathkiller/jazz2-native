@@ -606,7 +606,7 @@ namespace Jazz2::Scripting
 						std::int32_t sample = obj.get_var(5);
 						if (sample != 0) {
 							std::int32_t volume = 32 + std::int32_t(std::abs(obj.ySpeed) * 8.0f);
-							_levelScripts->PlaySample(Vector2f(obj.xPos, obj.yPos), sample, std::min(volume, 63), 22050 - Random().Next(0, 4096), false);
+							_levelScripts->PlaySample(Vector2f(obj.xPos, obj.yPos), sample, std::min<std::int32_t>(volume, 63), 22050 - Random().Next(0, 4096), false);
 						}
 						obj.ySpeed = -0.5f * obj.ySpeed;
 						if (std::abs(obj.ySpeed) < 0.25f) {
@@ -1335,7 +1335,7 @@ namespace Jazz2::Scripting
 						// An enemy a script made of another object hurts a player who touches it, an attack hurts it instead, as
 						// measured in JJ2+ (bees made of bullets), its behavior isn't told of it
 						if (player->HasSugarRush() || player->GetSpecialMove() != Actors::Player::SpecialMoveType::None) {
-							obj.energy = std::int8_t(std::max(obj.energy - 4, 0));
+							obj.energy = std::int8_t(std::max<std::int32_t>(obj.energy - 4, 0));
 							if (obj.energy <= 0) {
 								obj.state = sKILL;
 							}
@@ -1481,7 +1481,7 @@ namespace Jazz2::Scripting
 					return;
 				}
 				if (!goesThrough || obj.justHit == 0) {
-					obj.energy = std::int8_t(std::max(obj.energy - strength, 0));
+					obj.energy = std::int8_t(std::max<std::int32_t>(obj.energy - strength, 0));
 					obj.justHit = 5;
 					if (obj.energy <= 0) {
 						obj.state = sKILL;
@@ -1827,7 +1827,7 @@ namespace Jazz2::Scripting
 					target->energy = std::int8_t(std::clamp<std::int32_t>(enemy->GetHealth(), INT8_MIN, INT8_MAX));
 					target->_synced.Energy = target->energy;
 				} else if (target->_wrapper != nullptr && target->state != sKILL) {
-					target->energy = std::int8_t(std::max(target->energy - force, 0));
+					target->energy = std::int8_t(std::max<std::int32_t>(target->energy - force, 0));
 					target->justHit = 5;
 					if (target->energy <= 0) {
 						target->state = sKILL;
@@ -1874,7 +1874,7 @@ namespace Jazz2::Scripting
 					}
 				} else if (view != nullptr && view->_wrapper != nullptr && view->_playerHandlingSet && view->_playerHandling == 0 &&
 					view->state != sKILL) {
-					view->energy = std::int8_t(std::max(view->energy - damage, 0));
+					view->energy = std::int8_t(std::max<std::int32_t>(view->energy - damage, 0));
 					if (view->energy <= 0) {
 						view->state = sKILL;
 					}
@@ -2011,7 +2011,7 @@ namespace Jazz2::Scripting
 				}
 			};
 			auto playSample = [owner, this](std::int32_t sample, std::int32_t volume, std::int32_t frequency = 0) {
-				owner->PlaySample(Vector2f(xPos, yPos), sample, std::min(volume, 63), frequency, false);
+				owner->PlaySample(Vector2f(xPos, yPos), sample, std::min<std::int32_t>(volume, 63), frequency, false);
 			};
 			auto findPlayer = [owner, this](float maxDistanceSqr, float& distanceSqr) -> Actors::Player* {
 				Actors::Player* found = nullptr;
@@ -2112,7 +2112,7 @@ namespace Jazz2::Scripting
 				}
 				case sSTILL: {
 					if (++counter < 141) {
-						frameID = std::int8_t((counter / 6) % std::max(frameCountOf(curAnim), 1));
+						frameID = std::int8_t((counter / 6) % std::max<std::int32_t>(frameCountOf(curAnim), 1));
 					} else {
 						state = sWALK;
 						set_var(1, 0);
@@ -2231,7 +2231,7 @@ namespace Jazz2::Scripting
 				}
 				case sJUMP: {
 					counter++;
-					frameID = std::int8_t(std::min<std::int32_t>(counter / 2, std::max(frameCountOf(curAnim), 1) - 1));
+					frameID = std::int8_t(std::min<std::int32_t>(counter / 2, std::max<std::int32_t>(frameCountOf(curAnim), 1) - 1));
 					if (counter < 14) {
 						// The run-up
 						xPos += xSpeed;
@@ -2256,7 +2256,7 @@ namespace Jazz2::Scripting
 				}
 				case sFALL: {
 					if (++counter > 2) {
-						frameID = std::int8_t(std::min(frameID + 1, 22));
+						frameID = std::int8_t(std::min<std::int32_t>(frameID + 1, 22));
 						counter = 0;
 					}
 					ySpeed = std::min(ySpeed + Gravity, 6.0f);
@@ -3024,7 +3024,7 @@ namespace Jazz2::Scripting
 				coldSpot = Vector2i::Zero;
 			}
 			std::int32_t x = std::int32_t(xPos) + frameRect.X + frameRect.W / 2;
-			std::int32_t lastY = frameRect.Y + std::max(frameRect.H, 1) - 1;
+			std::int32_t lastY = frameRect.Y + std::max<std::int32_t>(frameRect.H, 1) - 1;
 
 			std::int32_t y = std::int32_t(yPos);
 			if (precise) {
@@ -3158,8 +3158,8 @@ namespace Jazz2::Scripting
 			};
 			std::int32_t count = (width * height) / 16;
 			for (std::int32_t i = 0; i < count; i++) {
-				std::int32_t x = Random().Next(0, std::max(width, 1));
-				std::int32_t y = Random().Next(0, std::max(height, 1));
+				std::int32_t x = Random().Next(0, std::max<std::int32_t>(width, 1));
+				std::int32_t y = Random().Next(0, std::max<std::int32_t>(height, 1));
 				if (colorAt(x, y) == 0) {
 					continue;
 				}

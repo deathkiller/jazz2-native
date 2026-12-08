@@ -548,7 +548,7 @@ namespace Jazz2::Rendering
 
 #if defined(RHI_CAP_POSTPROCESSING)
 		if (auto* uniform = material.Uniform("uTargetSizeInv")) {
-			uniform->SetFloatValue(1.0f / std::max(targetSize.X, 1), 1.0f / std::max(targetSize.Y, 1));
+			uniform->SetFloatValue(1.0f / std::max<std::int32_t>(targetSize.X, 1), 1.0f / std::max<std::int32_t>(targetSize.Y, 1));
 		}
 		material.SetTexture(0, *_waterCopyPass.GetTarget());
 		if (!PreferencesCache::LowWaterQuality) {

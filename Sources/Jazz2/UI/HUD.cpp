@@ -2177,7 +2177,7 @@ namespace Jazz2::UI
 		// to an even number, which puts a whole segment rather than a corner on the middle of the arc: at this
 		// density a corner there shows as a one-pixel bump at the top of an arc. Never more than the full count.
 		const std::int32_t reducedSegmentNum = 2 * (std::int32_t)ceilFast(state.SegmentSizePow[0] * (3.5f * 0.8f) * angleRange / fRadAngle360 * 0.5f);
-		segmentNum = std::max<std::int32_t>(std::min(segmentNum, reducedSegmentNum), 4);
+		segmentNum = std::max<std::int32_t>(std::min<std::int32_t>(segmentNum, reducedSegmentNum), 4);
 #endif
 		return segmentNum;
 	}

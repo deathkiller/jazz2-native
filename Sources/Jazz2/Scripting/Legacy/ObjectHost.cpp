@@ -528,7 +528,7 @@ namespace Jazz2::Scripting::Legacy
 			case lightLASERBEAM: {
 				// Not measured: a line of soft light the way the object faces, 16 px per size, ending in a brighter spot
 				constexpr float Spacing = 8.0f;
-				float length = 16.0f * std::max(size, 1);
+				float length = 16.0f * std::max<std::int32_t>(size, 1);
 				float dir = (direction < 0 ? -1.0f : 1.0f);
 				for (float d = 0.0f; d < length; d += Spacing) {
 					AddLight(lights, Vector2f(pos.X + d * dir, pos.Y), 0.0f, 14.0f, 0.5f, 0.15f);
@@ -1861,7 +1861,7 @@ namespace Jazz2::Scripting::Legacy
 
 	void ScriptObjectHost::BeSolid()
 	{
-		_solidTick = std::max(_nextTick - 1, 0);
+		_solidTick = std::max<std::int32_t>(_nextTick - 1, 0);
 		if (!_actor->GetState(Actors::ActorState::IsSolidObject) && !_actor->GetState(Actors::ActorState::IsDestroyed)) {
 			_actor->SetState(Actors::ActorState::IsSolidObject, true);
 			if (!_actor->GetState(Actors::ActorState::ForceDisableCollisions)) {
@@ -2501,7 +2501,7 @@ namespace Jazz2::Scripting::Legacy
 				obj.yPos += obj.ySpeed;
 				if (carried != 0 && obj.xAcc != 0.0f) {
 					std::int32_t step = std::int32_t(std::abs(obj.xAcc) * 65536.0f);
-					obj.set_var(7, carried > 0 ? std::max(carried - step, 0) : std::min(carried + step, 0));
+					obj.set_var(7, carried > 0 ? std::max<std::int32_t>(carried - step, 0) : std::min<std::int32_t>(carried + step, 0));
 				}
 				if (obj.xAcc != 0.0f && std::abs(obj.xSpeed) < MaxSpeed) {
 					obj.xSpeed = std::clamp(obj.xSpeed + obj.xAcc, -MaxSpeed, MaxSpeed);
@@ -3131,12 +3131,12 @@ namespace Jazz2::Scripting::Legacy
 					// 6 ticks, whatever frame the script chose before it ran (ghosts made of fat chicks)
 					sparks = (runtime_cast<Actors::Enemies::Sparks>(&actor) != nullptr);
 					const std::int32_t ticksPerFrame = (runtime_cast<Actors::Collectibles::CollectibleBase>(&actor) != nullptr ? 4 : (sparks ? 6 : 8));
-					position = std::uint32_t(std::max(age, 0) / ticksPerFrame);
+					position = std::uint32_t(std::max<std::int32_t>(age, 0) / ticksPerFrame);
 				} else if (std::int32_t(frameCount) > actor._renderer.FrameCount && actor._renderer.FrameCount > 0 && actor._renderer.AnimDuration > 0.0f) {
 					// A script made the animation longer than the graphics of the game have frames (skulls of 16
 					// are gems of 8), all of them follow each other as fast as those of the game, the frame is drawn as it is
 					float ticksPerFrame = std::max(actor._renderer.AnimDuration / actor._renderer.FrameCount * 70.0f, 1.0f);
-					position = std::uint32_t(float(std::max(age, 0)) / ticksPerFrame);
+					position = std::uint32_t(float(std::max<std::int32_t>(age, 0)) / ticksPerFrame);
 					obj._synced.LongerAnim = true;
 				} else {
 					byAge = false;
@@ -3265,7 +3265,7 @@ namespace Jazz2::Scripting::Legacy
 				platform->SetEventSpeed(obj.get_var(1));
 			}
 		} else if (auto* ambientSound = runtime_cast<Actors::Environment::AmbientSound>(&actor)) {
-			std::int32_t volume = std::clamp(obj.get_var(1), 0, 255);
+			std::int32_t volume = std::clamp<std::int32_t>(obj.get_var(1), 0, 255);
 			if (volume != ambientSound->GetVolume()) {
 				ambientSound->SetVolume(std::uint8_t(volume));
 			}
@@ -3990,7 +3990,7 @@ namespace Jazz2::Scripting
 		_lookLines = 0;
 		// Before the first update jjGameTicks is -1, scripts index arrays by it
 		std::int32_t gameTicks = _onLevelUpdateLastFrame;
-		_onLevelUpdateLastFrame = std::max(gameTicks, 0);
+		_onLevelUpdateLastFrame = std::max<std::int32_t>(gameTicks, 0);
 		// With onDraw(), some scripts choose the animation only there
 		Legacy::ScriptObjectHost::CallScriptBehavior(this, *obj, behavior, true);
 		look.CurAnim = obj->curAnim;
