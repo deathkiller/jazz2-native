@@ -29,7 +29,7 @@ namespace Jazz2::UI::Menu
 			_resizeCenterX(0.0f), _resizeCenterY(0.0f),
 			_secondaryPointerId(-1), _pinchStartDist(1.0f), _pinchStartScale(1.0f),
 			_resizingViaCorner(false), _cornerHandleX(0.0f), _cornerHandleY(0.0f),
-			_tapDownTime(-1.0f), _tapDownX(0.0f), _tapDownY(0.0f), _isDirty(false)
+			_tapDownTime(-1.0f), _tapDownX(0.0f), _tapDownY(0.0f), _sliderPointerId(-1), _isDirty(false)
 	{
 		for (std::int32_t i = 0; i < (std::int32_t)TouchButtonSlot::Count; i++) {
 			_bounceAnim[i] = 0.0f;
@@ -84,6 +84,8 @@ namespace Jazz2::UI::Menu
 		result.Row1Y = safeView.Y + 28.0f;
 		result.Row2Y = safeView.Y + 54.0f;
 		result.Row3Y = safeView.Y + 74.0f;
+		result.SliderRowY = safeView.Y + 120.0f;
+		result.SliderLeft = result.CenterX - SliderW * 0.5f;
 		return result;
 	}
 
@@ -189,6 +191,8 @@ namespace Jazz2::UI::Menu
 			DrawOutlineRect(r.CenterX, r.CenterY, r.HalfW + 4.0f, r.HalfH + 4.0f,
 				IMenuContainer::FontLayer + 258, 4.0f, Colorf(1.0f, 1.0f, 1.0f, 0.2f * pulseAlpha));
 
+			DrawOpacitySlider(chrome, PreferencesCache::TouchButtons[_focusedSlot].Opacity);
+
 			// Corner resize handle (smaller)
 			_root->DrawSolid(_cornerHandleX - 6.0f, _cornerHandleY - 6.0f,
 				IMenuContainer::FontLayer + 265, Alignment::TopLeft,
@@ -229,9 +233,65 @@ namespace Jazz2::UI::Menu
 		}
 
 		float spriteScale = hw / nativeHalf;
-		float alpha = (isFocused ? 1.0f : 0.9f);
+		// The preview shows the opacity the button will really have in the game
+		float alpha = PreferencesCache::TouchButtons[(std::int32_t)slot].Opacity;
 		_root->DrawElement(anim, -1, r.CenterX, r.CenterY, IMenuContainer::FontLayer + 250,
 			Alignment::Center, Colorf(1.0f, 1.0f, 1.0f, alpha), spriteScale, spriteScale);
+	}
+
+	bool TouchControlsOptionsSection::IsOnOpacitySlider(const ChromeLayout& chrome, float px, float py)
+	{
+		constexpr float Margin = 10.0f;
+		return (px >= chrome.SliderLeft - Margin && px <= chrome.SliderLeft + SliderW + Margin &&
+				py >= chrome.SliderRowY - Margin * 0.5f && py <= chrome.SliderRowY + SliderH + Margin * 0.5f);
+	}
+
+	void TouchControlsOptionsSection::SetOpacityFromTouch(const ChromeLayout& chrome, float px)
+	{
+		if (_focusedSlot < 0) {
+			return;
+		}
+
+		float t = std::clamp((px - chrome.SliderLeft) / SliderW, 0.0f, 1.0f);
+		// Whole 5% steps, so the displayed percentage is what is stored
+		float opacity = std::round((TouchButtonLayout::MinOpacity + t * (1.0f - TouchButtonLayout::MinOpacity)) * 20.0f) / 20.0f;
+		opacity = std::clamp(opacity, TouchButtonLayout::MinOpacity, 1.0f);
+
+		auto& layout = PreferencesCache::TouchButtons[_focusedSlot];
+		if (layout.Opacity != opacity) {
+			layout.Opacity = opacity;
+			_isDirty = true;
+		}
+	}
+
+	void TouchControlsOptionsSection::DrawOpacitySlider(const ChromeLayout& chrome, float opacity)
+	{
+		std::int32_t charOffset = 0;
+		constexpr float HalfSpan = 107.0f;	// About half of the hint text above, so that both line up
+		float centerY = chrome.SliderRowY + SliderH * 0.5f;
+
+		// TRANSLATORS: Slider in the touch controls layout editor to set transparency of the selected button, keep it short
+		_root->DrawStringShadow(_("Opacity"), charOffset, chrome.CenterX - HalfSpan, centerY + 1.0f,
+			IMenuContainer::FontLayer + 278, Alignment::Left,
+			Colorf(0.46f, 0.46f, 0.46f, 0.5f), 0.80f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
+
+		// Track
+		_root->DrawSolid(chrome.SliderLeft, centerY - 2.0f, IMenuContainer::FontLayer + 270, Alignment::TopLeft,
+			Vector2f(SliderW, 4.0f), Colorf(1.0f, 1.0f, 1.0f, 0.4f));
+		float t = (opacity - TouchButtonLayout::MinOpacity) / (1.0f - TouchButtonLayout::MinOpacity);
+		float knobX = chrome.SliderLeft + std::clamp(t, 0.0f, 1.0f) * SliderW;
+		_root->DrawSolid(chrome.SliderLeft, centerY - 2.0f, IMenuContainer::FontLayer + 272, Alignment::TopLeft,
+			Vector2f(knobX - chrome.SliderLeft, 4.0f), Colorf(0.35f, 0.65f, 1.0f, 0.9f));
+		// Knob
+		_root->DrawSolid(knobX - 5.0f, centerY - 7.0f, IMenuContainer::FontLayer + 274, Alignment::TopLeft,
+			Vector2f(10.0f, 14.0f), Colorf(0.0f, 0.0f, 0.0f, 0.3f));
+		_root->DrawSolid(knobX - 4.0f, centerY - 6.0f, IMenuContainer::FontLayer + 276, Alignment::TopLeft,
+			Vector2f(8.0f, 12.0f), Colorf(1.0f, 1.0f, 1.0f, 0.95f));
+
+		auto text = format("{}%", std::int32_t(opacity * 100.0f + 0.5f));
+		_root->DrawStringShadow(text, charOffset, chrome.CenterX + HalfSpan, centerY + 1.0f,
+			IMenuContainer::FontLayer + 278, Alignment::Right,
+			Colorf(0.46f, 0.46f, 0.46f, 0.5f), 0.80f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
 	}
 
 	void TouchControlsOptionsSection::DrawOutlineRect(float cx, float cy, float hw, float hh,
@@ -369,6 +429,18 @@ namespace Jazz2::UI::Menu
 				float px = event.Pointers[pi].X * (float)viewSize.X;
 				float py = event.Pointers[pi].Y * (float)viewSize.Y;
 
+				// While the slider is held, other fingers must not change which button it adjusts
+				if (_sliderPointerId != -1) {
+					break;
+				}
+
+				// Opacity slider of the focused button, it takes precedence over everything below it
+				if (_focusedSlot >= 0 && IsOnOpacitySlider(chrome, px, py)) {
+					_sliderPointerId = event.ActionId;
+					SetOpacityFromTouch(chrome, px);
+					break;
+				}
+
 				// Second finger while dragging → start pinch (any position)
 				if (_primaryPointerId != -1 && _secondaryPointerId == -1 && _focusedSlot >= 0) {
 					_secondaryPointerId = event.ActionId;
@@ -494,6 +566,12 @@ namespace Jazz2::UI::Menu
 			}
 
 			case TouchEventType::Move: {
+				if (_sliderPointerId != -1) {
+					std::int32_t si = event.FindPointerIndex(_sliderPointerId);
+					if (si != -1) {
+						SetOpacityFromTouch(chrome, event.Pointers[si].X * (float)viewSize.X);
+					}
+				}
 				if (_primaryPointerId == -1) break;
 				std::int32_t pi = event.FindPointerIndex(_primaryPointerId);
 				if (pi == -1) break;
@@ -577,6 +655,7 @@ namespace Jazz2::UI::Menu
 			}
 
 			case TouchEventType::Up: {
+				_sliderPointerId = -1;
 				if (_tapDownTime >= 0.0f && _tapDownTime < 30.0f && _focusedSlot >= 0) {
 					_bounceAnim[_focusedSlot] = 1.0f;
 					_root->PlaySfx("MenuSelect"_s, 0.35f);
@@ -596,7 +675,9 @@ namespace Jazz2::UI::Menu
 			}
 
 			case TouchEventType::PointerUp: {
-				if (event.ActionId == _secondaryPointerId) {
+				if (event.ActionId == _sliderPointerId) {
+					_sliderPointerId = -1;
+				} else if (event.ActionId == _secondaryPointerId) {
 					_secondaryPointerId = -1;
 					if (_editMode == EditMode::Resizing && _primaryPointerId != -1) {
 						_editMode = EditMode::Dragging;

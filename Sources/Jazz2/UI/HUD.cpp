@@ -1172,6 +1172,22 @@ namespace Jazz2::UI
 	}
 
 #if defined(NCINE_HAS_TOUCH_CONTROLS)
+	TouchButtonSlot HUD::GetTouchButtonSlot(std::uint32_t buttonIndex)
+	{
+		// Mirrors the order of RefreshTouchButtons(): D-pad (0-4), Fire, Jump, Run, ChangeWeapon, Menu, Console
+		if (buttonIndex <= 4) {
+			return TouchButtonSlot::Dpad;
+		}
+		switch (buttonIndex) {
+			case 5: return TouchButtonSlot::Fire;
+			case 6: return TouchButtonSlot::Jump;
+			case 7: return TouchButtonSlot::Run;
+			case 8: return TouchButtonSlot::ChangeWeapon;
+			case 9: return TouchButtonSlot::Menu;
+			default: return TouchButtonSlot::Console;
+		}
+	}
+
 	void HUD::OnDrawTouchButtons(Actors::Player* player)
 	{
 		bool isConsoleVisible = _levelHandler->_console->IsVisible();
@@ -1233,6 +1249,7 @@ namespace Jazz2::UI
 			}
 
 			Colorf color = (button.Action == PlayerAction::Run && player != nullptr && player->_isRunPressed ? Colorf(0.6f, 0.6f, 0.6f) : Colorf::White);
+			color.A = PreferencesCache::TouchButtons[(std::size_t)GetTouchButtonSlot(bi)].Opacity;
 
 			DrawTexture(*texture, Vector2f(roundFast(x - button.Width * 0.5f), roundFast(y - button.Height * 0.5f)),
 				TouchButtonsLayer, Vector2f(button.Width, button.Height), Vector4f(1.0f, 0.0f, 1.0f, 0.0f), color);
@@ -1244,7 +1261,7 @@ namespace Jazz2::UI
 			float dist = diff.Length();
 			Vector2f thumbPos = _joystickOrigin + (dist > _joystickMaxRadius ? diff / dist * _joystickMaxRadius : diff);
 			DrawJoystick(_joystickOrigin.X, _joystickOrigin.Y, _joystickMaxRadius, _joystickMaxRadius * 0.75f,
-				thumbPos.X, thumbPos.Y);
+				thumbPos.X, thumbPos.Y, PreferencesCache::TouchButtons[(std::size_t)TouchButtonSlot::Dpad].Opacity);
 		}
 	}
 #endif
@@ -2321,7 +2338,7 @@ namespace Jazz2::UI
 		return true;
 	}
 
-	void HUD::DrawJoystick(float centerX, float centerY, float outerRadius, float innerRadius, float thumbX, float thumbY)
+	void HUD::DrawJoystick(float centerX, float centerY, float outerRadius, float innerRadius, float thumbX, float thumbY, float opacity)
 	{
 		auto* shader = ContentResolver::Get().GetShader(PrecompiledShader::TouchCircle);
 		if (shader == nullptr) {
@@ -2349,12 +2366,12 @@ namespace Jazz2::UI
 		};
 
 		// Outer ring (translucent white ring)
-		drawCircle(centerX, centerY, outerRadius, 0.78f, Colorf(1.0f, 1.0f, 1.0f, 0.24f));
+		drawCircle(centerX, centerY, outerRadius, 0.78f, Colorf(1.0f, 1.0f, 1.0f, 0.24f * opacity));
 		// Outer ring border highlight
-		drawCircle(centerX, centerY, outerRadius, 0.90f, Colorf(1.0f, 1.0f, 1.0f, 0.44f));
+		drawCircle(centerX, centerY, outerRadius, 0.90f, Colorf(1.0f, 1.0f, 1.0f, 0.44f * opacity));
 		// Thumb (filled circle)
 		float thumbRadius = outerRadius * 0.28f;
-		drawCircle(thumbX, thumbY, thumbRadius, 0.0f, Colorf(1.0f, 1.0f, 1.0f, 0.32f));
+		drawCircle(thumbX, thumbY, thumbRadius, 0.0f, Colorf(1.0f, 1.0f, 1.0f, 0.32f * opacity));
 	}
 #endif
 

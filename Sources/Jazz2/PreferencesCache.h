@@ -217,6 +217,11 @@ namespace Jazz2
 		float Scale;
 		/** @brief Which screen corner this button is anchored to */
 		TouchButtonAnchor Anchor;
+		/** @brief Opacity of the button (@ref MinOpacity to 1.0, where 1.0 is fully opaque) */
+		float Opacity = 1.0f;
+
+		/** @brief Lowest opacity the user can set, so that a button never becomes impossible to find again */
+		static constexpr float MinOpacity = 0.1f;
 	};
 
 	/**
@@ -678,7 +683,7 @@ namespace Jazz2
 		// Where DitheringScope is in BoolOptions, Dithering0 is its lower bit
 		static constexpr std::uint32_t DitheringShift = 36;
 
-		static constexpr std::uint8_t FileVersion = 19;
+		static constexpr std::uint8_t FileVersion = 20;
 
 		PreferencesCache(const PreferencesCache&) = delete;
 		PreferencesCache& operator=(const PreferencesCache&) = delete;

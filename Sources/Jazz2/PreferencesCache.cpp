@@ -1376,6 +1376,13 @@ namespace
 						}
 					}
 
+					// Per-button touch opacity (v20+), older files keep the buttons fully opaque
+					if (version >= 20) {
+						for (std::size_t i = 0; i < (std::size_t)TouchButtonSlot::Count; i++) {
+							TouchButtons[i].Opacity = std::clamp(uc.ReadValue<std::uint8_t>() / 255.0f, TouchButtonLayout::MinOpacity, 1.0f);
+						}
+					}
+
 #if defined(NCINE_HAS_LOG_FILE)
 					EnableLogFile = ((boolOptions & BoolOptions::EnableLogFile) == BoolOptions::EnableLogFile);
 #endif
@@ -1769,6 +1776,11 @@ namespace
 		// Safe area insets (v19+), 16 bits per edge
 		for (std::size_t i = 0; i < (std::size_t)SafeAreaEdge::Count; i++) {
 			co.WriteValueAsLE<std::uint16_t>(SafeArea[i]);
+		}
+
+		// Per-button touch opacity (v20+)
+		for (std::size_t i = 0; i < (std::size_t)TouchButtonSlot::Count; i++) {
+			co.WriteValue<std::uint8_t>(std::uint8_t(std::clamp(TouchButtons[i].Opacity, TouchButtonLayout::MinOpacity, 1.0f) * 255.0f + 0.5f));
 		}
 
 		co.Dispose();
