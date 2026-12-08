@@ -2356,6 +2356,152 @@ float4 main(PsInput _input) : COLOR
 	return COLOR;
 }
 )" },
+			{ "EffectsMesh", "",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+static float2 aPosition;
+static float2 aTexCoords;
+static float4 aColor;
+static float4 gl_Position;
+static float2 vShape;
+static float4 vColor;
+
+struct VsInput
+{
+	float2 aPosition : TEXCOORD0;
+	float2 aTexCoords : TEXCOORD1;
+	float4 aColor : TEXCOORD2;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vShape : TEXCOORD0;
+	float4 vColor : TEXCOORD1;
+};
+
+VsOutput main(VsInput _input)
+{
+	aPosition = _input.aPosition;
+	aTexCoords = _input.aTexCoords;
+	aColor = _input.aColor;
+	gl_Position = mul(float4(aPosition.x, aPosition.y, 0.0, 1.0), mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	vShape = aTexCoords;
+	vColor = aColor;
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vShape = vShape;
+	_output.vColor = vColor;
+	return _output;
+}
+)",
+				R"(static float2 vShape;
+static float4 vColor;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vShape : TEXCOORD0;
+	float4 vColor : TEXCOORD1;
+};
+
+float4 main(PsInput _input) : COLOR
+{
+	vShape = _input.vShape;
+	vColor = _input.vColor;
+	float falloff = clamp(1.0 - dot(vShape, vShape), 0.0, 1.0);
+	float alpha = vColor.w * falloff * falloff;
+	COLOR = float4(vColor.xyz, alpha);
+	return COLOR;
+}
+)" },
+			{ "EffectsMesh", "DITHER",
+				R"(uniform float4x4 uProjectionMatrix;
+uniform float4x4 uViewMatrix;
+
+uniform float4x4 modelMatrix;
+uniform float4 color;
+uniform float4 texRect;
+uniform float2 spriteSize;
+
+static float2 aPosition;
+static float2 aTexCoords;
+static float4 aColor;
+static float4 gl_Position;
+static float2 vShape;
+static float4 vColor;
+
+struct VsInput
+{
+	float2 aPosition : TEXCOORD0;
+	float2 aTexCoords : TEXCOORD1;
+	float4 aColor : TEXCOORD2;
+};
+
+struct VsOutput
+{
+	float4 _clipPosition : POSITION;
+	float2 vShape : TEXCOORD0;
+	float4 vColor : TEXCOORD1;
+};
+
+VsOutput main(VsInput _input)
+{
+	aPosition = _input.aPosition;
+	aTexCoords = _input.aTexCoords;
+	aColor = _input.aColor;
+	gl_Position = mul(float4(aPosition.x, aPosition.y, 0.0, 1.0), mul(modelMatrix, mul(uViewMatrix, uProjectionMatrix)));
+	vShape = aTexCoords;
+	vColor = aColor;
+	VsOutput _output = (VsOutput)0;
+	_output._clipPosition = gl_Position;
+	_output.vShape = vShape;
+	_output.vColor = vColor;
+	return _output;
+}
+)",
+				R"(static float4 gl_FragCoord;
+static float2 vShape;
+static float4 vColor;
+static float4 COLOR;
+
+struct PsInput
+{
+	float4 _fragCoord : WPOS;
+	float2 vShape : TEXCOORD0;
+	float4 vColor : TEXCOORD1;
+};
+
+float bayer2(float2 pixel_)
+{
+	pixel_ = floor(pixel_);
+	return frac(pixel_.x * 0.5 + pixel_.y * pixel_.y * 0.75);
+}
+
+float bayer4(float2 pixel_)
+{
+	return bayer2(pixel_ * 0.5) * 0.25 + bayer2(pixel_);
+}
+
+float4 main(PsInput _input) : COLOR
+{
+	gl_FragCoord = _input._fragCoord;
+	vShape = _input.vShape;
+	vColor = _input.vColor;
+	float falloff = clamp(1.0 - dot(vShape, vShape), 0.0, 1.0);
+	float alpha = vColor.w * falloff * falloff;
+	float3 rgb = floor(vColor.xyz * 12.0 + bayer4((gl_FragCoord.xy - (4.0) * floor((gl_FragCoord.xy) / (4.0))))) * (1.0 / 12.0);
+	COLOR = float4(min(rgb, ((float3)1.0)), alpha);
+	return COLOR;
+}
+)" },
 			{ "FrozenMask", "",
 				R"(uniform float4x4 uProjectionMatrix;
 uniform float4x4 uViewMatrix;

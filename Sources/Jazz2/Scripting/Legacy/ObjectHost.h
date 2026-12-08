@@ -5,6 +5,11 @@
 #include "Definitions.h"
 #include "../../Actors/ActorBase.h"
 
+namespace Jazz2::Actors::Weapons
+{
+	class ShotBase;
+}
+
 namespace Jazz2::Scripting::Legacy
 {
 	/** @brief Animations the template of the objects of an event has in JJ2+ before a script changes them */
@@ -199,6 +204,8 @@ namespace Jazz2::Scripting::Legacy
 		bool OnPerish(Actors::ActorBase* actor, Actors::ActorBase* collider) override;
 		/** @brief Returns `true` once a crate breaks as in JJ2+, its pieces are objects then (see @ref OnPerish()), or for an object showing an animation of a script */
 		bool OwnsDebris() const override;
+		/** @brief A bullet of fire (see @ref jjOBJ::GetBulletKillEffect()) burns what it kills */
+		Actors::ParticleDebrisEffect GetKillEffect() const override;
 		/**
 		 * @brief Returns `true` for an object the level illuminates, which lights as JJ2+ has it (`LIGHT::LASER`)
 		 *
@@ -295,6 +302,15 @@ namespace Jazz2::Scripting::Legacy
 		 */
 		void RunBullet(bool draw);
 		/**
+		 * @brief Runs `BEHAVIOR::ELECTROBULLET` once on an object that isn't a bullet, as JJ2+ runs any behavior on any object
+		 *
+		 * It moves by its speeds, throws sparks about in a ring that grows and is gone after 55 ticks (fireworks of scripts
+		 * made of turtle shells).
+		 */
+		void RunElectroBullet(bool draw);
+		/** @brief Runs `BEHAVIOR::UTERUSSPIKEBALL` once on an object of the game that isn't a part of the shield of a uterus, as JJ2+ does */
+		void RunSpikeBall(bool draw);
+		/**
 		 * @brief Sets up the bullet of a weapon whose bullets a script controls as JJ2+ fires it, see @ref IsScriptedBullet()
 		 *
 		 * @p spreadSlot is -1 for the bullet angled up, 0 for the straight one and 1 for the one angled down, @p gunspotOffsetY
@@ -370,6 +386,8 @@ namespace Jazz2::Scripting::Legacy
 		 * any other one ends as hitting anything ends it.
 		 */
 		static void StopBullet(jjOBJ* bullet, Actors::ActorBase* shot);
+		/** @brief Makes a shot of the game hit an object with `causesRicochet` as JJ2+ does, it ricochets off it unless it's fire or a laser */
+		static void ApplyCausesRicochet(LevelScriptLoader* levelScripts, Actors::ActorBase* actor, Actors::Weapons::ShotBase* shot);
 		/** @brief Returns what `onIsSolid()` of the class of the behavior of a `jjOBJ` says, `true` without one */
 		static bool CallIsSolid(LevelScriptLoader* levelScripts, jjOBJ& obj);
 		/** @brief Draws the current frame of a `jjOBJ` where it is in the level (@p offsetY lower), as `jjOBJ::draw()`, translucent if @p translucent */
@@ -406,6 +424,8 @@ namespace Jazz2::Scripting::Legacy
 
 		// Prepares the context for a function of a behavior, logs why it can't be
 		static bool PrepareBehavior(asIScriptContext* ctx, asIScriptFunction* function);
+		// Makes the death of the object out of the frame it shows, as the collider kills (see Actors::ActorBase::GetKillEffect())
+		void CreateDeathEffect(Actors::ActorBase* actor, Actors::ActorBase* collider);
 
 		LevelScriptLoader* _levelScripts;
 		jjOBJ* _obj;

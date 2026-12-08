@@ -28,6 +28,7 @@
 #include "Weapons/RFShot.h"
 #include "Weapons/SeekerShot.h"
 #include "Weapons/ShieldFireShot.h"
+#include "Weapons/ShieldLaserShot.h"
 #include "Weapons/ShieldLightningShot.h"
 #include "Weapons/ShieldWaterShot.h"
 #include "Weapons/Thunderbolt.h"
@@ -54,6 +55,7 @@ namespace Jazz2::Actors
 			case EventType::WeaponRF: return std::make_shared<Weapons::RFShot>();
 			case EventType::WeaponSeeker: return std::make_shared<Weapons::SeekerShot>();
 			case EventType::WeaponShieldFire: return std::make_shared<Weapons::ShieldFireShot>();
+			case EventType::WeaponShieldLaser: return std::make_shared<Weapons::ShieldLaserShot>();
 			case EventType::WeaponShieldLightning: return std::make_shared<Weapons::ShieldLightningShot>();
 			case EventType::WeaponShieldWater: return std::make_shared<Weapons::ShieldWaterShot>();
 			case EventType::WeaponThunderbolt: return std::make_shared<Weapons::Thunderbolt>();
@@ -95,7 +97,7 @@ namespace Jazz2::Actors
 			EventType::WeaponBlaster, EventType::WeaponBouncer, EventType::WeaponElectro, EventType::WeaponFreezer,
 			EventType::WeaponPepper, EventType::WeaponRF, EventType::WeaponSeeker, EventType::WeaponThunderbolt,
 			EventType::WeaponTNT, EventType::WeaponToaster, EventType::WeaponCustom, EventType::WeaponShieldFire,
-			EventType::WeaponShieldLightning, EventType::WeaponShieldWater,
+			EventType::WeaponShieldLightning, EventType::WeaponShieldWater, EventType::WeaponShieldLaser,
 			EventType::EnemyShotBilsyFireball, EventType::EnemyShotBollyRocket, EventType::EnemyShotBubbaFireball,
 			EventType::EnemyShotDevanBullet, EventType::EnemyShotDevanFireball, EventType::EnemyShotDragonFire,
 			EventType::EnemyShotMadderHatterBulletSpit, EventType::EnemyShotMonkeyBanana, EventType::EnemyShotQueenBrick,

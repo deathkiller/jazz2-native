@@ -614,6 +614,7 @@ namespace Jazz2::UI::Menu
 
 		auto& firstPlayer = levelInit.PlayerCarryOvers[0];
 		firstPlayer.Lives = episodeContinue->State.Lives;
+		firstPlayer.FireTicks = episodeContinue->State.FireTicks;
 		firstPlayer.Score = episodeContinue->State.Score;
 		std::memcpy(firstPlayer.Gems, episodeContinue->State.Gems, sizeof(firstPlayer.Gems));
 		std::memcpy(firstPlayer.Ammo, episodeContinue->State.Ammo, sizeof(firstPlayer.Ammo));

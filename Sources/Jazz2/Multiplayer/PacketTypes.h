@@ -89,6 +89,7 @@ namespace Jazz2::Multiplayer
 		StopSfx,						/**< Stops a sound effect attached to an actor, started with @ref SfxFlags::Exclusive */
 		ServerMessage,					/**< Alert or console line of the server, formatted by the client in its own language, see @ref ServerMessageType */
 		ScriptPacket,					/**< Data the level script of the server sends to the client (`jjSendPacket()`) */
+		CreateEffect,					/**< Creates a one-shot procedural effect, see @ref Effects::EffectEvent */
 
 		CreateControllablePlayer = 110,	/**< Creates a player controllable by the client */
 		CreateRemoteActor,				/**< Creates a remote actor on the client */

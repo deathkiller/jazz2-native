@@ -6,13 +6,32 @@
 #include "../../nCine/Graphics/RenderResources.h"
 #include "../../nCine/Base/Random.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 
 namespace Jazz2::UI
 {
+	// A pooled command may still have textures of an earlier frame, which may be freed since, so every unit a canvas
+	// draws with is set - the same textures as before leave the sort key of the material as it was
+	static void SetTextureUnits(Material& material, const Texture* texture, const Texture* palette)
+	{
+		if (texture != nullptr) {
+			material.SetTexture(0, *texture);
+		} else {
+			material.SetTexture(0, nullptr);
+		}
+		if (palette != nullptr) {
+			material.SetTexture(1, *palette);
+		} else {
+			material.SetTexture(1, nullptr);
+		}
+		// The copy of the scene a keyed sprite of a level script samples
+		material.SetTexture(2, nullptr);
+	}
+
 	Canvas::Canvas()
-		: AnimTime(0.0f), _renderCommandsCount(0), _nextVisitOrder(0), _currentRenderQueue(nullptr)
+		: AnimTime(0.0f), BatchedDraws(false), _renderCommandsCount(0), _nextVisitOrder(0), _currentRenderQueue(nullptr)
 	{
 		SetVisitOrderState(SceneNode::VisitOrderState::Disabled);
 	}
@@ -29,7 +48,8 @@ namespace Jazz2::UI
 		SceneNode::OnDraw(renderQueue);
 
 		_renderCommandsCount = 0;
-		_nextVisitOrder = 0;
+		// A batch of many rectangles mustn't tie with what other nodes without a visit order draw on its layer
+		_nextVisitOrder = (BatchedDraws ? 1 : 0);
 		_currentRenderQueue = &renderQueue;
 
 		// The glyph batches start over too, each record remembering how many glyphs it took (see GlyphBatch)
@@ -50,6 +70,8 @@ namespace Jazz2::UI
 #endif
 		// The runs of rectangles too, each record keeps the commands of its batches
 		for (QuadBatch& quadBatch : _quadBatches) {
+			quadBatch.LastCount = quadBatch.Count;
+			quadBatch.Count = 0;
 			quadBatch.Open = false;
 			quadBatch.Direct = true;
 			quadBatch.StandIn = nullptr;
@@ -125,6 +147,12 @@ namespace Jazz2::UI
 			return;
 		}
 
+#if !defined(CANVAS_RETAINED_DRAWS)
+		if (BatchedDraws && blending == BlendMode::Normal && shader == nullptr && AppendQuad(&texture,
+			paletteOffset >= 0 ? QuadKind::Indexed : QuadKind::Textured, pos, z, size, clippedTexCoords, finalColor, angle, paletteOffset)) {
+			return;
+		}
+#endif
 		DrawTransformedTexture(texture, pos, z, size, clippedTexCoords, finalColor, blending, angle, paletteOffset, shader);
 
 #if defined(CANVAS_RETAINED_DRAWS)
@@ -150,55 +178,74 @@ namespace Jazz2::UI
 			return;
 		}
 
-		QuadBatch* record = GetQuadRun(texture, z);
-		if (record != nullptr) {
-			RenderBatcher::DirectBatch& batch = record->Batch;
-			if (batch.Count == batch.Capacity) {
-				// Full, the run goes on in another batch, drawn right after this one
-				RenderResources::GetRenderBatcher().EndDirectBatch(batch);
-				record->RunCapacity = std::min<std::uint32_t>(record->RunCapacity * 2, 1024);
-				record->StandIn->SetVisitOrder(TakeVisitOrder());
-				if (!BeginQuadBatch(*record)) {
-					record = nullptr;
-				}
-			}
-		}
-		if (record == nullptr) {
+		if (!AppendQuad(&texture, QuadKind::Textured, pos, z, size, clippedTexCoords, finalColor, 0.0f, -1)) {
 			DrawTransformedTexture(texture, pos, z, size, clippedTexCoords, finalColor, BlendMode::Normal, 0.0f, -1);
-			return;
+		}
+	}
+
+	bool Canvas::AppendQuad(const Texture* texture, QuadKind kind, Vector2f pos, std::uint16_t z, Vector2f size, const Vector4f& texCoords,
+		const Colorf& color, float angle, std::int32_t paletteOffset)
+	{
+		QuadBatch* record = GetQuadRun(texture, kind, z);
+		if (record == nullptr) {
+			return false;
+		}
+		RenderBatcher::DirectBatch& batch = record->Batch;
+		if (batch.Count == batch.Capacity) {
+			// Full, the run goes on in another batch, drawn right after this one
+			RenderResources::GetRenderBatcher().EndDirectBatch(batch);
+			record->RunCapacity = std::min<std::uint32_t>(record->RunCapacity * 2, 1024);
+			record->StandIn->SetVisitOrder(TakeVisitOrder());
+			if (!BeginQuadBatch(*record)) {
+				return false;
+			}
 		}
 
 		// Exactly what the command of its own would carry once committed, as a glyph in Font::DrawString()
-		RenderBatcher::DirectBatch& batch = record->Batch;
 		std::uint8_t* instance = batch.Instances + batch.Count * batch.Stride;
 		float* modelMatrix = static_cast<float*>(static_cast<void*>(instance + record->ModelMatrixOffset));
-		modelMatrix[0] = 1.0f; modelMatrix[1] = 0.0f; modelMatrix[2] = 0.0f; modelMatrix[3] = 0.0f;
-		modelMatrix[4] = 0.0f; modelMatrix[5] = 1.0f; modelMatrix[6] = 0.0f; modelMatrix[7] = 0.0f;
-		modelMatrix[8] = 0.0f; modelMatrix[9] = 0.0f; modelMatrix[10] = 1.0f; modelMatrix[11] = 0.0f;
-		modelMatrix[12] = pos.X; modelMatrix[13] = pos.Y; modelMatrix[14] = record->Depth; modelMatrix[15] = 1.0f;
+		if (std::abs(angle) > 0.01f) {
+			// Turned about its center, as a command of its own is
+			Matrix4x4f worldMatrix = Matrix4x4f::Translation(pos.X, pos.Y, 0.0f);
+			worldMatrix.Translate(size.X * 0.5f, size.Y * 0.5f, 0.0f);
+			worldMatrix.RotateZ(angle);
+			worldMatrix.Translate(size.X * -0.5f, size.Y * -0.5f, 0.0f);
+			worldMatrix[3][2] = record->Depth;
+			std::memcpy(modelMatrix, worldMatrix.Data(), 16 * sizeof(float));
+		} else {
+			modelMatrix[0] = 1.0f; modelMatrix[1] = 0.0f; modelMatrix[2] = 0.0f; modelMatrix[3] = 0.0f;
+			modelMatrix[4] = 0.0f; modelMatrix[5] = 1.0f; modelMatrix[6] = 0.0f; modelMatrix[7] = 0.0f;
+			modelMatrix[8] = 0.0f; modelMatrix[9] = 0.0f; modelMatrix[10] = 1.0f; modelMatrix[11] = 0.0f;
+			modelMatrix[12] = pos.X; modelMatrix[13] = pos.Y; modelMatrix[14] = record->Depth; modelMatrix[15] = 1.0f;
+		}
 		float* instanceColor = static_cast<float*>(static_cast<void*>(instance + record->ColorOffset));
-		instanceColor[0] = finalColor.R; instanceColor[1] = finalColor.G; instanceColor[2] = finalColor.B; instanceColor[3] = finalColor.A;
-		float* texRect = static_cast<float*>(static_cast<void*>(instance + record->TexRectOffset));
-		texRect[0] = clippedTexCoords.X; texRect[1] = clippedTexCoords.Y; texRect[2] = clippedTexCoords.Z; texRect[3] = clippedTexCoords.W;
+		instanceColor[0] = color.R; instanceColor[1] = color.G; instanceColor[2] = color.B; instanceColor[3] = color.A;
+		if (kind != QuadKind::Solid) {
+			float* texRect = static_cast<float*>(static_cast<void*>(instance + record->TexRectOffset));
+			texRect[0] = texCoords.X; texRect[1] = texCoords.Y; texRect[2] = texCoords.Z; texRect[3] = texCoords.W;
+		}
 		float* spriteSize = static_cast<float*>(static_cast<void*>(instance + record->SpriteSizeOffset));
 		spriteSize[0] = size.X;
 		spriteSize[1] = size.Y;
 		if (record->PaletteOffsetOffset >= 0) {
-			*static_cast<float*>(static_cast<void*>(instance + record->PaletteOffsetOffset)) = 0.0f;
+			*static_cast<float*>(static_cast<void*>(instance + record->PaletteOffsetOffset)) = (kind == QuadKind::Indexed ? float(paletteOffset) : 0.0f);
 		}
 		batch.Count++;
+		record->Count++;
 		// The batch is finished for what it holds after every rectangle, so it's drawn whole whenever the frame ends
 		RenderResources::GetRenderBatcher().EndDirectBatch(batch);
+		return true;
 	}
 
-	Canvas::QuadBatch* Canvas::GetQuadRun(const Texture& texture, std::uint16_t layer)
+	Canvas::QuadBatch* Canvas::GetQuadRun(const Texture* texture, QuadKind kind, std::uint16_t layer)
 	{
 		std::int32_t index = -1;
-		if (_lastQuadBatch >= 0 && _lastQuadBatch < std::int32_t(_quadBatches.size()) && _quadBatches[_lastQuadBatch].Layer == layer) {
+		if (_lastQuadBatch >= 0 && _lastQuadBatch < std::int32_t(_quadBatches.size()) && _quadBatches[_lastQuadBatch].Layer == layer &&
+			_quadBatches[_lastQuadBatch].Kind == kind) {
 			index = _lastQuadBatch;
 		} else {
 			for (std::int32_t i = 0; i < std::int32_t(_quadBatches.size()); i++) {
-				if (_quadBatches[i].Layer == layer) {
+				if (_quadBatches[i].Layer == layer && _quadBatches[i].Kind == kind) {
 					index = i;
 					break;
 				}
@@ -207,6 +254,7 @@ namespace Jazz2::UI
 				index = std::int32_t(_quadBatches.size());
 				_quadBatches.emplace_back();
 				_quadBatches[index].Layer = layer;
+				_quadBatches[index].Kind = kind;
 			}
 		}
 		_lastQuadBatch = index;
@@ -215,30 +263,45 @@ namespace Jazz2::UI
 		if (!record.Direct) {
 			return nullptr;
 		}
-		if (record.Open && record.QuadTexture == &texture) {
+		if (record.Open && record.QuadTexture == texture) {
 			return &record;
 		}
-		if (record.Open) {
-			// Another texture, the rectangles of the run before are drawn under it
-			record.Open = false;
-			_openQuadRuns--;
-		}
+		// Another texture or shader, the rectangles of the run before are drawn under it
+		EndQuadRun(layer);
 
-		bool textureChanged = (record.QuadTexture != &texture);
+		bool textureChanged = (record.QuadTexture != texture);
 		if (record.StandIn == nullptr) {
 			// The first run of the record in this frame: the stand-in, and everything its rectangles share
-			textureChanged = true;
-			record.StandIn = RentRenderCommand();
+			textureChanged = false;
+			record.StandIn = RentPooledCommand();
 			Material& material = record.StandIn->GetMaterial();
-			if (material.SetShaderProgramType(Material::ShaderProgramType::Sprite)) {
+			Shader* paletteShader = nullptr;
+			Texture* palette = nullptr;
+			if (kind == QuadKind::Indexed) {
+				paletteShader = ContentResolver::Get().GetShader(PrecompiledShader::PaletteRemap);
+				palette = ContentResolver::Get().GetPaletteTexture();
+				if (paletteShader == nullptr || palette == nullptr) {
+					record.Direct = false;
+					return nullptr;
+				}
+			}
+			const bool shaderChanged = (kind == QuadKind::Indexed
+				? material.SetShader(paletteShader)
+				: material.SetShaderProgramType(kind == QuadKind::Solid ? Material::ShaderProgramType::SpriteNoTexture : Material::ShaderProgramType::Sprite));
+			if (shaderChanged) {
 				material.ReserveUniformsDataMemory();
 				record.StandIn->GetGeometry().SetDrawParameters(PrimitiveType::TriangleStrip, 0, 4);
 				auto* textureUniform = material.Uniform(Material::TextureUniformName);
 				if (textureUniform && textureUniform->GetIntValue(0) != 0) {
 					textureUniform->SetIntValue(0); // GL_TEXTURE0
 				}
+				auto* paletteUniform = material.Uniform("uTexturePalette");
+				if (paletteUniform != nullptr) {
+					paletteUniform->SetIntValue(1); // GL_TEXTURE1
+				}
 			}
 			material.SetBlendingFactors(BlendingFactor::SrcAlpha, BlendingFactor::OneMinusSrcAlpha, BlendingFactor::One, BlendingFactor::OneMinusSrcAlpha);
+			SetTextureUnits(material, texture, palette);
 			record.StandIn->SetLayer(layer);
 
 			// Rectangles are written straight into the instances, member by member, at the offsets the stand-in's own
@@ -246,15 +309,15 @@ namespace Jazz2::UI
 			const RenderCommand::InstanceUniforms* instanceUniforms = record.StandIn->GetInstanceUniforms();
 			RHI::UniformBlockCache* instanceBlock = record.StandIn->GetInstanceBlock();
 			RHI::UniformCache* modelMatrix = (instanceBlock != nullptr ? instanceBlock->GetUniform(Material::ModelMatrixUniformName) : nullptr);
-			if (instanceUniforms == nullptr || modelMatrix == nullptr || instanceUniforms->Color == nullptr ||
-				instanceUniforms->TexRect == nullptr || instanceUniforms->SpriteSize == nullptr) {
+			if (instanceUniforms == nullptr || modelMatrix == nullptr || instanceUniforms->Color == nullptr || instanceUniforms->SpriteSize == nullptr ||
+				(kind != QuadKind::Solid && instanceUniforms->TexRect == nullptr) || (kind == QuadKind::Indexed && instanceUniforms->PaletteOffset == nullptr)) {
 				record.Direct = false;
 				return nullptr;
 			}
 			const std::uint8_t* base = instanceBlock->GetDataPointer();
 			record.ModelMatrixOffset = std::uint32_t(modelMatrix->GetDataPointer() - base);
 			record.ColorOffset = std::uint32_t(instanceUniforms->Color->GetDataPointer() - base);
-			record.TexRectOffset = std::uint32_t(instanceUniforms->TexRect->GetDataPointer() - base);
+			record.TexRectOffset = (instanceUniforms->TexRect != nullptr ? std::uint32_t(instanceUniforms->TexRect->GetDataPointer() - base) : 0);
 			record.SpriteSizeOffset = std::uint32_t(instanceUniforms->SpriteSize->GetDataPointer() - base);
 			record.PaletteOffsetOffset = (instanceUniforms->PaletteOffset != nullptr
 				? std::int32_t(instanceUniforms->PaletteOffset->GetDataPointer() - base) : -1);
@@ -265,12 +328,17 @@ namespace Jazz2::UI
 			record.StandIn->SetVisitOrder(TakeVisitOrder());
 		}
 		if (textureChanged) {
-			record.StandIn->GetMaterial().SetTexture(0, texture);
+			if (texture != nullptr) {
+				record.StandIn->GetMaterial().SetTexture(0, *texture);
+			} else {
+				record.StandIn->GetMaterial().SetTexture(0, nullptr);
+			}
 		}
-		record.QuadTexture = &texture;
+		record.QuadTexture = texture;
 
-		// Most runs are a few shapes, the room grows when it's filled
-		record.RunCapacity = 16;
+		// Most runs are a few shapes, the room grows when it's filled - the first one of the frame takes what the record took
+		// in the previous frame, a weather of hundreds of particles fits it at once
+		record.RunCapacity = (record.Count == 0 ? std::clamp<std::uint32_t>(record.LastCount, 16, 1024) : 16);
 		if (!BeginQuadBatch(record)) {
 			return nullptr;
 		}
@@ -332,7 +400,7 @@ namespace Jazz2::UI
 		// An indexed texture (palette index in the red channel) is recolored at draw time through the shared palette
 		// texture; paletteOffset selects the palette region (0 = default sprite palette). -1 = a plain RGBA texture.
 		bool indexed = (paletteOffset >= 0);
-		auto command = RentRenderCommand();
+		auto command = RentPooledCommand();
 		bool shaderChanged = (shader != nullptr
 			? command->GetMaterial().SetShader(shader)
 			: indexed
@@ -384,13 +452,7 @@ namespace Jazz2::UI
 		}
 		command->SetTransformation(worldMatrix);
 		command->SetLayer(z);
-		command->GetMaterial().SetTexture(0, texture);
-		if (indexed) {
-			Texture* palette = ContentResolver::Get().GetPaletteTexture();
-			if (palette != nullptr) {
-				command->GetMaterial().SetTexture(1, *palette);
-			}
-		}
+		SetTextureUnits(command->GetMaterial(), &texture, indexed ? ContentResolver::Get().GetPaletteTexture() : nullptr);
 
 		_currentRenderQueue->AddCommand(command);
 	}
@@ -415,7 +477,7 @@ namespace Jazz2::UI
 		}
 
 		EndQuadRun(z);
-		auto command = RentRenderCommand();
+		auto command = RentPooledCommand();
 		if (command->GetMaterial().SetShader(shader)) {
 			command->GetMaterial().ReserveUniformsDataMemory();
 			command->GetGeometry().SetDrawParameters(PrimitiveType::TriangleStrip, 0, 4);
@@ -443,8 +505,7 @@ namespace Jazz2::UI
 
 		command->SetTransformation(Matrix4x4f::Translation(pos.X, pos.Y, 0.0f));
 		command->SetLayer(z);
-		command->GetMaterial().SetTexture(0, texture);
-		command->GetMaterial().SetTexture(1, palette);
+		SetTextureUnits(command->GetMaterial(), &texture, &palette);
 
 		_currentRenderQueue->AddCommand(command);
 	}
@@ -479,8 +540,13 @@ namespace Jazz2::UI
 			return;
 		}
 
+#if !defined(CANVAS_RETAINED_DRAWS)
+		if (BatchedDraws && blending == BlendMode::Normal && AppendQuad(nullptr, QuadKind::Solid, pos, z, size, Vector4f::Zero, finalColor, angle, -1)) {
+			return;
+		}
+#endif
 		EndQuadRun(z);
-		auto command = RentRenderCommand();
+		auto command = RentPooledCommand();
 		if (command->GetMaterial().SetShaderProgramType(Material::ShaderProgramType::SpriteNoTexture)) {
 			command->GetMaterial().ReserveUniformsDataMemory();
 			command->GetGeometry().SetDrawParameters(PrimitiveType::TriangleStrip, 0, 4);
@@ -519,7 +585,7 @@ namespace Jazz2::UI
 		}
 		command->SetTransformation(worldMatrix);
 		command->SetLayer(z);
-		command->GetMaterial().SetTexture(0, nullptr);
+		SetTextureUnits(command->GetMaterial(), nullptr, nullptr);
 
 		_currentRenderQueue->AddCommand(command);
 	}
@@ -534,7 +600,7 @@ namespace Jazz2::UI
 
 	RenderCommand* Canvas::RentGlyphCommand(const Texture& fontTexture, Shader* colorizeShader)
 	{
-		RenderCommand* command = RentRenderCommand();
+		RenderCommand* command = RentPooledCommand();
 		command->SetType(RenderCommand::Type::Text);
 		const bool shaderChanged = (colorizeShader != nullptr
 			? command->GetMaterial().SetShader(colorizeShader)
@@ -556,7 +622,7 @@ namespace Jazz2::UI
 		} else {
 			command->GetMaterial().SetBlendingFactors(BlendingFactor::SrcAlpha, BlendingFactor::OneMinusSrcAlpha, BlendingFactor::One, BlendingFactor::OneMinusSrcAlpha);
 		}
-		command->GetMaterial().SetTexture(fontTexture);
+		SetTextureUnits(command->GetMaterial(), &fontTexture, nullptr);
 		return command;
 	}
 
@@ -788,15 +854,18 @@ namespace Jazz2::UI
 
 	RenderCommand* Canvas::RentRenderCommand()
 	{
+		RenderCommand* command = RentPooledCommand();
+		// Textures of a previous frame may be freed since, an untextured draw (the transition) would bind them
+		SetTextureUnits(command->GetMaterial(), nullptr, nullptr);
+		return command;
+	}
+
+	RenderCommand* Canvas::RentPooledCommand()
+	{
 		RenderCommand* command;
 		if (_renderCommandsCount < _renderCommands.size()) {
 			command = _renderCommands[_renderCommandsCount].get();
 			command->SetType(RenderCommand::Type::Sprite);
-			// Textures of a previous frame may be freed since, an untextured draw (the transition) would bind them
-			command->GetMaterial().SetTexture(0, nullptr);
-			command->GetMaterial().SetTexture(1, nullptr);
-			// The same for the copy of the scene a keyed sprite of a level script samples at unit 2
-			command->GetMaterial().SetTexture(2, nullptr);
 		} else {
 			command = _renderCommands.emplace_back(std::make_unique<RenderCommand>(RenderCommand::Type::Sprite)).get();
 			command->GetMaterial().SetBlendingEnabled(true);

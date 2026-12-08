@@ -1,6 +1,7 @@
 ﻿#include "ToasterShot.h"
 #include "../Player.h"
 #include "../../ILevelHandler.h"
+#include "../../Effects/EffectSystem.h"
 #include "../../Tiles/TileMap.h"
 
 #include "../../../nCine/Base/Random.h"
@@ -32,9 +33,14 @@ namespace Jazz2::Actors::Weapons
 
 		SetAnimation(state);
 
-		// A flame lasts as long as its animation
+		// A flame lasts as long as its animation, which shows a frame every 8 ticks as measured in the original; at the
+		// frame rate of the metadata it ran out sooner and showed its first frame again just before the flame was gone
 		std::int32_t frameCount = (_currentAnimation != nullptr ? _currentAnimation->FrameCount : 0);
 		_timeLeft = (frameCount > 0 ? float(frameCount) * TicksPerAnimFrame : 35.0f) * TicksToFrames;
+		if (frameCount > 0) {
+			_renderer.AnimDuration = float(frameCount) * TicksPerAnimFrame / 70.0f;
+			_renderer.LoopMode = AnimationLoopMode::Once;
+		}
 
 		async_return true;
 	}
@@ -161,7 +167,29 @@ namespace Jazz2::Actors::Weapons
 			}
 		}
 
+		// Burning drops fall off the flame once it's out of the gun
+		if (auto* effects = _levelHandler->GetEffects()) {
+			if (_renderer.IsDrawEnabled()) {
+				if (!effects->IsAttached(_effect)) {
+					// The powered-up flame burns blue
+					_effect = effects->CreateFlame(_pos, (_upgrades & 0x01) != 0 ? Effects::EffectLook::Volt : Effects::EffectLook::FireUpgraded,
+						_renderer.GetLayer());
+				}
+				effects->UpdateAttached(_effect, _pos);
+				// Fewer drops as the flame dies down, none in its last moments
+				float progress = (_renderer.AnimDuration > 0.0f ? _renderer.AnimTime / _renderer.AnimDuration : 0.0f);
+				effects->SetAttachedIntensity(_effect, (0.65f - progress) / 0.25f);
+			}
+		}
+
 		ShotBase::OnUpdate(timeMult);
+	}
+
+	bool ToasterShot::OnPerish(ActorBase* collider)
+	{
+		ReleaseEffect();
+
+		return ShotBase::OnPerish(collider);
 	}
 
 	void ToasterShot::OnUpdateHitbox()

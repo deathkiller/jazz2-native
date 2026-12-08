@@ -462,6 +462,7 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/RFShot.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/SeekerShot.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShieldFireShot.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShieldLaserShot.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShieldLightningShot.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShieldWaterShot.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShotBase.cpp
@@ -475,6 +476,8 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Input/ControlScheme.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Input/RgbLights.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Input/RumbleProcessor.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Effects/EffectRecipes.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Effects/EffectSystem.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/BlurRenderPass.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/CombineRenderer.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/LightingRenderer.cpp

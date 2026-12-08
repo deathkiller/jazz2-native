@@ -34,6 +34,10 @@ namespace Jazz2::Actors::Enemies
 		BatState GetBatState() const {
 			return _batState;
 		}
+		/** @brief Returns the vertical speed in px per tick of the original while it flies */
+		float GetSpeedPerTickY() const {
+			return _speedPerTickY;
+		}
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

@@ -3,6 +3,7 @@
 #include "../../PreferencesCache.h"
 
 #include "../../../nCine/I18n.h"
+#include "../../../nCine/Graphics/RHI/RhiFwd.h"
 
 #include <algorithm>
 #include <Utf8.h>
@@ -73,6 +74,14 @@ namespace Jazz2::UI::Menu
 				_root->ApplyPreferencesChanges(ChangedPreferencesType::MainMenu);
 				_isDirty = true;
 			})->ArrowSpacing = WideArrowSpacing;
+#if defined(RHI_CAP_SHADERS) && defined(RHI_CAP_FRAMEBUFFERS)
+		// Procedural weapon effects, drawn only by backends with programmable shaders (see Effects::EffectSystem)
+		// TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
+		list->Add<ChoiceItem>(_("Volumetric Effects"),
+			// TRANSLATORS: Option for on/off items in Options > Gameplay > Enhancements section
+			[]() -> StringView { return (PreferencesCache::VolumetricEffects ? _("Enabled") : _("Disabled")); },
+			[this](std::int32_t) { PreferencesCache::VolumetricEffects = !PreferencesCache::VolumetricEffects; _isDirty = true; })->ArrowSpacing = WideArrowSpacing;
+#endif
 		// TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 		list->Add<ChoiceItem>(_("Ledge Climbing"),
 			// TRANSLATORS: Option for on/off items in Options > Gameplay > Enhancements section

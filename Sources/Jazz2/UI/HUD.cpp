@@ -714,7 +714,7 @@ namespace Jazz2::UI
 				}
 
 				if (shouldDrawLives) {
-					if (lives < UINT8_MAX) {
+					if (lives != PlayerCarryOver::InfiniteLives) {
 						stringBuffer[0] = 'x';
 						i32tos(lives, stringBuffer + 1);
 
@@ -786,7 +786,7 @@ namespace Jazz2::UI
 
 			if (shouldDrawLives) {
 				if (lives > 0) {
-					if (lives < UINT8_MAX) {
+					if (lives != PlayerCarryOver::InfiniteLives) {
 						stringBuffer[0] = 'x';
 						i32tos(lives, stringBuffer + 1);
 						if constexpr (Font::ShadowsEnabled) {
@@ -951,6 +951,13 @@ namespace Jazz2::UI
 			DrawGraphics(customIcon, -1, pos.X, pos.Y, MainLayer, Alignment::BottomRight, Colorf::White);
 			return;
 		}
+#if defined(WITH_ANGELSCRIPT)
+		// A weapon of the script shows its own sprite, when the hook of the weapons leaves the HUD to the game
+		if (_levelHandler->_scripts != nullptr && _levelHandler->_scripts->DrawWeaponIcon(this, player, weapon, Vector2f(right - 40.0f, bottom - 2.0f),
+			false, MainLayer, Font::ShadowsEnabled ? std::int32_t(ShadowLayer) : -1, 1.0f, 1.0f)) {
+			return;
+		}
+#endif
 
 		auto* res = _metadata->FindAnimation(currentWeaponAnim);
 		if (res != nullptr) {
@@ -1865,7 +1872,15 @@ namespace Jazz2::UI
 				if (customIcon != nullptr) {
 					DrawGraphics(customIcon, -1, topLeft.X, topLeft.Y, MainLayer + 10, align, weaponColor, scale, scale);
 					drawn = true;
-				} else if ((WeaponType)i == WeaponType::Blaster) {
+				}
+#if defined(WITH_ANGELSCRIPT)
+				// A weapon of the script shows its own sprite
+				if (!drawn && _levelHandler->_scripts != nullptr) {
+					drawn = _levelHandler->_scripts->DrawWeaponIcon(this, player, (WeaponType)i, Vector2f(center.X + x, center.Y + y),
+						true, MainLayer + 10, -1, weaponColor.A, scale);
+				}
+#endif
+				if (!drawn && (WeaponType)i == WeaponType::Blaster) {
 					std::int32_t paletteOffset = player->GetPaletteOffset();
 					if (paletteOffset >= 0) {
 						if (_metadataIndexed == nullptr) {

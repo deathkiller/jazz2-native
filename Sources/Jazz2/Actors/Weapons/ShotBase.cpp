@@ -2,10 +2,12 @@
 #include "../../ILevelHandler.h"
 #include "../../Tiles/TileMap.h"
 #include "../../Events/EventMap.h"
+#include "../../Effects/EffectSystem.h"
 #include "../Player.h"
 #include "../SolidObjectBase.h"
 #include "../Enemies/EnemyBase.h"
 
+#include "../../../nCine/Base/Algorithms.h"
 #include "../../../nCine/Base/Random.h"
 #include "../../../nCine/Application.h"
 
@@ -16,7 +18,7 @@ namespace Jazz2::Actors::Weapons
 	ShotBase::ShotBase()
 		: _lastRicochet(nullptr), _timeLeft(0), _carriedSpeedX(0.0f), _acceleration(0.0f), _accelerationDir(Vector2f::Zero),
 			_gunspotPos(Vector2f::Zero), _speedCap(0.0f), _timeRate(1.0f), _strength(0), _ricochetCount(0), _ricochetLimit(0), _upgrades(0),
-			_fired(0), _carriedDecays(false), _frozenDuration(0.0f)
+			_fired(0), _carriedDecays(false), _effect{}, _frozenDuration(0.0f)
 	{
 	}
 
@@ -116,6 +118,25 @@ namespace Jazz2::Actors::Weapons
 		return false;
 	}
 
+	ParticleDebrisEffect ShotBase::GetKillEffect()
+	{
+		// A script that changed the shot decides first
+		ParticleDebrisEffect effect = ActorBase::GetKillEffect();
+		if (effect != ParticleDebrisEffect::Unknown) {
+			return effect;
+		}
+		// The Electro is a fire weapon as measured in the original, so it burns too; a custom weapon dies as the one it's made from
+		switch (GetWeaponType()) {
+			case WeaponType::Toaster:
+			case WeaponType::Electro:
+				return ParticleDebrisEffect::Fire;
+			case WeaponType::Thunderbolt:
+				return ParticleDebrisEffect::Lightning;
+			default:
+				return ParticleDebrisEffect::Unknown;
+		}
+	}
+
 	void ShotBase::TriggerRicochet(ActorBase* other)
 	{
 		TimeStamp now = TimeStamp::Now();
@@ -175,6 +196,47 @@ namespace Jazz2::Actors::Weapons
 		_speed.X = -_speed.X;
 		_accelerationDir.X = -_accelerationDir.X;
 		_speed.Y = std::clamp(-_speed.Y + Random().NextFloat(-RicochetRandomSpeedY, RicochetRandomSpeedY) * TickSpeedScale, -maxSpeedY, maxSpeedY);
+	}
+
+	void ShotBase::CreateRicochetEffect(Vector2f pos, Vector2f speedBefore, Effects::EffectLook look, float scale)
+	{
+		Effects::EffectEvent e;
+		e.Kind = Effects::EffectKind::Ricochet;
+		e.Look = look;
+		e.Depth = (std::uint16_t)(_renderer.GetLayer() + 2);
+		// At the surface the shot glanced off, a little ahead of where it was
+		e.Pos = (speedBefore.SqrLength() > 0.0001f ? pos + speedBefore.Normalized() * 3.0f : pos);
+		e.AngleIn = atan2Approx(speedBefore.Y, speedBefore.X);
+		e.AngleOut = atan2Approx(_speed.Y, _speed.X + _carriedSpeedX);
+		e.Scale = scale;
+		e.Anchor = nullptr;
+		_levelHandler->HandleCreateEffect(e);
+	}
+
+	bool ShotBase::IsEffectDrawn()
+	{
+		auto* effects = _levelHandler->GetEffects();
+		return (effects != nullptr && effects->IsAttached(_effect));
+	}
+
+	bool ShotBase::IsTarget(ActorBase* actor)
+	{
+		bool isTarget = actor->CanCauseDamage(this);
+#if defined(WITH_ANGELSCRIPT)
+		// A level script may take an object off the list of targets
+		if (isTarget && actor->GetUpdateOverride() != nullptr && !actor->GetUpdateOverride()->IsTarget()) {
+			isTarget = false;
+		}
+#endif
+		return isTarget;
+	}
+
+	void ShotBase::ReleaseEffect()
+	{
+		if (auto* effects = _levelHandler->GetEffects()) {
+			effects->ReleaseAttached(_effect);
+		}
+		_effect = {};
 	}
 
 	void ShotBase::TryMovement(float timeMult, TileCollisionParams& params)

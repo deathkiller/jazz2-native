@@ -37,6 +37,12 @@ namespace Jazz2
 		class Player;
 	}
 
+	namespace Effects
+	{
+		class EffectSystem;
+		struct EffectEvent;
+	}
+
 	/** @brief How @ref ILevelHandler::OverrideCameraView() changes the camera of a player on an axis */
 	enum class CameraOverride : std::uint8_t
 	{
@@ -86,6 +92,13 @@ namespace Jazz2
 		virtual Events::EventMap* EventMap() = 0;
 		/** @brief Returns tile map for the level */
 		virtual Tiles::TileMap* TileMap() = 0;
+		/**
+		 * @brief Returns procedural effects of the level
+		 *
+		 * Returns `nullptr` if they are switched off (see @ref PreferencesCache::VolumetricEffects), not supported or
+		 * there is nothing to draw them (a server). Objects then draw their sprites instead.
+		 */
+		virtual Effects::EffectSystem* GetEffects() = 0;
 
 		/** @brief Return current difficulty */
 		virtual GameDifficulty GetDifficulty() const = 0;
@@ -262,8 +275,19 @@ namespace Jazz2
 		virtual void HandleActivateSugarRush(Actors::Player* player) = 0;
 		/** @brief Called when an object creates a particle debris on perish */
 		virtual void HandleCreateParticleDebrisOnPerish(const Actors::ActorBase* self, Actors::ParticleDebrisEffect effect, Vector2f speed) = 0;
+		/** @brief Returns `true` if the event of a tile makes no object (a level script made the objects of the event inactive) */
+		virtual bool IsEventSpawnSuppressed(EventType type, const std::uint8_t* params) {
+			return false;
+		}
 		/** @brief Called when an object creates a sprite debris */
 		virtual void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity) = 0;
+		/**
+		 * @brief Called when an object creates a one-shot procedural effect
+		 *
+		 * Spawns it if the effects are drawn here (see @ref GetEffects()) and sends it to remote peers of a non-local
+		 * session, which is why it's called even where nothing draws it.
+		 */
+		virtual void HandleCreateEffect(const Effects::EffectEvent& e) = 0;
 		/** @brief Shows a text notification */
 		virtual void ShowLevelText(StringView text, Actors::ActorBase* initiator = nullptr) = 0;
 		/** @brief Returns a level text */

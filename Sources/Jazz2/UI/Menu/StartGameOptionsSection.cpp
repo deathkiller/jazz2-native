@@ -379,7 +379,7 @@ namespace Jazz2::UI::Menu
 		}
 
 		if (PreferencesCache::AllowCheatsLives) {
-			levelInit.PlayerCarryOvers[0].Lives = UINT8_MAX;
+			levelInit.PlayerCarryOvers[0].Lives = PlayerCarryOver::InfiniteLives;
 			levelInit.CheatsUsed = true;
 		}
 

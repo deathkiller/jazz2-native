@@ -366,6 +366,9 @@
     <ClInclude Include="Jazz2\Rendering\PolylineRenderer.h" />
     <ClInclude Include="Jazz2\Rendering\UpscaleRenderPass.h" />
     <ClInclude Include="Jazz2\Rendering\WaterRenderer.h" />
+    <ClInclude Include="Jazz2\Effects\EffectEvent.h" />
+    <ClInclude Include="Jazz2\Effects\EffectLooks.h" />
+    <ClInclude Include="Jazz2\Effects\EffectSystem.h" />
     <ClInclude Include="Jazz2\Rendering\XRayMaskRenderer.h" />
     <ClInclude Include="Jazz2\UI\Menu\UserProfileOptionsSection.h" />
     <ClInclude Include="Jazz2\UI\Menu\TextInputBuffer.h" />
@@ -448,7 +451,9 @@
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemotablePlayer.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteActor.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteElectroShot.h" />
+    <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteLaserBeam.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteThunderbolt.h" />
+    <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteTracedShot.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemotePlayerOnServer.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\StateInterpolationBuffer.h" />
     <ClInclude Include="Jazz2\Actors\Solid\AmmoBarrel.h" />
@@ -477,6 +482,7 @@
     <ClInclude Include="Jazz2\Actors\Weapons\RFShot.h" />
     <ClInclude Include="Jazz2\Actors\Weapons\SeekerShot.h" />
     <ClInclude Include="Jazz2\Actors\Weapons\ShieldFireShot.h" />
+    <ClInclude Include="Jazz2\Actors\Weapons\ShieldLaserShot.h" />
     <ClInclude Include="Jazz2\Actors\Weapons\ShieldLightningShot.h" />
     <ClInclude Include="Jazz2\Actors\Weapons\ShieldWaterShot.h" />
     <ClInclude Include="Jazz2\Actors\Weapons\Thunderbolt.h" />
@@ -1117,7 +1123,9 @@
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemotablePlayer.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteActor.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteElectroShot.cpp" />
+    <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteLaserBeam.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteThunderbolt.cpp" />
+    <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteTracedShot.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemotePlayerOnServer.cpp" />
     <ClCompile Include="Jazz2\Actors\Solid\AmmoBarrel.cpp" />
     <ClCompile Include="Jazz2\Actors\Solid\AmmoCrate.cpp" />
@@ -1145,6 +1153,7 @@
     <ClCompile Include="Jazz2\Actors\Weapons\RFShot.cpp" />
     <ClCompile Include="Jazz2\Actors\Weapons\SeekerShot.cpp" />
     <ClCompile Include="Jazz2\Actors\Weapons\ShieldFireShot.cpp" />
+    <ClCompile Include="Jazz2\Actors\Weapons\ShieldLaserShot.cpp" />
     <ClCompile Include="Jazz2\Actors\Weapons\ShieldLightningShot.cpp" />
     <ClCompile Include="Jazz2\Actors\Weapons\ShieldWaterShot.cpp" />
     <ClCompile Include="Jazz2\Actors\Weapons\Thunderbolt.cpp" />
@@ -1199,6 +1208,8 @@
     <ClCompile Include="Jazz2\Rendering\PolylineRenderer.cpp" />
     <ClCompile Include="Jazz2\Rendering\UpscaleRenderPass.cpp" />
     <ClCompile Include="Jazz2\Rendering\WaterRenderer.cpp" />
+    <ClCompile Include="Jazz2\Effects\EffectRecipes.cpp" />
+    <ClCompile Include="Jazz2\Effects\EffectSystem.cpp" />
     <ClCompile Include="Jazz2\Rendering\XRayMaskRenderer.cpp" />
     <ClCompile Include="Jazz2\Resources.cpp" />
     <ClCompile Include="Jazz2\Scripting\Legacy\AnimationTables.cpp" />

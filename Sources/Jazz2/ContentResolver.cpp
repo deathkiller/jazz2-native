@@ -145,7 +145,7 @@ namespace Jazz2
 	// Cache-busting version of the precompiled shader set - bump whenever any ".shader" source in
 	// "Sources/Shaders/" or the ShaderCompiler artifact format changes, so stale binary program caches
 	// are invalidated (12 = the switch from embedded sources to ShaderCompiler-generated artifacts)
-	static constexpr std::uint64_t ShadersVersion = 26;
+	static constexpr std::uint64_t ShadersVersion = 31;
 
 	ContentResolver& ContentResolver::Get()
 	{
@@ -3671,6 +3671,17 @@ namespace Jazz2
 			shader->SetAttribute(Material::PositionAttributeName, Stride, reinterpret_cast<void*>(0 * sizeof(float)));
 			shader->SetAttribute(Material::TexCoordsAttributeName, Stride, reinterpret_cast<void*>(2 * sizeof(float)));
 			shader->SetAttribute(Material::ColorAttributeName, Stride, reinterpret_cast<void*>(4 * sizeof(float)));
+		}
+		// The same vertex format, filled in Effects::EffectSystem::OnDraw()
+		_precompiledShaders[(std::int32_t)PrecompiledShader::EffectsMesh] = CompileShader("EffectsMesh", ShadersGen::EffectsMesh);
+		_precompiledShaders[(std::int32_t)PrecompiledShader::EffectsMeshDither] = CompileShader("EffectsMeshDither", ShadersGen::EffectsMesh, "DITHER");
+		for (PrecompiledShader id : { PrecompiledShader::EffectsMesh, PrecompiledShader::EffectsMeshDither }) {
+			if (Shader* shader = _precompiledShaders[(std::int32_t)id].get()) {
+				constexpr std::int32_t Stride = 8 * sizeof(float);
+				shader->SetAttribute(Material::PositionAttributeName, Stride, reinterpret_cast<void*>(0 * sizeof(float)));
+				shader->SetAttribute(Material::TexCoordsAttributeName, Stride, reinterpret_cast<void*>(2 * sizeof(float)));
+				shader->SetAttribute(Material::ColorAttributeName, Stride, reinterpret_cast<void*>(4 * sizeof(float)));
+			}
 		}
 #endif
 

@@ -105,9 +105,16 @@ namespace Jazz2::Actors::Bosses
 		{
 			friend class Queen;
 
+		public:
+			InvisibleBlock();
+
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 			void OnUpdate(float timeMult) override;
+
+		private:
+			// The queen moved it since its last update, it's solid only then (a script behavior of hers doesn't move it)
+			bool _movedByOwner;
 		};
 #endif
 
@@ -121,6 +128,7 @@ namespace Jazz2::Actors::Bosses
 		std::shared_ptr<InvisibleBlock> _block;
 
 		void SetShielded(bool value);
+		void UpdateBlock();
 		bool IsPlayerInRegion();
 		void ChooseAction();
 		void StartScream();

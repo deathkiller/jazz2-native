@@ -313,6 +313,8 @@ namespace Jazz2::Scripting
 		std::uint32_t GetOriginalEvent(std::int32_t x, std::int32_t y);
 		/** @brief Changes the event of a tile to one of the original, as `jjEventSet()` and `jjParameterSet()` do */
 		void SetOriginalEvent(std::int32_t x, std::int32_t y, std::uint32_t eventWord);
+		/** @brief Returns `true` if a script made the template of the objects of an event `BEHAVIOR::INACTIVE`, its tiles make none then */
+		bool IsEventTemplateInactive(EventType type, const std::uint8_t* params);
 
 		/**
 		 * @brief Spawns an object from an original JJ2 event ID at the given pixel position
@@ -370,6 +372,8 @@ namespace Jazz2::Scripting
 		bool ApplyClientHit(Actors::Player* player, std::uint16_t sequence, std::int8_t slot, Actors::ActorBase* target, float maxDistance);
 		/** @brief Forgets a bullet that is gone, see @ref ReportBulletHits() */
 		void ForgetBullet(const Actors::ActorBase* bullet);
+		/** @brief Called right before an object is removed from the level, its view sees what became of it once more */
+		void OnActorDestroyed(Actors::ActorBase* actor);
 		/** @brief Has a shot hit an object only the scripts have, which finds the shots itself otherwise, `false` if @p target isn't one */
 		bool HitScriptOnlyObject(Actors::ActorBase* target, Actors::ActorBase* shot);
 		/** @brief Fires a weapon of the game for a player of a client as its `jjPLAYER::fireBullet()` did there, `true` if a shot left */
@@ -483,7 +487,15 @@ namespace Jazz2::Scripting
 		/** @brief Tells the clients of a sample a script of an object played, see @ref IsReplicatingEffects() */
 		void ReplicateSample(Vector2f pos, std::int32_t sampleId, std::int32_t volume, std::int32_t frequency);
 		/** @brief Tells the clients of a frame a script of an object burst into particles, see @ref IsReplicatingEffects() */
-		void ReplicatePixelExplosion(float x, float y, std::uint32_t frame, std::int32_t direction);
+		void ReplicatePixelExplosion(float x, float y, std::uint32_t frame, std::int32_t direction, std::int32_t style);
+		/**
+		 * @brief Makes the death of an object of a script out of the frame it shows, as the objects of the game die
+		 *
+		 * For the deaths the game makes (a bullet kills the object), not the particles a script asks for. @p pos is where
+		 * the hotspot of the frame is, @p direction flips it when negative. The clients see it too, see @ref IsReplicatingEffects().
+		 */
+		void CreateFrameDeathEffect(Vector2f pos, std::uint32_t frame, std::int32_t direction, Actors::ParticleDebrisEffect effect, Vector2f speed,
+			std::uint16_t depth);
 		/** @brief On a client, plays a sample or bursts a frame the scripts of the server did */
 		void PlayRemoteEffect(Stream& src);
 		/**
@@ -533,6 +545,19 @@ namespace Jazz2::Scripting
 		void OnWeaponSprite(std::uint32_t slot, bool powered, std::uint32_t firstFrame, std::uint32_t frameCount);
 		/** @brief Returns the frames of the sprite a weapon of the script shows on the screen, see @ref OnWeaponSprite(), `false` if it has none */
 		bool GetWeaponSprite(std::uint32_t slot, bool powered, std::uint32_t& firstFrame, std::uint32_t& frameCount) const;
+		/**
+		 * @brief Called by the hook of the weapons of a script while it draws the ammo, returns `true` if the game draws its own HUD
+		 *		of the weapon instead, with the sprite of the weapon as the icon (see @ref DrawWeaponIcon())
+		 */
+		bool OnGameDrawsWeaponHud(Legacy::jjPLAYER* player);
+		/**
+		 * @brief Draws the sprite a weapon of the script shows on the screen as its icon in the HUD, returns `false` if it has none
+		 *
+		 * The icon is scaled down to the size of the icons of the game. It's centered at @p pos, or it ends at @p pos to the right
+		 * and at the bottom, as the icon next to the ammo is. A shadow is drawn below it only if @p shadowZ isn't negative.
+		 */
+		bool DrawWeaponIcon(UI::Canvas* canvas, Actors::Player* player, WeaponType weapon, Vector2f pos, bool centered, std::uint16_t z,
+			std::int32_t shadowZ, float alpha, float scale);
 
 		/** @brief Returns what the script draws in the level (`jjDrawSprite()` and the like), attached to the level on first use */
 		Legacy::ScriptWorldCanvas& GetWorldCanvas();
@@ -1167,7 +1192,8 @@ namespace Jazz2::Scripting
 		// Effects the server sends to the clients, see PlayRemoteEffect()
 		enum class RemoteEffect : std::uint8_t {
 			Sample,
-			PixelExplosion
+			PixelExplosion,
+			DeathEffect
 		};
 		FiringBullet _firingBullet = {};
 		// The object ID of each object of the level that has one, an entry of an object that's gone stays until its ID is
@@ -1181,6 +1207,8 @@ namespace Jazz2::Scripting
 		Legacy::jjOBJ* _objectPresets[256] = {};
 		// The first frame and the frame count of the sprite of each weapon of the script, usual and powered up, see OnWeaponSprite()
 		std::uint32_t _weaponSprites[9][2][2] = {};
+		// The hook of the weapons left the HUD of the weapon to the game in the call of `onDrawAmmo()`, see OnGameDrawsWeaponHud()
+		bool _gameDrawsWeaponHud;
 		// The copy GetStartingLook() runs the behavior of, and the frame drawn where it is
 		Legacy::jjOBJ* _lookObject = nullptr;
 		std::uint32_t _lookDrawnFrame = 0;

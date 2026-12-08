@@ -3,6 +3,8 @@
 #include "../../Player.h"
 #include "../../Explosion.h"
 #include "../../Weapons/ShotBase.h"
+#include "../../../Events/EventSpawner.h"
+#include "../../../Tiles/TileMap.h"
 
 #include "../../../../nCine/Base/Random.h"
 
@@ -11,9 +13,35 @@
 namespace Jazz2::Actors::Bosses
 {
 	Uterus::Uterus()
-		: _state(StateWaiting), _endText(0), _shieldCount(0), _phase(0.0f), _angle(0.0f), _crabTicks(0.0f), _hasShield(false),
-			_touchable(false)
+		: _state(StateWaiting), _endText(0), _shieldCount(0), _phase(0.0f), _angle(0.0f), _crabTicks(0.0f), _deathTicks(0.0f),
+			_hasShield(false), _touchable(false)
 	{
+	}
+
+	std::int8_t Uterus::GetLegacyState() const
+	{
+		// STATE::START, FLY, ATTACK (dropping a crab), EXTRA (no shield) and DONE
+		constexpr std::int8_t sSTART = 0, sFLY = 8, sDONE = 17, sATTACK = 22, sEXTRA = 29;
+		if (_state == StateWaiting) {
+			return sSTART;
+		} else if (_state == StateDying) {
+			return sDONE;
+		} else if (_hasShield) {
+			return (_crabTicks > 0.0f ? sATTACK : sFLY);
+		} else {
+			return sEXTRA;
+		}
+	}
+
+	std::int32_t Uterus::GetLegacyCounter() const
+	{
+		return (std::int32_t)(_state == StateDying ? _deathTicks : _phase);
+	}
+
+	Uterus* Uterus::GetShieldPartOwner(ActorBase* actor)
+	{
+		auto* part = runtime_cast<ShieldPart>(actor);
+		return (part != nullptr ? part->Owner : nullptr);
 	}
 
 	Uterus::~Uterus()
@@ -66,6 +94,7 @@ namespace Jazz2::Actors::Bosses
 		_shieldCount = GetDifficultyIndex() * 2 + 4;
 		for (std::int32_t i = 0; i < _shieldCount; i++) {
 			_shields[i] = std::make_shared<ShieldPart>();
+			_shields[i]->Owner = this;
 			_shields[i]->Phase = (fTwoPi * i / _shieldCount);
 			_shields[i]->OnActivated(ActorActivationDetails(
 				_levelHandler,
@@ -81,7 +110,7 @@ namespace Jazz2::Actors::Bosses
 		BossBase::OnPersistState(ar);
 
 		ar.VariableInt32(_state);
-		for (float* value : { &_originPos.X, &_originPos.Y, &_lastPos.X, &_lastPos.Y, &_phase, &_angle, &_crabTicks }) {
+		for (float* value : { &_originPos.X, &_originPos.Y, &_lastPos.X, &_lastPos.Y, &_phase, &_angle, &_crabTicks, &_deathTicks }) {
 			ar.ValueAsLE(*value);
 		}
 		ar.Flags8(_hasShield, _touchable);
@@ -115,6 +144,7 @@ namespace Jazz2::Actors::Bosses
 				continue;
 			}
 			std::shared_ptr<ShieldPart> part = std::make_shared<ShieldPart>();
+			part->Owner = this;
 			part->OnActivated(ActorActivationDetails(
 				_levelHandler,
 				Vector3i(std::int32_t(_pos.X), std::int32_t(_pos.Y), _renderer.GetLayer() + 2)
@@ -142,6 +172,7 @@ namespace Jazz2::Actors::Bosses
 	{
 		for (std::int32_t i = 0; i < MaxShieldPartCount; i++) {
 			if (_shields[i] != nullptr) {
+				_shields[i]->Owner = nullptr;
 				_shields[i]->SetState(ActorState::IsDestroyed, true);
 				_shields[i] = nullptr;
 			}
@@ -164,6 +195,10 @@ namespace Jazz2::Actors::Bosses
 		HandleBlinking(timeMult);
 
 		if (_state == StateWaiting) {
+			return;
+		}
+		if (_state == StateDying) {
+			UpdateDying(timeMult);
 			return;
 		}
 
@@ -253,16 +288,70 @@ namespace Jazz2::Actors::Bosses
 
 	bool Uterus::OnPerish(ActorBase* collider)
 	{
+		if (_state == StateDying) {
+			return false;
+		}
+
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() + 2), Explosion::Type::SmokePoof);
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - 2), Explosion::Type::RF);
-
-		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
 		StringView text = _levelHandler->GetLevelText(_endText);
 		_levelHandler->ShowLevelText(text);
+		AddScoreToCollider(collider);
 
-		return BossBase::OnPerish(collider);
+		// As in the original, it falls and explodes a while, the level ends then (see UpdateDying()) - it stays
+		_state = StateDying;
+		_deathTicks = 0.0f;
+		_hasShield = false;
+		_touchable = false;
+		_canHurtPlayer = false;
+		DestroyShieldParts();
+		SetState(ActorState::IsInvulnerable, true);
+		_speed = Vector2f::Zero;
+		return false;
+	}
+
+	void Uterus::UpdateDying(float timeMult)
+	{
+		float ticks = timeMult * TicksPerFrame;
+		float before = _deathTicks;
+		_deathTicks += ticks;
+
+		// A player shooting skips some of the wait, as in the original
+		if (_deathTicks >= DeathSkipStartTick && _deathTicks < DeathSkipEndTick) {
+			for (Player* player : _levelHandler->GetPlayers()) {
+				if (_levelHandler->PlayerActionHit(player, PlayerAction::Fire)) {
+					_deathTicks = DeathSkipEndTick;
+					break;
+				}
+			}
+		}
+
+		// It falls onto the ground, and explodes all about while it lies there
+		Tiles::TileCollisionParams params = { Tiles::TileDestructType::None, true };
+		auto* tiles = _levelHandler->TileMap();
+		bool onGround = (tiles != nullptr && !tiles->IsTileEmpty(AABBf(_pos.X - 1.0f, _pos.Y + 20.0f, _pos.X + 1.0f, _pos.Y + 21.0f), params));
+		if (onGround) {
+			_speed.Y = 0.0f;
+			for (std::int32_t tick = std::int32_t(before) + 1; tick <= std::int32_t(_deathTicks) && float(tick) < DeathEndTick; tick++) {
+				std::int32_t roll = Random().Next(0, 16);
+				if (roll == 0 || roll == 2 || roll == 5 || roll == 7) {
+					Vector3i pos((std::int32_t)(_pos.X + Random().FastFloat(-128.0f, 128.0f)), (std::int32_t)(_pos.Y + Random().FastFloat(-32.0f, 16.0f)), _renderer.GetLayer() + 2);
+					Explosion::Create(_levelHandler, pos, Explosion::Type::Large);
+				}
+			}
+		} else {
+			_speed.Y += DeathGravity * timeMult;
+			MoveInstantly(Vector2f(0.0f, _speed.Y * timeMult), MoveType::Relative | MoveType::Force);
+		}
+
+		// It's shown only every other half of 8 ticks
+		_renderer.SetDrawEnabled((std::int32_t(_deathTicks) & 7) >= 4);
+
+		if (before <= DeathEndTick && _deathTicks > DeathEndTick) {
+			_levelHandler->BeginLevelChange(this, ExitType::Boss);
+		}
 	}
 
 	void Uterus::UpdateVulnerability()
@@ -274,12 +363,13 @@ namespace Jazz2::Actors::Bosses
 
 	void Uterus::SpawnCrab()
 	{
-		std::shared_ptr<Enemies::Crab> crab = std::make_shared<Enemies::Crab>();
-		crab->OnActivated(ActorActivationDetails(
-			_levelHandler,
-			Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y + 32, _renderer.GetLayer() - 4)
-		));
-		_levelHandler->AddActor(crab);
+		// As the object of its event, which a level script sees (and makes another one of)
+		std::uint8_t params[Events::EventSpawner::SpawnParamsSize] = {};
+		std::shared_ptr<ActorBase> crab = _levelHandler->EventSpawner()->SpawnEvent(EventType::EnemyCrab, params, ActorState::None,
+			Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y + 32, _renderer.GetLayer() - 4));
+		if (crab != nullptr) {
+			_levelHandler->AddActor(crab);
+		}
 	}
 
 	void Uterus::FollowNearestPlayer(float timeMult)
@@ -300,6 +390,11 @@ namespace Jazz2::Actors::Bosses
 
 		_lastPos.X += std::clamp<float>(target.X - _lastPos.X, -limit, limit);
 		_lastPos.Y += std::clamp<float>(target.Y - _lastPos.Y, -limit, limit);
+	}
+
+	Uterus::ShieldPart::ShieldPart()
+		: Phase(0.0f), FallTime(0.0f), ReturnTime(0.0f), Owner(nullptr)
+	{
 	}
 
 	Task<bool> Uterus::ShieldPart::OnActivatedAsync(const ActorActivationDetails& details)

@@ -20,6 +20,9 @@ namespace Jazz2::Actors::Bosses
 		DEATH_RUNTIME_OBJECT(Enemies::EnemyBase);
 
 	public:
+		/** @brief Creates a new instance */
+		BossBase();
+
 		/**
 		 * @brief Called when the boss is activated
 		 *
@@ -31,8 +34,24 @@ namespace Jazz2::Actors::Bosses
 
 		/** @brief Called when a player died, returns `true` if the boss was deactivated */
 		virtual bool OnPlayerDied();
+		/**
+		 * @brief Returns `true` if the boss dies over a while and ends the level itself then
+		 *
+		 * The level of any other boss ends as soon as it has no health left.
+		 */
+		virtual bool CountsDownDeath() const {
+			return false;
+		}
+		/** @brief Sets the health the boss starts its fight with in place of its own, a level script gave it (0 for its own) */
+		void SetBaseHealth(std::int32_t health) {
+			_baseHealth = health;
+		}
 
 	protected:
+#ifndef DOXYGEN_GENERATING_OUTPUT
+		std::int32_t _baseHealth;
+#endif
+
 		bool OnTileDeactivated() override;
 		bool RestartsAfterDeath() const override;
 		float GetTurnLookAhead() const override {

@@ -82,6 +82,16 @@ namespace Jazz2::UI
 		bool OrderedDraws = false;
 		/** @brief Whether text drawn through @ref Font is added to what's behind it instead of drawn over it, off by default */
 		bool AdditiveText = false;
+		/**
+		 * @brief Whether rectangles of @ref DrawTexture() and @ref DrawSolid() are batched on their layer
+		 *
+		 * Those drawn one after another on a layer with @ref BlendMode::Normal and the sprite shaders, solid ones or
+		 * all of the same texture, share a single command, written straight into its batch as by
+		 * @ref DrawTextureBatched(). Anything else drawn on the layer in between ends the batch, so everything is
+		 * drawn in the order it was drawn in. Off by default, it has no effect where the canvas keeps its draws
+		 * (see @ref CANVAS_RETAINED_DRAWS).
+		 */
+		bool BatchedDraws;
 
 		void OnUpdate(float timeMult) override;
 		bool OnDraw(RenderQueue& renderQueue) override;
@@ -266,18 +276,31 @@ namespace Jazz2::UI
 		};
 #endif
 
+		/** @brief Shader of the rectangles of a @ref QuadBatch */
+		enum class QuadKind : std::uint8_t {
+			/** @brief Textured, the sprite shader */
+			Textured,
+			/** @brief Solid, the sprite shader without a texture */
+			Solid,
+			/** @brief Indexed texture recolored through the palette texture */
+			Indexed
+		};
+
 		/**
 			@brief Rectangles of one layer drawn one after another, written straight into batched commands
 
-			See @ref DrawTextureBatched(). A record is kept from frame to frame with the commands of its batches. A run
-			is the rectangles drawn in a row on the layer, each run gets a visit order of its own, so what was drawn on
-			the layer between two runs stays between them.
+			See @ref DrawTextureBatched() and @ref BatchedDraws. A record of a layer and a shader is kept from frame to
+			frame with the commands of its batches. A run is the rectangles drawn in a row on the layer, each run gets a
+			visit order of its own, so what was drawn on the layer between two runs stays between them. Only one run is
+			open on a layer at a time.
 		*/
 		struct QuadBatch
 		{
 			/** @brief Layer of the rectangles */
 			std::uint16_t Layer = 0;
-			/** @brief Texture of the current run */
+			/** @brief Shader of the rectangles */
+			QuadKind Kind = QuadKind::Textured;
+			/** @brief Texture of the current run, `nullptr` for solid rectangles */
 			const Texture* QuadTexture = nullptr;
 			/** @brief Whether a run is open, the next rectangle on the layer joins it */
 			bool Open = false;
@@ -289,6 +312,10 @@ namespace Jazz2::UI
 			RenderBatcher::DirectBatch Batch;
 			/** @brief Room asked for when the batch of the run is begun, it grows with every batch the run fills */
 			std::uint32_t RunCapacity = 0;
+			/** @brief Rectangles written into the record in this frame */
+			std::uint32_t Count = 0;
+			/** @brief Rectangles written into the record in the previous frame, the room of its first run */
+			std::uint32_t LastCount = 0;
 			/** @brief Commands that draw the batches, kept from frame to frame with their material set up */
 			SmallVector<std::unique_ptr<RenderCommand>, 0> BatchCommands;
 			/** @brief Number of the batch commands in use in this frame */
@@ -344,11 +371,21 @@ namespace Jazz2::UI
 		bool ClipQuadToRect(Vector2f& pos, Vector2f& size, Vector4f* texCoords) const;
 		/** @brief Returns the visit order of the next command while @ref OrderedDraws is set, 0 otherwise */
 		std::uint16_t TakeVisitOrder();
+		/** @brief Rents a render command keeping the textures it had, the caller sets every texture unit it may have used */
+		RenderCommand* RentPooledCommand();
 		/** @brief Draws a rectangle already moved by the layer transform and clipped, by a command of its own */
 		void DrawTransformedTexture(const Texture& texture, Vector2f pos, std::uint16_t z, Vector2f size, const Vector4f& texCoords,
 			const Colorf& color, BlendMode blending, float angle, std::int32_t paletteOffset, Shader* shader = nullptr);
-		/** @brief Returns the record of a layer with a run open for a texture, opening one, or `nullptr` if rectangles can't be batched */
-		QuadBatch* GetQuadRun(const Texture& texture, std::uint16_t layer);
+		/**
+		 * @brief Writes a rectangle already moved by the layer transform and clipped into the run of its layer
+		 *
+		 * Returns `false` if it can't be batched, it's to be drawn by a command of its own then. @p texture is `nullptr`
+		 * for @ref QuadKind::Solid, @p texCoords are ignored then.
+		 */
+		bool AppendQuad(const Texture* texture, QuadKind kind, Vector2f pos, std::uint16_t z, Vector2f size, const Vector4f& texCoords,
+			const Colorf& color, float angle, std::int32_t paletteOffset);
+		/** @brief Returns the record of a layer and a shader with a run open for a texture, opening one, or `nullptr` if rectangles can't be batched */
+		QuadBatch* GetQuadRun(const Texture* texture, QuadKind kind, std::uint16_t layer);
 		/** @brief Begins the next batch of the run of a record, returns `false` if it can't be batched */
 		bool BeginQuadBatch(QuadBatch& record);
 		/** @brief Ends the run of rectangles open on a layer, something else is drawn there */

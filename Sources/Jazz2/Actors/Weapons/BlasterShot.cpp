@@ -3,6 +3,7 @@
 #include "../../Events/EventMap.h"
 #include "../Player.h"
 #include "../Explosion.h"
+#include "../../Effects/EffectSystem.h"
 
 #include "../../../nCine/Base/FrameTimer.h"
 #include "../../../nCine/Base/Random.h"
@@ -102,6 +103,24 @@ namespace Jazz2::Actors::Weapons
 		if (_fired >= 2) {
 			RevealPastMuzzle(_gunspotPos);
 		}
+
+		if (auto* effects = _levelHandler->GetEffects()) {
+			if (_renderer.IsDrawEnabled()) {
+				if (!effects->IsAttached(_effect)) {
+					// The tail starts at the muzzle, unless the effects were switched on while the shot flew
+					bool powered = IsUpgraded();
+					Vector2f start = ((_pos - _gunspotPos).SqrLength() < 60.0f * 60.0f ? _gunspotPos : _pos);
+					_effect = effects->CreateTracer(start, powered ? Effects::EffectLook::FireUpgraded : Effects::EffectLook::Fire,
+						powered ? 12.0f : 10.0f, powered ? 0.6f : 0.5f, _renderer.GetLayer());
+				}
+				effects->UpdateAttached(_effect, _pos);
+			}
+		}
+	}
+
+	bool BlasterShot::OnDraw(RenderQueue& renderQueue)
+	{
+		return IsEffectDrawn();
 	}
 
 	void BlasterShot::OnUpdateHitbox()
@@ -123,7 +142,14 @@ namespace Jazz2::Actors::Weapons
 
 	bool BlasterShot::OnPerish(ActorBase* collider)
 	{
-		Explosion::Create(_levelHandler, Vector3i((std::int32_t)(_pos.X + _speed.X), (std::int32_t)(_pos.Y + _speed.Y), _renderer.GetLayer() + 2), Explosion::Type::Small);
+		Vector2f explosionPos = Vector2f(_pos.X + _speed.X, _pos.Y + _speed.Y);
+		Explosion::Create(_levelHandler, Vector3i((std::int32_t)explosionPos.X, (std::int32_t)explosionPos.Y, _renderer.GetLayer() + 2), Explosion::Type::Small);
+
+		// The tail reaches the explosion before it fades
+		if (auto* effects = _levelHandler->GetEffects()) {
+			effects->UpdateAttached(_effect, explosionPos);
+		}
+		ReleaseEffect();
 
 		return ShotBase::OnPerish(collider);
 	}
@@ -147,10 +173,16 @@ namespace Jazz2::Actors::Weapons
 
 	void BlasterShot::OnRicochet()
 	{
+		Vector2f posBefore = _pos;
+		Vector2f speedBefore = Vector2f(_speed.X + _carriedSpeedX, _speed.Y);
+
 		OnRicochetExact();
 
 		_renderer.SetRotation(atan2Approx(_speed.Y, _speed.X));
 
 		PlaySfx("Ricochet"_s);
+
+		CreateRicochetEffect(posBefore, speedBefore,
+			IsUpgraded() ? Effects::EffectLook::FireUpgraded : Effects::EffectLook::Fire, IsUpgraded() ? 1.2f : 1.0f);
 	}
 }

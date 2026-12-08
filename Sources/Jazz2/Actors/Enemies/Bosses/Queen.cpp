@@ -47,15 +47,22 @@ namespace Jazz2::Actors::Bosses
 		async_await RequestMetadataAsync("Boss/Queen"_s);
 		SetAnimation(AnimState::Idle);
 
-		// Invisible block above the queen
-		_block = std::make_shared<InvisibleBlock>();
-		_block->OnActivated(ActorActivationDetails(
-			_levelHandler,
-			Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() + 1)
-		));
-		_levelHandler->AddActor(_block);
-
 		async_return true;
+	}
+
+	void Queen::UpdateBlock()
+	{
+		// The invisible block above the queen, made by her own update only (none for a script behavior that never runs it)
+		if (_block == nullptr) {
+			_block = std::make_shared<InvisibleBlock>();
+			_block->OnActivated(ActorActivationDetails(
+				_levelHandler,
+				Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() + 1)
+			));
+			_levelHandler->AddActor(_block);
+		}
+		_block->MoveInstantly(Vector2f(_pos.X, _pos.Y - 32.0f), MoveType::Absolute | MoveType::Force);
+		_block->_movedByOwner = true;
 	}
 
 	bool Queen::OnActivatedBoss()
@@ -113,9 +120,7 @@ namespace Jazz2::Actors::Bosses
 
 		HandleBlinking(timeMult);
 
-		if (_block != nullptr) {
-			_block->MoveInstantly(Vector2f(_pos.X, _pos.Y - 32.0f), MoveType::Absolute | MoveType::Force);
-		}
+		UpdateBlock();
 
 		if (_state != StateWaiting) {
 			float ticks = timeMult * TicksPerFrame;
@@ -420,6 +425,11 @@ namespace Jazz2::Actors::Bosses
 		return EnemyBase::OnPerish(collider);
 	}
 
+	Queen::InvisibleBlock::InvisibleBlock()
+		: _movedByOwner(false)
+	{
+	}
+
 	Task<bool> Queen::InvisibleBlock::OnActivatedAsync(const ActorActivationDetails& details)
 	{
 		SetState(ActorState::IsSolidObject | ActorState::SkipPerPixelCollisions, true);
@@ -437,6 +447,7 @@ namespace Jazz2::Actors::Bosses
 
 	void Queen::InvisibleBlock::OnUpdate(float timeMult)
 	{
-		// Nothing to update
+		SetState(ActorState::IsSolidObject, _movedByOwner);
+		_movedByOwner = false;
 	}
 }

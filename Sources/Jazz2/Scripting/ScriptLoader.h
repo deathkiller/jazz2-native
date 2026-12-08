@@ -187,6 +187,22 @@ namespace Jazz2::Scripting
 			return _scriptContextType;
 		}
 
+		/**
+		 * @brief Returns type information of a declaration, looked up only the first time
+		 *
+		 * For a type the game creates objects of while the script runs, e.g. `array<uint8>`. The type stays valid as long
+		 * as the loader, also across a hot reload. Returns `nullptr` if there's no such type.
+		 */
+		asITypeInfo* GetCachedTypeInfo(const char* decl);
+		/**
+		 * @brief Runs a step of the garbage collector of the scripts in a tick, once
+		 *
+		 * From the first call on, the scripts don't collect their garbage after every call, which runs hundreds of times
+		 * in a tick. The step is as long as the objects the collector got since the previous one ask for, another call
+		 * in the same tick does nothing. Must not be called while the script runs.
+		 */
+		void RunGarbageCollectionStep(std::int32_t tick);
+
 		/** @brief Returns where a file really is, through junctions and symbolic links, with the letter case of the file system */
 		static String RealPath(StringView path);
 		/** @brief Returns a path for comparisons, real and absolute with forward slashes, without letter case on Windows and Apple */
@@ -303,6 +319,11 @@ namespace Jazz2::Scripting
 		// Nesting of the contexts being timed for the performance overlay, only the outermost one is measured
 		std::uint32_t _timedContextDepth;
 		TimeStamp _timedContextStart;
+		// Objects the garbage collector got until the previous step and its tick, see RunGarbageCollectionStep()
+		asUINT _gcObjectsSeen;
+		std::int32_t _gcTick;
+		// Types of GetCachedTypeInfo(), each holds a reference
+		SmallVector<std::pair<String, asITypeInfo*>, 0> _cachedTypeInfos;
 
 		HashMap<String, bool> _includedFiles;
 		SmallVector<RawMetadataDeclaration, 0> _foundDeclarations;
@@ -318,6 +339,13 @@ namespace Jazz2::Scripting
 		String _collectedPath;
 		HashMap<String, bool> _collectedSymbols;
 		SmallVector<ScriptBuildInput::WatchedFile, 0> _watchedFiles;
+#	if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+		// Change notifications of the directories of the watched files, the files are looked at only after one, see HaveScriptFilesChanged()
+		SmallVector<void*, 2> _watchNotifications;
+		bool _watchNotificationsOpened;
+		// A change was seen, the files are looked at again in the next check until they settle
+		bool _watchCheckPending;
+#	endif
 #endif
 
 		ScriptContextType AddScriptFromFile(StringView path, const HashMap<String, bool>& definedSymbols);
@@ -328,6 +356,9 @@ namespace Jazz2::Scripting
 		bool LoadBytecode(StringView path);
 		void SaveBytecode(StringView path);
 #endif
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD) && defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+		void CloseWatchNotifications();
+#endif
 		std::int32_t ExcludeCode(String& scriptContent, std::int32_t pos);
 		std::int32_t SkipStatement(String& scriptContent, std::int32_t pos);
 		std::int32_t ExtractMetadata(MutableStringView scriptContent, std::int32_t pos, SmallVectorImpl<String>& metadata);
@@ -337,6 +368,42 @@ namespace Jazz2::Scripting
 		static void ReturnContextCallback(asIScriptEngine* engine, asIScriptContext* ctx, void* param);
 
 		void Message(const asSMessageInfo& msg);
+	};
+
+	/**
+		@brief Work around the scripts shown in the performance overlay, see @ref ScriptPhaseTimer
+
+		The time of the calls of the scripts themselves is the counter `Script`, these are what the game does for them.
+	*/
+	enum class ScriptPhase {
+		/** @brief The objects and the players synced with the scripts before and after their calls, `Script sync` */
+		Sync,
+		/** @brief The particles of the scripts moved and made ready to be drawn, `Script particles` */
+		Particles,
+		/** @brief What the scripts drew in the level drawn in a frame, `Script draw` */
+		Draw
+	};
+
+	/**
+		@brief Measures a phase of the work around the scripts for the performance overlay
+
+		Adds the time from its construction to its destruction to the counter of the phase (see @ref ScriptPhase), only
+		while @ref nCine::FrameStatistics collects. The calls of the scripts made in the meantime are in both counters.
+	*/
+	class ScriptPhaseTimer
+	{
+	public:
+		/** @brief Starts measuring a phase */
+		explicit ScriptPhaseTimer(ScriptPhase phase);
+		~ScriptPhaseTimer();
+
+		ScriptPhaseTimer(const ScriptPhaseTimer&) = delete;
+		ScriptPhaseTimer& operator=(const ScriptPhaseTimer&) = delete;
+
+	private:
+		// Name of the counter, `nullptr` while nothing is measured
+		const char* _name;
+		TimeStamp _start;
 	};
 }
 

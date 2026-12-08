@@ -21,6 +21,7 @@ namespace Jazz2::Actors
 {
 	class ActorBase;
 	class Player;
+	enum class ParticleDebrisEffect;
 }
 
 namespace Jazz2::UI

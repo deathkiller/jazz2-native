@@ -2660,6 +2660,7 @@ void GameEventHandler::SaveEpisodeContinue(const LevelInitialization& levelInit)
 
 		episodeContinue->State.DifficultyAndPlayerType = ((std::int32_t)levelInit.Difficulty & 0x0f) | (((std::int32_t)firstPlayer->Type & 0x0f) << 4);
 		episodeContinue->State.Lives = firstPlayer->Lives;
+		episodeContinue->State.FireTicks = firstPlayer->FireTicks;
 		episodeContinue->State.Score = firstPlayer->Score;
 		episodeContinue->State.ElapsedMilliseconds = levelInit.ElapsedMilliseconds;
 		std::memcpy(episodeContinue->State.Gems, firstPlayer->Gems, sizeof(firstPlayer->Gems));

@@ -452,7 +452,7 @@ namespace Jazz2::Scripting
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		const SpriteModeMapping& mapping = _this->GetSpriteModeMapping(index);
-		CScriptArray* arr = CScriptArray::Create(_this->GetEngine()->GetTypeInfoByDecl("array<uint8>"), 256);
+		CScriptArray* arr = CScriptArray::Create(_this->GetCachedTypeInfo("array<uint8>"), 256);
 		for (std::uint32_t i = 0; i < 256; i++) {
 			*static_cast<std::uint8_t*>(arr->At(i)) = (mapping.Used ? mapping.Indices[i] : std::uint8_t(i));
 		}

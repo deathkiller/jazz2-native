@@ -884,8 +884,8 @@ namespace Jazz2::Tiles
 		void CreateDebris(const DestructibleDebris& debris);
 		/** @brief Creates a tile debris */
 		void CreateTileDebris(std::int32_t tileId, std::int32_t x, std::int32_t y);
-		/** @brief Creates a particle debris from a sprite */
-		void CreateParticleDebris(const GraphicResource* res, Vector3f pos, Vector2f force, std::int32_t currentFrame, bool isFacingLeft);
+		/** @brief Creates a particle debris from a frame of a sprite, an indexed one is drawn in the palette row @p paletteOffset */
+		void CreateParticleDebris(const GenericGraphicResource* base, std::int32_t paletteOffset, Vector3f pos, Vector2f force, std::int32_t currentFrame, bool isFacingLeft);
 		/**
 		 * @brief Creates a sprite debris
 		 *

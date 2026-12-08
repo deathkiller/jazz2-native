@@ -659,22 +659,30 @@ namespace Jazz2::Scripting::Legacy
 			return true;
 		}
 
-		std::int32_t minX = width, minY = height, maxX = -1, maxY = -1;
-		for (std::int32_t y = 0; y < height; y++) {
-			for (std::int32_t x = 0; x < width; x++) {
-				if (pixels[y * width + x] != 0) {
-					minX = std::min(minX, x);
-					maxX = std::max(maxX, x);
-					minY = std::min(minY, y);
-					maxY = std::max(maxY, y);
+		// Found once for each image of the frame, objects ask for them in every tick (a change of the image changes the version)
+		if (frameIndex >= _frameBounds.size()) {
+			_frameBounds.resize(_frames.size(), FrameBounds{});
+		}
+		FrameBounds& bounds = _frameBounds[frameIndex];
+		if (!bounds.Valid || bounds.Version != frame._version || bounds.Width != frame.width || bounds.Height != frame.height) {
+			std::int32_t minX = width, minY = height, maxX = -1, maxY = -1;
+			for (std::int32_t y = 0; y < height; y++) {
+				for (std::int32_t x = 0; x < width; x++) {
+					if (pixels[y * width + x] != 0) {
+						minX = std::min(minX, x);
+						maxX = std::max(maxX, x);
+						minY = std::min(minY, y);
+						maxY = std::max(maxY, y);
+					}
 				}
 			}
+			bounds = { true, frame._version, frame.width, frame.height, minX, minY, maxX, maxY };
 		}
-		if (maxX < 0) {
+		if (bounds.MaxX < 0) {
 			return false;
 		}
 
-		pixelBounds = Recti(frame.hotSpotX + minX, frame.hotSpotY + minY, maxX - minX + 1, maxY - minY + 1);
+		pixelBounds = Recti(frame.hotSpotX + bounds.MinX, frame.hotSpotY + bounds.MinY, bounds.MaxX - bounds.MinX + 1, bounds.MaxY - bounds.MinY + 1);
 		return true;
 	}
 

@@ -1,4 +1,5 @@
 ﻿#include "EventMap.h"
+#include "../Actors/Explosion.h"
 #include "../Formats/LevelFile.h"
 #include "../Tiles/TileMap.h"
 #include "../WeatherType.h"
@@ -103,6 +104,10 @@ namespace Jazz2::Events
 		if (tile.Event == EventType::AreaWeather) {
 			_levelHandler->SetWeather((WeatherType)tile.EventParams[0], tile.EventParams[1]);
 		} else if (tile.Event != EventType::Generator) {
+			if (_levelHandler->IsEventSpawnSuppressed(tile.Event, tile.EventParams)) {
+				// The original doesn't make an object of an event without a behavior, the tile counts as done
+				return;
+			}
 			Vector2i pos = GetEventPosition(x, y);
 			std::shared_ptr<Actors::ActorBase> actor = SpawnFromTile(tile.Event, tile.EventParams,
 				Actors::ActorState::IsCreatedFromEventMap | tile.EventFlags | flags, Vector2i(x, y), pos, z);
@@ -349,23 +354,32 @@ namespace Jazz2::Events
 		//ContentResolver::Get().ResumeAsync();
 	}
 
+	float EventMap::GetGeneratorDelayFrames(std::uint8_t delay)
+	{
+		// In seconds, none is 4 seconds as measured in the original
+		constexpr std::int32_t DefaultDelay = 4;
+		return float(delay != 0 ? delay : DefaultDelay) * FrameTimer::FramesPerSecond;
+	}
+
 	void EventMap::ProcessGenerators(float timeMult)
 	{
 		ZoneScopedC(0x9D5BA3);
+
+		// The original sparkles where the object is made 35 ticks before
+		constexpr float SparkleFrames = 30.0f;
 
 		for (auto& generator : _generators) {
 			if (!_eventLayout[generator.EventPos].IsEventActive) {
 				// Generator is inactive (and recharging)
 				generator.TimeLeft -= timeMult;
 			} else if (generator.SpawnedActor == nullptr || generator.SpawnedActor->GetHealth() <= 0) {
+				std::int32_t x = generator.EventPos % _layoutSize.X;
+				std::int32_t y = generator.EventPos / _layoutSize.X;
 				if (generator.TimeLeft <= 0.0f) {
 					// Generator is active and is ready to spawn new actor
-					generator.TimeLeft = generator.Delay * FrameTimer::FramesPerSecond;
+					generator.TimeLeft = GetGeneratorDelayFrames(generator.Delay);
 
-					std::int32_t x = generator.EventPos % _layoutSize.X;
-					std::int32_t y = generator.EventPos / _layoutSize.X;
 					Vector2i pos = GetEventPosition(x, y);
-
 					generator.SpawnedActor = SpawnFromTile(generator.Event, generator.EventParams, Actors::ActorState::IsFromGenerator,
 						Vector2i(x, y), pos, ILevelHandler::SpritePlaneZ);
 					if (generator.SpawnedActor != nullptr) {
@@ -373,7 +387,12 @@ namespace Jazz2::Events
 					}
 				} else {
 					// Generator is active and recharging
+					float timeLeft = generator.TimeLeft;
 					generator.TimeLeft -= timeMult;
+					if (timeLeft > SparkleFrames && generator.TimeLeft <= SparkleFrames) {
+						Vector2i pos = GetEventPosition(x, y);
+						Actors::Explosion::Create(_levelHandler, Vector3i(pos.X, pos.Y, ILevelHandler::SpritePlaneZ), Actors::Explosion::Type::Generator);
+					}
 					if (generator.SpawnedActor != nullptr) {
 						generator.SpawnedActor = nullptr;
 					}
@@ -944,7 +963,7 @@ namespace Jazz2::Events
 			if ((event.Flags & Formats::EventRecord::Generator) != 0) {
 				if (eventType != EventType::Empty) {
 					std::uint32_t generatorIdx = (std::uint32_t)_generators.size();
-					float timeLeft = ((event.GeneratorFlags & 0x01) != 0 ? event.GeneratorDelay : 0.0f);
+					float timeLeft = ((event.GeneratorFlags & 0x01) != 0 ? GetGeneratorDelayFrames(event.GeneratorDelay) : 0.0f);
 
 					GeneratorInfo& generator = _generators.emplace_back();
 					generator.EventPos = x + y * _layoutSize.X;
@@ -1094,7 +1113,7 @@ namespace Jazz2::Events
 					generator.Event = eventType;
 					std::memcpy(generator.EventParams, eventParams, sizeof(eventParams));
 					generator.Delay = event.GeneratorDelay;
-					generator.TimeLeft = ((event.GeneratorFlags & 0x01) != 0 ? event.GeneratorDelay : 0.0f);
+					generator.TimeLeft = ((event.GeneratorFlags & 0x01) != 0 ? GetGeneratorDelayFrames(event.GeneratorDelay) : 0.0f);
 
 					std::memset(eventParams, 0, sizeof(eventParams));
 					Actors::EventParamsWriter(eventParams).SetUint32(0, generatorIdx);

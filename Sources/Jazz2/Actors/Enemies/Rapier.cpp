@@ -136,17 +136,17 @@ namespace Jazz2::Actors::Enemies
 				ShowFrame(AnimBrake, _counter / ClipFrameTicks);
 
 				if (_counter >= _renderer.FrameCount * ClipFrameTicks) {
+					// Back by the same step in every tick, as the original (a level script that moved its origin keeps it flying so)
 					_returnFrom = _pos;
 					SetFacingLeft(_originPos.X < _pos.X);
+					_speedPerTick = (_originPos + Vector2f(0.0f, FloatRadius) - _pos) / (float)ReturnTicks;
 					ChangeState(RapierState::Returning);
 				}
 				break;
 			}
 
 			case RapierState::Returning: {
-				float t = std::min((float)_counter / ReturnTicks, 1.0f);
-				Vector2f floatStart = _originPos + Vector2f(0.0f, FloatRadius);
-				MoveInstantly(_returnFrom + (floatStart - _returnFrom) * t, MoveType::Absolute | MoveType::Force);
+				MoveInstantly(_speedPerTick, MoveType::Relative | MoveType::Force);
 				ShowFrame(AnimState::Idle, _counter / 8);
 
 				if (_counter >= ReturnTicks) {
@@ -162,6 +162,43 @@ namespace Jazz2::Actors::Enemies
 	{
 		_rapierState = state;
 		_counter = 0;
+	}
+
+	std::int8_t Rapier::GetLegacyState() const
+	{
+		constexpr std::int8_t sFLY = 8, sFLOAT = 13;
+		return (_rapierState == RapierState::Floating ? sFLOAT : sFLY);
+	}
+
+	std::int32_t Rapier::GetLegacyStep() const
+	{
+		switch (_rapierState) {
+			case RapierState::Lunging: return 1;
+			case RapierState::Braking: return 2;
+			case RapierState::Returning: return 3;
+			default: return 0;
+		}
+	}
+
+	std::int32_t Rapier::GetLegacyCounter() const
+	{
+		return (_rapierState == RapierState::Floating ? _floatCounter : _counter);
+	}
+
+	void Rapier::StartFlying(std::int32_t step)
+	{
+		switch (step) {
+			case 1: _speedPerTick = Vector2f::Zero; ChangeState(RapierState::Lunging); break;
+			case 2: ChangeState(RapierState::Braking); break;
+			case 3: ChangeState(RapierState::Returning); break;
+			default: ChangeState(RapierState::WindingUp); break;
+		}
+	}
+
+	void Rapier::StartFloating()
+	{
+		_floatCounter = 0;
+		ChangeState(RapierState::Floating);
 	}
 
 	void Rapier::ShowFrame(AnimState anim, std::int32_t frame)

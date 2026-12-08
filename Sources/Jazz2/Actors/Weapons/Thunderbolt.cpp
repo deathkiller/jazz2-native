@@ -6,12 +6,24 @@
 
 #include "../../../nCine/Base/Random.h"
 
+#include <cmath>
+
 using namespace Jazz2::Tiles;
 
 namespace Jazz2::Actors::Weapons
 {
+	namespace
+	{
+		// A beam turning smoothly looks out of place among the sprites, it turns in steps of 4 degrees
+		float QuantizeAngle(float angle)
+		{
+			constexpr float Step = 4.0f * fDegToRad;
+			return std::round(angle / Step) * Step;
+		}
+	}
+
 	Thunderbolt::Thunderbolt()
-		: _hit(false), _lightProgress(0.0f), _firedUp(false), _initialShot(false)
+		: _hit(false), _lightProgress(0.0f), _aimAngle(0.0f), _aimLean(0.0f), _angle(0.0f), _firedUp(false), _initialShot(false)
 	{
 	}
 
@@ -55,12 +67,26 @@ namespace Jazz2::Actors::Weapons
 			}
 			// The beam reaches to the far point, which the base didn't know yet
 			OnUpdateHitbox();
+			// It keeps aiming where it was, the far point says where that is
+			Vector2f toFarPoint = _farPoint - _pos;
+			_aimAngle = (IsFacingLeft() ? atan2Approx(-toFarPoint.Y, -toFarPoint.X) : atan2Approx(toFarPoint.Y, toFarPoint.X));
+			_aimLean = 0.0f;
+			_angle = _aimAngle;
 		}
 	}
 
 	void Thunderbolt::OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft)
 	{
+		// A side beam leans against the vertical movement of the shooter, up when falling and down when jumping
+		_aimLean = 0.0f;
+		if (angle == 0.0f) {
+			_aimLean = std::clamp(speed.Y * LeanPerSpeed, -MaxLean, MaxLean) * (isFacingLeft ? 1.0f : -1.0f);
+			angle += _aimLean;
+		}
 		angle += Random().FastFloat(-0.16f, 0.16f);
+		_aimAngle = angle;
+		_angle = angle;
+		angle = QuantizeAngle(angle);
 
 		float distance = (isFacingLeft ? -BeamDistance : BeamDistance);
 		float sinAngle, cosAngle;
@@ -69,6 +95,12 @@ namespace Jazz2::Actors::Weapons
 
 		_owner = owner;
 		SetFacingLeft(isFacingLeft);
+
+		// The beam turns to an enemy close to the aim
+		if (UpdateTarget(gunspotPos, (_farPoint - gunspotPos) / BeamDistance)) {
+			Vector2f toTarget = _farPoint - gunspotPos;
+			angle = QuantizeAngle(isFacingLeft ? atan2Approx(-toTarget.Y, -toTarget.X) : atan2Approx(toTarget.Y, toTarget.X));
+		}
 
 		MoveInstantly(gunspotPos, MoveType::Absolute | MoveType::Force);
 		OnUpdateHitbox();
@@ -110,23 +142,24 @@ namespace Jazz2::Actors::Weapons
 				MoveInstantly(gunspotPos, MoveType::Absolute | MoveType::Force);
 				_renderer.SetScale(Vector2f(scale, 1.0f));
 
-				float anglePrev = _renderer.GetRotation();
-				if (IsFacingLeft()) {
-					angle = atan2Approx(_pos.Y - _farPoint.Y, _pos.X - _farPoint.X);
-				} else {
-					angle = atan2Approx(_farPoint.Y - _pos.Y, _farPoint.X - _pos.X);
-				}
-				angle = lerp(anglePrev, angle, 0.4f * timeMult);
-				if (std::abs(anglePrev - angle) > 0.06f) {
-					_renderer.SetRotation(angle);
-				} else {
-					angle = _renderer.GetRotation();
-				}
+				// Once fired, the beam still turns with the vertical movement of the shooter, half as far as a new one would
+				float lean = std::clamp(player->GetSpeed().Y * LeanPerSpeed, -MaxLean, MaxLean) * (IsFacingLeft() ? 1.0f : -1.0f);
+				float target = _aimAngle + std::clamp((lean - _aimLean) * 0.5f, -MaxLean * 0.5f, MaxLean * 0.5f);
+				_angle = lerp(_angle, target, std::min(0.25f * timeMult, 1.0f));
+				angle = QuantizeAngle(_angle);
+				_renderer.SetRotation(angle);
 
 				float distance = (IsFacingLeft() ? -BeamDistance : BeamDistance);
 				float sinAngle, cosAngle;
 				sincosApprox(angle, sinAngle, cosAngle);
 				_farPoint = Vector2f(gunspotPos.X + cosAngle * distance, gunspotPos.Y + sinAngle * distance);
+
+				// The beam stays on its enemy, or turns to another one coming into the aim
+				if (UpdateTarget(gunspotPos, (_farPoint - gunspotPos) / BeamDistance)) {
+					Vector2f toTarget = _farPoint - gunspotPos;
+					_renderer.SetRotation(QuantizeAngle(IsFacingLeft() ? atan2Approx(-toTarget.Y, -toTarget.X) : atan2Approx(toTarget.Y, toTarget.X)));
+				}
+				OnUpdateHitbox();
 			}
 		}
 
@@ -153,6 +186,64 @@ namespace Jazz2::Actors::Weapons
 		if (_lightProgress < fPi) {
 			CreateSparks(_levelHandler, _metadata, _pos, _farPoint, _renderer.GetLayer(), timeMult);
 		}
+	}
+
+	bool Thunderbolt::UpdateTarget(Vector2f gunspotPos, Vector2f aimDir)
+	{
+		auto centerOf = [](ActorBase* actor) {
+			return Vector2f((actor->AABBInner.L + actor->AABBInner.R) * 0.5f, (actor->AABBInner.T + actor->AABBInner.B) * 0.5f);
+		};
+		// Angle between the aim and the direction to the object, or more than the limit if it's out of reach
+		auto deviationOf = [&](ActorBase* actor) {
+			Vector2f diff = centerOf(actor) - gunspotPos;
+			float distance = diff.Length();
+			if (distance > BeamDistance) {
+				return fPi;
+			}
+			if (distance < 1.0f) {
+				return 0.0f;
+			}
+			return std::acos(std::clamp(Vector2f::Dot(diff / distance, aimDir), -1.0f, 1.0f));
+		};
+
+		// The beam keeps its full length, through the enemy as it would have gone anyway
+		auto aimAt = [&](ActorBase* actor) {
+			Vector2f diff = centerOf(actor) - gunspotPos;
+			float distance = diff.Length();
+			if (distance >= 1.0f) {
+				_farPoint = gunspotPos + diff * (BeamDistance / distance);
+			}
+		};
+
+		// The current target holds the beam a little further off the aim than a new one could take it
+		if (auto target = _target.lock()) {
+			if (target->GetHealth() > 0 && IsTarget(target.get()) && deviationOf(target.get()) < MaxTargetDeviation * 1.4f) {
+				aimAt(target.get());
+				return true;
+			}
+			_target.reset();
+		}
+
+		ActorBase* best = nullptr;
+		float bestDeviation = MaxTargetDeviation;
+		AABBf searchBox = AABBf(gunspotPos.X - BeamDistance, gunspotPos.Y - BeamDistance, gunspotPos.X + BeamDistance, gunspotPos.Y + BeamDistance);
+		_levelHandler->FindCollisionActorsByAABB(this, searchBox, [&](ActorBase* actor) {
+			if (actor != this && IsTarget(actor)) {
+				float deviation = deviationOf(actor);
+				if (deviation < bestDeviation) {
+					bestDeviation = deviation;
+					best = actor;
+				}
+			}
+			return true;
+		});
+		if (best == nullptr) {
+			return false;
+		}
+
+		_target = best->shared_from_this();
+		aimAt(best);
+		return true;
 	}
 
 	void Thunderbolt::CreateSparks(ILevelHandler* levelHandler, Metadata* metadata, Vector2f pos, Vector2f farPoint, std::uint16_t layer, float timeMult)

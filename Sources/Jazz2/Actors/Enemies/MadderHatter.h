@@ -25,6 +25,17 @@ namespace Jazz2::Actors::Enemies
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
 
+		/** @brief Returns `true` if it attacks now (STATE::FIRE of BEHAVIOR::HATTER) */
+		bool IsAttacking() const {
+			return (_currentTransition != nullptr);
+		}
+		/** @brief Starts an attack at the nearest player, a level script makes it attack so */
+		void StartAttack();
+		/** @brief Stops the attack and walks on, a level script makes it walk so */
+		void StopAttack();
+		/** @brief Returns `true` if the object is the spit of a madder hatter */
+		static bool IsBulletSpit(const ActorBase* actor);
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;

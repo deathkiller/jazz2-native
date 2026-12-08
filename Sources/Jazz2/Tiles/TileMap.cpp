@@ -3999,8 +3999,11 @@ namespace Jazz2::Tiles
 		}
 
 		TileMapLayer& layer = _layers[layerIndex];
-		layer.TexturePixels.assign(pixels.begin(), pixels.end());
-		layer.TextureRevision = ++_lastTextureRevision;
+		// The same image again (scripts set it in every tick) isn't uploaded again, the pass still follows the palette
+		if (pixels.empty() || layer.TexturePixels.size() != pixels.size() || std::memcmp(layer.TexturePixels.data(), pixels.data(), pixels.size()) != 0) {
+			layer.TexturePixels.assign(pixels.begin(), pixels.end());
+			layer.TextureRevision = ++_lastTextureRevision;
+		}
 		// Drawn once into the texture of the pass, which has to be drawn again
 		InvalidateTexturedBackground();
 		return true;
@@ -4663,21 +4666,21 @@ namespace Jazz2::Tiles
 		}
 	}
 
-	void TileMap::CreateParticleDebris(const GraphicResource* res, Vector3f pos, Vector2f force, std::int32_t currentFrame, bool isFacingLeft)
+	void TileMap::CreateParticleDebris(const GenericGraphicResource* base, std::int32_t paletteOffset, Vector3f pos, Vector2f force, std::int32_t currentFrame, bool isFacingLeft)
 	{
 		constexpr std::int32_t DebrisSize = 3;
 
-		if (res->Base->TextureDiffuse == nullptr || PreferencesCache::Particles == ParticleQuality::Off) {
+		if (base == nullptr || base->TextureDiffuse == nullptr || PreferencesCache::Particles == ParticleQuality::Off) {
 			return;
 		}
 
-		float x = pos.X - res->Base->Hotspot.X;
-		float y = pos.Y - res->Base->Hotspot.Y;
-		Vector2i texSize = res->Base->TextureDiffuse->GetSize();
+		Vector2i texSize = base->TextureDiffuse->GetSize();
 		// Walk the frame's own area - anything outside it belongs to another frame in the sheet - and
-		// spawn the particles where the trimmed frame is drawn, shifted by its offset inside the cell
-		const Recti debrisRect = res->Base->GetFrameRect(currentFrame);
-		const Vector2i frameOffset = res->Base->GetFrameOffset(currentFrame);
+		// spawn the particles where the trimmed frame is drawn, flipped about the hotspot as the sprite is
+		const Recti debrisRect = base->GetFrameRect(currentFrame);
+		const Vector2i anchor = base->GetFrameAnchor(currentFrame, isFacingLeft);
+		const float left = pos.X - (float)anchor.X;
+		const float top = pos.Y - (float)anchor.Y;
 
 		// A big sprite would emit over a thousand particles at the plain step, which the consoles cannot afford
 		const std::int32_t step = GetParticleDebrisStep(DebrisSize, debrisRect.W, debrisRect.H);
@@ -4698,7 +4701,7 @@ namespace Jazz2::Tiles
 				float currentSize = particleSize * Random().FastFloat(0.2f, 1.1f);
 
 				DestructibleDebris& debris = _debrisList.emplace_back();
-				debris.Pos = Vector2f(x + (isFacingLeft ? res->Base->FrameDimensions.X - frameOffset.X - fx : frameOffset.X + fx), y + frameOffset.Y + fy);
+				debris.Pos = Vector2f(isFacingLeft ? left + (float)(debrisRect.W - fx - step) : left + (float)fx, top + (float)fy);
 				debris.Depth = (std::uint16_t)pos.Z;
 				debris.Size = Vector2f(currentSize, currentSize);
 				debris.Speed = Vector2f(force.X + ((fx - debrisRect.W / 2) + Random().FastFloat(-2.0f, 2.0f)) * (isFacingLeft ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 8.0f) / debrisRect.W,
@@ -4720,9 +4723,9 @@ namespace Jazz2::Tiles
 				debris.TexScaleY = (currentSize / float(texSize.Y));
 				debris.TexBiasY = ((float(debrisRect.Y) + (float)fy) / float(texSize.Y));
 
-				debris.DiffuseTexture = res->Base->TextureDiffuse.get();
+				debris.DiffuseTexture = base->TextureDiffuse.get();
 				// Indexed sprite debris is recolored at draw time; -1 keeps a baked (e.g., tileset) texture on plain Sprite
-				debris.PaletteOffset = (((res->Base->Flags & GenericGraphicResourceFlags::Indexed) == GenericGraphicResourceFlags::Indexed) ? (std::int32_t)res->PaletteOffset : -1);
+				debris.PaletteOffset = (((base->Flags & GenericGraphicResourceFlags::Indexed) == GenericGraphicResourceFlags::Indexed) ? paletteOffset : -1);
 				debris.Flags = DebrisFlags::Bounce;
 			}
 		}

@@ -2,7 +2,7 @@
 #include "../../ILevelHandler.h"
 #include "../../Tiles/TileMap.h"
 #include "../Player.h"
-#include "../Weapons/ShotBase.h"
+#include "../Weapons/ShieldLaserShot.h"
 #include "../Weapons/TNT.h"
 
 namespace Jazz2::Actors::Solid
@@ -42,7 +42,10 @@ namespace Jazz2::Actors::Solid
 
 		if (auto* shotBase = runtime_cast<Weapons::ShotBase>(other)) {
 			WeaponType weaponType = shotBase->GetWeaponType();
-			if (_levelHandler->IsReforged() &&
+			if (runtime_cast<Weapons::ShieldLaserShot>(shotBase) != nullptr) {
+				// The beam of the laser shield breaks it instead of glancing off, as JJ2+ does
+				DecreaseHealth(shotBase->GetStrength(), shotBase);
+			} else if (_levelHandler->IsReforged() &&
 				(weaponType == WeaponType::RF || weaponType == WeaponType::Seeker ||
 				 weaponType == WeaponType::Pepper || weaponType == WeaponType::Electro)) {
 				DecreaseHealth(shotBase->GetStrength(), shotBase);

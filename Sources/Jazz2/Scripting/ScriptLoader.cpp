@@ -15,6 +15,7 @@
 #include <IO/FileSystem.h>
 #include <Utf8.h>
 
+#include <algorithm>
 #include <cwchar>
 
 using namespace Death::IO;
@@ -25,8 +26,11 @@ namespace Jazz2::Scripting
 	void* ScriptLoader::_lastOwner = nullptr;
 
 	ScriptLoader::ScriptLoader()
-		: _module(nullptr), _scriptContextType(ScriptContextType::Unknown), _timedContextDepth(0), _messageSink(nullptr),
-			_collecting(nullptr)
+		: _module(nullptr), _scriptContextType(ScriptContextType::Unknown), _timedContextDepth(0), _gcObjectsSeen(0), _gcTick(INT32_MIN),
+			_messageSink(nullptr), _collecting(nullptr)
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD) && defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+			, _watchNotificationsOpened(false), _watchCheckPending(false)
+#endif
 	{
 		_engine = asCreateScriptEngine();
 		_engine->SetEngineProperty(asEP_COPY_SCRIPT_SECTIONS, true);
@@ -50,8 +54,14 @@ namespace Jazz2::Scripting
 
 	ScriptLoader::~ScriptLoader()
 	{
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD) && defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+		CloseWatchNotifications();
+#endif
 		for (auto ctx : _contextPool) {
 			ctx->Release();
+		}
+		for (auto& entry : _cachedTypeInfos) {
+			entry.second->Release();
 		}
 
 		if (_engine != nullptr) {
@@ -65,6 +75,46 @@ namespace Jazz2::Scripting
 				_lastEngine = nullptr;
 				_lastOwner = nullptr;
 			}
+		}
+	}
+
+	asITypeInfo* ScriptLoader::GetCachedTypeInfo(const char* decl)
+	{
+		StringView declView = decl;
+		for (const auto& entry : _cachedTypeInfos) {
+			if (entry.first == declView) {
+				return entry.second;
+			}
+		}
+		asITypeInfo* type = _engine->GetTypeInfoByDecl(decl);
+		if (type != nullptr) {
+			// An instance of a template the game asks for belongs to no module, it would be removed with the unused types
+			type->AddRef();
+			_cachedTypeInfos.emplace_back(String(declView), type);
+		}
+		return type;
+	}
+
+	void ScriptLoader::RunGarbageCollectionStep(std::int32_t tick)
+	{
+		if (tick == _gcTick) {
+			return;
+		}
+		if (_gcTick == INT32_MIN) {
+			// The steps collect the garbage from now on, not every call of the script
+			_engine->SetEngineProperty(asEP_AUTO_GARBAGE_COLLECT, false);
+		}
+		_gcTick = tick;
+
+		asUINT currentSize = 0, totalDestroyed = 0;
+		_engine->GetGCStatistics(&currentSize, &totalDestroyed);
+		// An object the collector got is either still there or destroyed by it, so the sum grows by the new ones
+		asUINT seen = currentSize + totalDestroyed;
+		asUINT added = seen - _gcObjectsSeen;
+		_gcObjectsSeen = seen;
+		if (currentSize > 0) {
+			// A step for every new object as after a call before, and at least a part of all, so a cycle ends in a few seconds
+			_engine->GarbageCollect(asGC_ONE_STEP | asGC_DESTROY_GARBAGE | asGC_DETECT_GARBAGE, std::max<asUINT>(added, currentSize / 64 + 1));
 		}
 	}
 
@@ -128,6 +178,11 @@ namespace Jazz2::Scripting
 			_collectedPath = path;
 			_collectedSymbols = definedSymbols;
 			_watchedFiles = Death::move(input.WatchedFiles);
+#	if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+			// The files may be in other directories now
+			CloseWatchNotifications();
+			_watchNotificationsOpened = false;
+#	endif
 		}
 #endif
 		return input.ContextType;
@@ -821,8 +876,63 @@ namespace Jazz2::Scripting
 		return {};
 	}
 
+#	if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+	void ScriptLoader::CloseWatchNotifications()
+	{
+		for (void* handle : _watchNotifications) {
+			::FindCloseChangeNotification(handle);
+		}
+		_watchNotifications.clear();
+	}
+#	endif
+
 	bool ScriptLoader::HaveScriptFilesChanged()
 	{
+#if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+		// The directories of the files tell when anything in them changed, the files aren't looked at on the main thread until then
+		if (!_watchNotificationsOpened) {
+			_watchNotificationsOpened = true;
+			// Also what changed before they were opened
+			_watchCheckPending = true;
+			SmallVector<String, 2> directories;
+			for (const ScriptBuildInput::WatchedFile& file : _watchedFiles) {
+				for (StringView path : { StringView(file.Path), StringView(file.Original) }) {
+					if (path.empty()) {
+						continue;
+					}
+					String directory(fs::GetDirectoryName(path));
+					if (!directory.empty() && std::find(directories.begin(), directories.end(), directory) == directories.end()) {
+						directories.push_back(Death::move(directory));
+					}
+				}
+			}
+			for (const String& directory : directories) {
+				wchar_t wideDirectory[MAX_PATH * 4];
+				HANDLE handle = (Utf8::ToUtf16(wideDirectory, directory.data()) > 0
+					? ::FindFirstChangeNotificationW(wideDirectory, FALSE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE)
+					: INVALID_HANDLE_VALUE);
+				if (handle == INVALID_HANDLE_VALUE) {
+					// The files are looked at in every check then
+					CloseWatchNotifications();
+					break;
+				}
+				_watchNotifications.push_back(handle);
+			}
+		}
+		if (!_watchNotifications.empty()) {
+			bool notified = false;
+			for (void* handle : _watchNotifications) {
+				if (::WaitForSingleObject(handle, 0) == WAIT_OBJECT_0) {
+					// Before the files are looked at, so a change made meanwhile is seen in the next check
+					::FindNextChangeNotification(handle);
+					notified = true;
+				}
+			}
+			if (!notified && !_watchCheckPending) {
+				return false;
+			}
+		}
+#endif
 		bool changed = false, settled = true;
 		for (ScriptBuildInput::WatchedFile& file : _watchedFiles) {
 			std::int64_t lastModified = fs::GetLastModificationTime(file.Path).ToUnixMilliseconds();
@@ -832,6 +942,9 @@ namespace Jazz2::Scripting
 			file.PolledLastModified = lastModified;
 			file.PolledOriginalLastModified = originalLastModified;
 		}
+#if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+		_watchCheckPending = (changed && !settled);
+#endif
 		if (!changed || !settled) {
 			return false;
 		}
@@ -890,6 +1003,8 @@ namespace Jazz2::Scripting
 				addedCount = added;
 			}
 			rebuilt->Discard();
+			// What the module had is freed, the automatic collection did it in Discard()
+			_engine->GarbageCollect();
 		}
 
 		_messageSink = previousSink;
@@ -1462,6 +1577,26 @@ namespace Jazz2::Scripting
 #else
 		static_cast<void>(msg);
 #endif
+	}
+
+	ScriptPhaseTimer::ScriptPhaseTimer(ScriptPhase phase)
+		: _name(nullptr)
+	{
+		if (FrameStatistics::IsEnabled()) {
+			switch (phase) {
+				case ScriptPhase::Sync: _name = "Script sync"; break;
+				case ScriptPhase::Particles: _name = "Script particles"; break;
+				default: _name = "Script draw"; break;
+			}
+			_start = TimeStamp::Now();
+		}
+	}
+
+	ScriptPhaseTimer::~ScriptPhaseTimer()
+	{
+		if (_name != nullptr) {
+			FrameStatistics::AddCounter(_name, _start.GetMillisecondsSince(), FrameStatistics::Unit::Milliseconds);
+		}
 	}
 }
 

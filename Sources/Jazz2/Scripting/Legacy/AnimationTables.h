@@ -265,6 +265,16 @@ namespace Jazz2::Scripting::Legacy
 			std::uint32_t Version;
 		};
 
+		// Where the pixels of the image of a frame are, from its top left corner, and the image they were found in
+		struct FrameBounds
+		{
+			bool Valid;
+			std::uint32_t Version;
+			std::uint16_t Width, Height;
+			// MaxX is -1 if the image has no pixel
+			std::int32_t MinX, MinY, MaxX, MaxY;
+		};
+
 		// An animation of a set of the original and the graphics of the game it has
 		struct NativeAnimation
 		{
@@ -306,6 +316,8 @@ namespace Jazz2::Scripting::Legacy
 		SmallVector<NativeAnimation, 0> _natives;
 		// Graphics of single frames that no animation shows, see ResolveFrame()
 		HashMap<std::uint32_t, FrameGraphics> _frameGraphics;
+		// By the index of the frame, see GetFrameBounds()
+		SmallVector<FrameBounds, 0> _frameBounds;
 		// The set and the animation in it (set << 16 | animation) of graphics of the game, UINT32_MAX for graphics of none,
 		// and the same by the path of the sprite sheet, made on first use (see FindAnimationOfGraphics())
 		HashMap<const Resources::GenericGraphicResource*, std::uint32_t> _graphicsAnimations;

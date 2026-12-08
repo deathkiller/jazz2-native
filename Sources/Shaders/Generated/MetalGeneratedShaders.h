@@ -2378,6 +2378,148 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 
 namespace Jazz2::ShadersGen
 {
+	inline constexpr char EffectsMesh_VsMsl[] =
+R"__SHDR__(#include <metal_stdlib>
+using namespace metal;
+
+struct _Globals
+{
+	float4x4 uProjectionMatrix;
+	float4x4 uViewMatrix;
+};
+
+struct InstanceBlock
+{
+	float4x4 modelMatrix;
+	float4 color;
+	float4 texRect;
+	float2 spriteSize;
+};
+
+struct VsIn
+{
+	float2 aPosition [[attribute(0)]];
+	float2 aTexCoords [[attribute(1)]];
+	float4 aColor [[attribute(2)]];
+};
+
+struct VsOut
+{
+	float4 gl_Position [[position]];
+	float2 vShape [[user(locn0)]];
+	float4 vColor [[user(locn1)]];
+};
+
+vertex VsOut VSMain(VsIn _vin [[stage_in]], constant _Globals& _globals [[buffer(0)]], constant InstanceBlock& _bInstanceBlock [[buffer(1)]])
+{
+	VsOut _out = {};
+	_out.gl_Position = _globals.uProjectionMatrix * _globals.uViewMatrix * _bInstanceBlock.modelMatrix * float4(_vin.aPosition.x, _vin.aPosition.y, 0.0, 1.0);
+	_out.vShape = _vin.aTexCoords;
+	_out.vColor = _vin.aColor;
+	return _out;
+}
+)__SHDR__";
+
+	inline constexpr char EffectsMesh_FsMsl[] =
+R"__SHDR__(#include <metal_stdlib>
+using namespace metal;
+
+struct FsIn
+{
+	float4 gl_FragCoord [[position]];
+	float2 vShape [[user(locn0)]];
+	float4 vColor [[user(locn1)]];
+};
+
+fragment float4 FSMain(FsIn _in [[stage_in]])
+{
+	float4 COLOR = float4(0);
+	float falloff = clamp(1.0 - dot(_in.vShape, _in.vShape), 0.0, 1.0);
+	float alpha = _in.vColor.w * falloff * falloff;
+	COLOR = float4(_in.vColor.xyz, alpha);
+	return COLOR;
+}
+)__SHDR__";
+
+	inline constexpr char EffectsMesh_DITHER_VsMsl[] =
+R"__SHDR__(#include <metal_stdlib>
+using namespace metal;
+
+struct _Globals
+{
+	float4x4 uProjectionMatrix;
+	float4x4 uViewMatrix;
+};
+
+struct InstanceBlock
+{
+	float4x4 modelMatrix;
+	float4 color;
+	float4 texRect;
+	float2 spriteSize;
+};
+
+struct VsIn
+{
+	float2 aPosition [[attribute(0)]];
+	float2 aTexCoords [[attribute(1)]];
+	float4 aColor [[attribute(2)]];
+};
+
+struct VsOut
+{
+	float4 gl_Position [[position]];
+	float2 vShape [[user(locn0)]];
+	float4 vColor [[user(locn1)]];
+};
+
+vertex VsOut VSMain(VsIn _vin [[stage_in]], constant _Globals& _globals [[buffer(0)]], constant InstanceBlock& _bInstanceBlock [[buffer(1)]])
+{
+	VsOut _out = {};
+	_out.gl_Position = _globals.uProjectionMatrix * _globals.uViewMatrix * _bInstanceBlock.modelMatrix * float4(_vin.aPosition.x, _vin.aPosition.y, 0.0, 1.0);
+	_out.vShape = _vin.aTexCoords;
+	_out.vColor = _vin.aColor;
+	return _out;
+}
+)__SHDR__";
+
+	inline constexpr char EffectsMesh_DITHER_FsMsl[] =
+R"__SHDR__(#include <metal_stdlib>
+using namespace metal;
+
+struct FsIn
+{
+	float4 gl_FragCoord [[position]];
+	float2 vShape [[user(locn0)]];
+	float4 vColor [[user(locn1)]];
+};
+
+float bayer2(float2 pixel)
+{
+	pixel = floor(pixel);
+	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+}
+
+float bayer4(float2 pixel)
+{
+	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
+}
+
+fragment float4 FSMain(FsIn _in [[stage_in]])
+{
+	float4 COLOR = float4(0);
+	float falloff = clamp(1.0 - dot(_in.vShape, _in.vShape), 0.0, 1.0);
+	float alpha = _in.vColor.w * falloff * falloff;
+	float3 rgb = floor(_in.vColor.xyz * 12.0 + bayer4((_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))))) * (1.0 / 12.0);
+	COLOR = float4(min(rgb, float3(1.0)), alpha);
+	return COLOR;
+}
+)__SHDR__";
+
+}
+
+namespace Jazz2::ShadersGen
+{
 	inline constexpr char FrozenMask_VsMsl[] =
 R"__SHDR__(#include <metal_stdlib>
 using namespace metal;

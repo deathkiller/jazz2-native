@@ -5,6 +5,7 @@
 #include "../Events/EventMap.h"
 #include "../Tiles/TileMap.h"
 #include "../Collisions/DynamicTreeBroadPhase.h"
+#include "../Effects/EffectSystem.h"
 
 #include "Explosion.h"
 #include "Player.h"
@@ -59,6 +60,13 @@ namespace Jazz2::Actors
 			// Outline and FrozenMask use the alpha for their own transition
 			return (type != ActorRendererType::Outline && type != ActorRendererType::FrozenMask);
 		}
+	}
+
+	ActorBase* ActorBase::_updatingActor = nullptr;
+
+	ActorBase* ActorBase::GetUpdatingActor()
+	{
+		return _updatingActor;
 	}
 
 	ActorBase::ActorBase()
@@ -961,19 +969,27 @@ namespace Jazz2::Actors
 		}
 	}
 
+	ParticleDebrisEffect ActorBase::GetKillEffect()
+	{
+#if defined(WITH_ANGELSCRIPT)
+		if DEATH_UNLIKELY(_updateOverride != nullptr) {
+			return _updateOverride->GetKillEffect();
+		}
+#endif
+		return ParticleDebrisEffect::Unknown;
+	}
+
 	void ActorBase::CreateParticleDebrisOnPerish(ActorBase* collider)
 	{
-		ParticleDebrisEffect effect;
-		if (runtime_cast<Weapons::ToasterShot>(collider) || runtime_cast<Weapons::ShieldFireShot>(collider)) {
-			effect = ParticleDebrisEffect::Fire;
-		} else if (runtime_cast<Weapons::Thunderbolt>(collider)) {
-			effect = ParticleDebrisEffect::Lightning;
-		} else if (_pos.Y > _levelHandler->GetWaterLevel()) {
-			effect = ParticleDebrisEffect::StandardInWater;
-		} else if (_frozenTimeLeft > 0.0f) {
-			effect = ParticleDebrisEffect::Frozen;
-		} else {
-			effect = ParticleDebrisEffect::Standard;
+		ParticleDebrisEffect effect = (collider != nullptr ? collider->GetKillEffect() : ParticleDebrisEffect::Unknown);
+		if (effect == ParticleDebrisEffect::Unknown) {
+			if (_pos.Y > _levelHandler->GetWaterLevel()) {
+				effect = ParticleDebrisEffect::StandardInWater;
+			} else if (_frozenTimeLeft > 0.0f) {
+				effect = ParticleDebrisEffect::Frozen;
+			} else {
+				effect = ParticleDebrisEffect::Standard;
+			}
 		}
 
 		Vector2f speed;
@@ -997,21 +1013,58 @@ namespace Jazz2::Actors
 #endif
 		_levelHandler->HandleCreateParticleDebrisOnPerish(this, effect, speed);
 
-		auto tilemap = _levelHandler->TileMap();
-		if (tilemap == nullptr) {
+		GraphicResource* res = (_currentTransition != nullptr ? _currentTransition : _currentAnimation);
+		if (res == nullptr) {
 			return;
 		}
 
-		GraphicResource* res = (_currentTransition != nullptr ? _currentTransition : _currentAnimation);
-		Texture* texture = res->Base->TextureDiffuse.get();
+		DeathEffectSource source;
+		source.Base = res->Base;
+		source.Frame = _renderer.CurrentFrame;
+		source.PaletteOffset = (std::int32_t)res->PaletteOffset;
+		source.Pos = _pos;
+		source.Depth = _renderer.GetLayer();
+		source.FacingLeft = IsFacingLeft();
+		if (effect == ParticleDebrisEffect::Frozen) {
+			speed = Vector2f(GetFrozenMomentumX(), _speed.Y);
+		}
+		CreateDeathEffect(_levelHandler, effect, source, speed);
+	}
+
+	void ActorBase::CreateDeathEffect(ILevelHandler* levelHandler, ParticleDebrisEffect effect, const DeathEffectSource& source, Vector2f speed)
+	{
+		auto* tilemap = levelHandler->TileMap();
+		GenericGraphicResource* base = source.Base;
+		if (tilemap == nullptr || effect == ParticleDebrisEffect::Unknown) {
+			return;
+		}
+
+		if (effect == ParticleDebrisEffect::Frozen) {
+			for (std::int32_t i = 0; i < 20; i++) {
+				Explosion::Create(levelHandler, Vector3i((std::int32_t)source.Pos.X, (std::int32_t)source.Pos.Y, source.Depth + 10), Explosion::Type::IceShrapnel,
+					1.0f, speed);
+			}
+			levelHandler->PlayCommonSfx("IceBreak"_s, Vector3f(source.Pos.X, source.Pos.Y, 0.0f));
+			return;
+		}
+
+		Texture* texture = (base != nullptr ? base->TextureDiffuse.get() : nullptr);
 		if (texture == nullptr) {
 			return;
 		}
 		// Indexed debris is recolored through the palette offset (-1 = baked)
-		std::int32_t paletteDebrisOffset = (((res->Base->Flags & GenericGraphicResourceFlags::Indexed) == GenericGraphicResourceFlags::Indexed) ? (std::int32_t)res->PaletteOffset : -1);
+		std::int32_t paletteDebrisOffset = (((base->Flags & GenericGraphicResourceFlags::Indexed) == GenericGraphicResourceFlags::Indexed) ? source.PaletteOffset : -1);
+		const bool facingLeft = source.FacingLeft;
+		const std::uint16_t depth = source.Depth;
 
-		float x = _pos.X - res->Base->Hotspot.X;
-		float y = _pos.Y - res->Base->Hotspot.Y;
+		// The frame's own area, placed as the sprite is drawn (flipped about the hotspot)
+		const Recti debrisRect = base->GetFrameRect(source.Frame);
+		const Vector2i anchor = base->GetFrameAnchor(source.Frame, facingLeft);
+		const float left = source.Pos.X - (float)anchor.X;
+		const float top = source.Pos.Y - (float)anchor.Y;
+		auto pieceX = [&](std::int32_t fx, std::int32_t size) {
+			return (facingLeft ? left + (float)(debrisRect.W - fx - size) : left + (float)fx);
+		};
 
 		if (effect == ParticleDebrisEffect::Fire) {
 			// Nothing of it would be kept, the debris and the smoke are both off
@@ -1022,9 +1075,6 @@ namespace Jazz2::Actors
 			constexpr std::int32_t DebrisSize = 3;
 
 			Vector2i texSize = texture->GetSize();
-			// Walk only the frame's own area, offset to where the trimmed frame is drawn
-			const Recti debrisRect = res->Base->GetFrameRect(_renderer.CurrentFrame);
-			const Vector2i frameOffset = res->Base->GetFrameOffset(_renderer.CurrentFrame);
 
 			// Coarser step for big sprites, consoles can't afford thousands of particles
 			const std::int32_t step = Tiles::TileMap::GetParticleDebrisStep(DebrisSize, debrisRect.W, debrisRect.H);
@@ -1036,7 +1086,6 @@ namespace Jazz2::Actors
 				extrasLeft = Tiles::TileMap::MaxDebrisCount - tilemap->GetDebrisCount() - pieceCount;
 			}
 			const bool withFlames = (PreferencesCache::Particles != ParticleQuality::Low);
-			const bool facingLeft = IsFacingLeft();
 			const float facing = (facingLeft ? -1.0f : 1.0f);
 
 			for (std::int32_t fy = 0; fy < debrisRect.H; fy += step) {
@@ -1048,8 +1097,8 @@ namespace Jazz2::Actors
 					float spreadX = float(fx - debrisRect.W / 2) / float(debrisRect.W);
 
 					Tiles::TileMap::DestructibleDebris debris{};
-					debris.Pos = Vector2f(x + (facingLeft ? res->Base->FrameDimensions.X - frameOffset.X - fx : frameOffset.X + fx), y + frameOffset.Y + fy);
-					debris.Depth = _renderer.GetLayer();
+					debris.Pos = Vector2f(pieceX(fx, step), top + fy);
+					debris.Depth = depth;
 					debris.Size = Vector2f(currentSize, currentSize);
 					debris.Speed = Vector2f(spreadX * facing * Random().FastFloat(0.2f, 0.9f) + Random().FastFloat(-0.25f, 0.25f), Random().FastFloat(-0.6f, -0.1f));
 					debris.Acceleration = Vector2f(0.0f, Random().FastFloat(-0.02f, -0.008f));
@@ -1129,19 +1178,24 @@ namespace Jazz2::Actors
 			// Smoke rising from what's left
 			std::int32_t smokeCount = std::clamp<std::int32_t>(debrisRect.W * debrisRect.H / 600, 1, 3);
 			for (std::int32_t i = 0; i < smokeCount; i++) {
-				Explosion::Create(_levelHandler, Vector3i((std::int32_t)(_pos.X + Random().FastFloat(-0.3f, 0.3f) * debrisRect.W),
-					(std::int32_t)(y + frameOffset.Y + Random().FastFloat(0.0f, 0.4f) * debrisRect.H), _renderer.GetLayer() + 10), Explosion::Type::SmokeGray, 1.0f);
+				Explosion::Create(levelHandler, Vector3i((std::int32_t)(source.Pos.X + Random().FastFloat(-0.3f, 0.3f) * debrisRect.W),
+					(std::int32_t)(top + Random().FastFloat(0.0f, 0.4f) * debrisRect.H), depth + 10), Explosion::Type::SmokeGray, 1.0f);
 			}
 			return;
 		}
 
 		if (effect == ParticleDebrisEffect::Lightning) {
+			// The body burns away pixel by pixel where the procedural effects are drawn
+			if (auto* effects = levelHandler->GetEffects()) {
+				if (effects->SpawnZapDeath(base, source.PaletteOffset, source.Frame, Vector2f(source.Pos.X - (float)base->Hotspot.X, source.Pos.Y - (float)base->Hotspot.Y),
+					facingLeft, depth)) {
+					return;
+				}
+			}
+
 			constexpr std::int32_t DebrisSize = 3;
 
 			Vector2i texSize = texture->GetSize();
-			// Walk only the frame's own area, offset to where the trimmed frame is drawn
-			const Recti debrisRect = res->Base->GetFrameRect(_renderer.CurrentFrame);
-			const Vector2i frameOffset = res->Base->GetFrameOffset(_renderer.CurrentFrame);
 
 			// Coarser step for big sprites, consoles can't afford thousands of particles
 			const std::int32_t step = Tiles::TileMap::GetParticleDebrisStep(DebrisSize, debrisRect.W, debrisRect.H);
@@ -1152,11 +1206,11 @@ namespace Jazz2::Actors
 					float currentSize = particleSize * Random().FastFloat(0.4f, 1.1f);
 
 					Tiles::TileMap::DestructibleDebris debris{};
-					debris.Pos = Vector2f(x + (IsFacingLeft() ? res->Base->FrameDimensions.X - frameOffset.X - fx : frameOffset.X + fx), y + frameOffset.Y + fy);
-					debris.Depth = _renderer.GetLayer();
+					debris.Pos = Vector2f(pieceX(fx, step), top + fy);
+					debris.Depth = depth;
 					debris.Size = Vector2f(currentSize, currentSize);
-					debris.Speed = Vector2f(((fx - debrisRect.W / 2) + Random().FastFloat(-2.0f, 2.0f)) * (IsFacingLeft() ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 4.0f) / debrisRect.W,
-						 ((fy - debrisRect.H / 2) + Random().FastFloat(-2.0f, 2.0f)) * (IsFacingLeft() ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 4.0f) / debrisRect.H);
+					debris.Speed = Vector2f(((fx - debrisRect.W / 2) + Random().FastFloat(-2.0f, 2.0f)) * (facingLeft ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 4.0f) / debrisRect.W,
+						 ((fy - debrisRect.H / 2) + Random().FastFloat(-2.0f, 2.0f)) * (facingLeft ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 4.0f) / debrisRect.H);
 					debris.Acceleration = Vector2f::Zero;
 
 					debris.Scale = 1.0f;
@@ -1185,12 +1239,6 @@ namespace Jazz2::Actors
 			constexpr int DebrisSize = 2;
 
 			Vector2i texSize = texture->GetSize();
-			// Walk only the frame's own area, offset to where the trimmed frame is drawn
-			const Recti debrisRect = res->Base->GetFrameRect(_renderer.CurrentFrame);
-			const Vector2i frameOffset = res->Base->GetFrameOffset(_renderer.CurrentFrame);
-
-			float x = _pos.X - res->Base->Hotspot.X;
-			float y = _pos.Y - res->Base->Hotspot.Y;
 
 			// Coarser step for big sprites, consoles can't afford thousands of particles
 			const std::int32_t step = Tiles::TileMap::GetParticleDebrisStep(DebrisSize, debrisRect.W, debrisRect.H);
@@ -1201,11 +1249,11 @@ namespace Jazz2::Actors
 					float currentSize = particleSize * Random().FastFloat(0.4f, 1.1f);
 
 					Tiles::TileMap::DestructibleDebris debris = { };
-					debris.Pos = Vector2f(x + (IsFacingLeft() ? res->Base->FrameDimensions.X - frameOffset.X - fx : frameOffset.X + fx), y + frameOffset.Y + fy);
-					debris.Depth = _renderer.GetLayer();
+					debris.Pos = Vector2f(pieceX(fx, step), top + fy);
+					debris.Depth = depth;
 					debris.Size = Vector2f(currentSize, currentSize);
-					debris.Speed = Vector2f(((fx - debrisRect.W / 2) + Random().FastFloat(-2.0f, 2.0f)) * (IsFacingLeft() ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 5.0f) / debrisRect.W,
-							((fy - debrisRect.H / 2) + Random().FastFloat(-2.0f, 2.0f)) * (IsFacingLeft() ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 5.0f) / debrisRect.H);
+					debris.Speed = Vector2f(((fx - debrisRect.W / 2) + Random().FastFloat(-2.0f, 2.0f)) * (facingLeft ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 5.0f) / debrisRect.W,
+							((fy - debrisRect.H / 2) + Random().FastFloat(-2.0f, 2.0f)) * (facingLeft ? -1.0f : 1.0f) * Random().FastFloat(2.0f, 5.0f) / debrisRect.H);
 					debris.Acceleration = Vector2f::Zero;
 
 					debris.Scale = 1.2f;
@@ -1234,9 +1282,6 @@ namespace Jazz2::Actors
 			constexpr std::int32_t DebrisSize = 3;
 
 			Vector2i texSize = texture->GetSize();
-			// Walk only the frame's own area, offset to where the trimmed frame is drawn
-			const Recti debrisRect = res->Base->GetFrameRect(_renderer.CurrentFrame);
-			const Vector2i frameOffset = res->Base->GetFrameOffset(_renderer.CurrentFrame);
 
 			// Coarser step for big sprites, consoles can't afford thousands of particles
 			const std::int32_t step = Tiles::TileMap::GetParticleDebrisStep(DebrisSize, debrisRect.W, debrisRect.H);
@@ -1247,11 +1292,11 @@ namespace Jazz2::Actors
 					float currentSize = particleSize * Random().FastFloat(0.2f, 1.1f);
 
 					Tiles::TileMap::DestructibleDebris debris{};
-					debris.Pos = Vector2f(x + (IsFacingLeft() ? res->Base->FrameDimensions.X - frameOffset.X - fx : frameOffset.X + fx), y + frameOffset.Y + fy);
-					debris.Depth = _renderer.GetLayer();
+					debris.Pos = Vector2f(pieceX(fx, step), top + fy);
+					debris.Depth = depth;
 					debris.Size = Vector2f(currentSize, currentSize);
-					debris.Speed = Vector2f(((fx - debrisRect.W / 2) + Random().FastFloat(-2.0f, 2.0f)) * (IsFacingLeft() ? -1.0f : 1.0f) * Random().FastFloat(1.0f, 3.0f) / debrisRect.W,
-						 ((fy - debrisRect.H / 2) + Random().FastFloat(-2.0f, 2.0f)) * (IsFacingLeft() ? -1.0f : 1.0f) * Random().FastFloat(1.0f, 3.0f) / debrisRect.H);
+					debris.Speed = Vector2f(((fx - debrisRect.W / 2) + Random().FastFloat(-2.0f, 2.0f)) * (facingLeft ? -1.0f : 1.0f) * Random().FastFloat(1.0f, 3.0f) / debrisRect.W,
+						 ((fy - debrisRect.H / 2) + Random().FastFloat(-2.0f, 2.0f)) * (facingLeft ? -1.0f : 1.0f) * Random().FastFloat(1.0f, 3.0f) / debrisRect.H);
 					debris.Acceleration = Vector2f::Zero;
 
 					debris.Scale = 1.0f;
@@ -1275,19 +1320,9 @@ namespace Jazz2::Actors
 			return;
 		}
 
-		if (effect == ParticleDebrisEffect::Frozen) {
-			for (std::int32_t i = 0; i < 20; i++) {
-				Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() + 10), Explosion::Type::IceShrapnel,
-					1.0f, Vector2f(GetFrozenMomentumX(), _speed.Y));
-			}
-
-			_levelHandler->PlayCommonSfx("IceBreak"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
-			return;
-		}
-
 		float length = speed.Length();
 		Vector2f force = (length > 0.0f ? (speed / length * 1.4f) : Vector2f::Zero);
-		tilemap->CreateParticleDebris(res, Vector3f(_pos.X, _pos.Y, (float)_renderer.GetLayer()), force, _renderer.CurrentFrame, IsFacingLeft());
+		tilemap->CreateParticleDebris(base, source.PaletteOffset, Vector3f(source.Pos.X, source.Pos.Y, (float)depth), force, source.Frame, facingLeft);
 	}
 
 	void ActorBase::CreateSpriteDebris(AnimState state, std::int32_t count, float elasticity)
@@ -2397,6 +2432,13 @@ namespace Jazz2::Actors
 
 	void ActorBase::ActorRenderer::OnUpdate(float timeMult)
 	{
+		// What the object makes in its update is told to be made by it (see GetUpdatingActor())
+		struct UpdatingScope {
+			ActorBase* Previous;
+			explicit UpdatingScope(ActorBase* actor) : Previous(_updatingActor) { _updatingActor = actor; }
+			~UpdatingScope() { _updatingActor = Previous; }
+		} updatingScope(_owner);
+
 		// Start of the path for HasCrossedOver()
 		_owner->_frameStartPos = _owner->_pos;
 

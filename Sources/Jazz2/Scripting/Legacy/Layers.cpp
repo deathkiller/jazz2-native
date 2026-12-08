@@ -155,6 +155,14 @@ namespace Jazz2::Scripting
 		// How translucent a layer of SPRITE::TRANSLUCENT and SPRITE::TRANSLUCENTPALSHIFT is, as the translucent tiles are
 		static constexpr float TranslucentLayerAlpha = 192.0f / 255.0f;
 
+		// Scripts set the same mode in every tick, the layer changes only if it's drawn otherwise then
+		static void SetLayerDescriptionIfChanged(Tiles::TileMap* tileMap, std::int32_t layerIndex, const Tiles::LayerDescription& current, const Tiles::LayerDescription& description) {
+			if (description.RendererType != current.RendererType || description.Color != current.Color || description.Blend != current.Blend ||
+				description.BlendParam != current.BlendParam || description.TextureMapping != current.TextureMapping) {
+				tileMap->SetLayerDescription(layerIndex, description, tileMap->IsLayerVisible(layerIndex));
+			}
+		}
+
 		std::uint32_t jjLAYER::get_spriteMode() const {
 			if (_layerIndex < 0 || _hasSpriteMode) {
 				return _spriteMode;
@@ -225,7 +233,7 @@ namespace Jazz2::Scripting
 				if (!SetBlend(description)) {
 					LOGW("Sprite mode {} isn't supported for textured layers, layer {} is drawn as it is", value, _layerIndex);
 				}
-				tileMap->SetLayerDescription(_layerIndex, description, tileMap->IsLayerVisible(_layerIndex));
+				SetLayerDescriptionIfChanged(tileMap, _layerIndex, *current, description);
 				return value;
 			}
 
@@ -301,7 +309,7 @@ namespace Jazz2::Scripting
 					LOGW("Sprite mode {} isn't supported for layers", value);
 					return value;
 			}
-			tileMap->SetLayerDescription(_layerIndex, description, tileMap->IsLayerVisible(_layerIndex));
+			SetLayerDescriptionIfChanged(tileMap, _layerIndex, *current, description);
 			self->_spriteMode = value;
 			self->_hasSpriteMode = true;
 			return value;
@@ -340,7 +348,7 @@ namespace Jazz2::Scripting
 				if (_hasSpriteMode) {
 					Tiles::LayerDescription description = *current;
 					SetBlend(description);
-					tileMap->SetLayerDescription(_layerIndex, description, tileMap->IsLayerVisible(_layerIndex));
+					SetLayerDescriptionIfChanged(tileMap, _layerIndex, *current, description);
 				} else if (current->TextureMapping > 0 && current->TextureMapping != std::uint8_t(value + 1)) {
 					// SPRITE::MAPPING the level gave it, the parameter is the palette (a script may change it while playing)
 					Tiles::LayerDescription description = *current;
@@ -351,22 +359,22 @@ namespace Jazz2::Scripting
 				current->Blend == Tiles::LayerBlend::ChromaKey || Tiles::LayerDescription::IsBehindBlend(current->Blend))) {
 				Tiles::LayerDescription description = *current;
 				description.BlendParam = value;
-				tileMap->SetLayerDescription(_layerIndex, description, tileMap->IsLayerVisible(_layerIndex));
+				SetLayerDescriptionIfChanged(tileMap, _layerIndex, *current, description);
 			} else if (current != nullptr && (current->RendererType == Tiles::LayerRendererType::Tinted || current->RendererType == Tiles::LayerRendererType::PaletteShift ||
 				current->RendererType == Tiles::LayerRendererType::SingleColor ||
 				current->RendererType == Tiles::LayerRendererType::AlphaMap || current->RendererType == Tiles::LayerRendererType::PaletteMapping)) {
 				Tiles::LayerDescription description = *current;
 				description.Color.X = value / 255.0f;
-				tileMap->SetLayerDescription(_layerIndex, description, tileMap->IsLayerVisible(_layerIndex));
+				SetLayerDescriptionIfChanged(tileMap, _layerIndex, *current, description);
 			} else if (current != nullptr && _hasSpriteMode && _spriteMode == spriteType_BLENDNORMAL && current->RendererType == Tiles::LayerRendererType::Default) {
 				Tiles::LayerDescription description = *current;
 				description.Color.W = value / 255.0f;
-				tileMap->SetLayerDescription(_layerIndex, description, tileMap->IsLayerVisible(_layerIndex));
+				SetLayerDescriptionIfChanged(tileMap, _layerIndex, *current, description);
 			} else if (current != nullptr && _hasSpriteMode && _spriteMode == spriteType_BRIGHTNESS && current->RendererType == Tiles::LayerRendererType::Default) {
 				Tiles::LayerDescription description = *current;
 				const float brightness = value / 128.0f;
 				description.Color = Vector4f(brightness, brightness, brightness, description.Color.W);
-				tileMap->SetLayerDescription(_layerIndex, description, tileMap->IsLayerVisible(_layerIndex));
+				SetLayerDescriptionIfChanged(tileMap, _layerIndex, *current, description);
 			}
 			return value;
 		}
@@ -473,18 +481,21 @@ namespace Jazz2::Scripting
 			for (std::size_t i = 0; i < Size; i++) {
 				drawn[i] = std::uint8_t(upperHalf ? (_customTexture[i] | 0x80) : _customTexture[i]);
 			}
+			// SetLayerTexture() makes the textured passes drawn again with it
 			if (!tileMap->SetLayerTexture(_layerIndex, ArrayView<const std::uint8_t>(drawn.get(), Size))) {
 				return false;
 			}
 			_textureChanged = true;
-			// The textured passes are drawn again with it
-			tileMap->InvalidateTexturedBackground();
 			return true;
 		}
 		std::int32_t jjLAYER::GetTexture() const {
 			return _texture;
 		}
 		void jjLAYER::SetTexture(std::int32_t value) {
+			if (value > 0 && value == _texture && _customTexture == nullptr && _textureChanged && _layerIndex >= 0) {
+				// The same texture of JJ2+ this layer has already, scripts set it in every tick - only the one of tiles may change
+				return;
+			}
 			_texture = value;
 			// Not the image of the script any more, which it can't set again but by making it again
 			_customTexture = nullptr;
@@ -498,6 +509,7 @@ namespace Jazz2::Scripting
 				return;
 			}
 			constexpr std::int32_t Size = Formats::LayerPropertiesChunk::TextureSize;
+			// SetLayerTexture() makes the textured passes drawn again
 			if (value == 0) {
 				// TEXTURE::FROMTILES, the tiles at the top left of the layer
 				tileMap->SetLayerTexture(_layerIndex, {});
@@ -511,8 +523,9 @@ namespace Jazz2::Scripting
 				}
 				tileMap->SetLayerTexture(_layerIndex, ArrayView<const std::uint8_t>(pixels.get(), std::size_t(Size) * Size));
 				_textureChanged = true;
+			} else {
+				tileMap->InvalidateTexturedBackground();
 			}
-			tileMap->InvalidateTexturedBackground();
 		}
 		std::int32_t jjLAYER::GetTextureSurface() const {
 			return _textureSurface;
@@ -715,7 +728,7 @@ namespace Jazz2::Scripting
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 			SmallVector<std::int32_t, 16> order;
 			owner->GetLayerOrder(order);
-			asITypeInfo* arrayType = owner->GetEngine()->GetTypeInfoByDecl("array<jjLAYER@>");
+			asITypeInfo* arrayType = owner->GetCachedTypeInfo("array<jjLAYER@>");
 			CScriptArray* arr = CScriptArray::Create(arrayType, (std::uint32_t)order.size());
 			for (std::size_t i = 0; i < order.size(); i++) {
 				jjLAYER* proxy = owner->GetLayerProxy(order[i]);	// AddRef'd for us
@@ -770,7 +783,7 @@ namespace Jazz2::Scripting
 			SmallVector<jjLAYER*, 8> layers;
 			owner->CreateLayersFromLevel(filename, layerNumbers, tileIDAdjustmentFactor, layers);
 
-			CScriptArray* arr = CScriptArray::Create(owner->GetEngine()->GetTypeInfoByDecl("array<jjLAYER@>"), std::uint32_t(layers.size()));
+			CScriptArray* arr = CScriptArray::Create(owner->GetCachedTypeInfo("array<jjLAYER@>"), std::uint32_t(layers.size()));
 			for (std::size_t i = 0; i < layers.size(); i++) {
 				arr->SetValue(std::uint32_t(i), &layers[i]);	// AddRefs the handle into the array
 				layers[i]->Release();
@@ -827,7 +840,7 @@ namespace Jazz2::Scripting
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 			SmallVector<std::uint16_t, 16> frames;
 			owner->GetTileFrames(_tileID, frames);
-			CScriptArray* arr = CScriptArray::Create(owner->GetEngine()->GetTypeInfoByDecl("array<uint16>"), std::uint32_t(frames.size()));
+			CScriptArray* arr = CScriptArray::Create(owner->GetCachedTypeInfo("array<uint16>"), std::uint32_t(frames.size()));
 			for (std::size_t i = 0; i < frames.size(); i++) {
 				*static_cast<std::uint16_t*>(arr->At(std::uint32_t(i))) = frames[i];
 			}
@@ -967,6 +980,11 @@ namespace Jazz2::Scripting
 	void mlleSetWeaponSprite(std::uint32_t slot, bool powered, std::uint32_t firstFrame, std::uint32_t frameCount) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		owner->OnWeaponSprite(slot, powered, firstFrame, frameCount);
+	}
+
+	bool mlleGameDrawsWeaponHud(jjPLAYER* player) {
+		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		return owner->OnGameDrawsWeaponHud(player);
 	}
 
 	void mlleSpawnOffgrids() {
@@ -3166,6 +3184,13 @@ namespace Jazz2::Scripting
 		 * version, and the frames are indices into @ref jjAnimFrames.
 		 */
 		engine->RegisterGlobalFunction("void _SetWeaponSprite(uint slot, bool powerup, uint firstFrame, uint frameCount)", asFUNCTION(mlleSetWeaponSprite), asCALL_CDECL);
+		/**
+		 * @brief Leaves the HUD of the current weapon of a player to the game, while the hook of the weapons draws the ammo
+		 *
+		 * Used internally by the custom weapons support. Returns `true` if the game draws its own HUD of the weapon with the
+		 * sprite of the weapon as the icon, `false` if the weapon has no sprite, so the hook draws the ammo itself.
+		 */
+		engine->RegisterGlobalFunction("bool _GameDrawsWeaponHud(jjPLAYER@ player)", asFUNCTION(mlleGameDrawsWeaponHud), asCALL_CDECL);
 		/** @brief Applies @ref MLLE::Palette as the current palette */
 		engine->RegisterGlobalFunction("void ReapplyPalette()", asMETHOD(jjPAL, apply), asCALL_THISCALL_ASGLOBAL, &_mllePalette);
 		engine->RegisterGlobalFunction("void SpawnOffgrids()", asFUNCTION(mlleSpawnOffgrids), asCALL_CDECL);

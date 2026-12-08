@@ -458,6 +458,18 @@ namespace Jazz2::Actors
 		static void DrawShield(RenderQueue& renderQueue, ShieldType shieldType, float shieldTime, Metadata* metadata,
 			float elapsedFrames, Vector2f pos, std::uint16_t baseLayer, std::unique_ptr<RenderCommand> (&shieldRenderCommands)[2]);
 		/**
+		 * @brief Emits the lights of the active shield around a position
+		 *
+		 * Shared by local and remote players. Only the laser shield is made of light, it has no sprite.
+		 *
+		 * @param lights         Lights to add to
+		 * @param shieldType     Active shield type
+		 * @param shieldTime     Remaining shield time, in frames
+		 * @param elapsedFrames  Elapsed level frames
+		 * @param pos            World position
+		 */
+		static void EmitShieldLights(SmallVectorImpl<LightEmitter>& lights, ShieldType shieldType, float shieldTime, float elapsedFrames, Vector2f pos);
+		/**
 		 * @brief Spawns a single star of the sugar rush trail at a position
 		 *
 		 * Shared by local and remote players, every peer spawns its own stars.
@@ -817,6 +829,13 @@ namespace Jazz2::Actors
 		static constexpr float LegacyAirFloorSnap = 8.0f;
 		/** @brief While dashing the reach is the horizontal speed in px/tick plus this, if that is more (20 at 16) */
 		static constexpr float LegacyAirFloorSnapDashExtra = 4.0f;
+		/**
+		 * @brief Non-Reforged walk slower than 1 px/tick keeps to a floor this close below
+		 *
+		 * The original doesn't snap so slow a walk to the floor, but it's on the ground while the floor is 1 px below, so a
+		 * start, a stop or a turn on a slope doesn't show a fall - the half pixels of the position here need one more row.
+		 */
+		static constexpr float LegacySlowFootingReach = 2.0f;
 		/** @brief Non-Reforged terminal fall speed */
 		static constexpr float LegacyFallSpeedCap = 12.0f * LegacyFrameRateScale;
 
@@ -1220,6 +1239,9 @@ namespace Jazz2::Actors
 		std::int32_t _gemsTotal[4] = {};
 		// Packed fur color (one section per byte) and the palette offset in the shared palette texture (-1 = none)
 		std::uint32_t _furColor;
+		// The delay of the fire a script set to the tick (`jjPLAYER::fastfire`), valid while the fast fires stay _exactFireCount
+		std::int32_t _exactFireTicks;
+		std::int32_t _exactFireCount;
 		std::int32_t _paletteOffset = -1;
 		std::int32_t _inShallowWater = -1;
 		// Double jumps taken in this airtime
@@ -1531,6 +1553,8 @@ namespace Jazz2::Actors
 		virtual bool FireCurrentWeapon(WeaponType weaponType);
 		/** @brief Returns the interval of a held fire in frames with the given number of fast fire pickups */
 		static float GetFireIntervalFrames(std::int32_t fastFire);
+		/** @brief Returns the interval of a held fire of the player in frames, by its fast fires or the delay a script set */
+		float GetFastFireIntervalFrames() const;
 		/** @brief Emits weapon flare after firing */
 		virtual void EmitWeaponFlare();
 		/** @brief Sets current weapon */

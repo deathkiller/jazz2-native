@@ -27,6 +27,7 @@ namespace Jazz2::Actors::Solid
 				break;
 			case ShieldType::Laser:
 				PreloadMetadataAsync("Object/PowerUp/ShieldLaser"_s);
+				PreloadMetadataAsync("Weapon/ShieldLaser"_s);
 				break;
 			case ShieldType::Lightning:
 				PreloadMetadataAsync("Object/PowerUp/ShieldLightning"_s);

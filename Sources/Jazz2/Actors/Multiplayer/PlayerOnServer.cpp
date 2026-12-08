@@ -2,6 +2,7 @@
 
 #if defined(WITH_MULTIPLAYER)
 
+#include "../Weapons/ShieldLaserShot.h"
 #include "../Weapons/ShotBase.h"
 #include "../../Multiplayer/MpLevelHandler.h"
 #include "../../../nCine/Base/FrameTimer.h"
@@ -120,7 +121,8 @@ namespace Jazz2::Actors::Multiplayer
 						const WeaponOptions& options = _levelHandler->GetWeaponDefinition(shot->GetSourceWeapon()).Options;
 						_gemsLostOnHit = (shot->IsUpgraded() ? options.GemsLostPowerup : options.GemsLost);
 					}
-					std::int32_t damage = mpHandler->GetPlayerDamage(this, otherPlayerOnServer, 1);
+					// The beam of the laser shield hurts by 2, as JJ2+ has it
+					std::int32_t damage = mpHandler->GetPlayerDamage(this, otherPlayerOnServer, runtime_cast<Weapons::ShieldLaserShot>(shot) != nullptr ? 2 : 1);
 					if (TakeDamage(damage, 4.0f * (_pos.X > other->GetPos().X ? 1.0f : -1.0f))) {
 						mpHandler->HandlePlayerHitByPlayer(this, otherPlayerOnServer);
 					}

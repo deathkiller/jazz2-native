@@ -380,7 +380,8 @@ namespace Jazz2::Scripting
 			 * - @ref HANDLING::DETECTBULLET --- the object is unaffected, the bullet is usually destroyed
 			 *
 			 * Bullets of the game hit an object that exists only for the script by its frame if it has a handling set, is an
-			 * enemy (@ref HANDLING::ENEMY) or has @ref scriptedCollisions, and go through it otherwise.
+			 * enemy (@ref HANDLING::ENEMY) or has @ref scriptedCollisions, and go through it otherwise. They always go through
+			 * another bullet (@ref HANDLING::PLAYERBULLET or @ref HANDLING::ENEMYBULLET), as in JJ2.
 			 */
 			std::uint32_t get_bulletHandling();
 			/** @brief Sets how the object reacts when a bullet touches it */
@@ -640,16 +641,24 @@ namespace Jazz2::Scripting
 			 */
 			std::int32_t fireBullet(std::uint8_t eventID);
 			/**
-			 * @brief Bursts the current frame of the object into pixel particles
+			 * @brief Bursts the current frame of the object into particles
 			 *
 			 * Same as @ref jjAddParticlePixelExplosion() with the position, frame and direction of the object.
 			 *
-			 * @param style  Currently ignored, every style looks the same
-			 * @partialsupport The `style` parameter is currently ignored.
+			 * @param style  0 for pixels of the colors of the frame, 2 for faster ones, 1 for fire particles of the colors of
+			 *      fire, any other number for fire particles going from that color of the palette to the 8th next one
 			 */
 			void particlePixelExplosion(std::int32_t style);
-			/** @brief Bursts a frame of the animation table into debris where it would be drawn, see @ref particlePixelExplosion() */
-			static void AddPixelExplosion(LevelScriptLoader* owner, float xPixel, float yPixel, std::uint32_t frame, std::int32_t direction);
+			/** @brief Bursts a frame of the animation table into particles where it would be drawn, see @ref particlePixelExplosion() */
+			static void AddPixelExplosion(LevelScriptLoader* owner, float xPixel, float yPixel, std::uint32_t frame, std::int32_t direction, std::int32_t style = 0);
+			/** @brief Returns `true` if the object is handled as a bullet of a player or an enemy */
+			bool IsBullet() const;
+			/** @brief Returns how what the object kills as a bullet dies, a bullet of fire (`var[6]` bit 2) burns it */
+			Actors::ParticleDebrisEffect GetBulletKillEffect() const;
+			/** @brief Remembers how the object dies when a bullet of the game kills it, see @ref CreateKillEffect() */
+			void SetKilledBy(Actors::ActorBase* bullet);
+			/** @brief Makes the death of an object the game killed out of its frame, as the objects of the game die */
+			void CreateKillEffect(LevelScriptLoader* owner);
 			/**
 			 * @brief Possibly drops a random pickup, as destroyed enemies and crates do
 			 *
@@ -740,6 +749,13 @@ namespace Jazz2::Scripting
 			bool _ownFrame = false;
 			// How many frames ahead a behavior set `frameID` of an animation counted by the age (see ScriptObjectHost::PullFromActor())
 			std::int8_t _framePhase = 0;
+			// How the bullet of the game that killed the object makes it die (Actors::ParticleDebrisEffect), see CreateKillEffect()
+			std::uint8_t _killEffect = 0;
+			// A collected pickup is a sparkle until this tick, still active for the scripts, INT32_MIN if it isn't one (see
+			// ScriptObjectHost::PullFromActor(), LevelScriptLoader::SyncObjectsFromActors())
+			std::int32_t _lingerUntilTick = INT32_MIN;
+			float _killSpeedX = 0.0f;
+			float _killSpeedY = 0.0f;
 
 			// The object of the game this is the script view of (see LevelScriptLoader::GetObjectById()), none for a template
 			// or an object a script controls entirely (see _wrapper)
@@ -1052,8 +1068,7 @@ namespace Jazz2::Scripting
 	 * @param yPixel     Vertical position in pixels
 	 * @param curFrame   Frame to burst, an index of @ref jjAnimFrames
 	 * @param direction  Negative to flip the frame horizontally
-	 * @param mode       Currently ignored, every mode looks the same
-	 * @partialsupport The `mode` parameter is currently ignored.
+	 * @param mode       Style of the particles, see @ref jjOBJ::particlePixelExplosion()
 	 */
 	void jjAddParticlePixelExplosion(float xPixel, float yPixel, int curFrame, int direction, int mode);
 

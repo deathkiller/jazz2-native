@@ -426,6 +426,8 @@ namespace Jazz2::Events
 		std::pair<const std::uint16_t*, const std::uint16_t*> FindOffGridEvents(std::int32_t row, std::int32_t firstColumn) const;
 		/** @brief Spawns the object of an event, remembering the tile it comes from for @ref GetOriginTile() */
 		std::shared_ptr<Actors::ActorBase> SpawnFromTile(EventType type, std::uint8_t* params, Actors::ActorState flags, Vector2i tile, Vector2i pos, std::int32_t z);
+		/** @brief Returns how many frames a generator of a delay (in seconds) waits */
+		static float GetGeneratorDelayFrames(std::uint8_t delay);
 
 		static void WriteEventTile(Stream& dest, const EventTile& tile);
 		static void ReadEventTile(Stream& src, EventTile& tile);

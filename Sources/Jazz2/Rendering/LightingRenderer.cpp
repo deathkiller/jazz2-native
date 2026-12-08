@@ -45,6 +45,9 @@ namespace Jazz2::Rendering
 		for (std::size_t i = 0; i < actorsCount; i++) {
 			actors[i]->EmitLights(_emittedLightsCache);
 		}
+		if (auto* effects = _owner->_levelHandler->GetEffects()) {
+			effects->EmitLights(_emittedLightsCache);
+		}
 
 		// Every actor in the level emits, wherever it is, and in splitscreen each viewport collects the same set,
 		// so a light whose circle cannot reach this view is dropped before it costs any geometry. Nothing else

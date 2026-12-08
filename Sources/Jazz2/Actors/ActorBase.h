@@ -85,6 +85,38 @@ namespace Jazz2::Actors
 	class Player;
 	class ActorBase;
 
+	/**
+		@brief Effect type of @ref ActorBase::CreateParticleDebrisOnPerish()
+
+		Selects the debris an actor leaves behind when it perishes.
+	*/
+	enum class ParticleDebrisEffect {
+		Unknown,				/**< Unspecified */
+		Standard,				/**< Standard */
+		StandardInWater,		/**< Standard (in water) */
+		Dissolve,				/**< Dissolve (for ghosts) */
+		Frozen,					/**< Frozen (for breaking the ice) */
+		Fire,					/**< Fire (for toasting) */
+		Lightning				/**< Lightning (for electrocuting) */
+	};
+
+	/** @brief Frame of a sprite that a death effect is made of, see @ref ActorBase::CreateDeathEffect() */
+	struct DeathEffectSource
+	{
+		/** @brief Graphics the frame is in */
+		GenericGraphicResource* Base;
+		/** @brief Frame in @ref Base */
+		std::int32_t Frame;
+		/** @brief Row of the shared palette an indexed frame is drawn in */
+		std::int32_t PaletteOffset;
+		/** @brief Where the hotspot of the frame is */
+		Vector2f Pos;
+		/** @brief Depth the frame is drawn at */
+		std::uint16_t Depth;
+		/** @brief Whether the frame is drawn flipped horizontally */
+		bool FacingLeft;
+	};
+
 #if defined(WITH_ANGELSCRIPT) || defined(DOXYGEN_GENERATING_OUTPUT)
 	/**
 		@brief Takes over the per-frame update of an object
@@ -139,6 +171,10 @@ namespace Jazz2::Actors
 		/** @brief Returns `false` if homing shots should leave the object alone */
 		virtual bool IsTarget() const {
 			return true;
+		}
+		/** @brief Returns how what the object kills dies, @ref ParticleDebrisEffect::Unknown to leave it to the object */
+		virtual ParticleDebrisEffect GetKillEffect() const {
+			return ParticleDebrisEffect::Unknown;
 		}
 	};
 #endif
@@ -369,21 +405,6 @@ namespace Jazz2::Actors
 	};
 
 	/**
-		@brief Effect type of @ref ActorBase::CreateParticleDebrisOnPerish()
-		
-		Selects the debris an actor leaves behind when it perishes.
-	*/
-	enum class ParticleDebrisEffect {
-		Unknown,				/**< Unspecified */
-		Standard,				/**< Standard */
-		StandardInWater,		/**< Standard (in water) */
-		Dissolve,				/**< Dissolve (for ghosts) */
-		Frozen,					/**< Frozen (for breaking the ice) */
-		Fire,					/**< Fire (for toasting) */
-		Lightning				/**< Lightning (for electrocuting) */
-	};
-
-	/**
 		@brief Base class of an object
 		
 		Shared lifecycle of every object in the game world: activation, update, movement, collisions, rendering,
@@ -438,6 +459,18 @@ namespace Jazz2::Actors
 		virtual bool OnHandleCollision(ActorBase* other);
 		/** @brief Called to check whether @p collider can cause damage to the object */
 		virtual bool CanCauseDamage(ActorBase* collider);
+		/** @brief Returns how what the object kills dies (fire burns it), @ref ParticleDebrisEffect::Unknown if as usual */
+		virtual ParticleDebrisEffect GetKillEffect();
+		/** @brief Returns the object whose update runs now (what it makes is made by it), `nullptr` outside of the updates */
+		static ActorBase* GetUpdatingActor();
+
+		/**
+		 * @brief Creates the effect of the death of an object made of a frame of a sprite
+		 *
+		 * @p speed is where the pieces fly, the momentum of the ice for @ref ParticleDebrisEffect::Frozen.
+		 * @ref ParticleDebrisEffect::Unknown makes nothing.
+		 */
+		static void CreateDeathEffect(ILevelHandler* levelHandler, ParticleDebrisEffect effect, const DeathEffectSource& source, Vector2f speed);
 
 		/** @brief Returns `true` if the object is invulnerable */
 		bool IsInvulnerable();
@@ -1011,6 +1044,9 @@ namespace Jazz2::Actors
 			bool HitCeiling;
 			bool HitFloor;
 		};
+
+		// The object whose update runs now, see GetUpdatingActor()
+		static ActorBase* _updatingActor;
 
 		std::int32_t _collisionProxyID;
 		ActorState _state;

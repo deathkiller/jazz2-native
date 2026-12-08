@@ -211,6 +211,14 @@ namespace Jazz2
 		@ref TouchButtonSlot in @ref PreferencesCache::TouchButtons.
 	*/
 	struct TouchButtonLayout {
+		/** @brief Lowest opacity the user can set, so that a button never becomes impossible to find again */
+		static constexpr float MinOpacity = 0.1f;
+
+		/** @brief Creates an empty layout of a fully opaque button */
+		TouchButtonLayout();
+		/** @brief Creates a layout of a fully opaque button */
+		TouchButtonLayout(Vector2f edgeOffset, float scale, TouchButtonAnchor anchor);
+
 		/** @brief Offset from the anchor edge in reference pixels (`HUD::DefaultRef` = 360) */
 		Vector2f EdgeOffset;
 		/** @brief Size scale factor (0.5 = half size, 1.0 = default, 3.0 = triple size) */
@@ -218,10 +226,7 @@ namespace Jazz2
 		/** @brief Which screen corner this button is anchored to */
 		TouchButtonAnchor Anchor;
 		/** @brief Opacity of the button (@ref MinOpacity to 1.0, where 1.0 is fully opaque) */
-		float Opacity = 1.0f;
-
-		/** @brief Lowest opacity the user can set, so that a button never becomes impossible to find again */
-		static constexpr float MinOpacity = 0.1f;
+		float Opacity;
 	};
 
 	/**
@@ -256,14 +261,14 @@ namespace Jazz2
 		EpisodeContinuationFlags Flags;
 		/** @brief Difficulty and player type */
 		std::uint8_t DifficultyAndPlayerType;
-		/** @brief Lives */
-		std::uint8_t Lives;
-		/** @brief Reserved for alignment */
-		std::uint8_t Unused1;
+		/** @brief Lives, see @ref PlayerCarryOver::Lives */
+		std::uint16_t Lives;
 		/** @brief Score */
 		std::int32_t Score;
+		/** @brief Delay of a held fire a script set, see @ref PlayerCarryOver::FireTicks */
+		std::uint8_t FireTicks;
 		/** @brief Reserved for alignment */
-		std::uint16_t Unused2;
+		std::uint8_t Unused2;
 		/** @brief Elapsed game time in milliseconds */
 		std::uint64_t ElapsedMilliseconds;
 		/** @brief Gems collected */
@@ -406,6 +411,13 @@ namespace Jazz2
 		 * the PlayStation 2, Dreamcast, GameCube and Nintendo 64 start at @ref ParticleQuality::Low.
 		 */
 		static ParticleQuality Particles;
+		/**
+		 * @brief Whether weapons draw procedural effects instead of their sprites
+		 *
+		 * Tracers, smoke trails, sparks and muzzle flashes, see @ref Effects::EffectSystem. Only
+		 * backends with programmable shaders draw them, elsewhere it has no effect.
+		 */
+		static bool VolumetricEffects;
 		/**
 		 * @brief Safe area inset per screen edge, in tenths of a percent of the view (see @ref SafeAreaEdge)
 		 *
@@ -684,7 +696,8 @@ namespace Jazz2
 			Dithering1 = 0x2000000000,
 			SwapJumpAndChangeWeaponInMenu = 0x4000000000,
 			EnableLogFile = 0x8000000000,
-			ExtendUltrawideView = 0x10000000000
+			ExtendUltrawideView = 0x10000000000,
+			VolumetricEffects = 0x20000000000
 		};
 
 		DEATH_PRIVATE_ENUM_FLAGS(BoolOptions);

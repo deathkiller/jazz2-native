@@ -119,9 +119,13 @@ namespace Jazz2::Actors::Environment
 
 		PlaySfx("TransitionActivate"_s);
 
-		// Deactivate event in map
-		std::uint8_t playerParams[16] = { _theme, 1 };
-		_levelHandler->EventMap()->StoreTileEvent(_originTile.X, _originTile.Y, EventType::Checkpoint, ActorState::None, playerParams);
+		// Only a checkpoint of the event map is remembered there as taken, one a script spawned would leave a second one behind
+		if (GetState(ActorState::IsCreatedFromEventMap)) {
+			if (auto* eventMap = _levelHandler->EventMap()) {
+				std::uint8_t playerParams[16] = { _theme, 1 };
+				eventMap->StoreTileEvent(_originTile.X, _originTile.Y, EventType::Checkpoint, ActorState::None, playerParams);
+			}
+		}
 
 		if (player != nullptr) {
 			_levelHandler->SetCheckpoint(player, Vector2f(_pos.X, _pos.Y));
@@ -137,7 +141,11 @@ namespace Jazz2::Actors::Environment
 		_activated = false;
 		SetAnimation((AnimState)0);
 
-		std::uint8_t playerParams[16] = { _theme, 0 };
-		_levelHandler->EventMap()->StoreTileEvent(_originTile.X, _originTile.Y, EventType::Checkpoint, ActorState::None, playerParams);
+		if (GetState(ActorState::IsCreatedFromEventMap)) {
+			if (auto* eventMap = _levelHandler->EventMap()) {
+				std::uint8_t playerParams[16] = { _theme, 0 };
+				eventMap->StoreTileEvent(_originTile.X, _originTile.Y, EventType::Checkpoint, ActorState::None, playerParams);
+			}
+		}
 	}
 }

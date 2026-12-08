@@ -422,6 +422,7 @@ namespace Jazz2::UI::Menu
 
 				auto& firstPlayer = levelInit.PlayerCarryOvers[0];
 				firstPlayer.Lives = episodeContinue->State.Lives;
+				firstPlayer.FireTicks = episodeContinue->State.FireTicks;
 				firstPlayer.Score = episodeContinue->State.Score;
 				std::memcpy(firstPlayer.Gems, episodeContinue->State.Gems, sizeof(firstPlayer.Gems));
 				std::memcpy(firstPlayer.Ammo, episodeContinue->State.Ammo, sizeof(firstPlayer.Ammo));
@@ -456,13 +457,13 @@ namespace Jazz2::UI::Menu
 		// the default lives. (Online players bypass lives entirely because the session isn't local.)
 		if (_gameMode != MpGameMode::Cooperation) {
 			for (std::int32_t i = 0; i < _playerCount; i++) {
-				levelInit.PlayerCarryOvers[i].Lives = UINT8_MAX;
+				levelInit.PlayerCarryOvers[i].Lives = PlayerCarryOver::InfiniteLives;
 			}
 		}
 
 		if (PreferencesCache::AllowCheatsLives) {
 			for (std::int32_t i = 0; i < _playerCount; i++) {
-				levelInit.PlayerCarryOvers[i].Lives = UINT8_MAX;
+				levelInit.PlayerCarryOvers[i].Lives = PlayerCarryOver::InfiniteLives;
 			}
 			levelInit.CheatsUsed = true;
 		}

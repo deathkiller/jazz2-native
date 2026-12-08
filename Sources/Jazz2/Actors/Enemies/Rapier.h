@@ -35,6 +35,24 @@ namespace Jazz2::Actors::Enemies
 		RapierState GetRapierState() const {
 			return _rapierState;
 		}
+		/** @brief Returns the state as BEHAVIOR::RAPIER has it, STATE::FLOAT while it floats and FLY otherwise, for level scripts */
+		std::int8_t GetLegacyState() const;
+		/** @brief Returns the step of the attack as BEHAVIOR::RAPIER has it in `var[5]`, 0 winding up to 3 returning */
+		std::int32_t GetLegacyStep() const;
+		/** @brief Returns the ticks it floats for, or the ticks of the step of the attack */
+		std::int32_t GetLegacyCounter() const;
+		/** @brief Returns where it floats about */
+		Vector2f GetOriginPos() const {
+			return _originPos;
+		}
+		/** @brief Sets where it floats about and flies back to, a level script moves it */
+		void SetOriginPos(Vector2f pos) {
+			_originPos = pos;
+		}
+		/** @brief Attacks from a step on (see @ref GetLegacyStep()), a level script makes it fly so - returning keeps its speed */
+		void StartFlying(std::int32_t step);
+		/** @brief Stops the attack and floats again, a level script makes it float so */
+		void StartFloating();
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

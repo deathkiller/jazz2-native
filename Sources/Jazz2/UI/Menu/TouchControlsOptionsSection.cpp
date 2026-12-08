@@ -267,12 +267,13 @@ namespace Jazz2::UI::Menu
 	void TouchControlsOptionsSection::DrawOpacitySlider(const ChromeLayout& chrome, float opacity)
 	{
 		std::int32_t charOffset = 0;
-		constexpr float HalfSpan = 107.0f;	// About half of the hint text above, so that both line up
+		// The label and the value grow away from the track, so a longer translation never covers it
+		constexpr float TextGap = 10.0f;
 		float centerY = chrome.SliderRowY + SliderH * 0.5f;
 
 		// TRANSLATORS: Slider in the touch controls layout editor to set transparency of the selected button, keep it short
-		_root->DrawStringShadow(_("Opacity"), charOffset, chrome.CenterX - HalfSpan, centerY + 1.0f,
-			IMenuContainer::FontLayer + 278, Alignment::Left,
+		_root->DrawStringShadow(_("Opacity"), charOffset, chrome.SliderLeft - TextGap, centerY + 1.0f,
+			IMenuContainer::FontLayer + 278, Alignment::Right,
 			Colorf(0.46f, 0.46f, 0.46f, 0.5f), 0.80f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
 
 		// Track
@@ -289,8 +290,8 @@ namespace Jazz2::UI::Menu
 			Vector2f(8.0f, 12.0f), Colorf(1.0f, 1.0f, 1.0f, 0.95f));
 
 		auto text = format("{}%", std::int32_t(opacity * 100.0f + 0.5f));
-		_root->DrawStringShadow(text, charOffset, chrome.CenterX + HalfSpan, centerY + 1.0f,
-			IMenuContainer::FontLayer + 278, Alignment::Right,
+		_root->DrawStringShadow(text, charOffset, chrome.SliderLeft + SliderW + TextGap, centerY + 1.0f,
+			IMenuContainer::FontLayer + 278, Alignment::Left,
 			Colorf(0.46f, 0.46f, 0.46f, 0.5f), 0.80f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
 	}
 
@@ -434,15 +435,15 @@ namespace Jazz2::UI::Menu
 					break;
 				}
 
-				// Opacity slider of the focused button, it takes precedence over everything below it
-				if (_focusedSlot >= 0 && IsOnOpacitySlider(chrome, px, py)) {
-					_sliderPointerId = event.ActionId;
-					SetOpacityFromTouch(chrome, px);
-					break;
-				}
+				bool onSlider = (_focusedSlot >= 0 && IsOnOpacitySlider(chrome, px, py));
 
-				// Second finger while dragging → start pinch (any position)
+				// Second finger while dragging → the opacity slider, or start pinch (any position)
 				if (_primaryPointerId != -1 && _secondaryPointerId == -1 && _focusedSlot >= 0) {
+					if (onSlider) {
+						_sliderPointerId = event.ActionId;
+						SetOpacityFromTouch(chrome, px);
+						break;
+					}
 					_secondaryPointerId = event.ActionId;
 					std::int32_t pIdx = event.FindPointerIndex(_primaryPointerId);
 					if (pIdx != -1) {
@@ -514,6 +515,13 @@ namespace Jazz2::UI::Menu
 				}
 				if (_primaryPointerId != -1) {
 					break;	// Consumed by a button
+				}
+
+				// Opacity slider of the focused button, after the buttons so one moved over it can still be grabbed
+				if (onSlider) {
+					_sliderPointerId = event.ActionId;
+					SetOpacityFromTouch(chrome, px);
+					break;
 				}
 
 				// Fixed UI - only if no touch button was hit

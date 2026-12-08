@@ -2,6 +2,7 @@
 
 #include "../ActorBase.h"
 #include "../../WeaponType.h"
+#include "../../Effects/EffectEvent.h"
 
 #include "../../../nCine/Base/TimeStamp.h"
 
@@ -59,6 +60,8 @@ namespace Jazz2::Actors::Weapons
 		}
 		/** @brief Returns `true` if the shot thaws what's frozen */
 		virtual bool ThawsFrozen() const;
+		/** @brief Fire weapons burn what they kill (the Electro too), the Thunderbolt electrocutes it */
+		ParticleDebrisEffect GetKillEffect() override;
 
 		/** @brief Converts a speed in px per tick of the original to px per frame */
 		static constexpr float TickSpeedScale = 70.0f / 60.0f;
@@ -97,6 +100,8 @@ namespace Jazz2::Actors::Weapons
 		/** @brief Updates since the shot was fired, up to 255 */
 		std::uint8_t _fired;
 		bool _carriedDecays;
+		/** @brief Procedural effect drawn instead of the sprite, see @ref ILevelHandler::GetEffects() */
+		Effects::EffectHandle _effect;
 #endif
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
@@ -109,6 +114,14 @@ namespace Jazz2::Actors::Weapons
 		virtual void OnRicochet();
 		/** @brief Ricochet as the weapons of the game do it, mirrors the horizontal speed and randomizes the vertical one */
 		void OnRicochetExact();
+		/** @brief Sends the sparks of a ricochet at @p pos that turned the shot from @p speedBefore, see @ref ILevelHandler::HandleCreateEffect() */
+		void CreateRicochetEffect(Vector2f pos, Vector2f speedBefore, Effects::EffectLook look, float scale = 1.0f);
+		/** @brief Returns `true` if a procedural effect is drawn instead of the sprite */
+		bool IsEffectDrawn();
+		/** @brief Returns `true` if a shot that seeks a target may pick the object */
+		bool IsTarget(ActorBase* actor);
+		/** @brief Lets the procedural effect of the shot fade out */
+		void ReleaseEffect();
 
 		/** @brief Returns the distance the carried speed moves the shot by in a step and fades the speed, for shots that don't use @ref TryMovement() */
 		float AdvanceCarriedSpeed(float timeMult);

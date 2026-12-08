@@ -346,20 +346,67 @@ namespace Jazz2::Scripting
 			}
 		}
 
+		void jjPLAYER::TrackMoves(std::int32_t currentTick) {
+			if (_player == nullptr || currentTick == _trackTick) {
+				return;
+			}
+			_trackTick = currentTick;
+			auto move = _player->_currentSpecialMove;
+			bool stomping = (move == Actors::Player::SpecialMoveType::Buttstomp);
+			bool stompFalling = (stomping && !_player->IsButtstompStarting());
+			bool onGround = _player->GetState(Actors::ActorState::CanJump);
+			if (std::uint8_t(move) != _trackedMove) {
+				if (stomping) {
+					_stompStartTick = currentTick;
+				} else if (move != Actors::Player::SpecialMoveType::None) {
+					_moveStartTick = currentTick;
+				}
+			}
+			if (stompFalling && !_trackedStompFalling) {
+				_stompFallTick = currentTick;
+			}
+			if (onGround && !_trackedOnGround) {
+				_landTick = currentTick;
+			}
+			_trackedMove = std::uint8_t(move);
+			_trackedStompFalling = stompFalling;
+			_trackedOnGround = onGround;
+		}
 		std::int32_t jjPLAYER::get_buttstomp() const {
-			// A buttstomp counts down from below 41 in JJ2+, 50 is none
-			return (_player != nullptr && _player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp ? 1 : 50);
+			// As the counter of JJ2: from 1 while the buttstomp hovers (up to 39), 40 in the first tick of its fall and 41 then, from
+			// 50 up once on the ground, 121 in the air otherwise
+			if (_player == nullptr) {
+				return 50;
+			}
+			std::int32_t tick = _levelScriptLoader->GetGameTick();
+			if (_player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp) {
+				if (_player->IsButtstompStarting()) {
+					return std::clamp<std::int32_t>(1 + tick - _stompStartTick, 1, 39);
+				}
+				return (tick <= _stompFallTick ? 40 : 41);
+			}
+			if (_player->GetState(Actors::ActorState::CanJump)) {
+				return 50 + std::max<std::int32_t>(tick - _landTick, 0);
+			}
+			return 121;
 		}
 		std::int32_t jjPLAYER::set_buttstomp(std::int32_t value) {
-			// Scripts end a buttstomp by it before they bounce the player off an enemy or fire down, as measured in JJ2+
-			if (_player != nullptr && value >= 41 && _player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp) {
+			// Scripts end a buttstomp by it before they bounce the player off an enemy or fire down, as measured in JJ2+ - 41 to 49
+			// is the fall of a buttstomp still
+			if (_player != nullptr && value >= 50 && _player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp) {
 				_player->_controllable = true;
 				_player->EndDamagingMove();
 			}
 			return value;
 		}
 		std::int32_t jjPLAYER::get_specialMove() const {
-			return (_player != nullptr ? std::int32_t(_player->_currentSpecialMove) : 0);
+			// As JJ2 counts an uppercut or a sidekick from 2 (to 45, or 70 by Spaz), a buttstomp isn't one
+			if (_player == nullptr || _player->_currentSpecialMove == Actors::Player::SpecialMoveType::None ||
+				_player->_currentSpecialMove == Actors::Player::SpecialMoveType::Buttstomp) {
+				return 0;
+			}
+			std::int32_t last = (_player->_playerType == PlayerType::Spaz ? 70 : 45);
+			return std::clamp<std::int32_t>(2 + _levelScriptLoader->GetGameTick() - _moveStartTick, 2, last);
 		}
 		std::int32_t jjPLAYER::set_specialMove(std::int32_t value) {
 			// Scripts end a special move by it once it hit an enemy
@@ -422,14 +469,21 @@ namespace Jazz2::Scripting
 				return {};
 			}
 			std::int32_t count = (_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
+			if (_player->_exactFireTicks > 0 && count == _player->_exactFireCount) {
+				// What the script set, as it set it (a script that steps it by its own table sees its own steps)
+				return _player->_exactFireTicks;
+			}
 			return std::int32_t(std::max(Actors::Player::FireMinHoldTicks, Actors::Player::FireBaseHoldTicks - count * Actors::Player::FireFastFireStepTicks));
 		}
 		std::int32_t jjPLAYER::set_fastfire(std::int32_t value) {
 			if (_player == nullptr) {
 				return {};
 			}
-			std::int32_t count = std::clamp<std::int32_t>(std::int32_t(std::ceil((Actors::Player::FireBaseHoldTicks - value) / Actors::Player::FireFastFireStepTicks)), 0, MaxFastFires);
+			// The nearest count of fast fires for the game, the delay itself is kept to the tick until a pickup changes the count
+			std::int32_t count = std::clamp<std::int32_t>(std::int32_t(std::ceil((Actors::Player::FireBaseHoldTicks - float(value)) / Actors::Player::FireFastFireStepTicks)), 0, MaxFastFires);
 			_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] = (std::uint8_t)((_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] & 0x1) | (count << 1));
+			_player->_exactFireTicks = std::clamp<std::int32_t>(value, 1, UINT8_MAX);
+			_player->_exactFireCount = count;
 			return value;
 		}
 
@@ -1681,8 +1735,7 @@ namespace Jazz2::Scripting
 				ammo = std::uint16_t(ammo - 256);
 			}
 			// The weapon waits for the next shot as after one the player fired (see Player::FireCurrentWeapon())
-			std::int32_t fastFire = (_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
-			_player->_weaponCooldown = std::max(_player->_weaponCooldown, Actors::Player::GetFireIntervalFrames(fastFire));
+			_player->_weaponCooldown = std::max(_player->_weaponCooldown, _player->GetFastFireIntervalFrames());
 			if (shot == nullptr) {
 				return 0;
 			}

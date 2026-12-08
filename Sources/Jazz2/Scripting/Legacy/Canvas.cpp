@@ -257,11 +257,11 @@ namespace Jazz2::Scripting
 			// negative scale), scaled and rotated (angle in JJ2 units where 1024 = a full turn). Indexed graphics draw
 			// through the palette-remap shader against the live sprite palette (so they recolor with jjPalette), or the
 			// row of the shared palette texture of the sprite mode (see LevelScriptLoader::GetSpritePaletteOffset()).
-			// SPRITE::CHROMAKEY is keyed with @p keyed, it's drawn as usual without it.
+			// SPRITE::CHROMAKEY is keyed with @p keyed, it's drawn as usual without it. @p alphaScale fades the whole sprite.
 			static void DrawSpriteFrame(UI::Canvas* canvas, std::uint16_t z, GenericGraphicResource* base, std::int32_t frame,
 					float x, float y, std::int8_t direction, float scaleX, float scaleY, std::int32_t angle,
 					std::uint32_t mode, std::uint8_t param, std::int32_t spritePaletteOffset, bool translucentFrame = false,
-					std::int32_t firstRow = 0, std::int32_t rowCount = 0, const KeyedDraw* keyed = nullptr)
+					std::int32_t firstRow = 0, std::int32_t rowCount = 0, const KeyedDraw* keyed = nullptr, float alphaScale = 1.0f)
 			{
 				if (base == nullptr || base->TextureDiffuse == nullptr || base->FrameCount <= 0 || base->FrameConfiguration.X <= 0 ||
 					mode == spriteType_INVISIBLE) {
@@ -357,6 +357,7 @@ namespace Jazz2::Scripting
 					// SINGLEHUE stay opaque), its pixels have less alpha in the graphics
 					color.A *= 255.0f / float(AnimationTables::TranslucentFrameAlpha);
 				}
+				color.A *= alphaScale;
 
 				// JJ2 turns a sprite counter-clockwise about its hotspot (a puppet hung on strings turns so, from the
 				// hotspot at the end of the string), the canvas turns the other way about the middle of the quad
@@ -508,6 +509,7 @@ namespace Jazz2::Scripting
 		bool ScriptWorldCanvas::OnDraw(RenderQueue& renderQueue)
 		{
 			Canvas::OnDraw(renderQueue);
+			ScriptPhaseTimer timer(ScriptPhase::Draw);
 
 			for (const SolidDraw& draw : _solids) {
 				Colorf color = SpriteModeToSolidColor(draw.Color, draw.Mode, draw.Param);
@@ -1485,15 +1487,51 @@ namespace Jazz2::Scripting
 		_remoteObjectDraws.erase(actorId);
 	}
 
-	void LevelScriptLoader::ReplicatePixelExplosion(float x, float y, std::uint32_t frame, std::int32_t direction)
+	void LevelScriptLoader::ReplicatePixelExplosion(float x, float y, std::uint32_t frame, std::int32_t direction, std::int32_t style)
 	{
-		MemoryStream data(24);
+		MemoryStream data(28);
 		data.WriteValue<std::uint8_t>(std::uint8_t(RemoteEffect::PixelExplosion));
 		data.WriteValueAsLE<float>(x);
 		data.WriteValueAsLE<float>(y);
 		WriteDrawnFrame(_animTables.get(), frame, data);
 		data.WriteVariableInt32(direction);
+		data.WriteVariableInt32(style);
 		SendEffectToClients(Vector2f(x, y), arrayView(data.GetBuffer(), std::size_t(data.GetSize())));
+	}
+
+	void LevelScriptLoader::CreateFrameDeathEffect(Vector2f pos, std::uint32_t frame, std::int32_t direction, Actors::ParticleDebrisEffect effect, Vector2f speed,
+		std::uint16_t depth)
+	{
+		if (frame == 0 || effect == Actors::ParticleDebrisEffect::Unknown) {
+			return;
+		}
+		if (IsReplicatingEffects()) {
+			MemoryStream data(32);
+			data.WriteValue<std::uint8_t>(std::uint8_t(RemoteEffect::DeathEffect));
+			data.WriteValueAsLE<float>(pos.X);
+			data.WriteValueAsLE<float>(pos.Y);
+			WriteDrawnFrame(_animTables.get(), frame, data);
+			data.WriteVariableInt32(direction);
+			data.WriteValue<std::uint8_t>(std::uint8_t(effect));
+			data.WriteValueAsLE<float>(speed.X);
+			data.WriteValueAsLE<float>(speed.Y);
+			data.WriteValueAsLE<std::uint16_t>(depth);
+			SendEffectToClients(pos, arrayView(data.GetBuffer(), std::size_t(data.GetSize())));
+		}
+
+		std::int32_t cell = 0;
+		auto* graphics = GetAnimationTables().ResolveFrame(frame, cell);
+		if (graphics == nullptr) {
+			return;
+		}
+		Actors::DeathEffectSource source;
+		source.Base = graphics;
+		source.Frame = cell;
+		source.PaletteOffset = GetSpritePaletteOffset(Legacy::spriteType_NORMAL, 0);
+		source.Pos = pos;
+		source.Depth = depth;
+		source.FacingLeft = (direction < 0);
+		Actors::ActorBase::CreateDeathEffect(_levelHandler, effect, source, speed);
 	}
 
 	void LevelScriptLoader::PlayRemoteEffect(Stream& src)
@@ -1515,9 +1553,22 @@ namespace Jazz2::Scripting
 			case RemoteEffect::PixelExplosion: {
 				std::uint32_t frame = ReadDrawnFrame(GetAnimationTables(), src);
 				std::int32_t direction = src.ReadVariableInt32();
+				std::int32_t style = src.ReadVariableInt32();
 				Recti frameRect, bounds;
 				if (frame != 0 && GetAnimationTables().GetFrameBounds(frame, frameRect, bounds)) {
-					Legacy::jjOBJ::AddPixelExplosion(this, x, y, frame, direction);
+					Legacy::jjOBJ::AddPixelExplosion(this, x, y, frame, direction, style);
+				}
+				break;
+			}
+			case RemoteEffect::DeathEffect: {
+				std::uint32_t frame = ReadDrawnFrame(GetAnimationTables(), src);
+				std::int32_t direction = src.ReadVariableInt32();
+				std::uint8_t effect = src.ReadValue<std::uint8_t>();
+				float speedX = src.ReadValueAsLE<float>();
+				float speedY = src.ReadValueAsLE<float>();
+				std::uint16_t depth = src.ReadValueAsLE<std::uint16_t>();
+				if (effect <= std::uint8_t(Actors::ParticleDebrisEffect::Lightning) && std::isfinite(speedX) && std::isfinite(speedY)) {
+					CreateFrameDeathEffect(Vector2f(x, y), frame, direction, Actors::ParticleDebrisEffect(effect), Vector2f(speedX, speedY), depth);
 				}
 				break;
 			}
@@ -1654,6 +1705,72 @@ namespace Jazz2::Scripting
 			found = true;
 		}
 		return found;
+	}
+
+	bool LevelScriptLoader::DrawWeaponIcon(UI::Canvas* canvas, Actors::Player* player, WeaponType weapon, Vector2f pos, bool centered, std::uint16_t z,
+		std::int32_t shadowZ, float alpha, float scale)
+	{
+		if (player == nullptr || weapon >= WeaponType::Count) {
+			return false;
+		}
+		std::uint32_t slot = std::uint32_t(weapon) + 1;
+		bool powered = ((player->GetWeaponUpgrades()[slot - 1] & 0x01) != 0);
+		std::uint32_t firstFrame, frameCount;
+		if (!GetWeaponSprite(slot, powered, firstFrame, frameCount) && (!powered || !GetWeaponSprite(slot, false, firstFrame, frameCount))) {
+			return false;
+		}
+
+		// Placed by the pixels of all the frames together, so the icon doesn't move as it animates
+		auto& tables = GetAnimationTables();
+		Recti frameRect, pixels, bounds;
+		bool found = false;
+		for (std::uint32_t i = 0; i < frameCount; i++) {
+			if (tables.GetFrameBounds(firstFrame + i, frameRect, pixels) && pixels.W > 0 && pixels.H > 0) {
+				if (!found) {
+					bounds = pixels;
+					found = true;
+				} else {
+					std::int32_t right = std::max<std::int32_t>(bounds.X + bounds.W, pixels.X + pixels.W);
+					std::int32_t bottom = std::max<std::int32_t>(bounds.Y + bounds.H, pixels.Y + pixels.H);
+					bounds.X = std::min<std::int32_t>(bounds.X, pixels.X);
+					bounds.Y = std::min<std::int32_t>(bounds.Y, pixels.Y);
+					bounds.W = right - bounds.X;
+					bounds.H = bottom - bounds.Y;
+				}
+			}
+		}
+		// Animated as the hook of the weapons animates it, a frame every 4 ticks
+		std::uint32_t frame = firstFrame + (std::uint32_t(GetGameTick()) >> 2) % frameCount;
+		std::int32_t cell = 0;
+		bool translucent = false;
+		auto* graphics = tables.ResolveFrame(frame, cell, &translucent);
+		if (!found || graphics == nullptr) {
+			return false;
+		}
+
+		// Only much larger sprites are scaled down, to about the size of the icons of the game
+		constexpr float MaxIconSize = 32.0f;
+		scale *= std::min<float>(1.0f, MaxIconSize / float(std::max<std::int32_t>(bounds.W, bounds.H)));
+		float width = bounds.W * scale, height = bounds.H * scale;
+		Vector2f topLeft;
+		if (centered) {
+			topLeft = Vector2f(roundf(pos.X - width * 0.5f), roundf(pos.Y - height * 0.5f));
+		} else {
+			// Lower ones are centered on the line of the ammo, as the icons of the game are
+			topLeft = Vector2f(roundf(pos.X - width), roundf(pos.Y - height));
+			if (height < 20.0f) {
+				topLeft.Y -= roundf((20.0f - height) * 0.5f);
+			}
+		}
+		Vector2f hotspot = topLeft - Vector2f(float(bounds.X), float(bounds.Y)) * scale;
+
+		if (shadowZ >= 0) {
+			Legacy::DrawSpriteFrame(canvas, std::uint16_t(shadowZ), graphics, cell, hotspot.X, hotspot.Y + 1.6f, 1, scale, scale, 0,
+				Legacy::spriteType_SHADOW, 0, 0, translucent, 0, 0, nullptr, alpha * 0.8f);
+		}
+		Legacy::DrawSpriteFrame(canvas, z, graphics, cell, hotspot.X, hotspot.Y, 1, scale, scale, 0, Legacy::spriteType_NORMAL, 0,
+			GetSpritePaletteOffset(Legacy::spriteType_NORMAL, 0), translucent, 0, 0, nullptr, alpha);
+		return true;
 	}
 
 	std::int32_t LevelScriptLoader::GetSpritePaletteOffset(std::uint32_t mode, std::uint8_t param)

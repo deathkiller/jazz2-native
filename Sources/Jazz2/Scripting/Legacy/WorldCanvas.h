@@ -103,6 +103,8 @@ namespace Jazz2::Scripting::Legacy
 		ScriptWorldCanvas()
 			: DrawShift(Vector2f::Zero)
 		{
+			// Weather of hundreds of particles is drawn in a few commands
+			BatchedDraws = true;
 		}
 
 		/** @brief Draws a sprite in the level until the next @ref Clear() */

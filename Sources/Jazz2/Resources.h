@@ -489,6 +489,8 @@ namespace Jazz2::Resources
 	enum class PrecompiledShader
 	{
 		LightingMesh,						/**< Light aggregation shader, one draw for all lights of a viewport */
+		EffectsMesh,						/**< Procedural effects, see @ref Effects::EffectSystem */
+		EffectsMeshDither,					/**< @ref EffectsMesh with its translucency in a few dithered steps, for smoke */
 
 		Blur,								/**< Blur */
 		Downsample,							/**< Downsample */

@@ -209,10 +209,15 @@ namespace Jazz2::Actors::Weapons
 
 	void FreezerShot::OnRicochet()
 	{
+		Vector2f posBefore = _pos;
+		Vector2f speedBefore = Vector2f(_speed.X + _carriedSpeedX, _speed.Y);
+
 		OnRicochetExact();
 
 		_renderer.SetRotation(atan2Approx(_speed.Y, _speed.X));
 
 		PlaySfx("Ricochet"_s);
+
+		CreateRicochetEffect(posBefore, speedBefore, Effects::EffectLook::Frost, 0.6f);
 	}
 }

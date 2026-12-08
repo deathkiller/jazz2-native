@@ -11,6 +11,7 @@
 #include "../../Actors/Explosion.h"
 #include "../../Actors/Player.h"
 #include "../../Actors/Collectibles/CollectibleBase.h"
+#include "../../Actors/Collectibles/FoodCollectible.h"
 #include "../../Actors/Collectibles/GemGiant.h"
 #include "../../Actors/Enemies/Dragon.h"
 #include "../../Actors/Enemies/Bat.h"
@@ -18,9 +19,13 @@
 #include "../../Actors/Enemies/Doggy.h"
 #include "../../Actors/Enemies/Dragonfly.h"
 #include "../../Actors/Enemies/EnemyBase.h"
+#include "../../Actors/Enemies/MadderHatter.h"
 #include "../../Actors/Enemies/Monkey.h"
+#include "../../Actors/Enemies/Rapier.h"
+#include "../../Actors/Enemies/Sparks.h"
 #include "../../Actors/Enemies/Bosses/BossBase.h"
 #include "../../Actors/Enemies/Bosses/Bubba.h"
+#include "../../Actors/Enemies/Bosses/Uterus.h"
 #include "../../Actors/Environment/AirboardGenerator.h"
 #include "../../Actors/Environment/AmbientSound.h"
 #include "../../Actors/Environment/BonusWarp.h"
@@ -33,6 +38,7 @@
 #include "../../Actors/Solid/PinballBumper.h"
 #include "../../Actors/Solid/TriggerCrate.h"
 #include "../../Actors/Weapons/ShieldFireShot.h"
+#include "../../Actors/Weapons/ShieldLaserShot.h"
 #include "../../Actors/Weapons/ShieldLightningShot.h"
 #include "../../Actors/Weapons/ShieldWaterShot.h"
 #include "../../Actors/Weapons/ShotBase.h"
@@ -92,6 +98,13 @@ namespace Jazz2::Scripting::Legacy
 		{
 			return (state == sSTART || state == sSTILL || state == sWALK || state == sIDLE || state == sJUMP || state == sFALL ||
 				state == sEXTRA || state == sATTACK || state == sROTATE || state == sDONE);
+		}
+
+		// The same of BEHAVIOR::UTERUS
+		bool IsUterusState(std::int8_t state)
+		{
+			return (state == sSTART || state == sSTILL || state == sWALK || state == sFLY || state == sATTACK || state == sEXTRA ||
+				state == sDONE || state == sDELAYEDSTART);
 		}
 
 		// CREATOR::Type of JJ2+
@@ -597,29 +610,35 @@ namespace Jazz2::Scripting::Legacy
 			std::uint8_t LightType;
 			// How much the bullet hurts
 			std::int32_t AnimSpeed;
+			// `var[3]` is the weapon (1 to 9) and `var[6]` what kind of bullet it is (2 fire, 4 laser, 8 powered up), scripts
+			// read both (bosses take less damage from some weapons, fire burns what it kills)
+			std::int32_t Var3, Var6;
 		};
 
 		// As measured in JJ2+, the bullets of the weapons, powered-up ones and the ones of the shields
 		constexpr PresetBullet PresetBullets[] = {
-			{ aPLAYERBULLET1, 6.0f, 0.0f, 0.125f, 0.0f, 35, lightPOINT2, 1 },
-			{ aPLAYERBULLET2, 5.0f, 1.0f, 0.25f, 0.091552734375f, 105, lightPOINT2, 1 },
-			{ aPLAYERBULLET3, 6.0f, 0.0f, 0.125f, 0.0f, 35, lightPOINT2, 2 },
-			{ aPLAYERBULLET4, 2.0f, 0.0f, 0.25f, 0.00390625f, 140, lightPOINT2, 2 },
-			{ aPLAYERBULLET5, 1.0f, 0.0f, 0.1875f, 0.0f, 40, lightPOINT2, 2 },
-			{ aPLAYERBULLET6, 4.0f, 0.0f, 0.125f, 0.0f, 35, 0, 1 },
-			{ aPLAYERBULLET8, 11.0f, 0.0f, 0.125f, 0.0f, 45, lightPOINT2, 2 },
-			{ aPLAYERBULLET9, 4.0f, 0.0f, 0.0f, 0.0f, 35, lightPOINT2, 1 },
-			{ aPLAYERBULLETP1, 7.0f, 0.0f, 0.1875f, 0.0f, 30, lightPOINT, 2 },
-			{ aPLAYERBULLETP2, 5.0f, 1.0f, 0.25f, 0.091552734375f, 105, lightPOINT2, 2 },
-			{ aPLAYERBULLETP3, 7.0f, 0.0f, 0.1875f, 0.0f, 30, lightPOINT2, 2 },
-			{ aPLAYERBULLETP4, 1.5f, 0.0f, 0.25f, 0.00390625f, 140, lightPOINT2, 3 },
-			{ aPLAYERBULLETP5, 1.5f, 0.0f, 0.1875f, 0.0f, 35, lightPOINT2, 2 },
-			{ aPLAYERBULLETP6, 4.0f, 0.0f, 0.125f, 0.0f, 35, 0, 2 },
-			{ aPLAYERBULLETP8, 11.0f, 0.0f, 0.25f, 0.0f, 70, lightPOINT, 3 },
-			{ aPLAYERBULLETP9, 4.0f, 0.0f, 0.0f, 0.0f, 35, lightPOINT2, 3 },
-			{ aPLAYERBULLETC1, 2.0f, 0.0f, 0.125f, 0.0f, 46, lightPOINT2, 3 },
-			{ aPLAYERBULLETC2, 2.0f, 0.0f, 0.125f, 0.0f, 46, lightPOINT, 1 },
-			{ aPLAYERBULLETC3, 2.0f, 0.0f, 0.125f, 0.0f, 46, lightPOINT, 3 }
+			{ aPLAYERBULLET1, 6.0f, 0.0f, 0.125f, 0.0f, 35, lightPOINT2, 1, 1, 0 },
+			{ aPLAYERBULLET2, 5.0f, 1.0f, 0.25f, 0.091552734375f, 105, lightPOINT2, 1, 2, 0 },
+			{ aPLAYERBULLET3, 6.0f, 0.0f, 0.125f, 0.0f, 35, lightPOINT2, 2, 3, 0 },
+			{ aPLAYERBULLET4, 2.0f, 0.0f, 0.25f, 0.00390625f, 140, lightPOINT2, 2, 4, 0 },
+			{ aPLAYERBULLET5, 1.0f, 0.0f, 0.1875f, 0.0f, 40, lightPOINT2, 2, 5, 0 },
+			{ aPLAYERBULLET6, 4.0f, 0.0f, 0.125f, 0.0f, 35, 0, 1, 6, 2 },
+			{ aPLAYERBULLET8, 11.0f, 0.0f, 0.125f, 0.0f, 45, lightPOINT2, 2, 8, 0 },
+			{ aPLAYERBULLET9, 4.0f, 0.0f, 0.0f, 0.0f, 35, lightPOINT2, 1, 9, 2 },
+			{ aPLAYERBULLETP1, 7.0f, 0.0f, 0.1875f, 0.0f, 30, lightPOINT, 2, 1, 8 },
+			{ aPLAYERBULLETP2, 5.0f, 1.0f, 0.25f, 0.091552734375f, 105, lightPOINT2, 2, 2, 8 },
+			{ aPLAYERBULLETP3, 7.0f, 0.0f, 0.1875f, 0.0f, 30, lightPOINT2, 2, 3, 8 },
+			{ aPLAYERBULLETP4, 1.5f, 0.0f, 0.25f, 0.00390625f, 140, lightPOINT2, 3, 4, 8 },
+			{ aPLAYERBULLETP5, 1.5f, 0.0f, 0.1875f, 0.0f, 35, lightPOINT2, 2, 5, 8 },
+			{ aPLAYERBULLETP6, 4.0f, 0.0f, 0.125f, 0.0f, 35, 0, 2, 6, 10 },
+			{ aPLAYERBULLETP8, 11.0f, 0.0f, 0.25f, 0.0f, 70, lightPOINT, 3, 8, 8 },
+			{ aPLAYERBULLETP9, 4.0f, 0.0f, 0.0f, 0.0f, 35, lightPOINT2, 3, 9, 2 },
+			{ aPLAYERBULLETC1, 2.0f, 0.0f, 0.125f, 0.0f, 46, lightPOINT2, 3, 6, 2 },
+			{ aPLAYERBULLETC2, 2.0f, 0.0f, 0.125f, 0.0f, 46, lightPOINT, 1, 1, 8 },
+			{ aPLAYERBULLETC3, 2.0f, 0.0f, 0.125f, 0.0f, 46, lightPOINT, 3, 1, 8 },
+			// The beam of the laser shield as JJ2+ has it, which doesn't move by its speed and is gone after 4 ticks (fire, a laser
+			// and powered up)
+			{ aPLAYERLASER, 16.0f, 0.0f, 4.0f, 0.0f, 3, lightLASERBEAM, 8, 8, 14 }
 		};
 
 		// Ticks a bullet freezes what it hits for before a script changes its template, 200 as measured (powered-up unmeasured)
@@ -641,6 +660,8 @@ namespace Jazz2::Scripting::Legacy
 					preset.counterEnd = bullet.CounterEnd;
 					preset.lightType = bullet.LightType;
 					preset.animSpeed = bullet.AnimSpeed;
+					preset.set_var(3, bullet.Var3);
+					preset.set_var(6, bullet.Var6);
 					break;
 				}
 			}
@@ -669,11 +690,16 @@ namespace Jazz2::Scripting::Legacy
 			// As measured in JJ2+, a banana flies already, the flame of a dragon is new
 			static constexpr EnemyProjectile Banana = { BehaviorMonkeyBullet, sFLY, 35, mMONKEY, 1, 0.0f, 0.0f };
 			static constexpr EnemyProjectile Fire = { aPLAYERBULLET6, sSTART, 35, mCOUNT, 0, 2.0f, 0.125f };
+			// The spit of a hatter is a BULLET as measured in the original (scripts replace it by their own hats)
+			static constexpr EnemyProjectile Spit = { aBULLET, sSTART, 35, mAMMO, 80, 2.0f, 0.125f };
 			if (runtime_cast<Actors::Enemies::Monkey::Banana>(&actor) != nullptr) {
 				return &Banana;
 			}
 			if (runtime_cast<Actors::Enemies::Dragon::Fire>(&actor) != nullptr) {
 				return &Fire;
+			}
+			if (Actors::Enemies::MadderHatter::IsBulletSpit(&actor)) {
+				return &Spit;
 			}
 			return nullptr;
 		}
@@ -754,16 +780,9 @@ namespace Jazz2::Scripting::Legacy
 				(runtime_cast<Actors::Collectibles::CollectibleBase>(&actor) == nullptr && runtime_cast<ScriptEventObject>(&actor) == nullptr)) {
 				return;
 			}
-			Recti frameRect, bounds;
-			if (obj.curFrame == 0 || !levelScripts->GetAnimationTables().GetFrameBounds(obj.curFrame, frameRect, bounds)) {
-				return;
-			}
-			// By the pixels of the frame, flipped as it's drawn
-			float left = (obj.direction < 0 ? float(-bounds.X - bounds.W) : float(bounds.X));
-			float top = (ScriptObjectHost::IsUpsideDown(obj.direction) ? float(-bounds.Y - bounds.H) : float(bounds.Y));
-			AABBf box(obj.xPos + left, obj.yPos + top, obj.xPos + left + float(bounds.W), obj.yPos + top + float(bounds.H));
 			for (Actors::Player* player : levelScripts->GetPlayers()) {
-				if (player->GetHealth() <= 0 || player->IsFrozen() || !box.Overlaps(player->AABBInner)) {
+				// By the pixels of both frames as in JJ2+, as the behavior's own test does (see ScriptLegacyObject::HitPlayers())
+				if (player->GetHealth() <= 0 || player->IsFrozen() || !DoesObjectTouchPlayer(levelScripts, obj, *player)) {
 					continue;
 				}
 				if (!player->IsInvulnerable()) {
@@ -1296,6 +1315,19 @@ namespace Jazz2::Scripting::Legacy
 		return _drawn;
 	}
 
+	void ScriptObjectHost::ApplyCausesRicochet(LevelScriptLoader* levelScripts, Actors::ActorBase* actor, Actors::Weapons::ShotBase* shot)
+	{
+		// As JJ2+ does before anything else is done with the bullet: one that's neither fire nor a laser ricochets off the
+		// object, fire ends on it and a laser goes through - then it's handled as usual (a retracted spike ball is told of it)
+		jjOBJ* bullet = levelScripts->GetObjectView(shot);
+		std::int32_t flags = (bullet != nullptr ? bullet->get_var(6) : (shot->GetKillEffect() == Actors::ParticleDebrisEffect::Fire ? 0x02 : 0));
+		if ((flags & 0x06) == 0) {
+			shot->TriggerRicochet(actor);
+		} else if ((flags & 0x04) == 0) {
+			shot->DecreaseHealth(INT32_MAX);
+		}
+	}
+
 	bool ScriptObjectHost::OnCollision(Actors::ActorBase* actor, Actors::ActorBase* other)
 	{
 		jjOBJ& obj = *_obj;
@@ -1408,6 +1440,9 @@ namespace Jazz2::Scripting::Legacy
 			return true;
 		}
 
+		if (obj._ricochetProp) {
+			ApplyCausesRicochet(_levelScripts, actor, shot);
+		}
 		if (obj._bulletHandlingSet) {
 			if (obj._bulletHandling == hIGNOREBULLET) {
 				return true;
@@ -1566,6 +1601,10 @@ namespace Jazz2::Scripting::Legacy
 		if (_breaking) {
 			return false;
 		}
+		if (auto* boss = runtime_cast<Actors::Bosses::BossBase>(actor); boss != nullptr && boss->CountsDownDeath()) {
+			// It dies by itself, the behavior sees it in STATE::DONE as in JJ2+ (never KILL)
+			return false;
+		}
 		bool hasBehavior = (_obj->behavior.function != nullptr || _obj->behavior.object != nullptr);
 		if (runtime_cast<Actors::Solid::GenericContainer>(actor) != nullptr) {
 			// As measured in JJ2+, a hit puts a crate in STATE::ACTION, and the behavior breaks it by BEHAVIOR::CRATE then
@@ -1575,6 +1614,18 @@ namespace Jazz2::Scripting::Legacy
 				_levelScripts->BreakObject(_obj->objectID);
 			}
 			return false;
+		}
+		if (hasBehavior && runtime_cast<Actors::Solid::TriggerCrate>(actor) != nullptr) {
+			// So is a trigger crate, BEHAVIOR::CRATE switches the trigger then and only then it's killed - scripts save the
+			// triggers when they see it killed, the trigger is in them (see ScriptLegacyObject::BreakCrate())
+			if (!_breaking) {
+				_breaking = true;
+				_drawn = false;
+				actor->PlaySfx("Break"_s);
+				_levelScripts->BreakObject(_obj->objectID);
+			}
+			actor->_health = 1;
+			return true;
 		}
 
 		// Killed by the game, the script killed it already otherwise and its behavior has seen it
@@ -1609,18 +1660,44 @@ namespace Jazz2::Scripting::Legacy
 				_obj->_synced.State = _obj->state;
 				return true;
 			}
-			bool killedByShot = (runtime_cast<Actors::Weapons::ShotBase>(collider) != nullptr);
+			jjOBJ* colliderView = (collider != nullptr ? _levelScripts->GetObjectView(collider) : nullptr);
+			bool killedByShot = (runtime_cast<Actors::Weapons::ShotBase>(collider) != nullptr || (colliderView != nullptr && colliderView->IsBullet()));
 			if ((_ranOwnBehavior || killedByShot) && _obj->_skinAnim > 0 && _obj->curFrame != 0) {
 				// A behavior of the game it ran bursts the frame the object shows (zombie dogs), and so does a bullet that
-				// kills it whatever its behavior does then (smelly ghosts, measured in JJ2+), see below
-				jjOBJ::AddPixelExplosion(_levelScripts, _obj->xPos, _obj->yPos, _obj->curFrame, _obj->direction);
+				// kills it whatever its behavior does then (smelly ghosts, measured in JJ2+) - the game makes it, so it dies
+				// as the objects of the game do (burnt by fire...), see below
+				CreateDeathEffect(actor, collider);
 			}
 		} else if (_obj->_skinAnim > 0 && _obj->curFrame != 0) {
-			// The behavior of the game bursts the frame the object shows into particles, which is one of the script (penguins
-			// made of lizards), the debris of the object of the game would be of the animation it doesn't show
-			jjOBJ::AddPixelExplosion(_levelScripts, _obj->xPos, _obj->yPos, _obj->curFrame, _obj->direction);
+			// The behavior of the game bursts the frame the object shows, which is one of the script (penguins made of lizards),
+			// the debris of the object of the game would be of the animation it doesn't show
+			CreateDeathEffect(actor, collider);
 		}
 		return false;
+	}
+
+	void ScriptObjectHost::CreateDeathEffect(Actors::ActorBase* actor, Actors::ActorBase* collider)
+	{
+		Actors::ParticleDebrisEffect effect = (collider != nullptr ? collider->GetKillEffect() : Actors::ParticleDebrisEffect::Unknown);
+		if (effect == Actors::ParticleDebrisEffect::Unknown) {
+			// A frozen object shatters, as measured in JJ2+
+			if (actor->IsFrozen() || _obj->freeze > 0) {
+				effect = Actors::ParticleDebrisEffect::Frozen;
+			} else if (_obj->yPos > _levelScripts->GetLevelHandler()->GetWaterLevel()) {
+				effect = Actors::ParticleDebrisEffect::StandardInWater;
+			} else {
+				effect = Actors::ParticleDebrisEffect::Standard;
+			}
+		}
+		Vector2f speed;
+		if (effect == Actors::ParticleDebrisEffect::Frozen) {
+			speed = actor->_speed;
+		} else if (effect == Actors::ParticleDebrisEffect::Lightning && collider != nullptr) {
+			speed = actor->_pos - collider->_pos;
+		} else if (collider != nullptr) {
+			speed = collider->_speed;
+		}
+		_levelScripts->CreateFrameDeathEffect(Vector2f(_obj->xPos, _obj->yPos), _obj->curFrame, _obj->direction, effect, speed, actor->_renderer.GetLayer());
 	}
 
 	bool ScriptObjectHost::OwnsDebris() const
@@ -1628,6 +1705,11 @@ namespace Jazz2::Scripting::Legacy
 		// The debris of an object showing an animation of a script would be of the one it doesn't show (snowmen break
 		// into their own pieces, the script makes them)
 		return (_breaking || _obj->_skinAnim > 0);
+	}
+
+	Actors::ParticleDebrisEffect ScriptObjectHost::GetKillEffect() const
+	{
+		return _obj->GetBulletKillEffect();
 	}
 
 	bool ScriptObjectHost::OwnsLights() const
@@ -2058,17 +2140,19 @@ namespace Jazz2::Scripting::Legacy
 		// The behaviors of the game leave the start state on their first update, scenery sleeps until it breaks and a bumper
 		// until it's hit
 		bool isVine = (runtime_cast<Actors::Environment::SwingingVine>(_actor) != nullptr);
-		if (_obj->state == sSTART) {
+		// A uterus and a rapier have their states and counters of their own already (see PullFromActor())
+		bool ownStates = (runtime_cast<Actors::Bosses::Uterus>(_actor) != nullptr || runtime_cast<Actors::Enemies::Rapier>(_actor) != nullptr);
+		if (!ownStates && _obj->state == sSTART) {
 			bool sleeps = (runtime_cast<ScriptSceneryObject>(_actor) != nullptr || runtime_cast<Actors::Solid::PinballBumper>(_actor) != nullptr ||
 				runtime_cast<Actors::Environment::Spring>(_actor) != nullptr);
 			_obj->state = (isVine ? sACTION : (sleeps ? sSLEEP : sSTILL));
 			_obj->_synced.State = _obj->state;
-		} else if ((_obj->state == sSTILL || _obj->state == sWALK) && runtime_cast<Actors::Enemies::EnemyBase>(_actor) != nullptr) {
+		} else if (!ownStates && (_obj->state == sSTILL || _obj->state == sWALK) && runtime_cast<Actors::Enemies::EnemyBase>(_actor) != nullptr) {
 			// An enemy of the game walks in STATE::WALK there while it moves, scripts fire from it (ice demons)
 			_obj->state = (std::abs(_obj->xSpeed) > 0.0f ? sWALK : sSTILL);
 			_obj->_synced.State = _obj->state;
 		}
-		if (runtime_cast<Actors::Enemies::EnemyBase>(_actor) != nullptr && runtime_cast<Actors::Enemies::Bee>(_actor) == nullptr) {
+		if (!ownStates && runtime_cast<Actors::Enemies::EnemyBase>(_actor) != nullptr && runtime_cast<Actors::Enemies::Bee>(_actor) == nullptr) {
 			// Ticks in the current state, as JJ2+ counts them for walkers (scripts animate tuff demons by it) - a bee counts its own
 			_obj->counter = (_obj->state == stateBefore ? _obj->counter + 1 : 0);
 		}
@@ -2089,22 +2173,28 @@ namespace Jazz2::Scripting::Legacy
 		if (behavior == BehaviorBump) {
 			behavior = (_obj->eventID == aPINCARROTBUMP ? aPINCARROTBUMP : aPIN500BUMP);
 		}
-		// A crate a script put in STATE::ACTION breaks as one that was hit (measured in JJ2+, garbage cans of food enemies)
+		// A crate a script put in STATE::ACTION breaks as one that was hit (measured in JJ2+, garbage cans of food enemies), a
+		// trigger crate switches its trigger as it breaks then (see ScriptLegacyObject::BreakCrate())
 		constexpr std::uint32_t BehaviorCrate = aCOUNT + 9;
-		auto* triggerCrate = runtime_cast<Actors::Solid::TriggerCrate>(_actor);
-		if (behavior == BehaviorCrate && _obj->state == sACTION && (triggerCrate != nullptr || runtime_cast<Actors::Solid::GenericContainer>(_actor) != nullptr)) {
+		if (behavior == BehaviorCrate && _obj->state == sACTION &&
+			(runtime_cast<Actors::Solid::TriggerCrate>(_actor) != nullptr || runtime_cast<Actors::Solid::GenericContainer>(_actor) != nullptr)) {
 			if (!_breaking) {
 				_breaking = true;
 				_drawn = false;
-				if (triggerCrate != nullptr) {
-					triggerCrate->SwitchTrigger();
-				}
 				_levelScripts->BreakObject(_obj->objectID);
 			}
 			return;
 		}
 		if (behavior == aSWINGVINE && runtime_cast<Actors::Environment::SwingingVine>(_actor) != nullptr) {
 			RunSwingingVine(draw);
+			return;
+		}
+		if (behavior == aPLAYERBULLET9 && runtime_cast<Actors::Weapons::ShotBase>(_actor) == nullptr) {
+			RunElectroBullet(draw);
+			return;
+		}
+		if (behavior == aUTERUSEL && Actors::Bosses::Uterus::GetShieldPartOwner(_actor) == nullptr) {
+			RunSpikeBall(draw);
 			return;
 		}
 		if (behavior == aTRIGGERSCENERY && _actor->GetSpawnEventType() == EventType::TriggerArea) {
@@ -2438,6 +2528,112 @@ namespace Jazz2::Scripting::Legacy
 		}
 	}
 
+	void ScriptObjectHost::RunElectroBullet(bool draw)
+	{
+		// As JJ2+ has it: FLY, moved by its speeds and the speed it took along (`var[7]`), gone when the counter is past 54 - the
+		// sparks of a ring about it that grows (a spark at a point in 4) go from color 86 to 80, moved by `var[2]`
+		jjOBJ& obj = *_obj;
+		FollowScriptMovement();
+		if (obj.state == sEXPLODE) {
+			Delete();
+			return;
+		}
+		if (obj.state == sSTART) {
+			obj.state = sFLY;
+		}
+		if (++obj.counter > 54) {
+			obj.state = sEXPLODE;
+		}
+		obj.xSpeed += obj.xAcc;
+		obj.xPos += float(obj.get_var(7)) / 65536.0f + obj.xSpeed;
+		obj.ySpeed += obj.yAcc;
+		obj.yPos += obj.ySpeed;
+
+		float radius = float(obj.counter * 8 + 64) / 64.0f;
+		std::int32_t color = obj.get_var(2);
+		for (std::int32_t i = 0; i < 8; i++) {
+			if (Random().Next(0, 4) != 0) {
+				continue;
+			}
+			float angle = float(i) * fTwoPi / 8.0f;
+			Vector2f offset(std::cos(angle) * radius, std::sin(angle) * radius);
+			if (jjPARTICLE* spark = _levelScripts->AddScriptParticle(particleSPARK)) {
+				spark->xPos = obj.xPos + offset.X;
+				spark->yPos = obj.yPos + offset.Y;
+				spark->xSpeed = offset.X / 4.0f;
+				spark->ySpeed = offset.Y / 4.0f;
+				std::uint8_t* data = spark->GENERIC.raw;
+				data[0] = std::uint8_t(86 + color);
+				data[1] = std::uint8_t(80 + color);
+				data[2] = std::uint8_t(-1);
+			}
+		}
+		if (draw) {
+			_drawn = true;
+		}
+	}
+
+	void ScriptObjectHost::RunSpikeBall(bool draw)
+	{
+		// As JJ2+ has it: one made by another object than a uterus is gone, one of a uterus stays where it is (its crab falls
+		// in a state it doesn't know), one of none falls in STATE::HIT and bounces at half its speed, never sideways
+		constexpr float Gravity = 0.125f;
+		jjOBJ& obj = *_obj;
+		FollowScriptMovement();
+		if (obj.state == sKILL) {
+			Delete();
+			return;
+		}
+		if (obj.state == sDEACTIVATE) {
+			Deactivate();
+			return;
+		}
+		bool byUterus = false;
+		if (obj.get_creatorType() == cOBJECT && obj.get_creatorID() > 0) {
+			jjOBJ* creator = _levelScripts->GetObjectById(obj.get_creatorID());
+			byUterus = (creator != nullptr && creator->eventID == aUTERUS);
+			if (creator != nullptr) {
+				creator->Release();
+			}
+			if (!byUterus) {
+				Delete();
+				return;
+			}
+		}
+		if (obj.state == sFREEZE) {
+			if (obj.freeze > 0) {
+				obj.freeze--;
+			}
+			if (obj.freeze == 0) {
+				obj.state = obj.oldState;
+			}
+		} else if (!byUterus) {
+			if (obj.state == sSTART) {
+				obj.state = sHIT;
+			}
+			if (obj.state == sHIT) {
+				obj.ySpeed += (obj.yPos > _actor->_levelHandler->GetWaterLevel() ? Gravity * 0.25f : Gravity);
+				float dy = obj.ySpeed;
+				auto* tileMap = _actor->_levelHandler->TileMap();
+				Tiles::TileCollisionParams params = { Tiles::TileDestructType::None, true };
+				float x = std::floor(obj.xPos), y = std::floor(obj.yPos + 8.0f);
+				if (tileMap != nullptr && !tileMap->IsTileEmpty(AABBf(x, y, x, y), params)) {
+					dy = -obj.ySpeed;
+					obj.ySpeed = -0.5f * obj.ySpeed;
+				}
+				obj.yPos += dy;
+				obj.set_var(2, 0);
+			}
+		}
+		std::uint32_t frameCount = 0, firstFrame = 0;
+		if (obj.curAnim > 0 && _levelScripts->GetAnimationTables().GetAnimationFrames(std::uint32_t(obj.curAnim), frameCount, firstFrame) && frameCount > 0) {
+			obj.curFrame = firstFrame;
+		}
+		if (draw) {
+			_drawn = true;
+		}
+	}
+
 	bool ScriptObjectHost::IsTarget() const
 	{
 		// Homing shots go after what a script left a target, and never after what collides with nothing
@@ -2695,6 +2891,11 @@ namespace Jazz2::Scripting::Legacy
 		if (!obj._movedByBehavior) {
 			obj.xSpeed = actor._speed.X;
 			obj.ySpeed = actor._speed.Y;
+			if (auto* solid = runtime_cast<Actors::SolidObjectBase>(&actor); solid != nullptr && solid->Movable) {
+				// Pushed by a step of its own, JJ2+ tells it by the speed in px per tick (scripts push boxes faster by it)
+				float push = solid->GetPushSpeedX();
+				obj.xSpeed = (push > 0.0f ? 0.375f : (push < 0.0f ? -0.375f : 0.0f));
+			}
 		}
 		if (obj.direction == 0 || (obj.direction < 0) != actor.IsFacingLeft()) {
 			// Only the side it faces is of the game, the other bits a script gave it stay (0x40 draws it upside down, the
@@ -2713,8 +2914,25 @@ namespace Jazz2::Scripting::Legacy
 			obj.points = std::uint16_t(std::min<std::uint32_t>(enemy->GetScoreValue(), UINT16_MAX));
 			obj._synced.Points = obj.points;
 		}
-		if (actor._health <= 0 || actor.GetState(Actors::ActorState::IsDestroyed)) {
+		auto* uterus = runtime_cast<Actors::Bosses::Uterus>(&actor);
+		if (uterus != nullptr && !actor.GetState(Actors::ActorState::IsDestroyed)) {
+			// As BEHAVIOR::UTERUS: START waiting, FLY shielded, ATTACK dropping a crab, EXTRA without the shield, DONE while it dies
+			// (it's never KILL, the level ends after its death) - a state a script gave it otherwise is its own
+			if (IsUterusState(obj.state)) {
+				obj.state = uterus->GetLegacyState();
+				obj.counter = uterus->GetLegacyCounter();
+			}
+		} else if (actor._health <= 0 || actor.GetState(Actors::ActorState::IsDestroyed)) {
 			obj.state = sKILL;
+			if (actor._health <= 0 && obj._host == nullptr && obj._lingerUntilTick == INT32_MIN && obj.behavior.function == nullptr &&
+				obj.behavior.object == nullptr && runtime_cast<Actors::Collectibles::CollectibleBase>(&actor) != nullptr) {
+				// Collected, it's a sparkle for 7 frames of 8 ticks as measured in JJ2+, still there for the scripts (they delete the
+				// events of the gems that are gone by it, so a checkpoint doesn't bring them back)
+				constexpr std::uint32_t hEXPLOSION = 4;
+				obj.behavior = BehaviorExplosion2;
+				obj._playerHandling = hEXPLOSION;
+				obj._lingerUntilTick = (levelScripts->GetGameTick() | 7) + 1 + 48;
+			}
 		} else if (auto* scenery = runtime_cast<ScriptSceneryObject>(&actor)) {
 			if (scenery->IsCollapsing()) {
 				obj.state = sEXTRA;
@@ -2767,6 +2985,10 @@ namespace Jazz2::Scripting::Legacy
 			if (((obj.state == sSTART || obj.state == sSTILL) && gameBehavior) || obj.state == sFLOAT || obj.state == sFLOATFALL) {
 				obj.state = (collectible->_untouched ? sFLOAT : sFLOATFALL);
 			}
+			if (auto* food = runtime_cast<Actors::Collectibles::FoodCollectible>(collectible)) {
+				// Drunk or eaten as the food of its event, which a script may change (hot cocoa made of tacos), as measured in the original
+				food->SetDrinkable(obj.eventID == aCOKE || obj.eventID == aPEPSI || obj.eventID == aMILK);
+			}
 		} else if (auto* bat = runtime_cast<Actors::Enemies::Bat>(&actor)) {
 			// As BEHAVIOR::BAT: hangs STILL, takes off in TURN and flies in FLY
 			if (obj.state == sSTART || obj.state == sSTILL || obj.state == sTURN || obj.state == sFLY || obj.state == sWALK) {
@@ -2775,6 +2997,10 @@ namespace Jazz2::Scripting::Legacy
 					case Actors::Enemies::Bat::BatState::Waking: obj.state = sTURN; break;
 					case Actors::Enemies::Bat::BatState::Flying: obj.state = sFLY; break;
 				}
+			}
+			if (!obj._movedByBehavior) {
+				// It flies by a vertical speed of its own (scripts chase players only while it's not 0), as the original
+				obj.ySpeed = (bat->GetBatState() == Actors::Enemies::Bat::BatState::Flying ? bat->GetSpeedPerTickY() : 0.0f);
 			}
 		} else if (auto* bee = runtime_cast<Actors::Enemies::Bee>(&actor)) {
 			// As BEHAVIOR::BEE: IDLE about its origin, ATTACK counting `counter` down, FLY back (totems keep attacking)
@@ -2785,6 +3011,17 @@ namespace Jazz2::Scripting::Legacy
 			Vector2f origin = bee->GetOriginPos();
 			obj.xOrg = origin.X - PositionOffset;
 			obj.yOrg = origin.Y - PositionOffset;
+		} else if (auto* rapier = runtime_cast<Actors::Enemies::Rapier>(&actor)) {
+			// As BEHAVIOR::RAPIER: FLOAT about xOrg and yOrg, FLY attacking by the step in `var[5]` - a script moves the origin (a
+			// ghost sends it at a player) and keeps it flying, a state a script gave it otherwise is its own
+			if (obj.state == sSTART || obj.state == sSTILL || obj.state == sWALK || obj.state == sFLOAT || obj.state == sFLY) {
+				obj.state = rapier->GetLegacyState();
+			}
+			obj.set_var(5, rapier->GetLegacyStep());
+			obj.counter = rapier->GetLegacyCounter();
+			Vector2f origin = rapier->GetOriginPos();
+			obj.xOrg = origin.X - PositionOffset;
+			obj.yOrg = origin.Y - PositionOffset;
 		} else if (auto* ambientSound = runtime_cast<Actors::Environment::AmbientSound>(&actor)) {
 			// The volume of an ambient sound is `var[1]` in JJ2, scripts set it on ones they make
 			obj.set_var(1, ambientSound->GetVolume());
@@ -2793,6 +3030,12 @@ namespace Jazz2::Scripting::Legacy
 			// it otherwise is its own (one done that a script stopped)
 			if (obj.state == sSTART || obj.state == sSTILL || obj.state == sSLEEP || obj.state == sACTION || obj.state == sDONE) {
 				obj.state = (!checkpoint->IsActivated() ? sSLEEP : (checkpoint->IsActivating() ? sACTION : sDONE));
+			}
+		} else if (auto* hatter = runtime_cast<Actors::Enemies::MadderHatter>(&actor)) {
+			// As BEHAVIOR::HATTER: WALK, FIRE while it attacks (scripts make it attack by it) - a state a script gave it otherwise
+			// is its own
+			if (obj.state == sSTART || obj.state == sSTILL || obj.state == sWALK || obj.state == sFIRE || obj.state == sEXTRA) {
+				obj.state = (hatter->IsAttacking() ? sFIRE : sWALK);
 			}
 		} else if (auto* bubba = runtime_cast<Actors::Bosses::Bubba>(&actor)) {
 			// As BEHAVIOR::BUBBA: IDLE choosing, JUMP, FALL, EXTRA landing, ATTACK, ROTATE - a state a script gave it otherwise
@@ -2871,6 +3114,7 @@ namespace Jazz2::Scripting::Legacy
 				std::uint32_t position = std::uint32_t(std::max<std::int32_t>(actor._renderer.CurrentFrame, 0));
 				std::int32_t age = levelScripts->GetGameTick() - levelScripts->GetObjectSpawnTick(obj.objectID);
 				bool byAge = true;
+				bool sparks = false;
 				if (auto* spring = runtime_cast<Actors::Environment::Spring>(&actor)) {
 					// BEHAVIOR::SPRING animates once per launch, then rests on the first frame
 					position = std::uint32_t(std::max<std::int32_t>(GetSpringBounceFrame(spring), 0));
@@ -2883,8 +3127,10 @@ namespace Jazz2::Scripting::Legacy
 				} else if (shownAnim != nativeAnim) {
 					// A behavior of JJ2 counts the frames itself, however many the animation has: a walking lizard of JJ2+ in a
 					// skin of a script shows the next frame every 8 ticks (measured), from the first one when it's made - which
-					// putOnGround() of a script measures from; a pickup every 4 ticks, as the gems of JJ2+
-					const std::int32_t ticksPerFrame = (runtime_cast<Actors::Collectibles::CollectibleBase>(&actor) != nullptr ? 4 : 8);
+					// putOnGround() of a script measures from; a pickup every 4 ticks, as the gems of JJ2+; BEHAVIOR::SPARK every
+					// 6 ticks, whatever frame the script chose before it ran (ghosts made of fat chicks)
+					sparks = (runtime_cast<Actors::Enemies::Sparks>(&actor) != nullptr);
+					const std::int32_t ticksPerFrame = (runtime_cast<Actors::Collectibles::CollectibleBase>(&actor) != nullptr ? 4 : (sparks ? 6 : 8));
 					position = std::uint32_t(std::max(age, 0) / ticksPerFrame);
 				} else if (std::int32_t(frameCount) > actor._renderer.FrameCount && actor._renderer.FrameCount > 0 && actor._renderer.AnimDuration > 0.0f) {
 					// A script made the animation longer than the graphics of the game have frames (skulls of 16
@@ -2898,7 +3144,10 @@ namespace Jazz2::Scripting::Legacy
 				if (byAge) {
 					// The frames count on from where a behavior set `frameID` (series of skulls start each at another)
 					std::int32_t base = std::int32_t(position % frameCount);
-					if (obj._synced.CurAnim == std::int16_t(shownAnim) && (frozen || obj.frameID != std::int8_t(obj._synced.CurFrame - firstFrame))) {
+					if (sparks && !frozen) {
+						// BEHAVIOR::SPARK sets the frame itself in every tick
+						obj._framePhase = 0;
+					} else if (obj._synced.CurAnim == std::int16_t(shownAnim) && (frozen || obj.frameID != std::int8_t(obj._synced.CurFrame - firstFrame))) {
 						// A frozen one stays in its frame
 						obj._framePhase = std::int8_t(obj.frameID - base);
 					}
@@ -2997,8 +3246,9 @@ namespace Jazz2::Scripting::Legacy
 			if (auto* spring = runtime_cast<Actors::Environment::Spring>(&actor)) {
 				// The speeds of a spring are what it launches by, it doesn't move
 				spring->SetLegacyLaunchSpeed(Vector2f(obj.xSpeed, obj.ySpeed));
-			} else if (runtime_cast<Actors::Solid::GenericContainer>(&actor) != nullptr) {
-				// A crate or a barrel moves sideways only when pushed, the original sets its horizontal speed in every tick
+			} else if (auto* solid = runtime_cast<Actors::SolidObjectBase>(&actor); solid != nullptr &&
+				(solid->Movable || runtime_cast<Actors::Solid::GenericContainer>(&actor) != nullptr)) {
+				// A crate, a barrel or a box moves sideways only when pushed, the original sets its horizontal speed in every tick
 				actor._speed.Y = obj.ySpeed;
 			} else {
 				actor._speed = Vector2f(obj.xSpeed, obj.ySpeed);
@@ -3031,6 +3281,12 @@ namespace Jazz2::Scripting::Legacy
 			}
 			if (obj.counter != bee->GetLegacyCounter()) {
 				bee->SetAttackTicksLeft(obj.counter);
+			}
+		} else if (auto* rapier = runtime_cast<Actors::Enemies::Rapier>(&actor)) {
+			// A rapier floats about xOrg and yOrg and flies back to them, a behavior may move them (ghosts send it at a player)
+			Vector2f origin(obj.xOrg + PositionOffset, obj.yOrg + PositionOffset);
+			if (origin != rapier->GetOriginPos()) {
+				rapier->SetOriginPos(origin);
 			}
 		}
 		if (obj.direction != synced.Direction && obj.direction != 0) {
@@ -3079,6 +3335,20 @@ namespace Jazz2::Scripting::Legacy
 				if (auto* dragonfly = runtime_cast<Actors::Enemies::Dragonfly>(&actor)) {
 					// A script sends it home so (a dragonfly done eating a grub)
 					dragonfly->ReturnHome();
+				}
+			} else if (auto* hatter = runtime_cast<Actors::Enemies::MadderHatter>(&actor)) {
+				// A script makes it attack by STATE::FIRE and walk on by WALK, as BEHAVIOR::HATTER does
+				if (obj.state == sFIRE) {
+					hatter->StartAttack();
+				} else if (obj.state == sWALK) {
+					hatter->StopAttack();
+				}
+			} else if (auto* rapier = runtime_cast<Actors::Enemies::Rapier>(&actor)) {
+				// A script makes it attack by STATE::FLY from the step in `var[5]` (ghosts keep it flying back), and float by FLOAT
+				if (obj.state == sFLY && rapier->GetLegacyState() != sFLY) {
+					rapier->StartFlying(obj.get_var(5));
+				} else if (obj.state == sFLOAT && rapier->GetLegacyState() != sFLOAT) {
+					rapier->StartFloating();
 				}
 			} else if (auto* checkpoint = runtime_cast<Actors::Environment::Checkpoint>(&actor)) {
 				// A script makes a checkpoint usable again by STATE::SLEEP, and activates it for the player in `special` by ACTION
@@ -3454,6 +3724,8 @@ namespace Jazz2::Scripting
 				bullet = Legacy::aPLAYERBULLETC2;
 			} else if (runtime_cast<Actors::Weapons::ShieldLightningShot>(shot) != nullptr) {
 				bullet = Legacy::aPLAYERBULLETC3;
+			} else if (runtime_cast<Actors::Weapons::ShieldLaserShot>(shot) != nullptr) {
+				bullet = Legacy::aPLAYERLASER;
 			} else {
 				shieldShot = false;
 			}
@@ -3484,6 +3756,10 @@ namespace Jazz2::Scripting
 			// The scripts of JJ2+ find them to replace them (see EnsureObjectView())
 			eventId = Legacy::aBULLET;
 			madeByObject = true;
+		} else if (Actors::Bosses::Uterus::GetShieldPartOwner(actor.get()) != nullptr) {
+			// The shield of a uterus is made of its spike balls in JJ2+, scripts give them their energy
+			eventId = Legacy::aUTERUSEL;
+			madeByObject = true;
 		} else {
 			EventType type = actor->GetSpawnEventType();
 			if (type == EventType::Empty) {
@@ -3497,16 +3773,28 @@ namespace Jazz2::Scripting
 		if (objectId <= 0) {
 			return;
 		}
+		// What an object makes in its update is made by it as JJ2+ tells it (the spit of a hatter, the crab of a uterus)
+		Actors::ActorBase* maker = Actors::Bosses::Uterus::GetShieldPartOwner(actor.get());
+		bool fromEventMap = ((actor->GetState() & (Actors::ActorState::IsCreatedFromEventMap | Actors::ActorState::IsFromGenerator)) != Actors::ActorState::None);
+		if (maker == nullptr && !fromEventMap) {
+			maker = Actors::ActorBase::GetUpdatingActor();
+			if (maker == actor.get() || runtime_cast<Actors::Player>(maker) != nullptr) {
+				maker = nullptr;
+			}
+		}
+		auto makerIt = (maker != nullptr ? _objectIdsByActor.find(maker) : _objectIdsByActor.end());
 		if (creatorId >= 0) {
 			_objectSlots[objectId].CreatorType = Legacy::cPLAYER;
 			_objectSlots[objectId].CreatorID = std::uint16_t(creatorId);
-		} else if (madeByObject) {
-			_objectSlots[objectId].CreatorType = Legacy::cOBJECT;
-		} else if ((actor->GetState() & (Actors::ActorState::IsCreatedFromEventMap | Actors::ActorState::IsFromGenerator)) == Actors::ActorState::None &&
-			runtime_cast<Actors::Collectibles::CollectibleBase>(actor.get()) != nullptr) {
+		} else if (!fromEventMap && runtime_cast<Actors::Collectibles::CollectibleBase>(actor.get()) != nullptr) {
 			// What an enemy drops or a crate gives is made by the player in JJ2 (scripts tell a drop by it)
 			_objectSlots[objectId].CreatorType = Legacy::cPLAYER;
 			_objectSlots[objectId].CreatorID = 0;
+		} else if (madeByObject || makerIt != _objectIdsByActor.end()) {
+			_objectSlots[objectId].CreatorType = Legacy::cOBJECT;
+			if (makerIt != _objectIdsByActor.end()) {
+				_objectSlots[objectId].CreatorID = std::uint16_t(makerIt->second);
+			}
 		}
 
 		// A template no script asked for is as the game has it
@@ -3515,9 +3803,13 @@ namespace Jazz2::Scripting
 			return;
 		}
 
-		// The energy a script gave the template, also what a hosted object starts with (a clown hurt below 100)
+		// The energy a script gave the template, also what a hosted object starts with (a clown hurt below 100) - a boss
+		// starts its fight with it
 		if (preset->energy != preset->_synced.Energy) {
 			actor->SetHealth(std::max<std::int32_t>(preset->energy, 1));
+			if (auto* boss = runtime_cast<Actors::Bosses::BossBase>(actor.get())) {
+				boss->SetBaseHealth(std::max<std::int32_t>(preset->energy, 1));
+			}
 		}
 		if (preset->points != preset->_synced.Points) {
 			if (auto* enemy = runtime_cast<Actors::Enemies::EnemyBase>(actor.get())) {
@@ -3528,6 +3820,12 @@ namespace Jazz2::Scripting
 		if (Legacy::ScriptObjectHost::NeedsHost(*preset) || (preset->curAnim > 0 && preset->curAnim != preset->_synced.CurAnim)) {
 			if (Legacy::jjOBJ* obj = EnsureObjectView(objectId)) {
 				HostObject(obj, actor.get());
+			}
+		}
+		if (runtime_cast<Actors::Bosses::Uterus>(maker) != nullptr && runtime_cast<Actors::Enemies::Crab>(actor.get()) != nullptr) {
+			// A uterus drops its crab in STATE::FALL, as JJ2+ has it (a behavior of a script of the template runs it so)
+			if (Legacy::jjOBJ* obj = EnsureObjectView(objectId)) {
+				obj->state = Legacy::sFALL;
 			}
 		}
 		// TNT whose template a script gave another kill animation blows up into that one, as the original makes its explosion
@@ -3795,6 +4093,35 @@ namespace Jazz2::Scripting
 		return (firstFrame != 0 && frameCount > 0);
 	}
 
+	bool LevelScriptLoader::OnGameDrawsWeaponHud(Legacy::jjPLAYER* scriptPlayer)
+	{
+		// Only in the hook of the ammo, and only for a weapon the hook knows the sprite of, which is its icon then
+		Actors::Player* player = (scriptPlayer != nullptr ? scriptPlayer->_player : nullptr);
+		if (!_drawingHud || player == nullptr || player->GetCurrentWeapon() >= WeaponType::Count) {
+			return false;
+		}
+		std::uint32_t slot = std::uint32_t(player->GetCurrentWeapon()) + 1;
+		bool powered = ((player->GetWeaponUpgrades()[slot - 1] & 0x01) != 0);
+		std::uint32_t firstFrame, frameCount;
+		if (!GetWeaponSprite(slot, powered, firstFrame, frameCount)) {
+			return false;
+		}
+		_gameDrawsWeaponHud = true;
+		return true;
+	}
+
+	bool LevelScriptLoader::IsEventTemplateInactive(EventType type, const std::uint8_t* params)
+	{
+		if (type == EventType::Empty || type == EventType::PassthroughEvent) {
+			return false;
+		}
+		// The events below are areas, not objects (only a template a script gave BEHAVIOR::INACTIVE counts)
+		std::uint8_t eventId = std::uint8_t(GetEventTranslator().ToOriginal(type, params) & 0xFF);
+		const Legacy::jjOBJ* preset = (eventId >= 32 ? _objectPresets[eventId] : nullptr);
+		return (preset != nullptr && preset->behavior.function == nullptr && preset->behavior.object == nullptr &&
+			preset->behavior.behaviorId == Legacy::aUNKNOWN);
+	}
+
 	Legacy::jjOBJ* LevelScriptLoader::GetObjectPreset(std::uint8_t eventId)
 	{
 		Legacy::jjOBJ*& preset = _objectPresets[eventId];
@@ -3895,8 +4222,12 @@ namespace Jazz2::Scripting
 
 		// The lowest object ID that's free, as JJ2+ reuses them - the one of a crate that broke stays its (see BreakObject())
 		std::int32_t objectId = 0;
+		std::int32_t currentTick = GetGameTick();
 		for (std::int32_t i = 1; i < std::int32_t(_objectSlots.size()); i++) {
-			if (_objectSlots[i].Actor.expired() && std::find(_brokenObjects.begin(), _brokenObjects.end(), i) == _brokenObjects.end()) {
+			// The sparkle of a collected pickup keeps its object ID, as in JJ2+
+			const Legacy::jjOBJ* previous = _objectSlots[i].Object;
+			bool lingering = (previous != nullptr && previous->_lingerUntilTick != INT32_MIN && previous->_lingerUntilTick > currentTick);
+			if (_objectSlots[i].Actor.expired() && !lingering && std::find(_brokenObjects.begin(), _brokenObjects.end(), i) == _brokenObjects.end()) {
 				objectId = i;
 				break;
 			}
@@ -4088,13 +4419,23 @@ namespace Jazz2::Scripting
 		BreakObjects();
 		ProcessActorSwaps();
 
+		std::int32_t currentTick = GetGameTick();
 		for (std::size_t i = 1; i < _objectSlots.size(); i++) {
 			ObjectSlot& slot = _objectSlots[i];
 			// A driven object and one a script controls entirely keep their views themselves
 			if (slot.Object == nullptr || slot.Object->_host != nullptr || slot.Object->_wrapper != nullptr) {
 				continue;
 			}
+			if (slot.Object->_lingerUntilTick != INT32_MIN && slot.Object->_lingerUntilTick <= currentTick) {
+				// The sparkle of a collected pickup is over
+				slot.Object->_lingerUntilTick = INT32_MIN;
+			}
 			if (std::shared_ptr<Actors::ActorBase> actor = slot.Actor.lock()) {
+				if (actor->GetState(Actors::ActorState::IsDestroyed)) {
+					// Gone, only the view tells what became of it, nothing goes to the object anymore
+					Legacy::ScriptObjectHost::PullFromActor(this, *slot.Object, *actor);
+					continue;
+				}
 				// What a behavior of another object wrote to it since (it runs between these syncs) goes to the object first,
 				// it would be lost otherwise (a prop a boss threw is given its speed and behavior right after it's made)
 				Legacy::ScriptObjectHost::PushToActor(*slot.Object, *actor, false);
@@ -4105,6 +4446,20 @@ namespace Jazz2::Scripting
 				Legacy::ScriptObjectHost::PullFromActor(this, *slot.Object, *actor);
 				UpdateEnemyProjectileView(slot, *slot.Object, *actor, false);
 			}
+		}
+	}
+
+	void LevelScriptLoader::OnActorDestroyed(Actors::ActorBase* actor)
+	{
+		// The last look of the scripts at it before it's gone, the syncs may not see it destroyed (a collected pickup is a
+		// sparkle a while then, see ScriptObjectHost::PullFromActor())
+		auto it = _objectIdsByActor.find(actor);
+		if (it == _objectIdsByActor.end() || it->second <= 0 || it->second >= std::int32_t(_objectSlots.size())) {
+			return;
+		}
+		Legacy::jjOBJ* obj = _objectSlots[it->second].Object;
+		if (obj != nullptr && obj->_host == nullptr && obj->_wrapper == nullptr) {
+			Legacy::ScriptObjectHost::PullFromActor(this, *obj, *actor);
 		}
 	}
 

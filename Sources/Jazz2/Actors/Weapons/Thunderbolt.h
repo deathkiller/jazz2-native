@@ -20,6 +20,12 @@ namespace Jazz2::Actors::Weapons
 		static constexpr float BeamDistance = 140.0f;
 		/** @brief How fast the beam lifetime progress advances per frame */
 		static constexpr float LightProgressSpeed = 0.123f;
+		/** @brief Most angle between the aim and an enemy the beam jumps to, in radians */
+		static constexpr float MaxTargetDeviation = 0.25f;
+		/** @brief How much the beam leans against the vertical movement of the shooter, in radians per px/frame */
+		static constexpr float LeanPerSpeed = 0.06f;
+		/** @brief Most the beam leans against the vertical movement of the shooter, in radians */
+		static constexpr float MaxLean = 0.35f;
 		/**
 			@brief Offset added to the animation state of the first bolt of a burst
 
@@ -65,11 +71,20 @@ namespace Jazz2::Actors::Weapons
 		void OnRicochet() override;
 
 	private:
+		std::weak_ptr<ActorBase> _target;
 		bool _hit;
 		float _lightProgress;
+		// Angle the beam was fired at, its lean against the movement of the shooter included
+		float _aimAngle;
+		float _aimLean;
+		// Where the beam turns to smoothly, it's drawn in steps of 4 degrees
+		float _angle;
 		Vector2f _farPoint;
 		std::uint16_t _initialLayer;
 		bool _firedUp;
 		bool _initialShot;
+
+		// Turns the beam to the enemy nearest to the aim within reach, returns `false` if there is none
+		bool UpdateTarget(Vector2f gunspotPos, Vector2f aimDir);
 	};
 }

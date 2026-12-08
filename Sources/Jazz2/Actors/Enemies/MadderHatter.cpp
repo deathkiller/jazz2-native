@@ -7,6 +7,7 @@
 #include "../../../nCine/Base/Random.h"
 
 #include <algorithm>
+#include <cfloat>
 
 namespace Jazz2::Actors::Enemies
 {
@@ -86,6 +87,40 @@ namespace Jazz2::Actors::Enemies
 				}
 			}
 		}
+	}
+
+	void MadderHatter::StartAttack()
+	{
+		if (_currentTransition != nullptr || _frozenTimeLeft > 0.0f) {
+			return;
+		}
+		float nearest = FLT_MAX;
+		for (auto* player : _levelHandler->GetPlayers()) {
+			float distance = (player->GetPos() - _pos).SqrLength();
+			if (player->GetHealth() > 0 && distance < nearest) {
+				nearest = distance;
+				SetFacingLeft(player->GetPos().X < _pos.X);
+			}
+		}
+		_speed.X = 0.0f;
+		_extraLoops = static_cast<std::uint8_t>(Random().Next(0, MaxExtraLoops + 1));
+		Attack(0);
+	}
+
+	void MadderHatter::StopAttack()
+	{
+		if (_currentTransition == nullptr) {
+			return;
+		}
+		ForceCancelTransition();
+		SetAnimation(AnimState::Walk);
+		_attackTime = WalkTicks / TicksPerFrame;
+		_speed.X = (IsFacingLeft() ? -DefaultSpeed : DefaultSpeed);
+	}
+
+	bool MadderHatter::IsBulletSpit(const ActorBase* actor)
+	{
+		return (runtime_cast<BulletSpit>(const_cast<ActorBase*>(actor)) != nullptr);
 	}
 
 	void MadderHatter::Attack(std::int32_t loop)

@@ -5,6 +5,11 @@
 
 namespace Jazz2::Actors::Bosses
 {
+	BossBase::BossBase()
+		: _baseHealth(0)
+	{
+	}
+
 	bool BossBase::OnPlayerDied()
 	{
 		// The original keeps the boss, its health and its state when a player dies
@@ -24,6 +29,10 @@ namespace Jazz2::Actors::Bosses
 
 	void BossBase::SetHealthByDifficulty(std::int32_t health)
 	{
+		// What a level script gave the template of the boss, as JJ2+ starts the boss with it
+		if (_baseHealth > 0) {
+			health = _baseHealth;
+		}
 		// The original's health never depends on difficulty or player count, only Reforged scales it
 		if (!_levelHandler->IsReforged()) {
 			_health = std::max<std::int32_t>(health, 1);

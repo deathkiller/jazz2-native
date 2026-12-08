@@ -413,6 +413,11 @@ namespace Jazz2
 		return _tileMap.get();
 	}
 
+	Effects::EffectSystem* LevelHandler::GetEffects()
+	{
+		return (_effects != nullptr && PreferencesCache::VolumetricEffects ? _effects.get() : nullptr);
+	}
+
 	GameDifficulty LevelHandler::GetDifficulty() const
 	{
 		return _difficulty;
@@ -787,6 +792,10 @@ namespace Jazz2
 		_tileMap->SetParent(_rootNode.get());
 		_waterRenderer = std::make_unique<Rendering::WaterRenderer>(this);
 		_waterRenderer->SetParent(_rootNode.get());
+		if (Effects::EffectSystem::IsSupported()) {
+			_effects = std::make_unique<Effects::EffectSystem>(this);
+			_effects->SetParent(_rootNode.get());
+		}
 
 		_eventMap = Death::move(descriptor.EventMap);
 		_eventMap->SetLevelHandler(this);
@@ -1217,8 +1226,8 @@ namespace Jazz2
 			}
 #endif
 
-			// Active Boss
-			if (_activeBoss != nullptr && _activeBoss->GetHealth() <= 0) {
+			// Active Boss, one that dies over a while ends the level itself (or its level script does)
+			if (_activeBoss != nullptr && _activeBoss->GetHealth() <= 0 && !_activeBoss->CountsDownDeath()) {
 				_activeBoss = nullptr;
 				BeginLevelChange(nullptr, ExitType::Boss);
 			}
@@ -1259,6 +1268,9 @@ namespace Jazz2
 		}
 
 		_tileMap->OnEndFrame();
+		if (_effects != nullptr) {
+			_effects->OnEndFrame();
+		}
 
 		if DEATH_LIKELY(!IsPausable() || _pauseMenu == nullptr) {
 			// Every actor applies its position to its renderer when it updates itself, but an actor can still be
@@ -2328,9 +2340,25 @@ namespace Jazz2
 		// Used only in derived classes
 	}
 
+	bool LevelHandler::IsEventSpawnSuppressed(EventType type, const std::uint8_t* params)
+	{
+#if defined(WITH_ANGELSCRIPT)
+		return (_scripts != nullptr && _scripts->IsEventTemplateInactive(type, params));
+#else
+		return false;
+#endif
+	}
+
 	void LevelHandler::HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity)
 	{
 		// Used only in derived classes
+	}
+
+	void LevelHandler::HandleCreateEffect(const Effects::EffectEvent& e)
+	{
+		if (auto* effects = GetEffects()) {
+			effects->Spawn(e);
+		}
 	}
 
 	void LevelHandler::ShowLevelText(StringView text, Actors::ActorBase* initiator)
@@ -3335,7 +3363,11 @@ namespace Jazz2
 
 	void LevelHandler::BeforeActorDestroyed(Actors::ActorBase* actor)
 	{
-		// Nothing to do here
+#if defined(WITH_ANGELSCRIPT)
+		if (_scripts != nullptr) {
+			_scripts->OnActorDestroyed(actor);
+		}
+#endif
 	}
 
 	void LevelHandler::ProcessEvents(float timeMult)

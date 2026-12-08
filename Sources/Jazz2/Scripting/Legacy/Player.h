@@ -409,15 +409,16 @@ namespace Jazz2::Scripting
 			std::int32_t set_stoned(std::int32_t value);
 
 			/**
-			 * @brief Returns the buttstomp phase of the player, below 41 while buttstomping and 50 otherwise
+			 * @brief Returns the buttstomp counter of the player, as JJ2 counts it
 			 *
-			 * @partialsupport Reads only 1 while the player is buttstomping, not the phases between.
+			 * 1 to 39 while a buttstomp hovers, 40 in the first tick of its fall and 41 while it falls, 50 and up counting the
+			 * ticks on the ground since landing, 121 in the air without a buttstomp.
 			 */
 			std::int32_t get_buttstomp() const;
 			/**
-			 * @brief Sets the buttstomp phase of the player
+			 * @brief Sets the buttstomp counter of the player
 			 *
-			 * A value of 41 or more ends a buttstomp at once, so a speed assigned next isn't overridden by it (a bounce off
+			 * A value of 50 or more ends a buttstomp at once, so a speed assigned next isn't overridden by it (a bounce off
 			 * an enemy). Other values have no lasting effect.
 			 */
 			std::int32_t set_buttstomp(std::int32_t value);
@@ -436,9 +437,9 @@ namespace Jazz2::Scripting
 			 */
 			std::int32_t helicopterElapsed = 0;
 			/**
-			 * @brief Returns the special move the player is performing, 0 when there's none
+			 * @brief Returns the counter of the special move of the player, 0 when there's none
 			 *
-			 * @partialsupport A non-zero value identifies the move rather than how long it has lasted.
+			 * As JJ2 counts an uppercut or a sidekick, from 2 up to 45 (70 by Spaz), a buttstomp isn't one (see @ref get_buttstomp()).
 			 */
 			std::int32_t get_specialMove() const;
 			/**
@@ -1134,6 +1135,8 @@ namespace Jazz2::Scripting
 			void SetPushingSolidObject();
 			/** @brief Takes the times of the laps the player finished, once per tick, see @ref get_lapTimes() */
 			void UpdateLaps(std::int32_t currentTick);
+			/** @brief Notes the ticks the moves of the player start and the player lands, once per tick, see @ref get_buttstomp() and @ref get_specialMove() */
+			void TrackMoves(std::int32_t currentTick);
 			/** @brief Draws the player in a sprite mode it can't draw itself in, once per tick, see @ref spriteMode */
 			void DrawInSpriteMode();
 			/** @brief Applies what `onPlayerDraw()` changed of the effects drawn with the player for the current tick */
@@ -1157,6 +1160,15 @@ namespace Jazz2::Scripting
 			// `ySpeed` a behavior of an object set and the tick it did, the player moves by it from the next tick
 			float _pendingYSpeed = 0.0f;
 			std::int32_t _pendingYSpeedTick = 0;
+			// The ticks a buttstomp started, its fall started, a special move started and the player landed, see TrackMoves()
+			std::int32_t _stompStartTick = 0;
+			std::int32_t _stompFallTick = 0;
+			std::int32_t _moveStartTick = 0;
+			std::int32_t _landTick = 0;
+			std::int32_t _trackTick = INT32_MIN;
+			std::uint8_t _trackedMove = 0;
+			bool _trackedStompFalling = false;
+			bool _trackedOnGround = false;
 			std::uint32_t _timerState;
 			float _timerLeft;
 			// `jumpStrength` as it was given to the script last, a change of the script is handed to the player

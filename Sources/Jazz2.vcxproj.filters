@@ -367,6 +367,12 @@
     <Filter Include="Header Files\Jazz2\Rendering">
       <UniqueIdentifier>{f91f3d2c-18d4-4f04-acf1-f649b1cc0406}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\Jazz2\Effects">
+      <UniqueIdentifier>{b8e65396-e13d-4e76-9528-a739943445a8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Jazz2\Effects">
+      <UniqueIdentifier>{5f4c7c68-f3d6-4edb-af54-5ec314797aed}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source Files\Jazz2\Rendering">
       <UniqueIdentifier>{9fd51680-3a83-42c4-94aa-b0cd99d88bce}</UniqueIdentifier>
     </Filter>
@@ -1575,6 +1581,9 @@
     <ClInclude Include="Jazz2\Actors\Weapons\ShieldFireShot.h">
       <Filter>Header Files\Jazz2\Actors\Weapons</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Actors\Weapons\ShieldLaserShot.h">
+      <Filter>Header Files\Jazz2\Actors\Weapons</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Actors\Weapons\ShieldLightningShot.h">
       <Filter>Header Files\Jazz2\Actors\Weapons</Filter>
     </ClInclude>
@@ -1786,6 +1795,12 @@
       <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteElectroShot.h">
+      <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteTracedShot.h">
+      <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteLaserBeam.h">
       <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteThunderbolt.h">
@@ -2264,6 +2279,15 @@
     </ClInclude>
     <ClInclude Include="Jazz2\Rendering\LightingRenderer.h">
       <Filter>Header Files\Jazz2\Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Effects\EffectEvent.h">
+      <Filter>Header Files\Jazz2\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Effects\EffectLooks.h">
+      <Filter>Header Files\Jazz2\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Effects\EffectSystem.h">
+      <Filter>Header Files\Jazz2\Effects</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Rendering\WaterRenderer.h">
       <Filter>Header Files\Jazz2\Rendering</Filter>
@@ -3761,6 +3785,9 @@
     <ClCompile Include="Jazz2\Actors\Weapons\ShieldFireShot.cpp">
       <Filter>Source Files\Jazz2\Actors\Weapons</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Actors\Weapons\ShieldLaserShot.cpp">
+      <Filter>Source Files\Jazz2\Actors\Weapons</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Actors\Weapons\ShieldLightningShot.cpp">
       <Filter>Source Files\Jazz2\Actors\Weapons</Filter>
     </ClCompile>
@@ -3956,6 +3983,12 @@
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteElectroShot.cpp">
       <Filter>Source Files\Jazz2\Actors\Multiplayer</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteTracedShot.cpp">
+      <Filter>Source Files\Jazz2\Actors\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteLaserBeam.cpp">
+      <Filter>Source Files\Jazz2\Actors\Multiplayer</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteThunderbolt.cpp">
       <Filter>Source Files\Jazz2\Actors\Multiplayer</Filter>
     </ClCompile>
@@ -4015,6 +4048,12 @@
     </ClCompile>
     <ClCompile Include="Jazz2\Rendering\LightingRenderer.cpp">
       <Filter>Source Files\Jazz2\Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Effects\EffectRecipes.cpp">
+      <Filter>Source Files\Jazz2\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Effects\EffectSystem.cpp">
+      <Filter>Source Files\Jazz2\Effects</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Rendering\WaterRenderer.cpp">
       <Filter>Source Files\Jazz2\Rendering</Filter>

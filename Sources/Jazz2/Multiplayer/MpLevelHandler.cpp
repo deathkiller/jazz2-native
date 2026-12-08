@@ -83,8 +83,9 @@ namespace Jazz2::Multiplayer
 	static void WriteCarryOver(MemoryStream& packet, const PlayerCarryOver& c)
 	{
 		packet.WriteValue<std::uint8_t>((std::uint8_t)c.CurrentWeapon);
-		packet.WriteValue<std::uint8_t>(c.Lives);
+		packet.WriteValueAsLE<std::uint16_t>(c.Lives);
 		packet.WriteValue<std::uint8_t>(c.FoodEaten);
+		packet.WriteValue<std::uint8_t>(c.FireTicks);
 		packet.WriteVariableInt32(c.Score);
 		for (std::int32_t i = 0; i < 4; i++) {
 			packet.WriteVariableInt32(c.Gems[i]);
@@ -102,8 +103,9 @@ namespace Jazz2::Multiplayer
 		PlayerCarryOver c;
 		c.Type = type;
 		c.CurrentWeapon = (WeaponType)packet.ReadValue<std::uint8_t>();
-		c.Lives = packet.ReadValue<std::uint8_t>();
+		c.Lives = packet.ReadValueAsLE<std::uint16_t>();
 		c.FoodEaten = packet.ReadValue<std::uint8_t>();
+		c.FireTicks = packet.ReadValue<std::uint8_t>();
 		c.Score = packet.ReadVariableInt32();
 		for (std::int32_t i = 0; i < 4; i++) {
 			c.Gems[i] = packet.ReadVariableInt32();
@@ -2102,6 +2104,65 @@ namespace Jazz2::Multiplayer
 				LOGW("Remote actor not found");
 			}
 		}
+	}
+
+	void MpLevelHandler::HandleCreateEffect(const Effects::EffectEvent& e)
+	{
+		LevelHandler::HandleCreateEffect(e);
+
+		if (!_isServer || _isLocalSession) {
+			return;
+		}
+
+		// A flash stays on the weapon of its player, so it's sent relative to the player. The player who fired gets it
+		// with PlayerEmitWeaponFlare instead.
+		std::uint32_t anchorActorId = 0;
+		Peer excludedPeer;
+		Vector2f pos = e.Pos;
+		if (e.Anchor != nullptr) {
+			{
+				std::unique_lock lock(_lock);
+				auto it = _remotingActors.find(e.Anchor);
+				if (it != _remotingActors.end()) {
+					anchorActorId = it->second.ActorID;
+				}
+			}
+			if (anchorActorId == 0) {
+				return;
+			}
+			pos = e.Pos - e.Anchor->GetPos();
+			if (auto* mpPlayer = runtime_cast<MpPlayer>(e.Anchor)) {
+				if (auto peerDesc = mpPlayer->GetPeerDescriptor()) {
+					excludedPeer = peerDesc->RemotePeer;
+				}
+			}
+		}
+
+		auto quantizeAngle = [](float angle) {
+			float turns = angle / fTwoPi;
+			turns -= std::floor(turns);
+			return (std::uint16_t)(turns * 65535.0f + 0.5f);
+		};
+
+		MemoryStream packet(20);
+		packet.WriteValue<std::uint8_t>((std::uint8_t)e.Kind);
+		packet.WriteValue<std::uint8_t>((std::uint8_t)e.Look);
+		packet.WriteVariableUint32(e.Depth);
+		packet.WriteVariableInt32((std::int32_t)(pos.X * 10.0f));
+		packet.WriteVariableInt32((std::int32_t)(pos.Y * 10.0f));
+		packet.WriteValueAsLE<std::uint16_t>(quantizeAngle(e.AngleIn));
+		packet.WriteValueAsLE<std::uint16_t>(quantizeAngle(e.AngleOut));
+		packet.WriteValue<std::uint8_t>((std::uint8_t)std::clamp(e.Scale * 64.0f, 0.0f, 255.0f));
+		packet.WriteVariableUint32(anchorActorId);
+
+		Vector2f sourcePos = e.Pos;
+		_networkManager->SendTo([this, sourcePos, excludedPeer](const Peer& peer) {
+			if (excludedPeer && peer == excludedPeer) {
+				return false;
+			}
+			auto peerDesc = _networkManager->GetPeerDescriptor(peer);
+			return (peerDesc && peerDesc->LevelState >= PeerLevelState::LevelSynchronized && IsRelevantToPeer(*peerDesc, sourcePos));
+		}, NetworkChannel::UnreliableUpdates, (std::uint8_t)ServerPacketType::CreateEffect, packet);
 	}
 
 	void MpLevelHandler::ShowLevelText(StringView text, Actors::ActorBase* initiator)
@@ -5112,6 +5173,7 @@ namespace Jazz2::Multiplayer
 				case ServerPacketType::SetTrigger: return HandleServerPacketSetTrigger(peer, data);
 				case ServerPacketType::AdvanceTileAnimation: return HandleServerPacketAdvanceTileAnimation(peer, data);
 				case ServerPacketType::CreateDebris: return HandleServerPacketCreateDebris(peer, data);
+				case ServerPacketType::CreateEffect: return HandleServerPacketCreateEffect(peer, data);
 				case ServerPacketType::StopSfx: return HandleServerPacketStopSfx(peer, data);
 				case ServerPacketType::CreateControllablePlayer: return HandleServerPacketCreateControllablePlayer(peer, data);
 				case ServerPacketType::CreateRemoteActor: return HandleServerPacketCreateRemoteActor(peer, data);
@@ -7223,6 +7285,49 @@ namespace Jazz2::Multiplayer
 				}
 			});
 		}
+		return true;
+	}
+
+	bool MpLevelHandler::HandleServerPacketCreateEffect(const Peer& peer, ArrayView<const std::uint8_t> data)
+	{
+		MemoryStream packet(data);
+		std::uint8_t kind = packet.ReadValue<std::uint8_t>();
+		std::uint8_t look = packet.ReadValue<std::uint8_t>();
+		std::uint32_t depth = packet.ReadVariableUint32();
+		float x = packet.ReadVariableInt32() * 0.1f;
+		float y = packet.ReadVariableInt32() * 0.1f;
+		float angleIn = packet.ReadValueAsLE<std::uint16_t>() * (fTwoPi / 65535.0f);
+		float angleOut = packet.ReadValueAsLE<std::uint16_t>() * (fTwoPi / 65535.0f);
+		float scale = packet.ReadValue<std::uint8_t>() / 64.0f;
+		std::uint32_t anchorActorId = packet.ReadVariableUint32();
+
+		if (kind > (std::uint8_t)Effects::EffectKind::MuzzleSmoke || look >= (std::uint8_t)Effects::EffectLook::Count) {
+			LOGD("[MP] ServerPacketType::CreateEffect - Unknown kind {} or look {}", kind, look);
+			return true;
+		}
+
+		InvokeAsync([this, kind, look, depth, x, y, angleIn, angleOut, scale, anchorActorId]() {
+			Effects::EffectEvent e;
+			e.Kind = (Effects::EffectKind)kind;
+			e.Look = (Effects::EffectLook)look;
+			e.Depth = (std::uint16_t)std::min<std::uint32_t>(depth, UINT16_MAX);
+			e.Pos = Vector2f(x, y);
+			e.AngleIn = angleIn;
+			e.AngleOut = angleOut;
+			e.Scale = scale;
+			e.Anchor = nullptr;
+			if (anchorActorId != 0) {
+				// The position is relative to the actor it stays on
+				std::unique_lock lock(_lock);
+				auto it = _remoteActors.find(anchorActorId);
+				if (it == _remoteActors.end()) {
+					return;
+				}
+				e.Anchor = it->second.get();
+				e.Pos += e.Anchor->GetPos();
+			}
+			LevelHandler::HandleCreateEffect(e);
+		});
 		return true;
 	}
 
@@ -9428,6 +9533,7 @@ namespace Jazz2::Multiplayer
 	{
 #if defined(WITH_ANGELSCRIPT)
 		if (_scripts != nullptr) {
+			_scripts->OnActorDestroyed(actor);
 			_scripts->ForgetObjectDraws(actor);
 			_scripts->ForgetBullet(actor);
 		}

@@ -3,6 +3,7 @@
 #include "../../Events/EventMap.h"
 #include "../Player.h"
 #include "../Explosion.h"
+#include "../../Effects/EffectSystem.h"
 
 using namespace Jazz2::Tiles;
 
@@ -116,12 +117,20 @@ namespace Jazz2::Actors::Weapons
 			return;
 		}
 
+		auto* effects = _levelHandler->GetEffects();
+		if (effects != nullptr && _renderer.IsDrawEnabled()) {
+			if (!effects->IsAttached(_effect)) {
+				_effect = effects->CreateTrail(_pos, Effects::EffectLook::Fire, 0.8f, _renderer.GetLayer());
+			}
+			effects->UpdateAttached(_effect, _pos);
+		}
+
 		ShotBase::OnUpdate(timeMult);
 
 		if (_smokeTimer > 0.0f) {
 			_smokeTimer -= timeMult;
-		} else if (_renderer.IsDrawEnabled()) {
-			// No trail while the rocket itself is still hidden
+		} else if (_renderer.IsDrawEnabled() && (effects == nullptr || !_levelHandler->IsLocalSession())) {
+			// No trail while the rocket itself is still hidden. The procedural smoke replaces it, but remote peers may not draw that.
 			Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() + 2), Explosion::Type::TinyBlue);
 			_smokeTimer = 6.0f;
 		}
@@ -182,6 +191,8 @@ namespace Jazz2::Actors::Weapons
 
 		PlaySfx("Explode"_s, 0.6f);
 
+		ReleaseEffect();
+
 		return ShotBase::OnPerish(collider);
 	}
 
@@ -210,8 +221,13 @@ namespace Jazz2::Actors::Weapons
 
 	void RFShot::OnRicochet()
 	{
+		Vector2f posBefore = _pos;
+		Vector2f speedBefore = Vector2f(_speed.X + _carriedSpeedX, _speed.Y);
+
 		OnRicochetExact();
 
 		_renderer.SetRotation(atan2Approx(_speed.Y, _speed.X));
+
+		CreateRicochetEffect(posBefore, speedBefore, Effects::EffectLook::Fire, 0.9f);
 	}
 }

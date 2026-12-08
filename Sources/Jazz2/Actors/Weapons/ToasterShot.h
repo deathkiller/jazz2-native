@@ -38,6 +38,7 @@ namespace Jazz2::Actors::Weapons
 		void OnUpdateHitbox() override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 		void OnRicochet() override;
+		bool OnPerish(ActorBase* collider) override;
 
 	private:
 		/** @brief Speed a flame loses along its main axis in px per tick squared */

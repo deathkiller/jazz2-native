@@ -181,6 +181,7 @@ namespace Jazz2::Multiplayer
 		void HandleActivateSugarRush(Actors::Player* player) override;
 		void HandleCreateParticleDebrisOnPerish(const Actors::ActorBase* self, Actors::ParticleDebrisEffect effect, Vector2f speed) override;
 		void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity) override;
+		void HandleCreateEffect(const Effects::EffectEvent& e) override;
 		void ShowLevelText(StringView text, Actors::ActorBase* initiator = nullptr) override;
 		StringView GetLevelText(std::uint32_t textId, std::int32_t index = -1, std::uint32_t delimiter = 0) override;
 		void OverrideLevelText(std::uint32_t textId, StringView value) override;
@@ -1111,6 +1112,7 @@ namespace Jazz2::Multiplayer
 		bool HandleServerPacketSetTrigger(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketAdvanceTileAnimation(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateDebris(const Peer& peer, ArrayView<const std::uint8_t> data);
+		bool HandleServerPacketCreateEffect(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateControllablePlayer(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateRemoteActor(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateMirroredActor(const Peer& peer, ArrayView<const std::uint8_t> data);

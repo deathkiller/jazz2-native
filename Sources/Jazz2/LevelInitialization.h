@@ -28,6 +28,8 @@ namespace Jazz2
 
 		/** @brief Number of weapons */
 		static constexpr std::int32_t WeaponCount = (std::int32_t)WeaponType::Count;
+		/** @brief Value of @ref Lives that never runs out */
+		static constexpr std::int32_t InfiniteLives = UINT16_MAX;
 
 		/** @} */
 
@@ -35,10 +37,12 @@ namespace Jazz2
 		PlayerType Type;
 		/** @brief Current weapon type */
 		WeaponType CurrentWeapon;
-		/** @brief Lives */
-		std::uint8_t Lives;
 		/** @brief Food eaten */
 		std::uint8_t FoodEaten;
+		/** @brief Delay of a held fire in ticks a script set, 0 if it's by the fast fires in @ref WeaponUpgrades */
+		std::uint8_t FireTicks;
+		/** @brief Lives, @ref InfiniteLives if they never run out (scripts keep other counts in it, e.g. gems) */
+		std::uint16_t Lives;
 		/** @brief Score */
 		std::int32_t Score;
 		/** @brief Gems collected */

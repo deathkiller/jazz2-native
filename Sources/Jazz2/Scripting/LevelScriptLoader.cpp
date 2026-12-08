@@ -111,19 +111,36 @@ class jjHELPPAGE {
 
 	// MLLE::Setup() of the include of weapons of MLLE, in place of it: the game already plays by the options of the weapons
 	// of the level (see Formats::WeaponsChunk), the weapons of the script are set up with a hook they share, and then the
-	// rest of what it sets up. The hook tells which sprites the weapons show on the screen, so the editor shows them too.
+	// rest of what it sets up. The hook tells which sprites the weapons show on the screen, so the editor shows them too,
+	// and the game draws its own HUD of a weapon with that sprite as the icon, unless the weapon draws the ammo itself.
 	// The hook is there for any weapon the script names, the script calls it also if the options couldn't be read.
 	static constexpr StringView MlleWeaponsSetup = R"(
 namespace MLLE {
 	se::WeaponHook@ WeaponHook;
 
 	class _WeaponHook : se::DefaultWeaponHook {
+		private array<bool> _drawsOwnAmmo(9);
 		_WeaponHook() { super(); }
 		_WeaponHook(uint8 packetID) { super(packetID); }
 		void setWeaponSprite(uint number, bool powerup, const ::jjANIMATION@ anim) override {
 			se::DefaultWeaponHook::setWeaponSprite(number, powerup, anim);
 			if (anim !is null)
 				_SetWeaponSprite(number, powerup, anim.firstFrame, anim.frameCount);
+		}
+		void resetCallbacks(uint number) override {
+			se::DefaultWeaponHook::resetCallbacks(number);
+			if (number >= 1 && number <= 9)
+				_drawsOwnAmmo[number - 1] = false;
+		}
+		void setDrawingCallback(uint number, se::DrawingCallback@ callback) override {
+			se::DefaultWeaponHook::setDrawingCallback(number, callback);
+			if (number >= 1 && number <= 9)
+				_drawsOwnAmmo[number - 1] = (callback !is null);
+		}
+		bool drawAmmo(::jjPLAYER@ player, ::jjCANVAS@ canvas) override {
+			if (player !is null && player.currWeapon >= 1 && player.currWeapon <= 9 && !_drawsOwnAmmo[player.currWeapon - 1] && _GameDrawsWeaponHud(player))
+				return true;
+			return se::DefaultWeaponHook::drawAmmo(player, canvas);
 		}
 	}
 
@@ -223,9 +240,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	}
 
 	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler)
-		: _levelHandler(levelHandler), _onLevelUpdate(nullptr), _onLevelUpdateLastFrame(-1), _onDrawAmmo(nullptr),
+		: _levelHandler(levelHandler), _onLevelUpdate(nullptr), _onLevelUpdateLastFrame(1), _onDrawAmmo(nullptr),
 			_onDrawHealth(nullptr), _onDrawLives(nullptr), _onDrawPlayerTimer(nullptr), _onDrawScore(nullptr), _onDrawGameModeHUD(nullptr),
-			_drawingHud(false), _enabledCallbacks(NoInit, 256), _localPlayerHookDepth(0), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _effectObject(nullptr), _particlesDrawPending(false), _levelLoadDone(false)
+			_drawingHud(false), _enabledCallbacks(NoInit, 256), _localPlayerHookDepth(0), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _effectObject(nullptr), _gameDrawsWeaponHud(false), _particlesDrawPending(false), _levelLoadDone(false)
 	{
 	}
 
@@ -738,6 +755,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 	void LevelScriptLoader::OnBeforeScriptCall()
 	{
+		ScriptPhaseTimer timer(ScriptPhase::Sync);
 		// The script sees the objects as they are now
 		SyncObjectsFromActors();
 		PullWeather();
@@ -771,6 +789,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 	void LevelScriptLoader::OnAfterScriptCall()
 	{
+		ScriptPhaseTimer timer(ScriptPhase::Sync);
 		// The objects and the players get what the script changed of them
 		SyncObjectsToActors();
 		for (auto& store : _playerBackingStore) {
@@ -1055,8 +1074,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		}
 		_lastElapsedFrames = elapsedFrames;
 
-		// It should update at 70 FPS instead of 60 FPS
-		return (std::int32_t)((elapsedFrames + _rolledBackFrames) * (70.0f / 60.0f));
+		// It should update at 70 FPS instead of 60 FPS, the first tick is 1 as in JJ2 (scripts start things in it)
+		return (std::int32_t)((elapsedFrames + _rolledBackFrames) * (70.0f / 60.0f)) + 1;
 	}
 
 	void LevelScriptLoader::OnLevelUpdate(float timeMult)
@@ -1070,6 +1089,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		for (auto& store : _playerBackingStore) {
 			store.second->ApplyPendingSpeed(currentTick);
 			store.second->UpdateLaps(currentTick);
+			store.second->TrackMoves(currentTick);
 		}
 		if (_pendingBossActivation) {
 			// See OnActorAdded(), nothing happens if a boss is active already
@@ -1342,6 +1362,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		_levelHandler->_waterInteraction = (waterInteraction == Legacy::waterInteraction_LOWGRAVITY ? WaterInteraction::LowGravity : WaterInteraction::Swim);
 		_levelHandler->_waterLighting = (waterLightMode == LegacyWaterLightingGlobal ? Formats::LevelSettingsChunk::WaterLighting::Global
 			: (waterLightMode == LegacyWaterLightingLagunicus ? Formats::LevelSettingsChunk::WaterLighting::Depth : Formats::LevelSettingsChunk::WaterLighting::None));
+		// The garbage of the scripts once per tick
+		RunGarbageCollectionStep(currentTick);
 	}
 
 	void LevelScriptLoader::ApplyLevelSettings()
@@ -1496,13 +1518,16 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			ctx->SetArgObject(1, canvasWrapper);
 
 			_drawingHud = true;
+			_gameDrawsWeaponHud = false;
 			std::int32_t r = ctx->Execute();
 			_drawingHud = false;
 			if (r == asEXECUTION_FINISHED) {
-				overrideDraw = (ctx->GetReturnByte() != 0);
+				// The hook of the weapons may have left the ammo to the game, the rest the script drew stays
+				overrideDraw = (ctx->GetReturnByte() != 0 && !(type == DrawType::WeaponAmmo && _gameDrawsWeaponHud));
 			} else if (r == asEXECUTION_EXCEPTION) {
 				AS_LOG_EXCEPTION(ctx);
 			}
+			_gameDrawsWeaponHud = false;
 
 			GetEngine()->ReturnContext(ctx);
 			OnAfterScriptCall();

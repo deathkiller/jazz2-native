@@ -4,6 +4,7 @@
 #include "../Player.h"
 #include "../Explosion.h"
 #include "../Enemies/EnemyBase.h"
+#include "../../Effects/EffectSystem.h"
 #include "../../Tiles/TileMap.h"
 
 #include "../../../nCine/Base/FrameTimer.h"
@@ -110,6 +111,15 @@ namespace Jazz2::Actors::Weapons
 		}
 		RevealPastMuzzle(_gunspotPos);
 
+		if (auto* effects = _levelHandler->GetEffects()) {
+			if (_renderer.IsDrawEnabled()) {
+				if (!effects->IsAttached(_effect)) {
+					_effect = effects->CreateTrail(_pos, Effects::EffectLook::Fire, IsUpgraded() ? 1.1f : 1.0f, _renderer.GetLayer());
+				}
+				effects->UpdateAttached(_effect, _pos);
+			}
+		}
+
 		ShotBase::OnUpdate(timeMult);
 	}
 
@@ -144,6 +154,8 @@ namespace Jazz2::Actors::Weapons
 		}
 
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)(_pos.X + _speed.X), (std::int32_t)(_pos.Y + _speed.Y), _renderer.GetLayer() + 2), Explosion::Type::Large);
+
+		ReleaseEffect();
 
 		return ShotBase::OnPerish(collider);
 	}
@@ -190,14 +202,7 @@ namespace Jazz2::Actors::Weapons
 			Vector2f candPos[Capacity];
 			std::int32_t count = 0;
 			_levelHandler->FindCollisionActorsByRadius(_pos.X, _pos.Y, TargetRange, [this, &candDist2, &candPos, &count](ActorBase* actor) {
-				bool isTarget = actor->CanCauseDamage(this);
-#if defined(WITH_ANGELSCRIPT)
-				// A level script may take an object off the list of targets
-				if (isTarget && actor->GetUpdateOverride() != nullptr && !actor->GetUpdateOverride()->IsTarget()) {
-					isTarget = false;
-				}
-#endif
-				if (isTarget) {
+				if (IsTarget(actor)) {
 					Vector2f newPos = actor->GetPos();
 					float d2 = (_pos - newPos).SqrLength();
 					if (d2 < TargetRange * TargetRange) {

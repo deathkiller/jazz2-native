@@ -453,6 +453,7 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/RFShot.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/SeekerShot.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShieldFireShot.h
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShieldLaserShot.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShieldLightningShot.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShieldWaterShot.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Weapons/ShotBase.h
@@ -481,6 +482,9 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Input/RgbLights.h
 	${NCINE_SOURCE_DIR}/Jazz2/Input/RumbleDescription.h
 	${NCINE_SOURCE_DIR}/Jazz2/Input/RumbleProcessor.h
+	${NCINE_SOURCE_DIR}/Jazz2/Effects/EffectEvent.h
+	${NCINE_SOURCE_DIR}/Jazz2/Effects/EffectLooks.h
+	${NCINE_SOURCE_DIR}/Jazz2/Effects/EffectSystem.h
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/BlurRenderPass.h
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/CombineRenderer.h
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/LightingRenderer.h

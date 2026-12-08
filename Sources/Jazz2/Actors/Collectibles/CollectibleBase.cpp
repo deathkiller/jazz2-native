@@ -126,17 +126,33 @@ namespace Jazz2::Actors::Collectibles
 
 			float waveOffset = 3.2f * cosApprox((_phase * 0.25f) * fPi) + 0.6f;
 			MoveInstantly(Vector2f(x, _startingY + waveOffset), MoveType::Absolute);
-		} else if (_timeLeft > 0.0f) {
-			_timeLeft -= timeMult;
-			if (_timeLeft <= 0.0f) {
-				Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer()), Explosion::Type::Generator);
-				DecreaseHealth(INT32_MAX);
+		} else {
+			// Thrown out by a script, it slows down sideways by 1/8 px per tick every tick, as in the original
+			if (_speed.X != 0.0f) {
+				float deceleration = 0.125f * Player::LegacyFrameRateScaleSqr * timeMult;
+				_speed.X = (std::abs(_speed.X) <= deceleration ? 0.0f : _speed.X - std::copysign(deceleration, _speed.X));
+			}
+
+			if (_timeLeft > 0.0f) {
+				_timeLeft -= timeMult;
+				if (_timeLeft <= 0.0f) {
+					Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer()), Explosion::Type::Generator);
+					DecreaseHealth(INT32_MAX);
+				}
 			}
 		}
 
 		if (_illuminateLights != nullptr) {
 			_illuminateLights->OnUpdate(timeMult);
 		}
+	}
+
+	void CollectibleBase::OnHitWall(float timeMult)
+	{
+		ActorBase::OnHitWall(timeMult);
+
+		// It stops at a wall as in the original, it doesn't bounce back
+		_speed.X = 0.0f;
 	}
 
 	void CollectibleBase::OnPersistState(ActorStateArchive& ar)

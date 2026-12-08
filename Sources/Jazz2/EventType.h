@@ -204,6 +204,7 @@ namespace Jazz2
 		WeaponShieldFire = 0x200C,			/**< Shot of the fire shield */
 		WeaponShieldLightning = 0x200D,		/**< Shot of the lightning shield */
 		WeaponShieldWater = 0x200E,			/**< Shot of the water shield */
+		WeaponShieldLaser = 0x200F,			/**< Beam of the laser shield */
 
 		// Shots of enemies and bosses
 		EnemyShotBilsyFireball = 0x2100,	/**< Fireball of Bilsy */

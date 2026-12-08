@@ -1,5 +1,6 @@
 ﻿#include "ShieldLightningShot.h"
 #include "../../ILevelHandler.h"
+#include "../../Effects/EffectSystem.h"
 #include "../../Events/EventMap.h"
 #include "../Player.h"
 #include "../Explosion.h"
@@ -113,11 +114,26 @@ namespace Jazz2::Actors::Weapons
 			RevealPastMuzzle(_gunspotPos);
 		}
 
+		// A blob of plasma in place of the sprite where the effects are drawn
+		if (auto* effects = _levelHandler->GetEffects()) {
+			if (_renderer.IsDrawEnabled()) {
+				if (!effects->IsAttached(_effect)) {
+					_effect = effects->CreatePlasma(_pos, PlasmaRadius, _renderer.GetLayer());
+				}
+				effects->UpdateAttached(_effect, _pos);
+			}
+		}
+
 #if defined(WITH_AUDIO)
 		if (_noise != nullptr) {
 			_noise->SetPosition(Vector3f(_pos.X, _pos.Y, 0.8f));
 		}
 #endif
+	}
+
+	bool ShieldLightningShot::OnDraw(RenderQueue& renderQueue)
+	{
+		return IsEffectDrawn();
 	}
 
 	void ShieldLightningShot::OnUpdateHitbox()
@@ -140,12 +156,34 @@ namespace Jazz2::Actors::Weapons
 	bool ShieldLightningShot::OnPerish(ActorBase* collider)
 	{
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)(_pos.X + _speed.X), (std::int32_t)(_pos.Y + _speed.Y), _renderer.GetLayer() + 2), Explosion::Type::Small);
+		ReleaseEffect();
 
 		return ShotBase::OnPerish(collider);
 	}
 
 	void ShieldLightningShot::OnHitWall(float timeMult)
 	{
+		// It isn't a flame as the shot of the fire shield, it ricochets as a blaster shot does, as in the original
+		if (auto* events = _levelHandler->EventMap()) {
+			std::uint8_t* eventParams;
+			if (events->GetEventByPosition(_pos.X + _speed.X, _pos.Y + _speed.Y, &eventParams) == EventType::ModifierRicochet) {
+				TriggerRicochet(nullptr);
+				return;
+			}
+		}
+
 		DecreaseHealth(INT32_MAX);
+	}
+
+	void ShieldLightningShot::OnRicochet()
+	{
+		Vector2f posBefore = _pos;
+		Vector2f speedBefore = Vector2f(_speed.X + _carriedSpeedX, _speed.Y);
+
+		OnRicochetExact();
+
+		_renderer.SetRotation(atan2Approx(_speed.Y, _speed.X));
+
+		CreateRicochetEffect(posBefore, speedBefore, Effects::EffectLook::Plasma, 0.7f);
 	}
 }

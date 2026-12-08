@@ -116,11 +116,12 @@ namespace Jazz2::Actors::Environment
 
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)(_pos.Y + 12.0f), _renderer.GetLayer() + 110), Explosion::Type::SmokePoof);
 
-		// Deactivate event in map
-		auto eventMap = _levelHandler->EventMap();
-		if (eventMap != nullptr) {
-			uint8_t eventParams[16] = { _type, 1 };
-			eventMap->StoreTileEvent(_originTile.X, _originTile.Y, EventType::BirdCage, ActorState::None, eventParams);
+		// Only a cage of the event map is remembered there as opened, one a script spawned would leave a second one behind
+		if (GetState(ActorState::IsCreatedFromEventMap)) {
+			if (auto* eventMap = _levelHandler->EventMap()) {
+				uint8_t eventParams[16] = { _type, 1 };
+				eventMap->StoreTileEvent(_originTile.X, _originTile.Y, EventType::BirdCage, ActorState::None, eventParams);
+			}
 		}
 		return true;
 	}

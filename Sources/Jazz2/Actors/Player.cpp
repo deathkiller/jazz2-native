@@ -4,6 +4,7 @@
 #include "../Events/EventMap.h"
 #include "../Tiles/TileMap.h"
 #include "../PreferencesCache.h"
+#include "../Effects/EffectSystem.h"
 #include "SolidObjectBase.h"
 #include "Explosion.h"
 #include "PlayerCorpse.h"
@@ -24,6 +25,7 @@
 #include "Weapons/RFShot.h"
 #include "Weapons/SeekerShot.h"
 #include "Weapons/ShieldFireShot.h"
+#include "Weapons/ShieldLaserShot.h"
 #include "Weapons/ShieldLightningShot.h"
 #include "Weapons/ShieldWaterShot.h"
 #include "Weapons/ToasterShot.h"
@@ -96,7 +98,7 @@ namespace Jazz2::Actors
 	Player::Player()
 		:
 		// 0 = original colors, remote players get theirs from the network
-		_furColor(PreferencesCache::PlayerFurColor), _tubeCurled(false), _scriptShield(ShieldType::None), _jumpStrength(LegacyJumpSpeed),
+		_furColor(PreferencesCache::PlayerFurColor), _exactFireTicks(0), _exactFireCount(-1), _tubeCurled(false), _scriptShield(ShieldType::None), _jumpStrength(LegacyJumpSpeed),
 		_warpingTo(0), _lastTriggerZoneTile(INT32_MIN, INT32_MIN), _lastSpring(nullptr), _pushObjectHoldTime(0.0f), _pushGapTicks(0.0f), _crouchTime(0.0f), _specialMoveInputLeft(0.0f), _copterJumpTicks(1000.0f), _warpTurn(0), _tubeWaitLeft(0.0f), _tubeWaitTile(INT32_MIN, INT32_MIN), _birdPose(0), _birdChargeDirY(0),
 		_isActivelyPushing(false), _wasActivelyPushing(false), _wasOnAccBelt(false), _pushContactThisFrame(false),
 		_kickPushedThisFrame(false), _kickWasPushing(false), _controllable(true), _controllableExternal(true),
@@ -726,7 +728,7 @@ namespace Jazz2::Actors
 		_stepUpReach = (IsBird() ? 0.0f : LandingStepHeight + speedPerTick);
 		_stickDownReach = (IsBird() ? 0.0f
 			: _levelHandler->IsReforged() ? std::max(LegacyAirFloorSnap, speedPerTick + LegacyAirFloorSnapDashExtra)
-			: (std::abs(_speed.X) >= LegacyFrameRateScale ? _airFloorSnapReach : 0.0f));
+			: (std::abs(_speed.X) >= LegacyFrameRateScale ? _airFloorSnapReach : LegacySlowFootingReach));
 
 		// Tubes are exempt from speed clamps in both modes; only existing limits are raised (0 means no cap)
 		if (_inTubeTime > 0.0f) {
@@ -3131,8 +3133,7 @@ namespace Jazz2::Actors
 						if (_levelHandler->IsReforged()) {
 							_fireFramesLeft = 20.0f;
 						} else {
-							std::int32_t fastFire = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
-							_fireFramesLeft = GetFireIntervalFrames(fastFire) + LegacyShootPoseExtraTicks / LegacyFrameRateScale;
+							_fireFramesLeft = GetFastFireIntervalFrames() + LegacyShootPoseExtraTicks / LegacyFrameRateScale;
 						}
 					}
 				}
@@ -3180,7 +3181,9 @@ namespace Jazz2::Actors
 	{
 		// A pose without a gunspot has no muzzle to put the flare on, see GetGunspotOffset()
 		Vector2i gunspotOffset;
-		if (_weaponFlareTime > 0.0f && !_inWater && _currentTransition == nullptr && !_scriptHidesFlare && GetGunspotOffset(gunspotOffset)) {
+		// The blaster has a procedural flash instead where the effects are drawn, see EmitWeaponFlare()
+		if (_weaponFlareTime > 0.0f && !_inWater && _currentTransition == nullptr && !_scriptHidesFlare && GetGunspotOffset(gunspotOffset) &&
+			(_currentWeapon != WeaponType::Blaster || _levelHandler->GetEffects() == nullptr)) {
 			auto* res = _metadata->FindAnimation(WeaponFlare);
 			if (res != nullptr && res->Base->TextureDiffuse != nullptr) {
 				// A recolored player has indexed anims, so the flare needs the PaletteRemap shader too
@@ -3571,10 +3574,57 @@ namespace Jazz2::Actors
 		}
 	}
 
+	void Player::EmitShieldLights(SmallVectorImpl<LightEmitter>& lights, ShieldType shieldType, float shieldTime, float elapsedFrames, Vector2f pos)
+	{
+		if (shieldType != ShieldType::Laser) {
+			return;
+		}
+
+		// As JJ2+ draws it: 16 wobbling spots swirl around, they collapse from afar when the shield is picked up and fly away when it runs out
+		constexpr std::int32_t SpotCount = 16;
+		constexpr float BaseRadius = 8.0f;
+		constexpr float IntroTicks = 2768.0f;
+		constexpr float IntroMaxRadius = 264.0f;
+		constexpr float OutroTicks = 32.0f;
+
+		float ticksLeft = shieldTime * LegacyFrameRateScale;
+		float base = BaseRadius;
+		if (ticksLeft > IntroTicks) {
+			base = std::min<float>(BaseRadius + (ticksLeft - IntroTicks) * 8.0f, IntroMaxRadius);
+		} else if (ticksLeft < OutroTicks) {
+			base = std::max<float>((OutroTicks - ticksLeft) * 8.0f, BaseRadius);
+		}
+
+		// The phases repeat every 1024 ticks, wrapped first so they stay precise in a long level
+		float ticks = std::fmod(elapsedFrames * LegacyFrameRateScale, 1024.0f);
+		for (std::int32_t i = 0; i < SpotCount; i++) {
+			float wobble = 32.0f * sinApprox(std::fmod(4.0f * (32.0f * i + ticks), 1024.0f) * (fTwoPi / 1024.0f));
+			float radius = (wobble < 0.0f ? -base : base) + wobble;
+			float sinAngle, cosAngle;
+			sincosApprox(std::fmod(128.0f * i + (i + 1) * ticks, 1024.0f) * (fTwoPi / 1024.0f), sinAngle, cosAngle);
+			// The later spots are brighter, together they light up more than a single light does
+			float weight = (16.0f + 4.0f * i) / 64.0f;
+
+			auto& light = lights.emplace_back();
+			light.Pos = Vector2f(pos.X + sinAngle * radius, pos.Y + cosAngle * radius);
+			light.Intensity = weight * 0.6f;
+			light.Brightness = weight * 0.35f;
+			light.RadiusNear = 4.0f;
+			light.RadiusFar = 24.0f;
+		}
+	}
+
 	void Player::OnEmitLights(SmallVectorImpl<LightEmitter>& lights)
 	{
 		if (!_lightHiddenByScript) {
 			OnEmitRemotedLights(lights);
+		}
+
+		// Local to every peer, a remote player emits them too, see Multiplayer::RemoteActor
+		if (!_scriptHidesShield) {
+			EmitShieldLights(lights, _activeShield, _activeShieldTime, _levelHandler->GetElapsedFrames(), _pos);
+		} else if (_scriptShield != ShieldType::None) {
+			EmitShieldLights(lights, _scriptShield, _scriptShield == _activeShield ? _activeShieldTime : 1000.0f, _levelHandler->GetElapsedFrames(), _pos);
 		}
 
 		if (!_scriptHidesTrail) {
@@ -5917,7 +5967,7 @@ namespace Jazz2::Actors
 			_carryingObject = nullptr;
 
 			if (_lives > 1 || !_levelHandler->IsLocalSession()) {
-				if (_lives > 1 && _lives < UINT8_MAX) {
+				if (_lives > 1 && _lives != PlayerCarryOver::InfiniteLives) {
 					_lives--;
 				}
 
@@ -6050,6 +6100,16 @@ namespace Jazz2::Actors
 		return (std::max(FireMinHoldTicks, FireBaseHoldTicks - float(fastFire) * FireFastFireStepTicks) + 1.0f) / LegacyFrameRateScale;
 	}
 
+	float Player::GetFastFireIntervalFrames() const
+	{
+		std::int32_t fastFire = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
+		if (_exactFireTicks > 0 && fastFire == _exactFireCount) {
+			// The delay a script set, until a fast fire of the game changes it
+			return ((float)_exactFireTicks + 1.0f) / LegacyFrameRateScale;
+		}
+		return GetFireIntervalFrames(fastFire);
+	}
+
 	void Player::ApplyShotSpawnPoint(Vector3i& initialPos, Vector2f gunspotPos) const
 	{
 		if (_inWater) {
@@ -6080,8 +6140,7 @@ namespace Jazz2::Actors
 		shot->OnFire(shared_from_this(), gunspotPos, _speed, angle, IsFacingLeft());
 		_levelHandler->AddActor(shot);
 
-		std::int32_t fastFire = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
-		_weaponCooldown = (cooldownUpgrade > 0.0f ? GetFireIntervalFrames(fastFire) : cooldownBase);
+		_weaponCooldown = (cooldownUpgrade > 0.0f ? GetFastFireIntervalFrames() : cooldownBase);
 
 		if (emitFlare) {
 			EmitWeaponFlare();
@@ -6217,8 +6276,7 @@ namespace Jazz2::Actors
 			_levelHandler->AddActor(shot);
 		}
 
-		std::int32_t fastFire = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
-		_weaponCooldown = GetFireIntervalFrames(fastFire);
+		_weaponCooldown = GetFastFireIntervalFrames();
 	}
 
 	void Player::FireWeaponPepper()
@@ -6282,8 +6340,7 @@ namespace Jazz2::Actors
 			_levelHandler->AddActor(shot);
 		}
 
-		std::int32_t fastFire = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
-		_weaponCooldown = GetFireIntervalFrames(fastFire);
+		_weaponCooldown = GetFastFireIntervalFrames();
 		EmitWeaponFlare();
 	}
 	void Player::FireWeaponTNT()
@@ -6362,8 +6419,7 @@ namespace Jazz2::Actors
 
 		// The level may fire the shots itself (a script that controls the bullets), the blaster only without a shield
 		if (!IsFiringShield(weaponType) && _levelHandler->HandlePlayerFire(this, weaponType)) {
-			std::int32_t fastFire = (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
-			_weaponCooldown = GetFireIntervalFrames(fastFire);
+			_weaponCooldown = GetFastFireIntervalFrames();
 			EmitWeaponFlare();
 			if (weaponType == WeaponType::Blaster) {
 				ammoDecrease = 0;
@@ -6395,6 +6451,7 @@ namespace Jazz2::Actors
 					break;
 				}
 				case ShieldType::Water: FireWeapon<Weapons::ShieldWaterShot, WeaponType::Blaster>(ShieldFireInterval, 0.0f); break;
+				case ShieldType::Laser: FireWeapon<Weapons::ShieldLaserShot, WeaponType::Blaster>(ShieldFireInterval, 0.0f); break;
 				default: FireWeapon<Weapons::ShieldLightningShot, WeaponType::Blaster>(ShieldFireInterval, 0.0f); break;
 			}
 		} else if (definition.Kind == WeaponKind::Custom && !IsFiringShield(weaponType)) {
@@ -6417,6 +6474,10 @@ namespace Jazz2::Actors
 					}
 					case ShieldType::Lightning: {
 						FireWeapon<Weapons::ShieldLightningShot, WeaponType::Blaster>(ShieldFireInterval, 0.0f);
+						break;
+					}
+					case ShieldType::Laser: {
+						FireWeapon<Weapons::ShieldLaserShot, WeaponType::Blaster>(ShieldFireInterval, 0.0f);
 						break;
 					}
 					default: {
@@ -6569,6 +6630,49 @@ namespace Jazz2::Actors
 	{
 		_weaponFlareFrame = (Random().Next() & 0xFFFF);
 		_weaponFlareTime = 6.0f;
+
+		// Smoke where the effects are drawn, with a procedural flash instead of the flare for the blaster; missiles
+		// leave a trail of their own, so they get none; sent to the remote peers too
+		Vector2i gunspotOffset;
+		if (_inWater || _scriptHidesFlare || _currentWeapon == WeaponType::Seeker || _currentWeapon == WeaponType::RF ||
+			!GetGunspotOffset(gunspotOffset)) {
+			return;
+		}
+
+		bool facingLeft = IsFacingLeft();
+		bool lookUp = ((_currentAnimation->State & AnimState::Lookup) == AnimState::Lookup);
+
+		// From where the sprite is drawn, so the effects sit on its pixels whichever way the player faces
+		Vector2f drawnPos = _pos;
+		if (!PreferencesCache::UnalignedViewport) {
+			drawnPos.X = std::floor(drawnPos.X);
+			drawnPos.Y = std::floor(drawnPos.Y);
+		}
+
+		Effects::EffectEvent e;
+		e.Kind = (_currentWeapon == WeaponType::Blaster ? Effects::EffectKind::MuzzleFlash : Effects::EffectKind::MuzzleSmoke);
+		e.Depth = (std::uint16_t)(_renderer.GetLayer() + 2);
+		e.Pos = Vector2f(drawnPos.X + gunspotOffset.X * (facingLeft ? 1.0f : -1.0f), drawnPos.Y - gunspotOffset.Y);
+		// The gunspot is the last pixel of the barrel, the muzzle is past it
+		if (lookUp) {
+			e.Pos.Y -= 1.0f;
+		} else {
+			e.Pos.X += (facingLeft ? -1.0f : 1.0f);
+		}
+		e.AngleIn = (lookUp ? -fPiOver2 : (facingLeft ? fPi : 0.0f));
+		e.AngleOut = e.AngleIn;
+		e.Anchor = this;
+
+		bool upgraded = ((std::int32_t)_currentWeapon < (std::int32_t)WeaponType::Count &&
+			(_inventory.WeaponUpgrades[(std::int32_t)_currentWeapon] & 0x01) != 0);
+		switch (_currentWeapon) {
+			case WeaponType::Freezer: e.Look = Effects::EffectLook::Frost; e.Scale = 0.9f; break;
+			case WeaponType::Electro:
+			case WeaponType::Thunderbolt: e.Look = Effects::EffectLook::Volt; e.Scale = 0.9f; break;
+			default: e.Look = (upgraded ? Effects::EffectLook::FireUpgraded : Effects::EffectLook::Fire); e.Scale = (upgraded ? 1.15f : 1.0f); break;
+		}
+
+		_levelHandler->HandleCreateEffect(e);
 	}
 
 	void Player::SetCurrentWeapon(WeaponType weaponType, SetCurrentWeaponReason reason)
@@ -6882,6 +6986,9 @@ namespace Jazz2::Actors
 		std::memcpy(_inventoryCheckpoint.WeaponAmmo, carryOver.Ammo, sizeof(_inventoryCheckpoint.WeaponAmmo));
 		std::memcpy(_inventory.WeaponUpgrades, carryOver.WeaponUpgrades, sizeof(_inventory.WeaponUpgrades));
 		std::memcpy(_inventoryCheckpoint.WeaponUpgrades, carryOver.WeaponUpgrades, sizeof(_inventoryCheckpoint.WeaponUpgrades));
+		// The delay a script set stays as it was set, as long as the fast fires don't change
+		_exactFireTicks = carryOver.FireTicks;
+		_exactFireCount = (carryOver.FireTicks != 0 ? (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1) : -1);
 
 		ApplyLevelWeaponRules();
 
@@ -6951,9 +7058,11 @@ namespace Jazz2::Actors
 	{
 		PlayerCarryOver carryOver;
 		carryOver.Type = GetPersistentPlayerType();
-		carryOver.Lives = (_lives > UINT8_MAX ? UINT8_MAX : (std::uint8_t)_lives);
+		carryOver.Lives = (std::uint16_t)std::clamp<std::int32_t>(_lives, 0, PlayerCarryOver::InfiniteLives);
 		carryOver.Score = _score;
 		carryOver.FoodEaten = (std::uint8_t)(_inventory.FoodEaten % 100);
+		carryOver.FireTicks = (_exactFireTicks > 0 && (_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1) == _exactFireCount
+			? (std::uint8_t)std::min<std::int32_t>(_exactFireTicks, UINT8_MAX) : 0);
 		carryOver.CurrentWeapon = _currentWeapon;
 
 		for (std::size_t i = 0; i < arraySize(carryOver.Gems); i++) {

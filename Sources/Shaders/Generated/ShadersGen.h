@@ -19,6 +19,7 @@
 #include "DefaultSprite.h"
 #include "DefaultSpriteNoTexture.h"
 #include "Downsample.h"
+#include "EffectsMesh.h"
 #include "FrozenMask.h"
 #include "LightingMesh.h"
 #include "Outline.h"
@@ -71,6 +72,7 @@ namespace Jazz2::ShadersGen
 		&CombineWithWater,
 		&CombineWithWaterLow,
 		&Downsample,
+		&EffectsMesh,
 		&FrozenMask,
 		&BatchedFrozenMask,
 		&LightingMesh,

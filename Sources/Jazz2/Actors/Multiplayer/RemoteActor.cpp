@@ -3,7 +3,9 @@
 #if defined(WITH_MULTIPLAYER)
 
 #include "RemoteElectroShot.h"
+#include "RemoteLaserBeam.h"
 #include "RemoteThunderbolt.h"
+#include "RemoteTracedShot.h"
 #include "../../ContentResolver.h"
 #include "../../ILevelHandler.h"
 #include "../Player.h"
@@ -62,6 +64,21 @@ namespace Jazz2::Actors::Multiplayer
 		}
 		if (metadataPath == "Weapon/Thunderbolt"_s) {
 			return std::make_shared<RemoteThunderbolt>();
+		}
+		if (metadataPath == "Weapon/Blaster"_s) {
+			return std::make_shared<RemoteTracedShot>(RemoteTracedShot::Kind::Tracer);
+		}
+		if (metadataPath == "Weapon/Seeker"_s || metadataPath == "Weapon/RF"_s) {
+			return std::make_shared<RemoteTracedShot>(RemoteTracedShot::Kind::Trail);
+		}
+		if (metadataPath == "Weapon/Toaster"_s) {
+			return std::make_shared<RemoteTracedShot>(RemoteTracedShot::Kind::Flame);
+		}
+		if (metadataPath == "Weapon/ShieldLightning"_s) {
+			return std::make_shared<RemoteTracedShot>(RemoteTracedShot::Kind::Plasma);
+		}
+		if (metadataPath == "Weapon/ShieldLaser"_s) {
+			return std::make_shared<RemoteLaserBeam>();
 		}
 
 		return std::make_shared<RemoteActor>();
@@ -200,6 +217,11 @@ namespace Jazz2::Actors::Multiplayer
 		for (const auto& current : _lights) {
 			auto& light = lights.emplace_back(current);
 			light.Pos += _pos;
+		}
+
+		// The laser shield is made of lights, they're emitted locally as by the owning player
+		if (_activeShield != ShieldType::None) {
+			Player::EmitShieldLights(lights, _activeShield, _activeShieldTime, _levelHandler->GetElapsedFrames(), _pos);
 		}
 
 		_illuminateLights.OnEmitLights(lights, _pos);

@@ -66,7 +66,7 @@ namespace Jazz2::UI::Menu
 		static constexpr float BtnH = 20.0f;
 		static constexpr float ToggleW = 30.0f;
 		static constexpr float ToggleH = 16.0f;
-		static constexpr float SliderW = 114.0f;		// Track width, the label and the value on its sides span as wide as the hint text above
+		static constexpr float SliderW = 114.0f;		// Track width, the label and the value are drawn on its sides
 		static constexpr float SliderH = 16.0f;
 
 		// Focused slot state

@@ -101,6 +101,14 @@ namespace Jazz2::Scripting
 				return _obj;
 			}
 
+			Actors::ParticleDebrisEffect GetKillEffect() override {
+				return (_obj != nullptr ? _obj->GetBulletKillEffect() : Actors::ParticleDebrisEffect::Unknown);
+			}
+
+			std::uint16_t GetDrawLayer() const {
+				return _renderer.GetLayer();
+			}
+
 			// Configures the actor renderer to display an animation of jjAnimations, mirroring ActorBase::RefreshAnimation
 			// but from a raw graphic resource. The renderer then auto-advances and draws the animation in-world at the
 			// actor's position.
@@ -431,6 +439,17 @@ namespace Jazz2::Scripting
 				jjOBJ& obj = *_obj;
 				if (obj.state != sACTION) {
 					return;
+				}
+
+				if (obj.eventID == aTRIGGERCRATE) {
+					// The trigger is the one its tile has as it breaks, as measured in the original - whatever the event of the tile is
+					// (scripts make a crate and give it the trigger by `jjParameterSet()` after)
+					std::uint32_t params = (_levelScripts->GetOriginalEvent(std::int32_t(obj.xOrg) >> 5, std::int32_t(obj.yOrg) >> 5) >> EventTranslator::ParamsShift);
+					std::uint8_t triggerId = std::uint8_t(params & 0x1F);
+					bool setOff = ((params & 0x20) != 0);
+					bool toggles = ((params & 0x40) != 0);
+					auto* levelHandler = _levelScripts->GetLevelHandler();
+					levelHandler->SetTrigger(triggerId, toggles ? !levelHandler->GetTrigger(triggerId) : !setOff);
 				}
 
 				std::int32_t setID = AnimationTables::GetSetID(mPICKUPS, _levelScripts->IsTSF());
@@ -844,23 +863,61 @@ namespace Jazz2::Scripting
 			}
 
 			/**
-			 * @brief Runs `BEHAVIOR::UTERUSSPIKEBALL` once (not measured in JJ2+)
+			 * @brief Runs `BEHAVIOR::UTERUSSPIKEBALL` once, as JJ2+ does
 			 *
-			 * The spike ball moves by its speed and hurts the players it touches, it stays until something removes it.
+			 * One made by an object that isn't a uterus is gone at once. One made by none (or by the level or a player) is
+			 * in STATE::HIT, it falls (a quarter as fast under water) and bounces off the ground at half its speed, it never moves
+			 * sideways. One of a uterus stays where it is (the uterus of the game has its shield of its own). It shows the first
+			 * frame of its animation and hurts the players it touches.
 			 */
 			void RunSpikeBall(bool draw)
 			{
+				constexpr float Gravity = 0.125f;
+				constexpr std::uint32_t CreatorObject = 0;
+
 				jjOBJ& obj = *_obj;
-				if (obj.state == sSTART) {
-					obj.state = sFLY;
-				}
-				if (obj.state == sKILL) {
+				if (obj.state == sKILL || obj.state == sDEACTIVATE) {
 					Remove();
 					return;
 				}
-				obj.xPos += obj.xSpeed;
-				obj.yPos += obj.ySpeed;
-				AnimateByCounter();
+				bool byUterus = false;
+				if (obj.get_creatorType() == CreatorObject && obj.get_creatorID() > 0) {
+					jjOBJ* creator = _levelScripts->GetObjectById(obj.get_creatorID());
+					byUterus = (creator != nullptr && creator->eventID == aUTERUS);
+					if (creator != nullptr) {
+						creator->Release();
+					}
+					if (!byUterus) {
+						Remove();
+						return;
+					}
+				}
+				if (obj.state == sFREEZE) {
+					if (obj.freeze > 0) {
+						obj.freeze--;
+					}
+					if (obj.freeze == 0) {
+						obj.state = obj.oldState;
+					}
+				} else if (!byUterus) {
+					if (obj.state == sSTART) {
+						obj.state = sHIT;
+					}
+					if (obj.state == sHIT) {
+						obj.ySpeed += (obj.yPos > _levelHandler->GetWaterLevel() ? Gravity * 0.25f : Gravity);
+						float dy = obj.ySpeed;
+						if (IsMasked(obj.xPos, obj.yPos + 8.0f)) {
+							dy = -obj.ySpeed;
+							obj.ySpeed = -0.5f * obj.ySpeed;
+						}
+						obj.yPos += dy;
+						obj.set_var(2, 0);
+					}
+				}
+				std::uint32_t frameCount = 0, firstFrame = 0;
+				if (obj.curAnim > 0 && _levelScripts->GetAnimationTables().GetAnimationFrames(std::uint32_t(obj.curAnim), frameCount, firstFrame) && frameCount > 0) {
+					obj.curFrame = firstFrame;
+				}
 				for (Actors::Player* player : _levelScripts->GetPlayers()) {
 					if (player->GetHealth() > 0 && !player->IsInvulnerable() && DoesObjectTouch(_levelScripts, obj, player->AABBInner)) {
 						player->TakeDamage(1, 4.0f * (player->GetPos().X > obj.xPos ? 1.0f : -1.0f));
@@ -1259,7 +1316,12 @@ namespace Jazz2::Scripting
 					return;
 				}
 				for (Actors::Player* player : _levelScripts->GetPlayers()) {
-					if (player->GetHealth() <= 0 || player->IsFrozen() || !DoesObjectTouch(_levelScripts, obj, player->AABBInner)) {
+					if (player->GetHealth() <= 0 || player->IsFrozen()) {
+						continue;
+					}
+					// A bullet touches by the pixels of both frames as in JJ2+, as the behavior's own test does - an ice bullet
+					// whose behavior freezes the player it touches would otherwise hurt one it only touched by the hitbox
+					if (isEnemy || hurts ? !DoesObjectTouch(_levelScripts, obj, player->AABBInner) : !DoesObjectTouchPlayer(_levelScripts, obj, *player)) {
 						continue;
 					}
 					if (hurts) {
@@ -1307,6 +1369,15 @@ namespace Jazz2::Scripting
 				// A particle, a dying enemy and a special object that's done collide with nothing
 				if (obj._playerHandlingSet && (obj._playerHandling == HandlingParticle || obj._playerHandling == HandlingDying ||
 					obj._playerHandling == HandlingSpecialDone)) {
+					return false;
+				}
+				// Bullets go through other bullets, as in JJ2 (see ScriptObjectHost::CollideByFrame()), whatever `bulletHandling` a
+				// weapon library gave the template (mirrored copies of a weapon's bullets died on the player's own shots)
+				constexpr std::uint32_t HandlingPlayerBullet = 1;
+				constexpr std::uint32_t HandlingEnemyBullet = 2;
+				std::uint32_t playerHandling = (obj._playerHandlingSet ? obj._playerHandling
+					: (obj.eventID >= aPLAYERBULLET1 && obj.eventID <= aPLAYERBULLETC3 ? HandlingPlayerBullet : HandlingEnemy));
+				if (playerHandling == HandlingPlayerBullet || playerHandling == HandlingEnemyBullet) {
 					return false;
 				}
 				bool isEnemy = (obj._playerHandlingSet && obj._playerHandling == HandlingEnemy);
@@ -1370,6 +1441,9 @@ namespace Jazz2::Scripting
 				jjPLAYER* p = (owner != nullptr ? _levelScripts->GetPlayerBackingStore(owner) : nullptr);
 				jjOBJ* bullet = _levelScripts->GetObjectView(shot);
 				std::int32_t strength = shot->GetStrength();
+				if (obj._ricochetProp) {
+					ScriptObjectHost::ApplyCausesRicochet(_levelScripts, this, shot);
+				}
 				if (obj._bulletHandlingSet && obj._bulletHandling == HandlingDestroyBullet) {
 					shot->DecreaseHealth(INT32_MAX);
 					return;
@@ -1411,6 +1485,7 @@ namespace Jazz2::Scripting
 					obj.justHit = 5;
 					if (obj.energy <= 0) {
 						obj.state = sKILL;
+						obj.SetKilledBy(shot);
 						if (owner != nullptr && obj.points != 0) {
 							owner->AddScore(obj.points);
 						}
@@ -1705,7 +1780,8 @@ namespace Jazz2::Scripting
 		bool jjOBJ::get_isActive() const {
 			// Active while its object exists, the one a script controls or the one of the game - a deleted one is gone at once, as
 			// in JJ2+, the object of the game is removed only after the frame
-			if (_wrapper != nullptr) {
+			if (_wrapper != nullptr || _lingerUntilTick != INT32_MIN) {
+				// A collected pickup is still there as its sparkle a while
 				return true;
 			}
 			std::shared_ptr<Actors::ActorBase> actor = _actor.lock();
@@ -1755,6 +1831,7 @@ namespace Jazz2::Scripting
 					target->justHit = 5;
 					if (target->energy <= 0) {
 						target->state = sKILL;
+						target->SetKilledBy(bulletActor);
 					}
 				}
 			}
@@ -1834,10 +1911,8 @@ namespace Jazz2::Scripting
 				return;
 			}
 			if (state == sKILL) {
-				// Killed, it bursts into the pixels of its frame and is gone, as the enemies of JJ2 die
-				if (curFrame != 0) {
-					AddPixelExplosion(owner, xPos, yPos, curFrame, direction);
-				}
+				// Killed, it bursts and is gone, as the enemies of the game die (JJ2+ bursts it into the pixels of its frame)
+				CreateKillEffect(owner);
 				if (_wrapper != nullptr) {
 					_wrapper->Remove();
 				} else if (_host != nullptr) {
@@ -2446,9 +2521,7 @@ namespace Jazz2::Scripting
 					break;
 				}
 				case sKILL: {
-					if (curFrame != 0) {
-						AddPixelExplosion(owner, xPos, yPos, curFrame, direction);
-					}
+					CreateKillEffect(owner);
 					if (_wrapper != nullptr) {
 						_wrapper->Remove();
 					} else if (_host != nullptr) {
@@ -3014,6 +3087,7 @@ namespace Jazz2::Scripting
 			// Gone for the scripts at once (BEHAVIOR::INACTIVE), as in JJ2+ - the object of the game is removed only after
 			// the frame, which may have more ticks of the scripts
 			behavior = aUNKNOWN;
+			_lingerUntilTick = INT32_MIN;
 		}
 		void jjOBJ::deactivate() {
 			if (_wrapper != nullptr) {
@@ -3052,15 +3126,18 @@ namespace Jazz2::Scripting
 			return jjAddObject(eventID, x, y, std::uint16_t(objectID), CreatorObject, BehaviorDefault);
 		}
 		void jjOBJ::particlePixelExplosion(std::int32_t style) {
-			AddPixelExplosion(ScriptLoader::FromActiveContext<LevelScriptLoader>(), xPos, yPos, curFrame, direction);
+			AddPixelExplosion(ScriptLoader::FromActiveContext<LevelScriptLoader>(), xPos, yPos, curFrame, direction, style);
 		}
-		void jjOBJ::AddPixelExplosion(LevelScriptLoader* owner, float xPixel, float yPixel, std::uint32_t frame, std::int32_t direction) {
-			// As measured in JJ2+: a pixel particle for every 16 pixels of the frame, at a random pixel of it (none where that one
-			// is transparent), 1 to 3 px big (3 px half of the time) with the colors of the frame there, flying up - the styles of
-			// JJ2+ (colored or burning ones) aren't told apart
+		void jjOBJ::AddPixelExplosion(LevelScriptLoader* owner, float xPixel, float yPixel, std::uint32_t frame, std::int32_t direction, std::int32_t style) {
+			// As measured in JJ2+: a particle for every 16 pixels of the frame, at a random pixel of it (none where that one is
+			// transparent), 1 to 3 px big (3 px half of the time), flying up - by the style pixels with the colors of the frame
+			// there (0), twice as fast (2), or burning ones, of the colors of fire (1) or from the color of the style on, with
+			// smoke now and then
 			if (frame != 0 && owner->IsReplicatingEffects()) {
-				owner->ReplicatePixelExplosion(xPixel, yPixel, frame, direction);
+				owner->ReplicatePixelExplosion(xPixel, yPixel, frame, direction, style);
 			}
+			const bool burning = (style != 0 && style != 2);
+			const float speedScale = (style == 2 ? 2.0f : 1.0f);
 			jjANIMFRAME* animFrame = (frame != 0 ? owner->GetAnimationTables().GetFrame(frame) : nullptr);
 			if (animFrame == nullptr) {
 				return;
@@ -3086,16 +3163,29 @@ namespace Jazz2::Scripting
 				if (colorAt(x, y) == 0) {
 					continue;
 				}
-				jjPARTICLE* particle = owner->AddScriptParticle(particlePIXEL);
+				jjPARTICLE* particle = owner->AddScriptParticle(burning ? particleFIRE : particlePIXEL);
 				if (particle == nullptr) {
 					break;
 				}
 				std::int32_t size = std::min<std::int32_t>(std::int32_t(Random().Next(0, 4)), 2);
 				particle->xPos = left + float(x);
 				particle->yPos = top + float(y);
-				particle->xSpeed = Random().FastFloat(-2.0f, 2.0f);
-				particle->ySpeed = Random().FastFloat(-6.0f, -2.0f);
+				particle->xSpeed = Random().FastFloat(-2.0f, 2.0f) * speedScale;
+				particle->ySpeed = Random().FastFloat(-6.0f, -2.0f) * speedScale;
 				std::uint8_t* data = particle->GENERIC.raw;
+				if (burning) {
+					data[0] = std::uint8_t(size + 1);
+					data[1] = std::uint8_t(style == 1 ? 40 : style);
+					data[2] = std::uint8_t(style == 1 ? 48 : style + 8);
+					data[3] = 1;
+					if (Random().Next(0, 8) == 0) {
+						if (jjPARTICLE* smoke = owner->AddScriptParticle(particleSMOKE)) {
+							smoke->xPos = particle->xPos;
+							smoke->yPos = particle->yPos;
+						}
+					}
+					continue;
+				}
 				data[0] = std::uint8_t(size);
 				for (std::int32_t py = 0; py <= size; py++) {
 					for (std::int32_t px = 0; px <= size; px++) {
@@ -3104,6 +3194,44 @@ namespace Jazz2::Scripting
 				}
 			}
 			image->Release();
+		}
+		bool jjOBJ::IsBullet() const {
+			constexpr std::uint32_t HandlingPlayerBullet = 1;
+			constexpr std::uint32_t HandlingEnemyBullet = 2;
+			std::uint32_t handling = (_playerHandlingSet ? _playerHandling
+				: (eventID >= aPLAYERBULLET1 && eventID <= aPLAYERBULLETC3 ? HandlingPlayerBullet : 0));
+			return (handling == HandlingPlayerBullet || handling == HandlingEnemyBullet);
+		}
+		Actors::ParticleDebrisEffect jjOBJ::GetBulletKillEffect() const {
+			// As JJ2+ tells a bullet of fire (the Toaster, the Electro, the weapons of scripts that say so), it burns what it kills
+			return (IsBullet() && (_vars[6] & 0x02) != 0 ? Actors::ParticleDebrisEffect::Fire : Actors::ParticleDebrisEffect::Unknown);
+		}
+		void jjOBJ::SetKilledBy(Actors::ActorBase* bullet) {
+			if (bullet == nullptr) {
+				return;
+			}
+			_killEffect = std::uint8_t(bullet->GetKillEffect());
+			Vector2f speed = bullet->GetSpeed();
+			_killSpeedX = speed.X;
+			_killSpeedY = speed.Y;
+		}
+		void jjOBJ::CreateKillEffect(LevelScriptLoader* owner) {
+			// The game kills it, so it dies as the objects of the game do, the particles a script asks for stay as they are
+			if (curFrame == 0) {
+				return;
+			}
+			Actors::ParticleDebrisEffect effect = Actors::ParticleDebrisEffect(_killEffect);
+			if (effect == Actors::ParticleDebrisEffect::Unknown) {
+				if (freeze > 0) {
+					effect = Actors::ParticleDebrisEffect::Frozen;
+				} else if (yPos > owner->GetLevelHandler()->GetWaterLevel()) {
+					effect = Actors::ParticleDebrisEffect::StandardInWater;
+				} else {
+					effect = Actors::ParticleDebrisEffect::Standard;
+				}
+			}
+			std::uint16_t depth = (_wrapper != nullptr ? _wrapper->GetDrawLayer() : std::uint16_t(ILevelHandler::SpritePlaneZ));
+			owner->CreateFrameDeathEffect(Vector2f(xPos, yPos), curFrame, direction, effect, Vector2f(_killSpeedX, _killSpeedY), depth);
 		}
 		void jjOBJ::grantPickup(jjPLAYER* player, std::int32_t frequency) {
 			// One time in `frequency` a pickup falls out of the object, chosen as the enemies of the game choose theirs (see
@@ -3290,7 +3418,7 @@ namespace Jazz2::Scripting
 		}
 	}
 	void jjAddParticlePixelExplosion(float xPixel, float yPixel, int curFrame, int direction, int mode) {
-		jjOBJ::AddPixelExplosion(ScriptLoader::FromActiveContext<LevelScriptLoader>(), xPixel, yPixel, std::uint32_t(curFrame), direction);
+		jjOBJ::AddPixelExplosion(ScriptLoader::FromActiveContext<LevelScriptLoader>(), xPixel, yPixel, std::uint32_t(curFrame), direction, mode);
 	}
 
 	jjPARTICLE* GetParticle(std::int32_t index) {
@@ -3317,7 +3445,10 @@ namespace Jazz2::Scripting
 			}
 			return nullptr;
 		}
-		EnsureParticles(GetGameTick());
+		// The tick is needed only once, scripts read all of the particles in every tick
+		if (_particles == nullptr) {
+			EnsureParticles(GetGameTick());
+		}
 		return &_particles[index];
 	}
 
@@ -3391,6 +3522,7 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::UpdateParticles(std::int32_t currentTick)
 	{
+		ScriptPhaseTimer timer(ScriptPhase::Particles);
 		// As measured in JJ2+ - most fall by their speeds, the colored ones change their color now and then and are gone at the
 		// last one, a string speeds up and is gone above the view, a leaf drifts by its speed with a jiggle and lies on the ground a while
 		constexpr std::int32_t LeafFrames = 17;
@@ -3631,6 +3763,7 @@ namespace Jazz2::Scripting
 		if (_particles == nullptr || ContentResolver::Get().IsHeadless()) {
 			return;
 		}
+		ScriptPhaseTimer timer(ScriptPhase::Particles);
 		// Drawn in the sprite layer, as JJ2+ draws them, until the next tick - after the scripts of the tick ran, so what they
 		// removed isn't drawn (rain a level takes out indoors)
 		auto& canvas = GetWorldCanvas();

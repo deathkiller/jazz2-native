@@ -24,6 +24,11 @@ namespace Jazz2::Scripting
 
 #if defined(WITH_AUDIO)
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		if (!forceReload && StringUtils::equalsIgnoreCase(fs::GetFileName(filename), fs::GetFileName(_this->_levelHandler->_musicDefaultPath))) {
+			// The music of the level already, nothing happens and it doesn't count as loaded, as in JJ2+ (scripts load it in every
+			// tick, the music they stopped stays stopped and the tune of a sugar rush plays on)
+			return false;
+		}
 		bool result = _this->_levelHandler->BeginPlayMusic(filename, !temporary, forceReload);
 		// The music that already plays is kept, which counts as success
 		return (result || (_this->_levelHandler->_music != nullptr && _this->_levelHandler->_musicCurrentPath == filename));

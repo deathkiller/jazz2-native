@@ -11,6 +11,7 @@
 #include "Tiles/ITileMapOwner.h"
 #include "Tiles/TileMap.h"
 #include "Collisions/DynamicTreeBroadPhase.h"
+#include "Effects/EffectSystem.h"
 #include "Input/RumbleProcessor.h"
 #include "Input/ControlScheme.h"
 #include "Rendering/UpscaleRenderPass.h"
@@ -160,6 +161,7 @@ namespace Jazz2
 		Events::EventSpawner* EventSpawner() override;
 		Events::EventMap* EventMap() override;
 		Tiles::TileMap* TileMap() override;
+		Effects::EffectSystem* GetEffects() override;
 
 		GameDifficulty GetDifficulty() const override;
 		bool IsLocalSession() const override;
@@ -291,6 +293,8 @@ namespace Jazz2
 		void RollbackToCheckpoint(Actors::Player* player) override;
 		void HandleActivateSugarRush(Actors::Player* player) override;
 		void HandleCreateParticleDebrisOnPerish(const Actors::ActorBase* self, Actors::ParticleDebrisEffect effect, Vector2f speed) override;
+		bool IsEventSpawnSuppressed(EventType type, const std::uint8_t* params) override;
+		void HandleCreateEffect(const Effects::EffectEvent& e) override;
 		void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity) override;
 		void ShowLevelText(StringView text, Actors::ActorBase* initiator = nullptr) override;
 		StringView GetLevelText(std::uint32_t textId, std::int32_t index = -1, std::uint32_t delimiter = 0) override;
@@ -504,6 +508,8 @@ namespace Jazz2
 		std::unique_ptr<Tiles::TileMap> _tileMap;
 		// Child of the root node like the tile map, declared after it so it goes first
 		std::unique_ptr<Rendering::WaterRenderer> _waterRenderer;
+		// The same, `nullptr` where the effects can't be drawn
+		std::unique_ptr<Effects::EffectSystem> _effects;
 		Collisions::DynamicTreeBroadPhase _collisions;
 
 		Vector2i _viewSize;

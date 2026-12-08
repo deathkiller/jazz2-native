@@ -22,9 +22,20 @@ namespace Jazz2::Actors::Bosses
 		~Uterus();
 
 		bool OnHandleCollision(ActorBase* other) override;
+		/** @brief It falls and explodes a while before the level ends, as in the original */
+		bool CountsDownDeath() const override {
+			return true;
+		}
 
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
+
+		/** @brief Returns the state as BEHAVIOR::UTERUS has it (START, FLY, ATTACK, EXTRA or DONE), for level scripts */
+		std::int8_t GetLegacyState() const;
+		/** @brief Returns the ticks the boss is dying for, or the ticks of the cycle of opening otherwise, for level scripts */
+		std::int32_t GetLegacyCounter() const;
+		/** @brief Returns the uterus a part of its shield belongs to, `nullptr` if the object isn't one */
+		static Uterus* GetShieldPartOwner(ActorBase* actor);
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
@@ -37,6 +48,15 @@ namespace Jazz2::Actors::Bosses
 	private:
 		static constexpr std::int32_t StateWaiting = 0;
 		static constexpr std::int32_t StateActive = 1;
+		static constexpr std::int32_t StateDying = 2;
+
+		/** @brief Ticks it dies for before the level ends */
+		static constexpr float DeathEndTick = 490.0f;
+		/** @brief Ticks of its death a shot of a player skips, from the first one to the second one */
+		static constexpr float DeathSkipStartTick = 281.0f;
+		static constexpr float DeathSkipEndTick = 455.0f;
+		/** @brief Gravity of the dying body in pixels per frame squared (0.125 per original tick squared) */
+		static constexpr float DeathGravity = 0.125f * TicksPerFrame * TicksPerFrame;
 
 		/** @brief Most shield parts, there are 4 on Easy, 6 on Normal and 8 on Hard */
 		static constexpr std::int32_t MaxShieldPartCount = 8;
@@ -75,12 +95,18 @@ namespace Jazz2::Actors::Bosses
 		// Doxygen 1.12.0 outputs also private structs/unions even if it shouldn't
 		class ShieldPart : public EnemyBase
 		{
+			DEATH_RUNTIME_OBJECT(EnemyBase);
+
 			friend class Uterus;
 
 		public:
+			ShieldPart();
+
 			float Phase;
 			float FallTime;
 			float ReturnTime;
+			// The uterus it belongs to, until it's gone
+			Uterus* Owner;
 
 			bool OnHandleCollision(ActorBase* other) override;
 
@@ -108,10 +134,12 @@ namespace Jazz2::Actors::Bosses
 		float _phase;
 		float _angle;
 		float _crabTicks;
+		float _deathTicks;
 		bool _hasShield;
 		bool _touchable;
 
 		void DestroyShieldParts();
+		void UpdateDying(float timeMult);
 		void FollowNearestPlayer(float timeMult);
 		void UpdateVulnerability();
 		void SpawnCrab();
