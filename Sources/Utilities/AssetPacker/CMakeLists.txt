@@ -40,6 +40,8 @@ set(SOURCES
 	ContentFilter.h
 	DiscImage.cpp
 	DiscImage.h
+	DosArchive.cpp
+	DosArchive.h
 	FontPacker.cpp
 	FontPacker.h
 	Iso9660.cpp
@@ -148,6 +150,16 @@ endif()
 if(TARGET ZLIB::ZLIB)
 	target_link_libraries(AssetPacker PRIVATE ZLIB::ZLIB)
 	target_compile_definitions(AssetPacker PRIVATE "WITH_ZLIB")
+
+	# The ZIP archive the MS-DOS build is handed out in, which "swap-content" rewrites (see DosArchive.h)
+	target_sources(AssetPacker PRIVATE
+		${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipArchive.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipArchive.h
+		${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipFormat.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipFormat.h
+		${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipWriter.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipWriter.h)
+	target_compile_definitions(AssetPacker PRIVATE "WITH_ZIP_ARCHIVES")
 
 	# The prebuilt Windows zlib is a DLL, and the deployment step in "ncine_extra_sources.cmake" copies the
 	# runtime dependencies next to the game only, so the tool has to bring its own copy - without it the

@@ -13,6 +13,9 @@
     <Filter Include="Header Files\Jazz2\Formats">
       <UniqueIdentifier>{a3c51e7d-6b2f-4d08-9e41-7f2c8b5d1a36}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\Jazz2\Utils">
+      <UniqueIdentifier>{9e4c7a21-5b83-4d6f-a2e0-8c1f3b7d6a59}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Header Files\Jazz2\Tiles">
       <UniqueIdentifier>{6f1d2c84-93a7-4e5b-b0c1-58e2d47a9f13}</UniqueIdentifier>
     </Filter>
@@ -30,6 +33,9 @@
     </Filter>
     <Filter Include="Source Files\Jazz2\Formats">
       <UniqueIdentifier>{5e8d2f41-c39a-4b67-8d15-2a7e9c0b4f83}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Jazz2\Utils">
+      <UniqueIdentifier>{3b8e1d52-7c46-4a91-9f2e-6d0a5c8b4e17}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\Jazz2\Tiles">
       <UniqueIdentifier>{c27a9e15-4d38-4f6b-8a90-3b1e6d5c7f24}</UniqueIdentifier>
@@ -103,6 +109,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="DiscImage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="DosArchive.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="FontPacker.cpp">
@@ -179,6 +188,15 @@
     </ClCompile>
     <ClCompile Include="..\..\Jazz2\Tiles\LayerTypes.cpp">
       <Filter>Source Files\Jazz2\Tiles</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Jazz2\Utils\ZipArchive.cpp">
+      <Filter>Source Files\Jazz2\Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Jazz2\Utils\ZipFormat.cpp">
+      <Filter>Source Files\Jazz2\Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Jazz2\Utils\ZipWriter.cpp">
+      <Filter>Source Files\Jazz2\Utils</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Jazz2\Compatibility\JJ2Strings.cpp">
       <Filter>Source Files\Jazz2\Compatibility</Filter>
@@ -284,6 +302,9 @@
     <ClInclude Include="DiscImage.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="DosArchive.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="FontPacker.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -337,6 +358,15 @@
     </ClInclude>
     <ClInclude Include="..\..\Jazz2\Tiles\LayerTypes.h">
       <Filter>Header Files\Jazz2\Tiles</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Jazz2\Utils\ZipArchive.h">
+      <Filter>Header Files\Jazz2\Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Jazz2\Utils\ZipFormat.h">
+      <Filter>Header Files\Jazz2\Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Jazz2\Utils\ZipWriter.h">
+      <Filter>Header Files\Jazz2\Utils</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Jazz2\EventType.h">
       <Filter>Header Files\Jazz2</Filter>

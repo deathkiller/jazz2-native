@@ -34,7 +34,7 @@
 #	endif
 #	include <fcntl.h>
 #	if !defined(DEATH_TARGET_PS3) && !defined(DEATH_TARGET_AMIGAOS) && !defined(DEATH_TARGET_AMIGAOS4) && \
-		!defined(DEATH_TARGET_MORPHOS)
+		!defined(DEATH_TARGET_MORPHOS) && !defined(DEATH_TARGET_DOS)
 #		include <ftw.h>
 #	endif
 #	include <limits.h>
@@ -423,6 +423,11 @@ namespace Death { namespace IO {
 			// A leading slash is not a root here: AmigaDOS spells the parent directory that way, so
 			// "/Data" is relative to the current directory rather than to anything above it
 			return 0;
+#	elif defined(DEATH_TARGET_DOS)
+			// Drive letter, with or without a separator after the colon ("C:/GAMES", "C:GAMES")
+			if (path.size() >= 2 && path[1] == ':') {
+				return (path.size() >= 3 && (path[2] == '/' || path[2] == '\\') ? 3 : 2);
+			}
 #	endif
 			return (path[0] == '/' || path[0] == '\\' ? 1 : 0);
 #endif
@@ -681,10 +686,10 @@ namespace Death { namespace IO {
 		}
 
 #	if !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_PS2) && !defined(DEATH_TARGET_PSP) && \
-		!defined(DEATH_TARGET_VITA) && !defined(DEATH_TARGET_WII) && !defined(DEATH_TARGET_WIIU) && !defined(DEATH_TARGET_GAMECUBE) && \
-		!defined(DEATH_TARGET_3DS) && !defined(DEATH_TARGET_DREAMCAST) && !defined(DEATH_TARGET_PS3) && \
-		!defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_AMIGAOS) && !defined(DEATH_TARGET_AMIGAOS4) && \
-		!defined(DEATH_TARGET_MORPHOS)
+		!defined(DEATH_TARGET_VITA) && !defined(DEATH_TARGET_WII) && !defined(DEATH_TARGET_WIIU) && \
+		!defined(DEATH_TARGET_GAMECUBE) && !defined(DEATH_TARGET_3DS) && !defined(DEATH_TARGET_DREAMCAST) && \
+		!defined(DEATH_TARGET_PS3) && !defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_AMIGAOS) && \
+		!defined(DEATH_TARGET_AMIGAOS4) && !defined(DEATH_TARGET_MORPHOS) && !defined(DEATH_TARGET_DOS)
 		static std::int32_t DeleteDirectoryInternalCallback(const char* fpath, const struct stat* sb, std::int32_t typeflag, struct FTW* ftwbuf)
 		{
 			return ::remove(fpath);
@@ -699,9 +704,10 @@ namespace Death { namespace IO {
 			static_cast<void>(path);
 			return false;
 #	elif defined(DEATH_TARGET_SWITCH) || defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PSP) || \
-		defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_3DS) || \
-		defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_AMIGAOS) || \
-		defined(DEATH_TARGET_AMIGAOS4) || defined(DEATH_TARGET_MORPHOS)
+		defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || \
+		defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_DREAMCAST) || \
+		defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_AMIGAOS4) || \
+		defined(DEATH_TARGET_MORPHOS) || defined(DEATH_TARGET_DOS)
 			// nftw() is missing in libnx, libctru, Vita, libogc, KOS and the PS3's newlib (which has no <ftw.h> at
 			// all), and on PSPSDK and PS2SDK it is only declared
 			// (there is no implementation behind it), so the walk is done by hand everywhere on the consoles.
@@ -1685,8 +1691,8 @@ namespace Death { namespace IO {
 		}
 
 		return Utf8::FromUtf16(buffer, length);
-#elif defined(DEATH_TARGET_SWITCH) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_VITA) || \
-		defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_PS2)
+#elif defined(DEATH_TARGET_SWITCH) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_3DS) || \
+		defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_PS2)
 		// realpath() is missing in libnx, libctru, libdragon, Vita and PS2SDK, and unreliable in KOS (lstat() fails on iso9660)
 		char left[MaxPathLength];
 		char nextToken[MaxPathLength];
@@ -2914,9 +2920,10 @@ namespace Death { namespace IO {
 		}
 
 #	if defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_AMIGAOS) || \
-		defined(DEATH_TARGET_AMIGAOS4) || defined(DEATH_TARGET_MORPHOS)
+		defined(DEATH_TARGET_AMIGAOS4) || defined(DEATH_TARGET_MORPHOS) || defined(DEATH_TARGET_DOS)
 		// O_CLOEXEC is not supported on Vita, and the PS3's newlib does not declare it - lv2 has no exec
-		// for a descriptor to survive into anyway (neither Amiga runtime declares it - AmigaOS has no exec at all)
+		// for a descriptor to survive into anyway (neither Amiga runtime declares it - AmigaOS has no exec at all,
+		// and neither does DJGPP)
 		const std::int32_t commonFlags = 0;
 #	else
 		const std::int32_t commonFlags = O_CLOEXEC;
@@ -2944,11 +2951,11 @@ namespace Death { namespace IO {
 		}
 
 #if !defined(DEATH_TARGET_APPLE) && !defined(DEATH_TARGET_EMSCRIPTEN) && !defined(DEATH_TARGET_SWITCH) && \
-		!defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_GAMECUBE) && !defined(DEATH_TARGET_WII) && !defined(DEATH_TARGET_WIIU) && \		
-		!defined(DEATH_TARGET_3DS) && !defined(DEATH_TARGET_PS2) && !defined(DEATH_TARGET_PS3) && \
-		!defined(DEATH_TARGET_PSP) && !defined(DEATH_TARGET_VITA) && !defined(DEATH_TARGET_DREAMCAST) && \
-		!defined(DEATH_TARGET_AMIGAOS) && !defined(DEATH_TARGET_AMIGAOS4) && !defined(DEATH_TARGET_MORPHOS) && \
-		!defined(__FreeBSD__)
+		!defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_GAMECUBE) && !defined(DEATH_TARGET_WII) && \
+		!defined(DEATH_TARGET_WIIU) && !defined(DEATH_TARGET_3DS) && !defined(DEATH_TARGET_PS2) && \
+		!defined(DEATH_TARGET_PS3) && !defined(DEATH_TARGET_PSP) && !defined(DEATH_TARGET_VITA) && \
+		!defined(DEATH_TARGET_DREAMCAST) && !defined(DEATH_TARGET_AMIGAOS) && !defined(DEATH_TARGET_AMIGAOS4) && \
+		!defined(DEATH_TARGET_MORPHOS) && !defined(DEATH_TARGET_DOS) && !defined(__FreeBSD__)
 		while (true) {
 			if (::fallocate(destFd, FALLOC_FL_KEEP_SIZE, 0, sb.st_size) == 0) {
 				break;
@@ -3003,10 +3010,10 @@ namespace Death { namespace IO {
 		constexpr std::size_t BufferSize = 128 * 1024;
 #		endif
 #		if defined(DEATH_TARGET_SWITCH)|| defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_GAMECUBE) || \
-			defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_DREAMCAST) || \
-			defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_PSP) || \
-			defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_AMIGAOS4) || \
-			defined(DEATH_TARGET_MORPHOS)
+			defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_3DS) || \
+			defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PS3) || \
+			defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_AMIGAOS) || \
+			defined(DEATH_TARGET_AMIGAOS4) || defined(DEATH_TARGET_MORPHOS)
 		// On devices with smaller stack size, use heap buffer instead - the alternative is not a performance
 		// question there but a crash: BufferSize is larger than the whole stack these platforms give a thread
 		// (the PSP's are 64 KB), so the array below would run off the end of it before a single byte was copied.
@@ -3552,7 +3559,8 @@ namespace Death { namespace IO {
 		return std::make_unique<FileStream>(path, mode, bufferSize);
 	}
 
-#if defined(DEATH_TARGET_ANDROID) || defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT))
+#if defined(DEATH_TARGET_ANDROID) || defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || \
+		(defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT))
 	void FileSystem::MapDeleter::operator()(const char* const data, const std::size_t size)
 	{
 #	if defined(DEATH_TARGET_ANDROID) || defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX)

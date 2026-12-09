@@ -38,13 +38,13 @@ namespace Jazz2::Actors::Weapons
 			state |= (AnimState)1;
 			_elasticity = 9.0f / 8.0f;
 			_horizontalSpeedLimit = _verticalSpeedLimit = 6.0f * TickSpeedScale;
-			PlaySfx("FireUpgraded"_s, 1.0f, 0.5f);
+			PlayFireSfx("FireUpgraded"_s, 1.0f, 0.5f);
 		} else {
 			_strength = 1;
 			_elasticity = 7.0f / 8.0f;
 			_horizontalSpeedLimit = 8.0f * TickSpeedScale;
 			_verticalSpeedLimit = 4.0f * TickSpeedScale;
-			PlaySfx("Fire"_s, 1.0f, 0.5f);
+			PlayFireSfx("Fire"_s, 1.0f, 0.5f);
 		}
 
 		SetAnimation(state);

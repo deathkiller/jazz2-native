@@ -129,7 +129,7 @@ void fragment() {
 	COLOR.a = 1.0;
 #if DITHER && !SOFTWARE_RENDERER && !LOW_POWER_GPU
 	// Reduce to 16-bit colors like JJ2+ (HUD is drawn later)
-	COLOR.rgb = reduceColors(COLOR.rgb, mod(gl_FragCoord.xy, 4.0));
+	COLOR.rgb = reduceColors(COLOR.rgb, mod(gl_FragCoord.xy, 8.0));
 #endif
 }
 

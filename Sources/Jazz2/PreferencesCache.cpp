@@ -89,7 +89,7 @@ namespace Jazz2
 	DitheringScope PreferencesCache::Dithering = DitheringScope::Layers;
 #endif
 	bool PreferencesCache::BlurEffects = true;
-	bool PreferencesCache::VolumetricEffects = false;
+	bool PreferencesCache::VolumetricEffects = true;
 #if defined(DEATH_TARGET_VITA)
 	// Half-resolution lighting is a quarter of the cost and barely visible
 	std::uint8_t PreferencesCache::LightingResolutionPercent = 50;
@@ -99,9 +99,11 @@ namespace Jazz2
 	std::uint8_t PreferencesCache::LightingResolutionPercent = 100;
 	std::uint8_t PreferencesCache::RenderingResolutionPercent = 100;
 #endif
+	ScreenResolutionPreset PreferencesCache::ScreenResolutionOverride = ScreenResolutionPreset::Auto;
 #if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_N64)
-	// Particles are fill-rate heavy on these consoles, can be raised in Options > Graphics
+		defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_DOS)
+	// Particles are fill-rate heavy on these consoles (and on MS-DOS, where every one is a draw of the CPU), can be raised in
+	// Options > Graphics
 	static constexpr ParticleQuality DefaultParticleQuality = ParticleQuality::Low;
 #else
 	static constexpr ParticleQuality DefaultParticleQuality = ParticleQuality::High;
@@ -1027,7 +1029,8 @@ namespace
 				}
 			}
 #	elif defined(DEATH_TARGET_SWITCH) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_WIIU) || \
-				defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_AMIGAOS)
+				defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_AMIGAOS) || \
+				defined(DEATH_TARGET_DOS)
 			// Save config file next to `Source` directory
 			auto& resolver = ContentResolver::Get();
 			_configPath = fs::CombinePath(fs::GetDirectoryName(resolver.GetSourcePath()), "Jazz2.config"_s);
@@ -1392,11 +1395,14 @@ namespace
 						}
 					}
 
-					// Per-button touch opacity (v20+), older files keep the buttons fully opaque
+					// Per-button touch opacity and the screen mode (v20+), older files keep the buttons fully opaque
 					if (version >= 20) {
 						for (std::size_t i = 0; i < (std::size_t)TouchButtonSlot::Count; i++) {
 							TouchButtons[i].Opacity = std::clamp(uc.ReadValue<std::uint8_t>() / 255.0f, TouchButtonLayout::MinOpacity, 1.0f);
 						}
+						std::uint8_t screenResolution = uc.ReadValue<std::uint8_t>();
+						ScreenResolutionOverride = (screenResolution < (std::uint8_t)ScreenResolutionPreset::Count
+							? (ScreenResolutionPreset)screenResolution : ScreenResolutionPreset::Unknown);
 					}
 
 #if defined(NCINE_HAS_LOG_FILE)
@@ -1796,10 +1802,11 @@ namespace
 			co.WriteValueAsLE<std::uint16_t>(SafeArea[i]);
 		}
 
-		// Per-button touch opacity (v20+)
+		// Per-button touch opacity and the screen mode (v20+)
 		for (std::size_t i = 0; i < (std::size_t)TouchButtonSlot::Count; i++) {
 			co.WriteValue<std::uint8_t>(std::uint8_t(std::clamp(TouchButtons[i].Opacity, TouchButtonLayout::MinOpacity, 1.0f) * 255.0f + 0.5f));
 		}
+		co.WriteValue<std::uint8_t>((std::uint8_t)ScreenResolutionOverride);
 
 		co.Dispose();
 		so->Dispose();
@@ -1821,6 +1828,19 @@ namespace
 		}
 		gfxDevice.SetDrawableSize(panel.X * RenderingResolutionPercent / 100, panel.Y * RenderingResolutionPercent / 100);
 #endif
+	}
+
+	Vector2i PreferencesCache::GetScreenResolutionSize(ScreenResolutionPreset preset)
+	{
+		switch (preset) {
+			case ScreenResolutionPreset::_320x200: return Vector2i(320, 200);
+			case ScreenResolutionPreset::_320x240: return Vector2i(320, 240);
+			case ScreenResolutionPreset::_400x300: return Vector2i(400, 300);
+			case ScreenResolutionPreset::_512x384: return Vector2i(512, 384);
+			case ScreenResolutionPreset::_640x400: return Vector2i(640, 400);
+			case ScreenResolutionPreset::_640x480: return Vector2i(640, 480);
+			default: return Vector2i::Zero;
+		}
 	}
 
 	void PreferencesCache::ApplyPerformanceMetrics()

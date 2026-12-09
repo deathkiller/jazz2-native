@@ -142,7 +142,7 @@ namespace Jazz2::Scripting
 		return (_player != nullptr ? _player->_score : -1);
 	}
 
-	void ScriptPlayerWrapper::asSetScore(int value)
+	void ScriptPlayerWrapper::asSetScore(std::int32_t value)
 	{
 		if (_player != nullptr) {
 			_player->_score = value;

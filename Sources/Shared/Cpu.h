@@ -2109,7 +2109,7 @@ namespace Death { namespace Cpu {
 #endif
 #endif
 
-#if defined(DEATH_TARGET_X86) || defined(DOXYGEN_GENERATING_OUTPUT)
+#if (defined(DEATH_TARGET_X86) && !defined(DEATH_TARGET_DOS)) || defined(DOXYGEN_GENERATING_OUTPUT)
 	/**
 		@brief Enable SSE2 for given function
 

@@ -152,10 +152,12 @@ namespace nCine::RHI
 // so `RHI_CAP_SHADERS` is deliberately left undefined. The pipeline then skips the bloom chain, uses the cheap
 // no-shader lighting path and renders the scene directly to the screen buffer instead of through the shader
 // combine/rescale passes. Its render targets are 4-byte RGBA stores, so `RHI_CAP_TRANSPARENT_RENDER_TARGETS` is
-// defined.
+// defined. It takes the lit spans of `RHI_LIGHTING_LIT_SPANS` for another reason than the arm below: where the
+// reset value of the lightmap changes no pixel, the combine looks only at the texels inside them.
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_BATCHING
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
+#define RHI_LIGHTING_LIT_SPANS
 
 namespace nCine::RHI::Software
 {

@@ -8,7 +8,7 @@
 namespace Jazz2::Tiles
 {
 	TileSet::TileSet(StringView path, std::uint16_t tileCount, SmallVector<std::unique_ptr<Texture>, 1>&& textureDiffuse, std::unique_ptr<uint8_t[]> mask, std::uint32_t maskSize, std::unique_ptr<Color[]> captionTile, const std::uint8_t* tileDiffuseOpaque)
-		: FilePath(path), TextureDiffuse(Death::move(textureDiffuse)), _mask(Death::move(mask)), _captionTile(Death::move(captionTile)),
+		: FilePath(path), TextureDiffuse(Death::move(textureDiffuse)), OpaquePaletteRevision(0), _mask(Death::move(mask)), _captionTile(Death::move(captionTile)),
 			_isMaskEmpty(), _isMaskFilled(), _isTileFilled(), _isTileOpaque(), _isColumnContiguous()
 	{
 		// TilesPerRow/TilesPerTexture are used only for rendering. Every chunk shares the layout of chunk 0

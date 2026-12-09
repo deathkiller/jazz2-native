@@ -35,8 +35,8 @@
 #include "xxHash.h"
 #include "../Asserts.h"
 
-/* Dispatching is currently only supported on x86 and x86_64 */
-#if (defined(__x86_64__) || defined(__i386__) || defined(_M_IX86) || defined(_M_X64)) && !defined(_M_ARM64EC)
+/* Dispatching is currently only supported on x86 and x86_64 (not on MS-DOS, where SSE is left disabled) */
+#if (defined(__x86_64__) || defined(__i386__) || defined(_M_IX86) || defined(_M_X64)) && !defined(_M_ARM64EC) && !defined(DEATH_TARGET_DOS)
 #define XXH_X86DISPATCH
 #endif
 
@@ -1639,6 +1639,9 @@ struct XXH64_state_s {
    compiled as C++, so alignas() is the right spelling here. */
 #if defined(DEATH_TARGET_AMIGAOS)
 #  define XXH_ALIGN(n)      alignas((n) > 8 ? 8 : (n))
+#elif defined(DEATH_TARGET_DOS)
+/* DJGPP's COFF objects cap it at 16 bytes the same way */
+#  define XXH_ALIGN(n)      alignas((n) > 16 ? 16 : (n))
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L) /* >= C11 */
 #  define XXH_ALIGN(n)      _Alignas(n)
 #elif defined(__cplusplus) && (__cplusplus >= 201103L) /* >= C++11 */

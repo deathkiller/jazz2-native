@@ -32,6 +32,8 @@ namespace nCine::RHI::Software
 		                         std::int32_t tileW, std::int32_t tileH,
 		                         std::int32_t viewportX, std::int32_t viewportY,
 		                         std::int32_t viewportW, std::int32_t viewportH);
+
+		void BeginFlush();
 	}
 
 	namespace SwTileRenderer
@@ -48,11 +50,25 @@ namespace nCine::RHI::Software
 			struct PaletteLutKey
 			{
 				const SwTexture* palette;
+				// With the pointer, so that a table outliving its palette never matches another one at the same address
+				std::uint32_t paletteId;
 				std::uint32_t paletteVersion;
 				float paletteOffset;
 				float tint[4];
 				std::int32_t indexByteOffset;
 				std::int32_t alphaByteOffset;
+				// The tint mixed in (DrawContext::paletteTintMix) instead of multiplied
+				bool tintMix;
+			};
+
+			// Cache key of the palette colors a table is built from, which depend on neither the tint nor the byte
+			// mapping: a burst of particles has a tint of its own for each of them, all from one palette row
+			struct PaletteRowKey
+			{
+				const SwTexture* palette;
+				std::uint32_t paletteId;
+				std::uint32_t paletteVersion;
+				float paletteOffset;
 			};
 
 			struct TileState
@@ -79,14 +95,23 @@ namespace nCine::RHI::Software
 				SmallVector<DeferredCommand, 0> commands;
 				std::int32_t commandCount = 0;
 
-				// Per-tile command index lists for binning (uint16_t indices into the commands arena), sized
-				// by SetTargetBuffer to the actual destination's tile count (kept at the largest seen)
-				SmallVector<SmallVector<std::uint16_t, 64>, 0> tileBins;
+				// Per-tile lists for binning, sized by SetTargetBuffer to the actual destination's tile count (kept at the
+				// largest seen): an index into the commands arena, or one into batchQuads with BatchQuadBit set
+				SmallVector<SmallVector<std::uint32_t, 64>, 0> tileBins;
+
+				// The quads of the runs begun by BeginQuadBatch() in this flush window, the arena keeps its capacity as
+				// the command arena does; the command of the run being added to, -1 if none
+				SmallVector<BatchQuad, 0> batchQuads;
+				std::int32_t batchQuadCount = 0;
+				std::int32_t batchCommand = -1;
 
 				// Palette-LUT pool of the current flush window (parallel arrays; commands store indices,
 				// resolved to pointers by Flush once the pool stops growing). Reset by DiscardPending.
 				SmallVector<SwPaletteLut, 0> paletteLuts;
 				SmallVector<PaletteLutKey, 0> paletteLutKeys;
+				// The sampled palette colors of the rows the tables were built from, 256 for each key
+				SmallVector<PaletteRowKey, 0> paletteRowKeys;
+				SmallVector<sw::vec4, 0> paletteRowColors;
 
 				// Current render target buffer (stored top-down, whether a render texture or the screen)
 				std::uint8_t* targetBuffer = nullptr;
@@ -139,6 +164,9 @@ namespace nCine::RHI::Software
 			};
 
 			TileState g_tile;
+
+			// Marks an entry of a tile bin that is a quad of a run (see BatchQuad), the rest of it is the quad's index
+			constexpr std::uint32_t BatchQuadBit = 0x80000000u;
 
 			// =====================================================================
 			// Palette-LUT builder for the PaletteRemap fast path (see SwPaletteLut in SwRaster.h)
@@ -203,6 +231,9 @@ namespace nCine::RHI::Software
 					} else {
 						return -1;
 					}
+				} else if (alphaByteOffset >= indexTex->GetBytesPerPixel()) {
+					// Beyond the store, so the 255 fill (an R8 index texture), the same as a constant 1.0
+					alphaByteOffset = -1;
 				}
 				// The fragment samples the palette on unit 1 (PaletteRemap.shader: texture_unit(1)). A missing
 				// palette is fine (swTexture yields transparent black, baked below the same way), but a
@@ -214,6 +245,7 @@ namespace nCine::RHI::Software
 
 				PaletteLutKey key;
 				key.palette = palette;
+				key.paletteId = (palette != nullptr ? palette->GetUniqueId() : 0);
 				key.paletteVersion = (palette != nullptr ? palette->GetContentVersion() : 0);
 				key.paletteOffset = *reinterpret_cast<const float*>(ctx.fragmentShaderUserData);
 				key.tint[0] = ctx.ff.color[0];
@@ -222,16 +254,20 @@ namespace nCine::RHI::Software
 				key.tint[3] = ctx.ff.color[3];
 				key.indexByteOffset = indexByteOffset;
 				key.alphaByteOffset = alphaByteOffset;
+				key.tintMix = ctx.paletteTintMix;
 
 				// Most draws of a window share one palette / tint (tile layers submit runs of hundreds), so a
-				// most-recent-first linear scan almost always hits its first entry
-				for (std::int32_t i = std::int32_t(g_tile.paletteLutKeys.size()) - 1; i >= 0; i--) {
+				// most-recent-first linear scan almost always hits its first entry. Only the recent ones, a burst of
+				// particles each with a tint of its own would make the scan quadratic, a table missed is just built again.
+				constexpr std::int32_t MaxScannedPaletteLuts = 32;
+				const std::int32_t firstScanned = std::max<std::int32_t>(std::int32_t(g_tile.paletteLutKeys.size()) - MaxScannedPaletteLuts, 0);
+				for (std::int32_t i = std::int32_t(g_tile.paletteLutKeys.size()) - 1; i >= firstScanned; i--) {
 					const PaletteLutKey& k = g_tile.paletteLutKeys[i];
-					if (k.palette == key.palette && k.paletteVersion == key.paletteVersion &&
+					if (k.palette == key.palette && k.paletteId == key.paletteId && k.paletteVersion == key.paletteVersion &&
 					    k.paletteOffset == key.paletteOffset &&
 					    k.tint[0] == key.tint[0] && k.tint[1] == key.tint[1] &&
 					    k.tint[2] == key.tint[2] && k.tint[3] == key.tint[3] &&
-					    k.indexByteOffset == key.indexByteOffset && k.alphaByteOffset == key.alphaByteOffset) {
+					    k.indexByteOffset == key.indexByteOffset && k.alphaByteOffset == key.alphaByteOffset && k.tintMix == key.tintMix) {
 						return i;
 					}
 				}
@@ -242,25 +278,55 @@ namespace nCine::RHI::Software
 				// per index everything but the per-pixel source-alpha factor collapses to constants.
 				g_tile.paletteLutKeys.push_back(key);
 				SwPaletteLut& lut = g_tile.paletteLuts.emplace_back();
+				static std::uint32_t lastSerial = 0;
+				lut.serial = ++lastSerial;
 				lut.tintAlpha = ctx.ff.color[3];
 				lut.indexByteOffset = indexByteOffset;
 				lut.alphaByteOffset = alphaByteOffset;
 				lut.allOpaque = true;
 
-				FragmentShaderInput paletteInput = {};
-				paletteInput.textures = ctx.textures;
+				// The palette colors are sampled once for a row, the tables of the other tints only multiply them
+				std::int32_t rowIndex = -1;
+				for (std::int32_t i = std::int32_t(g_tile.paletteRowKeys.size()) - 1; i >= 0; i--) {
+					const PaletteRowKey& k = g_tile.paletteRowKeys[i];
+					if (k.palette == key.palette && k.paletteId == key.paletteId && k.paletteVersion == key.paletteVersion &&
+					    k.paletteOffset == key.paletteOffset) {
+						rowIndex = i;
+						break;
+					}
+				}
+				if (rowIndex < 0) {
+					rowIndex = std::int32_t(g_tile.paletteRowKeys.size());
+					g_tile.paletteRowKeys.push_back({ key.palette, key.paletteId, key.paletteVersion, key.paletteOffset });
+					g_tile.paletteRowColors.resize(g_tile.paletteRowColors.size() + 256);
+					sw::vec4* rowColors = &g_tile.paletteRowColors[std::size_t(rowIndex) * 256];
+					FragmentShaderInput paletteInput = {};
+					paletteInput.textures = ctx.textures;
+					for (std::int32_t i = 0; i < 256; i++) {
+						const float srcR = i / 255.0f;
+						const float palIndex = sw::floor(key.paletteOffset + 0.5f) + sw::floor(srcR * 255.0f + 0.5f);
+						const float palX = (sw::mod(palIndex, 256.0f) + 0.5f) / 256.0f;
+						const float palY = (sw::floor(palIndex / 256.0f) + 0.5f) / 256.0f;
+						rowColors[i] = sw::swTexture(paletteInput, 1, sw::vec2(palX, palY));
+					}
+				}
+				const sw::vec4* rowColors = &g_tile.paletteRowColors[std::size_t(rowIndex) * 256];
+
 				// The constant source alpha baked into packed[][3]: 1.0 both for the swizzle-One case and for
 				// the per-pixel case's alpha-byte-255 shortcut (255/255 == 1.0 exactly); 0.0 for swizzle-Zero
 				const float bakedSrcAlpha = (alphaByteOffset == -2 ? 0.0f : 1.0f);
 				for (std::int32_t i = 0; i < 256; i++) {
-					const float srcR = i / 255.0f;
-					const float palIndex = sw::floor(key.paletteOffset + 0.5f) + sw::floor(srcR * 255.0f + 0.5f);
-					const float palX = (sw::mod(palIndex, 256.0f) + 0.5f) / 256.0f;
-					const float palY = (sw::floor(palIndex / 256.0f) + 0.5f) / 256.0f;
-					const sw::vec4 color = sw::swTexture(paletteInput, 1, sw::vec2(palX, palY));
-					lut.packed[i][0] = SwQuantizeColor(color.r * ctx.ff.color[0]);
-					lut.packed[i][1] = SwQuantizeColor(color.g * ctx.ff.color[1]);
-					lut.packed[i][2] = SwQuantizeColor(color.b * ctx.ff.color[2]);
+					const sw::vec4& color = rowColors[i];
+					if (key.tintMix) {
+						// The Tinted fragment, mix(original.rgb, COLOR.rgb, 0.45)
+						lut.packed[i][0] = SwQuantizeColor(sw::mix(color.r, ctx.ff.color[0], 0.45f));
+						lut.packed[i][1] = SwQuantizeColor(sw::mix(color.g, ctx.ff.color[1], 0.45f));
+						lut.packed[i][2] = SwQuantizeColor(sw::mix(color.b, ctx.ff.color[2], 0.45f));
+					} else {
+						lut.packed[i][0] = SwQuantizeColor(color.r * ctx.ff.color[0]);
+						lut.packed[i][1] = SwQuantizeColor(color.g * ctx.ff.color[1]);
+						lut.packed[i][2] = SwQuantizeColor(color.b * ctx.ff.color[2]);
+					}
 					lut.packed[i][3] = SwQuantizeColor((color.a * bakedSrcAlpha) * lut.tintAlpha);
 					if (lut.packed[i][3] != 255) {
 						lut.allOpaque = false;
@@ -304,10 +370,7 @@ namespace nCine::RHI::Software
 					dst32[i] = clearColor;
 				}
 #else
-				std::uint32_t* dst32 = reinterpret_cast<std::uint32_t*>(tile);
-				for (std::int32_t i = 0; i < pixelCount; i++) {
-					dst32[i] = clearColor;
-				}
+				SwFill32(reinterpret_cast<std::uint32_t*>(tile), clearColor, static_cast<std::size_t>(pixelCount));
 #endif
 			}
 
@@ -319,7 +382,6 @@ namespace nCine::RHI::Software
 			                                  std::int32_t tileW, std::int32_t tileH,
 			                                  std::int32_t fbWidth, std::int32_t fbHeight)
 			{
-				const std::int32_t rowBytes = tileW * 4;
 				for (std::int32_t row = 0; row < tileH; row++) {
 					const std::uint8_t* src = tile + row * TileSize * 4;
 					const std::int32_t dstY = tileY + row;
@@ -334,7 +396,7 @@ namespace nCine::RHI::Software
 					}
 #endif
 					std::uint8_t* dst = fb + (dstY * fbWidth + tileX) * 4;
-					std::memcpy(dst, src, rowBytes);
+					SwCopy32(reinterpret_cast<std::uint32_t*>(dst), reinterpret_cast<const std::uint32_t*>(src), std::size_t(tileW));
 				}
 			}
 
@@ -361,7 +423,7 @@ namespace nCine::RHI::Software
 					}
 #endif
 					const std::uint8_t* src = fb + (srcY * fbWidth + tileX) * 4;
-					std::memcpy(dst, src, rowBytes);
+					SwCopy32(reinterpret_cast<std::uint32_t*>(dst), reinterpret_cast<const std::uint32_t*>(src), std::size_t(tileW));
 				}
 			}
 
@@ -397,13 +459,49 @@ namespace nCine::RHI::Software
 				// former first-command rule (a non-blended background covering the tile), which as a bonus
 				// wrongly fired for an affine quad - a rotated quad does not cover its bounding box, so the
 				// tile corners outside it kept stale scratch; opaqueOverwrite is axis-aligned only.
+				// The commands don't have to cover it alone: the walk adds each one's rectangle to a per-row mask
+				// of the tile, so the solid level tiles that together cover a tile they aren't aligned with count too.
 				std::size_t firstCmd = 0;
 				bool needsReadBack = true;
+				std::uint32_t coveredRows[TileSize] = {};
+				const std::uint32_t fullRow = (tileW >= 32 ? 0xFFFFFFFFu : ((1u << tileW) - 1));
+				std::int32_t fullRowCount = 0;
 				for (std::size_t i = bin.size(); i > 0;) {
-					const DeferredCommand& cmd = g_tile.commands[bin[--i]];
-					if (cmd.opaqueOverwrite &&
-					    cmd.coverMinX <= tileX && cmd.coverMinY <= tileY &&
-					    cmd.coverMaxX >= tileX + tileW - 1 && cmd.coverMaxY >= tileY + tileH - 1) {
+					const std::uint32_t entry = bin[--i];
+					bool overwrites;
+					std::int32_t coverMinX, coverMinY, coverMaxX, coverMaxY;
+					if ((entry & BatchQuadBit) != 0) {
+						const BatchQuad& quad = g_tile.batchQuads[entry & ~BatchQuadBit];
+						overwrites = quad.opaqueOverwrite;
+						coverMinX = quad.coverMinX; coverMinY = quad.coverMinY;
+						coverMaxX = quad.coverMaxX; coverMaxY = quad.coverMaxY;
+					} else {
+						const DeferredCommand& cmd = g_tile.commands[entry];
+						overwrites = cmd.opaqueOverwrite;
+						coverMinX = cmd.coverMinX; coverMinY = cmd.coverMinY;
+						coverMaxX = cmd.coverMaxX; coverMaxY = cmd.coverMaxY;
+					}
+					if (!overwrites) {
+						continue;
+					}
+					const std::int32_t x0 = std::max(coverMinX, tileX) - tileX;
+					const std::int32_t x1 = std::min(coverMaxX, tileX + tileW - 1) - tileX;
+					const std::int32_t y0 = std::max(coverMinY, tileY) - tileY;
+					const std::int32_t y1 = std::min(coverMaxY, tileY + tileH - 1) - tileY;
+					if (x0 > x1 || y0 > y1) {
+						continue;
+					}
+					const std::int32_t width = x1 - x0 + 1;
+					const std::uint32_t bits = (width >= 32 ? 0xFFFFFFFFu : ((1u << width) - 1) << x0);
+					for (std::int32_t y = y0; y <= y1; y++) {
+						if (coveredRows[y] != fullRow) {
+							coveredRows[y] |= bits;
+							if (coveredRows[y] == fullRow) {
+								fullRowCount++;
+							}
+						}
+					}
+					if (fullRowCount == tileH) {
 						firstCmd = i;
 						needsReadBack = false;
 						break;
@@ -417,9 +515,19 @@ namespace nCine::RHI::Software
 					                      g_tile.fbWidth, g_tile.fbHeight);
 				}
 
-				// Render the visible suffix of the commands binned to this tile
+				// Render the visible suffix of the commands binned to this tile, a quad of a run with the context of its command
 				for (std::size_t k = firstCmd; k < bin.size(); k++) {
-					const DeferredCommand& cmd = g_tile.commands[bin[k]];
+					const std::uint32_t entry = bin[k];
+					if ((entry & BatchQuadBit) != 0) {
+						const BatchQuad& quad = g_tile.batchQuads[entry & ~BatchQuadBit];
+						const DeferredCommand& cmd = g_tile.commands[quad.command];
+						TileInternal::RenderCommandToTile(
+							cmd.ctx, &quad.prep, PrimitiveType::TriangleStrip, 0, 4,
+							tileBuf, tileX, tileY, tileW, tileH,
+							cmd.viewportX, cmd.viewportY, cmd.viewportW, cmd.viewportH);
+						continue;
+					}
+					const DeferredCommand& cmd = g_tile.commands[entry];
 					TileInternal::RenderCommandToTile(
 						cmd.ctx, &cmd.prep, cmd.primType, cmd.firstVertex, cmd.count,
 						tileBuf, tileX, tileY, tileW, tileH,
@@ -618,6 +726,68 @@ namespace nCine::RHI::Software
 			}
 		}
 
+		namespace
+		{
+			/*
+				Classifies a destination-independent full write (the reverse-painter cull's trigger, see
+				DeferredCommand::opaqueOverwrite). Only an axis-aligned procedural quad qualifies - it writes every
+				pixel of its drawn rectangle - and only when nothing it writes depends on the destination: blending off
+				(whatever the source, the write replaces the pixel), or the fast blend pair with a source that is
+				provably opaque everywhere (src-over with alpha 255 is the same replace).
+			*/
+			bool ClassifyOverwrite(const DrawContext& ctx, const PreparedQuad& prep, std::int32_t paletteLutIndex,
+				std::int32_t& coverMinX, std::int32_t& coverMinY, std::int32_t& coverMaxX, std::int32_t& coverMaxY)
+			{
+				if (!prep.valid || !prep.axisAligned) {
+					return false;
+				}
+				bool overwrites = !prep.useBlend;
+				if (!overwrites && prep.useFastBlend) {
+					if (prep.constantFill) {
+						overwrites = (prep.constColor[3] >= 255);
+					} else if (paletteLutIndex >= 0) {
+						// Every LUT entry opaque and the source alpha a constant 1 - each sampled texel,
+						// whatever its index, lands on an opaque entry
+						const SwPaletteLut& lut = g_tile.paletteLuts[paletteLutIndex];
+						overwrites = (lut.allOpaque && lut.alphaByteOffset == -1);
+					}
+				}
+				if (!overwrites) {
+					return false;
+				}
+				// The axis-aligned rasterizer writes exactly [int(fxMin), int(fxMax - 0.5)] per axis (tile-clipped); the
+				// binning AABB rounds the max edges up to int(fxMax), which may claim one pixel column/row the rasterizer
+				// never writes - fine for binning (conservative) but not for a cover test, so the cull gets its own exact
+				// rectangle
+				coverMinX = static_cast<std::int32_t>(prep.fxMin);
+				coverMaxX = static_cast<std::int32_t>(prep.fxMax - 0.5f);
+				coverMinY = static_cast<std::int32_t>(prep.fyMin);
+				coverMaxY = static_cast<std::int32_t>(prep.fyMax - 0.5f);
+				if DEATH_UNLIKELY(ctx.scissorEnabled) {
+					// The scissor rectangle is top-down, matching tile coordinates
+					coverMinX = std::max<std::int32_t>(coverMinX, ctx.scissorRect.X);
+					coverMaxX = std::min<std::int32_t>(coverMaxX, ctx.scissorRect.X + ctx.scissorRect.W - 1);
+					coverMinY = std::max<std::int32_t>(coverMinY, ctx.scissorRect.Y);
+					coverMaxY = std::min<std::int32_t>(coverMaxY, ctx.scissorRect.Y + ctx.scissorRect.H - 1);
+				}
+				return (coverMinX <= coverMaxX && coverMinY <= coverMaxY);
+			}
+
+			// Bins an entry into the tiles its inclusive screen rectangle overlaps (clamped to the valid tile range)
+			void BinEntry(std::uint32_t entry, std::int32_t screenMinX, std::int32_t screenMinY, std::int32_t screenMaxX, std::int32_t screenMaxY)
+			{
+				const std::int32_t tileMinCol = std::max<std::int32_t>(0, screenMinX >> TileSizeShift);
+				const std::int32_t tileMaxCol = std::min(g_tile.tilesX - 1, screenMaxX >> TileSizeShift);
+				const std::int32_t tileMinRow = std::max<std::int32_t>(0, screenMinY >> TileSizeShift);
+				const std::int32_t tileMaxRow = std::min(g_tile.tilesY - 1, screenMaxY >> TileSizeShift);
+				for (std::int32_t row = tileMinRow; row <= tileMaxRow; row++) {
+					for (std::int32_t col = tileMinCol; col <= tileMaxCol; col++) {
+						g_tile.tileBins[row * g_tile.tilesX + col].push_back(entry);
+					}
+				}
+			}
+		}
+
 		bool SubmitCommand(const DrawContext& ctx, PrimitiveType type,
 		                   std::int32_t firstVertex, std::int32_t count)
 		{
@@ -762,49 +932,14 @@ namespace nCine::RHI::Software
 			// tile rasterizer indexes instead of calling the transpiled fragment per pixel. -1 (constraint
 			// not met) keeps the generic fragment. Runs at submit time, while the caller's userData pointer
 			// is still alive.
-			cmd.paletteLutIndex = (ctx.paletteRemapHint ? AcquirePaletteLut(cmd.ctx) : -1);
+			// A quad of a few pixels (a particle, a snowflake) runs the fragment for each of them for less than the
+			// table's 256 entries cost, each of those particles has a tint of its own, so its table is never reused.
+			constexpr float MinPaletteLutArea = 64.0f;
+			const bool smallQuad = (cmd.prep.valid && (cmd.prep.fxMax - cmd.prep.fxMin) * (cmd.prep.fyMax - cmd.prep.fyMin) < MinPaletteLutArea);
+			cmd.paletteLutIndex = (ctx.paletteRemapHint && !smallQuad ? AcquirePaletteLut(cmd.ctx) : -1);
 
-			// Classify a destination-independent full write (the reverse-painter cull's trigger, see the
-			// field in SwTileRenderer.h). Only an axis-aligned procedural quad qualifies - it writes every
-			// pixel of its drawn rectangle - and only when nothing it writes depends on the destination:
-			// blending off (whatever the source, the write replaces the pixel), or the fast blend pair with
-			// a source that is provably opaque everywhere (src-over with alpha 255 is the same replace).
-			cmd.opaqueOverwrite = false;
-			if (accurateBounds && cmd.prep.valid && cmd.prep.axisAligned) {
-				bool overwrites = !cmd.prep.useBlend;
-				if (!overwrites && cmd.prep.useFastBlend) {
-					if (cmd.prep.constantFill) {
-						overwrites = (cmd.prep.constColor[3] >= 255);
-					} else if (cmd.paletteLutIndex >= 0) {
-						// Every LUT entry opaque and the source alpha a constant 1 - each sampled texel,
-						// whatever its index, lands on an opaque entry
-						const SwPaletteLut& lut = g_tile.paletteLuts[cmd.paletteLutIndex];
-						overwrites = (lut.allOpaque && lut.alphaByteOffset == -1);
-					}
-				}
-				if (overwrites) {
-					// The axis-aligned rasterizer writes exactly [int(fxMin), int(fxMax - 0.5)] per axis
-					// (tile-clipped); the binning AABB above rounds the max edges up to int(fxMax), which may
-					// claim one pixel column/row the rasterizer never writes - fine for binning (conservative)
-					// but not for a cover test, so the cull gets its own exact rectangle
-					std::int32_t coverMinX = static_cast<std::int32_t>(cmd.prep.fxMin);
-					std::int32_t coverMaxX = static_cast<std::int32_t>(cmd.prep.fxMax - 0.5f);
-					std::int32_t coverMinY = static_cast<std::int32_t>(cmd.prep.fyMin);
-					std::int32_t coverMaxY = static_cast<std::int32_t>(cmd.prep.fyMax - 0.5f);
-					if DEATH_UNLIKELY(ctx.scissorEnabled) {
-						// cmd.ctx.scissorRect is top-down, matching tile coordinates
-						coverMinX = std::max<std::int32_t>(coverMinX, cmd.ctx.scissorRect.X);
-						coverMaxX = std::min<std::int32_t>(coverMaxX, cmd.ctx.scissorRect.X + cmd.ctx.scissorRect.W - 1);
-						coverMinY = std::max<std::int32_t>(coverMinY, cmd.ctx.scissorRect.Y);
-						coverMaxY = std::min<std::int32_t>(coverMaxY, cmd.ctx.scissorRect.Y + cmd.ctx.scissorRect.H - 1);
-					}
-					cmd.coverMinX = coverMinX;
-					cmd.coverMinY = coverMinY;
-					cmd.coverMaxX = coverMaxX;
-					cmd.coverMaxY = coverMaxY;
-					cmd.opaqueOverwrite = (coverMinX <= coverMaxX && coverMinY <= coverMaxY);
-				}
-			}
+			cmd.opaqueOverwrite = (accurateBounds && ClassifyOverwrite(cmd.ctx, cmd.prep, cmd.paletteLutIndex,
+				cmd.coverMinX, cmd.coverMinY, cmd.coverMaxX, cmd.coverMaxY));
 
 			cmd.primType = type;
 			cmd.firstVertex = firstVertex;
@@ -820,20 +955,108 @@ namespace nCine::RHI::Software
 			cmd.boundsAreAccurate = accurateBounds;
 			g_tile.commandCount++;
 
-			// Bin into overlapping tiles (clamp to the valid tile range)
-			const std::int32_t tileMinCol = std::max<std::int32_t>(0, screenMinX >> TileSizeShift);
-			const std::int32_t tileMaxCol = std::min(g_tile.tilesX - 1, screenMaxX >> TileSizeShift);
-			const std::int32_t tileMinRow = std::max<std::int32_t>(0, screenMinY >> TileSizeShift);
-			const std::int32_t tileMaxRow = std::min(g_tile.tilesY - 1, screenMaxY >> TileSizeShift);
+			BinEntry(std::uint32_t(cmdIdx), screenMinX, screenMinY, screenMaxX, screenMaxY);
+			return true;
+		}
 
-			for (std::int32_t row = tileMinRow; row <= tileMaxRow; row++) {
-				for (std::int32_t col = tileMinCol; col <= tileMaxCol; col++) {
-					const std::int32_t tileIdx = row * g_tile.tilesX + col;
-					g_tile.tileBins[tileIdx].push_back(static_cast<std::uint16_t>(cmdIdx));
+		bool BeginQuadBatch(const DrawContext& ctx)
+		{
+			if DEATH_UNLIKELY(!g_tile.initialized || g_tile.targetBuffer == nullptr || ctx.vertexData != nullptr) {
+				return false;
+			}
+			// The parameter block is kept as SubmitCommand() keeps it
+			if (ctx.fragmentShader != nullptr && ctx.fragmentShaderUserData != nullptr &&
+				(ctx.fragmentShaderUserDataSize == 0 || ctx.fragmentShaderUserDataSize > MaxFragmentShaderUserDataSize)) {
+				return false;
+			}
+			if DEATH_UNLIKELY(g_tile.commandCount >= MaxCommands) {
+				Flush();
+				if (g_tile.commandCount >= MaxCommands) {
+					return false;
 				}
 			}
 
+			std::int32_t vpX = g_tile.viewportX, vpY = g_tile.viewportY, vpW = g_tile.viewportW, vpH = g_tile.viewportH;
+			if (vpW <= 0 || vpH <= 0) {
+				vpX = 0;
+				vpY = 0;
+				vpW = g_tile.fbWidth;
+				vpH = g_tile.fbHeight;
+			}
+
+			// The command holds the context the quads share, it isn't binned itself (see AddBatchQuad())
+			const std::int32_t cmdIdx = g_tile.commandCount;
+			if (cmdIdx >= std::int32_t(g_tile.commands.size())) {
+				g_tile.commands.emplace_back();
+			}
+			DeferredCommand& cmd = g_tile.commands[cmdIdx];
+			cmd.ctx = ctx;
+			if (ctx.fragmentShader != nullptr && ctx.fragmentShaderUserData != nullptr) {
+				std::memcpy(cmd.userDataStorage, ctx.fragmentShaderUserData, ctx.fragmentShaderUserDataSize);
+			}
+			cmd.paletteLutIndex = (ctx.paletteRemapHint ? AcquirePaletteLut(cmd.ctx) : -1);
+			cmd.prep.valid = false;
+			cmd.opaqueOverwrite = false;
+			cmd.primType = PrimitiveType::TriangleStrip;
+			cmd.firstVertex = 0;
+			cmd.count = 4;
+			cmd.viewportX = vpX;
+			cmd.viewportY = vpY;
+			cmd.viewportW = vpW;
+			cmd.viewportH = vpH;
+			cmd.screenMinX = 0;
+			cmd.screenMinY = 0;
+			cmd.screenMaxX = -1;
+			cmd.screenMaxY = -1;
+			cmd.boundsAreAccurate = false;
+			g_tile.commandCount++;
+			g_tile.batchCommand = cmdIdx;
 			return true;
+		}
+
+		void AddBatchQuad(const FFState& ff)
+		{
+			if DEATH_UNLIKELY(g_tile.batchCommand < 0) {
+				return;
+			}
+			DeferredCommand& cmd = g_tile.commands[g_tile.batchCommand];
+			// Everything but these is the same for the quads of the run, the context of the command stands for each of them
+			cmd.ctx.ff = ff;
+
+			if (g_tile.batchQuadCount >= std::int32_t(g_tile.batchQuads.size())) {
+				g_tile.batchQuads.emplace_back();
+			}
+			BatchQuad& quad = g_tile.batchQuads[g_tile.batchQuadCount];
+			TileInternal::PrepareQuad(cmd.ctx, cmd.viewportX, cmd.viewportY, cmd.viewportW, cmd.viewportH, quad.prep);
+			if DEATH_UNLIKELY(!quad.prep.valid) {
+				return;
+			}
+
+			// The same bounds and clip as a quad submitted by itself (see SubmitCommand())
+			std::int32_t screenMinX = std::max<std::int32_t>(0, static_cast<std::int32_t>(quad.prep.fxMin));
+			std::int32_t screenMinY = std::max<std::int32_t>(0, static_cast<std::int32_t>(quad.prep.fyMin));
+			std::int32_t screenMaxX = std::min(g_tile.fbWidth - 1, static_cast<std::int32_t>(quad.prep.fxMax));
+			std::int32_t screenMaxY = std::min(g_tile.fbHeight - 1, static_cast<std::int32_t>(quad.prep.fyMax));
+			if DEATH_UNLIKELY(cmd.ctx.scissorEnabled) {
+				screenMinX = std::max<std::int32_t>(screenMinX, cmd.ctx.scissorRect.X);
+				screenMinY = std::max<std::int32_t>(screenMinY, cmd.ctx.scissorRect.Y);
+				screenMaxX = std::min<std::int32_t>(screenMaxX, cmd.ctx.scissorRect.X + cmd.ctx.scissorRect.W - 1);
+				screenMaxY = std::min<std::int32_t>(screenMaxY, cmd.ctx.scissorRect.Y + cmd.ctx.scissorRect.H - 1);
+			}
+			if DEATH_UNLIKELY(screenMinX > screenMaxX || screenMinY > screenMaxY) {
+				return;
+			}
+
+			quad.command = g_tile.batchCommand;
+			quad.opaqueOverwrite = ClassifyOverwrite(cmd.ctx, quad.prep, cmd.paletteLutIndex,
+				quad.coverMinX, quad.coverMinY, quad.coverMaxX, quad.coverMaxY);
+			BinEntry(BatchQuadBit | std::uint32_t(g_tile.batchQuadCount), screenMinX, screenMinY, screenMaxX, screenMaxY);
+			g_tile.batchQuadCount++;
+		}
+
+		void EndQuadBatch()
+		{
+			g_tile.batchCommand = -1;
 		}
 
 		void Flush()
@@ -865,6 +1088,7 @@ namespace nCine::RHI::Software
 					cmd.ctx.vertexData = cmd.vertexStorage.data();
 				}
 			}
+			TileInternal::BeginFlush();
 
 #if defined(WITH_THREADS)
 			// Multi-threaded tile processing using an atomic work counter
@@ -908,12 +1132,25 @@ namespace nCine::RHI::Software
 		void DiscardPending()
 		{
 			g_tile.commandCount = 0;
+			g_tile.batchQuadCount = 0;
+			g_tile.batchCommand = -1;
 			for (std::int32_t i = 0; i < g_tile.totalTiles; i++) {
 				g_tile.tileBins[i].clear();
 			}
-			// The palette LUTs belong to the discarded commands (keys include per-window texture versions)
-			g_tile.paletteLuts.clear();
-			g_tile.paletteLutKeys.clear();
+			// No command refers to the palette LUTs any more, but the next ones draw with the same palettes, so the
+			// tables are kept: a key holds the identity and the content version of its palette, a table is found again
+			// only while both match. A pool grown by a tint that changes every frame is dropped as a whole.
+			constexpr std::size_t MaxKeptPaletteLuts = 64;
+			if (g_tile.paletteLuts.size() > MaxKeptPaletteLuts) {
+				g_tile.paletteLuts.clear();
+				g_tile.paletteLutKeys.clear();
+			}
+			// The same for the palette rows, 4 KB each
+			constexpr std::size_t MaxKeptPaletteRows = 16;
+			if (g_tile.paletteRowKeys.size() > MaxKeptPaletteRows) {
+				g_tile.paletteRowKeys.clear();
+				g_tile.paletteRowColors.clear();
+			}
 		}
 
 		std::int32_t GetPendingCommandCount()

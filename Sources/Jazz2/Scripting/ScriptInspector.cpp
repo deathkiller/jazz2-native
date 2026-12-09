@@ -167,7 +167,7 @@ namespace Jazz2::Scripting
 				std::int32_t varCount = _context->GetVarCount(reference.Frame);
 				for (std::int32_t i = 0; i < varCount; i++) {
 					const char* name = nullptr;
-					std::int32_t typeId = 0;
+					int typeId = 0;
 					_context->GetVar(asUINT(i), reference.Frame, &name, &typeId);
 					if (name != nullptr && name[0] != '\0' && _context->IsVarInScope(asUINT(i), reference.Frame)) {
 						add(name, { _context->GetAddressOfVar(asUINT(i), reference.Frame), typeId });
@@ -179,7 +179,7 @@ namespace Jazz2::Scripting
 				for (asUINT i = 0; i < reference.Module->GetGlobalVarCount(); i++) {
 					const char* name = nullptr;
 					const char* nameSpace = nullptr;
-					std::int32_t typeId = 0;
+					int typeId = 0;
 					reference.Module->GetGlobalVar(i, &name, &nameSpace, &typeId);
 					add(QualifiedName(nameSpace, name), { reference.Module->GetAddressOfGlobalVar(i), typeId });
 				}
@@ -189,7 +189,7 @@ namespace Jazz2::Scripting
 				for (asUINT i = 0; i < engine->GetGlobalPropertyCount(); i++) {
 					const char* name = nullptr;
 					const char* nameSpace = nullptr;
-					std::int32_t typeId = 0;
+					int typeId = 0;
 					void* pointer = nullptr;
 					engine->GetGlobalPropertyByIndex(i, &name, &nameSpace, &typeId, nullptr, nullptr, &pointer);
 					add(QualifiedName(nameSpace, name), { pointer, typeId });
@@ -517,7 +517,7 @@ namespace Jazz2::Scripting
 		// The nearest local of the name, a later declaration hides an earlier one
 		for (std::int32_t i = _context->GetVarCount(frame) - 1; i >= 0; i--) {
 			const char* varName = nullptr;
-			std::int32_t typeId = 0;
+			int typeId = 0;
 			_context->GetVar(asUINT(i), frame, &varName, &typeId);
 			if (varName != nullptr && name == varName && _context->IsVarInScope(asUINT(i), frame)) {
 				result = { _context->GetAddressOfVar(asUINT(i), frame), typeId };
@@ -538,7 +538,7 @@ namespace Jazz2::Scripting
 		if (asIScriptModule* module = (func != nullptr ? func->GetModule() : nullptr)) {
 			std::int32_t index = module->GetGlobalVarIndexByName(String::nullTerminatedView(name).data());
 			if (index >= 0) {
-				std::int32_t typeId = 0;
+				int typeId = 0;
 				module->GetGlobalVar(asUINT(index), nullptr, nullptr, &typeId);
 				result = { module->GetAddressOfGlobalVar(asUINT(index)), typeId };
 				return true;
@@ -547,7 +547,7 @@ namespace Jazz2::Scripting
 		asIScriptEngine* engine = _context->GetEngine();
 		for (asUINT i = 0; i < engine->GetGlobalPropertyCount(); i++) {
 			const char* propertyName = nullptr;
-			std::int32_t typeId = 0;
+			int typeId = 0;
 			void* pointer = nullptr;
 			engine->GetGlobalPropertyByIndex(i, &propertyName, nullptr, &typeId, nullptr, nullptr, &pointer);
 			if (propertyName != nullptr && name == propertyName) {

@@ -929,12 +929,12 @@ namespace Jazz2::Scripting
 		return objType;
 	}
 
-	int CScriptArray::GetArrayTypeId() const
+	std::int32_t CScriptArray::GetArrayTypeId() const
 	{
 		return objType->GetTypeId();
 	}
 
-	int CScriptArray::GetElementTypeId() const
+	std::int32_t CScriptArray::GetElementTypeId() const
 	{
 		return subTypeId;
 	}
@@ -1860,7 +1860,7 @@ namespace Jazz2::Scripting
 						continue;
 
 					// The parameter must either be a reference to the subtype or a handle to the subtype
-					std::int32_t paramTypeId;
+					int paramTypeId;
 					func->GetParam(0, &paramTypeId, &flags);
 
 					if ((paramTypeId & ~(asTYPEID_OBJHANDLE | asTYPEID_HANDLETOCONST)) != (subTypeId & ~(asTYPEID_OBJHANDLE | asTYPEID_HANDLETOCONST)))

@@ -560,7 +560,7 @@ namespace Jazz2::Scripting
 			if (func == nullptr) {
 				continue;
 			}
-			std::int32_t column = 0;
+			int column = 0;
 			const char* section = nullptr;
 			std::int32_t line = ctx->GetLineNumber(asUINT(i), &column, &section);
 			Json::Value frame(Json::objectValue);

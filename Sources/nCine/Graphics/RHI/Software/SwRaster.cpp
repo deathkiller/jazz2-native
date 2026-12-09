@@ -3,6 +3,7 @@
 #include "SwRaster.h"
 #include "SwTileRenderer.h"
 #include "SwScanlineOps.h"
+#include "../../../Base/Algorithms.h"
 #if defined(WITH_AMMX)
 #	include "SwAmmxOps.h"
 #endif
@@ -169,14 +170,33 @@ namespace nCine::RHI::Software
 					const std::int32_t sA = src[3];
 					if (sA == 0) continue;
 					if (sA >= 255) {
-						std::memcpy(dst, src, 4);
+						// A run of opaque pixels (a sky, the inside of a picture) is one copy
+						std::int32_t run = 1;
+						while (i + run < count && src[run * 4 + 3] == 255) {
+							run++;
+						}
+						SwCopy32(dst, src, std::size_t(run));
+						i += run - 1;
+						dst += (run - 1) * 4;
+						src += (run - 1) * 4;
 						continue;
 					}
-					const std::int32_t inv = 255 - sA;
-					dst[0] = static_cast<std::uint8_t>((src[0] * sA + dst[0] * inv) >> 8);
-					dst[1] = static_cast<std::uint8_t>((src[1] * sA + dst[1] * inv) >> 8);
-					dst[2] = static_cast<std::uint8_t>((src[2] * sA + dst[2] * inv) >> 8);
-					dst[3] = static_cast<std::uint8_t>((sA * 255 + dst[3] * inv) >> 8);
+					// Two channels to a multiply, a byte in every second byte of the word: each lane holds at most
+					// 255 * 255, so none carries into the next, and every channel comes out as the formula per byte,
+					// (src * sA + dst * (255 - sA)) >> 8, the alpha byte of the source raised to 255 for its sA * 255
+					const std::uint32_t inv = std::uint32_t(255 - sA);
+					std::uint32_t s, d;
+					std::memcpy(&s, src, sizeof(s));
+					std::memcpy(&d, dst, sizeof(d));
+#	if defined(DEATH_TARGET_BIG_ENDIAN)
+					s |= 0x000000FFu;
+#	else
+					s |= 0xFF000000u;
+#	endif
+					const std::uint32_t low = (((s & 0x00FF00FFu) * std::uint32_t(sA) + (d & 0x00FF00FFu) * inv) >> 8) & 0x00FF00FFu;
+					const std::uint32_t high = (((s >> 8) & 0x00FF00FFu) * std::uint32_t(sA) + ((d >> 8) & 0x00FF00FFu) * inv) & 0xFF00FF00u;
+					const std::uint32_t result = low | high;
+					std::memcpy(dst, &result, sizeof(result));
 				}
 			};
 		}
@@ -533,6 +553,61 @@ namespace nCine::RHI::Software
 		// opaque-interior / transparent-margin runs that dominate the content
 		DEATH_CPU_MAYBE_UNUSED typename std::decay<decltype(fusedLutBlendScanline)>::type fusedLutBlendScanlineImplementation(Cpu::ScalarT) {
 			return [](std::uint8_t* DEATH_RESTRICT dst, const std::uint8_t* DEATH_RESTRICT srcIdx, std::int32_t count, const std::uint8_t (*DEATH_RESTRICT packed)[4]) {
+#if defined(DEATH_TARGET_DOS)
+				// Written out for the x86, the compiler kept the index pointer and the table in memory, more than twice
+				// the instructions. Opaque and transparent texels (all there is in most rows) stay in the loop, a
+				// translucent one leaves it for the blend below, one pixel at a time. Where index 0 is transparent, as
+				// in the tiles, a transparent texel followed by four zero bytes skips them at once.
+				const std::uint32_t skipsZeros = (packed[0][3] == 0 ? 1u : 0u);
+				while (count > 0) {
+					std::int32_t left = count;
+					__asm__ __volatile__(
+						"1:\n\t"
+						"movzbl (%%esi), %%eax\n\t"
+						"movl (%%edx,%%eax,4), %%eax\n\t"
+						"cmpl $0xFF000000, %%eax\n\t"
+						"jb 2f\n\t"
+						"movl %%eax, (%%edi)\n\t"
+						"3:\n\t"
+						"incl %%esi\n\t"
+						"addl $4, %%edi\n\t"
+						"decl %%ecx\n\t"
+						"jnz 1b\n\t"
+						"jmp 4f\n\t"
+						"2:\n\t"
+						"testl $0xFF000000, %%eax\n\t"
+						"jnz 4f\n\t"
+						"cmpl $0, %[skipsZeros]\n\t"
+						"je 3b\n\t"
+						"5:\n\t"
+						"cmpl $5, %%ecx\n\t"
+						"jb 3b\n\t"
+						"cmpl $0, 1(%%esi)\n\t"
+						"jne 3b\n\t"
+						"addl $4, %%esi\n\t"
+						"addl $16, %%edi\n\t"
+						"subl $4, %%ecx\n\t"
+						"jmp 5b\n\t"
+						"4:"
+						: "+S"(srcIdx), "+D"(dst), "+c"(left)
+						: "d"(packed), [skipsZeros] "m"(skipsZeros)
+						: "eax", "memory", "cc");
+					count = left;
+					if (count > 0) {
+						const std::uint8_t* entry = packed[*srcIdx];
+						const std::int32_t sA = entry[3];
+						const std::int32_t inv = 255 - sA;
+						dst[0] = static_cast<std::uint8_t>((entry[0] * sA + dst[0] * inv) >> 8);
+						dst[1] = static_cast<std::uint8_t>((entry[1] * sA + dst[1] * inv) >> 8);
+						dst[2] = static_cast<std::uint8_t>((entry[2] * sA + dst[2] * inv) >> 8);
+						dst[3] = static_cast<std::uint8_t>((sA * 255 + dst[3] * inv) >> 8);
+						srcIdx++;
+						dst += 4;
+						count--;
+					}
+				}
+				return;
+#endif
 				for (std::int32_t i = 0; i < count; ++i, dst += 4) {
 					const std::uint8_t* entry = packed[srcIdx[i]];
 					const std::int32_t sA = entry[3];
@@ -646,6 +721,16 @@ namespace nCine::RHI::Software
 		// Scalar fallback
 		DEATH_CPU_MAYBE_UNUSED typename std::decay<decltype(tintScanline)>::type tintScanlineImplementation(Cpu::ScalarT) {
 			return [](std::uint8_t* DEATH_RESTRICT buf, std::int32_t count, std::int32_t tR, std::int32_t tG, std::int32_t tB, std::int32_t tA) {
+				if (tR == 0 && tG == 0 && tB == 0) {
+					// A black tint (shadows, dimmed frames) leaves only the alpha to scale, the same bytes
+					for (std::int32_t i = 0; i < count; ++i, buf += 4) {
+						buf[0] = 0;
+						buf[1] = 0;
+						buf[2] = 0;
+						buf[3] = static_cast<std::uint8_t>((buf[3] * tA) >> 8);
+					}
+					return;
+				}
 				for (std::int32_t i = 0; i < count; ++i, buf += 4) {
 					buf[0] = static_cast<std::uint8_t>((buf[0] * tR) >> 8);
 					buf[1] = static_cast<std::uint8_t>((buf[1] * tG) >> 8);
@@ -1259,6 +1344,10 @@ namespace nCine::RHI::Software
 				dst[3] = static_cast<std::uint8_t>((sA * 255 + dst[3] * inv) >> 8);
 				return;
 			}
+			if (sFactor == SwBlendFactor::SrcAlpha && dFactor == SwBlendFactor::One) {
+				SwBlendAdditivePixel(dst, sR, sG, sB, sA);
+				return;
+			}
 			// General fallback using float math
 			const float srcRf = sR / 255.0f, srcGf = sG / 255.0f, srcBf = sB / 255.0f, srcAf = sA / 255.0f;
 			const float dstRf = dst[0] / 255.0f, dstGf = dst[1] / 255.0f, dstBf = dst[2] / 255.0f, dstAf = dst[3] / 255.0f;
@@ -1343,8 +1432,9 @@ namespace nCine::RHI::Software
 				SwExpandTexel(e11, c11, texBpp); c11 = e11;
 			}
 
-			const std::int32_t ifx = 255 - fx;
-			const std::int32_t ify = 255 - fy;
+			// The weights add up to 256 * 256, a texel sampled at its center comes out as it is
+			const std::int32_t ifx = 256 - fx;
+			const std::int32_t ify = 256 - fy;
 			const std::int32_t w00 = ifx * ify;
 			const std::int32_t w10 = fx * ify;
 			const std::int32_t w01 = ifx * fy;
@@ -1362,7 +1452,7 @@ namespace nCine::RHI::Software
 		{
 			const std::uint8_t* row0;
 			const std::uint8_t* row1;
-			std::int32_t ify; // 255 - fy (top row weight)
+			std::int32_t ify; // 256 - fy (top row weight)
 			std::int32_t fy;  // fy (bottom row weight)
 		};
 
@@ -1377,7 +1467,7 @@ namespace nCine::RHI::Software
 			return {
 				texPixels + static_cast<std::size_t>(y0) * texW * texBpp,
 				texPixels + static_cast<std::size_t>(y1) * texW * texBpp,
-				255 - fy, fy
+				256 - fy, fy
 			};
 		}
 
@@ -1403,7 +1493,7 @@ namespace nCine::RHI::Software
 				SwExpandTexel(e11, c11, texBpp); c11 = e11;
 			}
 
-			const std::int32_t ifx = 255 - fx;
+			const std::int32_t ifx = 256 - fx;
 			const std::int32_t w00 = ifx * row.ify;
 			const std::int32_t w10 = fx * row.ify;
 			const std::int32_t w01 = ifx * row.fy;
@@ -1428,10 +1518,10 @@ namespace nCine::RHI::Software
 			std::int32_t x0 = static_cast<std::int32_t>(std::floor(uf));
 			std::int32_t y0 = static_cast<std::int32_t>(std::floor(vf));
 
-			std::int32_t fx = static_cast<std::int32_t>((uf - x0) * 255.0f + 0.5f);
-			std::int32_t fy = static_cast<std::int32_t>((vf - y0) * 255.0f + 0.5f);
-			if (fx < 0) fx = 0; if (fx > 255) fx = 255;
-			if (fy < 0) fy = 0; if (fy > 255) fy = 255;
+			std::int32_t fx = static_cast<std::int32_t>((uf - x0) * 256.0f + 0.5f);
+			std::int32_t fy = static_cast<std::int32_t>((vf - y0) * 256.0f + 0.5f);
+			if (fx < 0) fx = 0; if (fx > 256) fx = 256;
+			if (fy < 0) fy = 0; if (fy > 256) fy = 256;
 
 			std::int32_t x1 = WrapTexelCoord(x0 + 1, texW, wrapS);
 			std::int32_t y1 = WrapTexelCoord(y0 + 1, texH, wrapT);
@@ -1450,8 +1540,9 @@ namespace nCine::RHI::Software
 				SwExpandTexel(e11, c11, texBpp); c11 = e11;
 			}
 
-			const std::int32_t ifx = 255 - fx;
-			const std::int32_t ify = 255 - fy;
+			// The weights add up to 256 * 256, a texel sampled at its center comes out as it is
+			const std::int32_t ifx = 256 - fx;
+			const std::int32_t ify = 256 - fy;
 			const std::int32_t w00 = ifx * ify;
 			const std::int32_t w10 = fx * ify;
 			const std::int32_t w01 = ifx * fy;
@@ -1678,8 +1769,10 @@ namespace nCine::RHI::Software
 			// Snap to pixel grid when within epsilon of an integer.
 			// Eliminates 1-scanline flicker caused by float precision drift in MVP calculation.
 			constexpr float SnapEps = 1.0f / 128.0f;
-			float rxSnap = ::roundf(out.x);
-			float rySnap = ::roundf(out.y);
+			// Only a value this close to an integer is snapped, which any rounding gives as that integer, so the
+			// form without a libm call is enough (see roundFast())
+			float rxSnap = roundFast(out.x);
+			float rySnap = roundFast(out.y);
 			if (std::fabs(out.x - rxSnap) < SnapEps) out.x = rxSnap;
 			if (std::fabs(out.y - rySnap) < SnapEps) out.y = rySnap;
 
@@ -2861,10 +2954,7 @@ namespace nCine::RHI::Software
 				| (static_cast<std::uint32_t>(gb) << 8)
 				| (static_cast<std::uint32_t>(bb) << 16)
 				| (static_cast<std::uint32_t>(ab) << 24);
-			std::uint32_t* dst32 = reinterpret_cast<std::uint32_t*>(g_state.colorBuffer);
-			for (std::int32_t i = 0; i < totalPixels; ++i) {
-				dst32[i] = pattern;
-			}
+			SwFill32(reinterpret_cast<std::uint32_t*>(g_state.colorBuffer), pattern, static_cast<std::size_t>(totalPixels));
 		}
 	}
 

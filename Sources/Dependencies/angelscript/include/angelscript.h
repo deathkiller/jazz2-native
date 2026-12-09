@@ -45,9 +45,10 @@
 #endif
 
 // WebAssembly can't call a function through a pointer of a different type, so native calls go
-// through thunks generated from the exact C++ type of each registered function. It can also be
+// through thunks generated from the exact C++ type of each registered function. DJGPP (MS-DOS)
+// has no native calling convention support of its own, so it uses them too. It can also be
 // enabled on other platforms by defining AS_NATIVE_THUNKS.
-#if !defined(AS_NATIVE_THUNKS) && defined(__EMSCRIPTEN__) && !defined(AS_MAX_PORTABILITY)
+#if !defined(AS_NATIVE_THUNKS) && (defined(__EMSCRIPTEN__) || defined(__DJGPP__)) && !defined(AS_MAX_PORTABILITY)
  #define AS_NATIVE_THUNKS
 #endif
 

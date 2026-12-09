@@ -1,6 +1,7 @@
 // The blend modes of JJ2+ a layer is drawn with over what is behind it (see Tiles::LayerBlend), those that take its color: the
 // value of the mode, the color of the layer and the color behind it. Darken, lighten, hue, saturation, color, luminosity,
-// dissolve, overlay, hard light, soft light, difference, dodge, burn and exclusion, as the image editors have them
+// dissolve, overlay, hard light, soft light, difference and exclusion as the image editors have them, dodge and burn as JJ2+
+// has them, the sum of the two colors and the sum less one (measured in JJ2+, a dodged layer lights even black)
 
 float blendLuminosity(vec3 c) {
 	return dot(c, vec3(0.3, 0.59, 0.11));
@@ -67,9 +68,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -84,26 +85,13 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-// From 0 to 15/16 in a 4x4 pattern of the pixels
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
 // What the pixel of the layer is drawn with: screened and multiplied premultiplied by how opaque it is, which the fixed blending
-// takes, any other mode the color the mode makes with what is behind it, mixed over it by alpha. With mode.y non-zero a pixel is
-// drawn fully or not at all, as many of them as the layer is opaque in an ordered pattern, as the 16-bit renderer of JJ2+ draws
-// a translucent blend
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 1.0 / 32.0, a);
-	}
-	if (mode.x < 4.5) {
+// takes, any other mode the color the mode makes with what is behind it, mixed over it by alpha - a blend less than opaque is mixed
+// evenly over every pixel, also in the 16-bit renderer of JJ2+
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }

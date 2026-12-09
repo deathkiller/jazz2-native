@@ -27,7 +27,7 @@ editable, and re-encodes `.j2v` cinematics into the game's own @ref Jazz2::Video
     offline tools.
 -   With Emscripten it builds the web version: a WebAssembly module with the repository's `Content`
     baked in and a page that swaps the content of a Nintendo 64, Dreamcast, PlayStation 2 or GameCube
-    image in the browser, using the user's own copy of the original game
+    image, or of a ZIP archive of the MS-DOS build, in the browser, using the user's own copy of the original game
     (`swap-content --source=`, see @ref asset-packer-swap-content):
 
 @code{.sh}
@@ -61,7 +61,7 @@ Without a command, `convert` is assumed.
         the repository's `Content`). Overrides a `Content` found beside the originals, and is needed for a
         self-contained console or web tree when the two are not kept together
     -   `--target=<profile>` --- `desktop` (default) \| `console` \| `dreamcast` \| `wii` \|
-        `gamecube` \| `psp` \| `ps2` \| `n64` \| `emscripten` (or `web`)
+        `gamecube` \| `psp` \| `ps2` \| `n64` \| `dos` \| `emscripten` (or `web`)
     -   `--n64-tools=<dir>` --- libdragon's host tools (the toolchain prefix or its `bin`) for
         `--target=n64`. Defaults to `$N64_INST`, falls back to the built-in encoders, and `builtin`
         forces them. See @ref asset-packer-n64
@@ -86,12 +86,12 @@ Without a command, `convert` is assumed.
 -   `convert-music <source .j2b> <target .xm>` --- Translates a Galaxy Music System module into a
     FastTracker II module (the first half of what `--target=n64` does to music)
 -   `swap-content <source image> [<target image>] --content=<dir>` --- Replaces the `Content` of a
-    built Dreamcast `.cdi`, PlayStation 2 `.iso`, GameCube `.iso` or Nintendo 64 `.z64`, keeping its
-    bootstrap and executable. Without a target the image is rewritten in place
+    built Dreamcast `.cdi`, PlayStation 2 `.iso`, GameCube `.iso`, Nintendo 64 `.z64` or a `.zip` of the
+    MS-DOS build, keeping its bootstrap and executable. Without a target the image is rewritten in place
 -   `swap-content <source image> [<target image>] --source=<dir> [--content=<dir>] [options]` ---
     The same, converting the original files first for the image's console: `.z64` is `n64`, a
-    DiscJuggler `.cdi` `dreamcast`, an image with a GameCube disc header `gamecube`, anything else
-    `ps2`, unless `--target=` says otherwise. `--content=` and the `convert` options apply as for
+    DiscJuggler `.cdi` `dreamcast`, an image with a GameCube disc header `gamecube`, a ZIP archive with
+    the MS-DOS build `dos`, anything else `ps2`, unless `--target=` says otherwise. `--content=` and the `convert` options apply as for
     `convert`
 -   `create-image <executable .dol> <target .iso> --content=<dir> --apploader=<file> [--target=gamecube]
     [--game-id=<id>] [--title=<name>]` --- Makes a bootable GameCube disc image (see
@@ -143,6 +143,7 @@ Profile     | Output
 `console`, `dreamcast`, `wii`, `gamecube`, `psp`, `ps2` | A staged `Content` tree written directly into the target, with `Prebaked.pak` and no index. The target name only decides the cinematics and LZ4 images
 `emscripten` | The same kind of prepared tree for the web build
 `n64`       | A console tree with sound, music and cinematics in libdragon's formats, see @ref asset-packer-n64
+`dos`       | A console tree with every name cut to 8.3 (or given an alias listed in `LONGNAME.MAP`) and the original files the level scripts read in `Source`, which the game finds next to `Content`, see @ref dos-content
 
 Non-desktop trees:
 
@@ -160,7 +161,7 @@ Non-desktop trees:
     trimmed and packed so none crosses the PSP's 512-pixel texture page line. Smaller grids are copied
     as they are, since some are sampled as a whole texture.
 -   `.po` files are left out, because the game loads only `.mo`.
--   For `n64`, `dreamcast`, `ps2` and `gamecube`, whose builds have no level editor, the `Editor` directory (what
+-   For `n64`, `dreamcast`, `ps2`, `gamecube` and `dos`, whose builds have no level editor, the `Editor` directory (what
     only the editor reads, such as its font) is left out, and so are the texts of the `editor` context in the
     translations.
 -   Both rules are @ref Jazz2::AssetPacker::ContentFilter, which `swap-content` and `create-image` put a tree on an
@@ -381,6 +382,9 @@ AssetPacker swap-content ./jazz2.z64 --content=./build/ConsoleContentN64
 
 AssetPacker convert ./build/ConsoleContentGameCube --source=<original Jazz Jackrabbit 2> --content=./Content --target=gamecube
 AssetPacker swap-content ./Jazz2.iso --content=./build/ConsoleContentGameCube
+
+AssetPacker convert ./build/DosContent --source=<original Jazz Jackrabbit 2> --content=./Content --target=dos
+AssetPacker swap-content ./Jazz2_DOS.zip --content=./build/DosContent
 @endcode
 
 @m_class{m-noindent}
@@ -408,9 +412,15 @@ Dreamcast `.cdi`     | `IP.BIN` (32 KB: bootstrap, licence screen, serial number
 PlayStation 2 `.iso` | `SYSTEM.CNF`, the executable it names, the `.IRX` modules
 GameCube `.iso`      | Disc header and apploader (first 32 KB) and `Jazz2.dol` --- which moves, and the header's pointer to it is updated
 Nintendo 64 `.z64`   | Header (save type, accessories), bootcode, executable and its symbol table
+MS-DOS `.zip`        | Every file but those under `Content` next to the executable (the executable, `CWSDPMI.EXE`, anything else), compressed again
 
 What `convert` leaves out for these consoles is never put on an image either (@ref Jazz2::AssetPacker::ContentFilter:
 `.po` files and the `Editor` directory, none of them has the level editor).
+
+A ZIP archive of the MS-DOS build (@ref Jazz2::AssetPacker::DosArchive) is told by its executable, not by any
+name: a DJGPP program @m_span{m-text m-dim} (an MS-DOS stub followed by an i386 COFF image) @m_endspan that carries
+the mark the game's MS-DOS build is given in `Sources/Main.cpp`. The `Content` next to it is replaced, so an archive
+of a folder that holds the game works too. The web version makes the same check before it starts.
 
 On a Nintendo 64 ROM the content is the DragonFS image at the end, found via the table of contents
 `n64tool` writes after the bootcode. It is rebuilt like `mkdfs` does (the same tree gives an identical ROM
@@ -545,6 +555,7 @@ PlayStation 2      | `ps2`                    | <b>Required</b>. Cinematics re-e
 Nintendo 64        | `n64`                    | See @ref asset-packer-n64. A `console` tree boots without music. Baked into the ROM (@ref consoles-n64-content)
 PlayStation 3      | `console`                | Could convert, but slowly
 PS Vita, Switch, Wii U | none                 | Convert on first run. The tool only skips the wait
+MS-DOS             | `dos`                    | <b>Required</b>, the names have to be 8.3. See @ref dos-content
 Web                | `emscripten`             | Typically with `--shareware-only` for the public demo
 
 Packed `.font` files are loaded on all platforms, but consoles gain the most (one index per pixel and less

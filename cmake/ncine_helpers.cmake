@@ -278,12 +278,13 @@ function(ncine_apply_compiler_options target)
 	endif()
 
 	target_compile_features(${target} PUBLIC cxx_std_17)
-	if(PLATFORM_DREAMCAST OR PLATFORM_N64 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS)
+	if(PLATFORM_DREAMCAST OR PLATFORM_N64 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS OR PLATFORM_DOS)
 		# KOS newlib hides C99 stdio (snprintf, strtoll) behind !__STRICT_ANSI__, so GNU extensions are
 		# required; the powerpc64-ps3-elf newlib behind PSL1GHT does exactly the same, and libstdc++'s
 		# <cstdio> then fails to compile at all ("'::snprintf' has not been declared") under -std=c++17.
 		# libdragon's newlib is the same family, and its n64.mk builds everything as gnu17/gnu++17 anyway.
 		# m68k-amigaos-gcc's libnix/newlib headers are the same newlib family again.
+		# DJGPP's C library is not newlib, but it hides everything beyond ANSI C (PATH_MAX, uclock) the same way.
 		set_target_properties(${target} PROPERTIES CXX_EXTENSIONS ON)
 	else()
 		set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
@@ -359,6 +360,9 @@ function(ncine_apply_compiler_options target)
 	elseif(PLATFORM_AMIGA)
 		# AmigaOS 3.x, m68k (the project's own cmake/toolchains/amiga.cmake toolchain file sets PLATFORM_AMIGA)
 		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_AMIGAOS")
+	elseif(PLATFORM_DOS)
+		# MS-DOS, DJGPP (the project's own cmake/toolchains/djgpp.cmake toolchain file sets PLATFORM_DOS)
+		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_DOS")
 	elseif(PLATFORM_MORPHOS)
 		# MorphOS (the project's own cmake/toolchains/morphos.cmake toolchain file sets PLATFORM_MORPHOS).
 		# Like AmigaOS 4 it is PowerPC with SDL2 and threads, but a different system again - its own
@@ -585,8 +589,11 @@ function(ncine_apply_compiler_options target)
 			# `-Werror=return-type` doesn't work on nvcc, use it just for C and C++
 			"$<$<OR:$<STREQUAL:$<TARGET_PROPERTY:LINKER_LANGUAGE>,C>,$<STREQUAL:$<TARGET_PROPERTY:LINKER_LANGUAGE>,CXX>>:-Werror=return-type>"
 			"-Wmissing-declarations"
-			"-fvisibility=hidden" "-fvisibility-inlines-hidden"
 			"-fno-strict-aliasing")
+		if(NOT PLATFORM_DOS)
+			# Not on MS-DOS, the COFF objects of DJGPP have no symbol visibility
+			target_compile_options(${target} PRIVATE "-fvisibility=hidden" "-fvisibility-inlines-hidden")
+		endif()
 
 		if(ARGS_ALLOW_EXCEPTIONS)
 			target_compile_options(${target} PRIVATE "-fexceptions")
@@ -677,7 +684,7 @@ function(ncine_apply_compiler_options target)
 
 			target_compile_options(${target} PRIVATE $<$<CONFIG:Debug>:-fvar-tracking-assignments>)
 
-			if(PLATFORM_N64 OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR PLATFORM_DREAMCAST OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA)
+			if(PLATFORM_N64 OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR PLATFORM_DREAMCAST OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_DOS)
 				# Nothing reads errno after a math call, and without this every `std::sqrt` is the hardware square root
 				# followed by a NaN check and a fallback call into newlib's `sqrtf` to set it (seen in the SH-4 and
 				# MIPS output alike), and GCC cannot treat libm calls as pure for common-subexpression elimination.

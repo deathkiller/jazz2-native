@@ -250,7 +250,7 @@ namespace Jazz2::Scripting
 		std::int32_t pos = 0;
 		std::int32_t nested = 0;
 		while (pos < scriptSize) {
-			std::uint32_t len = 0;
+			asUINT len = 0;
 			asETokenClass t = _engine->ParseToken(&scriptContent[pos], scriptSize - pos, &len);
 			if (t == asTC_UNKNOWN && scriptContent[pos] == '#' && (pos + 1 < scriptSize)) {
 				std::int32_t start = pos++;
@@ -303,7 +303,7 @@ namespace Jazz2::Scripting
 
 		pos = 0;
 		while (pos < scriptSize) {
-			std::uint32_t len = 0;
+			asUINT len = 0;
 			asETokenClass t = _engine->ParseToken(&scriptContent[pos], scriptSize - pos, &len);
 			if (t == asTC_COMMENT || t == asTC_WHITESPACE) {
 				pos += len;
@@ -779,7 +779,7 @@ namespace Jazz2::Scripting
 			for (asUINT i = 0; i < engine->GetGlobalPropertyCount(); i++) {
 				const char* name = nullptr;
 				const char* nameSpace = nullptr;
-				std::int32_t typeId = 0;
+				int typeId = 0;
 				bool isConst = false;
 				engine->GetGlobalPropertyByIndex(i, &name, &nameSpace, &typeId, &isConst);
 				hash.AddText(name);
@@ -1015,7 +1015,7 @@ namespace Jazz2::Scripting
 	std::int32_t ScriptLoader::ExcludeCode(String& scriptContent, std::int32_t pos)
 	{
 		std::int32_t scriptSize = (std::int32_t)scriptContent.size();
-		std::uint32_t len = 0;
+		asUINT len = 0;
 		std::int32_t nested = 0;
 
 		while (pos < scriptSize) {
@@ -1059,7 +1059,7 @@ namespace Jazz2::Scripting
 	std::int32_t ScriptLoader::SkipStatement(String& scriptContent, std::int32_t pos)
 	{
 		std::int32_t scriptSize = (std::int32_t)scriptContent.size();
-		std::uint32_t len = 0;
+		asUINT len = 0;
 
 		// Skip until ; or { whichever comes first
 		char prevSignificant = '\0';
@@ -1086,7 +1086,7 @@ namespace Jazz2::Scripting
 			pos += 1;
 
 			// Returns the position of the next token that isn't a whitespace or a comment, and its class and length
-			auto nextToken = [this, &scriptContent, scriptSize](std::int32_t from, asETokenClass& tokenClass, std::uint32_t& tokenLength) {
+			auto nextToken = [this, &scriptContent, scriptSize](std::int32_t from, asETokenClass& tokenClass, asUINT& tokenLength) {
 				tokenClass = asTC_UNKNOWN;
 				tokenLength = 0;
 				while (from < scriptSize) {
@@ -1112,7 +1112,7 @@ namespace Jazz2::Scripting
 						// object if `y` is one, and scripts of JJ2+ of that time call methods that change the object through
 						// such a handle - without the `const` it's still a handle to a const object if `y` is one
 						asETokenClass t2, t3;
-						std::uint32_t len2, len3;
+						asUINT len2, len3;
 						std::int32_t pos2 = nextToken(pos + len, t2, len2);
 						if (t2 == asTC_KEYWORD && MutableStringView(&scriptContent[pos2], len2) == "auto"_s) {
 							std::int32_t pos3 = nextToken(pos2 + len2, t3, len3);
@@ -1127,7 +1127,7 @@ namespace Jazz2::Scripting
 					if (identifier == "length"_s) {
 						std::int32_t pos1 = pos + len;
 						std::int32_t pos2 = pos1;
-						std::uint32_t len2 = 0;
+						asUINT len2 = 0;
 						asETokenClass t2 = asTC_UNKNOWN;
 						while (pos2 < scriptSize) {
 							t2 = _engine->ParseToken(&scriptContent[pos2], scriptSize - pos2, &len2);
@@ -1138,7 +1138,7 @@ namespace Jazz2::Scripting
 						}
 						if (t2 == asTC_KEYWORD && scriptContent[pos2] == '(') {
 							std::int32_t pos3 = pos2 + len2;
-							std::uint32_t len3 = 0;
+							asUINT len3 = 0;
 							asETokenClass t3 = asTC_UNKNOWN;
 							while (pos3 < scriptSize) {
 								t3 = _engine->ParseToken(&scriptContent[pos3], scriptSize - pos3, &len3);
@@ -1179,7 +1179,7 @@ namespace Jazz2::Scripting
 			scriptContent[pos++] = ' ';
 
 			std::int32_t level = 1;
-			std::uint32_t len = 0;
+			asUINT len = 0;
 			while (level > 0 && pos < scriptSize) {
 				asETokenClass t = _engine->ParseToken(&scriptContent[pos], scriptSize - pos, &len);
 				if (t == asTC_KEYWORD) {
@@ -1232,7 +1232,7 @@ namespace Jazz2::Scripting
 		type = MetadataType::Unknown;
 
 		StringView token;
-		std::uint32_t len = 0;
+		asUINT len = 0;
 		asETokenClass t = asTC_WHITESPACE;
 
 		// Skip white spaces, comments and leading decorators
@@ -1543,7 +1543,7 @@ namespace Jazz2::Scripting
 
 		// Calls within one frame add up into the same counter
 		if (_this->_timedContextDepth > 0 && --_this->_timedContextDepth == 0) {
-			FrameStatistics::AddCounter("Script", _this->_timedContextStart.GetMillisecondsSince(), FrameStatistics::Unit::Milliseconds);
+			FrameStatistics::AddCounter("Script logic", _this->_timedContextStart.GetMillisecondsSince(), FrameStatistics::Unit::Milliseconds);
 			FrameStatistics::AddCounter("Script calls", 1.0f, FrameStatistics::Unit::Number);
 		}
 	}

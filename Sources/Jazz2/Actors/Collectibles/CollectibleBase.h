@@ -76,6 +76,9 @@ namespace Jazz2::Actors::Collectibles
 			_pickupDelay = frames;
 		}
 
+		/** @brief Throws the collectible out of a container at the specified speed, it faces the way it flies and can't be picked up for @ref ThrownPickupDelay */
+		void Throw(Vector2f speed);
+
 		/** @brief How long a collectible thrown out of a container can't be picked up, 17 ticks of the original */
 		static constexpr float ThrownPickupDelay = 17.0f * 6.0f / 7.0f;
 

@@ -1,8 +1,8 @@
 # AssetPacker for the web
 
 The AssetPacker compiled to WebAssembly, with a page that swaps the game content of a Nintendo 64 (`.z64`), Dreamcast
-(`.cdi`), PlayStation 2 (`.iso`) or GameCube (`.iso`) image of Jazz² Resurrection. The user provides the image and the `Source` folder
-of their copy of Jazz Jackrabbit 2; the page runs
+(`.cdi`), PlayStation 2 (`.iso`) or GameCube (`.iso`) image of Jazz² Resurrection, or of the ZIP archive (`.zip`) the MS-DOS
+version is handed out in. The user provides the image and the `Source` folder of their copy of Jazz Jackrabbit 2; the page runs
 
     AssetPacker swap-content <image> <new image> --source=<Source> --content=/Content
 
@@ -46,6 +46,12 @@ The files have to be served over HTTP(S) - a page opened from `file://` cannot s
     cd build/assetpacker-web/Utilities/AssetPacker && python3 -m http.server
 
 ## Notes
+
+- A ZIP archive is taken for the MS-DOS version by the executable in it, not by any name: a DJGPP program carrying the
+  mark the MS-DOS build of the game is given (see `DosArchive` in the tool). The page reads it with `DecompressionStream`
+  before anything starts, and the tool checks it again; the `Content` next to the executable is replaced, the original
+  files the level scripts read go into a `Source` beside it and the list of the long names of both (`LONGNAME.MAP`)
+  next to the executable, everything else is taken over.
 
 - The user's files are mounted read-only through `WORKERFS`, so they are read from disk as the tool needs them rather
   than copied into memory. The converted tree is kept in memory while the image is written (up to roughly 150 MB),

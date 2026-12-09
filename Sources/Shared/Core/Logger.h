@@ -50,6 +50,9 @@
 // rather than left to arrive through <pthread.h>
 #	include <proto/exec.h>
 #	include <unistd.h>
+#elif defined(DEATH_TARGET_DOS)
+// DJGPP has no <pthread.h>
+#	include <unistd.h>
 #elif !defined(DEATH_TARGET_WINDOWS)
 #	include <pthread.h>
 #	include <unistd.h>
@@ -155,6 +158,9 @@ namespace Death { namespace Trace {
 			// This port does not use MorphOS's pthreads, so the identity is the task
 			// pointer the OS itself uses for one - which is also what getpid() reports here.
 			return static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(FindTask(nullptr)));
+#	elif defined(DEATH_TARGET_DOS)
+			// MS-DOS has no threads, so there is nothing to tell apart
+			return 0;
 #	else
 			return reinterpret_cast<std::uintptr_t>(pthread_self());
 #	endif

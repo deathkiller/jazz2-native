@@ -51,6 +51,57 @@ namespace Jazz2::UI::Menu
 		list->Add<ListItem>(_("Rescale Mode"), [root]() { root->SwitchToSection<RescaleModeSection>(); });
 #endif
 
+#if defined(DEATH_TARGET_DOS)
+		// The game sets the screen mode itself and renders into it directly, so the screen resolution is the rendering
+		// resolution: it's one of the fixed sizes of ScreenResolutionPreset, those the device lists (the ones the card has)
+		// TRANSLATORS: Menu item in Options > Graphics section
+		list->Add<ChoiceItem>(_("Screen Resolution"),
+			[this]() -> StringView {
+				Vector2i res = theApplication().GetGfxDevice().GetDrawableResolution();
+				_resolutionValue = format("{}x{}", res.X, res.Y);
+				return _resolutionValue;
+			},
+			[this](std::int32_t direction) {
+				auto& gfxDevice = theApplication().GetGfxDevice();
+				const IGfxDevice::Monitor& monitor = gfxDevice.GetMonitor();
+				const Vector2i current = gfxDevice.GetDrawableResolution();
+				auto isAvailable = [&monitor](Vector2i size) {
+					for (std::uint32_t i = 0; i < monitor.VideoModeCount; i++) {
+						if (std::int32_t(monitor.VideoModes[i].Width) == size.X && std::int32_t(monitor.VideoModes[i].Height) == size.Y) {
+							return true;
+						}
+					}
+					return false;
+				};
+
+				// Start from the current size (the device may have picked one by the preset), clamped at the ends
+				constexpr std::int32_t FirstPreset = std::int32_t(ScreenResolutionPreset::_320x200);
+				constexpr std::int32_t PresetEnd = std::int32_t(ScreenResolutionPreset::Count);
+				std::int32_t index = (direction > 0 ? FirstPreset - 1 : PresetEnd);
+				for (std::int32_t i = FirstPreset; i < PresetEnd; i++) {
+					if (PreferencesCache::GetScreenResolutionSize(ScreenResolutionPreset(i)) == current) {
+						index = i;
+						break;
+					}
+				}
+				ScreenResolutionPreset preset = ScreenResolutionPreset::Unknown;
+				for (std::int32_t i = index + direction; i >= FirstPreset && i < PresetEnd; i += direction) {
+					if (isAvailable(PreferencesCache::GetScreenResolutionSize(ScreenResolutionPreset(i)))) {
+						preset = ScreenResolutionPreset(i);
+						break;
+					}
+				}
+				if (preset == ScreenResolutionPreset::Unknown) {
+					return;
+				}
+				const Vector2i size = PreferencesCache::GetScreenResolutionSize(preset);
+				PreferencesCache::ScreenResolutionOverride = preset;
+				// The viewports follow the new mode at once, the sections lay themselves out again at the next update
+				gfxDevice.SetResolution(true, size.X, size.Y);
+				_root->ApplyPreferencesChanges(ChangedPreferencesType::Graphics | ChangedPreferencesType::Layout);
+				_isDirty = true;
+			});
+#else
 		// Display-only row (no OnChange): shows the current drawable resolution without arrows
 		// TRANSLATORS: Menu item in Options > Graphics section
 		list->Add<ChoiceItem>(_("Screen Resolution"),
@@ -60,6 +111,7 @@ namespace Jazz2::UI::Menu
 				return _resolutionValue;
 			},
 			nullptr);
+#endif
 
 #if defined(RHI_CAP_POSTPROCESSING)
 		// The most the scene is rendered at - the logical view is bounded by the default size scaled by this

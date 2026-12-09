@@ -49,7 +49,7 @@ namespace Jazz2::Scripting
 
 			Json::Value& params = (entry["params"] = Json::Value(Json::arrayValue));
 			for (asUINT i = 0; i < func->GetParamCount(); i++) {
-				std::int32_t typeId = 0;
+				int typeId = 0;
 				asDWORD flags = 0;
 				const char* name = nullptr;
 				const char* defaultArg = nullptr;
@@ -119,7 +119,7 @@ namespace Jazz2::Scripting
 			Json::Value& properties = (entry["properties"] = Json::Value(Json::arrayValue));
 			for (asUINT i = 0; i < type->GetPropertyCount(); i++) {
 				const char* name = nullptr;
-				std::int32_t typeId = 0;
+				int typeId = 0;
 				bool isPrivate = false, isProtected = false, isReference = false, isConst = false;
 				type->GetProperty(i, &name, &typeId, &isPrivate, &isProtected, nullptr, &isReference, nullptr, nullptr, nullptr, &isConst);
 				Json::Value property(Json::objectValue);
@@ -259,7 +259,7 @@ namespace Jazz2::Scripting
 			for (asUINT i = 0; i < engine->GetGlobalPropertyCount(); i++) {
 				const char* name = nullptr;
 				const char* nameSpace = nullptr;
-				std::int32_t typeId = 0;
+				int typeId = 0;
 				bool isConst = false;
 				engine->GetGlobalPropertyByIndex(i, &name, &nameSpace, &typeId, &isConst);
 				variables.append(DescribeVariable(engine, name, nameSpace, typeId, isConst, false));
@@ -267,7 +267,7 @@ namespace Jazz2::Scripting
 			for (asUINT i = 0; i < module->GetGlobalVarCount(); i++) {
 				const char* name = nullptr;
 				const char* nameSpace = nullptr;
-				std::int32_t typeId = 0;
+				int typeId = 0;
 				bool isConst = false;
 				module->GetGlobalVar(i, &name, &nameSpace, &typeId, &isConst);
 				variables.append(DescribeVariable(engine, name, nameSpace, typeId, isConst, true));

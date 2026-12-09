@@ -1,0 +1,241 @@
+namespace Death {
+//###==##====#=====--==~--~=~- --- -- -  -  -   -
+
+/** @page dos Building the project for MS-DOS
+@brief Guide how to build, deploy and run Jazz² Resurrection on MS-DOS
+
+@tableofcontents
+
+@m_class{m-noindent}
+
+The game runs as a 32-bit protected-mode program on MS-DOS. Like the classic Amiga
+@m_span{m-text m-dim} (see @ref amiga-classic) @m_endspan it renders with the CPU `Software`
+rasterizer, presents into a VESA framebuffer and mixes its sound in software, so it has the same shape:
+single-threaded, no shaders, music through libxmp.
+
+Property | Value
+-------- | -----
+Toolchain | DJGPP cross-compiler @m_span{m-text m-dim} (`i586-pc-msdosdjgpp-gcc` 12.2, `cmake/toolchains/djgpp.cmake`) @m_endspan
+DPMI host | CWSDPMI @m_span{m-text m-dim} (staged next to the executable) @m_endspan
+Rendering backend | `Software`, 32-bit screen buffer converted to the VESA mode on present @m_span{m-text m-dim} (any other value is a configure error) @m_endspan
+Window/input backend | `Dos` @m_span{m-text m-dim} (`Sources/nCine/Backends/Dos/`) @m_endspan: VESA BIOS, keyboard interrupt, INT 33h mouse driver
+Audio backend | `Sound Blaster` @m_span{m-text m-dim} (`Sources/nCine/Audio/Backends/Dos/`) @m_endspan: software mixer into an auto-initialized DMA buffer
+Music | libxmp @m_span{m-text m-dim} (`NCINE_WITH_XMP`, downloaded and built by CMake configure) @m_endspan, reads `.j2b` directly
+Build artifact | `build/dos/dist/`: `Jazz2.exe`, `CWSDPMI.EXE` and `Content/`
+
+@section dos-hardware What it runs on
+
+Part | Requirement
+---- | -----------
+Processor | Pentium-class with an FPU. Anything without CPUID is refused at startup.
+Graphics | VESA BIOS with a 15-bit, 16-bit or 32-bit direct color mode. VBE 2.0 is used through its linear framebuffer, VBE 1.2 through the banked window. Where video memory holds two or three pages, each frame is written into a hidden one and shown by moving the display start, so nothing waits for the vertical retrace.
+Sound | Sound Blaster 16 @m_span{m-text m-dim} (16-bit stereo) @m_endspan, or a Sound Blaster 2.0/Pro @m_span{m-text m-dim} (8-bit mono, at most 22 kHz) @m_endspan, described by the `BLASTER` variable. Without one the game runs silent.
+Input | Keyboard, and a mouse if an INT 33h driver is loaded @m_span{m-text m-dim} (CuteMouse's wheel API is used too) @m_endspan
+
+@m_class{m-noindent}
+
+Memory use and speed haven't been measured on real hardware yet.
+
+@section dos-toolchain Toolchain
+
+Use a prebuilt release of [build-djgpp](https://github.com/andrewwutw/build-djgpp/releases)
+@m_span{m-text m-dim} (Linux, macOS, and a standalone MinGW build for Windows) @m_endspan. Its directory
+is relocatable, `DJGPP_INST` points at it:
+
+@code{.sh}
+curl -fsSLO https://github.com/andrewwutw/build-djgpp/releases/download/v3.4/djgpp-linux64-gcc1220.tar.bz2
+tar xjf djgpp-linux64-gcc1220.tar.bz2 -C /opt
+export DJGPP_INST=/opt/djgpp
+@endcode
+
+@m_class{m-noindent}
+
+The toolchain ships no zlib, which the game needs, and its `configure` doesn't support the target, so it is
+compiled by hand into a prefix of its own, `DJGPP_DEPS`. The DPMI host goes into that prefix as well, so the
+build can stage it:
+
+@code{.sh}
+export DJGPP_DEPS=/opt/djgpp-deps
+curl -fsSL https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz | tar xz
+cd zlib-1.3.1
+for f in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
+    $DJGPP_INST/bin/i586-pc-msdosdjgpp-gcc -march=pentium -O2 -c $f.c -o $f.o
+done
+mkdir -p $DJGPP_DEPS/include $DJGPP_DEPS/lib $DJGPP_DEPS/bin
+$DJGPP_INST/bin/i586-pc-msdosdjgpp-ar rcs $DJGPP_DEPS/lib/libz.a adler32.o compress.o crc32.o deflate.o gzclose.o gzlib.o \
+    gzread.o gzwrite.o infback.o inffast.o inflate.o inftrees.o trees.o uncompr.o zutil.o
+cp zlib.h zconf.h $DJGPP_DEPS/include/
+cd ..
+
+# CWSDPMI.EXE from the DJGPP distribution
+curl -fsSLO http://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
+unzip -o -j csdpmi7b.zip bin/CWSDPMI.EXE -d $DJGPP_DEPS/bin
+@endcode
+
+@subsection dos-toolchain-flags Flags in the toolchain file that must stay
+
+<ul>
+<li>`-Uunix -U__unix -U__unix__`: DJGPP predefines the Unix macros, which would select the Linux and BSD
+paths of the code base @m_span{m-text m-dim} (pthreads, `mmap()`, futexes) @m_endspan. With them removed,
+@ref DEATH_TARGET_UNIX isn't defined and @ref DEATH_TARGET_DOS comes from CMake like every console target.</li>
+<li>`-march=pentium`: no SSE. DPMI hosts leave it disabled, so the SIMD variants of the code are compiled out
+@m_span{m-text m-dim} (`DEATH_CPU_USE_RUNTIME_DISPATCH` is off) @m_endspan and only the scalar ones remain.</li>
+</ul>
+
+@m_class{m-noindent}
+
+It also force-includes `cmake/toolchains/djgpp-libstdc++-c99.h` @m_span{m-text m-dim} (as on PS3 and
+Amiga) @m_endspan, because this libstdc++ declares no C99 maths in `std::`. The few functions DJGPP's libm
+lacks are in `Sources/nCine/Backends/Dos/DosLibcCompat.c`.
+
+@section dos-content Preparing the content tree
+
+MS-DOS has 8.3 file names, so the tree is prepared on the host by @ref asset-packer "AssetPacker" with the
+`dos` profile, which cuts every name to 8.3 the way MS-DOS does when it's asked for a longer one:
+
+@code{.sh}
+AssetPacker convert ./build/DosContent --source=<original Jazz Jackrabbit 2> --content=./Content --target=dos
+@endcode
+
+@m_class{m-noindent}
+
+The game turns long file names off for itself @m_span{m-text m-dim} (`_CRT0_FLAG_NO_LFN`) @m_endspan,
+so `Translations/cs.mo` opens `TRANSLAT/CS.MO` with and without a long file name driver. A name that can't
+be told apart from another one within 8.3 @m_span{m-text m-dim} (a series of levels whose names differ only
+after the eighth character) @m_endspan, or that MS-DOS can't express, gets a name of its own the way Windows
+makes them, `HH24_L~1.J2L`, and is listed with its long name in `LONGNAME.MAP`, one `long:short` pair a line
+with the paths relative to the game directory. The game reads the list at start and opens such a file by its
+long name through it @m_span{m-text m-dim} (`DosPlatform::LoadLongNameMap()`, an open handler of DJGPP for
+`open()` and `stat()`) @m_endspan, every other name is cut by MS-DOS as before.
+
+The level scripts read what they include, the layers of other levels and the animations they load from the
+files of the original game, which a prepared tree doesn't have otherwise. The `dos` profile puts the original
+files the scripts name into `Source` of the tree, together with `Anims.j2a` and `plus.j2a`. The build places it
+next to `Content` in the game directory, where the game looks for the original files on every platform, and
+`LONGNAME.MAP` of both next to `JAZZ2.EXE`. Tile sets and the music the levels play are taken from the converted
+content instead, and music the build has no decoder for (OGG, MP3) isn't put there.
+
+A ZIP archive of an already built game directory, such as the one the CI publishes with only the game's own
+content in it, can be given the converted tree instead of rebuilding, by `swap-content` or by its web version in
+the browser (see @ref asset-packer-swap-content):
+
+@code{.sh}
+AssetPacker swap-content ./Jazz2_DOS.zip ./Jazz2_DOS_Full.zip --source=<original Jazz Jackrabbit 2> --content=./Content
+@endcode
+
+@section dos-build Building
+
+@code{.sh}
+cmake -G Ninja -B ./build/dos/ -D CMAKE_TOOLCHAIN_FILE=./cmake/toolchains/djgpp.cmake \
+    -D CMAKE_BUILD_TYPE=Release -D NCINE_CONTENT_DIR=./build/DosContent
+cmake --build ./build/dos/
+@endcode
+
+@m_class{m-noindent}
+
+Ninja or Makefiles, the Visual Studio generators only drive MSVC. Copy `build/dos/dist/` to the machine.
+
+<ul>
+<li>Link-time optimization is off: this GCC has no linker plugin.</li>
+<li>Threads are off @m_span{m-text m-dim} (MS-DOS has none) @m_endspan: everything, including audio decoding,
+runs on the main thread, and multiplayer isn't built.</li>
+<li>The level editor is off, its files don't fit 8.3 names.</li>
+<li>The screen buffer is 32-bit rather than the 16-bit one of the Amiga, which measured faster: the
+rasterizer works on 32-bit pixels, and the conversion to the VESA mode happens once per frame, on present.</li>
+<li>Reduced detail of the software renderer is on @m_span{m-text m-dim} (`NCINE_RHI_SOFTWARE_REDUCED_DETAIL`,
+see @ref building) @m_endspan: lights interpolated from 8×8-pixel cells, the sky and the menu background in
+2×2 blocks, cheaper filtering of glows and rotated sprites, and less snow in the menu.
+`-D NCINE_RHI_SOFTWARE_REDUCED_DETAIL=OFF` draws the full picture.</li>
+<li>Particles start at <em>Low</em> @m_span{m-text m-dim} (half of them, as on the slower consoles)
+@m_endspan, every particle is a draw of the CPU. <em>Options > Graphics</em> raises them.</li>
+</ul>
+
+@section dos-run Running it
+
+@code{.bat}
+SET BLASTER=A220 I5 D1 H5 T6
+JAZZ2.EXE > LOG.TXT
+@endcode
+
+@m_class{m-noindent}
+
+The log goes to the standard output, and to `JAZZ2.LOG` next to `JAZZ2.EXE`. A `-DDEATH_DEBUG=ON` build
+also accepts `/level <episode>/<level>` to boot straight into a level.
+
+The game restores the text mode, the keyboard interrupt and the sound card on exit, also when it crashes
+@m_span{m-text m-dim} (DJGPP's crash report is then readable on the screen) @m_endspan.
+
+For development, [DOSBox-X](https://dosbox-x.com/) runs it with:
+
+@code{.ini}
+[dosbox]
+machine=svga_s3
+memsize=64
+
+[cpu]
+core=dynamic
+cputype=pentium_mmx
+cycles=max
+
+[sblaster]
+sbtype=sb16
+@endcode
+
+@m_class{m-block m-warning}
+
+@par Emulator pitfalls
+<ul>
+<li>Close DOSBox-X normally rather than killing it, it buffers what the program writes to a mounted
+directory, so a killed session leaves the log cut short.</li>
+<li>`cycles=max` follows the load of the host, the performance probe reads it differently from run to run.
+Only compare speed on an otherwise idle machine, and use an emulator with period-accurate timing such as
+86Box for anything absolute.</li>
+</ul>
+
+@section dos-presets Performance presets and autodetection
+
+At startup `DosPlatform` times the same two loops as the Amiga port @m_span{m-text m-dim} (see
+@ref amiga-presets) @m_endspan and picks a preset:
+
+Preset | Pixel budget | Mixing rate | Music (libxmp)
+------ | ------------ | ----------- | --------------
+`Ultra`, `High` | 640×480 | 44100 Hz | interpolated, with the lowpass filters of the modules
+`Medium` | 400×300 | 22050 Hz | interpolated, without the lowpass filters
+`Low` | 320×240 | 22050 Hz | nearest sample, without the lowpass filters
+
+@m_class{m-noindent}
+
+The VESA mode chosen is the one with the largest logical resolution @m_span{m-text m-dim} (720×405-clamped
+aspect fit) @m_endspan within the budget, so 640×400 wins over 640×480. The thresholds are the Amiga's and
+haven't been calibrated on PC hardware yet. `NCINE_PRESET` @m_span{m-text m-dim} (`low`, `medium`, `high`
+or `ultra`) @m_endspan forces a preset.
+
+The game renders straight into the screen mode, so the screen resolution is the rendering resolution.
+<em>Options > Graphics > Screen Resolution</em> picks it from 320×200, 320×240, 400×300, 512×384, 640×400
+and 640×480, those the card has a 15/16/32-bit mode of, and keeps it in the configuration instead of the
+preset's.
+
+@section dos-limits Limits and known issues
+
+<ul>
+<li><b>No joystick</b> yet, only the keyboard and the mouse.</li>
+<li><b>Text input follows the US layout</b>, whatever the keyboard driver says.</li>
+<li><b>The clock has no timezone</b>, so the times in the log are taken for UTC unless `TZ` is set.</li>
+<li><b>Music is libxmp</b>: it can't read MO3, so the four `.mo3` tracks are silent.</li>
+<li><b>Level scripts</b> run, AngelScript calls the game through native thunks as on the web, but compiling a
+large script takes a while on a slow machine. A file a script names only by building the name at run time isn't
+found among the original files put into the tree, nor is music in OGG or MP3.</li>
+<li><b>No 8-bit VGA output</b>: the screen buffer is converted to a direct color format, so a VESA mode with
+15, 16 or 32 bits per pixel is required.</li>
+</ul>
+
+@m_class{m-block m-warning}
+
+@par Test status
+The port has only been run in DOSBox-X @m_span{m-text m-dim} (S3 Trio64 with VBE 2.0, Sound Blaster 16 and
+Sound Blaster Pro 2, keyboard and mouse) @m_endspan: the cinematics, the menus, a level, sound and music, and
+the way back to the prompt, also after a crash. Real hardware hasn't run it at all.
+
+*/
+
+}

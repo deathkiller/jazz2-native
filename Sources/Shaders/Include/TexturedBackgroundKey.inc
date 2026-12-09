@@ -13,9 +13,8 @@ uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
 // How opaque the layer is where it's shown
 uniform float uOpacity;
-// The blend mode the color is mixed with what is behind it by in x (see BlendModes.inc), 0 for none, and in y non-zero if its
-// opacity is an ordered pattern of whole pixels
-uniform vec2 uBlendMode;
+// The blend mode the color is mixed with what is behind it by (see BlendModes.inc), 0 for none
+uniform float uBlendMode;
 
 vec4 keyedColor(vec3 color) {
 #if SOFTWARE_RENDERER
@@ -23,7 +22,7 @@ vec4 keyedColor(vec3 color) {
 	return vec4(color, uOpacity);
 #else
 	vec3 behind = texture(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		return blendModeResult(uBlendMode, color, uOpacity, behind, gl_FragCoord.xy);
 	}
 	vec3 difference = abs(behind - uKeyColor.rgb);

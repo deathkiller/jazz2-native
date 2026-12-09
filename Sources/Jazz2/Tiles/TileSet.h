@@ -85,6 +85,12 @@ namespace Jazz2::Tiles
 		 */
 		bool IsIndexed = false;
 		/**
+		 * @brief Revision of the sprite palette the tiles were built with, see @ref ContentResolver::GetSpritePaletteRevision()
+		 *
+		 * @ref IsTileOpaque() of an indexed tile set holds only while the revision is still the same.
+		 */
+		std::uint32_t OpaquePaletteRevision;
+		/**
 		 * @brief Maps a tile ID to the slot it occupies in the diffuse texture, or `nullptr` when they are the same
 		 *
 		 * A tileset describes every tile its author drew, but a level references only a part of them - under half,
@@ -226,8 +232,9 @@ namespace Jazz2::Tiles
 		 *
 		 * Stricter than @ref IsTileFilled() for an indexed tile set, whose tiles are recolored from the palette
 		 * at draw time: a filled tile only uses no transparent texel, while an opaque one also uses no translucent
-		 * palette colour. Holds for as long as that palette is in effect. The content loader works it out for
-		 * indexed tiles only where the tile map reads it (`TILEMAP_PER_TILE_OPACITY`), and leaves it `false` elsewhere.
+		 * palette colour. Holds for as long as that palette is in effect, see @ref OpaquePaletteRevision. The content
+		 * loader works it out for indexed tiles only where the tile map reads it (`TILEMAP_PER_TILE_OPACITY`), and
+		 * leaves it `false` elsewhere.
 		 */
 		bool IsTileOpaque(std::int32_t tileId) const
 		{

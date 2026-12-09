@@ -264,6 +264,12 @@ The classic toolchain needs a specific branch and a few one-time additions to it
 PowerPC ones come as container images, and the m68k port picks a performance preset by measuring the
 machine at startup. All of it is documented on @ref amiga "Building for Amiga systems".
 
+@subsection building-dos Building for MS-DOS
+
+The game also runs on MS-DOS as a 32-bit protected-mode program, built with a DJGPP cross-compiler
+@m_span{m-text m-dim} (`cmake/toolchains/djgpp.cmake`) @m_endspan. It renders with the CPU software
+rasterizer into a VESA framebuffer and plays through a Sound Blaster, see @ref dos "Building for MS-DOS".
+
 @subsection building-portmaster Building for PortMaster handhelds
 
 Linux handhelds with a custom firmware supported by [PortMaster](https://portmaster.games/)
@@ -426,12 +432,18 @@ The following parameters can be used to customize the build:
     -   Every profile builds on every platform that can provide the matching client library, so an `ES2` build
         on Android or on the desktop is a normal configuration --- it is how the low-end paths are tested
         without the target hardware
--   `NCINE_RHI_SOFTWARE_REDUCED_DETAIL` (default @cpp OFF @ce) --- `Software` backend only: trade some detail for
-    speed on a CPU that cannot afford the full picture
-    -   The lightmap is built at a quarter of the resolution instead of a half (the lights show coarser
-        steps), the textured background is sampled every second column, and the icons of the weapon wheel
-        lose the dark blots behind them. Measured on one core: about 15% of the frame in levels with a sky
-        or with lights. Everything the option does not name is drawn exactly as without it.
+-   `NCINE_RHI_SOFTWARE_REDUCED_DETAIL` (default @cpp ON @ce on classic **Amiga** and **MS-DOS**, @cpp OFF @ce
+    elsewhere) --- `Software` backend only: trade some detail for speed on a CPU that cannot afford the full
+    picture
+    -   The lightmap has a texel for 8×8 pixels, interpolated between their centers and combined with the
+        scene in integers. The textured background is drawn in blocks of 2×2 pixels. Sprites magnified more
+        than twice (glows, dimmed frames) are filtered in every second, fourth or eighth column, interpolated
+        between, and in every second or fourth row. Rotated sprites are sampled every second column, and in
+        blocks of 2×2 pixels where they cover the screen, as the layers of the menu. Colorized text is shaded
+        in integers, the noise of the circle levels open with is a hash of the pixel, sections of the menu
+        slide by whole pixels, the snow of the menu is half as dense and upright, and the icons of the weapon
+        wheel lose the dark blots behind them. Everything the option does not name is drawn exactly as without
+        it.
 -   `NCINE_RHI_USE_FB16` (default @cpp OFF @ce) --- Use 16-bit (RGB565) color surfaces instead of RGBA8
     -   Trades color depth (and destination alpha, which reads as opaque) for memory and bandwidth. Being a
         performance option, each backend applies it as deep as it pays off there: the `OpenGL` backend uses it
@@ -448,7 +460,7 @@ The following parameters can be used to customize the build:
         conversion, the menus --- give back RDRAM the levels then have. The frame loop itself keeps
         `-O2`: building everything for size cost about a fifth of the frame rate when it was measured,
         see @ref consoles-n64-limits
--   `NCINE_WITH_THREADS` (default @cpp ON @ce except on **Emscripten**, **Nintendo 64**, **PlayStation 2**, **PlayStation 3**, the **classic Amiga** and **MorphOS**) --- Allow to use multiple threads for better performance
+-   `NCINE_WITH_THREADS` (default @cpp ON @ce except on **Emscripten**, **Nintendo 64**, **PlayStation 2**, **PlayStation 3**, the **classic Amiga**, **MorphOS** and **MS-DOS**) --- Allow to use multiple threads for better performance
     -   Multiplayer requires threads, so it's compiled out where they are unavailable
     -   Each of those targets is off for its own reason, none of them a configuration choice --- see
         @ref consoles-ps2-limits, @ref consoles-ps3-limits, @ref consoles-n64-limits,
@@ -463,13 +475,13 @@ The following parameters can be used to customize the build:
 -   `NCINE_WITH_AUDIO` (default @cpp ON @ce) --- Enable audio support, requires **OpenAL** library on desktop. The consoles use their own backends, see @ref consoles-common-audio
 -   `NCINE_WITH_VORBIS` (default @cpp ON @ce) --- Enable `.ogg` audio file support, requires **libvorbis** library
 -   `NCINE_WITH_MPG123` (default @cpp ON @ce) --- Enable `.mp3` audio file support, requires **libmpg123** library
--   `NCINE_WITH_OPENMPT` (default @cpp ON @ce, forced @cpp OFF @ce on **Nintendo 64**, **PlayStation Portable**, **PlayStation 2**, the **classic Amiga**, and wherever `NCINE_WITH_XMP` is on --- which by default also covers the **Dreamcast**, the **Wii**, the **GameCube**, the **Wii U**, the **3DS** and the **PS Vita**) --- Enable module music audio file support, requires **libopenmpt** library
+-   `NCINE_WITH_OPENMPT` (default @cpp ON @ce, forced @cpp OFF @ce on **Nintendo 64**, **PlayStation Portable**, **PlayStation 2**, the **classic Amiga**, **MS-DOS**, and wherever `NCINE_WITH_XMP` is on --- which by default also covers the **Dreamcast**, the **Wii**, the **GameCube**, the **Wii U**, the **3DS** and the **PS Vita**) --- Enable module music audio file support, requires **libopenmpt** library
     -   `NCINE_COMPILE_OPENMPT` (default @cpp OFF @ce, forced @cpp ON @ce on **PlayStation Portable** and **PlayStation 3**) --- Download and compile **libopenmpt** library from source automatically. Neither SDK packages the library, and the runtime fallback the desktop platforms use needs a dynamic loader no console has
     -   See @ref consoles-n64-limits, @ref consoles-psp-limits and @ref consoles-ps2-limits for why it's
         disabled on those --- the reasons are unrelated to each other. The **PlayStation 3** builds it
         from source in the library's single-threaded mode @m_span{m-text m-dim} (see @ref consoles-ps3)
         @m_endspan
--   `NCINE_WITH_XMP` (default @cpp ON @ce on the **Dreamcast**, **Nintendo Wii**, **Nintendo GameCube**, **Nintendo Wii U**, **Nintendo 3DS**, **PlayStation Portable**, **PlayStation 2**, **PS Vita** and the **classic Amiga**, @cpp OFF @ce elsewhere) --- Play module music with **libxmp** *instead of* libopenmpt. Available on every platform: it is how a machine that cannot afford libopenmpt gets music at all, and a legitimate choice anywhere else that would rather spend the CPU elsewhere
+-   `NCINE_WITH_XMP` (default @cpp ON @ce on the **Dreamcast**, **Nintendo Wii**, **Nintendo GameCube**, **Nintendo Wii U**, **Nintendo 3DS**, **PlayStation Portable**, **PlayStation 2**, **PS Vita**, the **classic Amiga** and **MS-DOS**, @cpp OFF @ce elsewhere) --- Play module music with **libxmp** *instead of* libopenmpt. Available on every platform: it is how a machine that cannot afford libopenmpt gets music at all, and a legitimate choice anywhere else that would rather spend the CPU elsewhere
     -   The two are alternatives --- turning this on turns `NCINE_WITH_OPENMPT` off
     -   The library is downloaded and built from source by the configure step
         @m_span{m-text m-dim} (`cmake/Findlibxmp.cmake`, pinned by hash) @m_endspan, so nothing has to
@@ -480,7 +492,7 @@ The following parameters can be used to customize the build:
 -   `NCINE_WITH_ANGELSCRIPT` (default @cpp ON @ce where native calling conventions are available) --- Enable [AngelScript](https://www.angelcode.com/angelscript/) scripting support
     -   Built from the bundled sources in `Sources/Dependencies/angelscript` (2.39.0 WIP), nothing is downloaded
     -   On by default on <b>Windows</b>, <b>Linux</b> (x86, x64, ARM, ARM64 and RISC-V), <b>macOS</b>, <b>Android</b>, <b>iOS</b>,
-        <b>Nintendo Switch</b>, <b>PlayStation Vita</b> and <b>Emscripten</b>, off elsewhere
+        <b>Nintendo Switch</b>, <b>PlayStation Vita</b>, <b>Emscripten</b> and <b>MS-DOS</b>, off elsewhere
     -   `NCINE_WITH_ANGELSCRIPT_MIXINS` (default @cpp ON @ce) --- Allow mixin functions (`mixin void f(T@ self)`,
         called as `obj.f()`) in scripts with the native API, scripts of JJ2+ never get them
     -   `NCINE_WITH_ANGELSCRIPT_HOT_RELOAD` (default @cpp ON @ce on <b>Windows</b>, <b>Linux</b> and <b>macOS</b>)
@@ -554,7 +566,7 @@ The platform itself is selected with CMake's own variables --- `CMAKE_SYSTEM_NAM
 -   `DEATH_CPU_USE_RUNTIME_DISPATCH` --- Build with runtime dispatch for CPU-dependent functionality
     -   Uses code paths optimized for multiple architectures with the best-matching variant selected at runtime based
         on detected CPU features, see @ref Death::Cpu namespace
-    -   Enabled by default if `DEATH_CPU_USE_IFUNC` is supported
+    -   Enabled by default if `DEATH_CPU_USE_IFUNC` is supported, except on **Emscripten** and **MS-DOS** (where DPMI hosts leave SSE disabled)
 -   `DEATH_CPU_USE_IFUNC` (default @cpp ON @ce if supported) --- Allow using
     [GNU IFUNC](https://sourceware.org/glibc/wiki/GNU_IFUNC) for runtime CPU dispatch
 -   `DEATH_DEBUG` --- Enable verbose logging and additional assertions for debugging
@@ -627,7 +639,7 @@ The platform itself is selected with CMake's own variables --- `CMAKE_SYSTEM_NAM
 -   `SHAREWARE_DEMO_ALLOW_MULTIPLAYER` (default @cpp ON @ce if `SHAREWARE_DEMO_ONLY`) --- Enable multiplayer support also in Shareware Demo
 -   `WITH_EDITOR` (default @cpp ON @ce) --- Enable the built-in level editor, see @ref editor
     -   Not available on **Nintendo 64**, **Dreamcast**, **GameCube** and **PlayStation 2**, which can't save
-        anything, and in a dedicated server
+        anything, on **MS-DOS**, whose 8.3 file names its files don't fit, and in a dedicated server
     -   In the Shareware Demo, it opens only levels of unlocked episodes, and on **Emscripten** it needs at least one
         imported episode
     -   Also defines `WITH_PNG_ENCODER`, which compiles in the encoder of @ref nCine::PngCodec --- the game itself

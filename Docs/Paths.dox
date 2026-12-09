@@ -142,6 +142,12 @@ directory is @cpp "jazz2/" @ce in the frontend's <em>save</em> directory.
 Everything --- @cpp "Content/" @ce, @cpp "Source/" @ce, @cpp "Cache/" @ce and @cpp "Jazz2.config" @ce --- sits
 in the game's own directory. No log file is written.
 
+@subsection paths-dos MS-DOS
+
+Everything sits in the game's own directory, as on the Amiga. Long file names are not used, so the files
+are @cpp "JAZZ2.CON" @ce @m_span{m-text m-dim} (the configuration) @m_endspan, @cpp "JAZZ2.RES" @ce and
+@cpp "JAZZ2.LOG" @ce, and the content tree has to be prepared with 8.3 names, see @ref dos-content.
+
 @subsection paths-server Dedicated server
 
 Uses the same directories as the game on the same platform. Its configuration is

@@ -1,6 +1,6 @@
 ﻿#include "ZipFormat.h"
 
-#if defined(WITH_EDITOR) || defined(WITH_LEVEL_PACKS)
+#if defined(WITH_EDITOR) || defined(WITH_LEVEL_PACKS) || defined(WITH_ZIP_ARCHIVES)
 
 #include <Utf8.h>
 #include <Containers/StringConcatenable.h>

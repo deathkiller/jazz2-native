@@ -7,6 +7,7 @@
 #include "CartridgeImage.h"
 #include "ContentFilter.h"
 #include "DiscImage.h"
+#include "DosArchive.h"
 #include "FontPacker.h"
 #include "FormatVerifier.h"
 #include "LevelText.h"
@@ -198,6 +199,10 @@ namespace
 		bool Lz4Videos = false;
 		/** @brief Whether the translations keep the texts of the level editor, see @ref ProfileHasEditor() */
 		bool HasEditor = true;
+		/** @brief Whether every name in the tree is cut to 8.3, see @ref ProfileUsesShortNames() */
+		bool ShortNames = false;
+		/** @brief Whether the original files the level scripts read go into the tree, see @ref ProfileBundlesScriptSources() */
+		bool ScriptSources = false;
 		/** @brief The apploader named by `--apploader=`, which `create-image` puts on the disc */
 		String ApploaderPath;
 		/** @brief The game ID named by `--game-id=`, see @ref DefaultGameCubeGameId */
@@ -332,7 +337,30 @@ namespace
 	*/
 	bool ProfileHasEditor(StringView value)
 	{
-		return !(value == "n64"_s || value == "dreamcast"_s || value == "ps2"_s || value == "gamecube"_s);
+		return !(value == "n64"_s || value == "dreamcast"_s || value == "ps2"_s || value == "gamecube"_s || value == "dos"_s);
+	}
+
+	/**
+		@brief Whether a target profile gets every name in its tree cut to 8.3
+
+		MS-DOS cuts a longer name it is asked for to eight characters and three of the extension, so the game finds
+		`Translations` as `TRANSLAT` there, but only if that is the name on the disk.
+	*/
+	bool ProfileUsesShortNames(StringView value)
+	{
+		return (value == "dos"_s);
+	}
+
+	/**
+		@brief Whether a target profile gets the original files its level scripts read in its tree
+
+		The game reads what a level script includes, the layers of other levels and the animations it loads from the
+		files of the original game (see @ref BundleScriptSources()). Only MS-DOS runs the scripts without the original
+		files next to the content.
+	*/
+	bool ProfileBundlesScriptSources(StringView value)
+	{
+		return (value == "dos"_s);
 	}
 
 	bool TryParseProfile(StringView value, TargetProfile& profile, std::int32_t& defaultVideoDownscale, bool& isN64, bool& lz4Images,
@@ -346,7 +374,7 @@ namespace
 		if (value == "desktop"_s) {
 			profile = TargetProfile::Desktop;
 		} else if (value == "console"_s || value == "dreamcast"_s || value == "wii"_s || value == "gamecube"_s ||
-				value == "psp"_s || value == "ps2"_s || value == "n64"_s) {
+				value == "psp"_s || value == "ps2"_s || value == "n64"_s || value == "dos"_s) {
 			// The consoles all consume the same staged tree, so they share one profile - only the cinematics
 			// are decided per platform, so that is tracked separately
 			profile = TargetProfile::Console;
@@ -375,10 +403,13 @@ namespace
 		LOGI("                         originals, and is what makes a console or web tree self-contained when");
 		LOGI("                         the two halves are not kept together");
 		LOGI("    --target=<profile>   desktop (default) | console | dreamcast | wii | gamecube | psp | ps2 | n64 |");
-		LOGI("                         emscripten. dreamcast, ps2, gamecube and n64 get their sprite sheets and");
+		LOGI("                         dos | emscripten. dreamcast, ps2, gamecube and n64 get their sprite sheets and");
 		LOGI("                         tilesets in LZ4, and dreamcast, gamecube and ps2 the frames of their");
 		LOGI("                         re-encoded cinematics too, which only their builds decode. Their builds");
-		LOGI("                         have no level editor either, so its texts are left out of the translations");
+		LOGI("                         have no level editor either, so its texts are left out of the translations.");
+		LOGI("                         dos has no editor too and gets every name cut to 8.3 (one that would be");
+		LOGI("                         another file's gets an alias listed in LONGNAME.MAP), and the original");
+		LOGI("                         files its level scripts read in \"Source\", which goes next to \"Content\"");
 		LOGI("    --n64-tools=<dir>    libdragon toolchain (or its \"bin\") for --target=n64, if N64_INST is not set.");
 		LOGI("                         That profile stores the sound effects, the music and the cinematics in");
 		LOGI("                         libdragon's formats, made with audioconv64, and videoconv64 with ffmpeg,");
@@ -417,15 +448,19 @@ namespace
 		LOGI("    Replaces the \"Content\" directory of an already built console disc or ROM image with <dir>,");
 		LOGI("    keeping its bootstrap and its executable exactly as they are - so the image can be given new game");
 		LOGI("    data without the console toolchain it was built with. Reads a Dreamcast \".cdi\", a PlayStation 2");
-		LOGI("    \".iso\", a GameCube \".iso\" and a Nintendo 64 \".z64\"; <dir> is a directory prepared by");
-		LOGI("    \"convert --target=dreamcast\", \"--target=ps2\", \"--target=gamecube\" or \"--target=n64\". The image");
+		LOGI("    \".iso\", a GameCube \".iso\", a Nintendo 64 \".z64\" and a \".zip\" of the MS-DOS build; <dir> is a");
+		LOGI("    directory prepared by \"convert --target=dreamcast\", \"--target=ps2\", \"--target=gamecube\",");
+		LOGI("    \"--target=n64\" or \"--target=dos\". The image");
 		LOGI("    is rewritten in place if no target is given, and a \".cdi\" grows only if the new content does not fit");
 		LOGI("    in the space the disc already has");
 		LOGI("  swap-content <source image> [<target image>] --source=<dir> [--content=<dir>] [options]");
 		LOGI("    The same, converting the original game files in --source= first, for the console the image is for");
 		LOGI("    (a \".z64\" is n64, a \".cdi\" dreamcast, an image starting with a GameCube disc header gamecube,");
-		LOGI("    anything else ps2, unless --target= says otherwise); --content= is then the game's own content, as");
-		LOGI("    for \"convert\", and the options of \"convert\" apply");
+		LOGI("    a ZIP archive with the MS-DOS build of the game dos, anything else ps2, unless --target= says");
+		LOGI("    otherwise); --content= is then the game's own content, as for \"convert\", and the options of");
+		LOGI("    \"convert\" apply");
+		LOGI("    A ZIP archive of the MS-DOS build is told by the executable in it, the \"Content\" next to it is");
+		LOGI("    replaced and everything else is taken over as it is");
 		LOGI("  create-image <executable .dol> <target .iso> --content=<dir> --apploader=<file> [--target=gamecube]");
 		LOGI("               [--game-id=<id>] [--title=<name>]");
 		LOGI("    Makes a bootable GameCube disc image: an ISO 9660 volume with the executable and <dir> as \"Content\",");
@@ -462,6 +497,8 @@ namespace
 			LOGE("Unknown target profile \"{}\"", options.ProfileName);
 			return false;
 		}
+		options.ShortNames = ProfileUsesShortNames(options.ProfileName);
+		options.ScriptSources = ProfileBundlesScriptSources(options.ProfileName);
 
 		// A profile that names a downscale of its own supplies it unless the command line already did, so
 		// "--target=ps2" alone produces what that console actually plays
@@ -684,6 +721,348 @@ namespace
 		return success;
 	}
 
+	/** @brief Name of the list of long names of a tree cut to 8.3, which goes next to the executable, as `nCine::Backends::DosPlatform::LongNameMapFile` */
+	constexpr StringView LongNameMapFile = "LONGNAME.MAP"_s;
+
+	/** @brief A long name that MS-DOS can't cut to the name the file has in the tree, see @ref ShortenNames() */
+	struct LongNameEntry {
+		/** @brief Path relative to the root with the long names, in lowercase */
+		String LongPath;
+		/** @brief Path relative to the root with the names in the tree */
+		String ShortPath;
+	};
+
+	/** @brief Returns `true` if MS-DOS accepts the character in a name */
+	bool IsDosNameCharacter(char c)
+	{
+		return ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '!' ||
+			c == '#' || c == '$' || c == '%' || c == '&' || c == '\'' || c == '(' || c == ')' || c == '@' || c == '^' || c == '`' ||
+			c == '{' || c == '}' || c == '~');
+	}
+
+	/** @brief The characters MS-DOS accepts, the others replaced by an underscore */
+	String ToDosNameCharacters(StringView value)
+	{
+		String result = value;
+		for (char& c : result) {
+			if (!IsDosNameCharacter(c)) {
+				c = '_';
+			}
+		}
+		return result;
+	}
+
+	/**
+		@brief Renames everything in a directory tree to the 8.3 name MS-DOS cuts a longer name to
+
+		A name that can't be told apart within 8.3 from one already there, or that MS-DOS can't express, gets a name
+		of its own the way Windows makes them (`HH24_L~1.J2L`) and is listed in @p longNames, which go into
+		@ref LongNameMapFile of the game directory --- the game finds the file by its long name through it (see
+		`nCine::Backends::DosPlatform::LoadLongNameMap()`). The first of the names in alphabetical order keeps the name
+		MS-DOS cuts it to.
+
+		@param path			Directory to rename the content of
+		@param longPath		The directory relative to the game directory with the long names, in lowercase
+		@param shortPath	The directory relative to the game directory with the names in the tree
+		@param longNames	Long names that don't lead to their files without the list
+		@param separateTree	A directory of the top level that is left alone, a tree of its own (MS-DOS keeps its name)
+	*/
+	void ShortenNames(StringView path, StringView longPath, StringView shortPath, SmallVector<LongNameEntry, 0>& longNames, StringView separateTree = {})
+	{
+		struct Item {
+			String Path;
+			String ShortName;
+			bool IsDirectory;
+			bool NeedsAlias;
+		};
+		SmallVector<Item, 0> items;
+		for (auto item : fs::Directory(path)) {
+			if (!separateTree.empty() && fs::GetFileName(item) == separateTree) {
+				continue;
+			}
+			items.push_back({ String(item), {}, fs::DirectoryExists(item), false });
+		}
+		std::sort(items.begin(), items.end(), [](const Item& a, const Item& b) {
+			return StringView(a.Path) < StringView(b.Path);
+		});
+
+		// The names MS-DOS cuts them to first, so that an alias never takes the name another file is found by
+		SmallVector<String, 0> takenNames;
+		if (!separateTree.empty()) {
+			takenNames.emplace_back(StringUtils::lowercase(separateTree));
+		}
+		const auto isTaken = [&takenNames](StringView shortName) {
+			String shortNameLower = StringUtils::lowercase(shortName);
+			for (const String& takenName : takenNames) {
+				if (takenName == shortNameLower) {
+					return true;
+				}
+			}
+			return false;
+		};
+		for (Item& item : items) {
+			StringView name = fs::GetFileName(item.Path);
+
+			// Up to 8 characters before the first dot and up to 3 after it, a directory has no extension
+			StringView baseName = name, extension;
+			StringView dot = name.find('.');
+			if (!dot.empty()) {
+				baseName = name.prefix(dot.begin());
+				extension = name.suffix(dot.end());
+			}
+			item.ShortName = baseName.prefix(std::min<std::size_t>(baseName.size(), 8));
+			if (!item.IsDirectory && !extension.empty()) {
+				item.ShortName = item.ShortName + "."_s + extension.prefix(std::min<std::size_t>(extension.size(), 3));
+			}
+
+			bool usable = !baseName.empty() && !extension.contains('.') && !(item.IsDirectory && !extension.empty());
+			for (char c : name) {
+				if (c != '.' && !IsDosNameCharacter(c)) {
+					usable = false;
+				}
+			}
+			if (!usable || isTaken(item.ShortName)) {
+				item.NeedsAlias = true;
+			} else {
+				takenNames.emplace_back(StringUtils::lowercase(item.ShortName));
+			}
+		}
+
+		for (Item& item : items) {
+			StringView name = fs::GetFileName(item.Path);
+			if (item.NeedsAlias) {
+				// The first characters of the name and a number after a tilde, the extension cut as usual
+				StringView baseName = name, extension;
+				if (!item.IsDirectory) {
+					StringView dot = name.findLast('.');
+					if (!dot.empty() && dot.begin() != name.begin()) {
+						baseName = name.prefix(dot.begin());
+						extension = name.suffix(dot.end());
+					}
+				}
+				String base = ToDosNameCharacters(baseName);
+				String extensionPart = (extension.empty() ? String() : String("."_s + ToDosNameCharacters(extension.prefix(std::min<std::size_t>(extension.size(), 3)))));
+				String alias;
+				for (std::int32_t number = 1; number < 10000; number++) {
+					String suffix = String("~"_s + String(std::to_string(number).c_str()));
+					alias = StringView(base).prefix(std::min<std::size_t>(base.size(), 8 - suffix.size())) + suffix + extensionPart;
+					if (!isTaken(alias)) {
+						break;
+					}
+				}
+				takenNames.emplace_back(StringUtils::lowercase(alias));
+				item.ShortName = Death::move(alias);
+				LOGI("\"{}\" is named \"{}\", within 8.3 it would be another file", item.Path, item.ShortName);
+			}
+		}
+
+		// Windows gives a long name a short one of its own, which may be the very name another item gets here, so the
+		// items to rename take a temporary name first, there's no long name left in the directory then
+		SmallVector<String, 0> currentPaths;
+		currentPaths.reserve(items.size());
+		for (Item& item : items) {
+			String& currentPath = currentPaths.emplace_back(item.Path);
+			if (item.ShortName == fs::GetFileName(item.Path)) {
+				continue;
+			}
+			for (std::int32_t number = 1; number < 100000; number++) {
+				String temporary = fs::CombinePath(path, String("~ap"_s + String(std::to_string(number).c_str()) + ".tmp"_s));
+				if (!fs::Exists(temporary)) {
+					if (fs::Move(item.Path, temporary)) {
+						currentPath = Death::move(temporary);
+					}
+					break;
+				}
+			}
+		}
+
+		for (std::size_t i = 0; i < items.size(); i++) {
+			Item& item = items[i];
+			StringView name = fs::GetFileName(item.Path);
+			String longItemPath = (longPath.empty() ? StringUtils::lowercase(name) : String(longPath + "/"_s + StringUtils::lowercase(name)));
+			String shortItemPath = (shortPath.empty() ? item.ShortName : String(shortPath + "/"_s + item.ShortName));
+			if (item.NeedsAlias) {
+				longNames.push_back({ longItemPath, shortItemPath });
+			}
+
+			String shortItem = fs::CombinePath(path, item.ShortName);
+			if (item.ShortName != name && !fs::Move(currentPaths[i], shortItem)) {
+				LOGW("Cannot rename \"{}\" to \"{}\"", item.Path, shortItem);
+				continue;
+			}
+			if (item.IsDirectory) {
+				ShortenNames(shortItem, longItemPath, shortItemPath, longNames);
+			}
+		}
+	}
+
+	/** @brief Returns `true` if a file a level script names is one the game reads from the original files on MS-DOS */
+	bool IsScriptSourceFile(StringView name)
+	{
+		// Not the music formats the MS-DOS build has no decoder for (OGG, MP3), nor the cinematics, nor tile sets, which the
+		// scripts take from the converted ones (see Scripting::GetTileSetName())
+		static constexpr StringView Extensions[] = {
+			"asc"_s, "j2as"_s, "j2a"_s, "j2l"_s, "j2b"_s, "j2d"_s, "wav"_s, "it"_s, "xm"_s, "s3m"_s, "mod"_s, "png"_s, "bmp"_s, "txt"_s
+		};
+		StringView dot = name.findLast('.');
+		if (dot.empty() || name.contains(".."_s) || name.contains(':') || name.hasPrefix('/') || name.hasPrefix('\\')) {
+			return false;
+		}
+		String extension = StringUtils::lowercase(name.suffix(dot.end()));
+		for (StringView knownExtension : Extensions) {
+			if (extension == knownExtension) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @brief Adds the files with an extension in a directory tree to a list */
+	void CollectFiles(StringView path, StringView extension, SmallVector<String, 0>& files)
+	{
+		for (auto item : fs::Directory(path)) {
+			if (fs::DirectoryExists(item)) {
+				CollectFiles(item, extension, files);
+			} else if (StringUtils::lowercase(fs::GetFileName(item)).hasSuffix(extension)) {
+				files.emplace_back(item);
+			}
+		}
+	}
+
+	/**
+		@brief Copies the original files the level scripts of a tree read into its `Source`
+
+		The game takes what a script includes, the layers of other levels and the animations it loads from the files of
+		the original game, which a tree for a target without them has to carry (see @ref ProfileBundlesScriptSources()).
+		Every name of such a file in quotes in a script, or in a file it includes, is looked up among the original files,
+		and so are the animation files of the original game, which `jjAnimSets[].load()` reads. A name in a comment is
+		copied too, which costs only the space.
+	*/
+	void BundleScriptSources(StringView originalsPath, StringView outputPath)
+	{
+		SmallVector<String, 0> pending;
+		CollectFiles(outputPath, ".j2as"_s, pending);
+		if (pending.empty()) {
+			return;
+		}
+
+		const String sourcePath = fs::CombinePath(outputPath, "Source"_s);
+		SmallVector<String, 0> bundled;
+		std::uint64_t bundledSize = 0;
+		// Returns the original file if it has just been copied
+		const auto bundle = [&](StringView name) -> String {
+			String key = StringUtils::lowercase(name);
+			for (const String& bundledName : bundled) {
+				if (bundledName == key) {
+					return {};
+				}
+			}
+			String originalPath = fs::FindPathCaseInsensitive(fs::CombinePath(originalsPath, name));
+			if (!fs::IsReadableFile(originalPath)) {
+				return {};
+			}
+			// Music a level plays already is in the content, where the game looks first
+			if (fs::IsReadableFile(fs::FindPathCaseInsensitive(fs::CombinePath({ outputPath, "Music"_s, fs::GetFileName(name) })))) {
+				return {};
+			}
+			bundled.emplace_back(Death::move(key));
+			String targetPath = fs::CombinePath(sourcePath, name);
+			fs::CreateDirectories(fs::GetDirectoryName(targetPath));
+			if (!fs::Copy(originalPath, targetPath)) {
+				LOGW("Cannot copy \"{}\" to \"{}\"", originalPath, targetPath);
+				return {};
+			}
+			bundledSize += std::uint64_t(fs::GetFileSize(originalPath));
+			return originalPath;
+		};
+
+		LOGI("Copying the original files the level scripts read...");
+		for (StringView name : { "Anims.j2a"_s, "AnimsSw.j2a"_s, "plus.j2a"_s, "Plus.j2d"_s }) {
+			bundle(name);
+		}
+		while (!pending.empty()) {
+			String scriptPath = pending.pop_back_val();
+			auto s = fs::Open(scriptPath, FileAccess::Read);
+			const std::int64_t size = s->GetSize();
+			if (!s->IsValid() || size <= 0 || size > 16 * 1024 * 1024) {
+				continue;
+			}
+			String text{NoInit, std::size_t(size)};
+			if (s->Read(text.data(), size) != size) {
+				continue;
+			}
+
+			// Every string in quotes on one line that names a file of a known kind
+			for (std::size_t i = 0; i < text.size(); i++) {
+				const char quote = text[i];
+				if (quote != '"' && quote != '\'') {
+					continue;
+				}
+				std::size_t end = i + 1;
+				while (end < text.size() && text[end] != quote && text[end] != '\n' && end - i < 260) {
+					end++;
+				}
+				if (end >= text.size() || text[end] != quote) {
+					continue;
+				}
+				StringView name = StringView(text).slice(i + 1, end);
+				i = end;
+				if (!IsScriptSourceFile(name)) {
+					continue;
+				}
+				String originalPath = bundle(name);
+				String lowercaseName = StringUtils::lowercase(name);
+				if (!originalPath.empty() && (lowercaseName.hasSuffix(".asc"_s) || lowercaseName.hasSuffix(".j2as"_s))) {
+					// What it includes and names is needed too
+					pending.push_back(Death::move(originalPath));
+				}
+			}
+		}
+		LOGI("{} original files the level scripts read are in \"{}\", {:.1f} MB", bundled.size(), sourcePath, bundledSize / (1024.0 * 1024.0));
+	}
+
+	/** @brief Writes the long names into @ref LongNameMapFile in a directory, a line each with the two paths separated by a colon */
+	bool WriteLongNameMap(StringView path, SmallVectorImpl<LongNameEntry>& longNames)
+	{
+		if (longNames.empty()) {
+			return true;
+		}
+
+		std::sort(longNames.begin(), longNames.end(), [](const LongNameEntry& a, const LongNameEntry& b) {
+			return StringView(a.LongPath) < StringView(b.LongPath);
+		});
+		String mapPath = fs::CombinePath(path, LongNameMapFile);
+		auto s = fs::Open(mapPath, FileAccess::Write);
+		if (!s->IsValid()) {
+			LOGE("Cannot create \"{}\"", mapPath);
+			return false;
+		}
+		for (const LongNameEntry& entry : longNames) {
+			// The game splits the line at the last colon, the short path never has one
+			String line = entry.LongPath + ":"_s + entry.ShortPath + "\n"_s;
+			s->Write(line.data(), std::int64_t(line.size()));
+		}
+		LOGI("{} names are listed in \"{}\"", longNames.size(), mapPath);
+		return true;
+	}
+
+	/**
+		@brief Renames everything in a tree to 8.3, and lists the long names that need it in @ref LongNameMapFile at its root
+
+		The tree is the `Content` of the game directory, its `Source` (see @ref BundleScriptSources()) goes next to it there,
+		and so does the list, which has the paths of both relative to the game directory.
+	*/
+	bool ShortenNames(StringView path)
+	{
+		SmallVector<LongNameEntry, 0> longNames;
+		ShortenNames(path, "content"_s, "Content"_s, longNames, "Source"_s);
+		String sourcePath = fs::CombinePath(path, "Source"_s);
+		if (fs::DirectoryExists(sourcePath)) {
+			ShortenNames(sourcePath, "source"_s, "Source"_s, longNames);
+		}
+		return WriteLongNameMap(path, longNames);
+	}
+	
 	/** @brief Leaves the texts of the level editor out of the translations of a tree whose target has no editor */
 	void RemoveEditorTranslations(StringView contentPath)
 	{
@@ -999,7 +1378,34 @@ namespace
 				fs::GetLastModificationTime(animsPath).ToUnixMilliseconds());
 		}
 
+		if (options.ScriptSources) {
+			BundleScriptSources(layout.OriginalsPath, outputPath);
+		}
+
+		if (options.ShortNames) {
+			LOGI("Cutting names to 8.3...");
+			if (!ShortenNames(outputPath)) {
+				return false;
+			}
+		}
+
 		return true;
+	}
+
+	/** @brief Replaces the content of a cartridge, a disc image or a ZIP archive of the MS-DOS build, whichever it is */
+	bool SwapContentOfImage(StringView sourcePath, StringView targetPath, StringView contentPath, bool dosArchive)
+	{
+		if (dosArchive) {
+			return AssetPacker::DosArchive::SwapContent(sourcePath, targetPath, contentPath);
+		}
+		if (AssetPacker::DosArchive::IsZipArchive(sourcePath)) {
+			LOGE("\"{}\" is a ZIP archive, but it does not contain the MS-DOS build of the game", fs::GetFileName(sourcePath));
+			return false;
+		}
+		if (AssetPacker::CartridgeImage::IsCartridgeImage(sourcePath)) {
+			return AssetPacker::CartridgeImage::SwapContent(sourcePath, targetPath, contentPath);
+		}
+		return AssetPacker::DiscImage::SwapContent(sourcePath, targetPath, contentPath);
 	}
 
 	/**
@@ -1028,10 +1434,17 @@ namespace
 		conversion.SkipNonEpisodeLevels = options.SkipNonEpisodeLevels;
 		conversion.N64Tools = options.N64Tools;
 		const bool gameCube = AssetPacker::DiscImage::IsGameCubeImage(options.SourcePath);
+		// Told by the executable in it, an archive that doesn't hold the MS-DOS build isn't taken for a disc image either
+		const bool dosArchive = AssetPacker::DosArchive::IsDosArchive(options.SourcePath);
+		if (!dosArchive && AssetPacker::DosArchive::IsZipArchive(options.SourcePath)) {
+			LOGE("\"{}\" is a ZIP archive, but it does not contain the MS-DOS build of the game", fs::GetFileName(options.SourcePath));
+			return false;
+		}
 		if (conversion.ProfileName.empty()) {
 			conversion.ProfileName = (AssetPacker::CartridgeImage::IsCartridgeImage(options.SourcePath) ? "n64"_s
 				: AssetPacker::DiscImage::IsDiscJugglerImage(options.SourcePath) ? "dreamcast"_s
 				: gameCube ? "gamecube"_s
+				: dosArchive ? "dos"_s
 				: "ps2"_s);
 			LOGI("\"{}\" is an image for the \"{}\" profile", fs::GetFileName(options.SourcePath), conversion.ProfileName);
 		}
@@ -1068,9 +1481,7 @@ namespace
 
 		bool success = ConvertGameData(conversion);
 		if (success) {
-			success = (AssetPacker::CartridgeImage::IsCartridgeImage(options.SourcePath)
-				? AssetPacker::CartridgeImage::SwapContent(options.SourcePath, options.TargetPath, conversion.TargetPath)
-				: AssetPacker::DiscImage::SwapContent(options.SourcePath, options.TargetPath, conversion.TargetPath));
+			success = SwapContentOfImage(options.SourcePath, options.TargetPath, conversion.TargetPath, dosArchive);
 		}
 		fs::RemoveDirectoryRecursive(conversion.TargetPath);
 		return success;
@@ -1117,9 +1528,8 @@ namespace
 					if (!options.SourceOverride.empty()) {
 						success = SwapContentFromSource(options);
 					} else {
-						success = (AssetPacker::CartridgeImage::IsCartridgeImage(options.SourcePath)
-							? AssetPacker::CartridgeImage::SwapContent(options.SourcePath, options.TargetPath, options.ContentOverride)
-							: AssetPacker::DiscImage::SwapContent(options.SourcePath, options.TargetPath, options.ContentOverride));
+						success = SwapContentOfImage(options.SourcePath, options.TargetPath, options.ContentOverride,
+							AssetPacker::DosArchive::IsDosArchive(options.SourcePath));
 					}
 					break;
 				case Command::VerifyFormats:

@@ -1,4 +1,4 @@
-#include "EffectSystem.h"
+﻿#include "EffectSystem.h"
 #include "../ContentResolver.h"
 #include "../ILevelHandler.h"
 #include "../PreferencesCache.h"
@@ -179,6 +179,12 @@ namespace Jazz2::Effects
 		{
 			return Colorf(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.A);
 		}
+
+		// What the smoke takes over of the motion of a shooter, a jump lifts it only a little
+		Vector2f GetCarriedSpeed(Vector2f speed)
+		{
+			return Vector2f(speed.X, speed.Y < 0.0f ? std::max(speed.Y * 0.3f, -1.2f) : speed.Y);
+		}
 	}
 
 	EffectSystem::EffectSystem(ILevelHandler* levelHandler)
@@ -211,6 +217,8 @@ namespace Jazz2::Effects
 		_pulses.clear();
 		_bodies.clear();
 		_emitters.clear();
+		_shooters.clear();
+		_gusts.clear();
 		for (auto& a : _attachments) {
 			a.Active = false;
 		}
@@ -677,7 +685,7 @@ namespace Jazz2::Effects
 		p.RingSpeed = ringSpeed;
 	}
 
-	std::uint16_t EffectSystem::AddEmitter(Actors::ActorBase* anchor)
+	std::uint16_t EffectSystem::AddEmitter(Actors::ActorBase* anchor, Vector2f pos)
 	{
 		if (anchor == nullptr) {
 			return NoEmitter;
@@ -692,28 +700,106 @@ namespace Jazz2::Effects
 		if (index >= NoEmitter) {
 			return NoEmitter;
 		}
+
+		// One shooter for all the clouds of the same actor
+		std::size_t shooterIndex = _shooters.size();
+		for (std::size_t i = 0; i < _shooters.size(); i++) {
+			if (!_shooters[i].Active) {
+				if (shooterIndex == _shooters.size()) {
+					shooterIndex = i;
+				}
+			} else if (_shooters[i].Anchor.lock().get() == anchor) {
+				shooterIndex = i;
+				break;
+			}
+		}
+		if (shooterIndex >= NoEmitter) {
+			return NoEmitter;
+		}
+		if (shooterIndex == _shooters.size()) {
+			_shooters.emplace_back().Active = false;
+		}
+		Shooter& shooter = _shooters[shooterIndex];
+		if (!shooter.Active) {
+			shooter.Anchor = anchor->shared_from_this();
+			shooter.Pos = anchor->GetPos();
+			shooter.Velocity = GetCarriedSpeed(anchor->GetSpeed());
+			shooter.Active = true;
+		}
+		shooter.Idle = 0.0f;
+
 		if (index == _emitters.size()) {
 			_emitters.emplace_back();
 		}
-
 		Emitter& em = _emitters[index];
-		em.Anchor = anchor->shared_from_this();
-		em.Pos = anchor->GetPos();
-		em.Center = em.Pos;
+		em.Center = pos;
 		em.Sum = Vector2f::Zero;
 		// The gas leaves the gun with most of the motion of the shooter, but in a fast fall the air holds it back
-		const Vector2f speed = anchor->GetSpeed();
+		const Vector2f speed = GetCarriedSpeed(anchor->GetSpeed());
 		const float fall = std::clamp((speed.Y - 2.0f) / 6.0f, 0.0f, 1.0f);
 		em.Drift = Vector2f(speed.X * 0.75f, speed.Y * 0.75f * (1.0f - 0.6f * fall));
+		em.Ride = Vector2f::Zero;
+		em.Stretch = Vector2f::Zero;
 		em.Count = 0;
 		em.Seed = _random.Next();
 		em.Age = 0.0f;
+		em.Shooter = (std::uint16_t)shooterIndex;
+		em.Active = false;
+		// Fired into a cloud that still hangs there, it does the same on walls, so the two don't part
+		for (const Emitter& other : _emitters) {
+			if (other.Active && (other.Center - pos).SqrLength() < 32.0f * 32.0f) {
+				em.Seed = other.Seed;
+				break;
+			}
+		}
 		em.Active = true;
 		return (std::uint16_t)index;
 	}
 
 	void EffectSystem::UpdateEmitters(float timeMult)
 	{
+		for (Shooter& s : _shooters) {
+			if (!s.Active) {
+				continue;
+			}
+			s.Idle += timeMult;
+			if (s.Idle >= ShooterFrames) {
+				s.Active = false;
+				s.Anchor.reset();
+				continue;
+			}
+
+			Vector2f velocity = Vector2f::Zero;
+			if (auto anchor = s.Anchor.lock()) {
+				Vector2f pos = anchor->GetPos();
+				Vector2f delta = pos - s.Pos;
+				s.Pos = pos;
+				// A warp is no movement that would push the smoke
+				if (delta.SqrLength() < 40.0f * 40.0f) {
+					velocity = GetCarriedSpeed(delta / std::max(timeMult, 0.05f));
+				}
+			}
+			s.Velocity += (velocity - s.Velocity) * std::min(1.0f, 0.5f * timeMult);
+		}
+
+		for (std::size_t i = 0; i < _gusts.size();) {
+			Gust& g = _gusts[i];
+			g.Age += timeMult;
+			if (g.Age >= GustFrames) {
+				_gusts[i] = _gusts.back();
+				_gusts.pop_back();
+				continue;
+			}
+			// The whirls travel on with what they carry, widen and die down
+			const float decay = std::exp(-timeMult / GustDecay);
+			g.Pos += g.Dir * (g.Strength * 0.45f * timeMult);
+			g.Strength *= decay;
+			g.Swirl *= decay;
+			g.Burst *= decay;
+			g.Radius += 0.3f * timeMult;
+			i++;
+		}
+
 		for (Emitter& em : _emitters) {
 			if (!em.Active) {
 				continue;
@@ -721,7 +807,6 @@ namespace Jazz2::Effects
 			em.Age += timeMult;
 			if (em.Age >= EmitterFrames) {
 				em.Active = false;
-				em.Anchor.reset();
 				continue;
 			}
 
@@ -731,27 +816,112 @@ namespace Jazz2::Effects
 			em.Sum = Vector2f::Zero;
 			em.Count = 0;
 
-			Vector2f shooterVelocity = Vector2f::Zero;
-			if (auto anchor = em.Anchor.lock()) {
-				Vector2f pos = anchor->GetPos();
-				Vector2f delta = pos - em.Pos;
-				em.Pos = pos;
-				// A warp is no movement that would push the smoke
-				if (delta.SqrLength() < 40.0f * 40.0f) {
-					shooterVelocity = delta / std::max(timeMult, 0.05f);
-				}
-			}
-
 			// The shooter pushes the whole cloud along while passing through it, and the air slows it down again
+			const Shooter& shooter = _shooters[em.Shooter];
 			constexpr float BodyRadius = 24.0f;
-			float distance = (em.Center - em.Pos).Length();
+			float distance = (em.Center - shooter.Pos).Length();
 			if (distance < BodyRadius) {
 				float weight = 1.0f - distance / BodyRadius;
 				weight *= weight;
-				em.Drift += (shooterVelocity - em.Drift) * std::min(1.0f, 0.12f * weight * timeMult);
+				em.Drift += (shooter.Velocity - em.Drift) * std::min(1.0f, 0.12f * weight * timeMult);
 			}
 			em.Drift *= std::exp(-2.2f / 60.0f * timeMult);
 		}
+
+		// Clouds that overlap drag each other along, so they move as one mass of smoke
+		constexpr float CouplingRadius = 36.0f;
+		for (std::size_t i = 0; i < _emitters.size(); i++) {
+			Emitter& a = _emitters[i];
+			if (!a.Active) {
+				continue;
+			}
+			for (std::size_t j = i + 1; j < _emitters.size(); j++) {
+				Emitter& b = _emitters[j];
+				const float sqrDistance = (a.Center - b.Center).SqrLength();
+				if (!b.Active || sqrDistance >= CouplingRadius * CouplingRadius) {
+					continue;
+				}
+				const float weight = 1.0f - std::sqrt(sqrDistance) / CouplingRadius;
+				const Vector2f pull = (b.Drift - a.Drift) * std::min(0.5f, 0.1f * weight * timeMult);
+				a.Drift += pull;
+				b.Drift -= pull;
+			}
+		}
+
+		for (Emitter& em : _emitters) {
+			if (!em.Active) {
+				continue;
+			}
+			// What is still to come out follows the gun part of the way, so a moving gun trails its smoke in one piece
+			constexpr float MaxRide = 2.0f;
+			Vector2f ride = (_shooters[em.Shooter].Velocity - em.Drift) * 0.4f;
+			const float rideSpeed = ride.Length();
+			em.Ride = (rideSpeed > MaxRide ? ride * (MaxRide / rideSpeed) : ride);
+			// The air it flies through draws the cloud out
+			const float speed = em.Drift.Length();
+			em.Stretch = (speed > 0.2f ? em.Drift * (0.003f * std::min(speed, 5.0f) / (speed * speed)) : Vector2f::Zero);
+		}
+	}
+
+	Vector2f EffectSystem::GetWind(const Particle& p, Vector2f drift) const
+	{
+		Vector2f wind = Vector2f::Zero;
+
+		for (const Gust& g : _gusts) {
+			// A shot blows away what other shots left in the air, not its own smoke
+			float older = 1.0f;
+			if (g.Emitter == NoEmitter) {
+				older = (p.Age - g.Age - 1.0f) / 6.0f;
+				if (older <= 0.0f) {
+					continue;
+				}
+			} else if (p.Emitter == g.Emitter) {
+				continue;
+			}
+			const Vector2f r = (p.Pos - g.Pos) / g.Radius;
+			const float sqrDistance = r.SqrLength();
+			if (sqrDistance > 5.0f) {
+				continue;
+			}
+			const float e = std::exp(-sqrDistance) * std::min(older, 1.0f);
+			const float along = r.X * g.Dir.X + r.Y * g.Dir.Y;
+			const float across = r.Y * g.Dir.X - r.X * g.Dir.Y;
+			const float forward = g.Strength * e * (1.0f - 2.0f * across * across);
+			const float sideways = g.Strength * e * 2.0f * across * along;
+			const float turn = g.Swirl * g.Radius * e;
+			const float out = g.Burst * e;
+			wind.X += g.Dir.X * forward - g.Dir.Y * sideways - r.Y * turn + r.X * out;
+			wind.Y += g.Dir.Y * forward + g.Dir.X * sideways + r.X * turn + r.Y * out;
+		}
+
+		// A body pushes the air ahead out of its way and pulls the air behind along
+		constexpr float BodyRadius = 18.0f;
+		for (const Shooter& s : _shooters) {
+			if (!s.Active) {
+				continue;
+			}
+			const Vector2f r = (p.Pos - s.Pos) / BodyRadius;
+			const float sqrDistance = r.SqrLength();
+			if (sqrDistance > 5.0f) {
+				continue;
+			}
+			// Against the air of the cloud, which may be moving along already
+			const Vector2f motion = s.Velocity - drift;
+			const float speed = motion.Length();
+			if (speed < 0.4f) {
+				continue;
+			}
+			const Vector2f dir = motion / speed;
+			const float strength = 0.5f * (speed - 0.4f) * std::exp(-sqrDistance);
+			const float along = r.X * dir.X + r.Y * dir.Y;
+			const float across = r.Y * dir.X - r.X * dir.Y;
+			const float forward = strength * (1.0f - 2.0f * across * across);
+			const float sideways = strength * 2.0f * across * along;
+			wind.X += dir.X * forward - dir.Y * sideways;
+			wind.Y += dir.Y * forward + dir.X * sideways;
+		}
+
+		return wind;
 	}
 
 	void EffectSystem::UpdateParticles(float timeMult)
@@ -775,18 +945,27 @@ namespace Jazz2::Effects
 			}
 			// The cloud drifts as one, the puffs still to come out included, so it stays together
 			Vector2f drift = Vector2f::Zero;
+			Vector2f cloudDrift = Vector2f::Zero;
 			if (p.Emitter != NoEmitter) {
 				Emitter& em = _emitters[p.Emitter];
+				cloudDrift = em.Drift;
 				drift = em.Drift * timeMult;
 				if (p.Age >= 0.0f) {
 					em.Sum += p.Pos;
 					em.Count++;
+					drift += em.Stretch * (Vector2f::Dot(p.Pos - em.Center, em.Drift) * timeMult);
+				} else {
+					drift += em.Ride * timeMult;
 				}
 			}
 			if (p.Age < 0.0f) {
 				p.Pos += drift;
 				i++;
 				continue;
+			}
+			// Smoke goes with the air that later shots and passing bodies set in motion
+			if (p.Kind == ParticleKind::Puff && (!_gusts.empty() || !_shooters.empty())) {
+				drift += GetWind(p, cloudDrift) * timeMult;
 			}
 
 			if (p.Drag > 0.0f) {
@@ -1086,6 +1265,10 @@ namespace Jazz2::Effects
 
 				auto& v = GetVertices(p.Depth, DrawMode::Dithered);
 				if (pass == 0) {
+					// Haze around smoke that was spread out, it joins the puffs that drifted apart
+					if (p.Timer > 0.01f) {
+						PutDisc(v, p.Pos, radius * 2.3f, layer(1.5f, 0.2f * p.Timer));
+					}
 					PutDisc(v, p.Pos + Vector2f(0.0f, 0.15f * radius), radius * 1.55f, layer(1.5f, 0.6f));
 				} else {
 					PutDisc(v, p.Pos + Vector2f(0.0f, -0.2f * radius), radius, layer(0.0f, 0.45f));

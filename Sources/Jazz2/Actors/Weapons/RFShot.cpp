@@ -35,7 +35,7 @@ namespace Jazz2::Actors::Weapons
 		}
 
 		SetAnimation(state);
-		PlaySfx("Fire"_s, 0.4f);
+		PlayFireSfx("Fire"_s, 0.4f);
 
 		async_return true;
 	}

@@ -11,8 +11,9 @@ option(NCINE_DOWNLOAD_DEPENDENCIES "Download all build dependencies" ON)
 #  - Dreamcast: GCC 15.2 sh-elf crashes (ICE in gen_reg_rtx) during the LTO link
 #  - Nintendo 64: libdragon never tests LTO with its linker script and wrapped constructors
 #  - Amiga PowerPC (MorphOS, AmigaOS 4): their GCCs can't produce a usable LTO archive
+#  - MS-DOS: DJGPP's GCC is built without the linker plugin, which CMake's slim LTO objects in archives need
 #  - iOS: CMake's IPO probe always builds against the device SDK, so it fails for simulator builds
-cmake_dependent_option(NCINE_LINKTIME_OPTIMIZATION "Compile the game with link-time optimization when in release" ON "NOT NCINE_BUILD_ANDROID;NOT PLATFORM_DREAMCAST;NOT PLATFORM_N64;NOT PLATFORM_AMIGA;NOT PLATFORM_MORPHOS;NOT PLATFORM_AMIGAOS4;NOT IOS" OFF)
+cmake_dependent_option(NCINE_LINKTIME_OPTIMIZATION "Compile the game with link-time optimization when in release" ON "NOT NCINE_BUILD_ANDROID;NOT PLATFORM_DREAMCAST;NOT PLATFORM_N64;NOT PLATFORM_AMIGA;NOT PLATFORM_MORPHOS;NOT PLATFORM_AMIGAOS4;NOT PLATFORM_DOS;NOT IOS" OFF)
 if(NCINE_LINKTIME_OPTIMIZATION)
 	include(CheckIPOSupported)
 	check_ipo_supported(RESULT _ipoSupported OUTPUT _ipoOutput)
@@ -75,6 +76,9 @@ elseif(PLATFORM_AMIGA)
 	# Only the classic 68k Amiga, the PowerPC ones (AmigaOS 4.1, MorphOS) use SDL2
 	set(NCINE_NATIVE_WINDOW_BACKEND "Amiga")
 	set(NCINE_PLATFORM_SUMMARY "Amiga (AmigaOS 3.x, Intuition/CyberGraphX backend)")
+elseif(PLATFORM_DOS)
+	set(NCINE_NATIVE_WINDOW_BACKEND "Dos")
+	set(NCINE_PLATFORM_SUMMARY "MS-DOS (DJGPP, VESA backend)")
 else()
 	set(NCINE_NATIVE_WINDOW_BACKEND "")
 endif()
@@ -123,6 +127,13 @@ if(NOT NCINE_BUILD_ANDROID AND NOT WINDOWS_PHONE AND NOT WINDOWS_STORE AND NOT N
 		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "Software")
 		if(NOT NCINE_PREFERRED_RHI STREQUAL "Software")
 			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on Amiga (expected Software)")
+		endif()
+	elseif(PLATFORM_DOS)
+		# No 3D API worth targeting on MS-DOS, the software rasterizer presents into a VESA framebuffer
+		set(NCINE_PREFERRED_RHI "Software" CACHE STRING "Rendering backend on MS-DOS: Software")
+		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "Software")
+		if(NOT NCINE_PREFERRED_RHI STREQUAL "Software")
+			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on MS-DOS (expected Software)")
 		endif()
 	elseif(PLATFORM_N64)
 		# Fixed-function RDP through libdragon's rdpq (its OpenGL is layered on the same pipeline)
@@ -225,11 +236,12 @@ endif()
 
 if(EMSCRIPTEN)
 	option(NCINE_WITH_THREADS "Enable Emscripten Pthreads support" OFF)
-elseif(PLATFORM_N64 OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_MORPHOS)
+elseif(PLATFORM_N64 OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_MORPHOS OR PLATFORM_DOS)
 	# Single-threaded:
 	#  - PS2: threads from libpthreadglue never get scheduled
 	#  - PS3, N64: no pthreads in the SDK
 	#  - Amiga: no std::thread in m68k-amigaos-gcc, and single-core machines anyway
+	#  - MS-DOS: no threads in the system at all
 	#  - MorphOS: <pthread.h> pulls exec's global `struct Task`, which clashes with the engine's Task<...>
 	# TODO: PS2 and PS3 have cycles to spare for a background asset loader
 	option(NCINE_WITH_THREADS "Enable support for threads" OFF)
@@ -347,9 +359,16 @@ if(PLATFORM_AMIGA)
 endif()
 
 # ── Reduced detail of the software renderer ───────────────────────────────────────────────────────────
-# For a CPU that cannot afford the full picture: the lightmap at a quarter of the resolution instead of a half,
-# the textured background sampled every second column, no blots behind the icons of the weapon wheel.
-cmake_dependent_option(NCINE_RHI_SOFTWARE_REDUCED_DETAIL "Software renderer trades some detail of the lighting and of the sky for speed" OFF "NCINE_PREFERRED_RHI STREQUAL Software" OFF)
+# For a CPU that cannot afford the full picture: the lightmap in 8x8-pixel cells, interpolated and combined in
+# integers, the textured background and screen-covering rotated layers in 2x2 blocks, glows filtered in fewer
+# columns and rows, rotated sprites sampled every second column, text colorized in integers, cheaper transitions,
+# less menu snow, no blots behind the icons of the weapon wheel. On by default on classic Amiga and MS-DOS.
+if(PLATFORM_AMIGA OR PLATFORM_DOS)
+	set(_reducedDetailDefault ON)
+else()
+	set(_reducedDetailDefault OFF)
+endif()
+cmake_dependent_option(NCINE_RHI_SOFTWARE_REDUCED_DETAIL "Software renderer trades some detail of the lighting, the sky and sprite filtering for speed" ${_reducedDetailDefault} "NCINE_PREFERRED_RHI STREQUAL Software" OFF)
 
 cmake_dependent_option(NCINE_WITH_BACKWARD "Enable integration with Backward library for exception handling" ON "(APPLE OR LINUX OR (WIN32 AND NOT WINDOWS_PHONE AND NOT WINDOWS_STORE)) AND NOT IOS AND NOT EMSCRIPTEN AND NOT NCINE_BUILD_ANDROID AND NOT VITA" OFF)
 # Only for consoles that get game data from the asset packer, which stores sprites and tilesets in LZ4
@@ -364,8 +383,8 @@ cmake_dependent_option(NCINE_WITH_MPG123 "Enable MP3 audio file support (libmpg1
 #  - Wii, GameCube, Dreamcast: memory
 #  - PS Vita, 3DS: CPU (and memory on the 3DS)
 #  - PS2: libopenmpt doesn't compile there
-#  - PSP, Amiga: see below
-if(PLATFORM_AMIGA OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_DREAMCAST OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR VITA)
+#  - PSP, Amiga, MS-DOS: see below
+if(PLATFORM_AMIGA OR PLATFORM_DOS OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_DREAMCAST OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR VITA)
 	set(_ncineXmpDefault ON)
 else()
 	set(_ncineXmpDefault OFF)
@@ -375,19 +394,20 @@ cmake_dependent_option(NCINE_WITH_XMP "Enable module (libxmp) audio file support
 if(NCINE_WITH_XMP)
 	# Never both decoders
 	set(NCINE_WITH_OPENMPT OFF)
-elseif(PLATFORM_N64 OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_AMIGA)
+elseif(PLATFORM_N64 OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_AMIGA OR PLATFORM_DOS)
 	# libopenmpt can't be used here, so without libxmp there's no music:
 	#  - PSP: the first module takes ~29 s to load (no double-precision unit)
 	#  - PS2: doesn't compile (ambiguous std::to_chars in newlib on GCC 15)
 	#  - N64: doesn't fit in 8 MB, and the ROM drops the music anyway
 	#  - Amiga: far too slow for a 68060
+	#  - MS-DOS: far too slow for a Pentium
 	set(NCINE_WITH_OPENMPT OFF)
 else()
 	cmake_dependent_option(NCINE_WITH_OPENMPT "Enable module (libopenmpt) audio file support" ON "NCINE_WITH_AUDIO" OFF)
 endif()
 
-# Only where AngelScript has native calling conventions (Emscripten through native thunks), the scripting API isn't registered for the generic one
-if(WIN32 OR APPLE OR ANDROID OR NCINE_BUILD_ANDROID OR EMSCRIPTEN OR NINTENDO_SWITCH OR VITA OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i[3-6]86|aarch64|arm64|arm.*|riscv64)$"))
+# Only where AngelScript has native calling conventions (Emscripten and MS-DOS through native thunks), the scripting API isn't registered for the generic one
+if(WIN32 OR APPLE OR ANDROID OR NCINE_BUILD_ANDROID OR EMSCRIPTEN OR PLATFORM_DOS OR NINTENDO_SWITCH OR VITA OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i[3-6]86|aarch64|arm64|arm.*|riscv64)$"))
 	set(_ncineAngelscriptDefault ON)
 else()
 	set(_ncineAngelscriptDefault OFF)
@@ -528,8 +548,9 @@ else()
 endif()
 cmake_dependent_option(DEATH_CPU_USE_IFUNC "Allow using GNU IFUNC for runtime CPU dispatch" ${_DEATH_CPU_USE_IFUNC_DEFAULT} "_DEATH_CPU_CAN_USE_IFUNC" OFF)
 
-# Runtime CPU dispatch, except on Emscripten where calls through a function pointer are too slow
-if(EMSCRIPTEN)
+# Runtime CPU dispatch, except on Emscripten where calls through a function pointer are too slow,
+# and on MS-DOS where DPMI hosts leave SSE disabled, so a variant picked from CPUID would fault
+if(EMSCRIPTEN OR PLATFORM_DOS)
 	set(_DEATH_CPU_USE_RUNTIME_DISPATCH_DEFAULT OFF)
 else()
 	set(_DEATH_CPU_USE_RUNTIME_DISPATCH_DEFAULT ON)
@@ -568,9 +589,10 @@ endif()
 
 cmake_dependent_option(SHAREWARE_DEMO_ALLOW_MULTIPLAYER "Enable multiplayer support also in Shareware Demo" ON "SHAREWARE_DEMO_ONLY;WITH_ONLINE_MULTIPLAYER" OFF)
 
-# Built-in level editor (see Docs/Editor.dox), not where nothing can be saved (cartridge/disc-only consoles)
-# or on a dedicated server. In the Shareware Demo, it opens only unlocked episodes (web: once one is imported).
-cmake_dependent_option(WITH_EDITOR "Enable the built-in level editor" ON "NOT DEDICATED_SERVER;NOT PLATFORM_N64;NOT PLATFORM_DREAMCAST;NOT NINTENDO_GAMECUBE;NOT PLATFORM_PS2" OFF)
+# Built-in level editor (see Docs/Editor.dox), not where nothing can be saved (cartridge/disc-only consoles),
+# on MS-DOS (its files don't fit 8.3 names) or on a dedicated server. In the Shareware Demo, it opens only
+# unlocked episodes (web: once one is imported).
+cmake_dependent_option(WITH_EDITOR "Enable the built-in level editor" ON "NOT DEDICATED_SERVER;NOT PLATFORM_N64;NOT PLATFORM_DREAMCAST;NOT NINTENDO_GAMECUBE;NOT PLATFORM_PS2;NOT PLATFORM_DOS" OFF)
 
 # Level packs (see Docs/LevelPacks.dox), only with an HTTP backend and zlib, checked in ncine_extra_sources.cmake
 cmake_dependent_option(WITH_LEVEL_PACKS "Enable installing level packs" ON "NOT EMSCRIPTEN" OFF)

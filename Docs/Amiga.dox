@@ -141,6 +141,9 @@ Copy `build/amiga/dist/` to the Amiga. `Jazz2.config` is written into the same d
 Release uses `-O2`, not `-O3`.</li>
 <li>Threads are off @m_span{m-text m-dim} (no `std::thread` on m68k-amigaos) @m_endspan: everything,
 including audio decoding, runs on the main thread.</li>
+<li>Reduced detail of the software renderer is on @m_span{m-text m-dim} (`NCINE_RHI_SOFTWARE_REDUCED_DETAIL`,
+see @ref building) @m_endspan: lights interpolated from 8×8-pixel cells, the sky and the menu background in
+2×2 blocks, cheaper filtering of glows and rotated sprites, and less snow in the menu. `-D NCINE_RHI_SOFTWARE_REDUCED_DETAIL=OFF` draws the full picture.</li>
 </ul>
 
 @subsection amiga-deploy Deploying and running

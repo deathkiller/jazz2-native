@@ -1117,8 +1117,9 @@ namespace nCine::RHI::PVR
 		_pendingSoftwareLights.push_back(light);
 	}
 
-	void PvrDevice::SetPendingLightmapSpans(const std::int32_t* litSpans, float unlitLevel)
+	void PvrDevice::SetPendingLightmapSpans(const std::int32_t* litSpans, float unlitLevel, float unlitBrightness)
 	{
+		static_cast<void>(unlitBrightness);
 		if (!_pendingSoftwareLights.empty()) {
 			_pendingSoftwareLights.back().LitSpans = litSpans;
 			_pendingSoftwareLights.back().UnlitLevel = unlitLevel;

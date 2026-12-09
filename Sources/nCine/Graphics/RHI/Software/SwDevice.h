@@ -247,6 +247,16 @@ namespace nCine::RHI::Software
 			bool waterActive = false, float waterLevelPx = 0.0f, float waterTime = 0.0f, float waterCamY = 0.0f, bool waterInScene = false);
 
 		/**
+			@brief Attaches the lit spans of its lightmap to the lighting entry queued last (`RHI_LIGHTING_LIT_SPANS`)
+
+			@p litSpans holds a `[first, last]` texel pair for every lightmap row (`first > last` for a row no light
+			reached); every texel outside them is exactly (@p unlitLevel, @p unlitBrightness). Where that changes no
+			pixel, the combine looks only inside the spans. Must stay valid until the entry is consumed, like the
+			lightmap itself.
+		*/
+		static void SetPendingLightmapSpans(const std::int32_t* litSpans, float unlitLevel, float unlitBrightness);
+
+		/**
 			@brief Queues the water a viewport draws in the middle of its scene, in front of a layer behind the others
 
 			Applied in place over the rows of the screen buffer below the waterline when the scene reaches the draw of the
@@ -294,6 +304,10 @@ namespace nCine::RHI::Software
 			bool WaterActive = false;
 			bool WaterInScene = false;
 			float WaterLevelPx = 0.0f, WaterTime = 0.0f, WaterCamY = 0.0f;
+			// See SetPendingLightmapSpans()
+			const std::int32_t* LitSpans = nullptr;
+			bool UnlitChangesPixels = true;
+			float UnlitLevel = 0.0f, UnlitBrightness = 0.0f;
 		};
 		/** @brief FIFO of pending software-lighting combines (one per viewport, in submission order) */
 		static std::vector<PendingSoftwareLight> _pendingSoftwareLights;

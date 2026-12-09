@@ -1,6 +1,6 @@
 ﻿#include "ZipArchive.h"
 
-#if defined(WITH_EDITOR) || defined(WITH_LEVEL_PACKS)
+#if defined(WITH_EDITOR) || defined(WITH_LEVEL_PACKS) || defined(WITH_ZIP_ARCHIVES)
 
 #include "ZipFormat.h"
 

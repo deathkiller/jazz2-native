@@ -503,9 +503,9 @@ namespace Jazz2::Rendering
 		// themselves are smooth cubic falloffs with nothing sharp to lose.
 		constexpr std::int32_t Scale = 4;
 #elif defined(RHI_SOFTWARE_REDUCED_DETAIL)
-		// Reduced detail of the software renderer (see NCINE_RHI_SOFTWARE_REDUCED_DETAIL): a quarter of the
-		// texels. Its combine samples the map point-wise, so lights show the coarser texels as steps.
-		constexpr std::int32_t Scale = 4;
+		// Reduced detail of the software renderer (see NCINE_RHI_SOFTWARE_REDUCED_DETAIL): a texel for 8x8 pixels, as the
+		// original game's cells, a sixteenth of the texels. Its combine interpolates between their centers both ways.
+		constexpr std::int32_t Scale = 8;
 #else
 		constexpr std::int32_t Scale = 2;
 #endif
@@ -749,8 +749,9 @@ namespace Jazz2::Rendering
 		);
 #if defined(RHI_LIGHTING_LIT_SPANS)
 		// Outside the spans the lights reached this frame every texel holds exactly the reset value, which a device
-		// that keeps its converted lightmap between frames does not have to convert again (see RhiFwd.h)
-		RHI::Device::SetPendingLightmapSpans(_swLitSpans.data(), ambientLevel);
+		// that keeps its converted lightmap between frames does not have to convert again, and which the software
+		// combine doesn't have to look at when it changes nothing (see RhiFwd.h)
+		RHI::Device::SetPendingLightmapSpans(_swLitSpans.data(), ambientLevel, ambientBrightness);
 #endif
 		return true;
 	}

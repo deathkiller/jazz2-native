@@ -4,6 +4,7 @@
 #include "../../Rendering/UpscaleRenderPass.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace Jazz2::UI::Menu
@@ -131,6 +132,13 @@ namespace Jazz2::UI::Menu
 			}
 		}
 
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+		// With the detail of the software renderer reduced, a section slides by whole pixels: its text and pictures, placed
+		// on whole pixels, stay one texel a pixel instead of going through the filter for the whole transition
+		if (scale == 1.0f) {
+			offset = Vector2f(std::round(offset.X), std::round(offset.Y));
+		}
+#endif
 		canvas->LayerOffset = offset;
 		canvas->LayerScale = scale;
 		canvas->LayerColor = Colorf(1.0f, 1.0f, 1.0f, alpha);

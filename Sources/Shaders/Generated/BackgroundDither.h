@@ -83,24 +83,44 @@ uniform sampler2D uTextureBehind;
 
 #define DITHER_LEVELS vec3(31.0, 63.0, 31.0)
 
-float bayer2(vec2 pixel) {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+#define DITHER_ROW0 vec4(176.0, 226.0, 192.0, 243.0)
+#define DITHER_ROW1 vec4(55.0, 106.0, 72.0, 123.0)
+#define DITHER_ROW2 vec4(209.0, 192.0, 226.0, 193.0)
+#define DITHER_ROW3 vec4(89.0, 72.0, 106.0, 89.0)
+#define DITHER_ROW4 vec4(176.0, 227.0, 176.0, 227.0)
+#define DITHER_ROW5 vec4(72.0, 106.0, 55.0, 106.0)
+#define DITHER_ROW6 vec4(210.0, 193.0, 210.0, 192.0)
+#define DITHER_ROW7 vec4(105.0, 89.0, 89.0, 72.0)
+
+float ditherMatrix(float row, float column) {
+	float rowBit0 = mod(row, 2.0);
+	float rowBit1 = mod(floor(row * 0.5), 2.0);
+	vec4 upper = mix(mix(DITHER_ROW0, DITHER_ROW1, rowBit0), mix(DITHER_ROW2, DITHER_ROW3, rowBit0), rowBit1);
+	vec4 lower = mix(mix(DITHER_ROW4, DITHER_ROW5, rowBit0), mix(DITHER_ROW6, DITHER_ROW7, rowBit0), rowBit1);
+	vec4 pairs = mix(upper, lower, step(4.0, row));
+	float pair = dot(pairs, step(abs(vec4(floor(column * 0.5)) - vec4(0.0, 1.0, 2.0, 3.0)), vec4(0.5)));
+	float odd = floor(pair / 16.0);
+	return (mod(column, 2.0) > 0.5 ? odd : pair - odd * 16.0);
 }
 
-float bayer4(vec2 pixel) {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
+vec3 ditherOffsets(vec2 pixel) {
+	pixel = floor(pixel);
+	float shiftedRow = mod(pixel.y + 5.0, 8.0);
+	float red = mod(ditherMatrix(shiftedRow, mod(pixel.x + 3.0, 8.0)) + 12.0, 16.0);
+	float green = floor(mod(ditherMatrix(shiftedRow, mod(pixel.x + 1.0, 8.0)) + 9.0, 16.0) * 0.5);
+	float blue = mod(ditherMatrix(pixel.y, pixel.x) + 3.0, 16.0);
+	return vec3(red / 16.0, green / 8.0, blue / 16.0);
 }
 
 vec3 reduceColors(vec3 rgb, vec2 pixel) {
-	return floor(rgb * DITHER_LEVELS + vec3(bayer4(pixel))) / DITHER_LEVELS;
+	return floor(rgb * DITHER_LEVELS + ditherOffsets(pixel)) / DITHER_LEVELS;
 }
 
 out vec4 COLOR;
 
 void main() {
 	vec3 behind = texture(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	behind = reduceColors(behind, mod(gl_FragCoord.xy, 4.0));
+	behind = reduceColors(behind, mod(gl_FragCoord.xy, 8.0));
 	COLOR = vec4(behind, 1.0);
 }
 

@@ -1,12 +1,10 @@
 ﻿#include "GenericContainer.h"
 #include "../Collectibles/CollectibleBase.h"
+#include "../Player.h"
 #include "../Weapons/TNT.h"
 #include "../../ILevelHandler.h"
 #include "../../Events/EventSpawner.h"
-#include "../../Tiles/TileMap.h"
 #include "../../../nCine/Base/Random.h"
-
-using namespace Jazz2::Tiles;
 
 namespace Jazz2::Actors::Solid
 {
@@ -69,58 +67,21 @@ namespace Jazz2::Actors::Solid
 
 	void GenericContainer::SpawnContent()
 	{
-		if (_content.empty()) {
-			return;
-		}
-
-		AABBf aabbExtended = AABB;
-		aabbExtended.L -= 20.0f;
-		aabbExtended.R += 20.0f;
-		aabbExtended.T -= 20.0f;
-		TileCollisionParams params = { TileDestructType::None, true };
-		auto prevState = GetState();
-		SetState(ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects | ActorState::SkipPerPixelCollisions, true);
-		SetState(ActorState::IsSolidObject | ActorState::CollideWithSolidObjectsBelow, false);
-		SetState(prevState);
-
-		std::int32_t maxCount = 0;
 		for (auto& item : _content) {
-			if (maxCount < item.Count) {
-				maxCount = item.Count;
-			}
-		}
-
-		bool canThrowFar = ((maxCount > 1 || _content.size() > 1) &&_levelHandler->IsPositionEmpty(this, aabbExtended, params));
-
-		for (auto& item : _content) {
+			// Gems and ammo fly out at random, anything else drops where the container was, as measured in the original
+			bool thrown = (item.Type == EventType::Gem || item.Type == EventType::Ammo);
 			for (std::int32_t j = 0; j < item.Count; j++) {
-				float x, y, fx, fy;
-				if (item.Count > 1 || _content.size() > 1) {
-					if (canThrowFar) {
-						fx = Random().NextFloat(-6.0f, 6.0f);
-						fy = Random().NextFloat(-0.8f, 0.0f);
-						x = _pos.X + fx * (2.0f + _content.size() * 0.1f);
-						y = _pos.Y + fy * (12.0f + _content.size() * 0.2f);
-					} else {
-						fx = Random().NextFloat(-4.0f, 4.0f);
-						fy = Random().NextFloat(-0.4f, 0.0f);
-						x = _pos.X + fx * (1.0f + _content.size() * 0.1f);
-						y = _pos.Y + fy * (4.0f + _content.size() * 0.2f);
-					}
-				} else {
-					fx = 0.0f;
-					fy = 0.0f;
-					x = _pos.X;
-					y = _pos.Y;
-				}
-
+				float x = _pos.X + Random().NextFloat(-2.0f, 2.0f);
+				float y = _pos.Y - Random().NextFloat(0.0f, 4.0f);
 				std::shared_ptr<ActorBase> actor = _levelHandler->EventSpawner()->SpawnEvent(item.Type, item.EventParams,
 					ActorState::None, Vector3i((std::int32_t)x, (std::int32_t)y, _renderer.GetLayer() - 10));
 				if (actor != nullptr) {
-					actor->AddExternalForce(fx, fy);
-					auto* collectible = (item.Count > 1 || _content.size() > 1 || item.Type == EventType::Gem || item.Type == EventType::Ammo ? runtime_cast<Collectibles::CollectibleBase>(actor.get()) : nullptr);
-					if (collectible != nullptr) {
-						collectible->SetPickupDelay(Collectibles::CollectibleBase::ThrownPickupDelay);
+					if (thrown) {
+						if (auto* collectible = runtime_cast<Collectibles::CollectibleBase>(actor.get())) {
+							// Up to 4 px per tick sideways and 2 px per tick up or down
+							Vector2f speed(Random().NextFloat(-4.0f, 4.0f), Random().NextFloat(-2.0f, 2.0f));
+							collectible->Throw(speed * Player::LegacyFrameRateScale);
+						}
 					}
 					_levelHandler->AddActor(actor);
 				}

@@ -12,9 +12,11 @@
 
 #	include <Utf8.h>
 #else
-#	include <pthread.h>
+#	if !defined(DEATH_TARGET_DOS)	// DJGPP has neither
+#		include <pthread.h>
+#		include <sched.h>		// for sched_yield()
+#	endif
 #	include <signal.h>
-#	include <sched.h>		// for sched_yield()
 #	include <unistd.h>		// for sysconf()
 #	include <utility>
 #endif

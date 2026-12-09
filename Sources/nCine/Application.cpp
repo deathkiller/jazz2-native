@@ -130,6 +130,8 @@ extern "C" {
 #		include "Audio/Backends/PS3/Ps3AudioDevice.h"
 #	elif defined(WITH_AHIAUDIO)
 #		include "Audio/Backends/Amiga/AmigaAudioDevice.h"
+#	elif defined(WITH_SBAUDIO)
+#		include "Audio/Backends/Dos/DosAudioDevice.h"
 #	elif defined(WITH_SDLAUDIO)
 #		include "Audio/Backends/SDL/SdlAudioDevice.h"
 #	elif defined(WITH_PSPAUDIO)
@@ -282,7 +284,8 @@ static void DiscardLogHistory()
 }
 #endif
 
-#if defined(DEATH_TRACE) && !defined(DEATH_TARGET_EMSCRIPTEN) && (defined(WITH_ZLIB) || defined(WITH_MINIZ))
+// Not on MS-DOS, the name of the archive is the name of the log itself within 8.3
+#if defined(DEATH_TRACE) && !defined(DEATH_TARGET_EMSCRIPTEN) && !defined(DEATH_TARGET_DOS) && (defined(WITH_ZLIB) || defined(WITH_MINIZ))
 #	include <Containers/SmallVector.h>
 #	include <IO/Compression/DeflateStream.h>
 #	define NCINE_HAS_LOG_ARCHIVE
@@ -1362,6 +1365,8 @@ namespace nCine
 			theServiceLocator().RegisterAudioDevice(std::make_unique<Ps3AudioDevice>());
 #	elif defined(WITH_AHIAUDIO)
 			theServiceLocator().RegisterAudioDevice(std::make_unique<AmigaAudioDevice>());
+#	elif defined(WITH_SBAUDIO)
+			theServiceLocator().RegisterAudioDevice(std::make_unique<DosAudioDevice>());
 #	elif defined(WITH_SDLAUDIO)
 			theServiceLocator().RegisterAudioDevice(std::make_unique<SdlAudioDevice>());
 #	elif defined(WITH_PSPAUDIO)
@@ -2006,7 +2011,7 @@ namespace nCine
 		AppendPart(logEntryWithColors, length2, content.data(), (std::int32_t)content.size());
 		logEntryWithColors[length2] = '\0';
 		sceClibPrintf("%s", logEntryWithColors);
-#elif defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_MORPHOS)
+#elif defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_MORPHOS) || defined(DEATH_TARGET_DOS)
 		std::int32_t length2 = 0;
 		AppendLevel(logEntryWithColors, length2, level, threadId);
 		AppendFunctionName(logEntryWithColors, length2, functionName);
@@ -2780,6 +2785,8 @@ namespace nCine
 		Android = 12,
 		Web = 14,
 
+		MsDos = 25,
+
 		Nintendo64 = 66,
 		GameCube = 67,
 		Wii = 68,
@@ -2890,8 +2897,8 @@ namespace nCine
 		constexpr MetadataPlatform platform = MetadataPlatform::Android;
 #		elif defined(DEATH_TARGET_SWITCH)
 		constexpr MetadataPlatform platform = MetadataPlatform::Switch;
-		#		elif defined(DEATH_TARGET_N64)
-				constexpr MetadataPlatform platform = MetadataPlatform::Nintendo64;
+#		elif defined(DEATH_TARGET_N64)
+		constexpr MetadataPlatform platform = MetadataPlatform::Nintendo64;
 #		elif defined(DEATH_TARGET_GAMECUBE)
 		constexpr MetadataPlatform platform = MetadataPlatform::GameCube;
 #		elif defined(DEATH_TARGET_WII)
@@ -2908,6 +2915,8 @@ namespace nCine
 		constexpr MetadataPlatform platform = MetadataPlatform::PlayStationVita;
 #		elif defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_AMIGAOS4) || defined(DEATH_TARGET_MORPHOS)
 		constexpr MetadataPlatform platform = MetadataPlatform::Amiga;
+#		elif defined(DEATH_TARGET_DOS)
+		constexpr MetadataPlatform platform = MetadataPlatform::MsDos;
 #		elif defined(DEATH_TARGET_IOS)
 		constexpr MetadataPlatform platform = MetadataPlatform::iOS;
 #		elif defined(DEATH_TARGET_APPLE)
@@ -2943,7 +2952,7 @@ namespace nCine
 		flags |= 0x20;	// RemoteDevice
 		std::uint32_t processId = (std::uint32_t)::getpid();
 #		else
-#			if !defined(DEATH_TARGET_APPLE) && !defined(DEATH_TARGET_EMSCRIPTEN)
+#			if !defined(DEATH_TARGET_APPLE) && !defined(DEATH_TARGET_EMSCRIPTEN) && !defined(DEATH_TARGET_DOS)
 			flags |= 0x04;	// ProcessIdEqualsToMainThreadId
 #			endif
 #			if defined(DEATH_TARGET_SWITCH)

@@ -2,7 +2,7 @@
 #include "../../PreferencesCache.h"
 
 #include "../../../nCine/I18n.h"
-#if defined(WITH_PSPAUDIO) || defined(WITH_PS2AUDIO) || defined(WITH_NDSP) || defined(WITH_AHIAUDIO)
+#if defined(WITH_PSPAUDIO) || defined(WITH_PS2AUDIO) || defined(WITH_NDSP) || defined(WITH_AHIAUDIO) || defined(WITH_SBAUDIO)
 #	include "../../../nCine/ServiceLocator.h"
 #	include "../../../nCine/Audio/IAudioDevice.h"
 #endif
@@ -18,7 +18,7 @@ namespace Jazz2::UI::Menu
 			_isDirty = false;
 			PreferencesCache::Save();
 		}
-#if defined(WITH_PSPAUDIO) || defined(WITH_PS2AUDIO) || defined(WITH_NDSP) || defined(WITH_AHIAUDIO)
+#if defined(WITH_PSPAUDIO) || defined(WITH_PS2AUDIO) || defined(WITH_NDSP) || defined(WITH_AHIAUDIO) || defined(WITH_SBAUDIO)
 		if (_sampleRateChanged && _root != nullptr) {
 			// The mixer already runs at the new rate, but a stream that was open keeps decoding at the one it
 			// was opened with (the mixer resamples it, so it plays at the right pitch, only at the old cost).
@@ -73,7 +73,7 @@ namespace Jazz2::UI::Menu
 				_isDirty = true;
 			});
 
-#if defined(WITH_PSPAUDIO) || defined(WITH_PS2AUDIO) || defined(WITH_NDSP) || defined(WITH_AHIAUDIO)
+#if defined(WITH_PSPAUDIO) || defined(WITH_PS2AUDIO) || defined(WITH_NDSP) || defined(WITH_AHIAUDIO) || defined(WITH_SBAUDIO)
 		// Only the software-mixing consoles have a mixing rate to trade for CPU time (the mixer's cost is linear
 		// in it, and so is the module decoder's, which renders at the device's rate): the PSP mixes at its
 		// hardware's 44100 Hz or at half of it (see PspAudioDevice), the PS2 at any rate audsrv

@@ -15,6 +15,10 @@
 #	include <xmp.h>
 #endif
 
+#if defined(DEATH_TARGET_DOS)
+#	include "../Backends/Dos/DosPlatform.h"
+#endif
+
 using namespace Death::IO;
 
 namespace nCine
@@ -58,6 +62,15 @@ namespace nCine
 		// Nearest-neighbour and no lowpass, both are per-sample costs that slow platforms can't afford
 		xmp_set_player(context, XMP_PLAYER_INTERP, XMP_INTERP_NEAREST);
 		xmp_set_player(context, XMP_PLAYER_DSP, 0);
+#elif defined(DEATH_TARGET_DOS)
+		// The same by the preset, a module that filters its channels took over three times as long to mix with the lowpass
+		const Backends::DosPlatform::PerformanceClass performanceClass = Backends::DosPlatform::GetPerformanceClass();
+		if (performanceClass == Backends::DosPlatform::PerformanceClass::Low) {
+			xmp_set_player(context, XMP_PLAYER_INTERP, XMP_INTERP_NEAREST);
+		}
+		if (performanceClass == Backends::DosPlatform::PerformanceClass::Low || performanceClass == Backends::DosPlatform::PerformanceClass::Medium) {
+			xmp_set_player(context, XMP_PLAYER_DSP, 0);
+		}
 #endif
 		_context = context;
 	}

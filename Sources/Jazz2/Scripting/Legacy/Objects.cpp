@@ -1345,7 +1345,7 @@ namespace Jazz2::Scripting
 						break;
 					}
 					if (!player->IsInvulnerable()) {
-						player->TakeDamage(std::max(obj.animSpeed, 1), 4.0f * (player->GetPos().X > obj.xPos ? 1.0f : -1.0f));
+						player->TakeDamage(std::max<std::int32_t>(obj.animSpeed, 1), 4.0f * (player->GetPos().X > obj.xPos ? 1.0f : -1.0f));
 					}
 					obj.state = sEXPLODE;
 					break;

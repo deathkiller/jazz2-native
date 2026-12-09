@@ -110,6 +110,29 @@ namespace Jazz2
 	};
 
 	/**
+		@brief Screen resolution preset, see @ref PreferencesCache::ScreenResolutionOverride
+
+		The fixed sizes offered where the game sets the screen mode itself (MS-DOS), the device lists those
+		the video card has. Stored in the configuration file, so the values must never be reassigned.
+	*/
+	enum class ScreenResolutionPreset : std::uint8_t {
+		Unknown = 0,				/**< Unknown, behaves as @ref Auto */
+		Auto = 1,					/**< Picked by the device from the performance preset */
+		Reserved1 = 2,				/**< Reserved, behaves as @ref Auto */
+		Reserved2 = 3,				/**< Reserved, behaves as @ref Auto */
+		Reserved3 = 4,				/**< Reserved, behaves as @ref Auto */
+
+		_320x200 = 5,				/**< 320×200 */
+		_320x240 = 6,				/**< 320×240 */
+		_400x300 = 7,				/**< 400×300 */
+		_512x384 = 8,				/**< 512×384 */
+		_640x400 = 9,				/**< 640×400 */
+		_640x480 = 10,				/**< 640×480 */
+
+		Count						/**< Count of screen resolution presets */
+	};
+
+	/**
 		@brief Gamepad button labels
 		
 		Selects which controller family's glyphs and button names are shown in the user interface, so
@@ -405,10 +428,17 @@ namespace Jazz2
 		 */
 		static std::uint8_t RenderingResolutionPercent;
 		/**
+		 * @brief Screen resolution picked in the options, where the game sets the screen mode itself (MS-DOS)
+		 *
+		 * The rendering resolution there, as the game renders into the screen mode directly. See
+		 * @ref GetScreenResolutionSize() for its size.
+		 */
+		static ScreenResolutionPreset ScreenResolutionOverride;
+		/**
 		 * @brief Particle quality
 		 *
-		 * @ref ParticleQuality::High everywhere but the consoles that cannot spare the fill rate for it -
-		 * the PlayStation 2, Dreamcast, GameCube and Nintendo 64 start at @ref ParticleQuality::Low.
+		 * @ref ParticleQuality::High everywhere but the targets that cannot spare the fill rate for it -
+		 * the PlayStation 2, Dreamcast, GameCube, Nintendo 64 and MS-DOS start at @ref ParticleQuality::Low.
 		 */
 		static ParticleQuality Particles;
 		/**
@@ -592,6 +622,8 @@ namespace Jazz2
 		 * sizes that surface, and the logical view then follows the drawable size as on any other display.
 		 */
 		static void ApplyRenderingResolution();
+		/** @brief Returns size of the specified screen resolution preset, zero for those that have none (e.g. @ref ScreenResolutionPreset::Auto) */
+		static Vector2i GetScreenResolutionSize(ScreenResolutionPreset preset);
 		/** @brief Collects the frame statistics exactly while @ref PerformanceMetrics is at the level that shows them */
 		static void ApplyPerformanceMetrics();
 #if defined(NCINE_HAS_LOG_FILE) || defined(DOXYGEN_GENERATING_OUTPUT)

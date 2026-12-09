@@ -524,7 +524,7 @@ namespace Jazz2::Scripting
 			for (asUINT i = 0; i < module->GetGlobalVarCount(); i++) {
 				const char* name = nullptr;
 				const char* nameSpace = nullptr;
-				std::int32_t typeId = 0;
+				int typeId = 0;
 				bool isConst = false;
 				module->GetGlobalVar(i, &name, &nameSpace, &typeId, &isConst);
 				if (isConst) {
@@ -1114,7 +1114,7 @@ namespace Jazz2::Scripting
 			for (asUINT j = 0; j < propertyCount; j++) {
 				asUINT property = (i + j) % propertyCount;
 				const char* propertyName = nullptr;
-				std::int32_t propertyTypeId = 0;
+				int propertyTypeId = 0;
 				type->GetProperty(property, &propertyName, &propertyTypeId);
 				if (propertyName != nullptr && name == propertyName) {
 					// The member is restored only if it's still of the same type
@@ -1333,6 +1333,7 @@ namespace Jazz2::Scripting
 			}
 			asIScriptFunction* method = object->Type->GetMethodByDecl(declaration.data());
 			if (method == nullptr) {
+				LOGW("Method \"{}\" of {} wasn't found, its delegate is restored as null", declaration, object->Type->GetName());
 				return nullptr;
 			}
 			owned = true;
@@ -1345,11 +1346,27 @@ namespace Jazz2::Scripting
 			_engine->SetDefaultNamespace(nameSpace.data());
 			func = _engine->GetGlobalFunctionByDecl(declaration.data());
 			_engine->SetDefaultNamespace(previous.data());
+		} else if (declaration.contains('$')) {
+			// An anonymous function is named after the function that declares it ("$Outer()$0"), which no
+			// declaration parses, so it's found by comparing the whole declaration instead
+			func = nullptr;
+			for (asUINT i = 0, count = _module->GetFunctionCount(); i < count; i++) {
+				asIScriptFunction* candidate = _module->GetFunctionByIndex(i);
+				const char* candidateNamespace = candidate->GetNamespace();
+				if (StringView(candidateNamespace != nullptr ? candidateNamespace : "") == nameSpace &&
+					StringView(candidate->GetDeclaration(false, false, false)) == declaration) {
+					func = candidate;
+					break;
+				}
+			}
 		} else {
 			String previous = _module->GetDefaultNamespace();
 			_module->SetDefaultNamespace(nameSpace.data());
 			func = _module->GetFunctionByDecl(declaration.data());
 			_module->SetDefaultNamespace(previous.data());
+		}
+		if (func == nullptr) {
+			LOGW("Function \"{}\" wasn't found, its handle is restored as null", declaration);
 		}
 		return func;
 	}
@@ -1632,7 +1649,7 @@ namespace Jazz2::Scripting
 		for (asUINT i = 0; i < _module->GetGlobalVarCount(); i++) {
 			const char* name = nullptr;
 			const char* nameSpace = nullptr;
-			std::int32_t typeId = 0;
+			int typeId = 0;
 			bool isConst = false;
 			_module->GetGlobalVar(i, &name, &nameSpace, &typeId, &isConst);
 			if (isConst || name == nullptr) {

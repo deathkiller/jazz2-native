@@ -72,8 +72,9 @@
 
 // Platforms with little memory and small thread stacks (the consoles and the web), where buffers embedded in objects have compact size
 #if defined(DEATH_TARGET_EMSCRIPTEN) || defined(DEATH_TARGET_SWITCH) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PS3) || \
-		defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_AMIGAOS)
+		defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_DREAMCAST) || \
+		defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || \
+		defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
 #	define DEATH_TARGET_CONSTRAINED_MEMORY
 #endif
 
@@ -256,15 +257,16 @@
 #		define DEATH_TARGET_BMI2
 #	endif
 
-// There doesn't seem to be any equivalent on MSVC, https://github.com/kimwalisch/libpopcnt assumes POPCNT is on x86 MSVC
-// always, and LZCNT has encoding compatible with BSR so if not available it'll not crash but produce wrong results, sometimes.
-// Enabling them always feels a bit too much, so instead going with what Clang-CL uses. There /arch:AVX matches -march=sandybridge:
-// https://github.com/llvm/llvm-project/blob/6542cb55a3eb115b1c3592514590a19987ffc498/clang/lib/Driver/ToolChains/Arch/X86.cpp#L46-L58
-// and `echo | clang -march=sandybridge -dM -E -` lists only POPCNT, while /arch:AVX2 matches -march=haswell, which lists also LZCNT, BMI and BMI2.
+// There doesn't seem to be any equivalent on MSVC, https://github.com/kimwalisch/libpopcnt assumes POPCNT is on x86
+// MSVC always, and LZCNT has encoding compatible with BSR so if not available it'll not crash but produce wrong results,
+// sometimes. Enabling them always feels a bit too much, so instead going with what Clang-CL uses. There /arch:AVX
+// matches -march=sandybridge: https://github.com/llvm/llvm-project/blob/6542cb55a3eb115b1c3592514590a19987ffc498/clang/lib/Driver/ToolChains/Arch/X86.cpp#L46-L58
+// and `echo | clang -march=sandybridge -dM -E -` lists only POPCNT, while /arch:AVX2 matches -march=haswell, which
+// lists also LZCNT, BMI and BMI2.
 #elif defined(DEATH_TARGET_MSVC)
 // For extra robustness on Clang-CL check the macros explicitly -- as with other AVX+ intrinsics, these are only included
-// if the corresponding macro is defined as well. Failing to do so would mean the DEATH_ENABLE_AVX_{POPCNT,LZCNT,BMI1} macros
-// are defined always, incorrectly implying presence of these intrinsics.
+// if the corresponding macro is defined as well. Failing to do so would mean the DEATH_ENABLE_AVX_{POPCNT,LZCNT,BMI1}
+// macros are defined always, incorrectly implying presence of these intrinsics.
 #	if defined(__AVX__)
 #		if !defined(DEATH_TARGET_CLANG_CL) || defined(__POPCNT__)
 #			define DEATH_TARGET_POPCNT
@@ -298,9 +300,9 @@
 // On Clang-CL /arch:AVX2 matches -march=haswell:
 // https://github.com/llvm/llvm-project/blob/6542cb55a3eb115b1c3592514590a19987ffc498/clang/lib/Driver/ToolChains/Arch/X86.cpp#L46-L58
 // And `echo | clang -march=haswell -dM -E -` lists both F16C and FMA. However, for robustness, check the macros
-// explicitly -- as with other AVX+ intrinsics on Clang-CL, these are only included if the corresponding macro is defined
-// as well. Failing to do so would mean the DEATH_ENABLE_AVX_{16C,FMA} macros are defined always, incorrectly implying
-// presence of these intrinsics.
+// explicitly -- as with other AVX+ intrinsics on Clang-CL, these are only included if the corresponding macro is
+// defined as well. Failing to do so would mean the DEATH_ENABLE_AVX_{16C,FMA} macros are defined always, incorrectly
+// implying presence of these intrinsics.
 #	if !defined(DEATH_TARGET_CLANG_CL) || defined(__F16C__)
 #		define DEATH_TARGET_AVX_F16C
 #	endif
@@ -339,9 +341,10 @@
 #	endif
 #endif
 
-// Kill switch for when presence of a sanitizer is detected and DEATH_CPU_USE_IFUNC is enabled. Unfortunately in our case the
-// __attribute__((no_sanitize_address)) workaround as described on https://github.com/google/sanitizers/issues/342 doesn't
-// work / can't be used because it would mean marking basically everything including the actual implementation that's being dispatched to.
+// Kill switch for when presence of a sanitizer is detected and DEATH_CPU_USE_IFUNC is enabled. Unfortunately in our
+// case the __attribute__((no_sanitize_address)) workaround as described on https://github.com/google/sanitizers/issues/342
+// doesn't work / can't be used because it would mean marking basically everything including the actual implementation
+// that's being dispatched to.
 #if defined(DEATH_CPU_USE_IFUNC)
 #	if defined(__has_feature)
 #		if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(memory_sanitizer) || __has_feature(undefined_behavior_sanitizer)

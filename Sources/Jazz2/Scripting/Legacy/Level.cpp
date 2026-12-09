@@ -95,7 +95,7 @@ namespace Jazz2::Scripting
 		}
 
 		float& waterLevel = _levelHandler->_waterLevel;
-		float step = std::abs(_waterChangeSpeed) * float(std::min(ticks, 70));
+		float step = std::abs(_waterChangeSpeed) * float(std::min<std::int32_t>(ticks, 70));
 		if (std::abs(_waterTarget - waterLevel) <= step) {
 			waterLevel = _waterTarget;
 			_waterTarget = -1.0f;

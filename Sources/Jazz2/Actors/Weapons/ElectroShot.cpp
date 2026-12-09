@@ -34,7 +34,7 @@ namespace Jazz2::Actors::Weapons
 		if ((_upgrades & 0x1) == 0 || !SetAnimation(PoweredUpAnimState)) {
 			SetAnimation(AnimState::Idle);
 		}
-		PlaySfx("Fire"_s);
+		PlayFireSfx("Fire"_s);
 
 		_renderer.SetDrawEnabled(false);
 

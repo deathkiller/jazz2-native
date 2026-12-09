@@ -204,6 +204,13 @@ namespace Jazz2::Actors::Collectibles
 		DecreaseHealth(INT32_MAX);
 	}
 
+	void CollectibleBase::Throw(Vector2f speed)
+	{
+		_speed = speed;
+		_pickupDelay = ThrownPickupDelay;
+		SetFacingLeft(speed.X < 0.0f);
+	}
+
 	void CollectibleBase::SetFacingDirection(bool inverse)
 	{
 		SetFacingLeft(((((std::int32_t)(_pos.X + _pos.Y) / 32) & 1) == 0) ^ inverse);

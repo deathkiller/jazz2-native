@@ -47,7 +47,7 @@ namespace Jazz2::Scripting
 			DEATH_ASSERT(_stringCache.size() == 0);
 		}
 
-		const void* GetStringConstant(const char* data, std::uint32_t length)
+		const void* GetStringConstant(const char* data, asUINT length)
 		{
 			// The string factory might be modified from multiple threads, so it is necessary to use a mutex
 			asAcquireExclusiveLock();
@@ -94,7 +94,7 @@ namespace Jazz2::Scripting
 			return ret;
 		}
 
-		int GetRawStringData(const void* str, char* data, std::uint32_t* length) const
+		int GetRawStringData(const void* str, char* data, asUINT* length) const
 		{
 			if (str == nullptr) return asERROR;
 

@@ -110,6 +110,8 @@ namespace Jazz2::Actors::Weapons
 		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
 		/** @brief Stores the owner and the flight of the shot, a derived shot stores its own state after it */
 		void OnPersistState(ActorStateArchive& ar) override;
+		/** @brief Plays the sound of firing the shot, unless the weapon of the level that fired it is set not to (`jjWEAPON::defaultSample`) */
+		void PlayFireSfx(StringView identifier, float gain = 1.0f, float pitch = 1.0f);
 		/** @brief Called on shot ricochet */
 		virtual void OnRicochet();
 		/** @brief Ricochet as the weapons of the game do it, mirrors the horizontal speed and randomizes the vertical one */

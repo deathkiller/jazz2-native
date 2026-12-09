@@ -786,7 +786,7 @@ namespace Jazz2::Scripting::Legacy
 					continue;
 				}
 				if (!player->IsInvulnerable()) {
-					player->TakeDamage(std::max(obj.animSpeed, 1), 4.0f * (player->GetPos().X > obj.xPos ? 1.0f : -1.0f));
+					player->TakeDamage(std::max<std::int32_t>(obj.animSpeed, 1), 4.0f * (player->GetPos().X > obj.xPos ? 1.0f : -1.0f));
 				}
 				obj.state = sEXPLODE;
 				break;
@@ -1599,6 +1599,12 @@ namespace Jazz2::Scripting::Legacy
 	bool ScriptObjectHost::OnPerish(Actors::ActorBase* actor, Actors::ActorBase* collider)
 	{
 		if (_breaking) {
+			if (runtime_cast<Actors::Solid::TriggerCrate>(actor) != nullptr) {
+				// Hit again before its behavior broke it (a buttstomp hits in more than one frame) - it doesn't perish by itself,
+				// which would switch the trigger and empty the event BEHAVIOR::CRATE and the script read the trigger from
+				actor->_health = 1;
+				return true;
+			}
 			return false;
 		}
 		if (auto* boss = runtime_cast<Actors::Bosses::BossBase>(actor); boss != nullptr && boss->CountsDownDeath()) {
@@ -3448,7 +3454,7 @@ namespace Jazz2::Scripting::Legacy
 		void LogBehaviorException(asIScriptContext* ctx)
 		{
 #if defined(DEATH_TRACE)
-			std::int32_t column = 0; const char* sectionName = nullptr;
+			int column = 0; const char* sectionName = nullptr;
 			std::int32_t line = ctx->GetExceptionLineNumber(&column, &sectionName);
 			__DEATH_TRACE(TraceLevel::Error, "AngelScript!", "An exception \"{}\" occurred in \"{}\" (called from \"{}:{}({})\")",
 				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration(), sectionName, line, column);

@@ -1,5 +1,6 @@
 #include "ShotBase.h"
 #include "../../ILevelHandler.h"
+#include "../../WeaponDefinition.h"
 #include "../../Tiles/TileMap.h"
 #include "../../Events/EventMap.h"
 #include "../../Effects/EffectSystem.h"
@@ -111,6 +112,14 @@ namespace Jazz2::Actors::Weapons
 	WeaponType ShotBase::GetSourceWeapon()
 	{
 		return GetWeaponType();
+	}
+
+	void ShotBase::PlayFireSfx(StringView identifier, float gain, float pitch)
+	{
+		// A weapon a level script made its own (MLLE's weapons) plays its own sound instead
+		if (_levelHandler->GetWeaponDefinition(GetSourceWeapon()).Options.DefaultSample) {
+			PlaySfx(identifier, gain, pitch);
+		}
 	}
 
 	bool ShotBase::ThawsFrozen() const

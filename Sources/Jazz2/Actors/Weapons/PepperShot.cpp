@@ -44,7 +44,7 @@ namespace Jazz2::Actors::Weapons
 				_renderer.SetBlendingPreset(DrawableNode::BlendingPreset::Additive);
 			}
 		}
-		PlaySfx("Fire"_s);
+		PlayFireSfx("Fire"_s);
 
 		async_return true;
 	}

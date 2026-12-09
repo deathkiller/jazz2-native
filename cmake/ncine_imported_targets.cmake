@@ -706,6 +706,11 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 			unset(OPENAL_INCLUDE_DIR CACHE)
 			unset(OPENAL_LIBRARY CACHE)
 			set(AHIAUDIO_FOUND 1)
+		elseif(PLATFORM_DOS)
+			# No OpenAL on MS-DOS, the backend software-mixes into a Sound Blaster, nothing to look for
+			unset(OPENAL_INCLUDE_DIR CACHE)
+			unset(OPENAL_LIBRARY CACHE)
+			set(SBAUDIO_FOUND 1)
 		elseif(PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS)
 			# The AmigaOS 4.1 SDK carries OpenAL Soft (with an AHI backend) since the October 2026 toolchain
 			# image, and MorphOS has a port of it that can be cross-compiled into the prefix the rest of the
@@ -750,7 +755,7 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 		endif()
 		if(NCINE_WITH_XMP AND (OPENAL_FOUND OR ASND_FOUND OR AICA_FOUND OR N64AUDIO_FOUND OR
 				PS3AUDIO_FOUND OR AHIAUDIO_FOUND OR SDLAUDIO_FOUND OR PSPAUDIO_FOUND OR NDSP_FOUND OR
-				PS2AUDIO_FOUND))
+				PS2AUDIO_FOUND OR SBAUDIO_FOUND))
 			# Always built from source (there is nothing to find on the platforms that select it), so this
 			# only has to run where the option is on - see cmake/Findlibxmp.cmake. The audio-backend test
 			# is the same one the sources are guarded by: with no device to play through, downloading and

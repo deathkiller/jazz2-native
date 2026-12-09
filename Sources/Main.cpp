@@ -122,6 +122,12 @@ using namespace nCine;
 using namespace Jazz2;
 using namespace Jazz2::UI;
 
+#if defined(DEATH_TARGET_DOS)
+// Marks the executable as the MS-DOS build of the game, whatever it's called, for AssetPacker to find it in a ZIP archive
+// it's given to put the converted content into (see DosArchive of the tool, which knows the text up to the version)
+extern "C" __attribute__((used)) const char Jazz2DosBuildMarker[] = "Jazz2 Resurrection for MS-DOS, version " NCINE_VERSION;
+#endif
+
 namespace
 {
 	// Whether a state change releases the outgoing handler's assets before loading the incoming ones, instead
@@ -480,11 +486,17 @@ void GameEventHandler::OnPreInitialize(AppConfiguration& config)
 				LOGI("Frame limit set to {} FPS", PreferencesCache::MaxFps);
 			}
 		}
-#if !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_PSP) && !defined(DEATH_TARGET_VITA) && !defined(DEATH_TARGET_WII) && !defined(DEATH_TARGET_WIIU) && !defined(DEATH_TARGET_GAMECUBE) && !defined(DEATH_TARGET_3DS) && !defined(DEATH_TARGET_DREAMCAST) && !defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_AMIGAOS)
+#if !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_PSP) && !defined(DEATH_TARGET_VITA) && !defined(DEATH_TARGET_WII) && !defined(DEATH_TARGET_WIIU) && !defined(DEATH_TARGET_GAMECUBE) && !defined(DEATH_TARGET_3DS) && !defined(DEATH_TARGET_DREAMCAST) && !defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_AMIGAOS) && !defined(DEATH_TARGET_DOS)
 		// Fixed-panel consoles keep the native output resolution (the device pins it); the level viewport
-		// aspect-fits the logical view into it, so no explicit override is wanted there (the Amiga backend
-		// also picks its own screen mode, from the performance preset)
+		// aspect-fits the logical view into it, so no explicit override is wanted there (the Amiga and MS-DOS
+		// backends also pick their own screen mode, from the performance preset)
 		config.Resolution.Set(LevelHandler::DefaultWidth, LevelHandler::DefaultHeight);
+#elif defined(DEATH_TARGET_DOS)
+		// The screen mode picked in the options, the device takes one by the preset otherwise
+		Vector2i screenResolution = PreferencesCache::GetScreenResolutionSize(PreferencesCache::ScreenResolutionOverride);
+		if (screenResolution.X > 0 && screenResolution.Y > 0) {
+			config.Resolution = screenResolution;
+		}
 #elif defined(DEATH_TARGET_WIIU)
 		// The resolution is left unset, so the window fills SDL's TV display, which wiiu-sdl2 sizes after the
 		// console's TV setting (854x480, 1280x720 or 1920x1080). The frame then reaches the TV without scaling,
@@ -567,7 +579,7 @@ void GameEventHandler::OnInitialize()
 #	endif
 	RunDedicatedServer(configPath);
 #else
-#	if defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_AMIGAOS) || (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT))
+#	if defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT))
 	const AppConfiguration& config = theApplication().GetAppConfiguration();
 #		if defined(WITH_EDITOR)
 	// Checked first, because a level file given to it would otherwise be played

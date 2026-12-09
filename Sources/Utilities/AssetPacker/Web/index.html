@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jazz² Resurrection Content Swapper</title>
-<meta name="description" content="Puts the content of your copy of Jazz Jackrabbit 2 into a Nintendo 64, Dreamcast, PlayStation 2 or GameCube image of Jazz² Resurrection, right in the browser.">
+<meta name="description" content="Puts the content of your copy of Jazz Jackrabbit 2 into a Nintendo 64, Dreamcast, PlayStation 2 or GameCube image, or the MS-DOS version, of Jazz² Resurrection, right in the browser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:400,400i,600,600i%7CSource+Code+Pro:400,400i,600&amp;subset=latin-ext">
 <style>
 	/* Follows the m.css dark theme of the documentation */
@@ -231,17 +231,17 @@
 </nav></header>
 <main><article>
 	<p class="lead">Puts the content of your copy of Jazz Jackrabbit 2 into a Nintendo 64, Dreamcast, PlayStation 2 or
-		GameCube image of Jazz² Resurrection. Everything happens in this browser tab &ndash; your files are not uploaded
+		GameCube image, or the MS-DOS version, of Jazz² Resurrection. Everything happens in this browser tab &ndash; your files are not uploaded
 		anywhere.</p>
 
 	<section class="step">
-		<h2>1. Console image</h2>
+		<h2>1. Game image</h2>
 		<p>The image built for the console: <code>.z64</code> for the Nintendo 64, <code>.cdi</code> for the Dreamcast,
-			<code>.iso</code> for the PlayStation 2 and the GameCube.</p>
+			<code>.iso</code> for the PlayStation 2 and the GameCube, and the <code>.zip</code> the MS-DOS version comes in.</p>
 		<div class="drop" id="imageDrop">
 			<button type="button" id="imageButton">Choose image…</button>
 			<span class="hint">or drop it here</span>
-			<input type="file" id="imageInput" accept=".z64,.n64,.v64,.cdi,.iso,.gcm">
+			<input type="file" id="imageInput" accept=".z64,.n64,.v64,.cdi,.iso,.gcm,.zip">
 			<div class="chosen" id="imageChosen" hidden><span><strong></strong><small></small></span></div>
 		</div>
 	</section>
@@ -299,8 +299,8 @@
 </article></main>
 
 <footer>
-	<p>On a desktop computer, converting takes under half a minute for a Dreamcast, PlayStation 2 or GameCube image and
-		around a minute for a Nintendo 64 one, whose music and cinematics are encoded for the console. A Dreamcast image is
+	<p>On a desktop computer, converting takes under half a minute for a Dreamcast, PlayStation 2 or GameCube image or the
+		MS-DOS version and around a minute for a Nintendo 64 one, whose music and cinematics are encoded for the console. A Dreamcast image is
 		over 700&nbsp;MB, so a desktop browser with a few gigabytes of free memory is recommended.</p>
 </footer>
 
@@ -353,9 +353,95 @@
 		startButton.disabled = (worker !== null || image === null || sources.length === 0);
 	}
 
+	// The mark the executable of the MS-DOS build carries, the version follows (see DosArchive in the tool)
+	const dosBuildMarker = 'Jazz2 Resurrection for MS-DOS, version ';
+
+	/**
+		Returns the version of the MS-DOS build in a ZIP archive, null if it holds none, or undefined if the browser can't
+		tell. The executable is told by what it is, not by its name, as the tool tells it (see DosArchive::IsDosArchive()):
+		an MS-DOS stub followed by an i386 COFF image with the mark in it.
+	*/
+	async function findDosBuild(file) {
+		if (typeof DecompressionStream === 'undefined') {
+			return undefined;
+		}
+		const tailSize = Math.min(file.size, 65557);
+		const tail = new DataView(await file.slice(file.size - tailSize).arrayBuffer());
+		let end = -1;
+		for (let i = tailSize - 22; i >= 0; i--) {
+			if (tail.getUint32(i, true) === 0x06054B50) {
+				end = i;
+				break;
+			}
+		}
+		if (end < 0) {
+			return null;
+		}
+		const entryCount = tail.getUint16(end + 10, true);
+		const directorySize = tail.getUint32(end + 12, true);
+		const directoryOffset = tail.getUint32(end + 16, true);
+		const directory = new DataView(await file.slice(directoryOffset, directoryOffset + directorySize).arrayBuffer());
+		const decoder = new TextDecoder();
+		for (let i = 0, pos = 0; i < entryCount && pos + 46 <= directory.byteLength; i++) {
+			if (directory.getUint32(pos, true) !== 0x02014B50) {
+				return null;
+			}
+			const method = directory.getUint16(pos + 10, true);
+			const compressedSize = directory.getUint32(pos + 20, true);
+			const size = directory.getUint32(pos + 24, true);
+			const nameLength = directory.getUint16(pos + 28, true);
+			const headerOffset = directory.getUint32(pos + 42, true);
+			const name = decoder.decode(new Uint8Array(directory.buffer, pos + 46, nameLength));
+			pos += 46 + nameLength + directory.getUint16(pos + 30, true) + directory.getUint16(pos + 32, true);
+			if (!/\.exe$/i.test(name) || (method !== 0 && method !== 8) || size < 64 || size > 256 * 1048576) {
+				continue;
+			}
+			const local = new DataView(await file.slice(headerOffset, headerOffset + 30).arrayBuffer());
+			const dataOffset = headerOffset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
+			let data = file.slice(dataOffset, dataOffset + compressedSize);
+			if (method === 8) {
+				data = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+			}
+			const bytes = new Uint8Array(await data.arrayBuffer());
+			if (bytes.length < 64 || bytes[0] !== 0x4D || bytes[1] !== 0x5A) {
+				continue;
+			}
+			const lastPage = bytes[2] | (bytes[3] << 8), pages = bytes[4] | (bytes[5] << 8);
+			const stubSize = pages * 512 - (lastPage !== 0 ? 512 - lastPage : 0);
+			if (pages === 0 || lastPage >= 512 || stubSize + 20 > bytes.length || (bytes[stubSize] | (bytes[stubSize + 1] << 8)) !== 0x014C) {
+				continue;
+			}
+			// The image is searched as Latin-1, so that every byte stays one character
+			const image = new TextDecoder('latin1').decode(bytes.subarray(stubSize));
+			const found = image.indexOf(dosBuildMarker);
+			if (found >= 0) {
+				const rest = image.substring(found + dosBuildMarker.length, found + dosBuildMarker.length + 64);
+				return rest.split('\0')[0] || 'unknown';
+			}
+		}
+		return null;
+	}
+
 	async function setImage(file) {
 		const extension = file.name.split('.').pop().toLowerCase();
 		let platform = platforms[extension];
+		if (extension === 'zip') {
+			let version = null;
+			try {
+				version = await findDosBuild(file);
+			} catch (e) {
+				version = null;
+			}
+			if (version === null) {
+				image = null;
+				setChosen(imageChosen, file.name, 'This archive does not contain the MS-DOS version of Jazz² Resurrection', false);
+			} else {
+				image = file;
+				setChosen(imageChosen, file.name, 'MS-DOS version' + (version ? ' ' + version : '') + ', ' + formatSize(file.size), true);
+			}
+			updateStart();
+			return;
+		}
 		if (platform && (extension === 'iso' || extension === 'gcm') && file.size >= 32) {
 			const header = new DataView(await file.slice(0, 32).arrayBuffer());
 			if (header.getUint32(0x1C, false) === gameCubeMagic) {
@@ -366,7 +452,7 @@
 		}
 		if (!platform) {
 			image = null;
-			setChosen(imageChosen, file.name, 'Not a .z64, .cdi or .iso image', false);
+			setChosen(imageChosen, file.name, 'Not a .z64, .cdi, .iso or .zip image', false);
 		} else {
 			image = file;
 			setChosen(imageChosen, file.name, platform + ' image, ' + formatSize(file.size), true);

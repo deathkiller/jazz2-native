@@ -1,0 +1,83 @@
+name: 'MS-DOS'
+
+on:
+  push:
+    branches:
+      - 'master'
+  pull_request:
+    types: [ opened, synchronize ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Configure and build only, the DJGPP cross-compiler is a prebuilt Linux archive (see Docs/Dos.dox)
+  Build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - BuildType: Release
+
+    name: 'MS-DOS (DJGPP)'
+    runs-on: 'ubuntu-latest'
+
+    env:
+      DJGPP_INST: /home/runner/djgpp
+      DJGPP_DEPS: /home/runner/djgpp-deps
+      DJGPP_RELEASE: 'v3.4'
+      DJGPP_ARCHIVE: 'djgpp-linux64-gcc1220.tar.bz2'
+      ZLIB_VERSION: '1.3.1'
+
+    steps:
+    - name: 'Checkout Repository'
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: 'Install DJGPP'
+      shell: bash
+      run: |
+        curl -fsSL "https://github.com/andrewwutw/build-djgpp/releases/download/${DJGPP_RELEASE}/${DJGPP_ARCHIVE}" | tar xj -C /home/runner
+        "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-gcc" --version
+
+    - name: 'Build zlib'
+      shell: bash
+      run: |
+        # Its configure doesn't support the target, so the sources are compiled directly
+        curl -fsSL https://github.com/madler/zlib/releases/download/v${ZLIB_VERSION}/zlib-${ZLIB_VERSION}.tar.gz | tar xz -C /tmp
+        cd /tmp/zlib-${ZLIB_VERSION}
+        for f in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
+          "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-gcc" -march=pentium -O2 -c $f.c -o $f.o
+        done
+        mkdir -p "${DJGPP_DEPS}/include" "${DJGPP_DEPS}/lib"
+        "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-ar" rcs "${DJGPP_DEPS}/lib/libz.a" *.o
+        cp zlib.h zconf.h "${DJGPP_DEPS}/include/"
+
+    - name: 'Configure CMake'
+      shell: bash
+      run: |
+        rm -f ./Content/Translations/*.po
+
+        git config --global --add safe.directory '*'
+        # Only the repository's base assets, the game boots to the "content missing" message
+        cmake -B ./_build/ -D CMAKE_BUILD_TYPE=${{ matrix.BuildType }} -D CMAKE_TOOLCHAIN_FILE=./cmake/toolchains/djgpp.cmake -D NCINE_CONTENT_DIR=./Content
+
+    - name: 'Build'
+      shell: bash
+      run: |
+        make -j $(nproc) -C ./_build/
+
+    - name: 'Create Package'
+      run: |
+        mkdir ./_package/
+        cp -r ./_build/dist/. ./_package/
+        cp -f ./LICENSE ./_package/LICENSE
+
+    - name: 'Upload Package'
+      uses: actions/upload-artifact@v7
+      with:
+        name: Jazz2_DOS
+        path: ./_package/

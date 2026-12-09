@@ -320,6 +320,17 @@ namespace Death {
 #define DEATH_TARGET_MORPHOS
 #undef DEATH_TARGET_MORPHOS
 
+/**
+	@brief MS-DOS target
+
+	Defined if the library is built for MS-DOS with DJGPP. It is a 32-bit x86 system, so
+	@ref DEATH_TARGET_X86, @ref DEATH_TARGET_32BIT and @ref DEATH_TARGET_CONSTRAINED_MEMORY are also defined.
+	DJGPP predefines the Unix macros, which the toolchain file removes, so @ref DEATH_TARGET_UNIX is not
+	defined. SSE is not used here, the `DEATH_ENABLE_*` macros of @ref Death::Cpu are not defined.
+*/
+#define DEATH_TARGET_DOS
+#undef DEATH_TARGET_DOS
+
 /** @} */
 
 /** @{ @name Targeted CPU architectures */
@@ -453,8 +464,8 @@ namespace Death {
 
 	Defined for the game consoles (@ref DEATH_TARGET_SWITCH, @ref DEATH_TARGET_PSP, @ref DEATH_TARGET_VITA,
 	@ref DEATH_TARGET_N64, @ref DEATH_TARGET_WII, @ref DEATH_TARGET_WIIU, @ref DEATH_TARGET_GAMECUBE, @ref DEATH_TARGET_3DS, @ref DEATH_TARGET_DREAMCAST,
-	@ref DEATH_TARGET_PS2, @ref DEATH_TARGET_PS3), for the classic @ref DEATH_TARGET_AMIGAOS and for
-	@ref DEATH_TARGET_EMSCRIPTEN, where both the heap and the stack of a thread are scarce (a thread has 64 KB
+	@ref DEATH_TARGET_PS2, @ref DEATH_TARGET_PS3), for the classic @ref DEATH_TARGET_AMIGAOS, for
+	@ref DEATH_TARGET_DOS and for @ref DEATH_TARGET_EMSCRIPTEN, where both the heap and the stack of a thread are scarce (a thread has 64 KB
 	of stack on the PSP). Code that embeds a large buffer in an object --- which then often lives on the stack
 	--- picks a compact size when this is defined, as the compression streams in @ref Death::IO::Compression do
 	(8 KB instead of 16 KB).

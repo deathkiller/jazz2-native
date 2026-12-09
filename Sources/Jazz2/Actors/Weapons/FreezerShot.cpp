@@ -37,13 +37,13 @@ namespace Jazz2::Actors::Weapons
 		if ((_upgrades & 0x01) != 0) {
 			_timeLeft = 30.0f * TicksToFrames;
 			state |= (AnimState)1;
-			PlaySfx("FireUpgraded"_s);
+			PlayFireSfx("FireUpgraded"_s);
 
 			// TODO: Add better upgraded effect
 			_renderer.SetScale(1.2f);
 		} else {
 			_timeLeft = 35.0f * TicksToFrames;
-			PlaySfx("Fire"_s);
+			PlayFireSfx("Fire"_s);
 		}
 
 		SetAnimation(state);

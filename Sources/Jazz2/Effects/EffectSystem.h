@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "EffectEvent.h"
 #include "EffectLooks.h"
@@ -162,6 +162,12 @@ namespace Jazz2::Effects
 		// never refers to a slot that has been reused
 		static constexpr float EmitterFrames = 132.0f;
 		static constexpr std::uint16_t NoEmitter = UINT16_MAX;
+		// A shooter outlives its emitters the same way
+		static constexpr float ShooterFrames = EmitterFrames + 8.0f;
+		static constexpr std::int32_t MaxGusts = 16;
+		// How long the blast of a shot keeps pushing the smoke, it weakens by 1/e every GustDecay frames
+		static constexpr float GustFrames = 30.0f;
+		static constexpr float GustDecay = 7.0f;
 
 		// Timeline of a Thunderbolt death, in frames: it ignites, then the seam climbs from the middle to the top
 		static constexpr float IgniteFrames = 5.0f;
@@ -184,6 +190,7 @@ namespace Jazz2::Effects
 			// Turning of the speed per frame, in radians
 			float Curl;
 			float Alpha;
+			// Until the next kink; for a puff how much haze it has around it, from 0 to 1
 			float Timer;
 			std::uint16_t Depth;
 			// The cloud it drifts with, see Emitter
@@ -256,19 +263,49 @@ namespace Jazz2::Effects
 
 		// A cloud of muzzle smoke that drifts as one, carried by the shooter it came from
 		struct Emitter {
-			std::weak_ptr<Actors::ActorBase> Anchor;
-			// Where the shooter is
-			Vector2f Pos;
 			// Where the cloud is, from the puffs counted in the last update
 			Vector2f Center;
 			Vector2f Sum;
 			// Movement of the whole cloud per frame
 			Vector2f Drift;
+			// Movement of the puffs still to come out on top of the drift, they follow the gun part of the way
+			Vector2f Ride;
+			// How fast the cloud is drawn out along its drift, times the drift
+			Vector2f Stretch;
 			std::int32_t Count;
-			// What the cloud does on walls, the same for all its puffs
+			// What the cloud does on walls, the same for all its puffs and for the clouds it was fired into
 			std::uint32_t Seed;
 			float Age;
+			// Who fired it, see Shooter
+			std::uint16_t Shooter;
 			bool Active;
+		};
+
+		// Someone who fired lately, the body moves the smoke it passes through
+		struct Shooter {
+			std::weak_ptr<Actors::ActorBase> Anchor;
+			Vector2f Pos;
+			// Smoothed movement per frame, as far as the smoke goes along with it
+			Vector2f Velocity;
+			// Frames since the last shot
+			float Idle;
+			bool Active;
+		};
+
+		// Blast of a shot, it pushes the smoke hanging there forward, rolls it back at the sides and blows it apart
+		struct Gust {
+			Vector2f Pos;
+			Vector2f Dir;
+			// Speed of the air in the middle per frame
+			float Strength;
+			// Turning of the air around the middle per frame, in radians
+			float Swirl;
+			// Speed of the air blown out of the middle to all sides per frame, it scatters the smoke
+			float Burst;
+			float Radius;
+			float Age;
+			// The cloud of the same shot, which it leaves alone
+			std::uint16_t Emitter;
 		};
 
 		struct LightPulse {
@@ -340,6 +377,8 @@ namespace Jazz2::Effects
 		SmallVector<Star, 0> _stars;
 		SmallVector<LightPulse, 0> _pulses;
 		SmallVector<Emitter, 0> _emitters;
+		SmallVector<Shooter, 0> _shooters;
+		SmallVector<Gust, 0> _gusts;
 		SmallVector<std::unique_ptr<Body>, 0> _bodies;
 		SmallVector<DrawGroup, 8> _groups;
 		// Referenced until the frame is drawn, so each one is allocated separately and never moves
@@ -368,7 +407,9 @@ namespace Jazz2::Effects
 		const Attachment* GetAttachment(EffectHandle handle) const;
 		EffectHandle AddAttachment(AttachmentType type, Vector2f pos, EffectLook look, std::uint16_t depth);
 		void ReleaseAttachment(Attachment& a);
-		std::uint16_t AddEmitter(Actors::ActorBase* anchor);
+		std::uint16_t AddEmitter(Actors::ActorBase* anchor, Vector2f pos);
+		// Movement of the air at a puff per frame, drift is that of its cloud
+		Vector2f GetWind(const Particle& p, Vector2f drift) const;
 
 		void SpawnRicochet(const EffectEvent& e);
 		void SpawnMuzzleFlash(const EffectEvent& e);

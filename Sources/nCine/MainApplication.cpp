@@ -48,6 +48,10 @@
 #	include "Backends/Amiga/AmigaGfxDevice.h"
 #	include "Backends/Amiga/AmigaInputManager.h"
 #	include "Backends/Amiga/AmigaPlatform.h"
+#elif defined(WITH_DOS)
+#	include "Backends/Dos/DosGfxDevice.h"
+#	include "Backends/Dos/DosInputManager.h"
+#	include "Backends/Dos/DosPlatform.h"
 #endif
 
 // For resizing the swap chain when the window size changes (the call is uniform across the backends;
@@ -112,7 +116,7 @@ extern "C" {
 using namespace Death;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
-#if (defined(WITH_SDL2) || defined(WITH_SDL3)) || defined(WITH_GLFW) || defined(WITH_QT5) || defined(WITH_OGC) || defined(WITH_CTR) || defined(WITH_DC) || defined(WITH_PSP) || defined(WITH_PS2) || defined(WITH_PS3) || defined(WITH_N64) || defined(WITH_AMIGA)
+#if (defined(WITH_SDL2) || defined(WITH_SDL3)) || defined(WITH_GLFW) || defined(WITH_QT5) || defined(WITH_OGC) || defined(WITH_CTR) || defined(WITH_DC) || defined(WITH_PSP) || defined(WITH_PS2) || defined(WITH_PS3) || defined(WITH_N64) || defined(WITH_AMIGA) || defined(WITH_DOS)
 using namespace nCine::Backends;
 #endif
 
@@ -362,6 +366,11 @@ namespace nCine
 #endif
 
 		MainApplication& app = static_cast<MainApplication&>(theApplication());
+
+#if defined(DEATH_TARGET_DOS)
+		// Without TZ, DJGPP takes the offset of local time from an uninitialized variable, so the clock is UTC then
+		::setenv("TZ", "UTC0", 0);
+#endif
 
 #if defined(DEATH_TRACE)
 		// The sink goes up before any of the platform bring-up below, so all of it can just use LOG*. It is
@@ -727,6 +736,12 @@ namespace nCine
 			AmigaPlatform::Shutdown();
 			return EXIT_FAILURE;
 		}
+#elif defined(DEATH_TARGET_DOS)
+		// The preset of the performance probe decides the video mode DosGfxDevice sets during Init()
+		if (!DosPlatform::Initialize()) {
+			DosPlatform::Shutdown();
+			return EXIT_FAILURE;
+		}
 #endif
 
 		app.Init(createAppEventHandler, argc, argv);
@@ -793,6 +808,8 @@ namespace nCine
 #if defined(DEATH_TARGET_AMIGAOS)
 		// The gfx device (screen/window) and input manager are gone after ShutdownCommon()
 		AmigaPlatform::Shutdown();
+#elif defined(DEATH_TARGET_DOS)
+		DosPlatform::Shutdown();
 #endif
 
 #if defined(DEATH_TARGET_SWITCH)
@@ -1687,6 +1704,9 @@ namespace nCine
 #elif defined(WITH_AMIGA)
 			_gfxDevice = std::make_unique<AmigaGfxDevice>(windowMode, contextInfo, displayMode);
 			_inputManager = std::make_unique<AmigaInputManager>();
+#elif defined(WITH_DOS)
+			_gfxDevice = std::make_unique<DosGfxDevice>(windowMode, contextInfo, displayMode);
+			_inputManager = std::make_unique<DosInputManager>();
 #elif defined(WITH_OGC)
 			_gfxDevice = std::make_unique<OgcGfxDevice>(windowMode, contextInfo, displayMode);
 			_inputManager = std::make_unique<OgcInputManager>();
@@ -1742,6 +1762,9 @@ namespace nCine
 #elif defined(WITH_AMIGA)
 			// The whole event pump: the game window's IDCMP queue (keyboard, mouse) plus the joyports
 			AmigaInputManager::UpdateJoystickStates();
+#elif defined(WITH_DOS)
+			// The whole event pump: the keyboard interrupt queue plus the mouse driver
+			DosInputManager::UpdateJoystickStates();
 #elif defined(WITH_OGC)
 			// No window events on a console; polling the controller ports is the whole event pump
 			OgcInputManager::UpdateJoystickStates();

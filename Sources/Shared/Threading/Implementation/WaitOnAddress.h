@@ -62,8 +62,9 @@ extern "C"
 #	include <errno.h>
 #	include <limits.h>
 #	include <math.h>
-#elif defined(DEATH_TARGET_EMSCRIPTEN) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PS3) || \
-	defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_MORPHOS)
+#elif defined(DEATH_TARGET_EMSCRIPTEN) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_PS2) || \
+		defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_MORPHOS) || \
+		defined(DEATH_TARGET_DOS)
 	// Single-threaded builds, some of these SDKs have no pthreads at all
 #else
 #	include <time.h>

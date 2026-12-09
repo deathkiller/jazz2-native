@@ -107,7 +107,7 @@
         reports progress through the logging macros) but deliberately WITHOUT DEATH_TRACE_VERBOSE_IO,
         since a conversion touches thousands of files and logging each one buries the output.
       -->
-      <PreprocessorDefinitions>CMAKE_BUILD;WITH_THREADS;DEATH_TRACE;WITH_ZLIB;WITH_PNG_ENCODER;WIN32;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>CMAKE_BUILD;WITH_THREADS;DEATH_TRACE;WITH_ZLIB;WITH_ZIP_ARCHIVES;WITH_PNG_ENCODER;WIN32;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -137,6 +137,7 @@
     <ClCompile Include="CartridgeImage.cpp" />
     <ClCompile Include="ContentFilter.cpp" />
     <ClCompile Include="DiscImage.cpp" />
+    <ClCompile Include="DosArchive.cpp" />
     <ClCompile Include="FontPacker.cpp" />
     <ClCompile Include="Iso9660.cpp" />
     <ClCompile Include="FormatVerifier.cpp" />
@@ -166,6 +167,9 @@
     <ClCompile Include="..\..\Jazz2\WeaponDefinition.cpp" />
     <ClCompile Include="..\..\Jazz2\Formats\TileSetFile.cpp" />
     <ClCompile Include="..\..\Jazz2\Tiles\LayerTypes.cpp" />
+    <ClCompile Include="..\..\Jazz2\Utils\ZipArchive.cpp" />
+    <ClCompile Include="..\..\Jazz2\Utils\ZipFormat.cpp" />
+    <ClCompile Include="..\..\Jazz2\Utils\ZipWriter.cpp" />
     <ClCompile Include="..\..\nCine\Base\Algorithms.cpp" />
     <!-- The levels and tilesets are converted several at once (see AssetConverter::ConvertLevels()) -->
     <ClCompile Include="..\..\nCine\Threading\Thread.cpp" />
@@ -206,6 +210,7 @@
     <ClInclude Include="CartridgeImage.h" />
     <ClInclude Include="ContentFilter.h" />
     <ClInclude Include="DiscImage.h" />
+    <ClInclude Include="DosArchive.h" />
     <ClInclude Include="FontPacker.h" />
     <ClInclude Include="Iso9660.h" />
     <ClInclude Include="FormatVerifier.h" />
@@ -224,6 +229,9 @@
     <ClInclude Include="..\..\Jazz2\WeaponDefinition.h" />
     <ClInclude Include="..\..\Jazz2\Formats\TileSetFile.h" />
     <ClInclude Include="..\..\Jazz2\Tiles\LayerTypes.h" />
+    <ClInclude Include="..\..\Jazz2\Utils\ZipArchive.h" />
+    <ClInclude Include="..\..\Jazz2\Utils\ZipFormat.h" />
+    <ClInclude Include="..\..\Jazz2\Utils\ZipWriter.h" />
     <ClInclude Include="..\..\Jazz2\EventType.h" />
     <ClInclude Include="..\..\Jazz2\UI\FontFormat.h" />
     <ClInclude Include="..\..\Jazz2\Compatibility\AnimSetMapping.h" />

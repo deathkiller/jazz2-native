@@ -205,7 +205,7 @@ namespace Jazz2::Scripting
 		}
 	}
 
-	int CScriptDictionary::GetRefCount()
+	std::int32_t CScriptDictionary::GetRefCount()
 	{
 		return refCount;
 	}
@@ -336,7 +336,7 @@ namespace Jazz2::Scripting
 	}
 
 	// Returns the type id of the stored value
-	int CScriptDictionary::GetTypeId(const dictKey_t& key) const
+	std::int32_t CScriptDictionary::GetTypeId(const dictKey_t& key) const
 	{
 		dictMap_t::const_iterator it;
 		it = dict.find(key);
@@ -374,7 +374,7 @@ namespace Jazz2::Scripting
 		return false;
 	}
 
-	std::uint32_t CScriptDictionary::GetSize() const
+	asUINT CScriptDictionary::GetSize() const
 	{
 		return std::uint32_t(dict.size());
 	}
@@ -542,7 +542,7 @@ namespace Jazz2::Scripting
 		Set(engine, const_cast<double*>(&value), asTYPEID_DOUBLE);
 	}
 
-	bool CScriptDictValue::Get(asIScriptEngine* engine, void* value, int typeId) const
+	bool CScriptDictValue::Get(asIScriptEngine* engine, void* value, std::int32_t typeId) const
 	{
 		// Return the value
 		if (typeId & asTYPEID_OBJHANDLE) {
@@ -686,7 +686,7 @@ namespace Jazz2::Scripting
 		return Get(engine, &value, asTYPEID_DOUBLE);
 	}
 
-	int CScriptDictValue::GetTypeId() const
+	std::int32_t CScriptDictValue::GetTypeId() const
 	{
 		return m_typeId;
 	}
@@ -804,7 +804,7 @@ namespace Jazz2::Scripting
 		 *
 		 * Used by `@dict["key"] = obj;`, the dictionary then refers to the same object instead of a copy.
 		 */
-		r = engine->RegisterObjectMethod("dictionaryValue", "dictionaryValue &opHndlAssign(const ?&in)", asFUNCTIONPR(CScriptDictValue_opAssign, (void*, int, CScriptDictValue*), CScriptDictValue&), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
+		r = engine->RegisterObjectMethod("dictionaryValue", "dictionaryValue &opHndlAssign(const ?&in)", asFUNCTIONPR(CScriptDictValue_opAssign, (void*, std::int32_t, CScriptDictValue*), CScriptDictValue&), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
 		/** @brief Copies the content of another value, used by handle assignment */
 		r = engine->RegisterObjectMethod("dictionaryValue", "dictionaryValue &opHndlAssign(const dictionaryValue &in)", asFUNCTIONPR(CScriptDictValue_opAssign, (const CScriptDictValue&, CScriptDictValue*), CScriptDictValue&), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
 		/**
@@ -812,7 +812,7 @@ namespace Jazz2::Scripting
 		 *
 		 * Objects are stored as copies, handles keep referring to the same object.
 		 */
-		r = engine->RegisterObjectMethod("dictionaryValue", "dictionaryValue &opAssign(const ?&in)", asFUNCTIONPR(CScriptDictValue_opAssign, (void*, int, CScriptDictValue*), CScriptDictValue&), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
+		r = engine->RegisterObjectMethod("dictionaryValue", "dictionaryValue &opAssign(const ?&in)", asFUNCTIONPR(CScriptDictValue_opAssign, (void*, std::int32_t, CScriptDictValue*), CScriptDictValue&), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
 		/**
 		 * @brief Stores a floating-point number
 		 *
@@ -830,14 +830,14 @@ namespace Jazz2::Scripting
 		 *
 		 * Used by `cast<T>(value)`. Returns null if the stored object isn't of a compatible type.
 		 */
-		r = engine->RegisterObjectMethod("dictionaryValue", "void opCast(?&out)", asFUNCTIONPR(CScriptDictValue_opCast, (void*, int, CScriptDictValue*), void), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
+		r = engine->RegisterObjectMethod("dictionaryValue", "void opCast(?&out)", asFUNCTIONPR(CScriptDictValue_opCast, (void*, std::int32_t, CScriptDictValue*), void), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
 		/**
 		 * @brief Retrieves the stored value as the requested type
 		 *
 		 * Used by conversions such as `T(value)`. A stored number, boolean or enum can be read as `int64`,
 		 * `double`, `bool` or an enum, objects are copied only if the stored type matches exactly.
 		 */
-		r = engine->RegisterObjectMethod("dictionaryValue", "void opConv(?&out)", asFUNCTIONPR(CScriptDictValue_opCast, (void*, int, CScriptDictValue*), void), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
+		r = engine->RegisterObjectMethod("dictionaryValue", "void opConv(?&out)", asFUNCTIONPR(CScriptDictValue_opCast, (void*, std::int32_t, CScriptDictValue*), void), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
 		/**
 		 * @brief Converts the stored value to an integer
 		 *
@@ -885,7 +885,7 @@ namespace Jazz2::Scripting
 		 * Takes the key and the value. Replaces any previous value of the key. Objects are stored as copies,
 		 * pass a handle (e.g. `@obj`) to store a reference to the object instead.
 		 */
-		r = engine->RegisterObjectMethod("dictionary", "void set(const string &in, const ?&in)", asMETHODPR(CScriptDictionary, Set, (const dictKey_t&, void*, int), void), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
+		r = engine->RegisterObjectMethod("dictionary", "void set(const string &in, const ?&in)", asMETHODPR(CScriptDictionary, Set, (const dictKey_t&, void*, std::int32_t), void), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
 		/**
 		 * @brief Retrieves the value of a key
 		 *
@@ -894,7 +894,7 @@ namespace Jazz2::Scripting
 		 * unchanged if it fails.
 		 * @return `true` if the key exists and its value could be converted to the type of the variable
 		 */
-		r = engine->RegisterObjectMethod("dictionary", "bool get(const string &in, ?&out) const", asMETHODPR(CScriptDictionary, Get, (const dictKey_t&, void*, int) const, bool), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
+		r = engine->RegisterObjectMethod("dictionary", "bool get(const string &in, ?&out) const", asMETHODPR(CScriptDictionary, Get, (const dictKey_t&, void*, std::int32_t) const, bool), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
 
 		/**
 		 * @brief Stores an integer under a key
@@ -1035,7 +1035,7 @@ namespace Jazz2::Scripting
 		return m_it->first;
 	}
 
-	int CScriptDictionary::CIterator::GetTypeId() const
+	std::int32_t CScriptDictionary::CIterator::GetTypeId() const
 	{
 		return m_it->second.m_typeId;
 	}

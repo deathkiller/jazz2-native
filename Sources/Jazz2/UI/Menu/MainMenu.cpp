@@ -558,7 +558,13 @@ namespace Jazz2::UI::Menu
 	void MainMenu::UpdateDebris(float timeMult)
 	{
 		if (_preset == Preset::Xmas && PreferencesCache::EnableReforgedMainMenu) {
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			// With the detail of the software renderer reduced, half the snow: every flake is a draw of its own, and a few
+			// hundred of them took a fifth of the frame on a slow machine, few of it in their pixels
+			std::int32_t weatherIntensity = Random().Fast(0, (std::int32_t)(1.5f * timeMult) + 1);
+#else
 			std::int32_t weatherIntensity = Random().Fast(0, (std::int32_t)(3 * timeMult) + 1);
+#endif
 			for (std::int32_t i = 0; i < weatherIntensity; i++) {
 				Vector2i viewSize = _canvasOverlay->ViewSize;
 				Vector2f debrisPos = Vector2f(Random().FastFloat(viewSize.X * -0.3f, viewSize.X * 1.3f),
@@ -585,8 +591,14 @@ namespace Jazz2::UI::Menu
 
 					debris.Scale = scale;
 					debris.ScaleSpeed = 0.0f;
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+					// Upright, the software renderer draws a quad that isn't turned for less
+					debris.Angle = 0.0f;
+					debris.AngleSpeed = 0.0f;
+#else
 					debris.Angle = Random().FastFloat(0.0f, fTwoPi);
 					debris.AngleSpeed = speedX * 0.02f;
+#endif
 					debris.Alpha = 1.0f;
 					debris.AlphaSpeed = 0.0f;
 

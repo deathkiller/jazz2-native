@@ -214,6 +214,9 @@ namespace Death { namespace Environment {
 		// libnix has no monotonic clock_gettime() either; the E-clock stands in (see the declarations above).
 		// Its tick is 1.4 us, so nothing is lost by scaling microseconds up to the 100 ns unit
 		return Implementation::QueryAmigaEClockAsUs() * 10ULL;
+#elif defined(DEATH_TARGET_DOS)
+		// DJGPP has no clock_gettime(), uclock() reads the programmable interval timer instead
+		return std::uint64_t(uclock()) * 10000000ULL / UCLOCKS_PER_SEC;
 #elif defined(DEATH_TARGET_PS3)
 		// lv2's clock is the only monotonic source here. it reports seconds and nanoseconds separately,
 		// so the 100 ns unit this function returns is assembled from both
@@ -254,6 +257,9 @@ namespace Death { namespace Environment {
 #elif defined(DEATH_TARGET_AMIGAOS)
 		// Same source as QueryUnbiasedInterruptTime(), see there
 		return Implementation::QueryAmigaEClockAsUs() / 1000ULL;
+#elif defined(DEATH_TARGET_DOS)
+		// Same source as QueryUnbiasedInterruptTime(), see there
+		return std::uint64_t(uclock()) * 1000ULL / UCLOCKS_PER_SEC;
 #elif defined(DEATH_TARGET_PS3)
 		std::uint64_t sec = 0, nsec = 0;
 		sysGetCurrentTime(&sec, &nsec);

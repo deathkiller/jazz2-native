@@ -109,6 +109,10 @@ namespace nCine::RHI::Software
 			bool useBlend;
 			/** @brief Whether the blend factors are the SrcAlpha / OneMinusSrcAlpha fast pair */
 			bool useFastBlend;
+			/** @brief Whether the blend factors are the SrcAlpha / One additive pair */
+			bool useAddBlend;
+			/** @brief Whether the blend factors are the One / OneMinusSrcAlpha pair of premultiplied colors */
+			bool usePremultipliedBlend;
 			/** @brief Whether the draw is a constant-color solid fill (no texture, constant fragment output) */
 			bool constantFill;
 			/** @brief The constant fill color (the fragment's packed output), valid when @ref constantFill */
@@ -173,6 +177,8 @@ namespace nCine::RHI::Software
 			bool sign1;
 			/** @brief Sign of triangle 2's area */
 			bool sign2;
+			/** @brief Whether the quad is convex, so every row crosses it as one span */
+			bool convex;
 			/** @brief du/dx in 16.16 fixed point, premultiplied by the texture width */
 			std::int32_t dudxFix;
 			/** @brief dv/dx in 16.16 fixed point, premultiplied by the texture height */
@@ -271,6 +277,25 @@ namespace nCine::RHI::Software
 			PreparedQuad prep;
 		};
 
+		/**
+			@brief One quad of a run that @ref BeginQuadBatch() began
+
+			The quads of a run share the draw context of one deferred command and are binned to the tiles each by
+			itself, each with its own vertices - a sprite batch of a tile layer keeps a command for the run instead
+			of one for every tile, which held a copy of the whole context.
+		*/
+		struct BatchQuad
+		{
+			/** @brief Prepared vertices and derived state of the quad, as a command of its own has them */
+			PreparedQuad prep;
+			/** @brief Index of the deferred command of the run, which holds the shared draw context */
+			std::int32_t command;
+			/** @brief Whether the quad overwrites every pixel of its cover rectangle, see @ref DeferredCommand::opaqueOverwrite */
+			bool opaqueOverwrite;
+			/** @brief Inclusive screen-space pixel rectangle the quad is guaranteed to overwrite (valid when @ref opaqueOverwrite) */
+			std::int32_t coverMinX, coverMinY, coverMaxX, coverMaxY;
+		};
+
 		/** @brief Spins up the worker pool and resets the queue (idempotent; called once at startup) */
 		void Initialize();
 
@@ -307,6 +332,24 @@ namespace nCine::RHI::Software
 		*/
 		bool SubmitCommand(const DrawContext& ctx, PrimitiveType type,
 		                   std::int32_t firstVertex, std::int32_t count);
+
+		/**
+			@brief Begins a run of procedural sprite quads that differ from @p ctx only in their transformation, texture
+			rectangle and sprite size
+
+			The quads of the run are added by @ref AddBatchQuad() and drawn as if each was submitted by itself with
+			@p ctx and its own fixed-function state, in the same order, see @ref BatchQuad. Ended by @ref EndQuadBatch().
+
+			@returns `true` if the run was begun, `false` if the caller should draw each quad by itself (layer inactive,
+			no target, or a parameter block that can't be kept)
+		*/
+		bool BeginQuadBatch(const DrawContext& ctx);
+
+		/** @brief Adds a quad with the transformation, texture rectangle and sprite size of @p ff to the run of @ref BeginQuadBatch() */
+		void AddBatchQuad(const FFState& ff);
+
+		/** @brief Ends the run of quads @ref BeginQuadBatch() began */
+		void EndQuadBatch();
 
 		/**
 			@brief Renders every queued command tile by tile, then clears the queue

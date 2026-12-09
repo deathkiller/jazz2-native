@@ -147,7 +147,7 @@ namespace Jazz2::Tiles
 #endif
 
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || \
-		defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS)
+		defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
 		// Slots the render command pool keeps even when nothing needs them - roughly what one viewport of a level
 		// asks for, so the common case never reallocates
 		constexpr std::int32_t MinPooledRenderCommands = 32;
@@ -182,6 +182,20 @@ namespace Jazz2::Tiles
 		constexpr std::int32_t MaxPooledRenderCommands = 0;
 #	endif
 #endif
+
+		// The fixed blending of a layer whose blend mode takes what is behind it (see LayerDescription::IsBehindBlend()) where
+		// that can't be read, with its color premultiplied by how opaque it is: dodge is the sum JJ2+ draws, the same until it
+		// reaches white, lighten is screened, darken and burn multiplied, any other mode mixed over what is behind
+		void SetBehindBlendFallback(Material& material, LayerBlend blend)
+		{
+			switch (blend) {
+				case LayerBlend::Dodge: material.SetBlendingFactors(BlendingFactor::One, BlendingFactor::One); break;
+				case LayerBlend::Lighten: material.SetBlendingFactors(BlendingFactor::One, BlendingFactor::OneMinusSrcColor); break;
+				case LayerBlend::Darken:
+				case LayerBlend::Burn: material.SetBlendingFactors(BlendingFactor::DstColor, BlendingFactor::OneMinusSrcAlpha); break;
+				default: material.SetBlendingFactors(BlendingFactor::One, BlendingFactor::OneMinusSrcAlpha); break;
+			}
+		}
 	}
 
 	TileMap::TileMap(StringView tileSetPath, std::uint16_t captionTileId, bool applyPalette)
@@ -1452,18 +1466,16 @@ namespace Jazz2::Tiles
 		Vector4f layerColor = layer.Description.Color;
 		// The palette the indexed tiles are drawn through, the sprite palette unless the layer is palette-shifted
 		float layerPaletteOffset = 0.0f;
-		// With the dithering of the background layers only, an ordinary layer screened or multiplied is as opaque as it is in an
-		// ordered pattern of whole pixels (see EmitEffectMesh()) - dithered as a whole, it's blended and dithered with the rest
-		const bool isScreenOrMultiply = (layer.Description.Blend == LayerBlend::Screen || layer.Description.Blend == LayerBlend::Multiply);
 #if defined(TILEMAP_LAYER_EFFECTS)
-		const bool ditheredBlend = (PreferencesCache::Dithering == DitheringScope::Layers && isScreenOrMultiply && rendererType == LayerRendererType::Default &&
-			layer.Description.BlendParam < 255 && ContentResolver::Get().GetShader(PrecompiledShader::TileMapMeshChromaKey) != nullptr);
+		const bool behindBlendFallback = false;
 #else
-		constexpr bool ditheredBlend = false;
+		// What is behind the layers can't be read, a blend mode that takes it is drawn by the fixed blending nearest to it
+		const bool behindBlendFallback = LayerDescription::IsBehindBlend(layer.Description.Blend);
 #endif
+		const bool isScreenOrMultiply = (layer.Description.Blend == LayerBlend::Screen || layer.Description.Blend == LayerBlend::Multiply);
 		// Screened or multiplied through a row of the palette premultiplied by alpha, which the blending takes (see
 		// DrawTexturedLayer()), only a layer whose tiles take their colors from the palette
-		const bool blendable = (isScreenOrMultiply && !ditheredBlend &&
+		const bool blendable = ((isScreenOrMultiply || behindBlendFallback) &&
 			(rendererType == LayerRendererType::Default || rendererType == LayerRendererType::PaletteShift || rendererType == LayerRendererType::AlphaMap ||
 			 rendererType == LayerRendererType::PaletteMapping || LayerDescription::IsTexturedBackground(rendererType)));
 		if (rendererType == LayerRendererType::Tinted) {
@@ -1504,7 +1516,7 @@ namespace Jazz2::Tiles
 
 		// Drawn only over a color of what is behind it or mixed with it by a blend mode, out of the mesh path and its window
 		// cache - every tile of it goes into the mesh of the chroma key instead
-		bool keyedTiles = (layer.Description.IsKeyedTileLayer() || ditheredBlend);
+		bool keyedTiles = layer.Description.IsKeyedTileLayer();
 #if defined(TILEMAP_LAYER_EFFECTS)
 		_effectLayer.Type = EffectLayerType::None;
 		const EffectLayerType effectType = (rendererType == LayerRendererType::XRay ? EffectLayerType::XRay :
@@ -1522,10 +1534,10 @@ namespace Jazz2::Tiles
 					// The key is an entry of the palette as the tint of a tinted layer is
 					Vector4f keyColor = ResolveTintColor(Vector4f(layer.Description.BlendParam / 255.0f, 0.0f, 0.0f, 1.0f));
 					_effectLayer.KeyColor = Vector3f(keyColor.X, keyColor.Y, keyColor.Z);
-					_effectLayer.BlendMode = Vector2f(0.0f, 0.0f);
+					_effectLayer.BlendMode = 0.0f;
 				} else {
 					// Mixed over what is behind it as far as the parameter says
-					_effectLayer.BlendMode = Vector2f(float(layer.Description.Blend), ditheredBlend ? 1.0f : 0.0f);
+					_effectLayer.BlendMode = float(layer.Description.Blend);
 					layerColor.W *= layer.Description.BlendParam / 255.0f;
 				}
 			}
@@ -1605,6 +1617,9 @@ namespace Jazz2::Tiles
 		// scripts can recolor the palette at any time; very few tilesets ship translucent palette entries,
 		// and those simply keep the blended path everywhere.
 		const bool spritePaletteOpaque = _spritePaletteOpaque;
+#endif
+#if defined(TILEMAP_PER_TILE_OPACITY)
+		const std::uint32_t paletteRevision = ContentResolver::Get().GetSpritePaletteRevision();
 #endif
 
 		// Standard tile layers are drawn as one mesh (one draw call for the whole visible layer, or one per
@@ -2011,22 +2026,29 @@ namespace Jazz2::Tiles
 					continue;
 				}
 
+#if defined(TILEMAP_PER_TILE_OPACITY)
+				// The tile's own flag holds while the palette its tile set was built with is in effect, a script can apply another
+				const bool tileOpaqueAsBuilt = tileSet->IsTileOpaque(tileId) && (!tileSet->IsIndexed || tileSet->OpaquePaletteRevision == paletteRevision);
+#endif
 #if defined(WITH_RHI_SOFTWARE) || defined(DEATH_TARGET_N64) || (defined(TILEMAP_OPAQUE_COVERAGE) && defined(WITH_ANGELSCRIPT))
 				// Whether every pixel this tile samples is provably opaque (see spritePaletteOpaque
 				// above). Read before ResolveTextureDiffuse(), which rebases the ID into its texture chunk
+#	if defined(TILEMAP_PER_TILE_OPACITY)
+				const bool tileFilled = tileSet->IsTileFilled(tileId) && (!tileSet->IsIndexed || spritePaletteOpaque || tileOpaqueAsBuilt);
+#	else
 				const bool tileFilled = tileSet->IsTileFilled(tileId) && (!tileSet->IsIndexed || spritePaletteOpaque);
+#	endif
 #endif
 #if defined(TILEMAP_OPAQUE_COVERAGE)
 				if (buildsCoverage) {
-					// A script can recolor the palette while the level runs, which leaves only a palette with no
-					// translucent colour at all as proof; without scripting the palette stays the one the tile set
-					// was built with, so its own per-tile flag holds - the converted palettes nearly all carry a
-					// few translucent entries, which the whole-palette test would let no tile past.
+					// While the palette is the one the tile set was built with, the tile's own flag holds - the converted
+					// palettes nearly all carry a few translucent entries, which the whole-palette test would let no tile
+					// past. Once a script applies another palette, only the whole-palette test is left as proof.
 					// The Nintendo 64 keeps the whole-palette test for now: there the coverage also keys the window
 					// caches of the culled layers (see LayerMeshCache), so a coverage that changes as the view
 					// scrolls trades their cache hits for the skipped rectangles - not yet measured on that console.
 #	if defined(TILEMAP_PER_TILE_OPACITY)
-					const bool tileOpaque = tileSet->IsTileOpaque(tileId);
+					const bool tileOpaque = tileOpaqueAsBuilt;
 #	else
 					const bool tileOpaque = tileFilled;
 #	endif
@@ -2198,8 +2220,10 @@ namespace Jazz2::Tiles
 					// See DrawTexturedLayer(), the color is premultiplied
 					if (layer.Description.Blend == LayerBlend::Screen) {
 						command->GetMaterial().SetBlendingFactors(BlendingFactor::One, BlendingFactor::OneMinusSrcColor);
-					} else {
+					} else if (layer.Description.Blend == LayerBlend::Multiply) {
 						command->GetMaterial().SetBlendingFactors(BlendingFactor::DstColor, BlendingFactor::OneMinusSrcAlpha);
+					} else {
+						SetBehindBlendFallback(command->GetMaterial(), layer.Description.Blend);
 					}
 				} else {
 					command->GetMaterial().SetBlendingFactors(BlendingFactor::SrcAlpha, BlendingFactor::OneMinusSrcAlpha);
@@ -5874,7 +5898,7 @@ namespace Jazz2::Tiles
 				EmitEffectMesh(renderQueue, vertices, *group.DiffuseTexture, group.Indexed, group.Kind, color, depth);
 				if (group.Kind == EffectMeshKind::Blur) {
 					passes |= _effectLayer.Target->BlurPasses | _effectLayer.Target->CopyPasses;
-				} else if (group.Kind == EffectMeshKind::ChromaKey && (_effectLayer.BlendMode.X < 2.5f || _effectLayer.BlendMode.X > 4.5f)) {
+				} else if (group.Kind == EffectMeshKind::ChromaKey) {
 					passes |= _effectLayer.Target->CopyPasses;
 				}
 			}
@@ -5905,9 +5929,7 @@ namespace Jazz2::Tiles
 			shaderType = (indexed ? PrecompiledShader::TileMapMeshXRayPalette : PrecompiledShader::TileMapMeshXRay);
 			floatsPerVertex = 12;
 		} else if (isChromaKey) {
-			// Screened or multiplied, it takes nothing behind it, but something has to be bound there
-			const bool readsBehind = (_effectLayer.BlendMode.X < 2.5f || _effectLayer.BlendMode.X > 4.5f);
-			sampledTarget = (readsBehind ? (_effectLayer.Target != nullptr ? _effectLayer.Target->BehindCopy : nullptr) : const_cast<Texture*>(&texture));
+			sampledTarget = (_effectLayer.Target != nullptr ? _effectLayer.Target->BehindCopy : nullptr);
 			shaderType = (indexed ? PrecompiledShader::TileMapMeshChromaKeyPalette : PrecompiledShader::TileMapMeshChromaKey);
 			floatsPerVertex = 8;
 		} else {
@@ -5939,15 +5961,8 @@ namespace Jazz2::Tiles
 			RenderCommand* command = _effectMeshCommands[_effectMeshCommandCount++].get();
 
 			command->SetType(RenderCommand::Type::TileMap);
-			// The x-ray tiles come out premultiplied (see TileMapMeshXRay.shader), the blur is a plain mix by the amount, screened
-			// and multiplied tiles are premultiplied too and blended as those of an ordinary layer (see DrawTexturedLayer())
-			if (isChromaKey && _effectLayer.BlendMode.X > 2.5f && _effectLayer.BlendMode.X < 3.5f) {
-				command->GetMaterial().SetBlendingFactors(BlendingFactor::One, BlendingFactor::OneMinusSrcColor);
-			} else if (isChromaKey && _effectLayer.BlendMode.X > 3.5f && _effectLayer.BlendMode.X < 4.5f) {
-				command->GetMaterial().SetBlendingFactors(BlendingFactor::DstColor, BlendingFactor::OneMinusSrcAlpha);
-			} else {
-				command->GetMaterial().SetBlendingFactors(isXRay ? BlendingFactor::One : BlendingFactor::SrcAlpha, BlendingFactor::OneMinusSrcAlpha);
-			}
+			// The x-ray tiles come out premultiplied (see TileMapMeshXRay.shader), the blur is a plain mix by the amount
+			command->GetMaterial().SetBlendingFactors(isXRay ? BlendingFactor::One : BlendingFactor::SrcAlpha, BlendingFactor::OneMinusSrcAlpha);
 
 			if (command->GetMaterial().SetShader(shader)) {
 				command->GetMaterial().ReserveUniformsDataMemory();
@@ -5982,7 +5997,7 @@ namespace Jazz2::Tiles
 			}
 			if (isChromaKey) {
 				if (auto* blendModeUniform = command->GetMaterial().Uniform("uBlendMode")) {
-					blendModeUniform->SetFloatValue(_effectLayer.BlendMode.X, _effectLayer.BlendMode.Y);
+					blendModeUniform->SetFloatValue(_effectLayer.BlendMode);
 				}
 				auto* keyColorUniform = command->GetMaterial().Uniform("uKeyColor");
 				if (keyColorUniform != nullptr) {
@@ -6466,16 +6481,13 @@ namespace Jazz2::Tiles
 		// behind it (see HasChromaKeyLayers()), opaque otherwise
 		const LayerBlend blend = layer.Description.Blend;
 		const bool readsBehind = (blend == LayerBlend::ChromaKey || LayerDescription::IsBehindBlend(blend));
-		// Screened or multiplied with the dithering of the backgrounds, as opaque as it is in an ordered pattern of whole pixels,
-		// as the 16-bit renderer of JJ2+ draws it
 		const bool isScreenOrMultiply = (blend == LayerBlend::Screen || blend == LayerBlend::Multiply);
-		const bool ditheredBlend = (PreferencesCache::Dithering == DitheringScope::Layers && isScreenOrMultiply && layer.Description.BlendParam < 255);
 		bool keyed = false;
 #if defined(TILEMAP_LAYER_EFFECTS)
 		LayerEffectsTarget* effectsTarget = nullptr;
-		if (blend == LayerBlend::Translucent || readsBehind || ditheredBlend) {
+		if (blend == LayerBlend::Translucent || readsBehind) {
 			effectsTarget = (_owner != nullptr ? _owner->GetLayerEffectsTarget(RenderResources::GetCurrentViewport()) : nullptr);
-			keyed = (blend == LayerBlend::Translucent || ditheredBlend ||
+			keyed = (blend == LayerBlend::Translucent ||
 				(effectsTarget != nullptr && effectsTarget->View != nullptr && effectsTarget->BehindCopy != nullptr));
 		}
 #endif
@@ -6488,9 +6500,16 @@ namespace Jazz2::Tiles
 		instanceBlock->GetUniform(Material::TexRectUniformName)->SetFloatValue((right - left) / reference.W, (left - reference.X) / reference.W,
 			(bottom - top) / reference.H, (top - reference.Y) / reference.H);
 		instanceBlock->GetUniform(Material::SpriteSizeUniformName)->SetFloatValue(right - left, bottom - top);
+		if (blend == LayerBlend::ChromaKey && !keyed) {
+			// Only over a color of what is behind it, which can't be read here, so not at all, as a keyed layer of tiles
+			return;
+		}
+		// Translucent or a blend mode that takes what is behind the layer, where that can't be read, by the fixed blending
+		// nearest to it - mixed over what is behind as far as the parameter says
+		const bool behindBlendFallback = ((LayerDescription::IsBehindBlend(blend) || blend == LayerBlend::Translucent) && !keyed);
 		// Screened or multiplied, as opaque as the parameter of the sprite mode is, as in JJ2+ - the shaders premultiply by its
 		// alpha, and the fixed-function passes that modulate the texture by it get it premultiplied already
-		const float opacity = (isScreenOrMultiply ? layer.Description.BlendParam / 255.0f : 1.0f);
+		const float opacity = (isScreenOrMultiply || behindBlendFallback ? layer.Description.BlendParam / 255.0f : 1.0f);
 		instanceBlock->GetUniform(Material::ColorUniformName)->SetFloatVector(Colorf(opacity, opacity, opacity, opacity).Data());
 
 		command->GetMaterial().Uniform("uViewSize")->SetFloatValue(reference.W, reference.H);
@@ -6546,10 +6565,14 @@ namespace Jazz2::Tiles
 		// A sprite mode a fixed blending can do, a pooled command keeps the factors it was given last. With the color premultiplied
 		// by the opacity a, screen is a * src + dst * (1 - a * src) and multiply a * src * dst + dst * (1 - a), what is behind
 		// mixed with the result by a.
-		switch (keyed && !isScreenOrMultiply ? LayerBlend::Normal : layer.Description.Blend) {
-			case LayerBlend::Screen: command->GetMaterial().SetBlendingFactors(BlendingFactor::One, BlendingFactor::OneMinusSrcColor); break;
-			case LayerBlend::Multiply: command->GetMaterial().SetBlendingFactors(BlendingFactor::DstColor, BlendingFactor::OneMinusSrcAlpha); break;
-			default: command->GetMaterial().SetBlendingFactors(BlendingFactor::SrcAlpha, BlendingFactor::OneMinusSrcAlpha); break;
+		if (behindBlendFallback) {
+			SetBehindBlendFallback(command->GetMaterial(), blend);
+		} else {
+			switch (keyed && !isScreenOrMultiply ? LayerBlend::Normal : layer.Description.Blend) {
+				case LayerBlend::Screen: command->GetMaterial().SetBlendingFactors(BlendingFactor::One, BlendingFactor::OneMinusSrcColor); break;
+				case LayerBlend::Multiply: command->GetMaterial().SetBlendingFactors(BlendingFactor::DstColor, BlendingFactor::OneMinusSrcAlpha); break;
+				default: command->GetMaterial().SetBlendingFactors(BlendingFactor::SrcAlpha, BlendingFactor::OneMinusSrcAlpha); break;
+			}
 		}
 
 		command->SetTransformation(Matrix4x4f::Translation(cullingRect.X + left, cullingRect.Y + top, 0.0f));
@@ -6573,8 +6596,7 @@ namespace Jazz2::Tiles
 				opacityUniform->SetFloatValue(isChromaKey ? 1.0f : layer.Description.BlendParam / 255.0f);
 			}
 			if (auto* blendModeUniform = command->GetMaterial().Uniform("uBlendMode")) {
-				const bool blendMode = ((readsBehind && blend != LayerBlend::ChromaKey) || ditheredBlend);
-				blendModeUniform->SetFloatValue(blendMode ? float(blend) : 0.0f, ditheredBlend ? 1.0f : 0.0f);
+				blendModeUniform->SetFloatValue(readsBehind && blend != LayerBlend::ChromaKey ? float(blend) : 0.0f);
 			}
 			if (auto* targetSizeUniform = command->GetMaterial().Uniform("uTargetSizeInv")) {
 				const Vector2i targetSize = RenderResources::GetCurrentViewport()->GetSize();
@@ -6628,7 +6650,7 @@ namespace Jazz2::Tiles
 			if (keyed) {
 				Vector4f keyColor = ResolveTintColor(Vector4f(layer.Description.BlendParam / 255.0f, 0.0f, 0.0f, 1.0f));
 				_effectLayer.KeyColor = Vector3f(keyColor.X, keyColor.Y, keyColor.Z);
-				_effectLayer.BlendMode = Vector2f(0.0f, 0.0f);
+				_effectLayer.BlendMode = 0.0f;
 			}
 		}
 #endif
@@ -7210,6 +7232,9 @@ namespace Jazz2::Tiles
 			if (_image == nullptr || _imageRevision != layer.TextureRevision) {
 				if (_image == nullptr) {
 					_image = std::make_unique<Texture>("TexturedLayer", Texture::Format::R8, Size, Size);
+					// Palette indices can't be mixed, a filter between two of them gives a third color
+					_image->SetMinFiltering(SamplerFilter::Nearest);
+					_image->SetMagFiltering(SamplerFilter::Nearest);
 				}
 				_image->LoadFromTexels(layer.TexturePixels.data(), 0, 0, Size, Size);
 				_imageRevision = layer.TextureRevision;

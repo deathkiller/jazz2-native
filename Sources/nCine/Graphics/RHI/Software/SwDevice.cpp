@@ -4,6 +4,7 @@
 #include "SwScanlineOps.h"
 #include "SwShaderProgram.h"
 #include "SwRenderTarget.h"
+#include "SwTileRenderer.h"
 #include "../../../Base/Algorithms.h"
 #include "../../../Base/FrameStatistics.h"
 #include "SwTexture.h"
@@ -55,6 +56,174 @@ namespace nCine::RHI::Software
 			return static_cast<std::uint8_t>((i < 0) ? 0 : (i > 255 ? 255 : i));
 		}
 
+		// Whether two values of whole 32-bit words hold the same bits, compared a word at a time: memcmp() of some C
+		// libraries (DJGPP's) goes byte by byte, ten instructions for each
+		template<class T>
+		inline bool SameWords(const T& a, const T& b)
+		{
+			static_assert(sizeof(T) % sizeof(std::uint32_t) == 0, "Only whole words can be compared");
+			const std::uint8_t* pa = reinterpret_cast<const std::uint8_t*>(&a);
+			const std::uint8_t* pb = reinterpret_cast<const std::uint8_t*>(&b);
+			for (std::size_t i = 0; i < sizeof(T); i += sizeof(std::uint32_t)) {
+				std::uint32_t wa, wb;
+				std::memcpy(&wa, pa + i, sizeof(wa));
+				std::memcpy(&wb, pb + i, sizeof(wb));
+				if (wa != wb) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		// The bytes R, G, B and A of a pixel in memory order as one word, put together in a register instead of in memory
+		inline std::uint32_t PackPixelWord(std::uint32_t r, std::uint32_t g, std::uint32_t b, std::uint32_t a)
+		{
+#	if defined(DEATH_TARGET_BIG_ENDIAN)
+			return (r << 24) | (g << 16) | (b << 8) | a;
+#	else
+			return r | (g << 8) | (b << 16) | (a << 24);
+#	endif
+		}
+
+		// The nearest integer, halfway cases to the even one. On MS-DOS one instruction of the x87, its float to integer
+		// truncation is three more and two switches of its control word.
+		inline std::int32_t RoundToInt(float x)
+		{
+#	if defined(DEATH_TARGET_DOS)
+			std::int32_t result;
+			__asm__("fistpl %0" : "=m"(result) : "t"(x) : "st");
+			return result;
+#	else
+			return std::int32_t(x < 0.0f ? x - 0.5f : x + 0.5f);
+#	endif
+		}
+
+		// Whether two floats hold the same bits, without the compare of the x87
+		inline bool SameBits(float a, float b)
+		{
+			std::uint32_t wa, wb;
+			std::memcpy(&wa, &a, sizeof(wa));
+			std::memcpy(&wb, &b, sizeof(wb));
+			return (wa == wb);
+		}
+
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+		// What the spans of one row of the sky take with the detail reduced, see TexturedBackgroundSpan()
+		struct SkyRowParams
+		{
+			const std::uint8_t* TexRow;
+			std::int32_t ColumnMask, WidthMask;
+			// Texture columns for each texel of the quad and the column of its texel 0, in 16.16
+			std::int32_t ColumnScaleFix, ColumnOffsetFix;
+			std::int32_t Multiplier, AddR, AddG, AddB;
+			bool NeedsClamp;
+			std::uint8_t Alpha;
+		};
+
+		// One span of the sky with the detail reduced: a pixel in an odd screen column takes the color of the one to its
+		// left, so the loop goes by pairs; a span starting in an odd column takes the one to its left too, so that the
+		// tiles agree where they meet
+		DEATH_NEVER_INLINE void ShadeSkySpan(const SpanShaderInput& in, const SkyRowParams& row)
+		{
+			const std::int32_t stepFix = std::int32_t((std::int64_t(in.dtxFix) * row.ColumnScaleFix) >> 16);
+			std::int32_t columnFix = (std::int32_t((std::int64_t(in.txBase) * row.ColumnScaleFix) >> 16) + row.ColumnOffsetFix) & row.ColumnMask;
+			const std::uint8_t* texRow = row.TexRow;
+			const std::int32_t widthMask = row.WidthMask;
+			const std::int32_t multiplier = row.Multiplier, addR = row.AddR, addG = row.AddG, addB = row.AddB;
+			const bool needsClamp = row.NeedsClamp;
+			const std::uint32_t alphaBits = PackPixelWord(0, 0, 0, row.Alpha);
+			std::int32_t lastTx = -1;
+			std::uint32_t lastPixel = 0;
+			const auto pixelAt = [&](std::int32_t sampleFix) {
+				const std::int32_t tx = (sampleFix >> 16) & widthMask;
+				if (tx != lastTx) {
+					lastTx = tx;
+					const std::uint8_t* texel = texRow + static_cast<std::size_t>(tx) * 4;
+					std::int32_t r = (texel[0] * multiplier + addR) >> 16;
+					std::int32_t g = (texel[1] * multiplier + addG) >> 16;
+					std::int32_t b = (texel[2] * multiplier + addB) >> 16;
+					if (needsClamp) {
+						r = (r < 0 ? 0 : (r > 255 ? 255 : r));
+						g = (g < 0 ? 0 : (g > 255 ? 255 : g));
+						b = (b < 0 ? 0 : (b > 255 ? 255 : b));
+					}
+					lastPixel = PackPixelWord(std::uint32_t(r), std::uint32_t(g), std::uint32_t(b), 0) | alphaBits;
+				}
+				return lastPixel;
+			};
+
+			std::uint32_t* out = reinterpret_cast<std::uint32_t*>(in.rgba);
+			std::int32_t i = 0;
+			if ((in.x & 1) != 0) {
+				out[0] = pixelAt(columnFix - stepFix);
+				columnFix += stepFix;
+				i = 1;
+			}
+			std::int32_t stepPairFix = stepFix * 2;
+#	if defined(DEATH_TARGET_DOS)
+			// Written out for the x86, the compiler kept the column and the pixel in memory. Without a clamp each channel is
+			// below 256 << 16, so it lands in its byte by a shift or a mask (bytes R, G, B, A in memory).
+			std::int32_t pairs = (in.count - i) >> 1;
+			if (!needsClamp && pairs > 0) {
+				std::uint32_t* dst = out + i;
+				i += pairs * 2;
+				__asm__ __volatile__(
+					"1:\n\t"
+					"movl %%ebx, %%edx\n\t"
+					"sarl $16, %%edx\n\t"
+					"andl %[mask], %%edx\n\t"
+					"cmpl %[lastTx], %%edx\n\t"
+					"je 3f\n\t"
+					"movl %%edx, %[lastTx]\n\t"
+					"leal (%%esi,%%edx,4), %%edx\n\t"
+					"movzbl 2(%%edx), %%eax\n\t"
+					"imull %[mul], %%eax\n\t"
+					"addl %[addB], %%eax\n\t"
+					"andl $0xFFFF0000, %%eax\n\t"
+					"orl %[alpha], %%eax\n\t"
+					"movl %%eax, %[pixel]\n\t"
+					"movzbl 1(%%edx), %%eax\n\t"
+					"imull %[mul], %%eax\n\t"
+					"addl %[addG], %%eax\n\t"
+					"shrl $8, %%eax\n\t"
+					"andl $0xFF00, %%eax\n\t"
+					"orl %%eax, %[pixel]\n\t"
+					"movzbl (%%edx), %%eax\n\t"
+					"imull %[mul], %%eax\n\t"
+					"addl %[addR], %%eax\n\t"
+					"shrl $16, %%eax\n\t"
+					"orl %[pixel], %%eax\n\t"
+					"movl %%eax, %[pixel]\n\t"
+					"jmp 4f\n\t"
+					"3:\n\t"
+					"movl %[pixel], %%eax\n\t"
+					"4:\n\t"
+					"movl %%eax, (%%edi)\n\t"
+					"movl %%eax, 4(%%edi)\n\t"
+					"addl $8, %%edi\n\t"
+					"addl %[step], %%ebx\n\t"
+					"decl %%ecx\n\t"
+					"jnz 1b"
+					: "+b"(columnFix), "+c"(pairs), "+D"(dst), [lastTx] "+m"(lastTx), [pixel] "+m"(lastPixel)
+					: "S"(texRow), [mask] "m"(widthMask), [mul] "m"(multiplier), [addR] "m"(addR), [addG] "m"(addG), [addB] "m"(addB),
+						[alpha] "m"(alphaBits), [step] "m"(stepPairFix)
+					: "eax", "edx", "memory", "cc");
+			}
+#	endif
+			for (; i + 1 < in.count; i += 2, columnFix += stepPairFix) {
+				const std::uint32_t pixel = pixelAt(columnFix);
+				out[i] = pixel;
+				out[i + 1] = pixel;
+			}
+			if (i < in.count) {
+				out[i] = pixelAt(columnFix);
+			}
+			if (in.opaque != nullptr) {
+				*in.opaque = (row.Alpha == 255);
+			}
+		}
+#endif
+
 		template<class Uniforms, FragmentShaderFn Fragment>
 		void TexturedBackgroundSpan(const SpanShaderInput& in)
 		{
@@ -88,6 +257,77 @@ namespace nCine::RHI::Software
 			const Uniforms unis = *static_cast<const Uniforms*>(in.userData);
 			const float opacity = in.color[3];
 
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+#	if !defined(WITH_THREADS)
+			// With the detail reduced a pixel in an odd screen row takes the color of the one above: the span the same
+			// draw gave for the row above (see below) is the same one when it starts and steps the same, and it's copied
+			struct LastSpan
+			{
+				std::int32_t X, Y, Count, TxBase, DtxFix;
+				const SwTexture* Texture;
+				std::uint32_t TextureVersion;
+				float Opacity;
+				bool Opaque;
+				Uniforms Unis;
+				std::uint32_t Pixels[SwTileRenderer::TileSize];
+			};
+			static LastSpan lastSpan = {};
+			static bool hasLastSpan = false;
+			if ((in.y & 1) != 0 && hasLastSpan && lastSpan.Y == in.y - 1 && lastSpan.X == in.x && lastSpan.Count == in.count &&
+				lastSpan.TxBase == in.txBase && lastSpan.DtxFix == in.dtxFix && lastSpan.Texture == tex &&
+				lastSpan.TextureVersion == tex->GetContentVersion() && SameBits(lastSpan.Opacity, opacity) && SameWords(lastSpan.Unis, unis)) {
+				std::memcpy(in.rgba, lastSpan.Pixels, std::size_t(in.count) * 4);
+				if (in.opaque != nullptr) {
+					*in.opaque = lastSpan.Opaque;
+				}
+				return;
+			}
+			const auto keepSpan = [&](bool opaque) {
+				hasLastSpan = (in.count <= SwTileRenderer::TileSize);
+				if (hasLastSpan) {
+					lastSpan.X = in.x;
+					lastSpan.Y = in.y;
+					lastSpan.Count = in.count;
+					lastSpan.TxBase = in.txBase;
+					lastSpan.DtxFix = in.dtxFix;
+					lastSpan.Texture = tex;
+					lastSpan.TextureVersion = tex->GetContentVersion();
+					lastSpan.Opacity = opacity;
+					lastSpan.Opaque = opaque;
+					lastSpan.Unis = unis;
+					std::memcpy(lastSpan.Pixels, in.rgba, std::size_t(in.count) * 4);
+				}
+			};
+#	else
+			const auto keepSpan = [](bool) {};
+#	endif
+
+			// The terms of a row are the same for all of its spans, which the tiles of a band of rows draw one after the
+			// other: the band keeps them for each of its rows, the spans of a row after the first take them from there
+			struct SkyRow
+			{
+				std::int32_t Y, DtxFix;
+				float V, InvTexWidth, Opacity;
+				const SwTexture* Texture;
+				std::uint32_t TextureVersion;
+				Uniforms Unis;
+				SkyRowParams Params;
+				bool Valid;
+			};
+#	if defined(WITH_THREADS)
+			SkyRow row = {};
+#	else
+			static SkyRow rows[SwTileRenderer::TileSize] = {};
+			SkyRow& row = rows[in.y & (SwTileRenderer::TileSize - 1)];
+#	endif
+			if (row.Valid && row.Y == in.y && row.DtxFix == in.dtxFix && SameBits(row.V, in.v) && SameBits(row.InvTexWidth, in.invTexWidth) &&
+				SameBits(row.Opacity, opacity) && row.Texture == tex && row.TextureVersion == tex->GetContentVersion() && SameWords(row.Unis, unis)) {
+				ShadeSkySpan(in, row.Params);
+				keepSpan(row.Params.Alpha == 255);
+				return;
+			}
+#endif
+
 			// legacyWarp() of TexturedBackground.shader as generated, the terms of the row
 			const float horizonY = clamp(0.5f + unis.uHorizonOffset.y, 0.0f, 1.0f);
 			const float aboveHorizon = in.v <= horizonY ? 1.0f : 0.0f;
@@ -116,6 +356,46 @@ namespace nCine::RHI::Software
 			const std::int32_t ty = detail::wrapTexel(detail::floorToInt(texturePosY * static_cast<float>(height)), height, tex->GetWrapT());
 			const std::uint8_t* texRow = pixels + static_cast<std::size_t>(ty) * static_cast<std::size_t>(tex->GetStrideBytes());
 			const float* unit = byteToUnit.Values;
+
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			if (maskS) {
+				// With the detail reduced the column is stepped along the row in 16.16 instead of worked out in floats for
+				// every pixel - it's a + b * i of the pixel i of the span, wrapped once - and a texel is converted in
+				// integers, channel = (byte * multiplier + add) >> 16 for the same mix as QuantizeUnit() below. A column
+				// can change a pixel off and a channel come out a step off.
+				const float columnScale = depthScale * correction * widthF * in.invTexWidth;
+				float offset = (shiftX - (0.5f + unis.uHorizonOffset.x) * depthScale * correction) * widthF;
+				offset -= floorFast(offset / widthF) * widthF;
+				row.Y = in.y;
+				row.DtxFix = in.dtxFix;
+				row.V = in.v;
+				row.InvTexWidth = in.invTexWidth;
+				row.Opacity = opacity;
+				row.Texture = tex;
+				row.TextureVersion = tex->GetContentVersion();
+				row.Unis = unis;
+				SkyRowParams& params = row.Params;
+				params.TexRow = texRow;
+				params.ColumnMask = (widthMask << 16) | 0xFFFF;
+				params.WidthMask = widthMask;
+				params.ColumnScaleFix = RoundToInt(columnScale * 65536.0f);
+				params.ColumnOffsetFix = RoundToInt(offset * 65536.0f);
+				params.Multiplier = RoundToInt(texelWeight * opacity * 65536.0f);
+				params.AddR = RoundToInt((horizonR * opacity * 255.0f + 0.5f) * 65536.0f);
+				params.AddG = RoundToInt((horizonG * opacity * 255.0f + 0.5f) * 65536.0f);
+				params.AddB = RoundToInt((horizonB * opacity * 255.0f + 0.5f) * 65536.0f);
+				// Without a clamp where no byte can leave the range, as in most rows
+				const std::int32_t maxAdd = std::max(params.AddR, std::max(params.AddG, params.AddB));
+				params.NeedsClamp = (params.Multiplier < 0 || std::min(params.AddR, std::min(params.AddG, params.AddB)) < 0 ||
+					std::int64_t(255) * params.Multiplier + maxAdd >= (std::int64_t(256) << 16));
+				params.Alpha = alpha;
+				row.Valid = true;
+				ShadeSkySpan(in, params);
+				keepSpan(alpha == 255);
+				return;
+			}
+			row.Valid = false;
+#endif
 
 			std::uint8_t* out = in.rgba;
 			std::int32_t txFix = in.txBase;
@@ -174,15 +454,699 @@ namespace nCine::RHI::Software
 #endif
 		}
 
+		/*
+			The JJ2+ wave over a textured background moves a row by the horizontal wave at its texture row, which is
+			one cos() for the whole span, and a column by the vertical wave at its texture column, which depends on
+			nothing else - a table of the 256 columns keeps it for as long as the wave is the same. The fragment took
+			a sin() and a cos() for every pixel of the view. The texel is read directly, the fragment samples its
+			center with the nearest filtering of swTexture(), so the output is byte-identical.
+		*/
+		template<class Uniforms, FragmentShaderFn Fragment>
+		void TexturedBackgroundWaveSpan(const SpanShaderInput& in)
+		{
+			using namespace sw;
+			constexpr std::int32_t TextureSize = 256;
+			constexpr float Tau = 6.28318530718f;
+			const SwTexture* tex = in.textures[0];
+			const std::uint8_t* pixels = (tex != nullptr ? tex->GetPixels(0) : nullptr);
+			const SwizzleChannel* swizzle = (tex != nullptr ? tex->GetSwizzle() : nullptr);
+			const bool direct = (pixels != nullptr && tex->GetWidth() == TextureSize && tex->GetHeight() == TextureSize && tex->GetBytesPerPixel() == 4 &&
+				swizzle[0] == SwizzleChannel::Red && swizzle[1] == SwizzleChannel::Green &&
+				swizzle[2] == SwizzleChannel::Blue && swizzle[3] == SwizzleChannel::Alpha);
+			if DEATH_UNLIKELY(!direct) {
+				FragmentShaderInput fsInput;
+				fsInput.v = in.v;
+				fsInput.y = in.y;
+				fsInput.texWidth = in.texWidth;
+				fsInput.texHeight = in.texHeight;
+				fsInput.textures = in.textures;
+				fsInput.color = in.color;
+				fsInput.userData = in.userData;
+				std::int32_t txFix = in.txBase;
+				for (std::int32_t i = 0; i < in.count; i++, txFix += in.dtxFix) {
+					fsInput.rgba = &in.rgba[i * 4];
+					fsInput.u = txFix / 65536.0f * in.invTexWidth;
+					fsInput.x = in.x + i;
+					Fragment(fsInput);
+				}
+				return;
+			}
+
+			const Uniforms* unis = static_cast<const Uniforms*>(in.userData);
+			const float opacity = in.color[3];
+			const std::uint8_t alpha = QuantizeUnit(opacity);
+			const float* unit = byteToUnit.Values;
+
+			// The row's texture row and the horizontal wave at it, mod() of a whole number is its low bits
+			const std::int32_t posY = detail::floorToInt(unis->uShift.y + in.v * unis->uViewSize.y) & (TextureSize - 1);
+			const std::int32_t movedX = detail::floorToInt(unis->uWave.x * sw::cos(Tau * (float(posY) * unis->uWave.z + unis->uWavePhase.x)));
+
+			// The vertical wave at each texture column
+#	if defined(WITH_THREADS)
+			// The tiles are drawn by several threads at once, so without the table, only a run on one column is worked out once
+			std::int32_t lastColumn = -1, lastMovedY = 0;
+			const auto movedYAt = [&](std::int32_t column) {
+				if (column != lastColumn) {
+					lastColumn = column;
+					lastMovedY = detail::floorToInt(unis->uWave.y * sw::sin(Tau * (float(column) * unis->uWave.w + unis->uWavePhase.y)));
+				}
+				return lastMovedY;
+			};
+#	else
+			struct WaveColumns
+			{
+				float Amplitude, Frequency, Phase;
+				bool Valid;
+				std::int16_t MovedY[TextureSize];
+			};
+			static WaveColumns columns = {};
+			if (!columns.Valid || !SameBits(columns.Amplitude, unis->uWave.y) || !SameBits(columns.Frequency, unis->uWave.w) ||
+				!SameBits(columns.Phase, unis->uWavePhase.y)) {
+				columns.Amplitude = unis->uWave.y;
+				columns.Frequency = unis->uWave.w;
+				columns.Phase = unis->uWavePhase.y;
+				columns.Valid = true;
+				for (std::int32_t column = 0; column < TextureSize; column++) {
+					columns.MovedY[column] = std::int16_t(detail::floorToInt(unis->uWave.y * sw::sin(Tau * (float(column) * unis->uWave.w + unis->uWavePhase.y))));
+				}
+			}
+			const auto movedYAt = [&](std::int32_t column) {
+				return std::int32_t(columns.MovedY[column]);
+			};
+#	endif
+
+			std::uint32_t* out = reinterpret_cast<std::uint32_t*>(in.rgba);
+			const std::uint8_t* lastTexel = nullptr;
+			std::uint32_t lastPixel = 0;
+			for (std::int32_t i = 0; i < in.count; i++) {
+#	if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+				// With the detail reduced a pixel in an odd screen column takes the color of the one to its left, by the
+				// column on the screen, so the tiles agree where they meet
+				if (((in.x + i) & 1) != 0 && i != 0) {
+					out[i] = lastPixel;
+					continue;
+				}
+				const std::int32_t source = i - ((in.x + i) & 1);
+				const float u = (in.txBase + source * in.dtxFix) / 65536.0f * in.invTexWidth;
+#	else
+				const float u = (in.txBase + i * in.dtxFix) / 65536.0f * in.invTexWidth;
+#	endif
+				const std::int32_t posX = detail::floorToInt(unis->uShift.x + u * unis->uViewSize.x) & (TextureSize - 1);
+				const std::int32_t texelX = (posX + movedX) & (TextureSize - 1);
+				const std::int32_t texelY = (posY + movedYAt(posX)) & (TextureSize - 1);
+				// V runs up the layer
+				const std::uint8_t* texel = pixels + std::size_t(TextureSize - 1 - texelY) * std::size_t(tex->GetStrideBytes()) + std::size_t(texelX) * 4;
+				if (texel != lastTexel) {
+					lastTexel = texel;
+					lastPixel = PackPixelWord(QuantizeUnit(unit[texel[0]] * opacity), QuantizeUnit(unit[texel[1]] * opacity),
+						QuantizeUnit(unit[texel[2]] * opacity), alpha);
+				}
+				out[i] = lastPixel;
+			}
+			if (in.opaque != nullptr) {
+				*in.opaque = (alpha == 255);
+			}
+
+#	if defined(DEATH_DEBUG) && !defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			// The fragment this stands for has to agree on every byte
+			FragmentShaderInput fsInput;
+			fsInput.v = in.v;
+			fsInput.y = in.y;
+			fsInput.texWidth = in.texWidth;
+			fsInput.texHeight = in.texHeight;
+			fsInput.textures = in.textures;
+			fsInput.color = in.color;
+			fsInput.userData = in.userData;
+			std::int32_t checkFix = in.txBase;
+			for (std::int32_t i = 0; i < in.count; i++, checkFix += in.dtxFix) {
+				std::uint8_t expected[4] = {};
+				fsInput.rgba = expected;
+				fsInput.u = checkFix / 65536.0f * in.invTexWidth;
+				fsInput.x = in.x + i;
+				Fragment(fsInput);
+				DEATH_DEBUG_ASSERT(std::memcmp(expected, &in.rgba[i * 4], 4) == 0, "A row form of a shader differs from its fragment", );
+			}
+#	endif
+		}
+
+		/*
+			The sky in the perspective of JJ2+ depends on the row as the other one does (see TexturedBackgroundSpan()):
+			depth, fade and texture row are the same along it, only the texel column changes. The same expressions in the
+			same order, so the output is byte-identical.
+		*/
+		template<class Uniforms, FragmentShaderFn Fragment>
+		void TexturedBackgroundPlusSpan(const SpanShaderInput& in)
+		{
+			using namespace sw;
+			const SwTexture* tex = in.textures[0];
+			const std::uint8_t* pixels = (tex != nullptr ? tex->GetPixels(0) : nullptr);
+			const SwizzleChannel* swizzle = (tex != nullptr ? tex->GetSwizzle() : nullptr);
+			const bool direct = (pixels != nullptr && tex->GetWidth() > 0 && tex->GetHeight() > 0 && tex->GetBytesPerPixel() == 4 &&
+				swizzle[0] == SwizzleChannel::Red && swizzle[1] == SwizzleChannel::Green &&
+				swizzle[2] == SwizzleChannel::Blue && swizzle[3] == SwizzleChannel::Alpha);
+			if DEATH_UNLIKELY(!direct) {
+				FragmentShaderInput fsInput;
+				fsInput.v = in.v;
+				fsInput.y = in.y;
+				fsInput.texWidth = in.texWidth;
+				fsInput.texHeight = in.texHeight;
+				fsInput.textures = in.textures;
+				fsInput.color = in.color;
+				fsInput.userData = in.userData;
+				std::int32_t txFix = in.txBase;
+				for (std::int32_t i = 0; i < in.count; i++, txFix += in.dtxFix) {
+					fsInput.rgba = &in.rgba[i * 4];
+					fsInput.u = txFix / 65536.0f * in.invTexWidth;
+					fsInput.x = in.x + i;
+					Fragment(fsInput);
+				}
+				return;
+			}
+
+			const Uniforms* unis = static_cast<const Uniforms*>(in.userData);
+			const float opacity = in.color[3];
+			const std::uint8_t alpha = QuantizeUnit(opacity);
+			const float* unit = byteToUnit.Values;
+
+			// plusWarp() of TexturedBackground.shader as generated, the terms of the row
+			const float pixelY = in.v * unis->uViewSize.y - 0.5f;
+			const float row = pixelY - sw::floor((0.5f + unis->uHorizonOffset.y) * unis->uViewSize.y);
+			const float below = sw::step(0.0f, row);
+			const float distance = sw::abs(row) + 8.0f;
+			const float texelY = unis->uShift.y + 128.0f + (1.0f - 2.0f * below) * 15360.0f / distance;
+			const float rows = row / 141.0f;
+			const float horizonOpacity = sw::clamp(1.0f - rows * rows, 0.0f, 1.0f);
+			const float centerX = (0.5f + unis->uHorizonOffset.x) * unis->uViewSize.x;
+			// fragment(): mix(texColor, horizonColor, t) is texColor * (1 - t) + horizonColor * t
+			const float t = horizonOpacity * (1.0f - unis->uHorizonOffset.z);
+			const float texelWeight = 1.0f - t;
+			const float horizonR = unis->uHorizonColor.x * t, horizonG = unis->uHorizonColor.y * t, horizonB = unis->uHorizonColor.z * t;
+
+			// swTexture(): the row of the texture is the same along the span
+			const std::int32_t width = tex->GetWidth(), height = tex->GetHeight();
+			const float widthF = static_cast<float>(width);
+			const SamplerWrapping wrapS = tex->GetWrapS();
+			const bool maskS = (wrapS == SamplerWrapping::Repeat && (width & (width - 1)) == 0);
+			const std::int32_t widthMask = width - 1;
+			const std::int32_t ty = detail::wrapTexel(detail::floorToInt((1.0f - texelY / 256.0f) * static_cast<float>(height)), height, tex->GetWrapT());
+			const std::uint8_t* texRow = pixels + static_cast<std::size_t>(ty) * static_cast<std::size_t>(tex->GetStrideBytes());
+
+#	if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			if (maskS) {
+				// With the detail reduced the column is stepped along the row in 16.16 and a texel is converted in integers, as
+				// in the other sky (see TexturedBackgroundSpan()): texelX is a + b * u of the texture coordinate u of the pixel
+				const float columnScale = unis->uViewSize.x * 60.0f / distance * widthF / 256.0f * in.invTexWidth;
+				float offset = (unis->uShift.x - (0.5f + centerX) * 60.0f / distance) * widthF / 256.0f;
+				offset -= floorFast(offset / widthF) * widthF;
+				SkyRowParams params;
+				params.TexRow = texRow;
+				params.ColumnMask = (widthMask << 16) | 0xFFFF;
+				params.WidthMask = widthMask;
+				params.ColumnScaleFix = RoundToInt(columnScale * 65536.0f);
+				params.ColumnOffsetFix = RoundToInt(offset * 65536.0f);
+				params.Multiplier = RoundToInt(texelWeight * opacity * 65536.0f);
+				params.AddR = RoundToInt((horizonR * opacity * 255.0f + 0.5f) * 65536.0f);
+				params.AddG = RoundToInt((horizonG * opacity * 255.0f + 0.5f) * 65536.0f);
+				params.AddB = RoundToInt((horizonB * opacity * 255.0f + 0.5f) * 65536.0f);
+				const std::int32_t maxAdd = std::max(params.AddR, std::max(params.AddG, params.AddB));
+				params.NeedsClamp = (params.Multiplier < 0 || std::min(params.AddR, std::min(params.AddG, params.AddB)) < 0 ||
+					std::int64_t(255) * params.Multiplier + maxAdd >= (std::int64_t(256) << 16));
+				params.Alpha = alpha;
+				ShadeSkySpan(in, params);
+				return;
+			}
+#	endif
+
+			std::uint32_t* out = reinterpret_cast<std::uint32_t*>(in.rgba);
+			std::int32_t lastTx = INT32_MIN;
+			std::uint32_t lastPixel = 0;
+			for (std::int32_t i = 0; i < in.count; i++) {
+#	if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+				// With the detail reduced a pixel in an odd screen column takes the color of the one to its left, by the
+				// column on the screen, so the tiles agree where they meet
+				if (((in.x + i) & 1) != 0 && i != 0) {
+					out[i] = lastPixel;
+					continue;
+				}
+				const std::int32_t source = i - ((in.x + i) & 1);
+				const float u = (in.txBase + source * in.dtxFix) / 65536.0f * in.invTexWidth;
+#	else
+				const float u = (in.txBase + i * in.dtxFix) / 65536.0f * in.invTexWidth;
+#	endif
+				const float pixelX = u * unis->uViewSize.x - 0.5f;
+				const float texelX = unis->uShift.x + (pixelX - centerX) * 60.0f / distance;
+				const std::int32_t column = detail::floorToInt(texelX / 256.0f * widthF);
+				const std::int32_t tx = (maskS ? (column & widthMask) : detail::wrapTexel(column, width, wrapS));
+				if (tx != lastTx) {
+					lastTx = tx;
+					const std::uint8_t* texel = texRow + static_cast<std::size_t>(tx) * 4;
+					lastPixel = PackPixelWord(QuantizeUnit((unit[texel[0]] * texelWeight + horizonR) * opacity),
+						QuantizeUnit((unit[texel[1]] * texelWeight + horizonG) * opacity),
+						QuantizeUnit((unit[texel[2]] * texelWeight + horizonB) * opacity), alpha);
+				}
+				out[i] = lastPixel;
+			}
+			if (in.opaque != nullptr) {
+				*in.opaque = (alpha == 255);
+			}
+
+#	if defined(DEATH_DEBUG) && !defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			// The fragment this stands for has to agree on every byte
+			FragmentShaderInput fsInput;
+			fsInput.v = in.v;
+			fsInput.y = in.y;
+			fsInput.texWidth = in.texWidth;
+			fsInput.texHeight = in.texHeight;
+			fsInput.textures = in.textures;
+			fsInput.color = in.color;
+			fsInput.userData = in.userData;
+			std::int32_t checkFix = in.txBase;
+			for (std::int32_t i = 0; i < in.count; i++, checkFix += in.dtxFix) {
+				std::uint8_t expected[4] = {};
+				fsInput.rgba = expected;
+				fsInput.u = checkFix / 65536.0f * in.invTexWidth;
+				fsInput.x = in.x + i;
+				Fragment(fsInput);
+				DEATH_DEBUG_ASSERT(std::memcmp(expected, &in.rgba[i * 4], 4) == 0, "A row form of a shader differs from its fragment", );
+			}
+#	endif
+		}
+
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+		// The texture position and the fade of a tunnel (the generated legacyTunnel() or plusTunnel()), with the fade
+		// already multiplied by its strength
+		template<class Uniforms, sw::vec3 (*Tunnel)(const FragmentShaderInput&, sw::vec2)>
+		sw::vec3 TunnelWarp(const FragmentShaderInput& in, sw::vec2 uv)
+		{
+			const sw::vec3 warp = Tunnel(in, uv);
+			return sw::vec3(warp.x, warp.y, warp.z * static_cast<const Uniforms*>(in.userData)->uTunnel.z);
+		}
+
+		// The texture position and the fade of a cylinder, as the generated fragment works them out
+		template<class Uniforms>
+		sw::vec3 CylinderWarp(const FragmentShaderInput& in, sw::vec2 uv)
+		{
+			using namespace sw;
+			const Uniforms* unis = static_cast<const Uniforms*>(in.userData);
+			const vec2 pixel = uv * unis->uViewSize - vec2(0.5f);
+			const float row = pixel.y - floor(unis->uCylinder.y * unis->uViewSize.y);
+			const float rowCos = cos(3.14159265359f * row / unis->uViewSize.y);
+			const float halfSize = step(0.5f, unis->uCylinder.w);
+			const vec2 texel = vec2(unis->uShift.x * 0.25f + (pixel.x - unis->uCylinder.x * unis->uViewSize.x) *
+				mix(128.0f * (2.0f + rowCos), 256.0f * (1.0f + 2.0f * rowCos), halfSize) / unis->uViewSize.x,
+				unis->uShift.y + 128.0f + 128.0f * halfSize + (pixel.y - 0.5f * unis->uViewSize.y) * (256.0f + 256.0f * halfSize) / unis->uViewSize.y);
+			const float angle = 3.14159265359f * row / unis->uViewSize.y;
+			const float fade = clamp(1.0f - angle * angle, 0.0f, 1.0f) * 0.65f;
+			return vec3(texel.x / 256.0f, 1.0f - texel.y / 256.0f, fade * unis->uCylinder.z);
+		}
+
+		/*
+			A tunnel or a cylinder with the detail reduced: the texture position and the fade come from the fragment's own
+			expressions only at every eighth column of the screen and are stepped in 16.16 between them, the color is
+			worked out in integers as the sky's (see ShadeSkySpan()). The fragment took atan(), a square root and a
+			division for every pixel of the view, a level with a tunnel was the slowest there was. Near the center of a
+			tunnel, where the texture runs into the distance, the steps miss the detail the fragment would show. The
+			texture repeats, so the angle that jumps by a whole turn on the left of the center is taken the short way.
+		*/
+		template<class Uniforms, FragmentShaderFn Fragment, sw::vec3 (*Warp)(const FragmentShaderInput&, sw::vec2)>
+		void WarpedBackgroundSpan(const SpanShaderInput& in)
+		{
+			using namespace sw;
+			constexpr std::int32_t StepShift = 3;
+			constexpr std::int32_t Step = (1 << StepShift);
+
+			const SwTexture* tex = in.textures[0];
+			const std::uint8_t* pixels = (tex != nullptr ? tex->GetPixels(0) : nullptr);
+			const SwizzleChannel* swizzle = (tex != nullptr ? tex->GetSwizzle() : nullptr);
+			const std::int32_t width = (tex != nullptr ? tex->GetWidth() : 0), height = (tex != nullptr ? tex->GetHeight() : 0);
+			const bool direct = (pixels != nullptr && width > 0 && height > 0 && width <= 4096 && height <= 4096 &&
+				(width & (width - 1)) == 0 && (height & (height - 1)) == 0 && tex->GetBytesPerPixel() == 4 &&
+				tex->GetWrapS() == SamplerWrapping::Repeat && tex->GetWrapT() == SamplerWrapping::Repeat &&
+				swizzle[0] == SwizzleChannel::Red && swizzle[1] == SwizzleChannel::Green &&
+				swizzle[2] == SwizzleChannel::Blue && swizzle[3] == SwizzleChannel::Alpha);
+			FragmentShaderInput fsInput;
+			fsInput.v = in.v;
+			fsInput.y = in.y;
+			fsInput.texWidth = in.texWidth;
+			fsInput.texHeight = in.texHeight;
+			fsInput.textures = in.textures;
+			fsInput.color = in.color;
+			fsInput.userData = in.userData;
+			if DEATH_UNLIKELY(!direct) {
+				std::int32_t txFix = in.txBase;
+				for (std::int32_t i = 0; i < in.count; i++, txFix += in.dtxFix) {
+					fsInput.rgba = &in.rgba[i * 4];
+					fsInput.u = txFix / 65536.0f * in.invTexWidth;
+					fsInput.x = in.x + i;
+					Fragment(fsInput);
+				}
+				return;
+			}
+
+			const Uniforms* unis = static_cast<const Uniforms*>(in.userData);
+			const float opacity = clamp(in.color[3], 0.0f, 1.0f);
+			const std::uint32_t alphaBits = PackPixelWord(0, 0, 0, QuantizeUnit(opacity));
+			const float horizon[3] = { clamp(unis->uHorizonColor.x, 0.0f, 1.0f), clamp(unis->uHorizonColor.y, 0.0f, 1.0f),
+				clamp(unis->uHorizonColor.z, 0.0f, 1.0f) };
+			const std::int32_t widthFix = (width << 16), heightFix = (height << 16);
+			const std::int32_t stride = tex->GetStrideBytes();
+
+			struct Sample
+			{
+				std::int32_t X, Y, Multiplier, Add[3];
+			};
+			// The terms at a column of the screen, the texel in 16.16 within the texture and the color as (byte * multiplier + add) >> 16
+			const auto sampleAt = [&](std::int32_t screenX) {
+				fsInput.u = (in.txBase + (screenX - in.x) * in.dtxFix) / 65536.0f * in.invTexWidth;
+				const vec3 warp = Warp(fsInput, vec2(fsInput.u, in.v));
+				float fx = warp.x * float(width), fy = warp.y * float(height);
+				fx -= floorFast(fx / float(width)) * float(width);
+				fy -= floorFast(fy / float(height)) * float(height);
+				const float t = clamp(warp.z, 0.0f, 1.0f);
+				Sample sample;
+				sample.X = std::min(RoundToInt(fx * 65536.0f), widthFix - 1);
+				sample.Y = std::min(RoundToInt(fy * 65536.0f), heightFix - 1);
+				sample.Multiplier = RoundToInt((1.0f - t) * opacity * 65536.0f);
+				for (std::int32_t c = 0; c < 3; c++) {
+					sample.Add[c] = RoundToInt((horizon[c] * t * opacity * 255.0f + 0.5f) * 65536.0f);
+				}
+				return sample;
+			};
+			// The difference of two texel positions the short way around the texture
+			const auto wrapDelta = [](std::int32_t delta, std::int32_t size) {
+				if (delta > size / 2) {
+					delta -= size;
+				} else if (delta < -size / 2) {
+					delta += size;
+				}
+				return delta;
+			};
+
+			std::uint32_t* out = reinterpret_cast<std::uint32_t*>(in.rgba);
+			const std::int32_t end = in.x + in.count;
+			std::int32_t from = (in.x >> StepShift) << StepShift;
+			Sample a = sampleAt(from);
+			for (; from < end; from += Step) {
+				const Sample b = sampleAt(from + Step);
+				// A pixel in an odd column of the screen takes the color of the one to its left, so the texel steps by two
+				const std::int32_t stepX = (wrapDelta(b.X - a.X, widthFix) >> StepShift) * 2, stepY = (wrapDelta(b.Y - a.Y, heightFix) >> StepShift) * 2;
+				// The fade changes slowly, the middle of the step holds for all of it
+				const std::int32_t m = (a.Multiplier + b.Multiplier) >> 1;
+				const std::int32_t r = (a.Add[0] + b.Add[0]) >> 1, g = (a.Add[1] + b.Add[1]) >> 1, bl = (a.Add[2] + b.Add[2]) >> 1;
+				const std::int32_t first = std::max(from, in.x), last = std::min(from + Step, end);
+				const std::int32_t k = (first - from) >> 1;
+				std::int32_t x = a.X + stepX * k, y = a.Y + stepY * k;
+				std::uint32_t pixel = 0;
+				std::int32_t i = first;
+				if ((i & 1) != 0) {
+					// The left one is in the span before, it's worked out again (k counts it)
+					const std::uint8_t* texel = pixels + std::size_t((y >> 16) & (height - 1)) * std::size_t(stride) + std::size_t((x >> 16) & (width - 1)) * 4;
+					out[i - in.x] = PackPixelWord(std::uint32_t((texel[0] * m + r) >> 16), std::uint32_t((texel[1] * m + g) >> 16),
+						std::uint32_t((texel[2] * m + bl) >> 16), 0) | alphaBits;
+					x += stepX; y += stepY;
+					i++;
+				}
+				for (; i < last; i += 2) {
+					// The texel swTexture() reads, the texture repeats both ways
+					const std::uint8_t* texel = pixels + std::size_t((y >> 16) & (height - 1)) * std::size_t(stride) + std::size_t((x >> 16) & (width - 1)) * 4;
+					pixel = PackPixelWord(std::uint32_t((texel[0] * m + r) >> 16), std::uint32_t((texel[1] * m + g) >> 16),
+						std::uint32_t((texel[2] * m + bl) >> 16), 0) | alphaBits;
+					out[i - in.x] = pixel;
+					if (i + 1 < last) {
+						out[i + 1 - in.x] = pixel;
+					}
+					x += stepX; y += stepY;
+				}
+				a = b;
+			}
+			if (in.opaque != nullptr) {
+				*in.opaque = (alphaBits == PackPixelWord(0, 0, 0, 255));
+			}
+		}
+#endif
+
+		/*
+			The circle the levels open and close with covers the whole view, and its fragment hashes every pixel
+			through sin() for the noise of the edge. Only the ring between the inner and the outer radius takes
+			the noise: inside it the ease is exactly 0, so the pixel is transparent whatever the noise, and outside
+			it exactly 1, which the noise (at least 1) only pushes past the clamp to an opaque black. Those two
+			cases are written straight away, the ring goes through the fragment, so the output is byte-identical.
+		*/
+		void TransitionSpan(const SpanShaderInput& in)
+		{
+			using namespace sw;
+			const Transition_Uniforms* unis = static_cast<const Transition_Uniforms*>(in.userData);
+			const float progressInner = unis->vProgressTime - 0.22f;
+
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			/*
+				With the detail reduced the ring takes its distance from the center exactly at every fourth pixel and
+				stepped in between, its ease from a table, and its noise from a hash of the pixel instead of sin() of
+				its coordinates - the same speckle, another pattern. The fragment's floats took a tenth of a second a
+				frame on a slow machine while the circle opened.
+			*/
+			struct EaseTable
+			{
+				std::uint8_t Values[256];
+				EaseTable() {
+					for (std::int32_t i = 0; i < 256; i++) {
+						float time = (i / 255.0f) * 2.0f;
+						const float ease = (time < 1.0f ? 0.5f * time * time : -0.5f * ((time - 1.0f) * (time - 3.0f) - 1.0f));
+						Values[i] = std::uint8_t(std::clamp(ease, 0.0f, 1.0f) * 255.0f + 0.5f);
+					}
+				}
+			};
+			static const EaseTable easeTable;
+
+			const float ringWidth = unis->vProgressTime - progressInner;
+			const float toRing = 255.0f / ringWidth;
+			const float uStep = in.dtxFix / 65536.0f * in.invTexWidth * unis->vCorrection.x;
+			const float uStart = (in.txBase / 65536.0f * in.invTexWidth - 0.5f) * unis->vCorrection.x;
+			const float vOffset = (in.v - 0.5f) * unis->vCorrection.y;
+			const float v2 = vOffset * vOffset;
+			// The distance along a row is convex, its largest at an end and its smallest where u is 0 or at an end
+			const float uEnd = uStart + uStep * float(in.count - 1);
+			const float maxDistance = std::sqrt(std::max(uStart * uStart, uEnd * uEnd) + v2);
+			const float uNearest = ((uStart <= 0.0f) == (uEnd <= 0.0f) ? std::min(std::abs(uStart), std::abs(uEnd)) : 0.0f);
+			const float minDistance = std::sqrt(uNearest * uNearest + v2);
+			std::uint32_t* ringOut = reinterpret_cast<std::uint32_t*>(in.rgba);
+			if (maxDistance <= progressInner) {
+				SwFill32(ringOut, 0, std::size_t(in.count));
+				return;
+			}
+			if (minDistance >= unis->vProgressTime) {
+				SwFill32(ringOut, PackPixelWord(0, 0, 0, 255), std::size_t(in.count));
+				if (in.opaque != nullptr) {
+					*in.opaque = true;
+				}
+				return;
+			}
+			const auto ringAt = [&](std::int32_t i) {
+				const float u = uStart + uStep * float(i);
+				const float t = (std::sqrt(u * u + v2) - progressInner) * toRing;
+				return RoundToInt(std::clamp(t, 0.0f, 255.0f) * 256.0f);
+			};
+			std::int32_t ring = ringAt(0);
+			for (std::int32_t i = 0; i < in.count; i += 4) {
+				const std::int32_t n = std::min<std::int32_t>(4, in.count - i);
+				const std::int32_t ringNext = ringAt(i + 4);
+				const std::int32_t ringStep = (ringNext - ring) / 4;
+				for (std::int32_t k = 0; k < n; k++, ring += ringStep) {
+					std::uint32_t hash = std::uint32_t(in.x + i + k) * 0x9E3779B1u ^ std::uint32_t(in.y) * 0x85EBCA77u;
+					hash ^= hash >> 15;
+					hash *= 0x2C1B3C6Du;
+					hash ^= hash >> 12;
+					// 1 + rand * 0.1
+					const std::uint32_t alpha = (std::uint32_t(easeTable.Values[std::clamp<std::int32_t>(ring >> 8, 0, 255)]) * (256u + ((hash & 0xFFu) * 26u >> 8))) >> 8;
+					ringOut[i + k] = PackPixelWord(0, 0, 0, std::min<std::uint32_t>(alpha, 255));
+				}
+				ring = ringNext;
+			}
+			return;
+#endif
+
+			FragmentShaderInput fsInput;
+			fsInput.v = in.v;
+			fsInput.y = in.y;
+			fsInput.texWidth = in.texWidth;
+			fsInput.texHeight = in.texHeight;
+			fsInput.textures = in.textures;
+			fsInput.color = in.color;
+			fsInput.userData = in.userData;
+
+			std::uint8_t* out = in.rgba;
+			std::int32_t txFix = in.txBase;
+			for (std::int32_t i = 0; i < in.count; i++, txFix += in.dtxFix, out += 4) {
+				const float u = txFix / 65536.0f * in.invTexWidth;
+				const vec2 uv = (vec2(u, in.v) - vec2(0.5f)) * unis->vCorrection;
+				const float distance = length(uv);
+				if (distance <= progressInner) {
+					out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 0;
+				} else if (distance >= unis->vProgressTime) {
+					out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 255;
+				} else {
+					fsInput.rgba = out;
+					fsInput.u = u;
+					fsInput.x = in.x + i;
+					Transition_Fragment(fsInput);
+				}
+			}
+
+#if defined(DEATH_DEBUG)
+			// The fragment this stands for has to agree on every byte
+			std::int32_t checkFix = in.txBase;
+			for (std::int32_t i = 0; i < in.count; i++, checkFix += in.dtxFix) {
+				std::uint8_t expected[4] = {};
+				fsInput.rgba = expected;
+				fsInput.u = checkFix / 65536.0f * in.invTexWidth;
+				fsInput.x = in.x + i;
+				Transition_Fragment(fsInput);
+				DEATH_DEBUG_ASSERT(std::memcmp(expected, &in.rgba[i * 4], 4) == 0, "A row form of a shader differs from its fragment", );
+			}
+#endif
+		}
+
 		// Returns the row form of a generated fragment shader, or `nullptr` if it has none
 		SpanShaderFn FindSpanShader(FragmentShaderFn fragment)
 		{
+			if (fragment == &Transition_Fragment) {
+				return &TransitionSpan;
+			}
 			if (fragment == &TexturedBackground_Fragment) {
 				return &TexturedBackgroundSpan<TexturedBackground_Uniforms, &TexturedBackground_Fragment>;
 			}
 			if (fragment == &TexturedBackground_DITHER_Fragment) {
 				return &TexturedBackgroundSpan<TexturedBackground_DITHER_Uniforms, &TexturedBackground_DITHER_Fragment>;
 			}
+			if (fragment == &TexturedBackground_PLUS_Fragment) {
+				return &TexturedBackgroundPlusSpan<TexturedBackground_PLUS_Uniforms, &TexturedBackground_PLUS_Fragment>;
+			}
+			if (fragment == &TexturedBackground_PLUS_DITHER_Fragment) {
+				return &TexturedBackgroundPlusSpan<TexturedBackground_PLUS_DITHER_Uniforms, &TexturedBackground_PLUS_DITHER_Fragment>;
+			}
+			if (fragment == &TexturedBackgroundWave_Fragment) {
+				return &TexturedBackgroundWaveSpan<TexturedBackgroundWave_Uniforms, &TexturedBackgroundWave_Fragment>;
+			}
+			if (fragment == &TexturedBackgroundWave_DITHER_Fragment) {
+				return &TexturedBackgroundWaveSpan<TexturedBackgroundWave_DITHER_Uniforms, &TexturedBackgroundWave_DITHER_Fragment>;
+			}
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			if (fragment == &TexturedBackgroundTunnel_Fragment) {
+				return &WarpedBackgroundSpan<TexturedBackgroundTunnel_Uniforms, &TexturedBackgroundTunnel_Fragment,
+					&TunnelWarp<TexturedBackgroundTunnel_Uniforms, &TexturedBackgroundTunnel_legacyTunnel>>;
+			}
+			if (fragment == &TexturedBackgroundTunnel_DITHER_Fragment) {
+				return &WarpedBackgroundSpan<TexturedBackgroundTunnel_DITHER_Uniforms, &TexturedBackgroundTunnel_DITHER_Fragment,
+					&TunnelWarp<TexturedBackgroundTunnel_DITHER_Uniforms, &TexturedBackgroundTunnel_DITHER_legacyTunnel>>;
+			}
+			if (fragment == &TexturedBackgroundTunnel_PLUS_Fragment) {
+				return &WarpedBackgroundSpan<TexturedBackgroundTunnel_PLUS_Uniforms, &TexturedBackgroundTunnel_PLUS_Fragment,
+					&TunnelWarp<TexturedBackgroundTunnel_PLUS_Uniforms, &TexturedBackgroundTunnel_PLUS_plusTunnel>>;
+			}
+			if (fragment == &TexturedBackgroundTunnel_PLUS_DITHER_Fragment) {
+				return &WarpedBackgroundSpan<TexturedBackgroundTunnel_PLUS_DITHER_Uniforms, &TexturedBackgroundTunnel_PLUS_DITHER_Fragment,
+					&TunnelWarp<TexturedBackgroundTunnel_PLUS_DITHER_Uniforms, &TexturedBackgroundTunnel_PLUS_DITHER_plusTunnel>>;
+			}
+			if (fragment == &TexturedBackgroundCylinder_Fragment) {
+				return &WarpedBackgroundSpan<TexturedBackgroundCylinder_Uniforms, &TexturedBackgroundCylinder_Fragment,
+					&CylinderWarp<TexturedBackgroundCylinder_Uniforms>>;
+			}
+			if (fragment == &TexturedBackgroundCylinder_DITHER_Fragment) {
+				return &WarpedBackgroundSpan<TexturedBackgroundCylinder_DITHER_Uniforms, &TexturedBackgroundCylinder_DITHER_Fragment,
+					&CylinderWarp<TexturedBackgroundCylinder_DITHER_Uniforms>>;
+			}
+#endif
+			return nullptr;
+		}
+
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+		/*
+			The Colorized shader the text is drawn with, over the texels the rasterizer gathered, in integers with the
+			detail reduced: gray * dye is (r + g + b) / 255 * 0.5 * (1 + (color - 0.5) * 4) for each color channel, so its
+			byte is the sum of the three channels times half the dye, and the alpha the texel's times the dye, each
+			rounded once in 16.16. A channel can come out a step off. The fragment's per-pixel floats and conversions
+			took more of the frame of a menu than its text has pixels.
+		*/
+		template<FragmentShaderFn Fragment>
+		void ColorizedGatheredSpan(const SpanShaderInput& in)
+		{
+			const SwTexture* tex = in.textures[0];
+			const SwizzleChannel* swizzle = (tex != nullptr && tex->GetPixels(0) != nullptr && tex->GetWidth() > 0 && tex->GetHeight() > 0
+				? tex->GetSwizzle() : nullptr);
+			if DEATH_UNLIKELY(swizzle == nullptr || swizzle[0] != SwizzleChannel::Red || swizzle[1] != SwizzleChannel::Green ||
+				swizzle[2] != SwizzleChannel::Blue || swizzle[3] != SwizzleChannel::Alpha) {
+				// swTexturePrimary() doesn't read the gathered texel as it is, the fragment does it for each pixel
+				FragmentShaderInput fsInput;
+				fsInput.v = in.v;
+				fsInput.y = in.y;
+				fsInput.texWidth = in.texWidth;
+				fsInput.texHeight = in.texHeight;
+				fsInput.textures = in.textures;
+				fsInput.color = in.color;
+				fsInput.userData = in.userData;
+				std::int32_t txFix = in.txBase;
+				for (std::int32_t i = 0; i < in.count; i++, txFix += in.dtxFix) {
+					fsInput.rgba = &in.rgba[i * 4];
+					fsInput.u = txFix / 65536.0f * in.invTexWidth;
+					fsInput.x = in.x + i;
+					Fragment(fsInput);
+				}
+				return;
+			}
+
+			const auto factor = [](float dye, float scale) {
+				return std::int32_t(dye * scale * 65536.0f);
+			};
+			const std::int32_t kR = factor(1.0f + (in.color[0] - 0.5f) * 4.0f, 0.5f);
+			const std::int32_t kG = factor(1.0f + (in.color[1] - 0.5f) * 4.0f, 0.5f);
+			const std::int32_t kB = factor(1.0f + (in.color[2] - 0.5f) * 4.0f, 0.5f);
+			const std::int32_t kA = factor(1.0f + (in.color[3] - 0.5f) * 4.0f, 1.0f);
+			const auto channel = [](std::int32_t value, std::int32_t k) {
+				const std::int32_t v = (value * k + 32768) >> 16;
+				return std::uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v));
+			};
+			std::uint8_t* px = in.rgba;
+			for (std::int32_t i = in.count; i > 0; i--, px += 4) {
+				const std::int32_t sum = px[0] + px[1] + px[2];
+				px[0] = channel(sum, kR);
+				px[1] = channel(sum, kG);
+				px[2] = channel(sum, kB);
+				px[3] = channel(px[3], kA);
+			}
+		}
+#endif
+
+		// Whether the row form of a fragment shader gives an odd screen row the colors of the row above (see
+		// DrawContext::spanShaderRowPairs)
+		bool SpanShaderTakesRowPairs(FragmentShaderFn fragment)
+		{
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			return (fragment == &TexturedBackground_Fragment || fragment == &TexturedBackground_DITHER_Fragment ||
+				fragment == &TexturedBackground_PLUS_Fragment || fragment == &TexturedBackground_PLUS_DITHER_Fragment ||
+				fragment == &TexturedBackgroundWave_Fragment || fragment == &TexturedBackgroundWave_DITHER_Fragment ||
+				fragment == &TexturedBackgroundTunnel_Fragment || fragment == &TexturedBackgroundTunnel_DITHER_Fragment ||
+				fragment == &TexturedBackgroundTunnel_PLUS_Fragment || fragment == &TexturedBackgroundTunnel_PLUS_DITHER_Fragment ||
+				fragment == &TexturedBackgroundCylinder_Fragment || fragment == &TexturedBackgroundCylinder_DITHER_Fragment);
+#else
+			static_cast<void>(fragment);
+			return false;
+#endif
+		}
+
+		// Returns the row form of a generated fragment shader that takes the gathered texels (see
+		// DrawContext::gatheredSpanShader), or `nullptr` if it has none
+		SpanShaderFn FindGatheredSpanShader(FragmentShaderFn fragment)
+		{
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			if (fragment == &Colorized_Fragment) {
+				return &ColorizedGatheredSpan<&Colorized_Fragment>;
+			}
+			if (fragment == &BatchedColorized_Fragment) {
+				return &ColorizedGatheredSpan<&BatchedColorized_Fragment>;
+			}
+#else
+			static_cast<void>(fragment);
+#endif
 			return nullptr;
 		}
 
@@ -212,6 +1176,25 @@ namespace nCine::RHI::Software
 		{
 			for (int c = 0; c < 4; c++) {
 				for (int r = 0; r < 4; r++) {
+					float sum = 0.0f;
+					for (int k = 0; k < 4; k++) {
+						sum += a[k * 4 + r] * b[c * 4 + k];
+					}
+					out[c * 4 + r] = sum;
+				}
+			}
+		}
+
+		// The part of Mat4Mul() a procedural quad is transformed with: the x and y rows of the x, y and translation
+		// columns (FetchVertex() reads nothing else), the same sums in the same order. The rest of out is left alone,
+		// FFState starts it as the identity.
+		void Mat4MulQuadXY(const float* a, const float* b, float* out)
+		{
+			for (int c = 0; c < 4; c++) {
+				if (c == 2) {
+					continue;
+				}
+				for (int r = 0; r < 2; r++) {
 					float sum = 0.0f;
 					for (int k = 0; k < 4; k++) {
 						sum += a[k * 4 + r] * b[c * 4 + k];
@@ -637,6 +1620,17 @@ namespace nCine::RHI::Software
 		_pendingSoftwareLights.push_back(entry);
 	}
 
+	void SwDevice::SetPendingLightmapSpans(const std::int32_t* litSpans, float unlitLevel, float unlitBrightness)
+	{
+		if (!_pendingSoftwareLights.empty()) {
+			_pendingSoftwareLights.back().LitSpans = litSpans;
+			// The same test as the combine's for a texel (see ApplyPendingSoftwareLighting())
+			_pendingSoftwareLights.back().UnlitChangesPixels = (unlitLevel < 1.0f || unlitBrightness > 0.0f);
+			_pendingSoftwareLights.back().UnlitLevel = unlitLevel;
+			_pendingSoftwareLights.back().UnlitBrightness = unlitBrightness;
+		}
+	}
+
 	// Shifts one row of RGBA8 pixels horizontally in place with edge clamping: out(x) = in(clamp(x + shift,
 	// 0, count - 1)) - the per-row equivalent of the water shader's clamped uv.x displacement. A memmove plus
 	// an edge-pixel fill, so it stays cheap even at full viewport width.
@@ -702,6 +1696,313 @@ namespace nCine::RHI::Software
 		BlendScanlineConstSrcAlpha(px, vpW, tintBlend);
 	}
 
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+	namespace
+	{
+		/*
+			The combine of one lightmap texel in integers, with the detail reduced. The float kernel's
+			mix(c / 255 * lit + core, ambient, darkT), scaled to bytes and rounded, is c * lit * (1 - darkT) plus a constant
+			per channel: both are worked out once per texel, a pixel is then a multiply and an add per channel instead of
+			the clamps and conversions of the floats. Rounded once per texel in 16.16, a channel can come out a step off.
+		*/
+		struct FixedLightTexel
+		{
+			std::int32_t Multiplier;
+			std::int32_t Add[3];
+			// Whether a channel can go below 0 or past the saturation table, so that it needs the clamps
+			bool Clamp;
+		};
+
+		// A channel of a brightening texel past 255 is cut back by a lookup instead of compares
+		constexpr std::int32_t SaturationSize = 1024;
+		struct SaturationTable
+		{
+			std::uint8_t Values[SaturationSize];
+			SaturationTable() {
+				for (std::int32_t i = 0; i < SaturationSize; i++) {
+					Values[i] = std::uint8_t(i < 255 ? i : 255);
+				}
+			}
+		};
+		const SaturationTable saturation;
+
+		/*
+			The light between the centers of the texels is interpolated, as the original game does with its cells of
+			8x8 pixels: down the screen the terms of each column of texels, across it the terms of the pixels between
+			two columns. A part of a row between two texels at the reset value goes through the tables of that value,
+			one between two texels that change nothing is left alone, only the parts near a light are interpolated.
+		*/
+		enum class LightTexelKind : std::uint8_t
+		{
+			Unchanged,
+			Unlit,
+			Lit
+		};
+
+		struct LightTexel
+		{
+			FixedLightTexel Terms;
+			LightTexelKind Kind;
+		};
+
+		// A part of a row of the screen from the center of the column Left to the center of the column Right (the same
+		// column before the first center and after the last one)
+		struct LightSpan
+		{
+			std::int32_t X, Count, Left, Right;
+			bool Unlit;
+		};
+
+		// The terms of a texel that changes nothing, (c * 65536 + 32768) >> 16 is c
+		const FixedLightTexel UnchangedLightTerms = { 65536, { 32768, 32768, 32768 }, false };
+
+		// The two rows of the map the rows of the screen being combined lie between, their spans, the columns the spans
+		// interpolate and the terms of those columns for the row of the screen
+		std::vector<LightTexel> _lightRows[2];
+		std::vector<LightSpan> _lightSpans;
+		std::vector<std::int32_t> _lerpedLightColumns;
+		std::vector<std::uint8_t> _lightColumnLerped;
+		std::vector<FixedLightTexel> _lightColumns;
+		FixedLightTexel _unlitLightTerms;
+		// The texels no light reached hold the reset value of the map, in a dimmed level most of the view: for that one
+		// texel the three channels are tables, a pixel is then three lookups
+		alignas(4) std::uint8_t _unlitLightTable[3][256];
+		bool _hasUnlitLightTable;
+		std::uint32_t _unlitLightBits[2];
+#	if defined(DEATH_TARGET_DOS)
+		// Red and green together, as the 16-bit word they make in memory, so that a pixel is two lookups. Built again only
+		// when their tables change, 64K entries are about a millisecond of the emulated Pentium.
+		std::uint16_t _unlitLightPairs[65536];
+		alignas(4) std::uint8_t _unlitLightPairsFrom[2][256];
+		bool _unlitLightPairsValid = false;
+#	endif
+
+		inline std::uint8_t FixedLightChannel(std::int32_t c, std::int32_t multiplier, std::int32_t add)
+		{
+			const std::int32_t v = (c * multiplier + add) >> 16;
+			return std::uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v));
+		}
+
+		// Returns false for a texel that changes nothing
+		bool PrepareFixedLightTexel(const float* texel, float ambR, float ambG, float ambB, FixedLightTexel& out)
+		{
+			const float r = std::clamp(texel[0], 0.0f, 1.0f);
+			const float g = std::clamp(texel[1], 0.0f, 1.0f);
+			const float darkT = std::clamp(1.0f - r, 0.0f, 1.0f);
+			if (darkT <= 0.0f && g <= 0.0f) {
+				return false;
+			}
+			const float lit = 1.0f + 0.607f * g;
+			const float core = 0.2f * g + (g > 0.7f ? g - 0.7f : 0.0f);
+			const float keep = 1.0f - darkT;
+			out.Multiplier = RoundToInt(lit * keep * 65536.0f);
+			// With the rounding of the float kernel's `* 255 + 0.5`
+			out.Add[0] = RoundToInt(((core * keep + ambR * darkT) * 255.0f + 0.5f) * 65536.0f);
+			out.Add[1] = RoundToInt(((core * keep + ambG * darkT) * 255.0f + 0.5f) * 65536.0f);
+			out.Add[2] = RoundToInt(((core * keep + ambB * darkT) * 255.0f + 0.5f) * 65536.0f);
+			// Neither term is ever negative with an ambient color in range, then only the saturation table is needed
+			const std::int32_t minAdd = std::min(out.Add[0], std::min(out.Add[1], out.Add[2]));
+			const std::int32_t maxAdd = std::max(out.Add[0], std::max(out.Add[1], out.Add[2]));
+			out.Clamp = (out.Multiplier < 0 || minAdd < 0 ||
+				std::int64_t(255) * out.Multiplier + maxAdd >= (std::int64_t(SaturationSize) << 16));
+			return true;
+		}
+
+		void PrepareUnlitLightTable(float unlitLevel, float unlitBrightness, float ambR, float ambG, float ambB)
+		{
+			const float unlitTexel[2] = { unlitLevel, unlitBrightness };
+			std::memcpy(_unlitLightBits, unlitTexel, sizeof(_unlitLightBits));
+			FixedLightTexel& t = _unlitLightTerms;
+			_hasUnlitLightTable = PrepareFixedLightTexel(unlitTexel, ambR, ambG, ambB, t);
+			if (_hasUnlitLightTable) {
+				for (std::int32_t c = 0; c < 256; c++) {
+					_unlitLightTable[0][c] = FixedLightChannel(c, t.Multiplier, t.Add[0]);
+					_unlitLightTable[1][c] = FixedLightChannel(c, t.Multiplier, t.Add[1]);
+					_unlitLightTable[2][c] = FixedLightChannel(c, t.Multiplier, t.Add[2]);
+				}
+#	if defined(DEATH_TARGET_DOS)
+				if (!_unlitLightPairsValid || std::memcmp(_unlitLightPairsFrom, _unlitLightTable, sizeof(_unlitLightPairsFrom)) != 0) {
+					std::memcpy(_unlitLightPairsFrom, _unlitLightTable, sizeof(_unlitLightPairsFrom));
+					_unlitLightPairsValid = true;
+					std::uint16_t* pair = _unlitLightPairs;
+					for (std::int32_t g = 0; g < 256; g++) {
+						const std::uint16_t green = std::uint16_t(_unlitLightTable[1][g] << 8);
+						for (std::int32_t r = 0; r < 256; r++) {
+							*pair++ = std::uint16_t(green | _unlitLightTable[0][r]);
+						}
+					}
+				}
+#	endif
+			}
+		}
+
+		// The texels of a row of the map, those outside first to last (the span the lights reached) hold the reset value
+		void PrepareLightTexelRow(const float* texels, std::int32_t mapWidth, std::int32_t first, std::int32_t last,
+			float ambR, float ambG, float ambB, std::vector<LightTexel>& out)
+		{
+			out.resize(std::size_t(mapWidth));
+			const LightTexel reset = (_hasUnlitLightTable ? LightTexel{ _unlitLightTerms, LightTexelKind::Unlit }
+				: LightTexel{ UnchangedLightTerms, LightTexelKind::Unchanged });
+			for (std::int32_t i = 0; i < mapWidth; i++) {
+				LightTexel& texel = out[i];
+				if (i < first || i > last) {
+					texel = reset;
+					continue;
+				}
+				std::uint32_t bits[2];
+				std::memcpy(bits, &texels[i * 2], sizeof(bits));
+				if (_hasUnlitLightTable && bits[0] == _unlitLightBits[0] && bits[1] == _unlitLightBits[1]) {
+					texel = reset;
+				} else if (PrepareFixedLightTexel(&texels[i * 2], ambR, ambG, ambB, texel.Terms)) {
+					texel.Kind = LightTexelKind::Lit;
+				} else {
+					texel = { UnchangedLightTerms, LightTexelKind::Unchanged };
+				}
+			}
+		}
+
+		// The spans of the rows of the screen between the two rows of the map in _lightRows, the centers of texel i at
+		// i * scale + scale / 2
+		void PrepareLightSpans(std::int32_t mapWidth, std::int32_t scale, std::int32_t width)
+		{
+			_lightSpans.clear();
+			_lerpedLightColumns.clear();
+			_lightColumnLerped.assign(std::size_t(mapWidth), 0);
+			const auto kindOf = [](std::int32_t column) {
+				const LightTexelKind a = _lightRows[0][column].Kind, b = _lightRows[1][column].Kind;
+				return (a == b ? a : LightTexelKind::Lit);
+			};
+			const auto addSpan = [&](std::int32_t from, std::int32_t to, std::int32_t left, std::int32_t right) {
+				to = std::min(to, width);
+				if (from >= to) {
+					return;
+				}
+				const LightTexelKind leftKind = kindOf(left), rightKind = kindOf(right);
+				if (leftKind == LightTexelKind::Unchanged && rightKind == LightTexelKind::Unchanged) {
+					return;
+				}
+				const bool unlit = (leftKind == LightTexelKind::Unlit && rightKind == LightTexelKind::Unlit);
+				if (unlit && !_lightSpans.empty() && _lightSpans.back().Unlit && _lightSpans.back().X + _lightSpans.back().Count == from) {
+					_lightSpans.back().Count += to - from;
+					return;
+				}
+				_lightSpans.push_back({ from, to - from, left, right, unlit });
+				if (!unlit) {
+					for (std::int32_t column : { left, right }) {
+						if (_lightColumnLerped[column] == 0) {
+							_lightColumnLerped[column] = 1;
+							_lerpedLightColumns.push_back(column);
+						}
+					}
+				}
+			};
+			const std::int32_t half = scale / 2;
+			addSpan(0, half, 0, 0);
+			for (std::int32_t i = 0; i + 1 < mapWidth && i * scale + half < width; i++) {
+				addSpan(i * scale + half, (i + 1) * scale + half, i, i + 1);
+			}
+			addSpan((mapWidth - 1) * scale + half, width, mapWidth - 1, mapWidth - 1);
+		}
+
+		DEATH_NEVER_INLINE void ApplyUnlitLightTable(std::uint8_t* px, std::int32_t count)
+		{
+#if defined(DEATH_TARGET_DOS)
+			// Two pixels a turn, red and green through the table of pairs; the compiler cleared the index register
+			// before each load
+			std::int32_t pairs = count >> 1;
+			if (pairs > 0) {
+				__asm__ __volatile__(
+					"1:\n\t"
+					"movzwl (%%esi), %%eax\n\t"
+					"movzbl 2(%%esi), %%ebx\n\t"
+					"movw (%%edi,%%eax,2), %%ax\n\t"
+					"movb (%%edx,%%ebx), %%bl\n\t"
+					"movw %%ax, (%%esi)\n\t"
+					"movb %%bl, 2(%%esi)\n\t"
+					"movzwl 4(%%esi), %%eax\n\t"
+					"movzbl 6(%%esi), %%ebx\n\t"
+					"movw (%%edi,%%eax,2), %%ax\n\t"
+					"movb (%%edx,%%ebx), %%bl\n\t"
+					"movw %%ax, 4(%%esi)\n\t"
+					"movb %%bl, 6(%%esi)\n\t"
+					"addl $8, %%esi\n\t"
+					"decl %%ecx\n\t"
+					"jnz 1b"
+					: "+S"(px), "+c"(pairs)
+					: "D"(_unlitLightPairs), "d"(&_unlitLightTable[2][0])
+					: "eax", "ebx", "memory", "cc");
+				count &= 1;
+			}
+#endif
+			for (; count > 0; count--, px += 4) {
+				px[0] = _unlitLightTable[0][px[0]];
+				px[1] = _unlitLightTable[1][px[1]];
+				px[2] = _unlitLightTable[2][px[2]];
+			}
+		}
+
+		// x / (1 << shift) rounded toward zero as the division rounds it, without the tens of cycles a division takes on a Pentium
+		inline std::int32_t DivideByShift(std::int32_t x, std::int32_t shift)
+		{
+			return (x + ((x >> 31) & ((1 << shift) - 1))) >> shift;
+		}
+
+		// The pixels of a span from the terms a at its first pixel towards the terms b `1 << lengthShift` pixels further
+		DEATH_NEVER_INLINE void ApplyLerpLightSpan(std::uint8_t* px, std::int32_t count, const FixedLightTexel& a, const FixedLightTexel& b, std::int32_t lengthShift)
+		{
+			std::int32_t multiplier = a.Multiplier, addR = a.Add[0], addG = a.Add[1], addB = a.Add[2];
+			const std::int32_t stepM = DivideByShift(b.Multiplier - multiplier, lengthShift), stepR = DivideByShift(b.Add[0] - addR, lengthShift);
+			const std::int32_t stepG = DivideByShift(b.Add[1] - addG, lengthShift), stepB = DivideByShift(b.Add[2] - addB, lengthShift);
+			// Terms between two that need no clamp need none either
+			if (!a.Clamp && !b.Clamp) {
+				const std::uint8_t* sat = saturation.Values;
+				for (; count > 0; count--, px += 4) {
+					px[0] = sat[(px[0] * multiplier + addR) >> 16];
+					px[1] = sat[(px[1] * multiplier + addG) >> 16];
+					px[2] = sat[(px[2] * multiplier + addB) >> 16];
+					multiplier += stepM;
+					addR += stepR;
+					addG += stepG;
+					addB += stepB;
+				}
+			} else {
+				for (; count > 0; count--, px += 4) {
+					px[0] = FixedLightChannel(px[0], multiplier, addR);
+					px[1] = FixedLightChannel(px[1], multiplier, addG);
+					px[2] = FixedLightChannel(px[2], multiplier, addB);
+					multiplier += stepM;
+					addR += stepR;
+					addG += stepG;
+					addB += stepB;
+				}
+			}
+		}
+
+		// The row of CombineLightingScanline() from the spans above, `step` rows of the screen of `1 << scaleShift` past the
+		// center of the first row of the map
+		void CombineLightingScanlineLerp(std::uint8_t* px, std::int32_t step, std::int32_t scaleShift)
+		{
+			for (std::int32_t column : _lerpedLightColumns) {
+				const FixedLightTexel& a = _lightRows[0][column].Terms;
+				const FixedLightTexel& b = _lightRows[1][column].Terms;
+				FixedLightTexel& terms = _lightColumns[column];
+				terms.Multiplier = a.Multiplier + DivideByShift((b.Multiplier - a.Multiplier) * step, scaleShift);
+				terms.Add[0] = a.Add[0] + DivideByShift(b.Add[0] - a.Add[0], scaleShift) * step;
+				terms.Add[1] = a.Add[1] + DivideByShift(b.Add[1] - a.Add[1], scaleShift) * step;
+				terms.Add[2] = a.Add[2] + DivideByShift(b.Add[2] - a.Add[2], scaleShift) * step;
+				terms.Clamp = (a.Clamp || b.Clamp);
+			}
+			for (const LightSpan& span : _lightSpans) {
+				if (span.Unlit) {
+					ApplyUnlitLightTable(px + std::size_t(span.X) * 4, span.Count);
+				} else {
+					ApplyLerpLightSpan(px + std::size_t(span.X) * 4, span.Count, _lightColumns[span.Left], _lightColumns[span.Right], scaleShift);
+				}
+			}
+		}
+	}
+#endif
+
 #if defined(RHI_USE_FB16)
 	// RGBA8 staging row for the RGB565 screen framebuffer, used by ApplyPendingSoftwareLighting below (its
 	// row kernels operate on 4-byte pixels). Main-thread-only, like the whole Combine intercept. Sized for
@@ -748,6 +2049,12 @@ namespace nCine::RHI::Software
 		const float ambR = light.AmbR;
 		const float ambG = light.AmbG;
 		const float ambB = light.AmbB;
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+		_hasUnlitLightTable = false;
+		if (hasLighting && light.LitSpans != nullptr) {
+			PrepareUnlitLightTable(light.UnlitLevel, light.UnlitBrightness, ambR, ambG, ambB);
+		}
+#endif
 
 		// Water precompute. This is the lightweight CPU replacement of the CombineWithWaterLow shader: a per-row
 		// horizontal sine displacement, the constant water tint mix(main, (0.4, 0.6, 0.8), 0.4), a surface glow
@@ -794,7 +2101,18 @@ namespace nCine::RHI::Software
 		// buffer, so a negative Brightness stays a no-op instead of becoming a "black light"), and a fully lit
 		// texel leaves the scene pixel as-is. The row cores are the CPU-dispatched SIMD kernels (the lighting one
 		// bit-identical to the scalar loop it replaced, see SwScanlineOps.h).
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+		// The rows of the map in _lightRows
+		std::int32_t lightRowPair[2] = { -1, -1 };
+		// The interpolation divides by the scale, which is a power of two with the detail reduced (see CombineRenderer)
+		std::int32_t scaleShift = 0;
+		while ((2 << scaleShift) <= scale) {
+			scaleShift++;
+		}
+		DEATH_DEBUG_ASSERT((1 << scaleShift) == scale, "The scale of the light map has to be a power of two", );
+#else
 		std::int32_t activeFirst = 0, activeLast = -1;
+#endif
 		for (std::int32_t y = 0; y < vpH; y++) {
 			const std::size_t fbRow = (std::size_t)(vpY + vpH - 1 - y);
 			std::uint8_t* px;
@@ -814,6 +2132,47 @@ namespace nCine::RHI::Software
 				ApplyUnderwaterRow(px, vpW, y, waterRowLimit, invVpH, waveAmplitudePx, wavePhaseBase, wavePhasePerRow);
 			}
 
+#if defined(RHI_SOFTWARE_REDUCED_DETAIL)
+			if (hasLighting) {
+				// The two rows of the map the row lies between, the center of row r at r * scale + scale / 2 from the bottom
+				const std::int32_t half = scale / 2;
+				std::int32_t r0 = 0, r1 = 0, step = 0;
+				if (y >= half) {
+					r0 = (y - half) / scale;
+					step = (y - half) - r0 * scale;
+					r1 = r0 + 1;
+					if (r1 >= lmH) {
+						r0 = r1 = lmH - 1;
+						step = 0;
+					}
+				}
+				if (r0 != lightRowPair[0] || r1 != lightRowPair[1]) {
+					const auto prepareRow = [&](std::int32_t r, std::vector<LightTexel>& out) {
+						std::int32_t first = 0, last = lmW - 1;
+						if (light.LitSpans != nullptr) {
+							first = light.LitSpans[r * 2];
+							last = light.LitSpans[r * 2 + 1];
+						}
+						PrepareLightTexelRow(light.Lightmap + (std::size_t)r * lmW * 2, lmW, first, last, ambR, ambG, ambB, out);
+					};
+					if (r0 == lightRowPair[1] && r0 != r1) {
+						std::swap(_lightRows[0], _lightRows[1]);
+					} else {
+						prepareRow(r0, _lightRows[0]);
+					}
+					if (r1 == r0) {
+						_lightRows[1] = _lightRows[0];
+					} else {
+						prepareRow(r1, _lightRows[1]);
+					}
+					lightRowPair[0] = r0;
+					lightRowPair[1] = r1;
+					_lightColumns.resize(std::size_t(lmW));
+					PrepareLightSpans(lmW, scale, vpW);
+				}
+				CombineLightingScanlineLerp(px, step, scaleShift);
+			}
+#else
 			if (hasLighting) {
 				const std::int32_t lmY = std::min(y / scale, lmH - 1);
 				const float* texelBase = light.Lightmap + (std::size_t)lmY * lmW * 2;
@@ -821,16 +2180,30 @@ namespace nCine::RHI::Software
 				// full ambient light that is most of the view. The kernel is given only the pixels from the first
 				// texel of the row that changes something to the last, the same pixels come out.
 				if (y % scale == 0 || y == 0) {
+					// r < 1 or g > 0, compared as the bits of the floats: for anything but a NaN the order of the
+					// integers is the order of the values, without a compare of the FPU per texel
+					const auto changesPixels = [texelBase](std::int32_t x) {
+						std::int32_t r, g;
+						std::memcpy(&r, &texelBase[x * 2], sizeof(r));
+						std::memcpy(&g, &texelBase[x * 2 + 1], sizeof(g));
+						return (r < 0x3F800000 || g > 0);
+					};
+					// Where the texels the lights didn't reach change nothing, the changing ones are all in the lit span
+					std::int32_t scanFirst = 0, scanLast = lmW - 1;
+					if (light.LitSpans != nullptr && !light.UnlitChangesPixels) {
+						scanFirst = std::max<std::int32_t>(scanFirst, light.LitSpans[lmY * 2]);
+						scanLast = std::min<std::int32_t>(scanLast, light.LitSpans[lmY * 2 + 1]);
+					}
 					activeFirst = lmW;
 					activeLast = -1;
-					for (std::int32_t x = 0; x < lmW; x++) {
-						if (texelBase[x * 2] < 1.0f || texelBase[x * 2 + 1] > 0.0f) {
+					for (std::int32_t x = scanFirst; x <= scanLast; x++) {
+						if (changesPixels(x)) {
 							activeFirst = x;
 							break;
 						}
 					}
-					for (std::int32_t x = lmW - 1; x >= activeFirst; x--) {
-						if (texelBase[x * 2] < 1.0f || texelBase[x * 2 + 1] > 0.0f) {
+					for (std::int32_t x = scanLast; x >= activeFirst; x--) {
+						if (changesPixels(x)) {
 							activeLast = x;
 							break;
 						}
@@ -846,6 +2219,7 @@ namespace nCine::RHI::Software
 					}
 				}
 			}
+#endif
 
 			if (hasWater && !isUnderwaterRow && aboveWaterBlend[3] != 0) {
 				BlendScanlineConstSrcAlpha(px, vpW, aboveWaterBlend);
@@ -1076,6 +2450,8 @@ namespace nCine::RHI::Software
 				}
 				ctx.fragmentShader = generatedShader.fragment;
 				ctx.spanShader = FindSpanShader(generatedShader.fragment);
+				ctx.spanShaderRowPairs = SpanShaderTakesRowPairs(generatedShader.fragment);
+				ctx.gatheredSpanShader = FindGatheredSpanShader(generatedShader.fragment);
 				ctx.fragmentShaderUserData = uniformScratch;
 				ctx.fragmentShaderUserDataSize = uniformsSize;
 				ctx.blendingEnabled = blendOn;
@@ -1224,7 +2600,7 @@ namespace nCine::RHI::Software
 		// procedural sprite quad (vertexData stays null, so FetchVertex synthesizes the four corners from ff).
 		// userDataSize is the byte size of the block userData points at, so the tile renderer can snapshot it
 		// when the draw is deferred (its storage is caller-stack memory); pass 0 when there is no callback.
-		auto drawQuad = [&](const FFState& ff, FragmentShaderFn fragmentShader, void* userData, std::uint32_t userDataSize) {
+		auto makeQuadContext = [&](const FFState& ff, FragmentShaderFn fragmentShader, void* userData, std::uint32_t userDataSize) {
 			DrawContext ctx;
 			for (std::uint32_t u = 0; u < MaxTextureUnits; u++) {
 				ctx.textures[u] = _boundTextures[u];
@@ -1232,13 +2608,18 @@ namespace nCine::RHI::Software
 			ctx.ff = ff;
 			ctx.fragmentShader = fragmentShader;
 			ctx.spanShader = (fragmentShader != nullptr ? FindSpanShader(fragmentShader) : nullptr);
+			ctx.spanShaderRowPairs = (fragmentShader != nullptr && SpanShaderTakesRowPairs(fragmentShader));
+			ctx.gatheredSpanShader = (fragmentShader != nullptr ? FindGatheredSpanShader(fragmentShader) : nullptr);
 			ctx.fragmentShaderUserData = userData;
 			ctx.fragmentShaderUserDataSize = userDataSize;
 			// PaletteRemap(+Batched) draws qualify for the tile renderer's palette-LUT fast path (the
 			// classified effect guarantees the fragment is the transpiled PaletteRemap one, whose parameter
-			// block is a single vPaletteOffset float); the remaining constraints are validated at build time
-			ctx.paletteRemapHint = ((effect == SwEffect::PaletteRemap || effect == SwEffect::BatchedPaletteRemap) &&
+			// block is a single vPaletteOffset float); the remaining constraints are validated at build time.
+			// The tinted sprites through the palette have the same block, the table mixes the tint in instead.
+			const bool tintedPalette = (fragmentShader == &Tinted_USE_PALETTE_Fragment || fragmentShader == &BatchedTinted_USE_PALETTE_Fragment);
+			ctx.paletteRemapHint = ((effect == SwEffect::PaletteRemap || effect == SwEffect::BatchedPaletteRemap || tintedPalette) &&
 				fragmentShader != nullptr && userData != nullptr);
+			ctx.paletteTintMix = tintedPalette;
 			// The no-texture sprite family's fragment is packColor(vColor) - a per-draw constant - so the
 			// tile renderer may evaluate it once and run its constant-color fill/blend scanline path
 			ctx.constantColorHint = ((effect == SwEffect::DefaultSpriteNoTexture || effect == SwEffect::DefaultBatchedSpritesNoTexture) &&
@@ -1248,8 +2629,52 @@ namespace nCine::RHI::Software
 			ctx.blendDst = bdst;
 			ctx.scissorEnabled = _scissor.Enabled;
 			ctx.scissorRect = _scissor.Rect;
-			SwRaster::SetDrawContext(ctx);
+			return ctx;
+		};
+		auto drawQuad = [&](const FFState& ff, FragmentShaderFn fragmentShader, void* userData, std::uint32_t userDataSize) {
+			SwRaster::SetDrawContext(makeQuadContext(ff, fragmentShader, userData, userDataSize));
 			SwRaster::Draw(PrimitiveType::TriangleStrip, 0, 4);
+		};
+
+		// Instances that differ only in where they are and which texels they show (the tiles of a layer, most sprite
+		// batches) are deferred as one run (see SwTileRenderer::BeginQuadBatch()), the context made once for it. A run
+		// begins only where the next instance (`hasNext`) has the same color, an instance of its own is drawn as before.
+		bool batchOpen = false;
+		std::uint8_t batchColor[sizeof(FFState::color)];
+		std::uint8_t batchUniforms[MaxFragmentShaderUserDataSize];
+		auto drawInstanceQuad = [&](const FFState& ff, const std::uint8_t* inst, bool hasNext, FragmentShaderFn fragmentShader,
+			void* userData, std::uint32_t userDataSize) {
+			if (batchOpen) {
+				if (std::memcmp(batchColor, ff.color, sizeof(batchColor)) == 0 &&
+					(userDataSize == 0 || std::memcmp(batchUniforms, userData, userDataSize) == 0)) {
+					SwTileRenderer::AddBatchQuad(ff);
+					return;
+				}
+				SwTileRenderer::EndQuadBatch();
+				batchOpen = false;
+			}
+			if (hasNext && std::memcmp(inst + kColorOffset, inst + instanceStride + kColorOffset, sizeof(batchColor)) == 0) {
+				DrawContext ctx = makeQuadContext(ff, fragmentShader, userData, userDataSize);
+				if (SwTileRenderer::BeginQuadBatch(ctx)) {
+					batchOpen = true;
+					std::memcpy(batchColor, ff.color, sizeof(batchColor));
+					if (userDataSize > 0) {
+						std::memcpy(batchUniforms, userData, userDataSize);
+					}
+					SwTileRenderer::AddBatchQuad(ff);
+					return;
+				}
+				SwRaster::SetDrawContext(ctx);
+				SwRaster::Draw(PrimitiveType::TriangleStrip, 0, 4);
+				return;
+			}
+			drawQuad(ff, fragmentShader, userData, userDataSize);
+		};
+		auto endInstanceQuads = [&]() {
+			if (batchOpen) {
+				SwTileRenderer::EndQuadBatch();
+				batchOpen = false;
+			}
 		};
 
 		// A generated shader is batched when its instance block carries a BATCH_SIZE-sized array (instanceStride > 0)
@@ -1320,11 +2745,26 @@ namespace nCine::RHI::Software
 			// computeVaryings from the untouched instance block (see Include/ShieldVs.inc).
 			const bool quadLocalUV = (std::strstr(generatedShader->name, "Shield") != nullptr);
 
+			// Populate the shader's "<Program>_Uniforms" struct generically: zero it, then copy each committed
+			// loose uniform to its offset (a uniform that was never set stays zero). The loose uniforms are the
+			// same for every instance of the draw, so they're looked up once, not per instance.
+			std::uint8_t uniformBase[MaxFragmentShaderUserDataSize];
+			if (uniformsSize > 0) {
+				std::memset(uniformBase, 0, uniformsSize);
+			}
+			for (std::uint32_t fi = 0; fi < generatedShader->uniformFieldCount; fi++) {
+				const SwGeneratedUniformField& field = generatedShader->uniformFields[fi];
+				const std::uint8_t* v = _currentProgram->ResolveUniform(field.name);
+				if (v != nullptr && field.offset + field.componentCount * sizeof(float) <= uniformsSize) {
+					std::memcpy(uniformBase + field.offset, v, field.componentCount * sizeof(float));
+				}
+			}
+
 			std::uint8_t uniformScratch[MaxFragmentShaderUserDataSize];
 			for (std::int32_t k = 0; k < numInstances; k++) {
 				const std::uint8_t* inst = blockData + std::size_t(k) * instanceStride;
 				FFState ff;
-				Mat4Mul(pv, reinterpret_cast<const float*>(inst + kModelMatrixOffset), ff.mvpMatrix);
+				Mat4MulQuadXY(pv, reinterpret_cast<const float*>(inst + kModelMatrixOffset), ff.mvpMatrix);
 				std::memcpy(ff.color, inst + kColorOffset, sizeof(ff.color));
 				std::memcpy(ff.texRect, inst + kTexRectOffset, sizeof(ff.texRect));
 				std::memcpy(ff.spriteSize, inst + kSpriteSizeOffset, sizeof(ff.spriteSize));
@@ -1337,25 +2777,17 @@ namespace nCine::RHI::Software
 				ff.hasTexture = true;
 				ff.textureUnit = uTextureUnit;
 
-				// Populate the shader's "<Program>_Uniforms" struct generically: zero it, then copy each
-				// committed loose uniform to its offset (a uniform that was never set stays zero).
 				if (uniformsSize > 0) {
-					std::memset(uniformScratch, 0, uniformsSize);
-				}
-				for (std::uint32_t fi = 0; fi < generatedShader->uniformFieldCount; fi++) {
-					const SwGeneratedUniformField& field = generatedShader->uniformFields[fi];
-					const std::uint8_t* v = _currentProgram->ResolveUniform(field.name);
-					if (v != nullptr && field.offset + field.componentCount * sizeof(float) <= uniformsSize) {
-						std::memcpy(uniformScratch + field.offset, v, field.componentCount * sizeof(float));
-					}
+					std::memcpy(uniformScratch, uniformBase, uniformsSize);
 				}
 				// Fill any per-instance-constant varyings for THIS instance (after the loose uniforms, which a
 				// varying expression may reference). Reads the same instance block at baked std140 offsets.
 				if (generatedShader->computeVaryings != nullptr) {
 					generatedShader->computeVaryings(uniformScratch, inst);
 				}
-				drawQuad(ff, generatedShader->fragment, uniformScratch, uniformsSize);
+				drawInstanceQuad(ff, inst, k + 1 < numInstances, generatedShader->fragment, uniformScratch, uniformsSize);
 			}
+			endInstanceQuads();
 			SwRaster::ClearDrawContext();
 			return;
 		}
@@ -1374,14 +2806,15 @@ namespace nCine::RHI::Software
 				for (std::int32_t k = 0; k < numInstances; k++) {
 					const std::uint8_t* inst = blockData + std::size_t(k) * instanceStride;
 					FFState ff;
-					Mat4Mul(pv, reinterpret_cast<const float*>(inst + kModelMatrixOffset), ff.mvpMatrix);
+					Mat4MulQuadXY(pv, reinterpret_cast<const float*>(inst + kModelMatrixOffset), ff.mvpMatrix);
 					std::memcpy(ff.color, inst + kColorOffset, sizeof(ff.color));
 					std::memcpy(ff.texRect, inst + kTexRectOffset, sizeof(ff.texRect));
 					std::memcpy(ff.spriteSize, inst + kSpriteSizeOffset, sizeof(ff.spriteSize));
 					ff.hasTexture = true;
 					ff.textureUnit = uTextureUnit;
-					drawQuad(ff, nullptr, nullptr, 0);
+					drawInstanceQuad(ff, inst, k + 1 < numInstances, nullptr, nullptr, 0);
 				}
+				endInstanceQuads();
 				break;
 			}
 
@@ -1396,12 +2829,13 @@ namespace nCine::RHI::Software
 				for (std::int32_t k = 0; k < numInstances; k++) {
 					const std::uint8_t* inst = blockData + std::size_t(k) * instanceStride;
 					FFState ff;
-					Mat4Mul(pv, reinterpret_cast<const float*>(inst + kModelMatrixOffset), ff.mvpMatrix);
+					Mat4MulQuadXY(pv, reinterpret_cast<const float*>(inst + kModelMatrixOffset), ff.mvpMatrix);
 					std::memcpy(ff.color, inst + kColorOffset, sizeof(ff.color));
 					std::memcpy(ff.spriteSize, inst + kSpriteSizeNoTexOffset, sizeof(ff.spriteSize));
 					ff.hasTexture = false;
-					drawQuad(ff, noTexFragment, nullptr, 0);
+					drawInstanceQuad(ff, inst, k + 1 < numInstances, noTexFragment, nullptr, 0);
 				}
+				endInstanceQuads();
 				break;
 			}
 

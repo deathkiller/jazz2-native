@@ -172,11 +172,20 @@ void fragment() {
 	vec3 warp = legacyWarp(UV);
 #endif
 #endif
-	vec2 texturePos = warp.xy;
 #if DITHER && !SOFTWARE_RENDERER && !LOW_POWER_GPU
-	vec4 texColor = textureTexel(texturePos);
+	// A texel every 4 pixels of a row from the left of the view, the 3 pixels between two of them mixed linearly, as the 16-bit
+	// renderer of JJ2+ draws a sky - the horizon fade is the same along a row
+	float pixelX = UV.x * uViewSize.x - 0.5;
+	float sampleX = floor(pixelX * 0.25) * 4.0;
+	vec2 sampleUV = vec2((sampleX + 0.5) / uViewSize.x, UV.y);
+	vec2 nextSampleUV = vec2((sampleX + 4.5) / uViewSize.x, UV.y);
+#if PLUS
+	vec4 texColor = mix(textureTexel(plusWarp(sampleUV).xy), textureTexel(plusWarp(nextSampleUV).xy), (pixelX - sampleX) * 0.25);
 #else
-	vec4 texColor = texture(TEXTURE, texturePos);
+	vec4 texColor = mix(textureTexel(legacyWarp(sampleUV).xy), textureTexel(legacyWarp(nextSampleUV).xy), (pixelX - sampleX) * 0.25);
+#endif
+#else
+	vec4 texColor = texture(TEXTURE, warp.xy);
 #endif
 	float horizonOpacity = warp.z;
 
@@ -193,7 +202,7 @@ void fragment() {
 
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0 - uHorizonOffset.z));
 #if DITHER && !SOFTWARE_RENDERER && !LOW_POWER_GPU
-	COLOR.rgb = reduceColors(COLOR.rgb, mod(gl_FragCoord.xy, 4.0));
+	COLOR.rgb = reduceTexelColors(COLOR.rgb, mod(gl_FragCoord.xy, 8.0));
 #endif
 #if KEYED
 	COLOR = keyedColor(COLOR.rgb);

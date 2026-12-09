@@ -95,7 +95,7 @@ namespace Jazz2::Scripting
 
 	protected:
 #ifndef DOXYGEN_GENERATING_OUTPUT
-		mutable std::int32_t refCount;
+		mutable int refCount;
 		mutable bool gcFlag;
 		asITypeInfo* objType;
 		SArrayBuffer* buffer;

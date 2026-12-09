@@ -370,23 +370,27 @@ uniform vec4 uTunnel;
 
 #define DITHER_LEVELS vec3(31.0, 63.0, 31.0)
 
-float bayer2(vec2 pixel) {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+#define DITHER_ROW0 vec4(176.0, 226.0, 192.0, 243.0)
+#define DITHER_ROW1 vec4(55.0, 106.0, 72.0, 123.0)
+#define DITHER_ROW2 vec4(209.0, 192.0, 226.0, 193.0)
+#define DITHER_ROW3 vec4(89.0, 72.0, 106.0, 89.0)
+#define DITHER_ROW4 vec4(176.0, 227.0, 176.0, 227.0)
+#define DITHER_ROW5 vec4(72.0, 106.0, 55.0, 106.0)
+#define DITHER_ROW6 vec4(210.0, 193.0, 210.0, 192.0)
+#define DITHER_ROW7 vec4(105.0, 89.0, 89.0, 72.0)
+
+vec3 truncateToSteps(vec3 rgb) {
+	return floor(floor(rgb * 255.0 + vec3(0.5)) / vec3(8.0, 4.0, 8.0));
 }
 
-float bayer4(vec2 pixel) {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
-}
-
-vec3 reduceColors(vec3 rgb, vec2 pixel) {
-	return floor(rgb * DITHER_LEVELS + vec3(bayer4(pixel))) / DITHER_LEVELS;
+vec3 truncateColorBytes(vec3 rgb) {
+	return truncateToSteps(rgb) / DITHER_LEVELS;
 }
 
 #define DITHER_TEXTURE_SIZE 256.0
 
 vec4 textureTexel(vec2 texturePos) {
-	return texture(uTexture, vec2(texturePos.x, (floor(texturePos.y * DITHER_TEXTURE_SIZE) + 0.5) / DITHER_TEXTURE_SIZE));
+	return texture(uTexture, (floor(texturePos * DITHER_TEXTURE_SIZE) + vec2(0.5)) / DITHER_TEXTURE_SIZE);
 }
 
 #define INV_PI 0.31830988618379067153776752675
@@ -476,7 +480,7 @@ void main() {
 	}
 
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * uTunnel.z);
-	COLOR.rgb = reduceColors(COLOR.rgb, mod(gl_FragCoord.xy, 4.0));
+	COLOR.rgb = truncateColorBytes(COLOR.rgb);
 	COLOR = vec4(COLOR.rgb * opacity, opacity);
 }
 
@@ -725,9 +729,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -741,34 +745,23 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }
 
 uniform sampler2D uTextureBehind;
 uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
 uniform float uOpacity;
-uniform vec2 uBlendMode;
+uniform float uBlendMode;
 
 vec4 keyedColor(vec3 color) {
 	vec3 behind = texture(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		return blendModeResult(uBlendMode, color, uOpacity, behind, gl_FragCoord.xy);
 	}
 	vec3 difference = abs(behind - uKeyColor.rgb);
@@ -954,9 +947,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -970,34 +963,23 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }
 
 uniform sampler2D uTextureBehind;
 uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
 uniform float uOpacity;
-uniform vec2 uBlendMode;
+uniform float uBlendMode;
 
 vec4 keyedColor(vec3 color) {
 	vec3 behind = texture2D(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		return blendModeResult(uBlendMode, color, uOpacity, behind, gl_FragCoord.xy);
 	}
 	vec3 difference = abs(behind - uKeyColor.rgb);
@@ -1062,7 +1044,7 @@ void main() {
 		{ "uTargetSizeInv", ShaderCompiler::UniformType::Vec2, 0 },
 		{ "uKeyColor", ShaderCompiler::UniformType::Vec4, 0 },
 		{ "uOpacity", ShaderCompiler::UniformType::Float, 0 },
-		{ "uBlendMode", ShaderCompiler::UniformType::Vec2, 0 },
+		{ "uBlendMode", ShaderCompiler::UniformType::Float, 0 },
 	};
 
 	inline constexpr ShaderCompiler::BlockMember TexturedBackgroundTunnel_KEYED_Block0_Members[] = {
@@ -1427,23 +1409,27 @@ uniform vec4 uTunnel;
 
 #define DITHER_LEVELS vec3(31.0, 63.0, 31.0)
 
-float bayer2(vec2 pixel) {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+#define DITHER_ROW0 vec4(176.0, 226.0, 192.0, 243.0)
+#define DITHER_ROW1 vec4(55.0, 106.0, 72.0, 123.0)
+#define DITHER_ROW2 vec4(209.0, 192.0, 226.0, 193.0)
+#define DITHER_ROW3 vec4(89.0, 72.0, 106.0, 89.0)
+#define DITHER_ROW4 vec4(176.0, 227.0, 176.0, 227.0)
+#define DITHER_ROW5 vec4(72.0, 106.0, 55.0, 106.0)
+#define DITHER_ROW6 vec4(210.0, 193.0, 210.0, 192.0)
+#define DITHER_ROW7 vec4(105.0, 89.0, 89.0, 72.0)
+
+vec3 truncateToSteps(vec3 rgb) {
+	return floor(floor(rgb * 255.0 + vec3(0.5)) / vec3(8.0, 4.0, 8.0));
 }
 
-float bayer4(vec2 pixel) {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
-}
-
-vec3 reduceColors(vec3 rgb, vec2 pixel) {
-	return floor(rgb * DITHER_LEVELS + vec3(bayer4(pixel))) / DITHER_LEVELS;
+vec3 truncateColorBytes(vec3 rgb) {
+	return truncateToSteps(rgb) / DITHER_LEVELS;
 }
 
 #define DITHER_TEXTURE_SIZE 256.0
 
 vec4 textureTexel(vec2 texturePos) {
-	return texture(uTexture, vec2(texturePos.x, (floor(texturePos.y * DITHER_TEXTURE_SIZE) + 0.5) / DITHER_TEXTURE_SIZE));
+	return texture(uTexture, (floor(texturePos * DITHER_TEXTURE_SIZE) + vec2(0.5)) / DITHER_TEXTURE_SIZE);
 }
 
 #define INV_PI 0.31830988618379067153776752675
@@ -1528,7 +1514,7 @@ void main() {
 	}
 
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * uTunnel.z);
-	COLOR.rgb = reduceColors(COLOR.rgb, mod(gl_FragCoord.xy, 4.0));
+	COLOR.rgb = truncateColorBytes(COLOR.rgb);
 	COLOR = vec4(COLOR.rgb * opacity, opacity);
 }
 
@@ -1772,9 +1758,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -1788,34 +1774,23 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }
 
 uniform sampler2D uTextureBehind;
 uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
 uniform float uOpacity;
-uniform vec2 uBlendMode;
+uniform float uBlendMode;
 
 vec4 keyedColor(vec3 color) {
 	vec3 behind = texture(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		return blendModeResult(uBlendMode, color, uOpacity, behind, gl_FragCoord.xy);
 	}
 	vec3 difference = abs(behind - uKeyColor.rgb);
@@ -1996,9 +1971,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -2012,34 +1987,23 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }
 
 uniform sampler2D uTextureBehind;
 uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
 uniform float uOpacity;
-uniform vec2 uBlendMode;
+uniform float uBlendMode;
 
 vec4 keyedColor(vec3 color) {
 	vec3 behind = texture2D(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		return blendModeResult(uBlendMode, color, uOpacity, behind, gl_FragCoord.xy);
 	}
 	vec3 difference = abs(behind - uKeyColor.rgb);
@@ -2099,7 +2063,7 @@ void main() {
 		{ "uTargetSizeInv", ShaderCompiler::UniformType::Vec2, 0 },
 		{ "uKeyColor", ShaderCompiler::UniformType::Vec4, 0 },
 		{ "uOpacity", ShaderCompiler::UniformType::Float, 0 },
-		{ "uBlendMode", ShaderCompiler::UniformType::Vec2, 0 },
+		{ "uBlendMode", ShaderCompiler::UniformType::Float, 0 },
 	};
 
 	inline constexpr ShaderCompiler::BlockMember TexturedBackgroundTunnel_PLUS_KEYED_Block0_Members[] = {

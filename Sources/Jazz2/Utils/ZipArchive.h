@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#if defined(WITH_EDITOR) || defined(WITH_LEVEL_PACKS) || defined(DOXYGEN_GENERATING_OUTPUT)
+#if defined(WITH_EDITOR) || defined(WITH_LEVEL_PACKS) || defined(WITH_ZIP_ARCHIVES) || defined(DOXYGEN_GENERATING_OUTPUT)
 
 #include "../../Main.h"
 

@@ -32,6 +32,9 @@
 #	include "../nCine/Backends/Ps2/Ps2Storage.h"
 #endif
 
+#if defined(WITH_DOS)
+#	include "../nCine/Backends/Dos/DosPlatform.h"
+#endif
 #if defined(DEATH_TARGET_ANDROID)
 #	include "../nCine/Backends/Android/AndroidJniHelper.h"
 #	include <IO/AndroidAssetStream.h>
@@ -145,7 +148,7 @@ namespace Jazz2
 	// Cache-busting version of the precompiled shader set - bump whenever any ".shader" source in
 	// "Sources/Shaders/" or the ShaderCompiler artifact format changes, so stale binary program caches
 	// are invalidated (12 = the switch from embedded sources to ShaderCompiler-generated artifacts)
-	static constexpr std::uint64_t ShadersVersion = 31;
+	static constexpr std::uint64_t ShadersVersion = 35;
 
 	ContentResolver& ContentResolver::Get()
 	{
@@ -815,6 +818,17 @@ namespace Jazz2
 					"  into an SD Gecko or an SD2SP2 adapter.");
 			}
 		}
+#endif
+
+#if defined(WITH_DOS)
+		// The names AssetPacker couldn't cut to 8.3 without taking the name of another file, in the content and in the
+		// original files the level scripts read next to it, listed in the game directory (see DosPlatform::LoadLongNameMap())
+		StringView contentPath = GetContentPath();
+		if (contentPath.hasSuffix('/')) {
+			contentPath = contentPath.exceptSuffix(1);
+		}
+		String gameDirectory = fs::GetDirectoryName(contentPath);
+		nCine::Backends::DosPlatform::LoadLongNameMap(gameDirectory.empty() ? "." : gameDirectory.data());
 #endif
 
 		DetectPrebakedContent();
@@ -2469,6 +2483,7 @@ namespace Jazz2
 			tileCount, Death::move(textureDiffuse), Death::move(mask),
 			maskSize, Death::move(captionTile), tileDiffuseOpaque.get());
 		tileSet->IsIndexed = indexTiles;
+		tileSet->OpaquePaletteRevision = _spritePaletteRevision;
 		tileSet->AtlasSlot = Death::move(atlasSlot);
 		tileSet->SetTileVisibleMask(Death::move(tileVisibleMask));
 #if defined(TILEMAP_LAYER_EFFECTS)

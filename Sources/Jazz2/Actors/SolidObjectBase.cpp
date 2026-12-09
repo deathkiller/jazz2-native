@@ -2,13 +2,15 @@
 #include "../ILevelHandler.h"
 #include "Player.h"
 
+#include "../../nCine/Application.h"
+
 using namespace Jazz2::Tiles;
 using namespace nCine;
 
 namespace Jazz2::Actors
 {
 	SolidObjectBase::SolidObjectBase()
-		: IsOneWay(false), Movable(false), _pushingSpeedX(0.0f), _pushingTime(0.0f)
+		: IsOneWay(false), Movable(false), _pushingSpeedX(0.0f), _pushingTime(0.0f), _pushedFrame(UINT32_MAX)
 	{
 		SetState(ActorState::CollideWithSolidObjects | ActorState::CollideWithSolidObjectsBelow |
 			ActorState::IsSolidObject | ActorState::SkipPerPixelCollisions, true);
@@ -40,6 +42,7 @@ namespace Jazz2::Actors
 			if (TryPushInternal(timeMult, speedX)) {
 				_pushingSpeedX = speedX;
 				_pushingTime = PushDecayTime;
+				_pushedFrame = theApplication().GetFrameCount();
 				return speedX;
 			}
 		}
@@ -70,7 +73,9 @@ namespace Jazz2::Actors
 				_pushingTime -= timeMult;
 			}
 
-			if (!TryPushInternal(timeMult, _pushingSpeedX)) {
+			// Not again in a frame Push() moved it in already - a frame longer than the coast (a slow machine) starts the push
+			// over in every frame, the object moved twice as far as the player pushing it then and got out of reach
+			if (_pushedFrame != theApplication().GetFrameCount() && !TryPushInternal(timeMult, _pushingSpeedX)) {
 				_pushingTime = 0.0f;
 			}
 		}

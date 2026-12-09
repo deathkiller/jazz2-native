@@ -167,9 +167,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -183,30 +183,19 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }
 
 uniform sampler2D uTexture;
 uniform sampler2D uTextureBehind;
 uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
-uniform vec2 uBlendMode;
+uniform float uBlendMode;
 
 out vec4 COLOR;
 
@@ -214,7 +203,7 @@ void main() {
 	vec4 src = texture(uTexture, vTexCoords);
 	vec4 tile = src;
 	vec3 behind = texture(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		vec4 tinted = tile * vColor;
 		COLOR = blendModeResult(uBlendMode, tinted.rgb, tinted.a, behind, gl_FragCoord.xy);
 	} else {
@@ -306,9 +295,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -322,30 +311,19 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }
 
 uniform sampler2D uTexture;
 uniform sampler2D uTextureBehind;
 uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
-uniform vec2 uBlendMode;
+uniform float uBlendMode;
 
 
 void main() {
@@ -353,7 +331,7 @@ void main() {
 	vec4 src = texture2D(uTexture, vTexCoords);
 	vec4 tile = src;
 	vec3 behind = texture2D(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		vec4 tinted = tile * vColor;
 		COLOR = blendModeResult(uBlendMode, tinted.rgb, tinted.a, behind, gl_FragCoord.xy);
 	} else {
@@ -372,7 +350,7 @@ void main() {
 		{ "uViewMatrix", ShaderCompiler::UniformType::Mat4, 0 },
 		{ "uTargetSizeInv", ShaderCompiler::UniformType::Vec2, 0 },
 		{ "uKeyColor", ShaderCompiler::UniformType::Vec4, 0 },
-		{ "uBlendMode", ShaderCompiler::UniformType::Vec2, 0 },
+		{ "uBlendMode", ShaderCompiler::UniformType::Float, 0 },
 	};
 
 	inline constexpr ShaderCompiler::BlockMember TileMapMeshChromaKey_Block0_Members[] = {
@@ -554,9 +532,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -570,23 +548,12 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }
 
 uniform sampler2D uTexture;
@@ -594,7 +561,7 @@ uniform sampler2D uTexturePalette;
 uniform sampler2D uTextureBehind;
 uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
-uniform vec2 uBlendMode;
+uniform float uBlendMode;
 
 out vec4 COLOR;
 
@@ -606,7 +573,7 @@ void main() {
 	vec4 paletteColor = texture(uTexturePalette, vec2(palX, palY));
 	vec4 tile = vec4(paletteColor.rgb, paletteColor.a * src.a);
 	vec3 behind = texture(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		vec4 tinted = tile * vColor;
 		COLOR = blendModeResult(uBlendMode, tinted.rgb, tinted.a, behind, gl_FragCoord.xy);
 	} else {
@@ -698,9 +665,9 @@ vec3 blendModeColor(float mode, vec3 s, vec3 d) {
 	} else if (mode < 15.5) {
 		return abs(s - d);
 	} else if (mode < 16.5) {
-		return min(d / max(vec3(1.0) - s, vec3(0.0001)), vec3(1.0));
+		return min(s + d, vec3(1.0));
 	} else if (mode < 17.5) {
-		return vec3(1.0) - min((vec3(1.0) - d) / max(s, vec3(0.0001)), vec3(1.0));
+		return max(s + d - vec3(256.0 / 255.0), vec3(0.0));
 	} else {
 		return s + d - 2.0 * s * d;
 	}
@@ -714,23 +681,12 @@ float blendModeAlpha(float mode, float alpha, vec2 pixel) {
 	return alpha;
 }
 
-float blendBayer4(vec2 pixel) {
-	pixel = floor(pixel);
-	vec2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-vec4 blendModeResult(vec2 mode, vec3 s, float a, vec3 d, vec2 pixel) {
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+vec4 blendModeResult(float mode, vec3 s, float a, vec3 d, vec2 pixel) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return vec4(s * a, a);
 	}
-	return vec4(blendModeColor(mode.x, s, d), a);
+	return vec4(blendModeColor(mode, s, d), a);
 }
 
 uniform sampler2D uTexture;
@@ -738,7 +694,7 @@ uniform sampler2D uTexturePalette;
 uniform sampler2D uTextureBehind;
 uniform vec2 uTargetSizeInv;
 uniform vec4 uKeyColor;
-uniform vec2 uBlendMode;
+uniform float uBlendMode;
 
 
 void main() {
@@ -750,7 +706,7 @@ void main() {
 	vec4 paletteColor = texture2D(uTexturePalette, vec2(palX, palY));
 	vec4 tile = vec4(paletteColor.rgb, paletteColor.a * src.a);
 	vec3 behind = texture2D(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		vec4 tinted = tile * vColor;
 		COLOR = blendModeResult(uBlendMode, tinted.rgb, tinted.a, behind, gl_FragCoord.xy);
 	} else {
@@ -769,7 +725,7 @@ void main() {
 		{ "uViewMatrix", ShaderCompiler::UniformType::Mat4, 0 },
 		{ "uTargetSizeInv", ShaderCompiler::UniformType::Vec2, 0 },
 		{ "uKeyColor", ShaderCompiler::UniformType::Vec4, 0 },
-		{ "uBlendMode", ShaderCompiler::UniformType::Vec2, 0 },
+		{ "uBlendMode", ShaderCompiler::UniformType::Float, 0 },
 	};
 
 	inline constexpr ShaderCompiler::BlockMember TileMapMeshChromaKey_USE_PALETTE_Block0_Members[] = {

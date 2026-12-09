@@ -17,6 +17,9 @@
 // aligned at run time), and every other target keeps the alignment written at the use site.
 #if defined(DEATH_TARGET_AMIGAOS)
 #	define SW_ALIGN_STATIC(n) ((n) > 8 ? 8 : (n))
+#elif defined(DEATH_TARGET_DOS)
+// DJGPP's COFF objects cap it at 16 bytes
+#	define SW_ALIGN_STATIC(n) ((n) > 16 ? 16 : (n))
 #else
 #	define SW_ALIGN_STATIC(n) (n)
 #endif
@@ -140,6 +143,7 @@ namespace nCine::RHI::Software
 		const SwTexture* const* textures;	/**< The bound textures (@ref MaxTextureUnits entries) */
 		const float* color;					/**< Instance color (4 floats, RGBA) */
 		void* userData;						/**< Effect-owned parameter block, opaque to the rasterizer */
+		bool* opaque;						/**< Set by a callback that wrote only an alpha of 255, which the caller may then copy instead of blending, or `nullptr` */
 	};
 
 	/** @brief Optional callback that shades a run of pixels of a row in place of @ref FragmentShaderFn, see @ref SpanShaderInput */
@@ -278,6 +282,38 @@ namespace nCine::RHI::Software
 #endif
 
 	/**
+		@brief Fills @p count 32-bit pixels with @p value
+
+		A pattern whose four bytes differ can't go through `memset()`. On MS-DOS the fill is a single string
+		instruction, a fraction of the instructions of the loop (the x86 desktops vectorize the loop anyway).
+	*/
+	inline void SwFill32(std::uint32_t* dst, std::uint32_t value, std::size_t count)
+	{
+#if defined(DEATH_TARGET_DOS)
+		__asm__ __volatile__("rep stosl" : "+D"(dst), "+c"(count) : "a"(value) : "memory");
+#else
+		for (std::size_t i = 0; i < count; i++) {
+			dst[i] = value;
+		}
+#endif
+	}
+
+	/**
+		@brief Copies @p count 32-bit pixels
+
+		On MS-DOS a single string instruction, without the call and the size dispatch of `memcpy()` for the short
+		rows of a tile.
+	*/
+	inline void SwCopy32(void* dst, const void* src, std::size_t count)
+	{
+#if defined(DEATH_TARGET_DOS)
+		__asm__ __volatile__("rep movsl" : "+D"(dst), "+S"(src), "+c"(count) : : "memory");
+#else
+		std::memcpy(dst, src, count * sizeof(std::uint32_t));
+#endif
+	}
+
+	/**
 		@brief Quantizes a normalized channel to a byte exactly like the shader runtime's `packColor()`
 
 		Kept bit-identical to `sw::packColor` (clamp to `[0, 1]`, scale, round) so the palette-LUT fast
@@ -288,6 +324,27 @@ namespace nCine::RHI::Software
 		v = (v < 0.0f) ? 0.0f : (v > 1.0f ? 1.0f : v);
 		const std::int32_t i = static_cast<std::int32_t>(v * 255.0f + 0.5f);
 		return static_cast<std::uint8_t>((i < 0) ? 0 : (i > 255 ? 255 : i));
+	}
+
+	/**
+		@brief Blends one pixel with the additive pair (source factor `SrcAlpha`, destination factor `One`)
+
+		Each channel, alpha included, gains `floor(src * srcAlpha / 255)` and saturates at 255.
+		Bit-identical to the float form of the generic blend for every source, alpha and destination
+		byte, without its float to integer conversions.
+	*/
+	DEATH_ALWAYS_INLINE void SwBlendAdditivePixel(std::uint8_t* dst, std::int32_t sR, std::int32_t sG, std::int32_t sB, std::int32_t sA)
+	{
+		// floor(x / 255) for x <= 255 * 255
+		const auto div255 = [](std::int32_t x) { return (x + 1 + (x >> 8)) >> 8; };
+		const std::int32_t r = dst[0] + div255(sR * sA);
+		const std::int32_t g = dst[1] + div255(sG * sA);
+		const std::int32_t b = dst[2] + div255(sB * sA);
+		const std::int32_t a = dst[3] + div255(sA * sA);
+		dst[0] = static_cast<std::uint8_t>(r > 255 ? 255 : r);
+		dst[1] = static_cast<std::uint8_t>(g > 255 ? 255 : g);
+		dst[2] = static_cast<std::uint8_t>(b > 255 ? 255 : b);
+		dst[3] = static_cast<std::uint8_t>(a > 255 ? 255 : a);
 	}
 
 	/**
@@ -426,6 +483,8 @@ namespace nCine::RHI::Software
 		 * classification (reverse-painter cull) reads it.
 		 */
 		bool allOpaque;
+		/** @brief Number of the table among all built so far, a table with the same number has the same entries */
+		std::uint32_t serial;
 	};
 
 	/**
@@ -465,6 +524,21 @@ namespace nCine::RHI::Software
 		 * calls @ref fragmentShader, which has to be set as well.
 		 */
 		SpanShaderFn spanShader = nullptr;
+		/**
+		 * @brief Whether @ref spanShader gives a pixel in an odd screen row the color of the one above it
+		 *
+		 * Set for the row forms of a reduced detail (`RHI_SOFTWARE_REDUCED_DETAIL`). Where the row above was written
+		 * whole and opaque by the same draw, the rasterizer copies it instead of calling @ref spanShader.
+		 */
+		bool spanShaderRowPairs = false;
+		/**
+		 * @brief Optional row form of @ref fragmentShader that shades in place the texels the rasterizer gathered
+		 *
+		 * Takes in @ref SpanShaderInput::rgba the scanline the axis-aligned path of the tile renderer gathered, the
+		 * texels @ref sw::swTexturePrimary() reads back for each pixel, instead of a call of @ref fragmentShader for
+		 * each of them. Every other path calls @ref fragmentShader, which has to be set as well.
+		 */
+		SpanShaderFn gatheredSpanShader = nullptr;
 		/** @brief Opaque parameter block passed to @ref fragmentShader */
 		void* fragmentShaderUserData = nullptr;
 		/**
@@ -481,9 +555,17 @@ namespace nCine::RHI::Software
 		 * A hint only: it promises @ref fragmentShader is the transpiled PaletteRemap fragment (whose
 		 * parameter block is a single `vPaletteOffset` float), so the tile renderer may build a
 		 * @ref SwPaletteLut for the deferred command. Every other constraint is validated at build time;
-		 * when any fails, the draw simply keeps the generic fragment callback.
+		 * when any fails, the draw simply keeps the generic fragment callback. With @ref paletteTintMix
+		 * it's the Tinted fragment instead.
 		 */
 		bool paletteRemapHint = false;
+		/**
+		 * @brief Whether the fragment of a @ref paletteRemapHint draw is the Tinted one with `USE_PALETTE` (set by the device)
+		 *
+		 * It mixes the palette color with the tint, `mix(color, tint, 0.45)`, instead of multiplying them, with the same
+		 * parameter block and the same alpha as PaletteRemap.
+		 */
+		bool paletteTintMix = false;
 		/**
 		 * @brief Palette LUT consumed in place of @ref fragmentShader (deferred tile path only)
 		 *

@@ -48,7 +48,7 @@
 #if defined(DEATH_TRACE)
 #	define AS_LOG_EXCEPTION(ctx)																						\
 		do {																											\
-			std::int32_t column = 0; const char* sectionName = nullptr;													\
+			int column = 0; const char* sectionName = nullptr;													\
 			std::int32_t line = ctx->GetExceptionLineNumber(&column, &sectionName);										\
 			__DEATH_TRACE(TraceLevel::Error, "AngelScript!", "An exception \"{}\" occurred in \"{}\" (called from \"{}:{}({})\")",	\
 				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration(), sectionName, line, column);	\
@@ -1333,7 +1333,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 						ctx->Prepare(func);
 
-						std::int32_t typeId = 0;
+						int typeId = 0;
 						if (func->GetParam(0, &typeId) >= 0) {
 							if ((typeId & (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) == (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) {
 								asITypeInfo* typeInfo = GetEngine()->GetTypeInfoById(typeId);
@@ -1426,7 +1426,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			ctx->Prepare(func);
 
 			std::int32_t paramIdx = 0;
-			std::int32_t typeId = 0;
+			int typeId = 0;
 			if (func->GetParam(paramIdx, &typeId) >= 0) {
 				if ((typeId & (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) == (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) {
 					asITypeInfo* typeInfo = GetEngine()->GetTypeInfoById(typeId);
@@ -1658,7 +1658,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 			ctx->Prepare(func);
 
-			std::int32_t typeId = 0;
+			int typeId = 0;
 			if (func->GetParam(0, &typeId) >= 0) {
 				if ((typeId & (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) == (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) {
 					asITypeInfo* typeInfo = GetEngine()->GetTypeInfoById(typeId);
@@ -1860,8 +1860,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	void LevelScriptLoader::RegisterStandardFunctions(asIScriptEngine* engine, asIScriptModule* module)
 	{
 		int r;
-		r = engine->RegisterGlobalFunction("int Random()", asFUNCTIONPR(asRandom, (), int), asCALL_CDECL); RETURN_ASSERT(r >= 0);
-		r = engine->RegisterGlobalFunction("int Random(int)", asFUNCTIONPR(asRandom, (int), int), asCALL_CDECL); RETURN_ASSERT(r >= 0);
+		r = engine->RegisterGlobalFunction("int Random()", asFUNCTIONPR(asRandom, (), std::int32_t), asCALL_CDECL); RETURN_ASSERT(r >= 0);
+		r = engine->RegisterGlobalFunction("int Random(int)", asFUNCTIONPR(asRandom, (std::int32_t), std::int32_t), asCALL_CDECL); RETURN_ASSERT(r >= 0);
 		r = engine->RegisterGlobalFunction("float Random(float, float)", asFUNCTIONPR(asRandom, (float, float), float), asCALL_CDECL); RETURN_ASSERT(r >= 0);
 
 		r = engine->RegisterGlobalFunction("void Print(const string &in)", asFUNCTION(asScript), asCALL_CDECL); RETURN_ASSERT(r >= 0);
@@ -2091,13 +2091,13 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		return (uint8_t)_this->_levelHandler->_isReforged;
 	}
 
-	int LevelScriptLoader::asGetLevelWidth()
+	std::int32_t LevelScriptLoader::asGetLevelWidth()
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		return _this->_levelHandler->_tileMap->GetLevelBounds().X;
 	}
 
-	int LevelScriptLoader::asGetLevelHeight()
+	std::int32_t LevelScriptLoader::asGetLevelHeight()
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		return _this->_levelHandler->_tileMap->GetLevelBounds().Y;

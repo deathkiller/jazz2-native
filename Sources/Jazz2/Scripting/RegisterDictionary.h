@@ -204,7 +204,7 @@ namespace Jazz2::Scripting
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		// Our properties
 		asIScriptEngine* engine;
-		mutable std::int32_t refCount;
+		mutable int refCount;
 		mutable bool gcFlag;
 		dictMap_t dict;
 #endif

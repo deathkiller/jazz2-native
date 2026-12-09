@@ -1,7 +1,7 @@
 program TileMapMeshChromaKey;
 variant USE_PALETTE;
 
-// Blend modes (see BlendModes.inc) dither and hash by screen position, which needs more than half precision
+// Blend modes (see BlendModes.inc) hash by screen position, which needs more than half precision
 precision highp;
 
 // Chroma key layer (see Tiles::LayerBlend::ChromaKey), or a blend mode that reads the scene behind it. With the key,
@@ -21,8 +21,8 @@ uniform sampler2D uTextureBehind : texture_unit(2);
 uniform vec2 uTargetSizeInv;
 // Key color in rgb, per-channel tolerance in alpha (the copy may have fewer bits per channel)
 uniform vec4 uKeyColor;
-// x: blend mode (see BlendModes.inc), 0 for the key; y: non-zero for ordered-dither opacity
-uniform vec2 uBlendMode;
+// Blend mode (see BlendModes.inc), 0 for the key
+uniform float uBlendMode;
 
 void fragment() {
 	vec4 src = texture(uTexture, vTexCoords);
@@ -36,7 +36,7 @@ void fragment() {
 	vec4 tile = src;
 #endif
 	vec3 behind = texture(uTextureBehind, gl_FragCoord.xy * uTargetSizeInv).rgb;
-	if (uBlendMode.x > 0.5) {
+	if (uBlendMode > 0.5) {
 		vec4 tinted = tile * vColor;
 		COLOR = blendModeResult(uBlendMode, tinted.rgb, tinted.a, behind, gl_FragCoord.xy);
 	} else {

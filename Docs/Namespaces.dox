@@ -52,6 +52,8 @@ matches the current implementation.
   rendering backend on the OpenGL 1.x each of them provides
   @m_span{m-text m-dim} (MiniGL over Warp3D, resp. TinyGL) @m_endspan, see @ref amiga-os4 and
   @ref amiga-morphos
+- **MS-DOS** on Pentium-class machines, using VESA window backend and CPU software rasterizer,
+  see @ref dos
 
 The code is mainly optimized to run on 64-bit **x86** and **ARM** processors including advanced
 instruction sets. Additionally, the application requires a rendering backend --- **OpenGL**
@@ -62,7 +64,7 @@ programmable shaders at all and are driven by one of six rendering backends writ
 fixed-function graphics hardware @m_span{m-text m-dim} (the Wii and the GameCube share one)
 @m_endspan, a seventh such backend drives the fixed-function OpenGL 1.x of the two PowerPC Amigas, while
 the PlayStation Vita, the PlayStation 3 and the Wii U have real shaders and drive their native APIs ---
-<b>sceGxm</b>, <b>libgcm</b> and <b>GX2</b> --- directly. The classic Amiga has no usable graphics hardware at all, so there the software rasterizer
+<b>sceGxm</b>, <b>libgcm</b> and <b>GX2</b> --- directly. The classic Amiga and MS-DOS have no usable graphics hardware at all, so there the software rasterizer
 is the renderer rather than a fallback. See also @ref consoles-common-features "the list of features each console supports",
 which is where the platform differences are the largest.
 	

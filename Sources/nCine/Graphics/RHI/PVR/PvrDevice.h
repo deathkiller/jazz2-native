@@ -204,10 +204,11 @@ namespace nCine::RHI::PVR
 			@brief Attaches the lit spans of its lightmap to the lighting entry queued last (`RHI_LIGHTING_LIT_SPANS`)
 
 			@p litSpans holds a `[first, last]` texel pair for every lightmap row (`first > last` for a row no
-			light reached); every texel outside them is exactly (@p unlitLevel, 0). Must stay valid until the
-			entry is consumed, like the lightmap itself.
+			light reached); every texel outside them is exactly (@p unlitLevel, @p unlitBrightness), of which
+			only the level matters here (the device can only darken). Must stay valid until the entry is
+			consumed, like the lightmap itself.
 		*/
-		static void SetPendingLightmapSpans(const std::int32_t* litSpans, float unlitLevel);
+		static void SetPendingLightmapSpans(const std::int32_t* litSpans, float unlitLevel, float unlitBrightness);
 		/** @brief Drops any lighting entries not consumed this frame (called by the window backend at present) */
 		static void EndFrame();
 

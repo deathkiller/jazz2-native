@@ -262,27 +262,38 @@ struct FsIn
 	float4 gl_FragCoord [[position]];
 };
 
-float bayer2(float2 pixel)
+float ditherMatrix(float row, float column)
 {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	float rowBit0 = (row - (2.0) * floor((row) / (2.0)));
+	float rowBit1 = (floor(row * 0.5) - (2.0) * floor((floor(row * 0.5)) / (2.0)));
+	float4 upper = mix(mix(float4(176.0, 226.0, 192.0, 243.0), float4(55.0, 106.0, 72.0, 123.0), rowBit0), mix(float4(209.0, 192.0, 226.0, 193.0), float4(89.0, 72.0, 106.0, 89.0), rowBit0), rowBit1);
+	float4 lower = mix(mix(float4(176.0, 227.0, 176.0, 227.0), float4(72.0, 106.0, 55.0, 106.0), rowBit0), mix(float4(210.0, 193.0, 210.0, 192.0), float4(105.0, 89.0, 89.0, 72.0), rowBit0), rowBit1);
+	float4 pairs = mix(upper, lower, step(4.0, row));
+	float pair = dot(pairs, step(abs(float4(floor(column * 0.5)) - float4(0.0, 1.0, 2.0, 3.0)), float4(0.5)));
+	float odd = floor(pair / 16.0);
+	return (column - (2.0) * floor((column) / (2.0))) > 0.5 ? odd : pair - odd * 16.0;
 }
 
-float bayer4(float2 pixel)
+float3 ditherOffsets(float2 pixel)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
+	pixel = floor(pixel);
+	float shiftedRow = (pixel.y + 5.0 - (8.0) * floor((pixel.y + 5.0) / (8.0)));
+	float red = (ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0) / (16.0)));
+	float green = floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0) / (16.0))) * 0.5);
+	float blue = (ditherMatrix(pixel.y, pixel.x) + 3.0 - (16.0) * floor((ditherMatrix(pixel.y, pixel.x) + 3.0) / (16.0)));
+	return float3(red / 16.0, green / 8.0, blue / 16.0);
 }
 
 float3 reduceColors(float3 rgb, float2 pixel)
 {
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return floor(rgb * float3(31.0, 63.0, 31.0) + ditherOffsets(pixel)) / float3(31.0, 63.0, 31.0);
 }
 
 fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buffer(0)]], texture2d<float> uTextureBehind [[texture(0)]], sampler uTextureBehind_smplr [[sampler(0)]])
 {
 	float4 COLOR = float4(0);
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	behind = reduceColors(behind, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	behind = reduceColors(behind, (_in.gl_FragCoord.xy - (8.0) * floor((_in.gl_FragCoord.xy) / (8.0))));
 	COLOR = float4(behind, 1.0);
 	return COLOR;
 }
@@ -945,20 +956,31 @@ float waterWave(float4 phases)
 	return dot(sinCycles(phases), float4(0.0016, 0.0032, 0.004, 0.0004));
 }
 
-float bayer2(float2 pixel)
+float ditherMatrix(float row, float column)
 {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	float rowBit0 = (row - (2.0) * floor((row) / (2.0)));
+	float rowBit1 = (floor(row * 0.5) - (2.0) * floor((floor(row * 0.5)) / (2.0)));
+	float4 upper = mix(mix(float4(176.0, 226.0, 192.0, 243.0), float4(55.0, 106.0, 72.0, 123.0), rowBit0), mix(float4(209.0, 192.0, 226.0, 193.0), float4(89.0, 72.0, 106.0, 89.0), rowBit0), rowBit1);
+	float4 lower = mix(mix(float4(176.0, 227.0, 176.0, 227.0), float4(72.0, 106.0, 55.0, 106.0), rowBit0), mix(float4(210.0, 193.0, 210.0, 192.0), float4(105.0, 89.0, 89.0, 72.0), rowBit0), rowBit1);
+	float4 pairs = mix(upper, lower, step(4.0, row));
+	float pair = dot(pairs, step(abs(float4(floor(column * 0.5)) - float4(0.0, 1.0, 2.0, 3.0)), float4(0.5)));
+	float odd = floor(pair / 16.0);
+	return (column - (2.0) * floor((column) / (2.0))) > 0.5 ? odd : pair - odd * 16.0;
 }
 
-float bayer4(float2 pixel)
+float3 ditherOffsets(float2 pixel)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
+	pixel = floor(pixel);
+	float shiftedRow = (pixel.y + 5.0 - (8.0) * floor((pixel.y + 5.0) / (8.0)));
+	float red = (ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0) / (16.0)));
+	float green = floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0) / (16.0))) * 0.5);
+	float blue = (ditherMatrix(pixel.y, pixel.x) + 3.0 - (16.0) * floor((ditherMatrix(pixel.y, pixel.x) + 3.0) / (16.0)));
+	return float3(red / 16.0, green / 8.0, blue / 16.0);
 }
 
 float3 reduceColors(float3 rgb, float2 pixel)
 {
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return floor(rgb * float3(31.0, 63.0, 31.0) + ditherOffsets(pixel)) / float3(31.0, 63.0, 31.0);
 }
 
 fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buffer(0)]], texture2d<float> uTexture [[texture(0)]], sampler uTexture_smplr [[sampler(0)]], texture2d<float> uTextureLighting [[texture(1)]], sampler uTextureLighting_smplr [[sampler(1)]], texture2d<float> uTextureBlurHalf [[texture(2)]], sampler uTextureBlurHalf_smplr [[sampler(2)]], texture2d<float> uTextureBlurQuarter [[texture(3)]], sampler uTextureBlurQuarter_smplr [[sampler(3)]])
@@ -979,7 +1001,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	}
 	COLOR = mix(mix(main_ * (1.0 + 0.607 * light.y) + (0.2 * light.y + max(light.y - 0.7, 0.0)) * float4(1.0), blur, float4(clamp((1.0 - light.x) / sqrt(max(_globals.uAmbientColor.w, 0.35)), 0.0, 1.0))), _globals.uAmbientColor, float4(darknessStrength));
 	COLOR.w = 1.0;
-	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (8.0) * floor((_in.gl_FragCoord.xy) / (8.0))));
 	return COLOR;
 }
 )__SHDR__";
@@ -1373,20 +1395,31 @@ float3 waterScene(float2 uvLocal, float waveHeight, float rowSlope, float rowSiz
 	return main_ + float3(0.2 * isVeryNearTop);
 }
 
-float bayer2(float2 pixel)
+float ditherMatrix(float row, float column)
 {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	float rowBit0 = (row - (2.0) * floor((row) / (2.0)));
+	float rowBit1 = (floor(row * 0.5) - (2.0) * floor((floor(row * 0.5)) / (2.0)));
+	float4 upper = mix(mix(float4(176.0, 226.0, 192.0, 243.0), float4(55.0, 106.0, 72.0, 123.0), rowBit0), mix(float4(209.0, 192.0, 226.0, 193.0), float4(89.0, 72.0, 106.0, 89.0), rowBit0), rowBit1);
+	float4 lower = mix(mix(float4(176.0, 227.0, 176.0, 227.0), float4(72.0, 106.0, 55.0, 106.0), rowBit0), mix(float4(210.0, 193.0, 210.0, 192.0), float4(105.0, 89.0, 89.0, 72.0), rowBit0), rowBit1);
+	float4 pairs = mix(upper, lower, step(4.0, row));
+	float pair = dot(pairs, step(abs(float4(floor(column * 0.5)) - float4(0.0, 1.0, 2.0, 3.0)), float4(0.5)));
+	float odd = floor(pair / 16.0);
+	return (column - (2.0) * floor((column) / (2.0))) > 0.5 ? odd : pair - odd * 16.0;
 }
 
-float bayer4(float2 pixel)
+float3 ditherOffsets(float2 pixel)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
+	pixel = floor(pixel);
+	float shiftedRow = (pixel.y + 5.0 - (8.0) * floor((pixel.y + 5.0) / (8.0)));
+	float red = (ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0) / (16.0)));
+	float green = floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0) / (16.0))) * 0.5);
+	float blue = (ditherMatrix(pixel.y, pixel.x) + 3.0 - (16.0) * floor((ditherMatrix(pixel.y, pixel.x) + 3.0) / (16.0)));
+	return float3(red / 16.0, green / 8.0, blue / 16.0);
 }
 
 float3 reduceColors(float3 rgb, float2 pixel)
 {
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return floor(rgb * float3(31.0, 63.0, 31.0) + ditherOffsets(pixel)) / float3(31.0, 63.0, 31.0);
 }
 
 fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buffer(0)]], texture2d<float> uTexture [[texture(0)]], sampler uTexture_smplr [[sampler(0)]], texture2d<float> uTextureLighting [[texture(1)]], sampler uTextureLighting_smplr [[sampler(1)]], texture2d<float> uTextureBlurHalf [[texture(2)]], sampler uTextureBlurHalf_smplr [[sampler(2)]], texture2d<float> uTextureBlurQuarter [[texture(3)]], sampler uTextureBlurQuarter_smplr [[sampler(3)]], texture2d<float> uTextureNoise [[texture(4)]], sampler uTextureNoise_smplr [[sampler(4)]])
@@ -1406,7 +1439,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	float darknessStrength = min(1.0, 1.0 - light.x + (1.0 - isTexelBelow) * max(0.4 - _globals.uWaterLevel, 0.0));
 	COLOR = mix(mix(float4(main_, 1.0) * (1.0 + 0.607 * light.y) + (0.2 * light.y + max(light.y - 0.7, 0.0)) * float4(1.0), blur, float4(clamp((1.0 - light.x) * blurScale, 0.0, 1.0))), _globals.uAmbientColor, float4(darknessStrength));
 	COLOR.w = 1.0;
-	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (8.0) * floor((_in.gl_FragCoord.xy) / (8.0))));
 	return COLOR;
 }
 )__SHDR__";
@@ -1693,20 +1726,31 @@ float3 waterSceneLow(float2 uvLocal, float waveHeight, float rowSlope, float row
 	return mix(main_, waterColorAt(uvLocal.y, _globals), float3(isTexelBelow * 0.4)) + float3((isNearTop + 0.2 * isVeryNearTop) * isTexelBelow);
 }
 
-float bayer2(float2 pixel)
+float ditherMatrix(float row, float column)
 {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	float rowBit0 = (row - (2.0) * floor((row) / (2.0)));
+	float rowBit1 = (floor(row * 0.5) - (2.0) * floor((floor(row * 0.5)) / (2.0)));
+	float4 upper = mix(mix(float4(176.0, 226.0, 192.0, 243.0), float4(55.0, 106.0, 72.0, 123.0), rowBit0), mix(float4(209.0, 192.0, 226.0, 193.0), float4(89.0, 72.0, 106.0, 89.0), rowBit0), rowBit1);
+	float4 lower = mix(mix(float4(176.0, 227.0, 176.0, 227.0), float4(72.0, 106.0, 55.0, 106.0), rowBit0), mix(float4(210.0, 193.0, 210.0, 192.0), float4(105.0, 89.0, 89.0, 72.0), rowBit0), rowBit1);
+	float4 pairs = mix(upper, lower, step(4.0, row));
+	float pair = dot(pairs, step(abs(float4(floor(column * 0.5)) - float4(0.0, 1.0, 2.0, 3.0)), float4(0.5)));
+	float odd = floor(pair / 16.0);
+	return (column - (2.0) * floor((column) / (2.0))) > 0.5 ? odd : pair - odd * 16.0;
 }
 
-float bayer4(float2 pixel)
+float3 ditherOffsets(float2 pixel)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
+	pixel = floor(pixel);
+	float shiftedRow = (pixel.y + 5.0 - (8.0) * floor((pixel.y + 5.0) / (8.0)));
+	float red = (ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0) / (16.0)));
+	float green = floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0) / (16.0))) * 0.5);
+	float blue = (ditherMatrix(pixel.y, pixel.x) + 3.0 - (16.0) * floor((ditherMatrix(pixel.y, pixel.x) + 3.0) / (16.0)));
+	return float3(red / 16.0, green / 8.0, blue / 16.0);
 }
 
 float3 reduceColors(float3 rgb, float2 pixel)
 {
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return floor(rgb * float3(31.0, 63.0, 31.0) + ditherOffsets(pixel)) / float3(31.0, 63.0, 31.0);
 }
 
 fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buffer(0)]], texture2d<float> uTexture [[texture(0)]], sampler uTexture_smplr [[sampler(0)]], texture2d<float> uTextureLighting [[texture(1)]], sampler uTextureLighting_smplr [[sampler(1)]], texture2d<float> uTextureBlurHalf [[texture(2)]], sampler uTextureBlurHalf_smplr [[sampler(2)]], texture2d<float> uTextureBlurQuarter [[texture(3)]], sampler uTextureBlurQuarter_smplr [[sampler(3)]])
@@ -1725,7 +1769,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	float darknessStrength = min(1.0, 1.0 - light.x + (1.0 - isTexelBelow) * max(0.4 - _globals.uWaterLevel, 0.0));
 	COLOR = mix(mix(float4(main_, 1.0) * (1.0 + 0.607 * light.y) + (0.2 * light.y + max(light.y - 0.7, 0.0)) * float4(1.0), blur, float4(clamp((1.0 - light.x) / sqrt(max(_globals.uAmbientColor.w, 0.35)), 0.0, 1.0))), _globals.uAmbientColor, float4(darknessStrength));
 	COLOR.w = 1.0;
-	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (8.0) * floor((_in.gl_FragCoord.xy) / (8.0))));
 	return COLOR;
 }
 )__SHDR__";
@@ -7607,8 +7651,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	COLOR = _in.vColor;
 	float opacity = COLOR.w;
 	float3 warp = legacyWarp(_in.vTexCoords, _globals);
-	float2 texturePos = warp.xy;
-	float4 texColor = uTexture.sample(uTexture_smplr, texturePos);
+	float4 texColor = uTexture.sample(uTexture_smplr, warp.xy);
 	float horizonOpacity = warp.z;
 	float4 horizonColorWithStars = float4(_globals.uHorizonColor.xyz, 1.0);
 	if (_globals.uHorizonColor.w > 0.0) {
@@ -7689,25 +7732,41 @@ struct FsIn
 	float4 vColor [[user(locn1)]];
 };
 
-float bayer2(float2 pixel)
+float ditherMatrix(float row, float column)
+{
+	float rowBit0 = (row - (2.0) * floor((row) / (2.0)));
+	float rowBit1 = (floor(row * 0.5) - (2.0) * floor((floor(row * 0.5)) / (2.0)));
+	float4 upper = mix(mix(float4(176.0, 226.0, 192.0, 243.0), float4(55.0, 106.0, 72.0, 123.0), rowBit0), mix(float4(209.0, 192.0, 226.0, 193.0), float4(89.0, 72.0, 106.0, 89.0), rowBit0), rowBit1);
+	float4 lower = mix(mix(float4(176.0, 227.0, 176.0, 227.0), float4(72.0, 106.0, 55.0, 106.0), rowBit0), mix(float4(210.0, 193.0, 210.0, 192.0), float4(105.0, 89.0, 89.0, 72.0), rowBit0), rowBit1);
+	float4 pairs = mix(upper, lower, step(4.0, row));
+	float pair = dot(pairs, step(abs(float4(floor(column * 0.5)) - float4(0.0, 1.0, 2.0, 3.0)), float4(0.5)));
+	float odd = floor(pair / 16.0);
+	return (column - (2.0) * floor((column) / (2.0))) > 0.5 ? odd : pair - odd * 16.0;
+}
+
+float3 ditherOffsets(float2 pixel)
 {
 	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	float shiftedRow = (pixel.y + 5.0 - (8.0) * floor((pixel.y + 5.0) / (8.0)));
+	float red = (ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0) / (16.0)));
+	float green = floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0) / (16.0))) * 0.5);
+	float blue = (ditherMatrix(pixel.y, pixel.x) + 3.0 - (16.0) * floor((ditherMatrix(pixel.y, pixel.x) + 3.0) / (16.0)));
+	return float3(red / 16.0, green / 8.0, blue / 16.0);
 }
 
-float bayer4(float2 pixel)
+float3 ditherToSteps(float3 rgb, float2 pixel)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
-}
-
-float3 reduceColors(float3 rgb, float2 pixel)
-{
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return min(floor(floor(rgb * 255.0 + float3(0.5)) / float3(8.0, 4.0, 8.0) + ditherOffsets(pixel)), float3(31.0, 63.0, 31.0));
 }
 
 float4 textureTexel(float2 texturePos, texture2d<float> uTexture, sampler uTexture_smplr)
 {
-	return uTexture.sample(uTexture_smplr, float2(texturePos.x, (floor(texturePos.y * 256.0) + 0.5) / 256.0));
+	return uTexture.sample(uTexture_smplr, (floor(texturePos * 256.0) + float2(0.5)) / 256.0);
+}
+
+float3 reduceTexelColors(float3 rgb, float2 pixel)
+{
+	return ditherToSteps(min(rgb, float3(247.0 / 255.0)), pixel) / float3(31.0, 63.0, 31.0);
 }
 
 float2 hash2D(float2 p)
@@ -7769,8 +7828,11 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	COLOR = _in.vColor;
 	float opacity = COLOR.w;
 	float3 warp = legacyWarp(_in.vTexCoords, _globals);
-	float2 texturePos = warp.xy;
-	float4 texColor = textureTexel(texturePos, uTexture, uTexture_smplr);
+	float pixelX = _in.vTexCoords.x * _globals.uViewSize.x - 0.5;
+	float sampleX = floor(pixelX * 0.25) * 4.0;
+	float2 sampleUV = float2((sampleX + 0.5) / _globals.uViewSize.x, _in.vTexCoords.y);
+	float2 nextSampleUV = float2((sampleX + 4.5) / _globals.uViewSize.x, _in.vTexCoords.y);
+	float4 texColor = mix(textureTexel(legacyWarp(sampleUV, _globals).xy, uTexture, uTexture_smplr), textureTexel(legacyWarp(nextSampleUV, _globals).xy, uTexture, uTexture_smplr), (pixelX - sampleX) * 0.25);
 	float horizonOpacity = warp.z;
 	float4 horizonColorWithStars = float4(_globals.uHorizonColor.xyz, 1.0);
 	if (_globals.uHorizonColor.w > 0.0) {
@@ -7780,7 +7842,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 		horizonColorWithStars += float4(addStarField(samplePosition * 7.0, 0.00008));
 	}
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0 - _globals.uHorizonOffset.z));
-	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	COLOR.xyz = reduceTexelColors(COLOR.xyz, (_in.gl_FragCoord.xy - (8.0) * floor((_in.gl_FragCoord.xy) / (8.0))));
 	COLOR = float4(COLOR.xyz * opacity, opacity);
 	return COLOR;
 }
@@ -7802,7 +7864,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct InstanceBlock
@@ -7850,7 +7912,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct FsIn
@@ -7944,10 +8006,10 @@ float3 blendModeColor(float mode, float3 s, float3 d)
 														return abs(s - d);
 													} else {
 														if (mode < 16.5) {
-															return min(d / max(float3(1.0) - s, float3(0.0001)), float3(1.0));
+															return min(s + d, float3(1.0));
 														} else {
 															if (mode < 17.5) {
-																return float3(1.0) - min((float3(1.0) - d) / max(s, float3(0.0001)), float3(1.0));
+																return max(s + d - float3(256.0 / 255.0), float3(0.0));
 															} else {
 																return s + d - 2.0 * s * d;
 															}
@@ -7976,31 +8038,19 @@ float blendModeAlpha(float mode, float alpha, float2 pixel)
 	return alpha;
 }
 
-float blendBayer4(float2 pixel)
+float4 blendModeResult(float mode, float3 s, float a, float3 d, float2 pixel)
 {
-	pixel = floor(pixel);
-	float2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-float4 blendModeResult(float2 mode, float3 s, float a, float3 d, float2 pixel)
-{
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return float4(s * a, a);
 	}
-	return float4(blendModeColor(mode.x, s, d), a);
+	return float4(blendModeColor(mode, s, d), a);
 }
 
 float4 keyedColor(float3 color, constant _Globals& _globals, texture2d<float> uTextureBehind, sampler uTextureBehind_smplr, thread FsIn& _in)
 {
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	if (_globals.uBlendMode.x > 0.5) {
+	if (_globals.uBlendMode > 0.5) {
 		return blendModeResult(_globals.uBlendMode, color, _globals.uOpacity, behind, _in.gl_FragCoord.xy);
 	}
 	float3 difference = abs(behind - _globals.uKeyColor.xyz);
@@ -8066,8 +8116,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	COLOR = _in.vColor;
 	float opacity = COLOR.w;
 	float3 warp = legacyWarp(_in.vTexCoords, _globals);
-	float2 texturePos = warp.xy;
-	float4 texColor = uTexture.sample(uTexture_smplr, texturePos);
+	float4 texColor = uTexture.sample(uTexture_smplr, warp.xy);
 	float horizonOpacity = warp.z;
 	float4 horizonColorWithStars = float4(_globals.uHorizonColor.xyz, 1.0);
 	if (_globals.uHorizonColor.w > 0.0) {
@@ -8205,8 +8254,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	COLOR = _in.vColor;
 	float opacity = COLOR.w;
 	float3 warp = plusWarp(_in.vTexCoords, _globals);
-	float2 texturePos = warp.xy;
-	float4 texColor = uTexture.sample(uTexture_smplr, texturePos);
+	float4 texColor = uTexture.sample(uTexture_smplr, warp.xy);
 	float horizonOpacity = warp.z;
 	float4 horizonColorWithStars = float4(_globals.uHorizonColor.xyz, 1.0);
 	if (_globals.uHorizonColor.w > 0.0) {
@@ -8287,25 +8335,41 @@ struct FsIn
 	float4 vColor [[user(locn1)]];
 };
 
-float bayer2(float2 pixel)
+float ditherMatrix(float row, float column)
+{
+	float rowBit0 = (row - (2.0) * floor((row) / (2.0)));
+	float rowBit1 = (floor(row * 0.5) - (2.0) * floor((floor(row * 0.5)) / (2.0)));
+	float4 upper = mix(mix(float4(176.0, 226.0, 192.0, 243.0), float4(55.0, 106.0, 72.0, 123.0), rowBit0), mix(float4(209.0, 192.0, 226.0, 193.0), float4(89.0, 72.0, 106.0, 89.0), rowBit0), rowBit1);
+	float4 lower = mix(mix(float4(176.0, 227.0, 176.0, 227.0), float4(72.0, 106.0, 55.0, 106.0), rowBit0), mix(float4(210.0, 193.0, 210.0, 192.0), float4(105.0, 89.0, 89.0, 72.0), rowBit0), rowBit1);
+	float4 pairs = mix(upper, lower, step(4.0, row));
+	float pair = dot(pairs, step(abs(float4(floor(column * 0.5)) - float4(0.0, 1.0, 2.0, 3.0)), float4(0.5)));
+	float odd = floor(pair / 16.0);
+	return (column - (2.0) * floor((column) / (2.0))) > 0.5 ? odd : pair - odd * 16.0;
+}
+
+float3 ditherOffsets(float2 pixel)
 {
 	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	float shiftedRow = (pixel.y + 5.0 - (8.0) * floor((pixel.y + 5.0) / (8.0)));
+	float red = (ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 3.0 - (8.0) * floor((pixel.x + 3.0) / (8.0)))) + 12.0) / (16.0)));
+	float green = floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0 - (16.0) * floor((ditherMatrix(shiftedRow, (pixel.x + 1.0 - (8.0) * floor((pixel.x + 1.0) / (8.0)))) + 9.0) / (16.0))) * 0.5);
+	float blue = (ditherMatrix(pixel.y, pixel.x) + 3.0 - (16.0) * floor((ditherMatrix(pixel.y, pixel.x) + 3.0) / (16.0)));
+	return float3(red / 16.0, green / 8.0, blue / 16.0);
 }
 
-float bayer4(float2 pixel)
+float3 ditherToSteps(float3 rgb, float2 pixel)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
-}
-
-float3 reduceColors(float3 rgb, float2 pixel)
-{
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return min(floor(floor(rgb * 255.0 + float3(0.5)) / float3(8.0, 4.0, 8.0) + ditherOffsets(pixel)), float3(31.0, 63.0, 31.0));
 }
 
 float4 textureTexel(float2 texturePos, texture2d<float> uTexture, sampler uTexture_smplr)
 {
-	return uTexture.sample(uTexture_smplr, float2(texturePos.x, (floor(texturePos.y * 256.0) + 0.5) / 256.0));
+	return uTexture.sample(uTexture_smplr, (floor(texturePos * 256.0) + float2(0.5)) / 256.0);
+}
+
+float3 reduceTexelColors(float3 rgb, float2 pixel)
+{
+	return ditherToSteps(min(rgb, float3(247.0 / 255.0)), pixel) / float3(31.0, 63.0, 31.0);
 }
 
 float2 hash2D(float2 p)
@@ -8365,8 +8429,11 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	COLOR = _in.vColor;
 	float opacity = COLOR.w;
 	float3 warp = plusWarp(_in.vTexCoords, _globals);
-	float2 texturePos = warp.xy;
-	float4 texColor = textureTexel(texturePos, uTexture, uTexture_smplr);
+	float pixelX = _in.vTexCoords.x * _globals.uViewSize.x - 0.5;
+	float sampleX = floor(pixelX * 0.25) * 4.0;
+	float2 sampleUV = float2((sampleX + 0.5) / _globals.uViewSize.x, _in.vTexCoords.y);
+	float2 nextSampleUV = float2((sampleX + 4.5) / _globals.uViewSize.x, _in.vTexCoords.y);
+	float4 texColor = mix(textureTexel(plusWarp(sampleUV, _globals).xy, uTexture, uTexture_smplr), textureTexel(plusWarp(nextSampleUV, _globals).xy, uTexture, uTexture_smplr), (pixelX - sampleX) * 0.25);
 	float horizonOpacity = warp.z;
 	float4 horizonColorWithStars = float4(_globals.uHorizonColor.xyz, 1.0);
 	if (_globals.uHorizonColor.w > 0.0) {
@@ -8376,7 +8443,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 		horizonColorWithStars += float4(addStarField(samplePosition * 7.0, 0.00008));
 	}
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0 - _globals.uHorizonOffset.z));
-	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	COLOR.xyz = reduceTexelColors(COLOR.xyz, (_in.gl_FragCoord.xy - (8.0) * floor((_in.gl_FragCoord.xy) / (8.0))));
 	COLOR = float4(COLOR.xyz * opacity, opacity);
 	return COLOR;
 }
@@ -8398,7 +8465,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct InstanceBlock
@@ -8446,7 +8513,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct FsIn
@@ -8540,10 +8607,10 @@ float3 blendModeColor(float mode, float3 s, float3 d)
 														return abs(s - d);
 													} else {
 														if (mode < 16.5) {
-															return min(d / max(float3(1.0) - s, float3(0.0001)), float3(1.0));
+															return min(s + d, float3(1.0));
 														} else {
 															if (mode < 17.5) {
-																return float3(1.0) - min((float3(1.0) - d) / max(s, float3(0.0001)), float3(1.0));
+																return max(s + d - float3(256.0 / 255.0), float3(0.0));
 															} else {
 																return s + d - 2.0 * s * d;
 															}
@@ -8572,31 +8639,19 @@ float blendModeAlpha(float mode, float alpha, float2 pixel)
 	return alpha;
 }
 
-float blendBayer4(float2 pixel)
+float4 blendModeResult(float mode, float3 s, float a, float3 d, float2 pixel)
 {
-	pixel = floor(pixel);
-	float2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-float4 blendModeResult(float2 mode, float3 s, float a, float3 d, float2 pixel)
-{
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return float4(s * a, a);
 	}
-	return float4(blendModeColor(mode.x, s, d), a);
+	return float4(blendModeColor(mode, s, d), a);
 }
 
 float4 keyedColor(float3 color, constant _Globals& _globals, texture2d<float> uTextureBehind, sampler uTextureBehind_smplr, thread FsIn& _in)
 {
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	if (_globals.uBlendMode.x > 0.5) {
+	if (_globals.uBlendMode > 0.5) {
 		return blendModeResult(_globals.uBlendMode, color, _globals.uOpacity, behind, _in.gl_FragCoord.xy);
 	}
 	float3 difference = abs(behind - _globals.uKeyColor.xyz);
@@ -8660,8 +8715,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	COLOR = _in.vColor;
 	float opacity = COLOR.w;
 	float3 warp = plusWarp(_in.vTexCoords, _globals);
-	float2 texturePos = warp.xy;
-	float4 texColor = uTexture.sample(uTexture_smplr, texturePos);
+	float4 texColor = uTexture.sample(uTexture_smplr, warp.xy);
 	float horizonOpacity = warp.z;
 	float4 horizonColorWithStars = float4(_globals.uHorizonColor.xyz, 1.0);
 	if (_globals.uHorizonColor.w > 0.0) {
@@ -8832,25 +8886,19 @@ struct FsIn
 	float4 vColor [[user(locn1)]];
 };
 
-float bayer2(float2 pixel)
+float3 truncateToSteps(float3 rgb)
 {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	return floor(floor(rgb * 255.0 + float3(0.5)) / float3(8.0, 4.0, 8.0));
 }
 
-float bayer4(float2 pixel)
+float3 truncateColorBytes(float3 rgb)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
-}
-
-float3 reduceColors(float3 rgb, float2 pixel)
-{
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return truncateToSteps(rgb) / float3(31.0, 63.0, 31.0);
 }
 
 float4 textureTexel(float2 texturePos, texture2d<float> uTexture, sampler uTexture_smplr)
 {
-	return uTexture.sample(uTexture_smplr, float2(texturePos.x, (floor(texturePos.y * 256.0) + 0.5) / 256.0));
+	return uTexture.sample(uTexture_smplr, (floor(texturePos * 256.0) + float2(0.5)) / 256.0);
 }
 
 fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buffer(0)]], texture2d<float> uTexture [[texture(0)]], sampler uTexture_smplr [[sampler(0)]])
@@ -8868,7 +8916,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	float2 texturePos = float2(texel.x / 256.0, 1.0 - texel.y / 256.0);
 	float4 texColor = textureTexel(texturePos, uTexture, uTexture_smplr);
 	COLOR = mix(texColor, float4(_globals.uHorizonColor.xyz, 1.0), fade * _globals.uCylinder.z);
-	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	COLOR.xyz = truncateColorBytes(COLOR.xyz);
 	COLOR = float4(COLOR.xyz * opacity, opacity);
 	return COLOR;
 }
@@ -8890,7 +8938,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct InstanceBlock
@@ -8938,7 +8986,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct FsIn
@@ -9032,10 +9080,10 @@ float3 blendModeColor(float mode, float3 s, float3 d)
 														return abs(s - d);
 													} else {
 														if (mode < 16.5) {
-															return min(d / max(float3(1.0) - s, float3(0.0001)), float3(1.0));
+															return min(s + d, float3(1.0));
 														} else {
 															if (mode < 17.5) {
-																return float3(1.0) - min((float3(1.0) - d) / max(s, float3(0.0001)), float3(1.0));
+																return max(s + d - float3(256.0 / 255.0), float3(0.0));
 															} else {
 																return s + d - 2.0 * s * d;
 															}
@@ -9064,31 +9112,19 @@ float blendModeAlpha(float mode, float alpha, float2 pixel)
 	return alpha;
 }
 
-float blendBayer4(float2 pixel)
+float4 blendModeResult(float mode, float3 s, float a, float3 d, float2 pixel)
 {
-	pixel = floor(pixel);
-	float2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-float4 blendModeResult(float2 mode, float3 s, float a, float3 d, float2 pixel)
-{
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return float4(s * a, a);
 	}
-	return float4(blendModeColor(mode.x, s, d), a);
+	return float4(blendModeColor(mode, s, d), a);
 }
 
 float4 keyedColor(float3 color, constant _Globals& _globals, texture2d<float> uTextureBehind, sampler uTextureBehind_smplr, thread FsIn& _in)
 {
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	if (_globals.uBlendMode.x > 0.5) {
+	if (_globals.uBlendMode > 0.5) {
 		return blendModeResult(_globals.uBlendMode, color, _globals.uOpacity, behind, _in.gl_FragCoord.xy);
 	}
 	float3 difference = abs(behind - _globals.uKeyColor.xyz);
@@ -9443,25 +9479,19 @@ struct FsIn
 	float4 vColor [[user(locn1)]];
 };
 
-float bayer2(float2 pixel)
+float3 truncateToSteps(float3 rgb)
 {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	return floor(floor(rgb * 255.0 + float3(0.5)) / float3(8.0, 4.0, 8.0));
 }
 
-float bayer4(float2 pixel)
+float3 truncateColorBytes(float3 rgb)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
-}
-
-float3 reduceColors(float3 rgb, float2 pixel)
-{
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return truncateToSteps(rgb) / float3(31.0, 63.0, 31.0);
 }
 
 float4 textureTexel(float2 texturePos, texture2d<float> uTexture, sampler uTexture_smplr)
 {
-	return uTexture.sample(uTexture_smplr, float2(texturePos.x, (floor(texturePos.y * 256.0) + 0.5) / 256.0));
+	return uTexture.sample(uTexture_smplr, (floor(texturePos * 256.0) + float2(0.5)) / 256.0);
 }
 
 float2 hash2D(float2 p)
@@ -9533,7 +9563,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 		horizonColorWithStars += float4(addStarField(samplePosition * 7.0, 0.00008));
 	}
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * _globals.uTunnel.z);
-	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	COLOR.xyz = truncateColorBytes(COLOR.xyz);
 	COLOR = float4(COLOR.xyz * opacity, opacity);
 	return COLOR;
 }
@@ -9555,7 +9585,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct InstanceBlock
@@ -9603,7 +9633,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct FsIn
@@ -9697,10 +9727,10 @@ float3 blendModeColor(float mode, float3 s, float3 d)
 														return abs(s - d);
 													} else {
 														if (mode < 16.5) {
-															return min(d / max(float3(1.0) - s, float3(0.0001)), float3(1.0));
+															return min(s + d, float3(1.0));
 														} else {
 															if (mode < 17.5) {
-																return float3(1.0) - min((float3(1.0) - d) / max(s, float3(0.0001)), float3(1.0));
+																return max(s + d - float3(256.0 / 255.0), float3(0.0));
 															} else {
 																return s + d - 2.0 * s * d;
 															}
@@ -9729,31 +9759,19 @@ float blendModeAlpha(float mode, float alpha, float2 pixel)
 	return alpha;
 }
 
-float blendBayer4(float2 pixel)
+float4 blendModeResult(float mode, float3 s, float a, float3 d, float2 pixel)
 {
-	pixel = floor(pixel);
-	float2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-float4 blendModeResult(float2 mode, float3 s, float a, float3 d, float2 pixel)
-{
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return float4(s * a, a);
 	}
-	return float4(blendModeColor(mode.x, s, d), a);
+	return float4(blendModeColor(mode, s, d), a);
 }
 
 float4 keyedColor(float3 color, constant _Globals& _globals, texture2d<float> uTextureBehind, sampler uTextureBehind_smplr, thread FsIn& _in)
 {
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	if (_globals.uBlendMode.x > 0.5) {
+	if (_globals.uBlendMode > 0.5) {
 		return blendModeResult(_globals.uBlendMode, color, _globals.uOpacity, behind, _in.gl_FragCoord.xy);
 	}
 	float3 difference = abs(behind - _globals.uKeyColor.xyz);
@@ -10039,25 +10057,19 @@ struct FsIn
 	float4 vColor [[user(locn1)]];
 };
 
-float bayer2(float2 pixel)
+float3 truncateToSteps(float3 rgb)
 {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	return floor(floor(rgb * 255.0 + float3(0.5)) / float3(8.0, 4.0, 8.0));
 }
 
-float bayer4(float2 pixel)
+float3 truncateColorBytes(float3 rgb)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
-}
-
-float3 reduceColors(float3 rgb, float2 pixel)
-{
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return truncateToSteps(rgb) / float3(31.0, 63.0, 31.0);
 }
 
 float4 textureTexel(float2 texturePos, texture2d<float> uTexture, sampler uTexture_smplr)
 {
-	return uTexture.sample(uTexture_smplr, float2(texturePos.x, (floor(texturePos.y * 256.0) + 0.5) / 256.0));
+	return uTexture.sample(uTexture_smplr, (floor(texturePos * 256.0) + float2(0.5)) / 256.0);
 }
 
 float2 hash2D(float2 p)
@@ -10128,7 +10140,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 		horizonColorWithStars += float4(addStarField(samplePosition * 7.0, 0.00008));
 	}
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * _globals.uTunnel.z);
-	COLOR.xyz = reduceColors(COLOR.xyz, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	COLOR.xyz = truncateColorBytes(COLOR.xyz);
 	COLOR = float4(COLOR.xyz * opacity, opacity);
 	return COLOR;
 }
@@ -10150,7 +10162,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct InstanceBlock
@@ -10198,7 +10210,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct FsIn
@@ -10292,10 +10304,10 @@ float3 blendModeColor(float mode, float3 s, float3 d)
 														return abs(s - d);
 													} else {
 														if (mode < 16.5) {
-															return min(d / max(float3(1.0) - s, float3(0.0001)), float3(1.0));
+															return min(s + d, float3(1.0));
 														} else {
 															if (mode < 17.5) {
-																return float3(1.0) - min((float3(1.0) - d) / max(s, float3(0.0001)), float3(1.0));
+																return max(s + d - float3(256.0 / 255.0), float3(0.0));
 															} else {
 																return s + d - 2.0 * s * d;
 															}
@@ -10324,31 +10336,19 @@ float blendModeAlpha(float mode, float alpha, float2 pixel)
 	return alpha;
 }
 
-float blendBayer4(float2 pixel)
+float4 blendModeResult(float mode, float3 s, float a, float3 d, float2 pixel)
 {
-	pixel = floor(pixel);
-	float2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-float4 blendModeResult(float2 mode, float3 s, float a, float3 d, float2 pixel)
-{
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return float4(s * a, a);
 	}
-	return float4(blendModeColor(mode.x, s, d), a);
+	return float4(blendModeColor(mode, s, d), a);
 }
 
 float4 keyedColor(float3 color, constant _Globals& _globals, texture2d<float> uTextureBehind, sampler uTextureBehind_smplr, thread FsIn& _in)
 {
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	if (_globals.uBlendMode.x > 0.5) {
+	if (_globals.uBlendMode > 0.5) {
 		return blendModeResult(_globals.uBlendMode, color, _globals.uOpacity, behind, _in.gl_FragCoord.xy);
 	}
 	float3 difference = abs(behind - _globals.uKeyColor.xyz);
@@ -10575,20 +10575,14 @@ struct FsIn
 	float4 vColor [[user(locn1)]];
 };
 
-float bayer2(float2 pixel)
+float3 truncateToSteps(float3 rgb)
 {
-	pixel = floor(pixel);
-	return fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
+	return floor(floor(rgb * 255.0 + float3(0.5)) / float3(8.0, 4.0, 8.0));
 }
 
-float bayer4(float2 pixel)
+float3 truncateColorBytes(float3 rgb)
 {
-	return bayer2(pixel * 0.5) * 0.25 + bayer2(pixel);
-}
-
-float3 reduceColors(float3 rgb, float2 pixel)
-{
-	return floor(rgb * float3(31.0, 63.0, 31.0) + float3(bayer4(pixel))) / float3(31.0, 63.0, 31.0);
+	return truncateToSteps(rgb) / float3(31.0, 63.0, 31.0);
 }
 
 fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buffer(0)]], texture2d<float> uTexture [[texture(0)]], sampler uTexture_smplr [[sampler(0)]])
@@ -10601,7 +10595,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	float2 texel = (pos + moved - (256.0) * floor((pos + moved) / (256.0)));
 	float2 texturePos = float2((texel.x + 0.5) / 256.0, 1.0 - (texel.y + 0.5) / 256.0);
 	float3 color = uTexture.sample(uTexture_smplr, texturePos).xyz;
-	color = reduceColors(color, (_in.gl_FragCoord.xy - (4.0) * floor((_in.gl_FragCoord.xy) / (4.0))));
+	color = truncateColorBytes(color);
 	COLOR = float4(color * opacity, opacity);
 	return COLOR;
 }
@@ -10622,7 +10616,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct InstanceBlock
@@ -10669,7 +10663,7 @@ struct _Globals
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
 	float uOpacity;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct FsIn
@@ -10763,10 +10757,10 @@ float3 blendModeColor(float mode, float3 s, float3 d)
 														return abs(s - d);
 													} else {
 														if (mode < 16.5) {
-															return min(d / max(float3(1.0) - s, float3(0.0001)), float3(1.0));
+															return min(s + d, float3(1.0));
 														} else {
 															if (mode < 17.5) {
-																return float3(1.0) - min((float3(1.0) - d) / max(s, float3(0.0001)), float3(1.0));
+																return max(s + d - float3(256.0 / 255.0), float3(0.0));
 															} else {
 																return s + d - 2.0 * s * d;
 															}
@@ -10795,31 +10789,19 @@ float blendModeAlpha(float mode, float alpha, float2 pixel)
 	return alpha;
 }
 
-float blendBayer4(float2 pixel)
+float4 blendModeResult(float mode, float3 s, float a, float3 d, float2 pixel)
 {
-	pixel = floor(pixel);
-	float2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-float4 blendModeResult(float2 mode, float3 s, float a, float3 d, float2 pixel)
-{
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return float4(s * a, a);
 	}
-	return float4(blendModeColor(mode.x, s, d), a);
+	return float4(blendModeColor(mode, s, d), a);
 }
 
 float4 keyedColor(float3 color, constant _Globals& _globals, texture2d<float> uTextureBehind, sampler uTextureBehind_smplr, thread FsIn& _in)
 {
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	if (_globals.uBlendMode.x > 0.5) {
+	if (_globals.uBlendMode > 0.5) {
 		return blendModeResult(_globals.uBlendMode, color, _globals.uOpacity, behind, _in.gl_FragCoord.xy);
 	}
 	float3 difference = abs(behind - _globals.uKeyColor.xyz);
@@ -11131,7 +11113,7 @@ struct _Globals
 	float4x4 uViewMatrix;
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct InstanceBlock
@@ -11179,7 +11161,7 @@ struct _Globals
 	float4x4 uViewMatrix;
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct FsIn
@@ -11274,10 +11256,10 @@ float3 blendModeColor(float mode, float3 s, float3 d)
 														return abs(s - d);
 													} else {
 														if (mode < 16.5) {
-															return min(d / max(float3(1.0) - s, float3(0.0001)), float3(1.0));
+															return min(s + d, float3(1.0));
 														} else {
 															if (mode < 17.5) {
-																return float3(1.0) - min((float3(1.0) - d) / max(s, float3(0.0001)), float3(1.0));
+																return max(s + d - float3(256.0 / 255.0), float3(0.0));
 															} else {
 																return s + d - 2.0 * s * d;
 															}
@@ -11306,25 +11288,13 @@ float blendModeAlpha(float mode, float alpha, float2 pixel)
 	return alpha;
 }
 
-float blendBayer4(float2 pixel)
+float4 blendModeResult(float mode, float3 s, float a, float3 d, float2 pixel)
 {
-	pixel = floor(pixel);
-	float2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-float4 blendModeResult(float2 mode, float3 s, float a, float3 d, float2 pixel)
-{
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return float4(s * a, a);
 	}
-	return float4(blendModeColor(mode.x, s, d), a);
+	return float4(blendModeColor(mode, s, d), a);
 }
 
 fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buffer(0)]], texture2d<float> uTexture [[texture(0)]], sampler uTexture_smplr [[sampler(0)]], texture2d<float> uTextureBehind [[texture(1)]], sampler uTextureBehind_smplr [[sampler(1)]])
@@ -11333,7 +11303,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	float4 src = uTexture.sample(uTexture_smplr, _in.vTexCoords);
 	float4 tile = src;
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	if (_globals.uBlendMode.x > 0.5) {
+	if (_globals.uBlendMode > 0.5) {
 		float4 tinted = tile * _in.vColor;
 		COLOR = blendModeResult(_globals.uBlendMode, tinted.xyz, tinted.w, behind, _in.gl_FragCoord.xy);
 	} else {
@@ -11355,7 +11325,7 @@ struct _Globals
 	float4x4 uViewMatrix;
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct InstanceBlock
@@ -11403,7 +11373,7 @@ struct _Globals
 	float4x4 uViewMatrix;
 	float2 uTargetSizeInv;
 	float4 uKeyColor;
-	float2 uBlendMode;
+	float uBlendMode;
 };
 
 struct FsIn
@@ -11498,10 +11468,10 @@ float3 blendModeColor(float mode, float3 s, float3 d)
 														return abs(s - d);
 													} else {
 														if (mode < 16.5) {
-															return min(d / max(float3(1.0) - s, float3(0.0001)), float3(1.0));
+															return min(s + d, float3(1.0));
 														} else {
 															if (mode < 17.5) {
-																return float3(1.0) - min((float3(1.0) - d) / max(s, float3(0.0001)), float3(1.0));
+																return max(s + d - float3(256.0 / 255.0), float3(0.0));
 															} else {
 																return s + d - 2.0 * s * d;
 															}
@@ -11530,25 +11500,13 @@ float blendModeAlpha(float mode, float alpha, float2 pixel)
 	return alpha;
 }
 
-float blendBayer4(float2 pixel)
+float4 blendModeResult(float mode, float3 s, float a, float3 d, float2 pixel)
 {
-	pixel = floor(pixel);
-	float2 coarsePixel = floor(pixel * 0.5);
-	float coarse = fract(coarsePixel.x * 0.5 + coarsePixel.y * coarsePixel.y * 0.75);
-	float fine = fract(pixel.x * 0.5 + pixel.y * pixel.y * 0.75);
-	return coarse * 0.25 + fine;
-}
-
-float4 blendModeResult(float2 mode, float3 s, float a, float3 d, float2 pixel)
-{
-	a = blendModeAlpha(mode.x, a, pixel);
-	if (mode.y > 0.5) {
-		a = step(blendBayer4(pixel) + 0.03125, a);
-	}
-	if (mode.x < 4.5) {
+	a = blendModeAlpha(mode, a, pixel);
+	if (mode < 4.5) {
 		return float4(s * a, a);
 	}
-	return float4(blendModeColor(mode.x, s, d), a);
+	return float4(blendModeColor(mode, s, d), a);
 }
 
 fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buffer(0)]], texture2d<float> uTexture [[texture(1)]], sampler uTexture_smplr [[sampler(1)]], texture2d<float> uTexturePalette [[texture(0)]], sampler uTexturePalette_smplr [[sampler(0)]], texture2d<float> uTextureBehind [[texture(2)]], sampler uTextureBehind_smplr [[sampler(2)]])
@@ -11561,7 +11519,7 @@ fragment float4 FSMain(FsIn _in [[stage_in]], constant _Globals& _globals [[buff
 	float4 paletteColor = uTexturePalette.sample(uTexturePalette_smplr, float2(palX, palY));
 	float4 tile = float4(paletteColor.xyz, paletteColor.w * src.w);
 	float3 behind = uTextureBehind.sample(uTextureBehind_smplr, _in.gl_FragCoord.xy * _globals.uTargetSizeInv).xyz;
-	if (_globals.uBlendMode.x > 0.5) {
+	if (_globals.uBlendMode > 0.5) {
 		float4 tinted = tile * _in.vColor;
 		COLOR = blendModeResult(_globals.uBlendMode, tinted.xyz, tinted.w, behind, _in.gl_FragCoord.xy);
 	} else {

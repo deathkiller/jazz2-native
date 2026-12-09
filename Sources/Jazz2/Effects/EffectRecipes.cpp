@@ -1,4 +1,4 @@
-#include "EffectSystem.h"
+﻿#include "EffectSystem.h"
 #include "../PreferencesCache.h"
 #include "../ContentResolver.h"
 #include "../Resources.h"
@@ -129,34 +129,99 @@ namespace Jazz2::Effects
 		// every shot turns, reaches, curls and rises a bit differently. The puffs are larger than in the recipe, as
 		// soft discs look smaller. The cloud drifts as one with the motion the shooter gave it, see UpdateEmitters()
 		constexpr float PuffScale = 1.65f;
-		const std::uint16_t emitter = AddEmitter(e.Anchor);
+		// Smoke that still hangs at the muzzle is heated by the shot, it rises faster, spreads into a thinner haze and
+		// clears sooner
+		constexpr float HeatRadius = 24.0f;
+		const Vector2f blastPos = e.Pos + dir * 6.0f;
+		float crowd = 0.0f;
+		for (Particle& p : _particles) {
+			if (p.Kind != ParticleKind::Puff || p.Age < 0.0f) {
+				continue;
+			}
+			const float sqrDistance = (p.Pos - blastPos).SqrLength();
+			if (sqrDistance >= HeatRadius * HeatRadius) {
+				continue;
+			}
+			const float heat = 1.0f - std::sqrt(sqrDistance) / HeatRadius;
+			crowd += heat * (1.0f - p.Age / p.Life);
+			p.Gravity = std::min(p.Gravity, std::max(p.Gravity - heat * (4.0f / 3600.0f), -26.0f / 3600.0f));
+			p.SizeEnd = std::max(p.SizeEnd, std::min(p.SizeEnd + heat * 1.2f * scale, 14.0f * scale));
+			p.Timer = std::max(p.Timer, heat);
+			p.Alpha *= 1.0f - 0.2f * heat;
+			p.Life -= 0.2f * heat * (p.Life - p.Age);
+		}
+		// How much of it there is, the more the further the new gas punches through and the less of it curls back
+		crowd = std::min(crowd / 5.0f, 1.0f);
+
+		const std::uint16_t emitter = AddEmitter(e.Anchor, e.Pos);
 		// In a fast fall the air tears the smoke apart, the puffs scatter, swell and thin out
 		const float fall = std::clamp((shooterSpeed.Y - 2.0f) / 6.0f, 0.0f, 1.0f);
+		// A gun on the move, or one fired into its own smoke, lays thinner smoke over more room: the chain of wisps
+		// bends off its line, each wisp next to the one before it, so the smoke spreads in one piece. Only a moving gun
+		// lets them out apart, from a still one they all leave the muzzle and part on their way
+		const float move = std::clamp((std::abs(shooterSpeed.X) - 0.5f) / 2.5f, 0.0f, 1.0f);
+		const float loose = std::max(move, crowd);
+		const float thin = (1.0f - 0.25f * fall) * (1.0f - 0.2f * move) * (1.0f - 0.25f * crowd);
+		float wanderPhase[4], wanderRate[4];
+		for (std::int32_t i = 0; i < 4; i++) {
+			wanderPhase[i] = _random.FastFloat(0.0f, fTwoPi);
+			wanderRate[i] = _random.FastFloat(1.5f, 3.0f);
+		}
 		const float side = (dir.X < 0.0f ? -1.0f : 1.0f);
-		const float reach = _random.FastFloat(0.75f, 1.25f);
-		const float curlScale = _random.FastFloat(0.6f, 1.4f);
+		const float reach = _random.FastFloat(0.75f + 0.15f * crowd, 1.25f - 0.15f * crowd) * (1.0f + 0.3f * crowd);
+		const float curlScale = _random.FastFloat(0.6f, 1.4f) * (1.0f - 0.4f * crowd);
 		const float riseScale = _random.FastFloat(0.5f, 1.8f);
 		// Shot upwards, the smoke has no side to curl to
 		const bool upwards = (std::abs(dir.Y) > 0.7f);
 		float ts, tc;
-		sincosApprox(upwards ? _random.FastFloat(-0.08f, 0.08f) : _random.FastFloat(-0.4f, 0.4f), ts, tc);
+		// Into smoke that hangs there it turns less, so it doesn't leave the cloud
+		sincosApprox((upwards ? _random.FastFloat(-0.08f, 0.08f) : _random.FastFloat(-0.4f, 0.4f)) * (1.0f - 0.4f * crowd), ts, tc);
 		const Vector2f smokeDir = Vector2f(dir.X * tc - dir.Y * ts, dir.Y * tc + dir.X * ts);
+
+		// The blast shoves that smoke forward, rolls it up at the sides and blows it apart, see GetWind()
+		if ((std::int32_t)_gusts.size() >= MaxGusts) {
+			std::size_t oldest = 0;
+			for (std::size_t i = 1; i < _gusts.size(); i++) {
+				if (_gusts[i].Age > _gusts[oldest].Age) {
+					oldest = i;
+				}
+			}
+			_gusts[oldest] = _gusts.back();
+			_gusts.pop_back();
+		}
+		Gust& gust = _gusts.emplace_back();
+		gust.Pos = blastPos;
+		gust.Dir = smokeDir;
+		gust.Strength = (e.Kind == EffectKind::MuzzleFlash ? 1.5f : 1.0f) * scale * _random.FastFloat(0.85f, 1.15f);
+		gust.Swirl = (upwards ? _random.FastFloat(-0.05f, 0.05f) : side * _random.FastFloat(-0.08f, 0.03f));
+		gust.Burst = 1.8f * scale;
+		gust.Radius = 14.0f * scale;
+		gust.Age = 0.0f;
+		gust.Emitter = emitter;
+
 		// From the frame of the gun (forward, down) to the world, mirrored when it points left
 		auto toWorld = [&](float forward, float down) {
 			return Vector2f(smokeDir.X * forward - smokeDir.Y * down * side, smokeDir.Y * forward + smokeDir.X * down * side);
 		};
 		auto addPuff = [&](Vector2f offset, Vector2f speed, float size, float sizeEnd, float life, float alpha, float drag, float rise,
 				float curl, float delay, bool warm) {
-			if (Particle* p = AddParticle(ParticleKind::Puff, e.Pos + toWorld(offset.X, offset.Y), toWorld(speed.X, speed.Y) / 60.0f,
+			// Where the wisp is in the chain, the first ones still leave from the muzzle
+			const float along = std::min(delay / 0.33f, 1.0f);
+			const Vector2f wander = Vector2f(std::sin(wanderPhase[0] + along * wanderRate[0]), std::sin(wanderPhase[1] + along * wanderRate[1])) *
+				(5.0f * move * scale * std::min(along * 2.0f, 1.0f));
+			if (Particle* p = AddParticle(ParticleKind::Puff, e.Pos + toWorld(offset.X, offset.Y) + wander, toWorld(speed.X, speed.Y) / 60.0f,
 					life * 60.0f, EffectLook::Smoke, (std::uint16_t)(e.Depth - 1))) {
 				p->Emitter = emitter;
 				p->Age = -delay * 60.0f;
-				p->Size = size * PuffScale * scale;
-				p->SizeEnd = sizeEnd * PuffScale * scale * (1.0f + 0.4f * fall);
+				// Spread out, the wisps are larger and hazy, so they still reach each other
+				p->Size = size * PuffScale * scale * (1.0f + 0.8f * loose);
+				p->SizeEnd = sizeEnd * PuffScale * scale * (1.0f + 0.4f * fall) * (1.0f + 0.25f * loose);
+				p->Timer = loose;
 				p->Drag = drag / 60.0f;
 				p->Gravity = -rise / 3600.0f;
 				p->Curl = curl * side / 60.0f;
-				p->Alpha = alpha * (1.0f - 0.25f * fall);
+				p->Alpha = alpha * thin;
+				p->Speed += Vector2f(std::sin(wanderPhase[2] + along * wanderRate[2]), std::sin(wanderPhase[3] + along * wanderRate[3])) * (0.25f * loose);
 				if (fall > 0.0f) {
 					p->Speed += Vector2f(_random.FastFloat(-1.0f, 1.0f), _random.FastFloat(-1.2f, 0.4f)) * (0.7f * fall);
 				}
@@ -165,6 +230,10 @@ namespace Jazz2::Effects
 			}
 		};
 
+		// Into smoke that is already there goes less new one, the shot feeds the cloud instead of covering it
+		std::int32_t wispCount = ScaleCount(14);
+		wispCount -= (std::int32_t)(std::max(0.4f * crowd, 0.2f * move) * (float)wispCount);
+
 		if (upwards) {
 			// It rises slower and spreads evenly to both sides into a wider cloud, the wisps take turns at the sides
 			std::int32_t gasCount = ScaleCount(3);
@@ -172,7 +241,6 @@ namespace Jazz2::Effects
 				addPuff(Vector2f(0.0f, 0.0f), Vector2f(_random.FastFloat(35.0f, 55.0f) * reach, _random.FastFloat(-15.0f, 15.0f)), 1.6f,
 					_random.FastFloat(5.0f, 6.5f), _random.FastFloat(0.8f, 1.05f), 0.55f, 3.5f, 6.0f * riseScale, 0.0f, (float)i * 0.012f, true);
 			}
-			std::int32_t wispCount = ScaleCount(14);
 			for (std::int32_t i = 0; i < wispCount; i++) {
 				const float k = (float)i / (float)std::max<std::int32_t>(wispCount - 1, 1);
 				const float sideSign = ((i & 1) != 0 ? 1.0f : -1.0f);
@@ -188,7 +256,6 @@ namespace Jazz2::Effects
 			addPuff(Vector2f(0.0f, 0.0f), Vector2f(_random.FastFloat(70.0f, 120.0f) * reach, _random.FastFloat(-12.0f, 6.0f)), 1.6f,
 				_random.FastFloat(4.5f, 6.0f), _random.FastFloat(0.8f, 1.05f), 0.55f, 3.5f, 10.0f * riseScale, 0.0f, (float)i * 0.012f, true);
 		}
-		std::int32_t wispCount = ScaleCount(14);
 		for (std::int32_t i = 0; i < wispCount; i++) {
 			const float k = (float)i / (float)std::max<std::int32_t>(wispCount - 1, 1);
 			// Less spread between the wisps than in the recipe, so they keep together as one cloud

@@ -77,19 +77,22 @@ namespace Jazz2
 	Whether the tiles of a layer behind the sprite layer are skipped where fully opaque sprite-layer tiles cover
 	them (see TileMap::OpaqueCoverage). Worth its walk only where a hidden tile costs real work: a rectangle and
 	often a texel upload on the Nintendo 64, a submitted polygon and the fill of every one of its pixels on the
-	PowerVR, which has no hidden-surface removal in the translucent list everything is drawn in.
+	PowerVR, which has no hidden-surface removal in the translucent list everything is drawn in, and on the
+	software renderer a whole render command per tile (its tile pass would skip the pixels, but not the command).
 */
-#if defined(DEATH_TARGET_N64) || defined(WITH_RHI_PVR)
+#if defined(DEATH_TARGET_N64) || defined(WITH_RHI_PVR) || defined(WITH_RHI_SOFTWARE)
 #	define TILEMAP_OPAQUE_COVERAGE
 #endif
 
 /*
-	Whether that coverage takes each tile's own opacity (TileSet::IsTileOpaque()) as proof, instead of requiring a
-	palette with no translucent colour at all. The content loader works the flag out only where it is defined, as
-	it costs a pass over every opaque tile when the atlas is built. Not with scripting, which can recolor the
-	palette while the level runs, and not yet on the Nintendo 64 (see the note in TileMap::DrawLayer()).
+	Whether that coverage, and the opaque hint of the software renderer, take each tile's own opacity
+	(TileSet::IsTileOpaque()) as proof, instead of requiring a palette with no translucent colour at all. The
+	content loader works the flag out only where it is defined, as it costs a pass over every opaque tile when the
+	atlas is built. A tile's flag is taken only while the palette its tile set was built with is in effect (see
+	TileSet::OpaquePaletteRevision), a script can apply another one. Not yet on the Nintendo 64 (see the note in
+	TileMap::DrawLayer()).
 */
-#if defined(TILEMAP_OPAQUE_COVERAGE) && !defined(DEATH_TARGET_N64) && !defined(WITH_ANGELSCRIPT)
+#if (defined(TILEMAP_OPAQUE_COVERAGE) || defined(WITH_RHI_SOFTWARE)) && !defined(DEATH_TARGET_N64)
 #	define TILEMAP_PER_TILE_OPACITY
 #endif
 
@@ -794,7 +797,7 @@ namespace Jazz2::Tiles
 			so the effect stays unbounded there.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS)
+		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
 		static constexpr std::int32_t MaxDebrisCount = 448;
 #elif defined(DEATH_TARGET_N64)
 		// Half the other consoles' budget, because 8 MB of RDRAM is half the heap the smallest of them has
@@ -810,7 +813,7 @@ namespace Jazz2::Tiles
 			leave nothing for a death burst, which is the effect that actually matters.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS)
+		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
 		static constexpr std::int32_t MaxWeatherDebrisCount = 128;
 #elif defined(DEATH_TARGET_N64)
 		// Half again, see MaxDebrisCount
@@ -826,7 +829,7 @@ namespace Jazz2::Tiles
 			(see @ref MaxWeatherDebrisCount), the weather is a few draws.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS)
+		defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
 		static constexpr std::int32_t WeatherDepthStep = 40;
 #else
 		static constexpr std::int32_t WeatherDepthStep = 1;
@@ -851,7 +854,7 @@ namespace Jazz2::Tiles
 			get proportionally fewer and bigger (see @ref GetParticleDebrisStep()).
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS)
+		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
 		static constexpr std::int32_t MaxParticleDebrisPerBurst = 256;
 #elif defined(DEATH_TARGET_N64)
 		// Half again, see MaxDebrisCount
@@ -1602,9 +1605,8 @@ namespace Jazz2::Tiles
 			bool MaskAvailable = false;
 			// The color of the palette a chroma key layer is drawn over
 			Vector3f KeyColor;
-			// The blend mode a layer of tiles is mixed with what is behind it by instead of the key (see LayerBlend::Darken), and
-			// non-zero if its opacity is an ordered pattern of whole pixels (see BlendModes.inc)
-			Vector2f BlendMode;
+			// The blend mode a layer of tiles is mixed with what is behind it by instead of the key (see LayerBlend::Darken)
+			float BlendMode;
 		};
 
 		/** @brief A column of the window of the blur layer being walked: the last row it had a reflective tile in, and that tile's mirror line */

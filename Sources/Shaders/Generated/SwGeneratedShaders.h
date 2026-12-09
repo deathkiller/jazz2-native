@@ -2989,8 +2989,7 @@ void TexturedBackground_Fragment(const nCine::RHI::Software::FragmentShaderInput
 	COLOR = vec4(in.color[0], in.color[1], in.color[2], in.color[3]);
 	float opacity = COLOR.a;
 	vec3 warp = TexturedBackground_legacyWarp(in, vec2(in.u, in.v));
-	vec2 texturePos = warp.xy();
-	vec4 texColor = swTexture(in, 0, texturePos);
+	vec4 texColor = swTexture(in, 0, warp.xy());
 	float horizonOpacity = warp.z;
 	vec4 horizonColorWithStars = vec4(unis->uHorizonColor.xyz(), 1.0f);
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0f - unis->uHorizonOffset.z));
@@ -3035,8 +3034,7 @@ void TexturedBackground_DITHER_Fragment(const nCine::RHI::Software::FragmentShad
 	COLOR = vec4(in.color[0], in.color[1], in.color[2], in.color[3]);
 	float opacity = COLOR.a;
 	vec3 warp = TexturedBackground_DITHER_legacyWarp(in, vec2(in.u, in.v));
-	vec2 texturePos = warp.xy();
-	vec4 texColor = swTexture(in, 0, texturePos);
+	vec4 texColor = swTexture(in, 0, warp.xy());
 	float horizonOpacity = warp.z;
 	vec4 horizonColorWithStars = vec4(unis->uHorizonColor.xyz(), 1.0f);
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0f - unis->uHorizonOffset.z));
@@ -3055,7 +3053,7 @@ struct TexturedBackground_KEYED_Uniforms
 	nCine::RHI::Software::sw::vec2 uTargetSizeInv;
 	nCine::RHI::Software::sw::vec4 uKeyColor;
 	float uOpacity;
-	nCine::RHI::Software::sw::vec2 uBlendMode;
+	float uBlendMode;
 };
 
 static nCine::RHI::Software::sw::vec4 TexturedBackground_KEYED_keyedColor(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 color)
@@ -3094,8 +3092,7 @@ void TexturedBackground_KEYED_Fragment(const nCine::RHI::Software::FragmentShade
 	COLOR = vec4(in.color[0], in.color[1], in.color[2], in.color[3]);
 	float opacity = COLOR.a;
 	vec3 warp = TexturedBackground_KEYED_legacyWarp(in, vec2(in.u, in.v));
-	vec2 texturePos = warp.xy();
-	vec4 texColor = swTexture(in, 0, texturePos);
+	vec4 texColor = swTexture(in, 0, warp.xy());
 	float horizonOpacity = warp.z;
 	vec4 horizonColorWithStars = vec4(unis->uHorizonColor.xyz(), 1.0f);
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0f - unis->uHorizonOffset.z));
@@ -3138,8 +3135,7 @@ void TexturedBackground_PLUS_Fragment(const nCine::RHI::Software::FragmentShader
 	COLOR = vec4(in.color[0], in.color[1], in.color[2], in.color[3]);
 	float opacity = COLOR.a;
 	vec3 warp = TexturedBackground_PLUS_plusWarp(in, vec2(in.u, in.v));
-	vec2 texturePos = warp.xy();
-	vec4 texColor = swTexture(in, 0, texturePos);
+	vec4 texColor = swTexture(in, 0, warp.xy());
 	float horizonOpacity = warp.z;
 	vec4 horizonColorWithStars = vec4(unis->uHorizonColor.xyz(), 1.0f);
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0f - unis->uHorizonOffset.z));
@@ -3182,8 +3178,7 @@ void TexturedBackground_PLUS_DITHER_Fragment(const nCine::RHI::Software::Fragmen
 	COLOR = vec4(in.color[0], in.color[1], in.color[2], in.color[3]);
 	float opacity = COLOR.a;
 	vec3 warp = TexturedBackground_PLUS_DITHER_plusWarp(in, vec2(in.u, in.v));
-	vec2 texturePos = warp.xy();
-	vec4 texColor = swTexture(in, 0, texturePos);
+	vec4 texColor = swTexture(in, 0, warp.xy());
 	float horizonOpacity = warp.z;
 	vec4 horizonColorWithStars = vec4(unis->uHorizonColor.xyz(), 1.0f);
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0f - unis->uHorizonOffset.z));
@@ -3202,7 +3197,7 @@ struct TexturedBackground_PLUS_KEYED_Uniforms
 	nCine::RHI::Software::sw::vec2 uTargetSizeInv;
 	nCine::RHI::Software::sw::vec4 uKeyColor;
 	float uOpacity;
-	nCine::RHI::Software::sw::vec2 uBlendMode;
+	float uBlendMode;
 };
 
 static nCine::RHI::Software::sw::vec4 TexturedBackground_PLUS_KEYED_keyedColor(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 color)
@@ -3239,8 +3234,7 @@ void TexturedBackground_PLUS_KEYED_Fragment(const nCine::RHI::Software::Fragment
 	COLOR = vec4(in.color[0], in.color[1], in.color[2], in.color[3]);
 	float opacity = COLOR.a;
 	vec3 warp = TexturedBackground_PLUS_KEYED_plusWarp(in, vec2(in.u, in.v));
-	vec2 texturePos = warp.xy();
-	vec4 texColor = swTexture(in, 0, texturePos);
+	vec4 texColor = swTexture(in, 0, warp.xy());
 	float horizonOpacity = warp.z;
 	vec4 horizonColorWithStars = vec4(unis->uHorizonColor.xyz(), 1.0f);
 	COLOR = mix(texColor, horizonColorWithStars, horizonOpacity * (1.0f - unis->uHorizonOffset.z));
@@ -3325,7 +3319,7 @@ struct TexturedBackgroundCylinder_KEYED_Uniforms
 	nCine::RHI::Software::sw::vec2 uTargetSizeInv;
 	nCine::RHI::Software::sw::vec4 uKeyColor;
 	float uOpacity;
-	nCine::RHI::Software::sw::vec2 uBlendMode;
+	float uBlendMode;
 };
 
 static nCine::RHI::Software::sw::vec4 TexturedBackgroundCylinder_KEYED_keyedColor(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 color)
@@ -3531,7 +3525,7 @@ struct TexturedBackgroundTunnel_KEYED_Uniforms
 	nCine::RHI::Software::sw::vec2 uTargetSizeInv;
 	nCine::RHI::Software::sw::vec4 uKeyColor;
 	float uOpacity;
-	nCine::RHI::Software::sw::vec2 uBlendMode;
+	float uBlendMode;
 };
 
 static nCine::RHI::Software::sw::vec4 TexturedBackgroundTunnel_KEYED_keyedColor(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 color)
@@ -3677,7 +3671,7 @@ struct TexturedBackgroundTunnel_PLUS_KEYED_Uniforms
 	nCine::RHI::Software::sw::vec2 uTargetSizeInv;
 	nCine::RHI::Software::sw::vec4 uKeyColor;
 	float uOpacity;
-	nCine::RHI::Software::sw::vec2 uBlendMode;
+	float uBlendMode;
 };
 
 static nCine::RHI::Software::sw::vec4 TexturedBackgroundTunnel_PLUS_KEYED_keyedColor(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 color)
@@ -3787,7 +3781,7 @@ struct TexturedBackgroundWave_KEYED_Uniforms
 	nCine::RHI::Software::sw::vec2 uTargetSizeInv;
 	nCine::RHI::Software::sw::vec4 uKeyColor;
 	float uOpacity;
-	nCine::RHI::Software::sw::vec2 uBlendMode;
+	float uBlendMode;
 };
 
 static nCine::RHI::Software::sw::vec4 TexturedBackgroundWave_KEYED_keyedColor(const nCine::RHI::Software::FragmentShaderInput& in, nCine::RHI::Software::sw::vec3 color)
@@ -4247,7 +4241,7 @@ void BatchedWhiteMask_USE_PALETTE_Fragment(const nCine::RHI::Software::FragmentS
 			{ "uTargetSizeInv", (std::uint32_t)offsetof(TexturedBackground_KEYED_Uniforms, uTargetSizeInv), 2 },
 			{ "uKeyColor", (std::uint32_t)offsetof(TexturedBackground_KEYED_Uniforms, uKeyColor), 4 },
 			{ "uOpacity", (std::uint32_t)offsetof(TexturedBackground_KEYED_Uniforms, uOpacity), 1 },
-			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackground_KEYED_Uniforms, uBlendMode), 2 },
+			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackground_KEYED_Uniforms, uBlendMode), 1 },
 		};
 		const SwGeneratedUniformField TexturedBackground_PLUS_Fields[] = {
 			{ "uViewSize", (std::uint32_t)offsetof(TexturedBackground_PLUS_Uniforms, uViewSize), 2 },
@@ -4272,7 +4266,7 @@ void BatchedWhiteMask_USE_PALETTE_Fragment(const nCine::RHI::Software::FragmentS
 			{ "uTargetSizeInv", (std::uint32_t)offsetof(TexturedBackground_PLUS_KEYED_Uniforms, uTargetSizeInv), 2 },
 			{ "uKeyColor", (std::uint32_t)offsetof(TexturedBackground_PLUS_KEYED_Uniforms, uKeyColor), 4 },
 			{ "uOpacity", (std::uint32_t)offsetof(TexturedBackground_PLUS_KEYED_Uniforms, uOpacity), 1 },
-			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackground_PLUS_KEYED_Uniforms, uBlendMode), 2 },
+			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackground_PLUS_KEYED_Uniforms, uBlendMode), 1 },
 		};
 		const SwGeneratedUniformField TexturedBackgroundCylinder_Fields[] = {
 			{ "uViewSize", (std::uint32_t)offsetof(TexturedBackgroundCylinder_Uniforms, uViewSize), 2 },
@@ -4297,7 +4291,7 @@ void BatchedWhiteMask_USE_PALETTE_Fragment(const nCine::RHI::Software::FragmentS
 			{ "uTargetSizeInv", (std::uint32_t)offsetof(TexturedBackgroundCylinder_KEYED_Uniforms, uTargetSizeInv), 2 },
 			{ "uKeyColor", (std::uint32_t)offsetof(TexturedBackgroundCylinder_KEYED_Uniforms, uKeyColor), 4 },
 			{ "uOpacity", (std::uint32_t)offsetof(TexturedBackgroundCylinder_KEYED_Uniforms, uOpacity), 1 },
-			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackgroundCylinder_KEYED_Uniforms, uBlendMode), 2 },
+			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackgroundCylinder_KEYED_Uniforms, uBlendMode), 1 },
 		};
 		const SwGeneratedUniformField TexturedBackgroundReflection_Fields[] = {
 			{ "uViewSize", (std::uint32_t)offsetof(TexturedBackgroundReflection_Uniforms, uViewSize), 2 },
@@ -4331,7 +4325,7 @@ void BatchedWhiteMask_USE_PALETTE_Fragment(const nCine::RHI::Software::FragmentS
 			{ "uTargetSizeInv", (std::uint32_t)offsetof(TexturedBackgroundTunnel_KEYED_Uniforms, uTargetSizeInv), 2 },
 			{ "uKeyColor", (std::uint32_t)offsetof(TexturedBackgroundTunnel_KEYED_Uniforms, uKeyColor), 4 },
 			{ "uOpacity", (std::uint32_t)offsetof(TexturedBackgroundTunnel_KEYED_Uniforms, uOpacity), 1 },
-			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackgroundTunnel_KEYED_Uniforms, uBlendMode), 2 },
+			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackgroundTunnel_KEYED_Uniforms, uBlendMode), 1 },
 		};
 		const SwGeneratedUniformField TexturedBackgroundTunnel_PLUS_Fields[] = {
 			{ "uViewSize", (std::uint32_t)offsetof(TexturedBackgroundTunnel_PLUS_Uniforms, uViewSize), 2 },
@@ -4356,7 +4350,7 @@ void BatchedWhiteMask_USE_PALETTE_Fragment(const nCine::RHI::Software::FragmentS
 			{ "uTargetSizeInv", (std::uint32_t)offsetof(TexturedBackgroundTunnel_PLUS_KEYED_Uniforms, uTargetSizeInv), 2 },
 			{ "uKeyColor", (std::uint32_t)offsetof(TexturedBackgroundTunnel_PLUS_KEYED_Uniforms, uKeyColor), 4 },
 			{ "uOpacity", (std::uint32_t)offsetof(TexturedBackgroundTunnel_PLUS_KEYED_Uniforms, uOpacity), 1 },
-			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackgroundTunnel_PLUS_KEYED_Uniforms, uBlendMode), 2 },
+			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackgroundTunnel_PLUS_KEYED_Uniforms, uBlendMode), 1 },
 		};
 		const SwGeneratedUniformField TexturedBackgroundWave_Fields[] = {
 			{ "uViewSize", (std::uint32_t)offsetof(TexturedBackgroundWave_Uniforms, uViewSize), 2 },
@@ -4378,7 +4372,7 @@ void BatchedWhiteMask_USE_PALETTE_Fragment(const nCine::RHI::Software::FragmentS
 			{ "uTargetSizeInv", (std::uint32_t)offsetof(TexturedBackgroundWave_KEYED_Uniforms, uTargetSizeInv), 2 },
 			{ "uKeyColor", (std::uint32_t)offsetof(TexturedBackgroundWave_KEYED_Uniforms, uKeyColor), 4 },
 			{ "uOpacity", (std::uint32_t)offsetof(TexturedBackgroundWave_KEYED_Uniforms, uOpacity), 1 },
-			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackgroundWave_KEYED_Uniforms, uBlendMode), 2 },
+			{ "uBlendMode", (std::uint32_t)offsetof(TexturedBackgroundWave_KEYED_Uniforms, uBlendMode), 1 },
 		};
 
 		const SwGeneratedShaderInfo SwGeneratedShaders[] = {

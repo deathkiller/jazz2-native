@@ -6520,7 +6520,9 @@ namespace Jazz2::Actors
 						intervalTicks = 1.0f;
 					}
 					FireWeapon<Weapons::ToasterShot, WeaponType::Toaster>(intervalTicks / LegacyFrameRateScale, 0.0f);
-					StartWeaponSfx(WeaponType::Toaster, "WeaponToaster"_s, 0.6f, 1.0f);
+					if (_levelHandler->GetWeaponDefinition(WeaponType::Toaster).Options.DefaultSample) {
+						StartWeaponSfx(WeaponType::Toaster, "WeaponToaster"_s, 0.6f, 1.0f);
+					}
 					// The original burns ammo every tick it fires, not per flame
 					ammoDecrease = (std::uint16_t)((256 / ToasterTicksPerAmmo) * intervalTicks);
 					break;

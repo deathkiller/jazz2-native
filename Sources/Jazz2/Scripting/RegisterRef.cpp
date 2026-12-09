@@ -120,7 +120,7 @@ namespace Jazz2::Scripting
 		return m_type;
 	}
 
-	int CScriptHandle::GetTypeId() const
+	std::int32_t CScriptHandle::GetTypeId() const
 	{
 		if (m_type == nullptr) return 0;
 

@@ -293,6 +293,20 @@ if(NOT DEDICATED_SERVER AND NOT NCINE_BUILD_LIBRETRO)
 		else()
 			message(STATUS "vasm not found, AMMX scanline kernels will not be built")
 		endif()
+	elseif(PLATFORM_DOS)
+		# VESA/keyboard/mouse backend through BIOS and DPMI calls, nothing to link
+		target_compile_definitions(${NCINE_APP} PRIVATE "WITH_DOS")
+		list(APPEND HEADERS
+			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosPlatform.h
+			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosInputManager.h
+			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosGfxDevice.h
+		)
+		list(APPEND SOURCES
+			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosPlatform.cpp
+			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosInputManager.cpp
+			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosGfxDevice.cpp
+			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosLibcCompat.c
+		)
 	elseif(PLATFORM_N64)
 		# libdragon window/input backend (no SDL/GLFW: libdragon ships neither, and the console's video
 		# output is a VI framebuffer configured through display_init rather than anything a windowing
@@ -577,7 +591,7 @@ if(NOT DEDICATED_SERVER AND NOT NCINE_BUILD_LIBRETRO)
 endif()
 
 if(NOT DEDICATED_SERVER)
-	if(OPENAL_FOUND OR ASND_FOUND OR AICA_FOUND OR N64AUDIO_FOUND OR PS3AUDIO_FOUND OR AHIAUDIO_FOUND OR SDLAUDIO_FOUND OR PSPAUDIO_FOUND OR NDSP_FOUND OR PS2AUDIO_FOUND)
+	if(OPENAL_FOUND OR ASND_FOUND OR AICA_FOUND OR N64AUDIO_FOUND OR PS3AUDIO_FOUND OR AHIAUDIO_FOUND OR SDLAUDIO_FOUND OR PSPAUDIO_FOUND OR NDSP_FOUND OR PS2AUDIO_FOUND OR SBAUDIO_FOUND)
 		target_compile_definitions(${NCINE_APP} PRIVATE "WITH_AUDIO")
 
 		list(APPEND HEADERS
@@ -646,6 +660,13 @@ if(NOT DEDICATED_SERVER)
 
 			list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Audio/Backends/Amiga/AmigaAudioDevice.h)
 			list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Audio/Backends/Amiga/AmigaAudioDevice.cpp)
+		elseif(SBAUDIO_FOUND)
+			set(_NCINE_AUDIO_BACKEND "Sound Blaster (software mixer into a DMA buffer)")
+			target_compile_definitions(${NCINE_APP} PRIVATE "WITH_SBAUDIO")
+			# The card is driven through its I/O ports, nothing to link
+
+			list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Audio/Backends/Dos/DosAudioDevice.h)
+			list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Audio/Backends/Dos/DosAudioDevice.cpp)
 		elseif(SDLAUDIO_FOUND)
 			set(_NCINE_AUDIO_BACKEND "SDL (software mixer into SDL's audio queue)")
 			target_compile_definitions(${NCINE_APP} PRIVATE "WITH_SDLAUDIO")
@@ -1328,6 +1349,42 @@ else()
 			COMMAND ${CMAKE_COMMAND} -E copy_directory "${NCINE_CONTENT_DIR}" "${CMAKE_BINARY_DIR}/dist/Content"
 			COMMENT "Staging Amiga game directory with game content"
 			VERBATIM)
+	elseif(PLATFORM_DOS)
+		# The toolchain file leaves the executable suffix empty
+		set_target_properties(${NCINE_APP} PROPERTIES SUFFIX ".exe")
+
+		# Stage a ready-to-run game directory ("dist/") with the executable next to "Content/"
+		add_custom_command(TARGET ${NCINE_APP} POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/dist"
+			COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${NCINE_APP}>" "${CMAKE_BINARY_DIR}/dist/Jazz2.exe"
+			COMMAND ${CMAKE_COMMAND} -E copy_directory "${NCINE_CONTENT_DIR}" "${CMAKE_BINARY_DIR}/dist/Content"
+			COMMENT "Staging MS-DOS game directory with game content"
+			VERBATIM)
+		# The original files the level scripts read, which AssetPacker puts into the tree (see `convert --target=dos`),
+		# go next to "Content/", where the game looks for the original files on every platform
+		if(EXISTS "${NCINE_CONTENT_DIR}/Source")
+			add_custom_command(TARGET ${NCINE_APP} POST_BUILD
+				COMMAND ${CMAKE_COMMAND} -E copy_directory "${NCINE_CONTENT_DIR}/Source" "${CMAKE_BINARY_DIR}/dist/Source"
+				COMMAND ${CMAKE_COMMAND} -E remove_directory "${CMAKE_BINARY_DIR}/dist/Content/Source"
+				VERBATIM)
+		endif()
+		# And so does the list of the names it couldn't cut to 8.3, of both of them
+		if(EXISTS "${NCINE_CONTENT_DIR}/LONGNAME.MAP")
+			add_custom_command(TARGET ${NCINE_APP} POST_BUILD
+				COMMAND ${CMAKE_COMMAND} -E copy_if_different "${NCINE_CONTENT_DIR}/LONGNAME.MAP" "${CMAKE_BINARY_DIR}/dist/LONGNAME.MAP"
+				COMMAND ${CMAKE_COMMAND} -E remove -f "${CMAKE_BINARY_DIR}/dist/Content/LONGNAME.MAP"
+				VERBATIM)
+		endif()
+
+		# The DPMI host the executable needs on plain MS-DOS
+		find_file(CWSDPMI_EXECUTABLE NAMES CWSDPMI.EXE cwsdpmi.exe PATH_SUFFIXES bin)
+		if(CWSDPMI_EXECUTABLE)
+			add_custom_command(TARGET ${NCINE_APP} POST_BUILD
+				COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CWSDPMI_EXECUTABLE}" "${CMAKE_BINARY_DIR}/dist/CWSDPMI.EXE"
+				VERBATIM)
+		else()
+			message(STATUS "CWSDPMI.EXE not found, it will not be staged with the game")
+		endif()
 	elseif(PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS)
 		# Same staged layout as the classic Amiga above - the executable next to "Content/" - copied to
 		# a PowerPC Amiga machine as it is. The binary is stripped on the way: these toolchains leave the

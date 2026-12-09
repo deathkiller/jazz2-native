@@ -656,10 +656,10 @@ namespace Death { namespace IO {
 				return;
 		}
 #	if !defined(DEATH_TARGET_VITA) && !defined(DEATH_TARGET_PS3) && !defined(DEATH_TARGET_AMIGAOS) && \
-		!defined(DEATH_TARGET_AMIGAOS4) && !defined(DEATH_TARGET_MORPHOS)
+		!defined(DEATH_TARGET_AMIGAOS4) && !defined(DEATH_TARGET_MORPHOS) && !defined(DEATH_TARGET_DOS)
 		// The PS3's newlib declares no O_CLOEXEC, and the flag would have nothing to do there anyway:
 		// lv2 has no exec, so a descriptor cannot outlive this process into another one (neither Amiga
-		// runtime declares it either, and AmigaOS has no exec at all)
+		// runtime declares it either, and AmigaOS has no exec at all, and neither does DJGPP)
 		if ((mode & FileAccess::InheritHandle) != FileAccess::InheritHandle) {
 			openFlags |= O_CLOEXEC;
 		}
@@ -686,9 +686,10 @@ namespace Death { namespace IO {
 		}
 
 #	if !defined(DEATH_TARGET_SWITCH) && !defined(DEATH_TARGET_PS2) && !defined(DEATH_TARGET_PSP) && \
-		!defined(DEATH_TARGET_VITA) && !defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_WII) && !defined(DEATH_TARGET_WIIU) && \
-		!defined(DEATH_TARGET_GAMECUBE) && !defined(DEATH_TARGET_3DS) && !defined(DEATH_TARGET_DREAMCAST) && \
-		!defined(DEATH_TARGET_PS3) && !defined(DEATH_TARGET_AMIGAOS4) && !defined(DEATH_TARGET_MORPHOS)
+		!defined(DEATH_TARGET_VITA) && !defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_WII) && \
+		!defined(DEATH_TARGET_WIIU) && !defined(DEATH_TARGET_GAMECUBE) && !defined(DEATH_TARGET_3DS) && \
+		!defined(DEATH_TARGET_DREAMCAST) && !defined(DEATH_TARGET_PS3) && !defined(DEATH_TARGET_AMIGAOS4) && \
+		!defined(DEATH_TARGET_MORPHOS) && !defined(DEATH_TARGET_DOS)
 		if ((mode & FileAccess::Exclusive) == FileAccess::Exclusive) {
 			// Windows opens exclusive files with a share mode of 0, denying any other opener. Modern Linux has no
 			// usable mandatory locking, so emulate it with an advisory whole-file lock bound to the open file
@@ -721,8 +722,8 @@ namespace Death { namespace IO {
 		if (::fstat(_fileDescriptor, &sb) == 0 && S_ISREG(sb.st_mode)) {
 			_size = std::int64_t(sb.st_size);
 		}
-#	if defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_DREAMCAST) || \
-		defined(DEATH_TARGET_PS2)
+#	if defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
+		defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_PS2)
 		else {
 			// fstat() is not fully supported by some libfat/KOS filesystems (e.g., iso9660), measure the size
 			// by seeking instead - a successful seek also proves the file behaves like a regular one.
@@ -894,14 +895,11 @@ namespace Death { namespace IO {
 			}
 		}
 
-		// Earlier iterations already advanced the kernel offset, so it has to be accounted for even on
-		// failure - GetPosition() would otherwise be wrong for the rest of the stream's life
+		// Earlier iterations already advanced the kernel offset, so it has to be accounted for even on failure
 		_filePos += bytesWritten;
 		if (_size >= 0 && _filePos > _size) {
-			// The file just grew, otherwise GetSize() would keep reporting the size measured when it was opened
 			_size = _filePos;
 		}
-		// Bytes that were already transferred have to be reported, the failure shows up again on the next call
 		return (failed && bytesWritten == 0 ? -1 : bytesWritten);
 	}
 

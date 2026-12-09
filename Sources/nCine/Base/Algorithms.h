@@ -265,13 +265,14 @@ namespace nCine
 
 #if defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_DREAMCAST) || \
 	defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PS2) || \
-	defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_AMIGAOS)
+	defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
 	/**
 	 * @brief Defined where libm is a software newlib: @ref sinApprox() and friends approximate, @ref floorFast() and friends avoid the call
 	 *
-	 * Only the PSP and x86-64 have actually been measured; the other consoles are included because they
+	 * Only the PSP, MS-DOS and x86-64 have actually been measured; the other consoles are included because they
 	 * share the same newlib libm and have no hardware sine (or, on the Dreamcast, have one that libm does
-	 * not use). Move a platform out of the list if it ever measures otherwise.
+	 * not use). Move a platform out of the list if it ever measures otherwise. MS-DOS has the x87, but the float
+	 * functions of DJGPP's libm are the software ones.
 	 */
 #	define NCINE_APPROX_TRIG
 #endif

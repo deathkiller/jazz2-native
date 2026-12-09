@@ -54,6 +54,8 @@ namespace Jazz2::Actors
 	private:
 		float _pushingSpeedX;
 		float _pushingTime;
+		// The frame Push() moved it in, a push moves it once in a frame (see OnUpdate())
+		std::uint32_t _pushedFrame;
 
 		bool TryPushInternal(float timeMult, float speedX);
 	};
