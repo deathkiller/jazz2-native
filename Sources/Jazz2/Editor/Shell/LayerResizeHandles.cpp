@@ -331,8 +331,11 @@ namespace Jazz2::Editor
 			return {};
 		}
 		// The sprite layer can't be moved
-		return (WantsMove(KeyMod::Ctrl) ? _x("editor", "Drag to resize the layer - Ctrl+drag moves it, with Shift by whole tiles - Esc cancels")
-			: _x("editor", "Drag to resize the layer - Esc cancels"));
+		// TRANSLATORS: Tooltip of the handles that resize a layer, {0}, {1} and {2} are names of keys
+		_tooltip = (WantsMove(KeyMod::Ctrl) ? _fx("editor", "Drag to resize the layer - {0}+drag moves it, with {1} by whole tiles - {2} cancels", "Ctrl"_s, "Shift"_s, "Esc"_s)
+			// TRANSLATORS: Tooltip of the handles that resize a layer, {} is the name of a key
+			: _fx("editor", "Drag to resize the layer - {} cancels", "Esc"_s));
+		return _tooltip;
 	}
 
 	void LayerResizeHandles::EndDrag()

@@ -15,6 +15,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+using namespace Death::Containers::Literals;
+
 namespace Jazz2::Editor
 {
 	namespace
@@ -1164,12 +1166,14 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView GroundLineTool::GetHint() const
+	String GroundLineTool::GetHint() const
 	{
 		if (!_points.empty()) {
-			return _x("editor", "Click: add a point of the surface - Ctrl: corner of a tile - Right: lay the ground - Esc: start again");
+			// TRANSLATORS: Hint of the ground line tool, "Right" is the right mouse button, {0} and {1} are names of keys
+			return _fx("editor", "Click: add a point of the surface - {0}: corner of a tile - Right: lay the ground - {1}: start again", "Ctrl"_s, "Esc"_s);
 		}
-		return _x("editor", "Click: start a line, or drag a point of one - click on a line: add a point - Shift+click: remove one - Right on a line: remove it");
+		// TRANSLATORS: Hint of the ground line tool, "Right" is the right mouse button, {} is the name of a key
+		return _fx("editor", "Click: start a line, or drag a point of one - click on a line: add a point - {}+click: remove one - Right on a line: remove it", "Shift"_s);
 	}
 
 	void GroundLineTool::Lay()

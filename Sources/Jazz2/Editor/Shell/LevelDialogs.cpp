@@ -1168,7 +1168,8 @@ namespace Jazz2::Editor
 		dialog->MinScreenWidthFraction = 0.7f;
 		Stack* content = dialog->GetContent();
 		content->Add<Label>(_x("editor", "Events refer to texts by their number, | splits a text into parts"), Theme::TextDim);
-		content->Add<Label>(_x("editor", "Enter breaks a line, Ctrl+Enter confirms, \\f is formatting"), Theme::TextDim);
+		// TRANSLATORS: Hint of the Texts dialog, {0} and {1} are names of keys
+		content->Add<Label>(_fx("editor", "{0} breaks a line, {1} confirms, \\f is formatting", "Enter"_s, "Ctrl+Enter"_s), Theme::TextDim);
 		auto language = std::make_shared<LevelTextLanguageState>();
 		AddLevelTextLanguageBar(content, session, language);
 		// What's left between the rows above and the buttons below, which stay

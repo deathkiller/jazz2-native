@@ -1673,7 +1673,8 @@ namespace Jazz2::Editor
 		columns->Add<Separator>(Orientation::Vertical);
 		{
 			auto* gridColumn = columns->Add<Stack>(Orientation::Vertical, Theme::Spacing);
-			gridColumn->Add<WrappedLabel>(_x("editor", "Click a tile to select it, Ctrl+click another one, Shift+click a range - drag them to move them"), Theme::TextDim);
+			// TRANSLATORS: Hint of the tile set layout dialog, {0} and {1} are names of keys
+			gridColumn->Add<WrappedLabel>(_fx("editor", "Click a tile to select it, {0}+click another one, {1}+click a range - drag them to move them", "Ctrl"_s, "Shift"_s), Theme::TextDim);
 			auto* scroll = gridColumn->Add<ScrollView>();
 			scroll->Height = 200.0f;
 			dialog->Grid = scroll->SetContent<LayoutGrid>(session, state);

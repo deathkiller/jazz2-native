@@ -257,9 +257,10 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView PathTool::GetHint() const
+	String PathTool::GetHint() const
 	{
-		return _x("editor", "Click: add a point - Ctrl: middle of a tile - Right: place the events - Esc: start again");
+		// TRANSLATORS: Hint of the path tool, "Right" is the right mouse button, {0} and {1} are names of keys
+		return _fx("editor", "Click: add a point - {0}: middle of a tile - Right: place the events - {1}: start again", "Ctrl"_s, "Esc"_s);
 	}
 }
 

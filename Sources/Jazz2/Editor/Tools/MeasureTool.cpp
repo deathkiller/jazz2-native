@@ -520,9 +520,10 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView MeasureTool::GetHint() const
+	String MeasureTool::GetHint() const
 	{
-		return _x("editor", "Drag: measure, with the jumps of the player, from a spring how it throws - Ctrl: snap to tiles - Right: clear");
+		// TRANSLATORS: Hint of the measure tool, "Right" is the right mouse button, {} is the name of a key
+		return _fx("editor", "Drag: measure, with the jumps of the player, from a spring how it throws - {}: snap to tiles - Right: clear", "Ctrl"_s);
 	}
 
 	void MeasureTool::OnDeactivate()

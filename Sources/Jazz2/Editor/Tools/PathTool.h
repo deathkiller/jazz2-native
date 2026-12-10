@@ -45,7 +45,7 @@ namespace Jazz2::Editor
 		bool IsBusy() const override;
 		bool HasPointerCapture() const override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 		void BuildOptions(ToolOptionsBuilder& builder) override;
 
 		/** @brief Returns a path as a fine line, straight from point to point or a smooth curve through them */

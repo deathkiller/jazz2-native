@@ -243,7 +243,7 @@ namespace Jazz2::Editor
 		/** @brief Draws what the tool shows over the view */
 		virtual void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid);
 		/** @brief Returns a hint of how the tool is used */
-		virtual StringView GetHint() const;
+		virtual String GetHint() const;
 		/** @brief Makes the options of the tool shown in the toolbar while it's chosen, none by default */
 		virtual void BuildOptions(ToolOptionsBuilder& builder);
 

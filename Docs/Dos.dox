@@ -28,7 +28,7 @@ Build artifact | `build/dos/dist/`: `Jazz2.exe`, `CWSDPMI.EXE` and `Content/`
 Part | Requirement
 ---- | -----------
 Processor | Pentium-class with an FPU. Anything without CPUID is refused at startup.
-Graphics | VESA BIOS with a 15-bit, 16-bit or 32-bit direct color mode. VBE 2.0 is used through its linear framebuffer, VBE 1.2 through the banked window. Where video memory holds two or three pages, each frame is written into a hidden one and shown by moving the display start, so nothing waits for the vertical retrace.
+Graphics | VESA BIOS with a 15-bit, 16-bit or 32-bit direct color mode. VBE 2.0 is used through its linear framebuffer, VBE 1.2 through the banked window. Where video memory holds two or three pages, each frame is written into a hidden one and shown by moving the display start, so nothing waits for the vertical retrace. Without a usable VESA mode, plain VGA: 320×200 in 256 colors @m_span{m-text m-dim} (mode 13h, a fixed 6×7×6 color cube with ordered dithering) @m_endspan.
 Sound | Sound Blaster 16 @m_span{m-text m-dim} (16-bit stereo) @m_endspan, or a Sound Blaster 2.0/Pro @m_span{m-text m-dim} (8-bit mono, at most 22 kHz) @m_endspan, described by the `BLASTER` variable. Without one the game runs silent.
 Input | Keyboard, and a mouse if an INT 33h driver is loaded @m_span{m-text m-dim} (CuteMouse's wheel API is used too) @m_endspan
 
@@ -59,7 +59,7 @@ export DJGPP_DEPS=/opt/djgpp-deps
 curl -fsSL https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz | tar xz
 cd zlib-1.3.1
 for f in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
-    $DJGPP_INST/bin/i586-pc-msdosdjgpp-gcc -march=pentium -O2 -c $f.c -o $f.o
+    $DJGPP_INST/bin/i586-pc-msdosdjgpp-gcc -march=pentium -O2 -DZ_HAVE_UNISTD_H -c $f.c -o $f.o
 done
 mkdir -p $DJGPP_DEPS/include $DJGPP_DEPS/lib $DJGPP_DEPS/bin
 $DJGPP_INST/bin/i586-pc-msdosdjgpp-ar rcs $DJGPP_DEPS/lib/libz.a adler32.o compress.o crc32.o deflate.o gzclose.o gzlib.o \
@@ -154,7 +154,7 @@ see @ref building) @m_endspan: lights interpolated from 8×8-pixel cells, the sk
 
 @code{.bat}
 SET BLASTER=A220 I5 D1 H5 T6
-JAZZ2.EXE > LOG.TXT
+JAZZ2.EXE
 @endcode
 
 @m_class{m-noindent}
@@ -225,16 +225,20 @@ preset's.
 <li><b>Level scripts</b> run, AngelScript calls the game through native thunks as on the web, but compiling a
 large script takes a while on a slow machine. A file a script names only by building the name at run time isn't
 found among the original files put into the tree, nor is music in OGG or MP3.</li>
-<li><b>No 8-bit VGA output</b>: the screen buffer is converted to a direct color format, so a VESA mode with
-15, 16 or 32 bits per pixel is required.</li>
+<li><b>256 colors only at 320×200</b>: without a VESA mode with 15, 16 or 32 bits per pixel, the game falls
+back to mode 13h of VGA. Every frame is dithered into a fixed palette there, so gradients and lighting show
+a visible pattern, and the resolution can't be changed in the options.</li>
+<li><b>The DOS box of Windows</b> @m_span{m-text m-dim} (NTVDM of 32-bit Windows XP) @m_endspan runs the
+video BIOS of the card against video hardware it only emulates, which reports no video memory, so the game
+uses VGA there. It has no Sound Blaster either, so the game runs silent.</li>
 </ul>
 
 @m_class{m-block m-warning}
 
 @par Test status
-The port has only been run in DOSBox-X @m_span{m-text m-dim} (S3 Trio64 with VBE 2.0, Sound Blaster 16 and
-Sound Blaster Pro 2, keyboard and mouse) @m_endspan: the cinematics, the menus, a level, sound and music, and
-the way back to the prompt, also after a crash. Real hardware hasn't run it at all.
+The port has only been run in DOSBox-X @m_span{m-text m-dim} (S3 Trio64 with VBE 2.0, plain VGA, Sound
+Blaster 16 and Sound Blaster Pro 2, keyboard and mouse) @m_endspan: the cinematics, the menus, a level, sound
+and music, and the way back to the prompt, also after a crash. Real hardware hasn't run it at all.
 
 */
 

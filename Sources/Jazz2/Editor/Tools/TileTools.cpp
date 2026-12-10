@@ -235,7 +235,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView EditorTool::GetHint() const
+	String EditorTool::GetHint() const
 	{
 		return {};
 	}
@@ -700,16 +700,19 @@ namespace Jazz2::Editor
 		DrawCellsOutline(painter, view, from, Vector2i(from.X + stamp.Width - 1, from.Y + stamp.Height - 1), _erase ? Theme::Danger : Theme::Cursor);
 	}
 
-	StringView BrushTool::GetHint() const
+	String BrushTool::GetHint() const
 	{
 		if (_erase) {
-			return _x("editor", "Click or drag to erase tiles - Shift+drag: a straight line");
+			// TRANSLATORS: Hint of the brush tool, {} is the name of a key
+			return _fx("editor", "Click or drag to erase tiles - {}+drag: a straight line", "Shift"_s);
 		}
 		// The block grabbed by B paints its empty tiles and their events only with Shift, as in Jazz Creation Station
 		if (_host.GetStamp().EmptyIsTransparent) {
-			return _x("editor", "Click or drag to paint the block, empty tiles are skipped - Shift+click: with its empty tiles and their events - Shift+drag: a straight line");
+			// TRANSLATORS: Hint of the brush tool, {} is the name of a key
+			return _fx("editor", "Click or drag to paint the block, empty tiles are skipped - {0}+click: with its empty tiles and their events - {0}+drag: a straight line", "Shift"_s);
 		}
-		return _x("editor", "Click or drag to paint, right-click to pick a tile - Shift+drag: a straight line");
+		// TRANSLATORS: Hint of the brush tool, {} is the name of a key
+		return _fx("editor", "Click or drag to paint, right-click to pick a tile - {}+drag: a straight line", "Shift"_s);
 	}
 
 	void BrushTool::BuildOptions(ToolOptionsBuilder& builder)
@@ -821,7 +824,7 @@ namespace Jazz2::Editor
 		DrawCellsOutline(painter, view, _start, _end, _erase ? Theme::Danger : Theme::Accent);
 	}
 
-	StringView RectangleTool::GetHint() const
+	String RectangleTool::GetHint() const
 	{
 		return _x("editor", "Drag to fill a rectangle, right-drag to erase one");
 	}
@@ -907,7 +910,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView FillTool::GetHint() const
+	String FillTool::GetHint() const
 	{
 		return _x("editor", "Click to fill an area of the same tiles, right-click to erase it");
 	}
@@ -1011,7 +1014,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView EyedropperTool::GetHint() const
+	String EyedropperTool::GetHint() const
 	{
 		return _x("editor", "Click to pick a tile, drag to pick an area");
 	}
@@ -1368,9 +1371,10 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView SelectTool::GetHint() const
+	String SelectTool::GetHint() const
 	{
-		return _x("editor", "Drag to select tiles - Shift: add to the selection - drag the selection to move its tiles, Shift+arrows nudge them");
+		// TRANSLATORS: Hint of the select tool, {} is the name of a key
+		return _fx("editor", "Drag to select tiles - {0}: add to the selection - drag the selection to move its tiles, {0}+arrows nudge them", "Shift"_s);
 	}
 
 	WandTool::WandTool(IToolHost& host)
@@ -1408,9 +1412,10 @@ namespace Jazz2::Editor
 		_host.GetSelection().Select(layerIndex, Vector2i(layer.GetWidth(), layer.GetHeight()), mask, add);
 	}
 
-	StringView WandTool::GetHint() const
+	String WandTool::GetHint() const
 	{
-		return _x("editor", "Click to select an area of the same tiles - Shift: add to the selection - Ctrl: all such tiles of the layer");
+		// TRANSLATORS: Hint of the magic wand tool, {0} and {1} are names of keys
+		return _fx("editor", "Click to select an area of the same tiles - {0}: add to the selection - {1}: all such tiles of the layer", "Shift"_s, "Ctrl"_s);
 	}
 
 	void WandTool::BuildOptions(ToolOptionsBuilder& builder)
@@ -1472,7 +1477,7 @@ namespace Jazz2::Editor
 		return _dragging;
 	}
 
-	StringView HandTool::GetHint() const
+	String HandTool::GetHint() const
 	{
 		return _x("editor", "Drag to move the view");
 	}

@@ -15,7 +15,7 @@ namespace nCine
 namespace nCine::Backends
 {
 	/**
-		@brief The `IGfxDevice` implementation for MS-DOS (VESA BIOS extensions)
+		@brief The `IGfxDevice` implementation for MS-DOS (VESA BIOS extensions, or plain VGA)
 
 		Sets a 15/16-bit (or 32-bit) VESA mode picked by the performance preset, or the one of the size asked
 		for, and copies the Software RHI's screen buffer into it every frame, through the linear framebuffer
@@ -23,6 +23,10 @@ namespace nCine::Backends
 		one page, each frame goes to a hidden page that is then shown, so nothing waits for the vertical
 		retrace. A logical buffer smaller than the screen is centered. The sizes of @ref ScreenModeSizes the
 		card has are the video modes of the monitor, @ref SetResolution() switches to one while running.
+
+		Without a usable VESA mode (a plain VGA card, or the DOS box of Windows, whose BIOS reports no video
+		memory) it falls back to the 320x200 256-color mode 13h of VGA, with a fixed 6x7x6 color cube and
+		ordered dithering.
 	*/
 	class DosGfxDevice : public IGfxDevice
 	{
@@ -57,7 +61,9 @@ namespace nCine::Backends
 		{
 			Rgb565,
 			Rgb555,
-			Xrgb8888
+			Xrgb8888,
+			// VGA mode 13h, indices of the color cube set by SetVgaMode()
+			Indexed8
 		};
 
 		// A graphics mode the BIOS listed that the device can draw into
@@ -75,6 +81,7 @@ namespace nCine::Backends
 		bool EnumerateModes();
 		const ModeInfo* PickMode(std::int32_t requestedWidth, std::int32_t requestedHeight) const;
 		bool SetMode(const ModeInfo& mode);
+		bool SetVgaMode();
 		void ReleaseMode();
 		void UpdateCurrentVideoMode();
 		void PresentFramebuffer();
@@ -109,6 +116,8 @@ namespace nCine::Backends
 		// The conversion of the RGBA8 screen buffer into a 15/16-bit mode, see BuildHiColorTable(), and the layout it is for
 		std::unique_ptr<std::uint16_t[]> _hiColorTable;
 		PixelLayout _hiColorLayout;
+		// The dithered conversion of a channel into a part of the VGA color index, see BuildVgaDitherTable()
+		std::unique_ptr<std::uint8_t[]> _vgaDitherTable;
 
 		friend class ::nCine::MainApplication;
 	};

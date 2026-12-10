@@ -34,6 +34,36 @@ namespace nCine::Backends
 			return std::uint32_t(data[0]) | (std::uint32_t(data[1]) << 8) | (std::uint32_t(data[2]) << 16) | (std::uint32_t(data[3]) << 24);
 		}
 
+		// VGA mode 13h: 320x200, a byte per pixel at A000:0000, colors of a 6x7x6 cube (green has the most levels, the eye
+		// tells its steps apart best), index = red * 42 + green * 6 + blue
+		constexpr std::int32_t VgaWidth = 320;
+		constexpr std::int32_t VgaHeight = 200;
+		constexpr std::uint32_t VgaMemory = 0xA0000;
+		constexpr std::int32_t VgaRedLevels = 6, VgaGreenLevels = 7, VgaBlueLevels = 6;
+		// One table per cell of the 4x4 dither matrix, each with the red, green and blue part of the index
+		constexpr std::size_t VgaDitherTableStride = 256 * 3;
+		constexpr std::size_t VgaDitherTableSize = VgaDitherTableStride * 16;
+
+		void BuildVgaDitherTable(std::uint8_t* table)
+		{
+			// The 4x4 Bayer matrix, the thresholds are its cells in the middle of their 1/16 steps
+			constexpr std::uint8_t BayerMatrix[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+			const auto quantize = [](std::int32_t value, std::int32_t levels, std::int32_t threshold) {
+				// floor(value * (levels - 1) / 255 + threshold / 32)
+				const std::int32_t level = (value * (levels - 1) * 32 + threshold * 255) / (255 * 32);
+				return std::min<std::int32_t>(level, levels - 1);
+			};
+			for (std::int32_t cell = 0; cell < 16; cell++) {
+				const std::int32_t threshold = BayerMatrix[cell] * 2 + 1;
+				std::uint8_t* cellTable = table + std::size_t(cell) * VgaDitherTableStride;
+				for (std::int32_t value = 0; value < 256; value++) {
+					cellTable[value] = std::uint8_t(quantize(value, VgaRedLevels, threshold) * VgaGreenLevels * VgaBlueLevels);
+					cellTable[256 + value] = std::uint8_t(quantize(value, VgaGreenLevels, threshold) * VgaBlueLevels);
+					cellTable[512 + value] = std::uint8_t(quantize(value, VgaBlueLevels, threshold));
+				}
+			}
+		}
+
 #if !defined(RHI_USE_FB16)
 		// The row conversions of the RGBA8 screen buffer, kept out of PresentFramebuffer() so that the few
 		// registers of the CPU hold the pixels instead of the state of the caller
@@ -96,6 +126,31 @@ namespace nCine::Backends
 				*dst = __builtin_bswap32(*src) >> 8;
 			}
 		}
+
+		DEATH_NEVER_INLINE void ConvertRowIndexed8(std::uint8_t* DEATH_RESTRICT dst, const std::uint32_t* DEATH_RESTRICT src, std::int32_t count, const std::uint8_t* rowTables)
+		{
+			// Four pixels per step, one for each column of the dither matrix, so the tables stay at fixed offsets
+			const std::uint8_t* t0 = rowTables;
+			const std::uint8_t* t1 = rowTables + VgaDitherTableStride;
+			const std::uint8_t* t2 = rowTables + VgaDitherTableStride * 2;
+			const std::uint8_t* t3 = rowTables + VgaDitherTableStride * 3;
+			std::int32_t x = 0;
+			for (; x + 4 <= count; x += 4) {
+				std::uint32_t p = src[x];
+				dst[x] = std::uint8_t(t0[p & 0xFF] + t0[256 + ((p >> 8) & 0xFF)] + t0[512 + ((p >> 16) & 0xFF)]);
+				p = src[x + 1];
+				dst[x + 1] = std::uint8_t(t1[p & 0xFF] + t1[256 + ((p >> 8) & 0xFF)] + t1[512 + ((p >> 16) & 0xFF)]);
+				p = src[x + 2];
+				dst[x + 2] = std::uint8_t(t2[p & 0xFF] + t2[256 + ((p >> 8) & 0xFF)] + t2[512 + ((p >> 16) & 0xFF)]);
+				p = src[x + 3];
+				dst[x + 3] = std::uint8_t(t3[p & 0xFF] + t3[256 + ((p >> 8) & 0xFF)] + t3[512 + ((p >> 16) & 0xFF)]);
+			}
+			for (; x < count; x++) {
+				const std::uint8_t* t = rowTables + std::size_t(x & 3) * VgaDitherTableStride;
+				const std::uint32_t p = src[x];
+				dst[x] = std::uint8_t(t[p & 0xFF] + t[256 + ((p >> 8) & 0xFF)] + t[512 + ((p >> 16) & 0xFF)]);
+			}
+		}
 #endif
 
 		void RestoreTextMode()
@@ -122,8 +177,14 @@ namespace nCine::Backends
 			_consoleOutput(-1), _hiColorLayout(PixelLayout::Xrgb8888)
 	{
 		const ModeInfo* mode = (EnumerateModes() ? PickMode(windowMode.Width, windowMode.Height) : nullptr);
-		FATAL_ASSERT_MSG(mode != nullptr && SetMode(*mode),
-			"Cannot set a video mode (a VESA BIOS with a 15-bit, 16-bit or 32-bit mode is required)");
+		if (mode == nullptr || !SetMode(*mode)) {
+			// The 256 colors of plain VGA then, the sizes of VESA aren't offered anymore
+			if (_modeCount > 0) {
+				LOGW("VESA mode cannot be set, falling back to VGA");
+				_modeCount = 0;
+			}
+			FATAL_ASSERT_MSG(SetVgaMode(), "Cannot set a video mode (a VGA or VESA graphics card is required)");
+		}
 
 		// The BIOS would draw anything written to the console over the picture
 		if (::isatty(STDOUT_FILENO)) {
@@ -173,6 +234,12 @@ namespace nCine::Backends
 		char oemName[64] = {};
 		dosmemget(Read16(block + 0x08) * 16 + Read16(block + 0x06), sizeof(oemName) - 1, oemName);
 		LOGI("VESA BIOS {}.{} ({}), {} KB of video memory", _vbeVersion >> 8, _vbeVersion & 0xFF, oemName, _videoMemory / 1024);
+		if (_videoMemory == 0) {
+			// The DOS box of Windows runs the BIOS of the card against video hardware it only emulates, the modes it
+			// lists can't be shown
+			LOGW("VESA BIOS reports no video memory, its modes are not used");
+			return false;
+		}
 
 		// The list can be inside the transfer buffer, which the next call overwrites
 		std::uint16_t modes[MaxModes];
@@ -411,6 +478,67 @@ namespace nCine::Backends
 		return true;
 	}
 
+	bool DosGfxDevice::SetVgaMode()
+	{
+		__dpmi_regs regs = {};
+		regs.x.ax = 0x0013;
+		__dpmi_int(0x10, &regs);
+		// A BIOS without the mode leaves the current one set
+		regs = {};
+		regs.h.ah = 0x0F;
+		__dpmi_int(0x10, &regs);
+		if ((regs.h.al & 0x7F) != 0x13) {
+			LOGE("Setting VGA mode 0x13 failed");
+			return false;
+		}
+		if (!_modeSet) {
+			_modeSet = true;
+			DosPlatform::AddRestoreHandler(RestoreTextMode);
+		}
+
+		// The color cube into the 6-bit DAC, through the BIOS, which the DOS box of Windows also takes in a window
+		std::uint8_t palette[256 * 3] = {};
+		for (std::int32_t r = 0; r < VgaRedLevels; r++) {
+			for (std::int32_t g = 0; g < VgaGreenLevels; g++) {
+				for (std::int32_t b = 0; b < VgaBlueLevels; b++) {
+					std::uint8_t* entry = palette + (r * VgaGreenLevels * VgaBlueLevels + g * VgaBlueLevels + b) * 3;
+					entry[0] = std::uint8_t((r * 63 + (VgaRedLevels - 1) / 2) / (VgaRedLevels - 1));
+					entry[1] = std::uint8_t((g * 63 + (VgaGreenLevels - 1) / 2) / (VgaGreenLevels - 1));
+					entry[2] = std::uint8_t((b * 63 + (VgaBlueLevels - 1) / 2) / (VgaBlueLevels - 1));
+				}
+			}
+		}
+		dosmemput(palette, sizeof(palette), __tb);
+		regs = {};
+		regs.x.ax = 0x1012;
+		regs.x.bx = 0;
+		regs.x.cx = 256;
+		regs.x.es = __tb >> 4;
+		regs.x.dx = __tb & 0x0F;
+		__dpmi_int(0x10, &regs);
+
+		if (_vgaDitherTable == nullptr) {
+			_vgaDitherTable = std::make_unique<std::uint8_t[]>(VgaDitherTableSize);
+			BuildVgaDitherTable(_vgaDitherTable.get());
+		}
+
+		_pixelLayout = PixelLayout::Indexed8;
+		_bytesPerPixel = 1;
+		_bytesPerRow = VgaWidth;
+		_pageCount = 1;
+		_drawPage = 0;
+		_width = VgaWidth;
+		_height = VgaHeight;
+		_drawableWidth = _width;
+		_drawableHeight = _height;
+		_presentedWidth = 0;
+		_presentedHeight = 0;
+		_rowBuffer = std::make_unique<std::uint8_t[]>(std::size_t(_bytesPerRow));
+
+		LOGI("Video mode initialized: VGA 0x13, {}x{} 256 colors (dithered)", _width, _height);
+		return true;
+	}
+
 	void DosGfxDevice::ReleaseMode()
 	{
 		if (_framebufferSelector >= 0) {
@@ -428,9 +556,13 @@ namespace nCine::Backends
 		_currentVideoMode.Width = std::uint32_t(_width);
 		_currentVideoMode.Height = std::uint32_t(_height);
 		_currentVideoMode.RefreshRate = 60.0f;
-		_currentVideoMode.RedBits = (_pixelLayout == PixelLayout::Xrgb8888 ? 8 : 5);
-		_currentVideoMode.GreenBits = (_pixelLayout == PixelLayout::Xrgb8888 ? 8 : (_pixelLayout == PixelLayout::Rgb565 ? 6 : 5));
-		_currentVideoMode.BlueBits = (_pixelLayout == PixelLayout::Xrgb8888 ? 8 : 5);
+		switch (_pixelLayout) {
+			case PixelLayout::Rgb565: _currentVideoMode.RedBits = 5; _currentVideoMode.GreenBits = 6; _currentVideoMode.BlueBits = 5; break;
+			case PixelLayout::Rgb555: _currentVideoMode.RedBits = 5; _currentVideoMode.GreenBits = 5; _currentVideoMode.BlueBits = 5; break;
+			case PixelLayout::Xrgb8888: _currentVideoMode.RedBits = 8; _currentVideoMode.GreenBits = 8; _currentVideoMode.BlueBits = 8; break;
+			// The 6-bit DAC of VGA, though only a few levels of it are in the palette
+			case PixelLayout::Indexed8: _currentVideoMode.RedBits = 6; _currentVideoMode.GreenBits = 6; _currentVideoMode.BlueBits = 6; break;
+		}
 	}
 
 	void DosGfxDevice::Update()
@@ -501,6 +633,18 @@ namespace nCine::Backends
 					row = converted;
 					break;
 				}
+				case PixelLayout::Indexed8: {
+					std::uint8_t* converted = _rowBuffer.get();
+					const std::uint8_t* rowTables = _vgaDitherTable.get() + std::size_t((y + offsetY) & 3) * 4 * VgaDitherTableStride;
+					for (std::int32_t x = 0; x < copyWidth; x++) {
+						const std::uint32_t p = source[x];
+						const std::uint32_t r = (p >> 11) & 0x1F, g = (p >> 5) & 0x3F, b = p & 0x1F;
+						const std::uint8_t* t = rowTables + std::size_t(x & 3) * VgaDitherTableStride;
+						converted[x] = std::uint8_t(t[(r << 3) | (r >> 2)] + t[256 + ((g << 2) | (g >> 4))] + t[512 + ((b << 3) | (b >> 2))]);
+					}
+					row = converted;
+					break;
+				}
 			}
 #else
 			// The screen buffer is RGBA8, which is converted only here, once per pixel
@@ -510,6 +654,8 @@ namespace nCine::Backends
 				case PixelLayout::Rgb565:
 				case PixelLayout::Rgb555: ConvertRowHiColor(reinterpret_cast<std::uint32_t*>(_rowBuffer.get()), source, copyWidth, _hiColorTable.get()); break;
 				case PixelLayout::Xrgb8888: ConvertRowXrgb8888(reinterpret_cast<std::uint32_t*>(_rowBuffer.get()), source, copyWidth); break;
+				case PixelLayout::Indexed8: ConvertRowIndexed8(_rowBuffer.get(), source, copyWidth,
+					_vgaDitherTable.get() + std::size_t((y + offsetY) & 3) * 4 * VgaDitherTableStride); break;
 			}
 #endif
 			WriteScreen(pageOffset + std::uint32_t(y + offsetY) * _bytesPerRow + std::uint32_t(offsetX) * _bytesPerPixel, row, std::uint32_t(copyWidth) * _bytesPerPixel);
@@ -527,6 +673,11 @@ namespace nCine::Backends
 
 	void DosGfxDevice::WriteScreen(std::uint32_t offset, const void* data, std::uint32_t size)
 	{
+		if (_pixelLayout == PixelLayout::Indexed8) {
+			// The whole screen of mode 13h is in the first 64 KB, no banks
+			dosmemput(data, size, VgaMemory + offset);
+			return;
+		}
 		if (_framebufferSelector >= 0) {
 			movedata(_my_ds(), reinterpret_cast<std::uintptr_t>(data), _framebufferSelector, offset, size);
 			return;
@@ -571,7 +722,9 @@ namespace nCine::Backends
 		if (!SetMode(*mode)) {
 			// Back to what the preset picks, a screen there has to be
 			const ModeInfo* fallback = PickMode(0, 0);
-			FATAL_ASSERT_MSG(fallback != nullptr && SetMode(*fallback), "Cannot set a video mode");
+			if (fallback == nullptr || !SetMode(*fallback)) {
+				FATAL_ASSERT_MSG(SetVgaMode(), "Cannot set a video mode");
+			}
 		}
 		UpdateCurrentVideoMode();
 		UpdateMonitors();
@@ -616,7 +769,7 @@ namespace nCine::Backends
 	void DosGfxDevice::UpdateMonitors()
 	{
 		_numMonitors = 1;
-		_monitors[0].Name = "VESA";
+		_monitors[0].Name = (_pixelLayout == PixelLayout::Indexed8 ? "VGA" : "VESA");
 		_monitors[0].Position = Vector2i(0, 0);
 		_monitors[0].Scale = Vector2f(1.0f, 1.0f);
 

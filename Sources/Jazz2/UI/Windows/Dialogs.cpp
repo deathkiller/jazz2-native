@@ -74,8 +74,8 @@ namespace Jazz2::UI::Windows
 		_closeButton->Style = ButtonStyle::Flat;
 		// The title stays low, the cross is still easy to hit by its padding (see DialogCloseButton)
 		_closeButton->Width = _closeButton->Height = Theme::ButtonHeight - 2.0f;
-		// TRANSLATORS: Tooltip of the cross in the title of a dialog, with the key that closes it too
-		_closeButton->Tooltip = _x("editor", "Close (Esc)");
+		// TRANSLATORS: Tooltip of the cross in the title of a dialog, {} is the key that closes it too
+		_closeButton->Tooltip = _fx("editor", "Close ({})", "Esc"_s);
 		_titleBar->OnDragStart = [this](Vector2f) {
 			_dragOrigin = Vector2f(Bounds.X, Bounds.Y);
 		};
@@ -770,7 +770,8 @@ namespace Jazz2::UI::Windows
 			}
 			return true;
 		};
-		pathBox->Tooltip = _x("editor", "Type a path and press Enter to go there");
+		// TRANSLATORS: Tooltip of the path box of the file dialog, {} is the name of a key
+		pathBox->Tooltip = _fx("editor", "Type a path and press {} to go there", "Enter"_s);
 
 		auto* listRow = _content->Add<Stack>(Orientation::Horizontal, Theme::Spacing);
 		_list = listRow->Add<ScrollView>();

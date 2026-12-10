@@ -115,6 +115,11 @@ namespace Death { namespace IO {
 		if (bytesToWrite > 0 && (_mode == AccessMode::Writable || _mode == AccessMode::Growable)) {
 			if (_mode == AccessMode::Growable && _size < _pos + bytesToWrite) {
 				_size = _pos + bytesToWrite;
+				// Capacity grows geometrically, so that a run of small writes does not reallocate on every one of them
+				std::size_t capacity = arrayCapacity(_data);
+				if (std::size_t(_size) > capacity) {
+					arrayReserve(_data, std::size_t(_size) > capacity * 2 ? std::size_t(_size) : capacity * 2);
+				}
 				arrayResize(_data, Containers::NoInit, _size);
 			}
 

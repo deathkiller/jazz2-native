@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace Death::Containers::Literals;
+
 namespace Jazz2::Editor
 {
 	namespace
@@ -270,9 +272,10 @@ namespace Jazz2::Editor
 		DrawCellsOutline(painter, view, _start, _end, _erase ? Theme::Danger : Theme::Accent);
 	}
 
-	StringView ShapeTool::GetHint() const
+	String ShapeTool::GetHint() const
 	{
-		return _x("editor", "Drag to draw the shape, right-drag to erase it - Shift: 45 degrees or square");
+		// TRANSLATORS: Hint of the shape tool, {} is the name of a key
+		return _fx("editor", "Drag to draw the shape, right-drag to erase it - {}: 45 degrees or square", "Shift"_s);
 	}
 
 	void ShapeTool::BuildOptions(ToolOptionsBuilder& builder)

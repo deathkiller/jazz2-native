@@ -273,7 +273,8 @@ namespace Jazz2::Editor
 		PlayTestDebugOptions options = _playTest->GetDebugOptions();
 		options.Paused = !options.Paused;
 		_playTest->SetDebugOptions(options);
-		ShowMessage(options.Paused ? _x("editor", "Paused - F8 goes on frame by frame") : _x("editor", "Running again"));
+		// TRANSLATORS: Status message while the level played from the editor is paused, {} is the name of a key
+		ShowMessage(options.Paused ? _fx("editor", "Paused - {} goes on frame by frame", "F8"_s) : String(_x("editor", "Running again")));
 	}
 
 	void EditorSession::TeleportPlayTestPlayer()

@@ -111,9 +111,11 @@ namespace Jazz2::Editor
 					if (_session.GetActions().HasConflict(*_shown[index])) {
 						return String(_x("editor", "Another action has the same shortcut, only the first one in the list runs by it - click and press other keys"));
 					}
-					return String(_shown[index]->Scope == ActionScope::Play
-						? _x("editor", "The shortcut works while the level is played - click and press the keys of a new one, Backspace removes it, Esc keeps it")
-						: _x("editor", "Click and press the keys of a new shortcut, or a side button of the mouse - Backspace removes it, Esc keeps it"));
+					return (_shown[index]->Scope == ActionScope::Play
+						// TRANSLATORS: Tooltip of a shortcut in the Keyboard Shortcuts dialog, {0} and {1} are names of keys
+						? _fx("editor", "The shortcut works while the level is played - click and press the keys of a new one, {0} removes it, {1} keeps it", "Backspace"_s, "Esc"_s)
+						// TRANSLATORS: Tooltip of a shortcut in the Keyboard Shortcuts dialog, {0} and {1} are names of keys
+						: _fx("editor", "Click and press the keys of a new shortcut, or a side button of the mouse - {0} removes it, {1} keeps it", "Backspace"_s, "Esc"_s));
 				};
 				DrawRow = [this](Painter& painter, std::int32_t index, const Rectf& rect, bool selected, float hover) {
 					DrawShortcutRow(painter, index, rect, selected, hover);
@@ -451,8 +453,10 @@ namespace Jazz2::Editor
 		static const MouseHint MouseHints[] = {
 			// TRANSLATORS: Rows above the list of the Keyboard Shortcuts dialog, what is done (verbs) and by which mouse input
 			{ _x("editor", "Zoom"), _x("editor", "Mouse wheel") },
-			{ _x("editor", "Move the view"), _x("editor", "Middle drag, Space + drag") },
-			{ _x("editor", "Pick what's under the pointer"), _x("editor", "Alt + click") },
+			// TRANSLATORS: Mouse input in the Keyboard Shortcuts dialog, {} is the name of a key
+			{ _x("editor", "Move the view"), _fx("editor", "Middle drag, {} + drag", "Space"_s) },
+			// TRANSLATORS: Mouse input in the Keyboard Shortcuts dialog, {} is the name of a key
+			{ _x("editor", "Pick what's under the pointer"), _fx("editor", "{} + click", "Alt"_s) },
 			{ _x("editor", "Erase or pick"), _x("editor", "Right button") },
 		};
 		auto* hints = content->Add<Stack>(Orientation::Vertical, 1.0f);
@@ -465,8 +469,8 @@ namespace Jazz2::Editor
 		// A name to look for, or the keys of a shortcut ("Ctrl+S"), typed or pressed
 		auto* searchRow = content->Add<Stack>(Orientation::Horizontal, Theme::Spacing);
 		auto* search = searchRow->Add<TextBox>();
-		// TRANSLATORS: Placeholder of the search box in the Keyboard Shortcuts dialog, "Ctrl+S" is an example of a shortcut as the list shows it
-		search->Placeholder = _x("editor", "Search, or keys such as Ctrl+S...");
+		// TRANSLATORS: Placeholder of the search box in the Keyboard Shortcuts dialog, {} is an example of a shortcut as the list shows it
+		search->Placeholder = _fx("editor", "Search, or keys such as {}...", "Ctrl+S"_s);
 		search->Flex = 1.0f;
 		// Shorter on a small screen, by what's left between the rows above and the buttons
 		auto* scroll = content->Add<ScrollView>();

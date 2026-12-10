@@ -28,7 +28,7 @@ namespace Jazz2::Editor
 		void OnPointerUp(const ToolPointer& pointer) override;
 		void Cancel() override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 
 	private:
 		// A tile a click would paint, shown before it, by the cell of the view

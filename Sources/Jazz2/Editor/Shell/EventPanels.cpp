@@ -535,7 +535,8 @@ namespace Jazz2::Editor
 			grid->SetFilter(grid->GetCategory(), text);
 		};
 
-		auto* hint = Add<Label>(_x("editor", "Choose the event for the parameter - Esc cancels"), Theme::TextAccent);
+		// TRANSLATORS: Hint above the list of events while one is chosen for a parameter, {} is the name of a key
+		auto* hint = Add<Label>(_fx("editor", "Choose the event for the parameter - {} cancels", "Esc"_s), Theme::TextAccent);
 		hint->IsVisibleFunc = [s]() { return s->IsPickingEvent(); };
 		Add<EventShortcutStrip>(session);
 

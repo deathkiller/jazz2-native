@@ -263,7 +263,8 @@ namespace Jazz2::Editor
 		list->CountFunc = [state]() { return std::int32_t(state->Items.size()); };
 		list->RowText = [state](std::int32_t index) { return (index >= 0 && index < std::int32_t(state->Items.size()) ? state->GetName(state->Items[index].Record.Type) : String()); };
 		list->RowTooltip = [](std::int32_t index) {
-			return String(_x("editor", "Click to select the event and go to it, Ctrl+click to add it to the selection, Shift+click to select all from the last one"));
+			// TRANSLATORS: Tooltip of an event in the outline, {0} and {1} are names of keys
+			return _fx("editor", "Click to select the event and go to it, {0}+click to add it to the selection, {1}+click to select all from the last one", "Ctrl"_s, "Shift"_s);
 		};
 		list->DrawRow = [s, state](Painter& painter, std::int32_t index, const Rectf& row, bool picked, float hover) {
 			if (index < 0 || index >= std::int32_t(state->Items.size())) {

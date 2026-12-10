@@ -1201,6 +1201,24 @@ namespace Death { namespace Containers {
 		return *this;
 	}
 
+	DateTime& DateTime::Set(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour, std::int32_t minute, std::int32_t second, std::int32_t millisec, TimeZone tz) noexcept
+	{
+		if (tz.IsLocal()) {
+			return Set(year, month, day, hour, minute, second, millisec);
+		}
+
+		DEATH_ASSERT(month >= 0 && month < 12 && day > 0 && day <= Implementation::GetNumberOfDaysInMonth(month, year) &&
+			hour >= 0 && hour < 24 && minute >= 0 && minute < 60 && second >= 0 && second < 61 /* with leap second */ &&
+			millisec >= 0 && millisec < 1000, ("Invalid date \"{:.4}/{:.2}/{:.2} {:.2}:{:.2}:{:.2}.{:.3}\" specified", year, month, day, hour, minute, second, millisec), *this);
+
+		// A zone at a fixed distance from UTC takes no more than counting the days, the system has no say in it
+		_time = Implementation::GetTruncatedJDN(day, month, year);
+		_time -= EPOCH_JDN;
+		_time *= MILLISECONDS_PER_DAY;
+		_time += ((std::int64_t)(hour * MIN_PER_HOUR + minute) * SEC_PER_MIN + second - tz.GetOffset()) * 1000 + millisec;
+		return *this;
+	}
+
 	DateTime::Tm DateTime::Partitioned(TimeZone tz) const noexcept
 	{
 		if (!IsValid()) {
@@ -1208,7 +1226,8 @@ namespace Death { namespace Containers {
 		}
 
 #if !defined(DEATH_TARGET_VITA)
-		time_t time = GetTicks();
+		// Only the local zone needs the standard library, for its rules of daylight saving time
+		time_t time = (tz.IsLocal() ? GetTicks() : (time_t)-1);
 		if (time != (time_t)-1) {
 			struct tm temp;
 			if (const tm* tm = Implementation::TryGetTm(time, tz, &temp)) {
@@ -1261,9 +1280,13 @@ namespace Death { namespace Containers {
 		// Construct Tm from these values
 		Tm tm;
 		tm.Year = year;
-		tm.DayOfYear = dayOfYear - 1;
 		tm.Month = month - 1;
 		tm.Day = day;
+		// The day counted above is one of a year that starts in March
+		tm.DayOfYear = day - 1;
+		for (std::int32_t m = 0; m < tm.Month; m++) {
+			tm.DayOfYear += Implementation::GetNumberOfDaysInMonth(m, year);
+		}
 		tm.Millisecond = timeOnly % 1000;
 		timeOnly -= tm.Millisecond;
 		timeOnly /= 1000;

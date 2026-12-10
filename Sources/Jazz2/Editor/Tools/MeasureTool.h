@@ -49,7 +49,7 @@ namespace Jazz2::Editor
 		void Cancel() override;
 		bool IsBusy() const override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 		void BuildOptions(ToolOptionsBuilder& builder) override;
 
 		/**

@@ -728,7 +728,9 @@ namespace Jazz2::Editor
 					if (_index < std::int32_t(document.Layers.size()) && (document.Layers[_index].Record.Flags & Formats::LayerRecord::Visible) == 0) {
 						return _x("editor", "Hidden in the game, so it isn't shown here either - turn on Visible in game in the layer properties");
 					}
-					return _x("editor", "Show or hide the layer in the editor, Alt+click shows only this one");
+					// TRANSLATORS: Tooltip of the eye of a layer in the list of layers, {} is the name of a key
+					_tooltip = _fx("editor", "Show or hide the layer in the editor, {}+click shows only this one", "Alt"_s);
+					return _tooltip;
 				}
 				if (GetLockRect(scale).Contains(pos)) {
 					return _x("editor", "Lock the layer, so it can't be changed");
@@ -3362,11 +3364,12 @@ namespace Jazz2::Editor
 			painter.PushClip(hint);
 			// What the buttons of the gamepad do while it's used, how the tool is used by a mouse otherwise
 			// What the buttons of the gamepad or the fingers do while they're used, how the tool is used by a mouse otherwise
-			StringView text;
+			String text;
 			switch (_session.GetInputModality()) {
 				case InputModality::Gamepad:
-					// TRANSLATORS: Hint in the status bar while a gamepad is used, keep the names of the buttons as they are
-					text = _x("editor", "A: use - B: erase - X: pick - Y: next tool, hold for all - LB/RB: layer - LT/RT: zoom - Right stick: move view - Back: undo - Start: play");
+					// TRANSLATORS: Hint in the status bar while a gamepad is used, {0} to {9} are names of the buttons
+					text = _fx("editor", "{0}: use - {1}: erase - {2}: pick - {3}: next tool, hold for all - {4}/{5}: layer - {6}/{7}: zoom - Right stick: move view - {8}: undo - {9}: play",
+						"A"_s, "B"_s, "X"_s, "Y"_s, "LB"_s, "RB"_s, "LT"_s, "RT"_s, "Back"_s, "Start"_s);
 					break;
 				case InputModality::Touch:
 					text = _x("editor", "One finger: use the tool - Two: move and zoom - Tap with two: undo, three: redo - Hold: tools");

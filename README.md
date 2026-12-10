@@ -178,6 +178,15 @@ Alternatively, you can install it using <sub><sub>[![Homebrew](https://img.shiel
   * Alternatively, prepare the content in advance as described in [the developer documentation](https://de4th.dev/jazz2/docs/amiga.html#amiga-content) to skip the conversion, which takes far longer on these machines than on a desktop
 * Run `Jazz2`
 
+### MS-DOS
+* Download the game
+* Use [Content Swapper](https://de4th.dev/jazz2/swap/) to add the converted content of original *Jazz Jackrabbit 2* to the downloaded archive, otherwise the game only reports that the content is missing
+  * Alternatively, prepare the content in advance as described in [the developer documentation](https://de4th.dev/jazz2/docs/dos.html#dos-content)
+* Copy contents of the archive onto the hard disk, or mount the directory as a drive in *DOSBox-X*
+* Describe the sound card with the `BLASTER` variable (for example `SET BLASTER=A220 I5 D1 H5 T6`) and run `JAZZ2.EXE`, `CWSDPMI.EXE` has to stay next to it
+
+*The game requires a Pentium-class processor with an FPU. A VESA BIOS with a 15-bit, 16-bit or 32-bit color mode is recommended, otherwise the game falls back to 320×200 in 256 colors of plain VGA. Sound Blaster 16 or Sound Blaster 2.0/Pro is supported, without one the game runs silently. So far, it has been tested only in DOSBox-X.*
+
 ### Web (Emscripten)
 * Go to https://de4th.dev/jazz2/wasm/
 * Import episodes from original *Jazz Jackrabbit 2* directory in main menu to unlock additional content
@@ -297,6 +306,11 @@ Please refer to [the console documentation](https://de4th.dev/jazz2/docs/console
 The game also runs on **AmigaOS 3.x** (68k), **AmigaOS 4.1** and **MorphOS** (PowerPC). Each is cross-compiled with its own *CMake* toolchain file in `cmake/toolchains/` and stages a ready-to-run directory into `build/<target>/dist/`; the two PowerPC SDKs come as container images, so only the m68k toolchain has to be installed. The classic Amiga has a window and input backend of its own (Intuition + RTG) and an AHI audio backend; the PowerPC systems use SDL2 and render through the fixed-function OpenGL each of them provides.
 
 Please refer to [the Amiga documentation](https://de4th.dev/jazz2/docs/amiga.html) for the toolchains, the hardware each build targets, the system quirks each of them works around, and how they can be run under emulation.
+
+### MS-DOS
+The game also runs as a 32-bit protected-mode program on **MS-DOS**. It is cross-compiled with the [DJGPP toolchain](https://github.com/andrewwutw/build-djgpp/releases) and `cmake/toolchains/djgpp.cmake`, which stages a ready-to-run directory with `CWSDPMI.EXE` into `build/dos/dist/`. zlib has to be compiled for the target beforehand. It renders with the CPU `Software` rasterizer into a VESA framebuffer (or plain VGA, dithered to 256 colors) and has a Sound Blaster audio backend of its own. The game content is prepared in advance with *AssetPacker* (`--target=dos`, which shortens the file names to 8.3) and passed to the build with `NCINE_CONTENT_DIR` option.
+
+Please refer to [the MS-DOS documentation](https://de4th.dev/jazz2/docs/dos.html) for the toolchain, the build, the hardware requirements and how it can be run under emulation.
 
 ### Web (Emscripten)
 * Install [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) (preferably to `../emsdk/`)

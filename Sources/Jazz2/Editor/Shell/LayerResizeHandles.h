@@ -83,6 +83,8 @@ namespace Jazz2::Editor
 		bool _moving = false;
 		Vector2f _pressPos;
 		Vector2f _startLayerOffset;
+		// The returned tooltip, the key names are formatted into it
+		mutable String _tooltip;
 
 		// Whether the handles are there, see the class
 		bool IsActive() const;

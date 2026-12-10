@@ -56,7 +56,7 @@ namespace Jazz2::Editor
 		bool IsBusy() const override;
 		bool HasPointerCapture() const override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 		void BuildOptions(ToolOptionsBuilder& builder) override;
 
 		/** @brief Returns the line last clicked or laid, of the lines of the level, or -1 if it's not there anymore */

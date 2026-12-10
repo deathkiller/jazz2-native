@@ -17,6 +17,8 @@
 #include <cstdlib>
 #include <cstring>
 
+using namespace Death::Containers::Literals;
+
 namespace Jazz2::Editor
 {
 	namespace
@@ -1480,19 +1482,22 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView EventTool::GetHint() const
+	String EventTool::GetHint() const
 	{
 		if (_mode == Mode::MoveOffGrid) {
-			// TRANSLATORS: Hint while an event off the grid is dragged, X and Y are the keys held to snap only one axis
-			return _x("editor", "Shift: to the middle of the tile - hold X or Y: snap only that axis, with Shift to half tiles");
+			// TRANSLATORS: Hint while an event off the grid is dragged, {0}, {1} and {2} are names of keys, {1} and {2} are held to snap only that axis
+			return _fx("editor", "{0}: to the middle of the tile - hold {1} or {2}: snap only that axis, with {0} to half tiles", "Shift"_s, "X"_s, "Y"_s);
 		}
 		switch (GetSettings().EventMode) {
-			case EventPlaceMode::Rectangle: return _x("editor", "Drag over empty tiles: place the event on all of them - Shift: over events too - click an event: select it");
+			// TRANSLATORS: Hint of the event tool, {} is the name of a key
+			case EventPlaceMode::Rectangle: return _fx("editor", "Drag over empty tiles: place the event on all of them - {}: over events too - click an event: select it", "Shift"_s);
 			case EventPlaceMode::Fill: return _x("editor", "Click an empty tile: place the event on the area of such tiles joined to it - click an event: select it");
-			case EventPlaceMode::Select: return _x("editor", "Click or drag: select - Shift: add - Ctrl: toggle or take away - Drag selected events: move them - Right: erase - Alt: pick");
+			// TRANSLATORS: Hint of the event tool, "Right" is the right mouse button, {0}, {1} and {2} are names of keys
+			case EventPlaceMode::Select: return _fx("editor", "Click or drag: select - {0}: add - {1}: toggle or take away - Drag selected events: move them - Right: erase - {2}: pick", "Shift"_s, "Ctrl"_s, "Alt"_s);
 			default: break;
 		}
-		return _x("editor", "Click: place or select - Drag: move - Right: erase - Alt: pick - Ctrl: select more - Ctrl+Shift: place off the grid");
+		// TRANSLATORS: Hint of the event tool, "Right" is the right mouse button, {0}, {1} and {2} are names of keys
+		return _fx("editor", "Click: place or select - Drag: move - Right: erase - {0}: pick - {1}: select more - {1}+{2}: place off the grid", "Alt"_s, "Ctrl"_s, "Shift"_s);
 	}
 
 	void EventTool::BuildOptions(ToolOptionsBuilder& builder)

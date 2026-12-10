@@ -170,7 +170,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	StringView TilePixelTool::GetHint() const
+	String TilePixelTool::GetHint() const
 	{
 		return _x("editor", "Paint the pixels of the tile right in the level, everywhere it's seen changes - right-click erases");
 	}

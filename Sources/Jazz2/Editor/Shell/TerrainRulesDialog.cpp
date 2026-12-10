@@ -499,7 +499,8 @@ namespace Jazz2::Editor
 				rules.RenameTerrain(rules.GetCurrentTerrain(), name);
 				SaveRules(*s);
 			};
-			nameBox->Tooltip = _x("editor", "Name of the terrain, Enter renames it");
+			// TRANSLATORS: Tooltip of the name of a terrain, {} is the name of a key
+			nameBox->Tooltip = _fx("editor", "Name of the terrain, {} renames it", "Enter"_s);
 			auto* add = terrainRow->Add<Button>(StringView(), EditorIcon::Plus, [s]() {
 				TerrainRules& rules = s->GetSmartTiles().GetRules();
 				// TRANSLATORS: Name of a new terrain in the Terrain Rules dialog, {} is its number

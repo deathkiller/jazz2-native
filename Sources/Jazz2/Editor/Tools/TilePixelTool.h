@@ -41,7 +41,7 @@ namespace Jazz2::Editor
 		void Cancel() override;
 		bool IsBusy() const override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 
 		/** @brief Sets the tile, by its ID as the level file stores it, and what paints it, `nullptr` to stop */
 		void SetTarget(std::int32_t tileId, PaintFunction&& paint);

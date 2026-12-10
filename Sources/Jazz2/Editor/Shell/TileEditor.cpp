@@ -1384,7 +1384,8 @@ namespace Jazz2::Editor
 				// TRANSLATORS: Tooltips of the drawing tools of the tile editor, most start with the name of the tool
 				{ EditorIcon::Brush, EditTool::Pencil, _x("editor", "Pencil - the right button erases") },
 				{ EditorIcon::Path, EditTool::Line, _x("editor", "Line - the right button erases") },
-				{ EditorIcon::Rectangle, EditTool::Rectangle, _x("editor", "Rectangle, filled with Shift - the right button erases") },
+				// TRANSLATORS: {} is the name of a key
+				{ EditorIcon::Rectangle, EditTool::Rectangle, _fx("editor", "Rectangle, filled with {} - the right button erases", "Shift"_s) },
 				{ EditorIcon::Fill, EditTool::Fill, _x("editor", "Fill - the right button erases") },
 				{ EditorIcon::Wand, EditTool::Replace, _x("editor", "Replace a color everywhere in the tile - the right button erases it") },
 				{ EditorIcon::Select, EditTool::Select, _x("editor", "Select pixels and drag them to move them - the right button clears them") },

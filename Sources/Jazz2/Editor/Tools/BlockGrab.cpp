@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace Death::Containers::Literals;
+
 namespace Jazz2::Editor
 {
 	namespace
@@ -46,12 +48,12 @@ namespace Jazz2::Editor
 				}
 			}
 			if (events > 0) {
-				// TRANSLATORS: Status message after a block of tiles was grabbed as the brush with B, the first two {} are its width and height in tiles, the last one the number of events on it
-				session.ShowMessage(_fnx("editor", "Grabbed {}x{} tiles with {} event - Shift+click paints the empty tiles too",
-					"Grabbed {}x{} tiles with {} events - Shift+click paints the empty tiles too", events, stamp.Width, stamp.Height, events));
+				// TRANSLATORS: Status message after a block of tiles was grabbed as the brush with B, {0} and {1} are its width and height in tiles, {2} the number of events on it, {3} is the name of a key
+				session.ShowMessage(_fnx("editor", "Grabbed {0}x{1} tiles with {2} event - {3}+click paints the empty tiles too",
+					"Grabbed {0}x{1} tiles with {2} events - {3}+click paints the empty tiles too", events, stamp.Width, stamp.Height, events, "Shift"_s));
 			} else {
-				// TRANSLATORS: Status message after a block of tiles was grabbed as the brush with B, {} are its width and height in tiles
-				session.ShowMessage(_fx("editor", "Grabbed {}x{} tiles - Shift+click paints the empty tiles too", stamp.Width, stamp.Height));
+				// TRANSLATORS: Status message after a block of tiles was grabbed as the brush with B, {0} and {1} are its width and height in tiles, {2} is the name of a key
+				session.ShowMessage(_fx("editor", "Grabbed {0}x{1} tiles - {2}+click paints the empty tiles too", stamp.Width, stamp.Height, "Shift"_s));
 			}
 		}
 	}
@@ -329,10 +331,11 @@ namespace Jazz2::Editor
 		EditorAction* action = _session.GetActions().Find(ActionIds::EditGrabBlock);
 		String key = (action != nullptr ? action->Key.ToString() : String());
 		if (key.empty()) {
-			_session.ShowMessage(_x("editor", "Again at the other corner grabs the block, Esc cancels"));
+			// TRANSLATORS: Status message after the first corner of a block of tiles was marked, {} is the name of a key
+			_session.ShowMessage(_fx("editor", "Again at the other corner grabs the block, {} cancels", "Esc"_s));
 		} else {
-			// TRANSLATORS: Status message after the first corner of a block of tiles was marked, {} is the keyboard shortcut of grabbing a block, such as B
-			_session.ShowMessage(_fx("editor", "{} at the other corner grabs the block, Esc cancels", key));
+			// TRANSLATORS: Status message after the first corner of a block of tiles was marked, {0} is the keyboard shortcut of grabbing a block, such as B, {1} is the name of a key
+			_session.ShowMessage(_fx("editor", "{0} at the other corner grabs the block, {1} cancels", key, "Esc"_s));
 		}
 	}
 }

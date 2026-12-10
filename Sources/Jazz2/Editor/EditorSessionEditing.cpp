@@ -55,7 +55,8 @@ namespace Jazz2::Editor
 		_eventPick = Death::move(callback);
 		_pickerPanel = PickerPanel::Events;
 		// The picker panel can be on either side, floating or in a drawer, its tab is named the same anywhere
-		ShowMessage(_x("editor", "Choose the event in the Events tab, Esc cancels"));
+		// TRANSLATORS: Status message, {} is the name of a key
+		ShowMessage(_fx("editor", "Choose the event in the Events tab, {} cancels", "Esc"_s));
 	}
 
 	void EditorSession::OnEventChosen(EventType type)

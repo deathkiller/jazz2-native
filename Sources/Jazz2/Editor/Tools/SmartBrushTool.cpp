@@ -135,7 +135,7 @@ namespace Jazz2::Editor
 		DrawCellsOutline(painter, view, hover.Cell, hover.Cell, (_stroke != nullptr && _erase) ? Theme::Danger : Theme::Cursor);
 	}
 
-	StringView SmartBrushTool::GetHint() const
+	String SmartBrushTool::GetHint() const
 	{
 		SmartTileModel& model = _host.GetSmartTiles();
 		if (!model.IsReady()) {

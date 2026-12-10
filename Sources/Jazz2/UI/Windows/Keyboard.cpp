@@ -56,14 +56,13 @@ namespace Jazz2::UI::Windows
 			}
 		}
 		auto* line = Add<Stack>(Orientation::Horizontal, 2.0f);
-		// TRANSLATORS: Keys of the keyboard on the screen, as a real keyboard names them
-		auto* shift = line->Add<KeyButton>(_x("editor", "Shift"), StockIcon::ArrowUp, [this]() {
+		// Names of keys aren't translated, as the shortcuts show them
+		auto* shift = line->Add<KeyButton>("Shift"_s, StockIcon::ArrowUp, [this]() {
 			_shift = !_shift;
 			UpdateLetters();
 		});
 		shift->IsCheckedFunc = [this]() { return _shift; };
-		// TRANSLATORS: Key of the keyboard on the screen, the space bar, as a real keyboard names it
-		auto* space = line->Add<KeyButton>(_x("editor", "Space"), StockIcon::None, [this]() { Type(" "_s); });
+		auto* space = line->Add<KeyButton>("Space"_s, StockIcon::None, [this]() { Type(" "_s); });
 		space->Flex = 1.0f;
 		// TRANSLATORS: Tooltip of a key of the keyboard on the screen, moves the text cursor one character to the left
 		line->Add<KeyButton>(StringView(), StockIcon::ChevronLeft, [this]() { Press(Keys::Left); })->Tooltip = _x("editor", "Move left");

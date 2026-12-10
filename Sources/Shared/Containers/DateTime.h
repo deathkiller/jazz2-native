@@ -170,6 +170,8 @@ namespace Death { namespace Containers {
 		 * @param milliseconds Milliseconds after the second (0-999)
 		 */
 		inline DateTime(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour = 0, std::int32_t minute = 0, std::int32_t second = 0, std::int32_t milliseconds = 0) noexcept;
+		/** @brief Creates @ref DateTime structure from individual parts of a time in the given time zone */
+		inline DateTime(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour, std::int32_t minute, std::int32_t second, std::int32_t milliseconds, TimeZone tz) noexcept;
 
 #if defined(DEATH_TARGET_WINDOWS) || defined(DOXYGEN_GENERATING_OUTPUT)
 		/**
@@ -231,6 +233,13 @@ namespace Death { namespace Containers {
 		 * @param millisec Milliseconds after the second (0-999)
 		 */
 		DateTime& Set(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour = 0, std::int32_t minute = 0, std::int32_t second = 0, std::int32_t millisec = 0) noexcept;
+		/**
+		 * @brief Sets @ref DateTime structure from individual parts of a time in the given time zone
+		 *
+		 * A zone other than the local one is at a fixed distance from UTC, so the system's time
+		 * zone rules are not asked - much cheaper for many values, and the same on every computer.
+		 */
+		DateTime& Set(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour, std::int32_t minute, std::int32_t second, std::int32_t millisec, TimeZone tz) noexcept;
 
 		/** @brief Sets the year component of the date represented by this instance */
 		DateTime& SetYear(std::int32_t year) noexcept;
@@ -499,6 +508,11 @@ namespace Death { namespace Containers {
 	inline DateTime::DateTime(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour, std::int32_t minute, std::int32_t second, std::int32_t milliseconds) noexcept
 	{
 		Set(year, month, day, hour, minute, second, milliseconds);
+	}
+
+	inline DateTime::DateTime(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour, std::int32_t minute, std::int32_t second, std::int32_t milliseconds, TimeZone tz) noexcept
+	{
+		Set(year, month, day, hour, minute, second, milliseconds, tz);
 	}
 
 	constexpr std::int64_t DateTime::ToUnixMilliseconds() const noexcept

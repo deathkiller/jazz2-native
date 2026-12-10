@@ -79,7 +79,7 @@ namespace Jazz2::Editor
 		void OnPointerUp(const ToolPointer& pointer) override;
 		void Cancel() override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 		void BuildOptions(ToolOptionsBuilder& builder) override;
 
 	private:
@@ -110,7 +110,7 @@ namespace Jazz2::Editor
 		void Cancel() override;
 		bool IsBusy() const override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 		void BuildOptions(ToolOptionsBuilder& builder) override;
 
 	private:
@@ -131,7 +131,7 @@ namespace Jazz2::Editor
 		EditorToolType GetType() const override;
 		void OnPointerDown(const ToolPointer& pointer) override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 		void BuildOptions(ToolOptionsBuilder& builder) override;
 	};
 
@@ -150,7 +150,7 @@ namespace Jazz2::Editor
 		void Cancel() override;
 		bool IsBusy() const override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 
 	private:
 		bool _dragging;
@@ -173,7 +173,7 @@ namespace Jazz2::Editor
 		void Cancel() override;
 		bool IsBusy() const override;
 		void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 
 	private:
 		bool _dragging;
@@ -238,7 +238,7 @@ namespace Jazz2::Editor
 
 		EditorToolType GetType() const override;
 		void OnPointerDown(const ToolPointer& pointer) override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 		void BuildOptions(ToolOptionsBuilder& builder) override;
 	};
 
@@ -256,7 +256,7 @@ namespace Jazz2::Editor
 		void OnPointerUp(const ToolPointer& pointer) override;
 		void Cancel() override;
 		bool IsBusy() const override;
-		StringView GetHint() const override;
+		String GetHint() const override;
 
 	private:
 		bool _dragging;

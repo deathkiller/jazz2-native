@@ -734,8 +734,8 @@ namespace Jazz2::Editor
 			bookmark.Y = std::int32_t(center.Y);
 			bookmark.Slot = std::uint8_t(slot);
 		});
-		// TRANSLATORS: Status message, both {} are the number of the bookmark, 1 to 9, the second one is also its key
-		session.ShowMessage(_fx("editor", "Bookmark {} set, Ctrl+{} goes back to it", slot, slot));
+		// TRANSLATORS: Status message, {0} is the number of the bookmark, 1 to 9, also its key, {1} is the name of a key
+		session.ShowMessage(_fx("editor", "Bookmark {0} set, {1}+{0} goes back to it", slot, "Ctrl"_s));
 	}
 
 	bool GoToBookmark(IEditorContext& session, std::int32_t slot)
@@ -750,8 +750,8 @@ namespace Jazz2::Editor
 				return true;
 			}
 		}
-		// TRANSLATORS: Status message, both {} are the number of the bookmark, 1 to 9, the second one is also its key
-		session.ShowMessage(_fx("editor", "Bookmark {} isn't set, Ctrl+Shift+{} sets it", slot, slot));
+		// TRANSLATORS: Status message, {0} is the number of the bookmark, 1 to 9, also its key, {1} and {2} are names of keys
+		session.ShowMessage(_fx("editor", "Bookmark {0} isn't set, {1}+{2}+{0} sets it", slot, "Ctrl"_s, "Shift"_s));
 		return false;
 	}
 
@@ -874,8 +874,8 @@ namespace Jazz2::Editor
 				// TRANSLATORS: Button in the Navigator dialog, sets the bookmark to the middle of the view (verb), keep it short
 				auto* set = row->Add<Button>(_x("editor", "Set"), EditorIcon::None, [s, slot]() { SetBookmark(*s, slot); });
 				set->Style = ButtonStyle::Flat;
-				// TRANSLATORS: Tooltip of the Set button of a bookmark in the Navigator dialog, {} is the number of the bookmark as a key of its shortcut
-				set->Tooltip = _fx("editor", "The middle of the view, Ctrl+Shift+{}", slot);
+				// TRANSLATORS: Tooltip of the Set button of a bookmark in the Navigator dialog, {0} is the number of the bookmark as a key of its shortcut, {1} and {2} are names of keys
+				set->Tooltip = _fx("editor", "The middle of the view, {1}+{2}+{0}", slot, "Ctrl"_s, "Shift"_s);
 				if (isSet) {
 					row->Add<Button>(StringView(), EditorIcon::Delete, [s, slot]() {
 						// TRANSLATORS: Name of an undo step in the history, a bookmark was removed

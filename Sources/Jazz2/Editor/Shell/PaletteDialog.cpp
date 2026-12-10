@@ -1242,7 +1242,8 @@ namespace Jazz2::Editor
 			});
 			swap->Style = ButtonStyle::Flat;
 			swap->Flex = 1.0f;
-			swap->Tooltip = _x("editor", "Swap the first and the last picked entry, Shift+click picks the other one");
+			// TRANSLATORS: Tooltip of the Swap button of the palette dialog, {} is the name of a key
+			swap->Tooltip = _fx("editor", "Swap the first and the last picked entry, {}+click picks the other one", "Shift"_s);
 			swap->IsEnabledFunc = [canMove, selection]() { return canMove() && selection->First() != selection->Last(); };
 			auto* keepLook = levelTools->Add<CheckBox>(_x("editor", "Keep the look of the level"), [usage]() { return usage->KeepLook; }, [usage](bool value) { usage->KeepLook = value; });
 			keepLook->Tooltip = _x("editor", "Moved colors take their pixels with them, the tiles of the default tile set the level shows are changed in this level for it - "
