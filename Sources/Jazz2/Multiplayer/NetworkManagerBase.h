@@ -148,6 +148,22 @@ namespace Jazz2::Multiplayer
 		/** @brief Disposes all active connections */
 		virtual void Dispose();
 
+		/**
+		 * @brief Services the transport and dispatches every pending event to the handler
+		 *
+		 * Has an effect only with @ref WITH_POLLED_NETWORKING, where no network thread exists - call it once
+		 * per frame from the main loop, outside of any handler callback. The handler can be called from it,
+		 * so it must not dispose the manager synchronously.
+		 */
+		void Poll();
+		/**
+		 * @brief Sends all queued packets right away
+		 *
+		 * Has an effect only with @ref WITH_POLLED_NETWORKING - call it once per frame after the game
+		 * update, otherwise the packets queued during the frame would wait for the next @ref Poll().
+		 */
+		void Flush();
+
 		/** @brief Returns state of network connection */
 		NetworkState GetState() const;
 		/** @brief Returns mean round trip time to the server, in milliseconds */
@@ -251,11 +267,17 @@ namespace Jazz2::Multiplayer
 		};
 
 		_ENetHost* _host;
+#	if defined(WITH_THREADS)
 		Thread _thread;
+#	endif
 		SmallVector<Peer, 1> _connectedPeers;
 		SmallVector<KickedPeer, 0> _kickedPeers;	/**< Guarded by `_lock` */
 #	if defined(WITH_ONLINE_MULTIPLAYER)
 		SmallVector<ENetAddress, 0> _desiredEndpoints;
+		// Client connection in progress, see ServiceClient()
+		std::int32_t _connectIndex;
+		std::uint32_t _connectDeadline;
+		Reason _clientReason;
 #	endif
 #endif
 		NetworkState _state;
@@ -334,8 +356,18 @@ namespace Jazz2::Multiplayer
 		/** @brief Forgets a kick of a peer whose handle is being reused by a new connection */
 		void ForgetKickReason(const Peer& peer);
 
+#	if defined(WITH_ONLINE_MULTIPLAYER)
+		// Each returns `false` once the connection is over, the caller then calls the matching Finish*()
+		bool ServiceClient(std::uint32_t connectTimeoutMs);
+		void FinishClient();
+		bool ServiceServer();
+		void FinishServer();
+#	endif
+
+#	if defined(WITH_THREADS)
 		static void OnClientThread(void* param);
 		static void OnServerThread(void* param);
+#	endif
 #	if defined(WITH_WEBSOCKET)
 		static void OnClientWsThread(void* param);
 #	endif

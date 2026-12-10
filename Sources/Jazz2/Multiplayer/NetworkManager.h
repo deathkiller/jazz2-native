@@ -140,6 +140,14 @@ namespace Jazz2::Multiplayer
 		static MpGameMode StringToGameMode(StringView value);
 		/** @brief Converts UUID to the string representation */
 		static String UuidToString(StaticArrayView<Uuid::Size, Uuid::Type> uuid);
+		/** @brief Returns name of the directory that keeps the files of a server, see @ref GetDownloadedAssetPath() */
+		static String GetServerDirectoryName(StaticArrayView<Uuid::Size, Uuid::Type> serverId);
+		/**
+		 * @brief Returns where a file downloaded from a server is stored
+		 *
+		 * On MS-DOS, a name that doesn't fit 8.3 is replaced by a hash of it, keeping its extension.
+		 */
+		static String GetDownloadedAssetPath(StaticArrayView<Uuid::Size, Uuid::Type> serverId, StringView path);
 
 		/** @brief Version of the transport a client connects with and a server lets in, see @ref AcceptServerPeer() */
 		static constexpr std::uint32_t TransportProtocolVersion = 1;

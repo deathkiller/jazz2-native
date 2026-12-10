@@ -2478,11 +2478,24 @@ if(WITH_MULTIPLAYER)
 			message(STATUS "Building the game with online multiplayer support")
 		endif()
 		
-		if(NINTENDO_SWITCH OR NINTENDO_3DS OR NINTENDO_WIIU OR PLATFORM_PSP OR VITA)
-			# None of these five stacks has IPv6 in it - sceNetInet on the two Sony handhelds has no address
-			# family for it at all, and neither libctru's nor wut's <netinet/in.h> declares in6_addr - so ENet
-			# is built on its IPv4 arm
+		if(NINTENDO_SWITCH OR NINTENDO_3DS OR NINTENDO_WIIU OR PLATFORM_PSP OR VITA OR PLATFORM_DOS)
+			# None of these stacks has IPv6 in it - sceNetInet on the two Sony handhelds has no address
+			# family for it at all, and neither libctru's nor wut's <netinet/in.h> declares in6_addr, Watt-32
+			# is built without it - so ENet is built on its IPv4 arm
 			target_compile_definitions(${NCINE_APP} PUBLIC "ENET_IPV6=0")
+			if(PLATFORM_DOS)
+				# Watt-32 (BSD sockets over a packet driver) is built by hand into DJGPP_DEPS/watt32 (see Docs/Dos.dox),
+				# its headers shadow some of DJGPP's on purpose, so they stay out of the common include directory
+				if(NOT EXISTS "${DJGPP_DEPS}/watt32/inc/tcp.h" OR NOT EXISTS "${DJGPP_DEPS}/watt32/lib/libwatt.a")
+					message(FATAL_ERROR "Watt-32 not found in \"${DJGPP_DEPS}/watt32\", build it (see Docs/Dos.dox) or set WITH_ONLINE_MULTIPLAYER to OFF")
+				endif()
+				target_include_directories(${NCINE_APP} BEFORE PRIVATE "${DJGPP_DEPS}/watt32/inc")
+				# Without its `byte`, `word` and `dword` macros, which break any code using these names
+				target_compile_definitions(${NCINE_APP} PRIVATE "WATT32_NO_OLDIES")
+				target_link_libraries(${NCINE_APP} PRIVATE "${DJGPP_DEPS}/watt32/lib/libwatt.a")
+				list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosNetwork.h)
+				list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosNetwork.cpp)
+			endif()
 		elseif(WIN32)
 			# Link to IP Helper API library and Windows Sockets 2 library (only the enet transport needs them)
 			target_link_libraries(${NCINE_APP} PRIVATE iphlpapi ws2_32)

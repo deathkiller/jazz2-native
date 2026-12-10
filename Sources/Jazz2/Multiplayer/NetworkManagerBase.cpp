@@ -42,6 +42,8 @@
 #	elif defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_WIIU)
 #		include <unistd.h>		// gethostid()
 #		include <arpa/inet.h>
+#	elif defined(DEATH_TARGET_DOS)
+#		include "../../nCine/Backends/Dos/DosNetwork.h"
 #	elif !defined(DEATH_TARGET_EMSCRIPTEN)
 #		include <ifaddrs.h>
 #	endif
@@ -183,6 +185,9 @@ namespace Jazz2::Multiplayer
 		:
 #if !defined(DEATH_TARGET_EMSCRIPTEN)
 		_host(nullptr),
+#	if defined(WITH_ONLINE_MULTIPLAYER)
+		_connectIndex(0), _connectDeadline(0), _clientReason(Reason::Unknown),
+#	endif
 #endif
 		_state(NetworkState::None), _handler(nullptr)
 	{
@@ -296,6 +301,15 @@ namespace Jazz2::Multiplayer
 
 		_desiredEndpoints.clear();
 
+#		if defined(DEATH_TARGET_DOS)
+		if (!Backends::DosNetwork::EnsureInitialized()) {
+			OnPeerDisconnected({}, Reason::ConnectionLost);
+			_state = NetworkState::None;
+			_handler = nullptr;
+			return;
+		}
+#		endif
+
 #		if defined(DEATH_TARGET_PSP)
 		if (_adhocMode) {
 			// An ad hoc endpoint is "GROUP/MAC": the group is joined by the client thread before it connects
@@ -372,6 +386,11 @@ namespace Jazz2::Multiplayer
 		// first line cannot be told apart without this
 		LOGD("Resolved {} endpoint(s), starting the client thread", _desiredEndpoints.size());
 
+		_connectIndex = 0;
+		_clientReason = Reason::ConnectionTimedOut;
+
+		// With WITH_POLLED_NETWORKING the connection is advanced by Poll() instead
+#		if !defined(WITH_POLLED_NETWORKING)
 		_thread = Thread(NetworkManagerBase::OnClientThread, this);
 		if (!_thread) {
 			// Nobody would report this connection's fate otherwise - the client thread is what does, and it
@@ -381,6 +400,7 @@ namespace Jazz2::Multiplayer
 			_state = NetworkState::None;
 			OnPeerDisconnected({}, Reason::ConnectionTimedOut);
 		}
+#		endif
 #	endif
 #else
 		// Online multiplayer (transport) is not compiled into this build
@@ -496,6 +516,12 @@ namespace Jazz2::Multiplayer
 			return false;
 		}
 
+#	if defined(DEATH_TARGET_DOS)
+		if (!Backends::DosNetwork::EnsureInitialized()) {
+			return false;
+		}
+#	endif
+
 		ENetAddress addr = {};
 		addr.host = ENET_HOST_ANY;
 		addr.port = port;
@@ -510,7 +536,10 @@ namespace Jazz2::Multiplayer
 
 		_handler = handler;
 		_state = NetworkState::Listening;
+		_connectedPeers.reserve(16);
+#	if !defined(WITH_POLLED_NETWORKING)
 		_thread = Thread(NetworkManagerBase::OnServerThread, this);
+#	endif
 		return true;
 #else
 		// Creating a server requires the online transport (not available on Emscripten or in local-only builds)
@@ -548,7 +577,8 @@ namespace Jazz2::Multiplayer
 			OnPeerDisconnected(Peer::FromWebSocket(1), Reason::Disconnected);
 		}
 #	else
-		if (_host == nullptr
+		// A client still resolving its first endpoint has no host yet, but its connection is running already
+		if (_host == nullptr && _state != NetworkState::Connecting
 #		if defined(WITH_WEBSOCKET)
 			&& _wsClient == nullptr
 #		endif
@@ -556,8 +586,18 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
+		NetworkState prevState = _state;
 		_state = NetworkState::None;
+#		if defined(WITH_POLLED_NETWORKING)
+		if (prevState == NetworkState::Listening) {
+			FinishServer();
+		} else {
+			FinishClient();
+		}
+#		else
+		static_cast<void>(prevState);
 		_thread.Join();
+#		endif
 
 		_host = nullptr;
 #		if defined(DEATH_TARGET_PSP)
@@ -570,6 +610,39 @@ namespace Jazz2::Multiplayer
 #endif
 
 		_handler = nullptr;
+	}
+
+	void NetworkManagerBase::Poll()
+	{
+#if defined(WITH_POLLED_NETWORKING)
+#	if defined(DEATH_TARGET_DOS)
+		Backends::DosNetwork::Update();
+#	endif
+		switch (_state) {
+			case NetworkState::Listening:
+				if (_host != nullptr && !ServiceServer()) {
+					FinishServer();
+				}
+				break;
+			case NetworkState::Connecting:
+			case NetworkState::Connected:
+				if (!ServiceClient(0)) {
+					FinishClient();
+				}
+				break;
+			default:
+				break;
+		}
+#endif
+	}
+
+	void NetworkManagerBase::Flush()
+	{
+#if defined(WITH_POLLED_NETWORKING)
+		if (_host != nullptr) {
+			enet_host_flush(_host);
+		}
+#endif
 	}
 
 	bool NetworkManagerBase::SetAdhocMode(bool enabled)
@@ -771,13 +844,13 @@ namespace Jazz2::Multiplayer
 			} else {
 				LOGW("Failed to get server endpoints");
 			}
-#	elif defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_WIIU)
+#	elif defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_DOS)
 			// The same single address as on the two Sony handhelds - libctru has no interface list either, and
 			// reports the one address the WLAN got as gethostid() (0.0.0.0 while the console is offline); wut
-			// on the Wii U is the same, its gethostid() asks nn::ac for the assigned address
+			// on the Wii U is the same, its gethostid() asks nn::ac for the assigned address, and so does Watt-32
 			struct in_addr ctrAddr;
 			ctrAddr.s_addr = std::uint32_t(::gethostid());
-			if (ctrAddr.s_addr != 0) {
+			if (ctrAddr.s_addr != 0 && ctrAddr.s_addr != INADDR_NONE) {
 				String addressString = AddressToString(ctrAddr, _host->address.port);
 				LOGI("Found 1 interface:");
 				LOGI(" -\t{}", addressString);
@@ -1897,6 +1970,290 @@ namespace Jazz2::Multiplayer
 #	endif
 
 #	if defined(WITH_ONLINE_MULTIPLAYER)
+	bool NetworkManagerBase::ServiceClient(std::uint32_t connectTimeoutMs)
+	{
+		ENetEvent ev{};
+
+		while (_state == NetworkState::Connecting) {
+			// A host exists only while an endpoint is being tried
+			if (_host == nullptr) {
+				if (_connectIndex >= std::int32_t(_desiredEndpoints.size())) {
+					return false;
+				}
+
+				ENetAddress& addr = _desiredEndpoints[_connectIndex];
+				LOGI("Connecting to {} ({}/{})", AddressToString(addr, true), _connectIndex + 1, _desiredEndpoints.size());
+
+				_host = enet_host_create(nullptr, 1, std::size_t(NetworkChannel::Count), 0, 0);
+				if (_host == nullptr) {
+					LOGE("Failed to create multiplayer client");
+					_clientReason = Reason::InvalidParameter;
+					return false;
+				}
+
+				if (enet_host_connect(_host, &addr, std::size_t(NetworkChannel::Count), _clientData) == nullptr) {
+					enet_host_destroy(_host);
+					_host = nullptr;
+					_connectIndex++;
+					continue;
+				}
+				_connectDeadline = enet_time_get() + 10000;
+			}
+
+			std::int32_t result = enet_host_service(_host, &ev, connectTimeoutMs);
+			if (result > 0 && ev.type == ENET_EVENT_TYPE_CONNECT) {
+				{
+					// The main thread may already be iterating _connectedPeers in SendTo() under _lock
+					std::unique_lock lock(_lock);
+					_connectedPeers.push_back(Peer(ev.peer));
+				}
+				_clientReason = Reason::Unknown;
+				_state = NetworkState::Connected;
+				OnPeerConnected(ev.peer, ev.data);
+				break;
+			}
+
+			if (result < 0 || (result > 0 && (ev.type == ENET_EVENT_TYPE_DISCONNECT || ev.type == ENET_EVENT_TYPE_DISCONNECT_TIMEOUT)) ||
+				std::int32_t(enet_time_get() - _connectDeadline) >= 0) {
+				// This endpoint failed, the next one gets a new host
+				LOGW("Cannot connect to {} (result {}, event {})", AddressToString(_desiredEndpoints[_connectIndex], true),
+					result, result > 0 ? std::int32_t(ev.type) : 0);
+				enet_host_destroy(_host);
+				_host = nullptr;
+				_connectIndex++;
+				continue;
+			}
+
+			if (connectTimeoutMs == 0) {
+				return true;
+			}
+		}
+
+		while DEATH_LIKELY(_state == NetworkState::Connected) {
+			std::int32_t result;
+			{
+				std::unique_lock lock(_lock);
+				result = enet_host_service(_host, &ev, 0);
+			}
+
+			if DEATH_UNLIKELY(result <= 0) {
+				if DEATH_UNLIKELY(result < 0) {
+#if defined(DEATH_TARGET_PSP)
+					// The socket error behind it, which the firmware keeps separately from the C library's errno
+					LOGE("[MP] enet_host_service() returned {} (socket error {}, errno {})", result, sceNetInetGetErrno(), errno);
+#elif defined(DEATH_TARGET_VITA)
+					// The firmware's own error code (SCE_NET_ERROR_*), which newlib's wrappers map onto errno
+					LOGE("[MP] enet_host_service() returned {} (socket error 0x{:.8x}, errno {})", result, std::uint32_t(*sceNetErrnoLoc()), errno);
+#elif defined(DEATH_TARGET_3DS)
+					// The socket call that failed logs its own errno (see enet_socket_send/receive in enet.h)
+					LOGE("[MP] enet_host_service() returned {} (errno {})", result, errno);
+#else
+					LOGE("[MP] enet_host_service() returned {}", result);
+#endif
+					_clientReason = Reason::ConnectionLost;
+					return false;
+				}
+				return true;
+			}
+
+			switch (ev.type) {
+				case ENET_EVENT_TYPE_RECEIVE: {
+					// A valid packet carries at least the 1-byte packet-type prefix. Drop empty packets so the
+					// data[0] read and exceptPrefix(1) slice below can't run out of bounds - a malicious or buggy
+					// peer can legally send a zero-length packet, and exceptPrefix(1) on it would otherwise yield a
+					// SIZE_MAX-length view in release builds (the bounds check is compiled out).
+					if (ev.packet->dataLength >= 1) {
+						auto data = arrayView(ev.packet->data, ev.packet->dataLength);
+						_handler->OnPacketReceived(ev.peer, ev.channelID, data[0], data.exceptPrefix(1));
+					}
+					enet_packet_destroy(ev.packet);
+					break;
+				}
+				case ENET_EVENT_TYPE_DISCONNECT:
+					_state = NetworkState::None;
+					_clientReason = (Reason)ev.data;
+					break;
+				case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+					_state = NetworkState::None;
+					_clientReason = Reason::ConnectionLost;
+					break;
+			}
+		}
+
+		return false;
+	}
+
+	void NetworkManagerBase::FinishClient()
+	{
+		Reason reason = _clientReason;
+		if DEATH_UNLIKELY(!_connectedPeers.empty()) {
+			// Called before taking _lock, because the handler acquires its own lock internally
+			OnPeerDisconnected(_connectedPeers[0], reason);
+		} else {
+			if (reason == Reason::ConnectionTimedOut) {
+				LOGE("Failed to connect to the server");
+			}
+			_state = NetworkState::None;
+			OnPeerDisconnected({}, reason);
+		}
+
+		{
+			// Serialize the teardown with the main-thread send paths, which use _connectedPeers/_host under _lock
+			std::unique_lock lock(_lock);
+			for (const Peer& p : _connectedPeers) {
+				enet_peer_disconnect_now(p._enet, (std::uint32_t)Reason::Disconnected);
+			}
+			_connectedPeers.clear();
+
+			if (_host != nullptr) {
+				enet_host_destroy(_host);
+				_host = nullptr;
+			}
+		}
+		_handler = nullptr;
+
+		LOGD("[MP] Client connection closed: {} ({})", NetworkManagerBase::ReasonToString(reason), reason);
+	}
+
+	bool NetworkManagerBase::ServiceServer()
+	{
+		ENetEvent ev{};
+		while DEATH_LIKELY(_state != NetworkState::None) {
+			std::int32_t result;
+			{
+				std::unique_lock lock(_lock);
+				result = enet_host_service(_host, &ev, 0);
+			}
+
+			if DEATH_UNLIKELY(result <= 0) {
+				if DEATH_UNLIKELY(result < 0) {
+					LOGE("[MP] enet_host_service() returned {}", result);
+
+					// Server failed, try to recreate it
+					SmallVector<Peer, 1> peersSnapshot;
+					{
+						std::unique_lock lock(_lock);
+						std::swap(peersSnapshot, _connectedPeers);
+					}
+					for (const Peer& p : peersSnapshot) {
+#		if defined(WITH_WEBSOCKET)
+						if DEATH_LIKELY(!p.IsWebSocket())
+#		endif
+						{
+							OnPeerDisconnected(p, TakeKickReason(p, Reason::ConnectionLost));
+						}
+					}
+					ENetAddress addr = _host->address;
+					{
+						std::unique_lock lock(_lock);
+						enet_host_destroy(_host);
+						_host = enet_host_create(&addr, MaxPeerCount, std::size_t(NetworkChannel::Count), 0, 0);
+					}
+
+					if (_host == nullptr) {
+						LOGE("Failed to recreate multiplayer server");
+						return false;
+					}
+				}
+#		if defined(WITH_WEBSOCKET)
+				ProcessWsQueue(_handler);
+#		endif
+				return true;
+			}
+
+			switch (ev.type) {
+				case ENET_EVENT_TYPE_CONNECT: {
+					ForgetKickReason(ev.peer);
+					ConnectionResult result = OnPeerConnected(ev.peer, ev.data);
+					if DEATH_LIKELY(result.IsSuccessful()) {
+						std::unique_lock lock(_lock);
+						bool alreadyExists = false;
+						for (std::size_t i = 0; i < _connectedPeers.size(); i++) {
+							if (Peer(ev.peer) == _connectedPeers[i]) {
+								alreadyExists = true;
+								break;
+							}
+						}
+						if DEATH_UNLIKELY(alreadyExists) {
+							LOGW("Peer is already connected [{:.8x}]", std::uint64_t(ev.peer));
+						} else {
+							_connectedPeers.push_back(Peer(ev.peer));
+						}
+					} else {
+						std::unique_lock lock(_lock);
+						enet_peer_disconnect(ev.peer, std::uint32_t(result.FailureReason));
+					}
+					break;
+				}
+				case ENET_EVENT_TYPE_RECEIVE: {
+					// A valid packet carries at least the 1-byte packet-type prefix. Drop empty packets so the
+					// data[0] read and exceptPrefix(1) slice below can't run out of bounds - a malicious or buggy
+					// peer can legally send a zero-length packet, and exceptPrefix(1) on it would otherwise yield a
+					// SIZE_MAX-length view in release builds (the bounds check is compiled out).
+					if (ev.packet->dataLength >= 1) {
+						auto data = arrayView(ev.packet->data, ev.packet->dataLength);
+						_handler->OnPacketReceived(ev.peer, ev.channelID, data[0], data.exceptPrefix(1));
+					}
+					enet_packet_destroy(ev.packet);
+					break;
+				}
+				case ENET_EVENT_TYPE_DISCONNECT:
+					OnPeerDisconnected(ev.peer, TakeKickReason(ev.peer, Reason(ev.data)));
+					break;
+				case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+					OnPeerDisconnected(ev.peer, TakeKickReason(ev.peer, Reason::ConnectionLost));
+					break;
+			}
+
+#		if defined(WITH_WEBSOCKET)
+			ProcessWsQueue(_handler);
+#		endif
+		}
+
+		return false;
+	}
+
+	void NetworkManagerBase::FinishServer()
+	{
+		{
+			// Serialize the teardown with the main-thread send paths, which use _connectedPeers/_host under _lock
+			std::unique_lock lock(_lock);
+			for (const Peer& p : _connectedPeers) {
+#		if defined(WITH_WEBSOCKET)
+				if DEATH_LIKELY(!p.IsWebSocket())
+#		endif
+				{
+					enet_peer_disconnect_now(p._enet, std::uint32_t(Reason::ServerStopped));
+				}
+			}
+			_connectedPeers.clear();
+			_kickedPeers.clear();
+
+			if (_host != nullptr) {
+				enet_host_destroy(_host);
+				_host = nullptr;
+			}
+		}
+		_handler = nullptr;
+
+#		if defined(WITH_WEBSOCKET)
+		if (_wsServer != nullptr) {
+			_wsServer->stop();
+			_wsServer = nullptr;
+		}
+		if (_wsClient != nullptr) {
+			_wsClient->stop();
+			_wsClient = nullptr;
+		}
+		{
+			std::unique_lock<Spinlock> lock(_wsLock);
+			_wsPeers.clear();
+			_wsPendingEvents.clear();
+		}
+#		endif
+	}
+
+#		if defined(WITH_THREADS)
 	void NetworkManagerBase::OnClientThread(void* param)
 	{
 		Thread::SetCurrentName("Multiplayer client");
@@ -1926,145 +2283,11 @@ namespace Jazz2::Multiplayer
 #endif
 
 		NetworkManagerBase* _this = static_cast<NetworkManagerBase*>(param);
-		INetworkHandler* handler = _this->_handler;
-
-		ENetHost* host = nullptr;
-		_this->_host = host;
-
-		// Try to connect to each specified endpoint
-		ENetEvent ev{};
-		for (std::int32_t i = 0; i < std::int32_t(_this->_desiredEndpoints.size()) && _this->_state != NetworkState::None; i++) {
-			ENetAddress& addr = _this->_desiredEndpoints[i];
-			LOGI("Connecting to {} ({}/{})", _this->AddressToString(addr, true), i + 1, _this->_desiredEndpoints.size());
-			
-			if (host != nullptr) {
-				enet_host_destroy(host);
-			}
-
-			host = enet_host_create(nullptr, 1, std::size_t(NetworkChannel::Count), 0, 0);
-			_this->_host = host;
-			if (host == nullptr) {
-				LOGE("Failed to create multiplayer client");
-				_this->OnPeerDisconnected({}, Reason::InvalidParameter);
-				return;
-			}
-
-			ENetPeer* peer = enet_host_connect(host, &addr, std::size_t(NetworkChannel::Count), _this->_clientData);
-			if (peer == nullptr) {
-				continue;
-			}
-
-			std::int32_t n = 10;
-			while (n > 0) {
-				if (_this->_state == NetworkState::None) {
-					n = 0;
-					break;
-				}
-
-				LOGD("enet_host_service() is trying to connect: {} ms", enet_time_get());
-				if (enet_host_service(host, &ev, 1000) > 0 && ev.type == ENET_EVENT_TYPE_CONNECT) {
-					break;
-				}
-
-				n--;
-			}
-
-			if (n != 0) {
-				{
-					// The main thread may already be iterating _connectedPeers in SendTo() under _lock
-					std::unique_lock lock(_this->_lock);
-					_this->_connectedPeers.push_back(Peer(ev.peer));
-				}
-				break;
-			}
+		while (_this->ServiceClient(1000)) {
+			Thread::Sleep(ProcessingIntervalMs);
 		}
-
-		Reason reason;
-		if (_this->_connectedPeers.empty()) {
-			LOGE("Failed to connect to the server");
-			_this->_state = NetworkState::None;
-			reason = Reason::ConnectionTimedOut;
-		} else {
-			_this->_state = NetworkState::Connected;
-			_this->OnPeerConnected(ev.peer, ev.data);
-			reason = Reason::Unknown;
-
-			while DEATH_LIKELY(_this->_state != NetworkState::None) {
-				std::int32_t result;
-				{
-					std::unique_lock lock(_this->_lock);
-					result = enet_host_service(host, &ev, 0);
-				}
-
-				if DEATH_UNLIKELY(result <= 0) {
-					if DEATH_UNLIKELY(result < 0) {
-#if defined(DEATH_TARGET_PSP)
-						// The socket error behind it, which the firmware keeps separately from the C library's errno
-						LOGE("[MP] enet_host_service() returned {} (socket error {}, errno {})", result, sceNetInetGetErrno(), errno);
-#elif defined(DEATH_TARGET_VITA)
-						// The firmware's own error code (SCE_NET_ERROR_*), which newlib's wrappers map onto errno
-						LOGE("[MP] enet_host_service() returned {} (socket error 0x{:.8x}, errno {})", result, std::uint32_t(*sceNetErrnoLoc()), errno);
-#elif defined(DEATH_TARGET_3DS)
-						// The socket call that failed logs its own errno (see enet_socket_send/receive in enet.h)
-						LOGE("[MP] enet_host_service() returned {} (errno {})", result, errno);
-#else
-						LOGE("[MP] enet_host_service() returned {}", result);
-#endif
-						reason = Reason::ConnectionLost;
-						break;
-					}
-					Thread::Sleep(ProcessingIntervalMs);
-					continue;
-				}
-
-				switch (ev.type) {
-					case ENET_EVENT_TYPE_RECEIVE: {
-						// A valid packet carries at least the 1-byte packet-type prefix. Drop empty packets so the
-						// data[0] read and exceptPrefix(1) slice below can't run out of bounds - a malicious or buggy
-						// peer can legally send a zero-length packet, and exceptPrefix(1) on it would otherwise yield a
-						// SIZE_MAX-length view in release builds (the bounds check is compiled out).
-						if (ev.packet->dataLength >= 1) {
-							auto data = arrayView(ev.packet->data, ev.packet->dataLength);
-							handler->OnPacketReceived(ev.peer, ev.channelID, data[0], data.exceptPrefix(1));
-						}
-						enet_packet_destroy(ev.packet);
-						break;
-					}
-					case ENET_EVENT_TYPE_DISCONNECT:
-						_this->_state = NetworkState::None;
-						reason = (Reason)ev.data;
-						break;
-					case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
-						_this->_state = NetworkState::None;
-						reason = Reason::ConnectionLost;
-						break;
-				}
-			}
-		}
-
-		if DEATH_UNLIKELY(!_this->_connectedPeers.empty()) {
-			// Called before taking _lock, because the handler acquires its own lock internally
-			_this->OnPeerDisconnected(_this->_connectedPeers[0], reason);
-		} else {
-			_this->OnPeerDisconnected({}, reason);
-		}
-
-		{
-			// Serialize the teardown with the main-thread send paths, which use _connectedPeers/_host under _lock
-			std::unique_lock lock(_this->_lock);
-			for (const Peer& p : _this->_connectedPeers) {
-				enet_peer_disconnect_now(p._enet, (std::uint32_t)Reason::Disconnected);
-			}
-			_this->_connectedPeers.clear();
-
-			enet_host_destroy(_this->_host);
-			_this->_host = nullptr;
-		}
-		_this->_handler = nullptr;
-
+		_this->FinishClient();
 		_this->_thread.Detach();
-
-		LOGD("[MP] Client thread exited: {} ({})", NetworkManagerBase::ReasonToString(reason), reason);
 	}
 
 	void NetworkManagerBase::OnServerThread(void* param)
@@ -2079,145 +2302,15 @@ namespace Jazz2::Multiplayer
 #endif
 
 		NetworkManagerBase* _this = static_cast<NetworkManagerBase*>(param);
-		INetworkHandler* handler = _this->_handler;
-		ENetHost* host = _this->_host;
-
-		_this->_connectedPeers.reserve(16);
-
-		ENetEvent ev{};
-		while DEATH_LIKELY(_this->_state != NetworkState::None) {
-			std::int32_t result;
-			{
-				std::unique_lock lock(_this->_lock);
-				result = enet_host_service(host, &ev, 0);
-			}
-
-			if DEATH_UNLIKELY(result <= 0) {
-				if DEATH_UNLIKELY(result < 0) {
-					LOGE("[MP] enet_host_service() returned {}", result);
-
-					// Server failed, try to recreate it
-					SmallVector<Peer, 1> peersSnapshot;
-					{
-						std::unique_lock lock(_this->_lock);
-						std::swap(peersSnapshot, _this->_connectedPeers);
-					}
-					for (const Peer& p : peersSnapshot) {
-#		if defined(WITH_WEBSOCKET)
-						if DEATH_LIKELY(!p.IsWebSocket())
-#		endif
-						{
-							_this->OnPeerDisconnected(p, _this->TakeKickReason(p, Reason::ConnectionLost));
-						}
-					}
-					ENetAddress addr = host->address;
-					{
-						std::unique_lock lock(_this->_lock);
-						enet_host_destroy(host);
-						host = enet_host_create(&addr, MaxPeerCount, std::size_t(NetworkChannel::Count), 0, 0);
-						_this->_host = host;
-					}
-
-					if (host == nullptr) {
-						LOGE("Failed to recreate multiplayer server");
-						break;
-					}
-				}
-#		if defined(WITH_WEBSOCKET)
-				_this->ProcessWsQueue(handler);
-#		endif
-				Thread::Sleep(ProcessingIntervalMs);
-				continue;
-			}
-
-			switch (ev.type) {
-				case ENET_EVENT_TYPE_CONNECT: {
-					_this->ForgetKickReason(ev.peer);
-					ConnectionResult result = _this->OnPeerConnected(ev.peer, ev.data);
-					if DEATH_LIKELY(result.IsSuccessful()) {
-						std::unique_lock lock(_this->_lock);
-						bool alreadyExists = false;
-						for (std::size_t i = 0; i < _this->_connectedPeers.size(); i++) {
-							if (Peer(ev.peer) == _this->_connectedPeers[i]) {
-								alreadyExists = true;
-								break;
-							}
-						}
-						if DEATH_UNLIKELY(alreadyExists) {
-							LOGW("Peer is already connected [{:.8x}]", std::uint64_t(ev.peer));
-						} else {
-							_this->_connectedPeers.push_back(Peer(ev.peer));
-						}
-					} else {
-						std::unique_lock lock(_this->_lock);
-						enet_peer_disconnect(ev.peer, std::uint32_t(result.FailureReason));
-					}
-					break;
-				}
-				case ENET_EVENT_TYPE_RECEIVE: {
-					// A valid packet carries at least the 1-byte packet-type prefix. Drop empty packets so the
-					// data[0] read and exceptPrefix(1) slice below can't run out of bounds - a malicious or buggy
-					// peer can legally send a zero-length packet, and exceptPrefix(1) on it would otherwise yield a
-					// SIZE_MAX-length view in release builds (the bounds check is compiled out).
-					if (ev.packet->dataLength >= 1) {
-						auto data = arrayView(ev.packet->data, ev.packet->dataLength);
-						handler->OnPacketReceived(ev.peer, ev.channelID, data[0], data.exceptPrefix(1));
-					}
-					enet_packet_destroy(ev.packet);
-					break;
-				}
-				case ENET_EVENT_TYPE_DISCONNECT:
-					_this->OnPeerDisconnected(ev.peer, _this->TakeKickReason(ev.peer, Reason(ev.data)));
-					break;
-				case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
-					_this->OnPeerDisconnected(ev.peer, _this->TakeKickReason(ev.peer, Reason::ConnectionLost));
-					break;
-			}
-
-#		if defined(WITH_WEBSOCKET)
-			_this->ProcessWsQueue(handler);
-#		endif
+		while (_this->ServiceServer()) {
+			Thread::Sleep(ProcessingIntervalMs);
 		}
-
-		{
-			// Serialize the teardown with the main-thread send paths, which use _connectedPeers/_host under _lock
-			std::unique_lock lock(_this->_lock);
-			for (const Peer& p : _this->_connectedPeers) {
-#		if defined(WITH_WEBSOCKET)
-				if DEATH_LIKELY(!p.IsWebSocket())
-#		endif
-				{
-					enet_peer_disconnect_now(p._enet, std::uint32_t(Reason::ServerStopped));
-				}
-			}
-			_this->_connectedPeers.clear();
-			_this->_kickedPeers.clear();
-
-			enet_host_destroy(_this->_host);
-			_this->_host = nullptr;
-		}
-		_this->_handler = nullptr;
-
-#		if defined(WITH_WEBSOCKET)
-		if (_this->_wsServer != nullptr) {
-			_this->_wsServer->stop();
-			_this->_wsServer = nullptr;
-		}
-		if (_this->_wsClient != nullptr) {
-			_this->_wsClient->stop();
-			_this->_wsClient = nullptr;
-		}
-		{
-			std::unique_lock<Spinlock> lock(_this->_wsLock);
-			_this->_wsPeers.clear();
-			_this->_wsPendingEvents.clear();
-		}
-#		endif
-
+		_this->FinishServer();
 		_this->_thread.Detach();
 
 		LOGD("[MP] Server thread exited");
 	}
+#		endif
 #	endif
 
 #endif

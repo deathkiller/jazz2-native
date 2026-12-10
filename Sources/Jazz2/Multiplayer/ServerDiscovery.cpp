@@ -44,6 +44,8 @@ struct ipv6_mreq {
 
 #if defined(DEATH_TARGET_PSP) && defined(WITH_ONLINE_MULTIPLAYER)
 #	include "../../nCine/Backends/Psp/PspNetwork.h"
+#elif defined(DEATH_TARGET_DOS) && defined(WITH_ONLINE_MULTIPLAYER)
+#	include "../../nCine/Backends/Dos/DosNetwork.h"
 #endif
 
 #include <jsoncpp/json.h>
@@ -116,12 +118,24 @@ namespace Jazz2::Multiplayer
 	}
 #endif
 
+#if defined(WITH_POLLED_NETWORKING)
+	SmallVector<ServerDiscovery*, 2> ServerDiscovery::_instances;
+#endif
+
 	ServerDiscovery::ServerDiscovery(NetworkManager* server)
 		: _server(server), _observer(nullptr), _onlineSuccess(false)
+#if !defined(DEATH_TARGET_EMSCRIPTEN) && defined(WITH_ONLINE_MULTIPLAYER)
+			, _delayCount(30)	// Delay for 15 seconds before starting to send discovery responses
+#endif
 	{
 		DEATH_DEBUG_ASSERT(server != nullptr, "server is null", );
 
-#if !defined(DEATH_TARGET_EMSCRIPTEN) && defined(WITH_ONLINE_MULTIPLAYER)
+#if defined(WITH_POLLED_NETWORKING)
+		_finished = false;
+		OpenSockets();
+		_lastStepTime = TimeStamp::Now();
+		_instances.push_back(this);
+#elif !defined(DEATH_TARGET_EMSCRIPTEN) && defined(WITH_ONLINE_MULTIPLAYER)
 		_finished = false;
 		_thread = Thread(ServerDiscovery::OnServerThread, this);
 		if (!_thread) {
@@ -134,12 +148,18 @@ namespace Jazz2::Multiplayer
 		: _server(nullptr), _observer(observer), _onlineSuccess(false)
 #if defined(DEATH_TARGET_EMSCRIPTEN)
 			, _pendingFetch(nullptr), _refreshTimerId(0)
+#elif defined(WITH_ONLINE_MULTIPLAYER)
+			, _delayCount(0)
 #endif
 	{
 		DEATH_DEBUG_ASSERT(observer != nullptr, "observer is null", );
 
 #if defined(DEATH_TARGET_EMSCRIPTEN)
 		DownloadPublicServerListAsync();
+#elif defined(WITH_POLLED_NETWORKING)
+		_finished = false;
+		OpenSockets();
+		_instances.push_back(this);
 #elif defined(WITH_ONLINE_MULTIPLAYER)
 		_finished = false;
 		_thread = Thread(ServerDiscovery::OnClientThread, this);
@@ -161,6 +181,9 @@ namespace Jazz2::Multiplayer
 		}
 		_stopped = true;
 
+#if defined(WITH_POLLED_NETWORKING)
+		NetworkManager* server = _server;
+#endif
 		_server = nullptr;
 		_observer = nullptr;
 
@@ -173,6 +196,20 @@ namespace Jazz2::Multiplayer
 			emscripten_fetch_close(_pendingFetch);
 			_pendingFetch = nullptr;
 		}
+#elif defined(WITH_POLLED_NETWORKING)
+		for (std::size_t i = 0; i < _instances.size(); i++) {
+			if (_instances[i] == this) {
+				_instances.eraseUnordered(i);
+				break;
+			}
+		}
+		if (server != nullptr) {
+			DelistFromPublicServerList(server);
+		}
+		CloseSockets();
+		_finished = true;
+
+		NetworkManagerBase::ReleaseBackend();
 #elif defined(WITH_ONLINE_MULTIPLAYER)
 		_thread.Join();
 
@@ -186,7 +223,37 @@ namespace Jazz2::Multiplayer
 		// it waits; everything else Stop() does is left to the Stop() that follows
 		_server = nullptr;
 		_observer = nullptr;
+#if defined(WITH_POLLED_NETWORKING)
+		_finished = true;
+#endif
 	}
+
+#if defined(WITH_POLLED_NETWORKING)
+	void ServerDiscovery::PollAll()
+	{
+#	if defined(DEATH_TARGET_DOS)
+		if (!_instances.empty()) {
+			Backends::DosNetwork::Update();
+		}
+#	endif
+		// By index, because a callback can stop another instance
+		for (std::size_t i = 0; i < _instances.size(); i++) {
+			ServerDiscovery* instance = _instances[i];
+			if (instance->_server != nullptr) {
+				if (instance->_lastStepTime.GetMillisecondsSince() >= 500.0f) {
+					instance->_lastStepTime = TimeStamp::Now();
+					instance->StepServer(instance->_server);
+				}
+			} else {
+				for (std::int32_t n = 0; n < 8 && instance->_observer != nullptr; n++) {
+					if (!instance->StepClient(instance->_observer)) {
+						break;
+					}
+				}
+			}
+		}
+	}
+#endif
 
 	bool ServerDiscovery::HasFinished() const
 	{
@@ -1075,6 +1142,101 @@ namespace Jazz2::Multiplayer
 #	endif
 	}
 
+	void ServerDiscovery::OpenSockets()
+	{
+		NetworkManagerBase::InitializeBackend();
+
+#	if defined(DEATH_TARGET_DOS)
+		if (!Backends::DosNetwork::EnsureInitialized()) {
+			return;
+		}
+#	endif
+
+		_socket = TryCreateLocalSocket("ff02::1", _localMulticastAddress);
+#	if ENET_IPV6
+		_socketV4 = TryCreateLocalBroadcastSocket(_localBroadcastAddress);
+#	endif
+	}
+
+	void ServerDiscovery::CloseSockets()
+	{
+		if (_socket != ENET_SOCKET_NULL) {
+			enet_socket_destroy(_socket);
+			_socket = ENET_SOCKET_NULL;
+		}
+#	if ENET_IPV6
+		if (_socketV4 != ENET_SOCKET_NULL) {
+			enet_socket_destroy(_socketV4);
+			_socketV4 = ENET_SOCKET_NULL;
+		}
+#	endif
+	}
+
+	bool ServerDiscovery::StepClient(IServerObserver* observer)
+	{
+		if (_lastLocalRequestTime.GetSecondsSince() > 10) {
+			_lastLocalRequestTime = TimeStamp::Now();
+			// Asked over every address family the platform has, because a server reachable on one of them
+			// is not reachable on the other - a server that answers both is folded back into one entry by
+			// the observer (see ServerSelectSection::OnServerFound)
+			SendLocalDiscoveryRequest(_socket, _localMulticastAddress, false);
+#	if ENET_IPV6
+			SendLocalDiscoveryRequest(_socketV4, _localBroadcastAddress, true);
+#	endif
+		}
+
+		if (_lastOnlineRequestTime.GetSecondsSince() > 60) {
+			_lastOnlineRequestTime = TimeStamp::Now();
+			DownloadPublicServerList(observer);
+		}
+
+		ServerDescription discoveredServer{};
+		bool found = ProcessLocalDiscoveryResponses(_socket, discoveredServer, 0, false);
+#	if ENET_IPV6
+		if (!found) {
+			// A refused packet can leave fields behind it, and none of them belong to the next answer
+			discoveredServer = {};
+			found = ProcessLocalDiscoveryResponses(_socketV4, discoveredServer, 0, true);
+		}
+#	endif
+		if (found) {
+			observer->OnServerFound(Death::move(discoveredServer));
+		}
+		return found;
+	}
+
+	void ServerDiscovery::StepServer(NetworkManager* server)
+	{
+		_delayCount--;
+		if (_delayCount > 0) {
+			return;
+		}
+		_delayCount = 10;
+
+		// Each address family is answered on its own, and throttled on its own: a client asking over
+		// one of them must not swallow the answer a client on the other one is waiting for
+		while (_localMulticastAddress.port != 0 && ProcessLocalDiscoveryRequests(_socket, 0, false)) {
+			if (_lastLocalRequestTime.GetSecondsSince() > 15) {
+				_lastLocalRequestTime = TimeStamp::Now();
+				SendLocalDiscoveryResponse(_socket, _localMulticastAddress, server, false);
+			}
+		}
+#	if ENET_IPV6
+		while (_localBroadcastAddress.port != 0 && ProcessLocalDiscoveryRequests(_socketV4, 0, true)) {
+			if (_lastLocalRequestTimeV4.GetSecondsSince() > 15) {
+				_lastLocalRequestTimeV4 = TimeStamp::Now();
+				SendLocalDiscoveryResponse(_socketV4, _localBroadcastAddress, server, true);
+			}
+		}
+#	endif
+
+		if (_lastOnlineRequestTime.GetSecondsSince() > 300) {
+			_lastOnlineRequestTime = TimeStamp::Now();
+			PublishToPublicServerList(server);
+		}
+	}
+
+#	if defined(WITH_THREADS)
 	void ServerDiscovery::OnClientThread(void* param)
 	{
 		ServerDiscovery* _this = static_cast<ServerDiscovery*>(param);
@@ -1122,59 +1284,16 @@ namespace Jazz2::Multiplayer
 
 		IServerObserver* observer = _this->_observer;
 
-		NetworkManagerBase::InitializeBackend();
-
-		ENetSocket socket = TryCreateLocalSocket("ff02::1", _this->_localMulticastAddress);
-		_this->_socket = socket;
-#	if ENET_IPV6
-		ENetSocket socketV4 = TryCreateLocalBroadcastSocket(_this->_localBroadcastAddress);
-		_this->_socketV4 = socketV4;
-#	endif
+		_this->OpenSockets();
 
 		while (_this->_observer != nullptr) {
-			if (_this->_lastLocalRequestTime.GetSecondsSince() > 10) {
-				_this->_lastLocalRequestTime = TimeStamp::Now();
-				// Asked over every address family the platform has, because a server reachable on one of them
-				// is not reachable on the other - a server that answers both is folded back into one entry by
-				// the observer (see ServerSelectSection::OnServerFound)
-				_this->SendLocalDiscoveryRequest(socket, _this->_localMulticastAddress, false);
-#	if ENET_IPV6
-				_this->SendLocalDiscoveryRequest(socketV4, _this->_localBroadcastAddress, true);
-#	endif
-			}
-
-			if (_this->_lastOnlineRequestTime.GetSecondsSince() > 60) {
-				_this->_lastOnlineRequestTime = TimeStamp::Now();
-				_this->DownloadPublicServerList(observer);
-			}
-
-			ServerDescription discoveredServer{};
-			bool found = _this->ProcessLocalDiscoveryResponses(socket, discoveredServer, 0, false);
-#	if ENET_IPV6
-			if (!found) {
-				// A refused packet can leave fields behind it, and none of them belong to the next answer
-				discoveredServer = {};
-				found = _this->ProcessLocalDiscoveryResponses(socketV4, discoveredServer, 0, true);
-			}
-#	endif
-			if (found) {
-				observer->OnServerFound(Death::move(discoveredServer));
-			} else {
+			if (!_this->StepClient(observer)) {
 				// No responses, sleep for a while
 				Thread::Sleep(500);
 			}
 		}
 
-		if (_this->_socket != ENET_SOCKET_NULL) {
-			enet_socket_destroy(_this->_socket);
-			_this->_socket = ENET_SOCKET_NULL;
-		}
-#	if ENET_IPV6
-		if (_this->_socketV4 != ENET_SOCKET_NULL) {
-			enet_socket_destroy(_this->_socketV4);
-			_this->_socketV4 = ENET_SOCKET_NULL;
-		}
-#	endif
+		_this->CloseSockets();
 
 		LOGD("Server discovery thread exited");
 	}
@@ -1196,63 +1315,20 @@ namespace Jazz2::Multiplayer
 #endif
 
 		NetworkManager* server = _this->_server;
-		std::int32_t delayCount = 30;	// Delay for 15 seconds before starting to send discovery responses
 
-		NetworkManagerBase::InitializeBackend();
-
-		ENetSocket socket = TryCreateLocalSocket("ff02::1", _this->_localMulticastAddress);
-		_this->_socket = socket;
-#	if ENET_IPV6
-		ENetSocket socketV4 = TryCreateLocalBroadcastSocket(_this->_localBroadcastAddress);
-		_this->_socketV4 = socketV4;
-#	endif
+		_this->OpenSockets();
 
 		while (_this->_server != nullptr) {
-			delayCount--;
-			if (delayCount <= 0) {
-				delayCount = 10;
-
-				// Each address family is answered on its own, and throttled on its own: a client asking over
-				// one of them must not swallow the answer a client on the other one is waiting for
-				while (_this->_localMulticastAddress.port != 0 && _this->ProcessLocalDiscoveryRequests(socket, 0, false)) {
-					if (_this->_lastLocalRequestTime.GetSecondsSince() > 15) {
-						_this->_lastLocalRequestTime = TimeStamp::Now();
-						_this->SendLocalDiscoveryResponse(socket, _this->_localMulticastAddress, server, false);
-					}
-				}
-#	if ENET_IPV6
-				while (_this->_localBroadcastAddress.port != 0 && _this->ProcessLocalDiscoveryRequests(socketV4, 0, true)) {
-					if (_this->_lastLocalRequestTimeV4.GetSecondsSince() > 15) {
-						_this->_lastLocalRequestTimeV4 = TimeStamp::Now();
-						_this->SendLocalDiscoveryResponse(socketV4, _this->_localBroadcastAddress, server, true);
-					}
-				}
-#	endif
-
-				if (_this->_lastOnlineRequestTime.GetSecondsSince() > 300) {
-					_this->_lastOnlineRequestTime = TimeStamp::Now();
-					_this->PublishToPublicServerList(server);
-				}
-			}
-
+			_this->StepServer(server);
 			Thread::Sleep(500);
 		}
 
 		_this->DelistFromPublicServerList(server);
-
-		if (_this->_socket != ENET_SOCKET_NULL) {
-			enet_socket_destroy(_this->_socket);
-			_this->_socket = ENET_SOCKET_NULL;
-		}
-#	if ENET_IPV6
-		if (_this->_socketV4 != ENET_SOCKET_NULL) {
-			enet_socket_destroy(_this->_socketV4);
-			_this->_socketV4 = ENET_SOCKET_NULL;
-		}
-#	endif
+		_this->CloseSockets();
 
 		LOGD("Server discovery thread exited");
 	}
+#	endif
 
 #endif
 

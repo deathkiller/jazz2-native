@@ -72,6 +72,39 @@ curl -fsSLO http://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
 unzip -o -j csdpmi7b.zip bin/CWSDPMI.EXE -d $DJGPP_DEPS/bin
 @endcode
 
+@m_class{m-noindent}
+
+Online multiplayer needs [Watt-32](https://github.com/gvanem/Watt-32), a TCP/IP stack that talks to the
+packet driver of the network card. It goes into `DJGPP_DEPS/watt32` @m_span{m-text m-dim} (`inc/` and
+`lib/libwatt.a`) @m_endspan, a directory of its own, because its headers replace some of DJGPP's. Its build
+generates two tables of the error codes of DJGPP's C library with a small program, which has to run on MS-DOS
+to read them, so on Linux it runs in DOSBox:
+
+@code{.sh}
+git clone --depth 1 https://github.com/gvanem/Watt-32.git watt32
+cd watt32/src
+export WATT_ROOT=$PWD/..
+DJGPP_PREFIX=$DJGPP_INST/bin/i586-pc-msdosdjgpp ./configur.sh djgpp
+$DJGPP_INST/bin/i586-pc-msdosdjgpp-gcc -s -I../inc -o ../util/dj_err.exe ../util/errnos.c
+cp $DJGPP_DEPS/bin/CWSDPMI.EXE ../util/
+SDL_VIDEODRIVER=dummy dosbox -c "mount c ../util" -c "c:" -c "dj_err -s > syserr.c" -c "dj_err -e > djgpp.err" -c exit
+cp ../util/SYSERR.C build/djgpp/syserr.c
+cp ../util/DJGPP.ERR ../inc/sys/djgpp.err
+make -f djgpp.mak
+mkdir -p $DJGPP_DEPS/watt32/lib
+cp -r ../inc $DJGPP_DEPS/watt32/
+cp ../lib/libwatt.a $DJGPP_DEPS/watt32/lib/
+@endcode
+
+@m_class{m-noindent}
+
+On Windows, `configur.bat djgpp` generates both tables with the helpers in `util/win32` instead, and
+`util/win32/gnumake.exe -f djgpp.mak BIN_PREFIX=i586-pc-msdosdjgpp-` builds it, with `W32_BIN2C_` and
+`W32_NASM_` set to the backslashed paths of `bin2c.exe` and `nasm.exe` there. `cmd` keeps the quotes of
+`echo`, so the quotes around each line of the generated `build/djgpp/cflags.h` have to be removed before the
+build gets to `version.c`. Without Watt-32, configure with `-D WITH_ONLINE_MULTIPLAYER=OFF`, which keeps local
+splitscreen.
+
 @subsection dos-toolchain-flags Flags in the toolchain file that must stay
 
 <ul>
@@ -137,8 +170,9 @@ Ninja or Makefiles, the Visual Studio generators only drive MSVC. Copy `build/do
 
 <ul>
 <li>Link-time optimization is off: this GCC has no linker plugin.</li>
-<li>Threads are off @m_span{m-text m-dim} (MS-DOS has none) @m_endspan: everything, including audio decoding,
-runs on the main thread, and multiplayer isn't built.</li>
+<li>Threads are off @m_span{m-text m-dim} (MS-DOS has none) @m_endspan: everything, including audio decoding
+and the network, runs on the main thread. The transport of multiplayer is serviced once per frame instead of
+on a thread of its own @m_span{m-text m-dim} (`WITH_POLLED_NETWORKING`) @m_endspan.</li>
 <li>The level editor is off, its files don't fit 8.3 names.</li>
 <li>The screen buffer is 32-bit rather than the 16-bit one of the Amiga, which measured faster: the
 rasterizer works on 32-bit pixels, and the conversion to the VESA mode happens once per frame, on present.</li>
@@ -192,6 +226,47 @@ Only compare speed on an otherwise idle machine, and use an emulator with period
 86Box for anything absolute.</li>
 </ul>
 
+@section dos-multiplayer Multiplayer
+
+Local splitscreen works as on other platforms, everybody plays on one keyboard. Online, the game joins
+and hosts servers of every other platform over ENet. It needs a packet driver for the network card, loaded
+before the game @m_span{m-text m-dim} (for example `NE2000.COM 0x60 3 0x300` from the Crynwr collection for an
+NE2000 compatible card) @m_endspan. The TCP/IP stack starts when <em>Play Multiplayer</em> first goes
+online. Without a packet driver the menu says so and offline play is not affected. The address comes from
+DHCP, which can take a few seconds, unless `WATTCP.CFG` next to `JAZZ2.EXE` gives it:
+
+@code{.ini}
+my_ip   = 192.168.1.50
+netmask = 255.255.255.0
+gateway = 192.168.1.1
+nameserver = 192.168.1.1
+@endcode
+
+@m_class{m-noindent}
+
+Servers are found on the local network or by typing their address, the public server list isn't available
+@m_span{m-text m-dim} (it's served over HTTPS, and MS-DOS has no TLS) @m_endspan. A public server hosted on
+MS-DOS is found on the local network only. Files a server sends @m_span{m-text m-dim} (levels, scripts,
+music) @m_endspan are stored under names cut to 8.3, a name that doesn't fit is replaced by a hash of it.
+
+In DOSBox-X, the emulated NE2000 with its built-in NAT is enough to join a server, which the emulated
+machine reaches at `10.0.2.2` if it runs on the same computer. Hosting needs the port forwarded, and the
+local network can only be searched with the `pcap` backend:
+
+@code{.ini}
+[ne2000]
+ne2000=true
+nicbase=300
+nicirq=3
+backend=slirp
+
+[ethernet, slirp]
+udp_port_forwards=7438:7438
+
+[autoexec]
+NE2000.COM 0x60 3 0x300
+@endcode
+
 @section dos-presets Performance presets and autodetection
 
 At startup `DosPlatform` times the same two loops as the Amiga port @m_span{m-text m-dim} (see
@@ -238,7 +313,8 @@ uses VGA there. It has no Sound Blaster either, so the game runs silent.</li>
 @par Test status
 The port has only been run in DOSBox-X @m_span{m-text m-dim} (S3 Trio64 with VBE 2.0, plain VGA, Sound
 Blaster 16 and Sound Blaster Pro 2, keyboard and mouse) @m_endspan: the cinematics, the menus, a level, sound
-and music, and the way back to the prompt, also after a crash. Real hardware hasn't run it at all.
+and music, and the way back to the prompt, also after a crash. Real hardware hasn't run it at all, and neither
+online nor local multiplayer has been run yet.
 
 */
 

@@ -22,6 +22,7 @@
 
 #include <Base/Memory.h>
 #include <Containers/DateTime.h>
+#include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 #include <Containers/StringStlView.h>
 #include <IO/FileSystem.h>
@@ -462,17 +463,7 @@ namespace Jazz2::Multiplayer
 
 	String NetworkManager::OnOverrideContentPath(StringView path)
 	{
-		auto& resolver = ContentResolver::Get();
-
-		const auto& remoteServerId = _serverConfig->UniqueServerID;
-
-		char uuidStr[33];
-		std::size_t uuidStrLength = formatInto(uuidStr, "{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}",
-			remoteServerId[0], remoteServerId[1], remoteServerId[2], remoteServerId[3], remoteServerId[4], remoteServerId[5], remoteServerId[6], remoteServerId[7], remoteServerId[8], remoteServerId[9], remoteServerId[10], remoteServerId[11], remoteServerId[12], remoteServerId[13], remoteServerId[14], remoteServerId[15]);
-
-		String fullPath = fs::FindPathCaseInsensitive(
-			fs::CombinePath({ resolver.GetCachePath(), "Downloads"_s,
-				{ uuidStr, uuidStrLength }, fs::ToNativeSeparators(path) }));
+		String fullPath = fs::FindPathCaseInsensitive(GetDownloadedAssetPath(_serverConfig->UniqueServerID, path));
 		if (!fs::IsReadableFile(fullPath)) {
 			return {};
 		}
@@ -1182,6 +1173,54 @@ namespace Jazz2::Multiplayer
 			uuid[0], uuid[1], uuid[2], uuid[3], uuid[4], uuid[5], uuid[6], uuid[7], uuid[8], uuid[9], uuid[10], uuid[11], uuid[12], uuid[13], uuid[14], uuid[15]);
 		DEATH_DEBUG_ASSERT(uuidStr.size() == uuidStrLength);
 		return uuidStr;
+	}
+
+	String NetworkManager::GetServerDirectoryName(StaticArrayView<Uuid::Size, Uuid::Type> serverId)
+	{
+		char uuidStr[33];
+		std::size_t uuidStrLength = formatInto(uuidStr, "{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}",
+			serverId[0], serverId[1], serverId[2], serverId[3], serverId[4], serverId[5], serverId[6], serverId[7], serverId[8], serverId[9], serverId[10], serverId[11], serverId[12], serverId[13], serverId[14], serverId[15]);
+		return String(uuidStr, uuidStrLength);
+	}
+
+	String NetworkManager::GetDownloadedAssetPath(StaticArrayView<Uuid::Size, Uuid::Type> serverId, StringView path)
+	{
+		String nativePath = fs::ToNativeSeparators(path);
+#if defined(DEATH_TARGET_DOS)
+		// MS-DOS cuts every name to 8.3, so names that differ only further on would be the same file
+		String shortPath;
+		StringView remaining = nativePath;
+		while (!remaining.empty()) {
+			auto parts = remaining.partition(fs::PathSeparator[0]);
+			StringView component = parts[0];
+			StringView dot = component.findLast('.');
+			StringView name = (dot != nullptr ? component.prefix(dot.begin()) : component);
+			StringView extension = (dot != nullptr ? component.suffix(dot.end()) : StringView());
+			bool fits = (!name.empty() && name.size() <= 8 && extension.size() <= 3 && !name.contains('.'));
+			for (char c : component) {
+				if (c == ' ' || c == '+' || c == ',' || c == ';' || c == '=' || c == '[' || c == ']') {
+					fits = false;
+					break;
+				}
+			}
+			String shortComponent;
+			if (fits) {
+				shortComponent = component;
+			} else {
+				std::uint32_t hash = 2166136261u;
+				for (char c : component) {
+					hash = (hash ^ std::uint8_t(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c)) * 16777619u;
+				}
+				char hashStr[9];
+				formatInto(hashStr, "{:.8x}", hash);
+				shortComponent = (extension.empty() ? String(hashStr, 8) : String(StringView(hashStr, 8) + "."_s + extension));
+			}
+			shortPath = (shortPath.empty() ? shortComponent : fs::CombinePath(shortPath, shortComponent));
+			remaining = parts[2];
+		}
+		nativePath = Death::move(shortPath);
+#endif
+		return fs::CombinePath({ ContentResolver::Get().GetCachePath(), "Downloads"_s, GetServerDirectoryName(serverId), nativePath });
 	}
 
 	ConnectionResult NetworkManager::AcceptServerPeer(const Peer& peer, std::uint32_t clientData)

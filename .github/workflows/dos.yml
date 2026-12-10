@@ -59,6 +59,26 @@ jobs:
         "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-ar" rcs "${DJGPP_DEPS}/lib/libz.a" *.o
         cp zlib.h zconf.h "${DJGPP_DEPS}/include/"
 
+    - name: 'Build Watt-32'
+      shell: bash
+      run: |
+        # TCP/IP stack for online multiplayer; its tables of DJGPP's error codes come from a DOS program, run in DOSBox
+        sudo apt-get install -y dosbox unzip
+        git clone --depth 1 https://github.com/gvanem/Watt-32.git /tmp/watt32
+        curl -fsSLO http://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
+        unzip -o -j csdpmi7b.zip bin/CWSDPMI.EXE -d /tmp/watt32/util
+        cd /tmp/watt32/src
+        export WATT_ROOT=/tmp/watt32
+        DJGPP_PREFIX="${DJGPP_INST}/bin/i586-pc-msdosdjgpp" ./configur.sh djgpp
+        "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-gcc" -s -I../inc -o ../util/dj_err.exe ../util/errnos.c
+        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy dosbox -c "mount c /tmp/watt32/util" -c "c:" -c "dj_err -s > syserr.c" -c "dj_err -e > djgpp.err" -c exit
+        cp "$(ls ../util/* | grep -i '/syserr\.c$')" build/djgpp/syserr.c
+        cp "$(ls ../util/* | grep -i '/djgpp\.err$')" ../inc/sys/djgpp.err
+        make -f djgpp.mak
+        mkdir -p "${DJGPP_DEPS}/watt32/lib"
+        cp -r ../inc "${DJGPP_DEPS}/watt32/"
+        cp ../lib/libwatt.a "${DJGPP_DEPS}/watt32/lib/"
+
     - name: 'Configure CMake'
       shell: bash
       run: |

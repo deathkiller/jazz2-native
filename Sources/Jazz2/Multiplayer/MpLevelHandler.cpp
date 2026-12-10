@@ -8780,18 +8780,11 @@ namespace Jazz2::Multiplayer
 		const auto& resolver = ContentResolver::Get();
 		auto pathNormalized = fs::ToNativeSeparators(path);
 
-		char uuidStr[33]; std::size_t uuidStrLength;
-		if (remoteServerId) {
-			uuidStrLength = formatInto(uuidStr, "{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}",
-				remoteServerId[0], remoteServerId[1], remoteServerId[2], remoteServerId[3], remoteServerId[4], remoteServerId[5], remoteServerId[6], remoteServerId[7], remoteServerId[8], remoteServerId[9], remoteServerId[10], remoteServerId[11], remoteServerId[12], remoteServerId[13], remoteServerId[14], remoteServerId[15]);
-		}
-
 		switch (type) {
 			case AssetType::Level: {
 				String fullPath;
 				if (remoteServerId) {
-					fullPath = fs::CombinePath({ resolver.GetCachePath(), "Downloads"_s,
-						{ uuidStr, uuidStrLength }, fs::ToNativeSeparators(String(path + ".j2l"_s)) });
+					fullPath = NetworkManager::GetDownloadedAssetPath(remoteServerId, String(path + ".j2l"_s));
 				}
 				if (!forWrite && !fs::IsReadableFile(fullPath)) {
 					fullPath = resolver.FindContentFile(fs::CombinePath("Episodes"_s, String(pathNormalized + ".j2l"_s)));
@@ -8801,8 +8794,7 @@ namespace Jazz2::Multiplayer
 			case AssetType::TileSet: {
 				String fullPath;
 				if (remoteServerId) {
-					fullPath = fs::CombinePath({ resolver.GetCachePath(), "Downloads"_s,
-						{ uuidStr, uuidStrLength }, fs::ToNativeSeparators(String(path + ".j2t"_s)) });
+					fullPath = NetworkManager::GetDownloadedAssetPath(remoteServerId, String(path + ".j2t"_s));
 				}
 				if (!forWrite && !fs::IsReadableFile(fullPath)) {
 					fullPath = resolver.FindContentFile(fs::CombinePath("Tilesets"_s, String(path + ".j2t"_s)));
@@ -8812,8 +8804,7 @@ namespace Jazz2::Multiplayer
 			case AssetType::Music: {
 				String fullPath;
 				if (remoteServerId) {
-					fullPath = fs::CombinePath({ resolver.GetCachePath(), "Downloads"_s,
-						{ uuidStr, uuidStrLength }, fs::ToNativeSeparators(path) });
+					fullPath = NetworkManager::GetDownloadedAssetPath(remoteServerId, path);
 				}
 				if (!forWrite && !fs::IsReadableFile(fullPath)) {
 					StringView userContentPath = resolver.GetUserContentPath();
@@ -8866,15 +8857,6 @@ namespace Jazz2::Multiplayer
 		return (found != nullptr ? levelName.prefix(found.begin()) : StringView());
 	}
 
-	// Name of the directory of the files of a server, the same as the server's downloads have
-	static String GetServerDirectoryName(StaticArrayView<Uuid::Size, Uuid::Type> serverId)
-	{
-		char uuidStr[33];
-		std::size_t uuidStrLength = formatInto(uuidStr, "{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}{:.2x}",
-			serverId[0], serverId[1], serverId[2], serverId[3], serverId[4], serverId[5], serverId[6], serverId[7], serverId[8], serverId[9], serverId[10], serverId[11], serverId[12], serverId[13], serverId[14], serverId[15]);
-		return String(uuidStr, uuidStrLength);
-	}
-
 	String MpLevelHandler::GetScriptAssetPath(StringView levelName, StringView fileName)
 	{
 		String name = fileName;
@@ -8896,7 +8878,7 @@ namespace Jazz2::Multiplayer
 		const auto& resolver = ContentResolver::Get();
 		String fullPath;
 		if (remoteServerId) {
-			fullPath = fs::CombinePath({ resolver.GetCachePath(), "Downloads"_s, GetServerDirectoryName(remoteServerId), fs::ToNativeSeparators(assetPath) });
+			fullPath = NetworkManager::GetDownloadedAssetPath(remoteServerId, assetPath);
 			if (forWrite) {
 				return fullPath;
 			}
@@ -8939,7 +8921,7 @@ namespace Jazz2::Multiplayer
 		if (_isServer) {
 			return {};
 		}
-		return fs::CombinePath({ ContentResolver::Get().GetCachePath(), "Staging"_s, GetServerDirectoryName(_networkManager->GetServerConfiguration().UniqueServerID) });
+		return fs::CombinePath({ ContentResolver::Get().GetCachePath(), "Staging"_s, NetworkManager::GetServerDirectoryName(_networkManager->GetServerConfiguration().UniqueServerID) });
 	}
 
 	String MpLevelHandler::FindScriptAsset(StringView fileName, bool downloadedOnly) const

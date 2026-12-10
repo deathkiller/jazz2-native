@@ -666,7 +666,7 @@ void GameEventHandler::OnInitialize()
 				return;
 			}
 		}
-#			if (!defined(DEATH_TARGET_WINDOWS) || defined(DEATH_DEBUG)) && !defined(DEATH_TARGET_EMSCRIPTEN)
+#			if (!defined(DEATH_TARGET_WINDOWS) || defined(DEATH_DEBUG)) && defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
 		else if (arg == "/server"_s || arg == "--server"_s) {
 			StringView configPath;
 			if (i + 1 < config.GetArgc()) {
@@ -721,6 +721,14 @@ void GameEventHandler::OnInitialize()
 
 void GameEventHandler::OnBeginFrame()
 {
+#if defined(WITH_POLLED_NETWORKING)
+	// No network thread, packets received since the last frame are dispatched here
+	if (_networkManager != nullptr) {
+		_networkManager->Poll();
+	}
+	ServerDiscovery::PollAll();
+#endif
+
 	{
 		// Every access to the queue has to be under the lock, including the emptiness check and the final removal:
 		// `InvokeAsync()` is called from the network thread on every received packet, so an unsynchronized read or
@@ -787,6 +795,12 @@ void GameEventHandler::OnPostUpdate()
 	}
 
 	_currentHandler->OnEndFrame();
+
+#if defined(WITH_POLLED_NETWORKING)
+	if (_networkManager != nullptr) {
+		_networkManager->Flush();
+	}
+#endif
 
 	if (_backInvokedTimeLeft > 0) {
 		_backInvokedTimeLeft--;

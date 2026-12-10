@@ -5334,7 +5334,10 @@ extern "C" {
 		// Note that we don't want to return 0 from the first call, in case
 		// some part of enet uses 0 as a special value (meaning time not set
 		// for example).
-	#if defined(DEATH_TARGET_WIIU)
+	#if defined(DEATH_TARGET_DOS)
+		// DJGPP has no clock_gettime(), and its gettimeofday() moves in 55 ms steps; uclock() reads the timer chip
+		return (enet_uint32)((uint64_t)uclock() * 1000 / UCLOCKS_PER_SEC) + 1;
+	#elif defined(DEATH_TARGET_WIIU)
 		// devkitPPC ships no libatomic, and a 32-bit PowerPC has no inline 64-bit atomics, so the 64-bit
 		// offset below would not link. The result is 32-bit milliseconds anyway, so the offset is kept in
 		// milliseconds modulo 2^32 instead, which gives the same result through unsigned wrap-around.
@@ -6212,6 +6215,9 @@ extern "C" {
 #if defined(DEATH_TARGET_PSP)
 				// newlib's fcntl() does not reach the firmware's sockets, they are switched with this instead
 				result = setsockopt(socket, SOL_SOCKET, SO_NONBLOCK, (char*)&value, sizeof(int));
+#elif defined(DEATH_TARGET_DOS)
+				// Watt-32's own call, DJGPP's fcntl() reaches its sockets only through the file system extension
+				result = ioctlsocket(socket, FIONBIO, (char*)&value);
 #else
 				result = fcntl(socket, F_SETFL, (value ? O_NONBLOCK : 0) | (fcntl(socket, F_GETFL) & ~O_NONBLOCK));
 #endif
@@ -6225,6 +6231,14 @@ extern "C" {
 				result = setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, (char*)&value, sizeof(int));
 				break;
 
+#if defined(DEATH_TARGET_DOS)
+			case ENET_SOCKOPT_RCVBUF:
+			case ENET_SOCKOPT_SNDBUF:
+				// Watt-32 reallocates a pointer it never allocated on a UDP socket that isn't connected yet,
+				// and gives a connected one a buffer of its own anyway
+				result = 0;
+				break;
+#else
 			case ENET_SOCKOPT_RCVBUF:
 				result = setsockopt(socket, SOL_SOCKET, SO_RCVBUF, (char *)&value, sizeof(int));
 				break;
@@ -6232,6 +6246,7 @@ extern "C" {
 			case ENET_SOCKOPT_SNDBUF:
 				result = setsockopt(socket, SOL_SOCKET, SO_SNDBUF, (char *)&value, sizeof(int));
 				break;
+#endif
 
 #if defined(SO_RCVTIMEO)
 			case ENET_SOCKOPT_RCVTIMEO: {
@@ -6409,7 +6424,11 @@ extern "C" {
 		}
 #endif
 		if (socket != -1) {
+#if defined(DEATH_TARGET_DOS)
+			closesocket(socket);
+#else
 			close(socket);
+#endif
 		}
 	}
 
@@ -6502,7 +6521,8 @@ extern "C" {
 		}
 
 		return sentLength;
-#elif defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_WIIU)
+#elif defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_DOS)
+		// Watt-32 on MS-DOS has sendmsg(), but it transmits each buffer on its own, which isn't one datagram over UDP.
 		// libctru's socket layer spells neither sendmsg() nor recvmsg() (see enet_socket_receive), only
 		// sendto(): the buffers - ENet hands the protocol header and the commands over as separate ones - are
 		// gathered into one datagram first. wut (nsysnet) on the Wii U has neither of the two either. The stack copy is bounded by the MTU, which is the most the protocol
@@ -6655,7 +6675,8 @@ extern "C" {
 		}
 
 		return recvLength;
-#elif defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_WIIU)
+#elif defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_DOS)
+		// MS-DOS takes this route too, Watt-32's recvmsg() mirrors its sendmsg() (see enet_socket_send).
 		// libctru has no recvmsg() at all (nor sendmsg(), see enet_socket_send), so the 3DS takes this route too,
 		// and so does the Wii U, whose wut (nsysnet) lacks both.
 		// Both Sony handhelds export recvmsg() in firmware, and neither emulator implements it - PPSSPP
@@ -6672,6 +6693,19 @@ extern "C" {
 		if (bufferCount != 1) {
 			return -1;
 		}
+
+#if defined(DEATH_TARGET_DOS)
+		{
+			// Watt-32's recvfrom() yields to the DPMI host before it finds nothing to read, which can cost a timer tick
+			struct pollfd pollSocket;
+			pollSocket.fd = socket;
+			pollSocket.events = POLLIN;
+			pollSocket.revents = 0;
+			if (poll(&pollSocket, 1, 0) <= 0 || (pollSocket.revents & POLLIN) == 0) {
+				return 0;
+			}
+		}
+#endif
 
 		recvLength = recvfrom(socket, buffers[0].data, buffers[0].dataLength, MSG_NOSIGNAL,
 			(address != NULL ? (struct sockaddr*)&sin : NULL), (address != NULL ? &sinLength : NULL));

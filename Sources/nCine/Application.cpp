@@ -2194,8 +2194,8 @@ namespace nCine
 
 			if (logFile != nullptr) {
 				logFile->Write(logEntryWithColors, length3);
-#	if defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PS2) || \
-		defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA)
+#	if defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_3DS) || \
+		defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_DOS)
 				// The log file is the main debugging channel here and a hard kill loses the buffer. Flushing is slow
 				// (8-13 ms on a Vita card), so flush Info and above immediately, Debug at most every FlushIntervalMs.
 				// 32-bit milliseconds, because devkitPPC has no 64-bit atomics.
