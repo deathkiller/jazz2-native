@@ -57,7 +57,7 @@ namespace Jazz2::UI::Windows
 		}
 		auto* line = Add<Stack>(Orientation::Horizontal, 2.0f);
 		// TRANSLATORS: Keys of the keyboard on the screen, as a real keyboard names them
-		auto* shift = line->Add<KeyButton>(_x("editor", "Shift"), StockIcon::ArrowUp, [this]() {
+		auto* shift = line->Add<KeyButton>(_x("keyboard", "Shift"), StockIcon::ArrowUp, [this]() {
 			_shift = !_shift;
 			UpdateLetters();
 		});

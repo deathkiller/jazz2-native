@@ -11328,12 +11328,16 @@ msgid ""
 msgstr "Rojo, verde, azul y alfa, los tiles se multiplican por él - un alfa por debajo de 255 hace la capa translúcida, 0 invisible pero aún sólida; una capa de color sólido dibuja sus tiles en él"
 
 #. TRANSLATORS: Label of a property in the layer properties panel, how far the colors of the layer move through the palette (noun, not the key)
-#. TRANSLATORS: Keys of the keyboard on the screen, as a real keyboard names them
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1819
-#: Sources/Jazz2/UI/Windows/Keyboard.cpp:60
 msgctxt "editor"
 msgid "Shift"
 msgstr "Desplazamiento"
+
+#. TRANSLATORS: Keys of the keyboard on the screen, as a real keyboard names them
+#: Sources/Jazz2/UI/Windows/Keyboard.cpp:60
+msgctxt "keyboard"
+msgid "Shift"
+msgstr "Mayús"
 
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1821
 msgctxt "editor"
@@ -15366,7 +15370,7 @@ msgstr "Se ha guardado la plantilla, en \"Editor/Weapons\" se ofrece para todos 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2702
 msgctxt "editor"
 msgid "Shot"
-msgstr "Disparo"
+msgstr "Proyectil"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1868
 msgctxt "editor"
@@ -15377,7 +15381,7 @@ msgstr "Sprite del disparo"
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1870
 msgctxt "editor"
 msgid "Shot 2"
-msgstr "Disparo 2"
+msgstr "Proyectil 2"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1871
 msgctxt "editor"
