@@ -188,6 +188,15 @@ namespace Death { namespace Threading {
 		constexpr std::uint32_t JoinStateJoining = 1;
 		constexpr std::uint32_t JoinStateJoined = 2;
 
+#if defined(__DEATH_THREAD_HAS_AFFINITY) && !defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_APPLE)
+#	if defined(CPU_SETSIZE)
+		DEATH_UNUSED constexpr std::int32_t CpuSetSize = CPU_SETSIZE;
+#	else
+		// Some C libraries have cpu_set_t without it (e.g., the one of Vita)
+		DEATH_UNUSED constexpr std::int32_t CpuSetSize = static_cast<std::int32_t>(sizeof(cpu_set_t) * 8);
+#	endif
+#endif
+
 #if defined(__DEATH_THREAD_HAS_PRIORITY)
 		ThreadPriority ClampPriority(std::int32_t value) noexcept
 		{
@@ -250,8 +259,9 @@ namespace Death { namespace Threading {
 				stackSize = static_cast<std::size_t>(PTHREAD_STACK_MIN);
 			}
 #	endif
-#	if defined(_SC_PAGESIZE)
-			// Some systems (e.g., macOS) accept only multiples of the page size
+#	if defined(DEATH_TARGET_APPLE)
+			// macOS and iOS accept only multiples of the page size, elsewhere the system rounds it itself.
+			// It can't be done everywhere, the C libraries of consoles declare sysconf() but don't have it.
 			long pageSize = sysconf(_SC_PAGESIZE);
 			if (pageSize > 0) {
 				std::size_t page = static_cast<std::size_t>(pageSize);
@@ -285,7 +295,7 @@ namespace Death { namespace Threading {
 		DEATH_ASSERT(cpuNum >= 0 && cpuNum < std::int32_t(sizeof(affinityTag_) * 8), "CPU number is out of range", );
 		affinityTag_ = static_cast<integer_t>(static_cast<std::uint32_t>(affinityTag_) | (1u << cpuNum));
 #	else
-		DEATH_ASSERT(cpuNum >= 0 && cpuNum < CPU_SETSIZE, "CPU number is out of range", );
+		DEATH_ASSERT(cpuNum >= 0 && cpuNum < CpuSetSize, "CPU number is out of range", );
 		CPU_SET(cpuNum, &cpuSet_);
 #	endif
 	}
@@ -299,7 +309,7 @@ namespace Death { namespace Threading {
 		DEATH_ASSERT(cpuNum >= 0 && cpuNum < std::int32_t(sizeof(affinityTag_) * 8), "CPU number is out of range", );
 		affinityTag_ = static_cast<integer_t>(static_cast<std::uint32_t>(affinityTag_) & ~(1u << cpuNum));
 #	else
-		DEATH_ASSERT(cpuNum >= 0 && cpuNum < CPU_SETSIZE, "CPU number is out of range", );
+		DEATH_ASSERT(cpuNum >= 0 && cpuNum < CpuSetSize, "CPU number is out of range", );
 		CPU_CLR(cpuNum, &cpuSet_);
 #	endif
 	}
@@ -313,7 +323,7 @@ namespace Death { namespace Threading {
 		DEATH_ASSERT(cpuNum >= 0 && cpuNum < std::int32_t(sizeof(affinityTag_) * 8), "CPU number is out of range", false);
 		return ((static_cast<std::uint32_t>(affinityTag_) >> cpuNum) & 1u) != 0;
 #	else
-		DEATH_ASSERT(cpuNum >= 0 && cpuNum < CPU_SETSIZE, "CPU number is out of range", false);
+		DEATH_ASSERT(cpuNum >= 0 && cpuNum < CpuSetSize, "CPU number is out of range", false);
 		return CPU_ISSET(cpuNum, &cpuSet_) != 0;
 #	endif
 	}
