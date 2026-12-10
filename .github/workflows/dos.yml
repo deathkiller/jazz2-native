@@ -62,8 +62,9 @@ jobs:
     - name: 'Build Watt-32'
       shell: bash
       run: |
-        # TCP/IP stack for online multiplayer; its tables of DJGPP's error codes come from a DOS program, run in DOSBox
-        sudo apt-get install -y dosbox unzip
+        # TCP/IP stack for online multiplayer; its tables of DJGPP's error codes come from a DOS program, run in DOSBox,
+        # and its real-mode packet driver receiver is assembled by NASM
+        sudo apt-get install -y dosbox nasm unzip
         git clone --depth 1 https://github.com/gvanem/Watt-32.git /tmp/watt32
         curl -fsSLO http://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
         unzip -o -j csdpmi7b.zip bin/CWSDPMI.EXE -d /tmp/watt32/util

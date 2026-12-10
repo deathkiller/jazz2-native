@@ -25,6 +25,7 @@ set(SHARED_SOURCES
 	${NCINE_SOURCE_DIR}/Shared/IO/Compression/DeflateStream.cpp
 	${NCINE_SOURCE_DIR}/Shared/IO/Compression/Lz4Stream.cpp
 	${NCINE_SOURCE_DIR}/Shared/IO/Compression/ZstdStream.cpp
+	${NCINE_SOURCE_DIR}/Shared/Threading/Thread.cpp
 	${NCINE_SOURCE_DIR}/Shared/Threading/Implementation/WaitOnAddress.cpp
 )
 
@@ -129,7 +130,6 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/nCine/Primitives/Color.cpp
 	${NCINE_SOURCE_DIR}/nCine/Primitives/Colorf.cpp
 	${NCINE_SOURCE_DIR}/nCine/Primitives/Half.cpp
-	${NCINE_SOURCE_DIR}/nCine/Threading/Thread.cpp
 	# Runtime part of ShaderCompiler, shared with the offline tool - enables loading ".shader" files at runtime
 	${NCINE_SOURCE_DIR}/Utilities/ShaderCompiler/ConstFold.cpp
 	${NCINE_SOURCE_DIR}/Utilities/ShaderCompiler/GlslReflect.cpp

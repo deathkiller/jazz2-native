@@ -4,7 +4,7 @@
 
 #if (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)) || defined(DEATH_TARGET_UNIX) || defined(DOXYGEN_GENERATING_OUTPUT)
 
-#include "../../nCine/Threading/Thread.h"
+#include <Threading/Thread.h>
 
 #include <atomic>
 
@@ -13,7 +13,7 @@
 #include <Containers/StringView.h>
 
 using namespace Death::Containers;
-using namespace nCine;
+using namespace Death::Threading;
 
 namespace Jazz2::UI
 {

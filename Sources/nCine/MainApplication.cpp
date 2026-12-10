@@ -1,7 +1,7 @@
 ﻿#include "MainApplication.h"
 #include "IAppEventHandler.h"
 #include "Input/IInputManager.h"
-#include "Threading/Thread.h"
+#include <Threading/Thread.h>
 #include "../Main.h"
 
 #include <IO/FileSystem.h>
@@ -646,7 +646,7 @@ namespace nCine
 		// be up first, and it is.
 #elif defined(DEATH_TARGET_PSP)
 		// Before anything else does any floating-point arithmetic at all
-		Thread::DisableFpuTraps(true);
+		Threading::Thread::DisableFpuTraps(true);
 
 		// The HOME button has to be answered by the application itself, so its callback goes up first -
 		// before anything can go wrong during initialization and leave the console with no way out

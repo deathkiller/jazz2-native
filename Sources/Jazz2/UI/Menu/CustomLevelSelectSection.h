@@ -3,7 +3,7 @@
 #include "MenuSection.h"
 
 #if defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
-#	include "../../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #endif
 #include "../../../nCine/Graphics/Texture.h"
 
@@ -11,6 +11,8 @@
 #include <memory>
 
 #include <Threading/Spinlock.h>
+
+using namespace Death::Threading;
 
 namespace Jazz2::UI::Menu
 {

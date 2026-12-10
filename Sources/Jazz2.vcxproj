@@ -915,7 +915,7 @@
     <ClInclude Include="nCine\Threading\IThreadCommand.h" />
     <ClInclude Include="nCine\Threading\IThreadPool.h" />
     <ClInclude Include="nCine\Threading\LockedPtr.h" />
-    <ClInclude Include="nCine\Threading\Thread.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Threading\Thread.h" />
     <ClInclude Include="nCine\Threading\ThreadPool.h" />
     <ClInclude Include="nCine\Threading\ThreadSync.h" />
     <ClInclude Include="Jazz2\Actors\Collectibles\AmmoCollectible.h" />
@@ -1429,7 +1429,7 @@
     <ClCompile Include="nCine\Primitives\Half.cpp" />
     <ClCompile Include="nCine\ServiceLocator.cpp" />
     <ClCompile Include="nCine\Threading\PosixThreadSync.cpp" />
-    <ClCompile Include="nCine\Threading\Thread.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Threading\Thread.cpp" />
     <ClCompile Include="nCine\Threading\ThreadPool.cpp" />
     <ClCompile Include="nCine\Threading\WindowsThreadSync.cpp" />
     <ClCompile Include="Jazz2\Actors\Collectibles\AmmoCollectible.cpp" />

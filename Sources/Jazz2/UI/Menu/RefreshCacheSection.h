@@ -6,9 +6,11 @@
 
 #include "MenuSection.h"
 
-#include "../../../nCine/Threading/Thread.h"
+#include <Threading/Thread.h>
 
 #include <atomic>
+
+using namespace Death::Threading;
 
 namespace Jazz2::UI::Menu
 {

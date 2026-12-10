@@ -8,7 +8,7 @@
 #include "INetworkHandler.h"
 #include "PacketTypes.h"
 #include "../../nCine/Base/Algorithms.h"
-#include "../../nCine/Threading/Thread.h"
+#include <Threading/Thread.h>
 
 #include <atomic>
 #include <cstring>
@@ -1963,7 +1963,6 @@ namespace Jazz2::Multiplayer
 
 		_this->_wsRtt.store(0, std::memory_order_relaxed);
 		_this->_handler = nullptr;
-		_this->_thread.Detach();
 
 		LOGD("WebSocket client thread exited");
 	}
@@ -2287,7 +2286,6 @@ namespace Jazz2::Multiplayer
 			Thread::Sleep(ProcessingIntervalMs);
 		}
 		_this->FinishClient();
-		_this->_thread.Detach();
 	}
 
 	void NetworkManagerBase::OnServerThread(void* param)
@@ -2306,7 +2304,6 @@ namespace Jazz2::Multiplayer
 			Thread::Sleep(ProcessingIntervalMs);
 		}
 		_this->FinishServer();
-		_this->_thread.Detach();
 
 		LOGD("[MP] Server thread exited");
 	}

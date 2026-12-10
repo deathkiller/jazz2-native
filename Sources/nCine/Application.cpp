@@ -59,7 +59,7 @@ extern "C"
 #include "Graphics/SceneNode.h"
 #include "Input/IInputManager.h"
 #include "Input/JoyMapping.h"
-#include "Threading/Thread.h"
+#include <Threading/Thread.h>
 #if defined(WITH_THREADS)
 #	include "Threading/ThreadSync.h"
 #endif
@@ -144,7 +144,7 @@ extern "C" {
 #endif
 
 #if defined(WITH_THREADS)
-#	include "Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	include "Threading/ThreadPool.h"
 #endif
 
@@ -1416,7 +1416,7 @@ namespace nCine
 
 #if defined(WITH_THREADS) && defined(DEATH_TRACE)
 			std::size_t stackSize, stackRemaining;
-			if (Thread::GetCurrentStackInfo(stackSize, stackRemaining)) {
+			if (Threading::Thread::GetCurrentStackInfo(stackSize, stackRemaining)) {
 				LOGI("Current thread stack size: {}/{} bytes", stackSize - stackRemaining, stackSize);
 			}
 #endif
@@ -1742,12 +1742,12 @@ namespace nCine
 			const std::int64_t remainingTimeMs = (((std::int64_t)frameTimeDuration - (std::int64_t)_frameTimer->GetFrameDurationAsTicks())
 				* 1'000LL) / (std::int64_t)clock().GetFrequency() - 2; // 2 ms slack for coarse sleep granularity
 			if (remainingTimeMs > 0) {
-				Thread::Sleep((std::uint32_t)remainingTimeMs);
+				Threading::Thread::Sleep((std::uint32_t)remainingTimeMs);
 			}
 #endif
 
 			while ((std::int64_t)_frameTimer->GetFrameDurationAsTicks() < frameTimeDuration) {
-				Thread::Sleep(0);
+				Threading::Thread::Sleep(0);
 			}
 			if (measure) {
 				_timings[(std::int32_t)Timings::Wait] = _profileStartTime.GetSecondsSince();

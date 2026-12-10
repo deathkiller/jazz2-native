@@ -78,9 +78,11 @@ Online multiplayer needs [Watt-32](https://github.com/gvanem/Watt-32), a TCP/IP 
 packet driver of the network card. It goes into `DJGPP_DEPS/watt32` @m_span{m-text m-dim} (`inc/` and
 `lib/libwatt.a`) @m_endspan, a directory of its own, because its headers replace some of DJGPP's. Its build
 generates two tables of the error codes of DJGPP's C library with a small program, which has to run on MS-DOS
-to read them, so on Linux it runs in DOSBox:
+to read them, so on Linux it runs in DOSBox. The real-mode receiver of packets is assembled by NASM, so both
+have to be installed:
 
 @code{.sh}
+sudo apt-get install dosbox nasm
 git clone --depth 1 https://github.com/gvanem/Watt-32.git watt32
 cd watt32/src
 export WATT_ROOT=$PWD/..

@@ -2,12 +2,13 @@
 
 #include "IThreadPool.h"
 #include "ThreadSync.h"
-#include "Thread.h"
+#include <Threading/Thread.h>
 
 #include <list>
 
 #include <Containers/SmallVector.h>
 
+using namespace Death;
 using namespace Death::Containers;
 
 namespace nCine
@@ -42,7 +43,7 @@ namespace nCine
 #endif
 
 		std::list<std::unique_ptr<IThreadCommand>> _queue;
-		SmallVector<Thread, 0> _threads;
+		SmallVector<Threading::Thread, 0> _threads;
 		Mutex _queueMutex;
 		CondVariable _queueCV;
 

@@ -16,7 +16,7 @@
 #include <IO/FileSystem.h>
 
 #if defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
-#	include "../../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	include "../../../nCine/Threading/ThreadSync.h"
 #	define SMART_TILES_THREAD
 #endif
@@ -29,6 +29,9 @@
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+#if defined(SMART_TILES_THREAD)
+using namespace Death::Threading;
+#endif
 
 namespace Jazz2::Editor
 {

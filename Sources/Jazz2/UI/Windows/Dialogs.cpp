@@ -21,10 +21,11 @@
 // Files are read on a thread of their own where the platform has threads, as BackgroundJob does
 #if defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
 #	define UI_FILE_DIALOG_THREADED
-#	include "../../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	include "../../../nCine/Threading/ThreadSync.h"
 #endif
 
+using namespace Death;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
 
@@ -600,7 +601,7 @@ namespace Jazz2::UI::Windows
 			_started = true;
 			_lock.Unlock();
 			if (start) {
-				_thread = nCine::Thread(Run, this);
+				_thread = Threading::Thread(Run, this);
 				if (!_thread) {
 					LOGE("Thread of the file dialog couldn't be started");
 					_lock.Lock();
@@ -637,7 +638,7 @@ namespace Jazz2::UI::Windows
 	private:
 		Function<bool(StringView, FileKind&)>& _kindFunc;
 		Function<bool(StringView, FileInfo&)>& _infoFunc;
-		nCine::Thread _thread;
+		Threading::Thread _thread;
 		nCine::Mutex _lock;
 		nCine::CondVariable _wake;
 		SmallVector<Request, 0> _kinds;
@@ -650,7 +651,7 @@ namespace Jazz2::UI::Windows
 
 		static void Run(void* arg)
 		{
-			nCine::Thread::SetCurrentName("FileDialog");
+			Threading::Thread::SetCurrentName("FileDialog");
 			static_cast<Worker*>(arg)->Loop();
 		}
 

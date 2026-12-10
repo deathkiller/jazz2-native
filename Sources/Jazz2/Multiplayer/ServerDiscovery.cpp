@@ -18,7 +18,7 @@
 #include <IO/MemoryStream.h>
 
 #if !defined(DEATH_TARGET_EMSCRIPTEN) && defined(WITH_ONLINE_MULTIPLAYER)
-#	include "../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	if defined(DEATH_TARGET_WINDOWS) || defined(WITH_CURL)
 		// WebRequest exists only where it has an HTTP backend (WinHTTP or libcurl), without one the
 		// public-server-list functions below compile to no-ops

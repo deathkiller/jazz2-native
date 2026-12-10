@@ -4,12 +4,13 @@
 #include "../Base/TimeStamp.h"
 
 #if defined(WITH_THREADS) && !defined(NCINE_HAS_NATIVE_AUDIO)
-#	include "../Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	include "../Threading/ThreadSync.h"
 #endif
 
 #include <Containers/SmallVector.h>
 
+using namespace Death;
 using namespace Death::Containers;
 
 namespace nCine
@@ -138,7 +139,7 @@ namespace nCine
 #endif
 #if defined(WITH_THREADS) && !defined(NCINE_HAS_NATIVE_AUDIO)
 		// Decoding thread that executes stream decode requests ahead of time
-		Thread _decodeThread;
+		Threading::Thread _decodeThread;
 		// Protects the request queue, the active request and the quit flag
 		Mutex _decodeMutex;
 		// Signaled when a request is added to the queue or the thread should quit

@@ -9,7 +9,7 @@
 
 #include "../../nCine/Base/Algorithms.h"
 #if defined(WITH_THREADS)
-#	include "../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	include "../../nCine/Threading/ThreadSync.h"
 #endif
 
@@ -21,6 +21,7 @@
 #include <IO/FileSystem.h>
 #include <IO/PakFile.h>
 
+using namespace Death;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
 
@@ -136,7 +137,7 @@ namespace Jazz2::Compatibility
 #	else
 			constexpr std::int32_t MaxThreads = 8;
 #	endif
-			std::int32_t threadCount = std::min(std::min(std::int32_t(nCine::Thread::GetProcessorCount()), MaxThreads), count);
+			std::int32_t threadCount = std::min(std::min(std::int32_t(Threading::Thread::GetProcessorCount()), MaxThreads), count);
 			if (threadCount > 1) {
 				std::atomic<std::int32_t> next{0};
 				auto run = [&next, &work, count]() {
@@ -144,12 +145,12 @@ namespace Jazz2::Compatibility
 						work(i);
 					}
 				};
-				SmallVector<nCine::Thread, MaxThreads> threads;
+				SmallVector<Threading::Thread, MaxThreads> threads;
 				for (std::int32_t i = 1; i < threadCount; i++) {
 					threads.emplace_back(run);
 				}
 				run();
-				for (nCine::Thread& thread : threads) {
+				for (Threading::Thread& thread : threads) {
 					thread.Join();
 				}
 				return;

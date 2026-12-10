@@ -18,7 +18,7 @@
 
 #if defined(WITH_LEVEL_PACKS)
 #	include "../LevelPacks/LevelPackLibrary.h"
-#	include "../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #endif
 
 #include "../../nCine/Application.h"
@@ -63,6 +63,7 @@
 #include <Utf8.h>
 
 using namespace Death::IO::Compression;
+using namespace Death::Threading;
 using namespace nCine;
 using namespace Jazz2::Actors::Multiplayer;
 using namespace Jazz2::Multiplayer::GameModes;

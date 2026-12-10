@@ -15,6 +15,7 @@
 #endif
 
 using namespace Death::Containers::Literals;
+using namespace nCine;
 
 using namespace std::string_view_literals;
 
@@ -158,7 +159,9 @@ namespace Jazz2::UI
 #else
 		std::int32_t sockFd = _sockFd.exchange(-1);
 		if (sockFd >= 0) {
-			_thread.Abort();
+			// Ends the read the background thread is blocked in, the socket is closed only after the thread is gone
+			::shutdown(sockFd, SHUT_RDWR);
+			_thread.Join();
 			::close(sockFd);
 		}
 #endif
@@ -388,9 +391,10 @@ namespace Jazz2::UI
 		while (_this->_sockFd >= 0) {
 			std::int32_t bytesRead = ::read(_this->_sockFd, buffer, sizeof(buffer));
 			if (bytesRead <= 0) {
-				LOGE("Failed to read from socket: {}", bytesRead);
+				// Already taken by Disconnect() if the client is being disconnected on purpose
 				std::int32_t sockFd = _this->_sockFd.exchange(-1);
 				if (sockFd >= 0) {
+					LOGE("Failed to read from socket: {}", bytesRead);
 					::close(sockFd);
 				}
 				break;

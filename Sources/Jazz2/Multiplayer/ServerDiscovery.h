@@ -22,7 +22,7 @@
 #	include <emscripten/fetch.h>
 #	include <emscripten/html5.h>
 #elif defined(WITH_ONLINE_MULTIPLAYER) || defined(DOXYGEN_GENERATING_OUTPUT)
-#	include "../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 // <mmeapi.h> included by "enet.h" still uses `far` macro
 #	define far
 
@@ -48,6 +48,9 @@
 #include <Containers/StringView.h>
 
 using namespace Death::Containers;
+#if defined(WITH_ONLINE_MULTIPLAYER) && !defined(DEATH_TARGET_EMSCRIPTEN)
+using namespace Death::Threading;
+#endif
 using namespace nCine;
 
 namespace Jazz2::Multiplayer
@@ -161,7 +164,7 @@ namespace Jazz2::Multiplayer
 		 *
 		 * The destructor does the same; this is for a caller that has to release the thread earlier - the
 		 * server list calls it right before connecting, because on the PSP the thread-stack pool cannot hold
-		 * the discovery thread and the multiplayer client thread at the same time (see @ref nCine::Thread).
+		 * the discovery thread and the multiplayer client thread at the same time (see @ref Death::Threading::Thread).
 		 */
 		void Stop();
 

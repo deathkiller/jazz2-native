@@ -32,7 +32,7 @@
 #include "nCine/Graphics/BinaryShaderCache.h"
 #include "nCine/Graphics/RenderResources.h"
 #include "nCine/Input/IInputEventHandler.h"
-#include "nCine/Threading/Thread.h"
+#include <Threading/Thread.h>
 
 #include "Jazz2/IRootController.h"
 #include "Jazz2/ContentResolver.h"
@@ -118,6 +118,7 @@ using namespace Jazz2::Multiplayer;
 #define NCINE_PROTOCOL_VERSION_MAX_s DEATH_PASTE(NCINE_PROTOCOL_VERSION_MAX, _s)
 
 using namespace Death::IO::Compression;
+using namespace Death::Threading;
 using namespace nCine;
 using namespace Jazz2;
 using namespace Jazz2::UI;

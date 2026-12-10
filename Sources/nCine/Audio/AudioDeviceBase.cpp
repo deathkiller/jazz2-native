@@ -279,7 +279,7 @@ namespace nCine
 		if (!_decodeThreadCreated) {
 			// The decoding thread is created lazily on the first streamed sound
 			_decodeThreadCreated = true;
-			_decodeThread = Thread(AudioDeviceBase::DecodeThreadFunc, this);
+			_decodeThread = Threading::Thread(AudioDeviceBase::DecodeThreadFunc, this);
 		}
 		_decodeQueue.push_back(request);
 		_decodeMutex.Unlock();
@@ -342,7 +342,7 @@ namespace nCine
 #	if defined(WITH_THREADS)
 	void AudioDeviceBase::DecodeThreadFunc(void* arg)
 	{
-		Thread::SetCurrentName("Audio decoding");
+		Threading::Thread::SetCurrentName("Audio decoding");
 
 		AudioDeviceBase* device = static_cast<AudioDeviceBase*>(arg);
 		device->_decodeMutex.Lock();

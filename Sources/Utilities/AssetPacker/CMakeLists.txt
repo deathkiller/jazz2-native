@@ -29,8 +29,10 @@ target_include_directories(AssetPacker PRIVATE
 
 # The packer does no networking, and WebRequest would drag in libcurl for nothing. Nor does it open files picked in a
 # browser, which is what EmscriptenFileStream is for - and that one needs the asynchronous runtime the game is linked with.
+# Thread is added back below where the tool runs threads.
 set(ASSET_PACKER_SHARED_SOURCES ${SHARED_SOURCES})
-list(REMOVE_ITEM ASSET_PACKER_SHARED_SOURCES ${NCINE_SOURCE_DIR}/Shared/IO/WebRequest.cpp ${NCINE_SOURCE_DIR}/Shared/IO/EmscriptenFileStream.cpp)
+list(REMOVE_ITEM ASSET_PACKER_SHARED_SOURCES ${NCINE_SOURCE_DIR}/Shared/IO/WebRequest.cpp ${NCINE_SOURCE_DIR}/Shared/IO/EmscriptenFileStream.cpp
+	${NCINE_SOURCE_DIR}/Shared/Threading/Thread.cpp)
 
 set(SOURCES
 	Main.cpp
@@ -175,17 +177,19 @@ if(TARGET ZLIB::ZLIB)
 endif()
 if(TARGET Threads::Threads)
 	target_link_libraries(AssetPacker PRIVATE Threads::Threads)
-	# The levels and tilesets are converted several at once (see AssetConverter::ConvertLevels()), the web version
-	# stays single-threaded, see below
-	if(NOT EMSCRIPTEN)
-		target_compile_definitions(AssetPacker PRIVATE "WITH_THREADS")
-		target_sources(AssetPacker PRIVATE ${NCINE_SOURCE_DIR}/nCine/Threading/Thread.cpp)
-		if(WIN32)
-			target_sources(AssetPacker PRIVATE ${NCINE_SOURCE_DIR}/nCine/Threading/WindowsThreadSync.cpp)
-		else()
-			target_sources(AssetPacker PRIVATE ${NCINE_SOURCE_DIR}/nCine/Threading/PosixThreadSync.cpp)
-		endif()
+endif()
+# The levels and tilesets are converted several at once (see AssetConverter::ConvertLevels()), the web version
+# stays single-threaded, see below
+if(TARGET Threads::Threads AND NOT EMSCRIPTEN)
+	target_compile_definitions(AssetPacker PRIVATE "WITH_THREADS")
+	target_sources(AssetPacker PRIVATE ${NCINE_SOURCE_DIR}/Shared/Threading/Thread.cpp)
+	if(WIN32)
+		target_sources(AssetPacker PRIVATE ${NCINE_SOURCE_DIR}/nCine/Threading/WindowsThreadSync.cpp)
+	else()
+		target_sources(AssetPacker PRIVATE ${NCINE_SOURCE_DIR}/nCine/Threading/PosixThreadSync.cpp)
 	endif()
+else()
+	target_compile_definitions(AssetPacker PRIVATE "DEATH_SUPPRESS_THREADS")
 endif()
 
 # LZ4 writes the sprite sheets and tilesets of the trees for the consoles that read them that way (see

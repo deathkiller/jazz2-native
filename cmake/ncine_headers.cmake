@@ -53,6 +53,7 @@ set(HEADERS
 	${NCINE_SOURCE_DIR}/Shared/IO/Compression/ZstdStream.h
 	${NCINE_SOURCE_DIR}/Shared/Threading/Event.h
 	${NCINE_SOURCE_DIR}/Shared/Threading/Spinlock.h
+	${NCINE_SOURCE_DIR}/Shared/Threading/Thread.h
 	${NCINE_SOURCE_DIR}/Shared/Threading/Implementation/WaitOnAddress.h
 )
 
@@ -178,7 +179,6 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/nCine/Threading/IThreadCommand.h
 	${NCINE_SOURCE_DIR}/nCine/Threading/IThreadPool.h
 	${NCINE_SOURCE_DIR}/nCine/Threading/LockedPtr.h
-	${NCINE_SOURCE_DIR}/nCine/Threading/Thread.h
 	${NCINE_SOURCE_DIR}/nCine/Threading/ThreadSync.h
 	# Runtime part of ShaderCompiler, shared with the offline tool
 	${NCINE_SOURCE_DIR}/Utilities/ShaderCompiler/ConstFold.h

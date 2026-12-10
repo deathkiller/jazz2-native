@@ -6,7 +6,7 @@
 #include "Peer.h"
 #include "Reason.h"
 #include "ServerDiscovery.h"
-#include "../../nCine/Threading/Thread.h"
+#include <Threading/Thread.h>
 #include "../../nCine/Threading/ThreadSync.h"
 
 #include <Base/IDisposable.h>

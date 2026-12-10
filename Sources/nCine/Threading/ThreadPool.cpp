@@ -6,7 +6,7 @@
 namespace nCine
 {
 	ThreadPool::ThreadPool()
-		: ThreadPool(Thread::GetProcessorCount())
+		: ThreadPool(Threading::Thread::GetProcessorCount())
 	{
 	}
 
@@ -57,7 +57,7 @@ namespace nCine
 	{
 		ThreadStruct* threadStruct = static_cast<ThreadStruct*>(arg);
 
-		LOGD("Worker thread {} is starting", Thread::GetCurrentId());
+		LOGD("Worker thread {} is starting", Threading::Thread::GetCurrentId());
 
 		while (true) {
 			threadStruct->queueMutex->Lock();
@@ -74,11 +74,11 @@ namespace nCine
 			threadStruct->queue->pop_front();
 			threadStruct->queueMutex->Unlock();
 
-			LOGD("Worker thread {} is executing its command", Thread::GetCurrentId());
+			LOGD("Worker thread {} is executing its command", Threading::Thread::GetCurrentId());
 			threadCommand->Execute();
 		}
 
-		LOGD("Worker thread {} is exiting", Thread::GetCurrentId());
+		LOGD("Worker thread {} is exiting", Threading::Thread::GetCurrentId());
 	}
 
 }

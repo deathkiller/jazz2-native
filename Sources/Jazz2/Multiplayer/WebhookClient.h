@@ -8,7 +8,7 @@
 
 #if (defined(WITH_ONLINE_MULTIPLAYER) && defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN) && \
 		(defined(DEATH_TARGET_WINDOWS) || defined(WITH_CURL))) || defined(DOXYGEN_GENERATING_OUTPUT)
-#	include "../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	include "../../nCine/Threading/ThreadSync.h"
 
 #	include <atomic>
@@ -20,6 +20,10 @@
 #include <Containers/StringView.h>
 
 using namespace Death::Containers;
+#if (defined(WITH_ONLINE_MULTIPLAYER) && defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN) && \
+		(defined(DEATH_TARGET_WINDOWS) || defined(WITH_CURL))) || defined(DOXYGEN_GENERATING_OUTPUT)
+using namespace Death::Threading;
+#endif
 using namespace nCine;
 
 namespace Jazz2::Multiplayer

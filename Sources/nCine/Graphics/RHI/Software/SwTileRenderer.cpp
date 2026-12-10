@@ -14,6 +14,7 @@
 #include <cfloat>
 #include <cstring>
 
+using namespace Death;
 using namespace Death::Containers;
 
 namespace nCine::RHI::Software
@@ -129,7 +130,7 @@ namespace nCine::RHI::Software
 				// decode/mixer, OS, other processes) don't preempt a tile worker mid-flush. PS Vita is
 				// pinned to 3 workers below.
 				static constexpr std::int32_t MaxWorkers = 15;
-				Thread workers[MaxWorkers];
+				Threading::Thread workers[MaxWorkers];
 				Mutex mutex;
 				CondVariable workReady;
 				CondVariable workDone;
@@ -616,7 +617,7 @@ namespace nCine::RHI::Software
 			// too) plus a quarter of the CPUs (at least 2) for everything else eliminated the spikes with
 			// an unchanged median frame time (the extra workers bought nothing once the CPU was saturated).
 			// Small machines keep at least the 3 workers the tile renderer always used there.
-			const std::int32_t logicalCpus = static_cast<std::int32_t>(Thread::GetProcessorCount());
+			const std::int32_t logicalCpus = static_cast<std::int32_t>(Threading::Thread::GetProcessorCount());
 			const std::int32_t reservedCpus = std::max(2, logicalCpus / 4);
 			const std::int32_t numWorkers = std::clamp(
 				logicalCpus - 1 - reservedCpus,
@@ -625,7 +626,7 @@ namespace nCine::RHI::Software
 #endif
 
 			for (std::int32_t i = 0; i < numWorkers; i++) {
-				g_tile.workers[i] = Thread(WorkerThreadFunc,
+				g_tile.workers[i] = Threading::Thread(WorkerThreadFunc,
 					reinterpret_cast<void*>(static_cast<std::intptr_t>(i)));
 				// Only count workers that actually started
 				if (static_cast<bool>(g_tile.workers[i])) {

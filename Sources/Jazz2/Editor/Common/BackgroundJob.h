@@ -12,7 +12,7 @@
 // Work is done on a thread of its own where the platform has threads
 #if defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
 #	define NCINE_BACKGROUND_JOB_THREADED
-#	include "../../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #endif
 
 namespace Jazz2::Editor
@@ -21,7 +21,7 @@ namespace Jazz2::Editor
 	using Death::Containers::Function;
 	using Death::Containers::StringView;
 #	if defined(NCINE_BACKGROUND_JOB_THREADED)
-	using nCine::Thread;
+	using Death::Threading::Thread;
 #	endif
 #endif
 

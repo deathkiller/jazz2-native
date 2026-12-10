@@ -174,8 +174,9 @@ namespace Jazz2::Multiplayer
 	{
 		UpdateConfiguration();
 
-		_thread = Thread(WebhookClient::OnDeliveryThread, this);
-		_thread.SetName("Webhook delivery");
+		ThreadOptions options;
+		options.Name = "Webhook delivery";
+		_thread = Thread(options, WebhookClient::OnDeliveryThread, this);
 	}
 
 	WebhookClient::~WebhookClient()

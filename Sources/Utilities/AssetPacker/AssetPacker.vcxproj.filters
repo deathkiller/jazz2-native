@@ -207,8 +207,8 @@
     <ClCompile Include="..\..\nCine\Base\Algorithms.cpp">
       <Filter>Source Files\nCine\Base</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\nCine\Threading\Thread.cpp">
-      <Filter>Source Files\nCine\Threading</Filter>
+    <ClCompile Include="..\..\Shared\Threading\Thread.cpp">
+      <Filter>Source Files\Shared\Threading</Filter>
     </ClCompile>
     <ClCompile Include="..\..\nCine\Threading\WindowsThreadSync.cpp">
       <Filter>Source Files\nCine\Threading</Filter>

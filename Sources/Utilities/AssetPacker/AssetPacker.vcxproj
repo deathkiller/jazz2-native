@@ -172,7 +172,7 @@
     <ClCompile Include="..\..\Jazz2\Utils\ZipWriter.cpp" />
     <ClCompile Include="..\..\nCine\Base\Algorithms.cpp" />
     <!-- The levels and tilesets are converted several at once (see AssetConverter::ConvertLevels()) -->
-    <ClCompile Include="..\..\nCine\Threading\Thread.cpp" />
+    <ClCompile Include="..\..\Shared\Threading\Thread.cpp" />
     <ClCompile Include="..\..\nCine\Threading\WindowsThreadSync.cpp" />
     <!--
       The platform-neutral base layer, shared with the game (SHARED_SOURCES in cmake/ncine_sources.cmake)

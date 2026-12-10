@@ -7,7 +7,7 @@
 #include <Containers/SmallVector.h>
 
 #if defined(WITH_THREADS)
-#	include "../../../Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	include "../../../Threading/ThreadSync.h"
 #endif
 

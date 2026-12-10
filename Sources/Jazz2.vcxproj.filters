@@ -741,8 +741,8 @@
     <ClInclude Include="nCine\Threading\ThreadSync.h">
       <Filter>Header Files\nCine\Threading</Filter>
     </ClInclude>
-    <ClInclude Include="nCine\Threading\Thread.h">
-      <Filter>Header Files\nCine\Threading</Filter>
+    <ClInclude Include="$(ExtensionLibraryPath)\Threading\Thread.h">
+      <Filter>Header Files\Shared\Threading</Filter>
     </ClInclude>
     <ClInclude Include="nCine\Threading\ThreadPool.h">
       <Filter>Header Files\nCine\Threading</Filter>
@@ -4070,8 +4070,8 @@
     <ClCompile Include="Jazz2\Rendering\UpscaleRenderPass.cpp">
       <Filter>Source Files\Jazz2\Rendering</Filter>
     </ClCompile>
-    <ClCompile Include="nCine\Threading\Thread.cpp">
-      <Filter>Source Files\nCine\Threading</Filter>
+    <ClCompile Include="$(ExtensionLibraryPath)\Threading\Thread.cpp">
+      <Filter>Source Files\Shared\Threading</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Input\RumbleProcessor.cpp">
       <Filter>Source Files\Jazz2\Input</Filter>

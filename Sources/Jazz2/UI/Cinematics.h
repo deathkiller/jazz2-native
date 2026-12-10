@@ -10,7 +10,7 @@
 #include "../../nCine/Audio/AudioStreamPlayer.h"
 #include "../../nCine/Input/InputEvents.h"
 #if defined(WITH_THREADS)
-#	include "../../nCine/Threading/Thread.h"
+#	include <Threading/Thread.h>
 #	include "../../nCine/Threading/ThreadSync.h"
 #endif
 
@@ -20,6 +20,9 @@
 #include <IO/Compression/DeflateStream.h>
 
 using namespace Death::IO;
+#if defined(WITH_THREADS)
+using namespace Death::Threading;
+#endif
 
 namespace Jazz2::UI
 {

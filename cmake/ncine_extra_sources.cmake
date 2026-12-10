@@ -793,6 +793,8 @@ if(Threads_FOUND AND NCINE_WITH_THREADS)
 
 	list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Threading/ThreadPool.h)
 	list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Threading/ThreadPool.cpp)
+else()
+	target_compile_definitions(${NCINE_APP} PRIVATE "DEATH_SUPPRESS_THREADS")
 endif()
 
 if(ANGELSCRIPT_FOUND)
