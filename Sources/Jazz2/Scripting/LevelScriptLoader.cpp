@@ -1140,6 +1140,11 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 					// animations as after onMain(), a script may have no other callback (plusPixelMapEx)
 					bool newTick = (_onLevelUpdateLastFrame <= currentTick);
 					_onLevelUpdateLastFrame = currentTick + 1;
+					if (newTick) {
+						// The crates that broke and the objects that swapped wait for it, as before a callback
+						ScriptPhaseTimer timer(ScriptPhase::Sync);
+						SyncObjectsFromActors();
+					}
 					if (newTick && _animTables != nullptr) {
 						_animTables->Flush();
 					}

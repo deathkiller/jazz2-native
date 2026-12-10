@@ -40,6 +40,9 @@ jobs:
     - name: 'Install DJGPP'
       shell: bash
       run: |
+        # The prebuilt binutils link against the flex runtime library
+        sudo apt-get update
+        sudo apt-get install -y libfl2
         curl -fsSL "https://github.com/andrewwutw/build-djgpp/releases/download/${DJGPP_RELEASE}/${DJGPP_ARCHIVE}" | tar xj -C /home/runner
         "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-gcc" --version
 
@@ -50,7 +53,7 @@ jobs:
         curl -fsSL https://github.com/madler/zlib/releases/download/v${ZLIB_VERSION}/zlib-${ZLIB_VERSION}.tar.gz | tar xz -C /tmp
         cd /tmp/zlib-${ZLIB_VERSION}
         for f in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
-          "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-gcc" -march=pentium -O2 -c $f.c -o $f.o
+          "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-gcc" -march=pentium -O2 -DZ_HAVE_UNISTD_H -c $f.c -o $f.o
         done
         mkdir -p "${DJGPP_DEPS}/include" "${DJGPP_DEPS}/lib"
         "${DJGPP_INST}/bin/i586-pc-msdosdjgpp-ar" rcs "${DJGPP_DEPS}/lib/libz.a" *.o
