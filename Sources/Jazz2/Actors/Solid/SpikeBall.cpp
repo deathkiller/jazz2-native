@@ -172,7 +172,7 @@ namespace Jazz2::Actors::Solid
 		sincosApprox(effectivePhase, multiY, multiX);
 
 		if (scale != nullptr) {
-			*scale = 1.0f + multiX * 0.4f * distance / _pieces.size();
+			*scale = (_pieces.empty() ? 1.0f : 1.0f + multiX * 0.4f * distance / _pieces.size());
 		}
 		return Vector2f(
 			std::round(_originPos.X),

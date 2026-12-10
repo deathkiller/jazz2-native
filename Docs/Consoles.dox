@@ -584,6 +584,10 @@ a level frame takes about 14--31 ms in ares depending on the level.
         stack frames share no line with the state the draw loops use
         (@cpp RdpDevice::Dispatch() @ce). Left to chance, the same build drew the same frame in 16.5
         to 20.2 ms.
+    -   The static data starts at fixed places of the data cache (@cpp "cmake/n64_data_cache.ld" @ce),
+        so the statics and the heap no longer move when the code grows. Where they landed by chance,
+        the frame took 1.4 ms longer on average. The two places were measured; measure them again when
+        the data changes a lot.
 -   When profiling, compare release builds --- layout alone still moves timings by a millisecond.
 
 <b>Audio and video</b>

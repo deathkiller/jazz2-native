@@ -1421,6 +1421,18 @@ else()
 			message(STATUS "The linker does not support --section-ordering-file, the hot code of the N64 build is placed in link order")
 		endif()
 
+		# The data starts at fixed offsets in the direct-mapped data cache, so that a change of the size of the code no
+		# longer moves every static and the heap to other cache lines (see cmake/n64_data_cache.ld). The script only
+		# inserts into libdragon's n64.ld, which stays the main linker script, and it has to come before it: ld finds
+		# the sections an INSERT names only in the scripts that follow. n64.ld is passed by the toolchain file, so the
+		# directory's copy of the linker flags is changed (a configured cache keeps what the toolchain file set first).
+		if(CMAKE_EXE_LINKER_FLAGS MATCHES "-Wl,-Tn64\\.ld")
+			string(REPLACE "-Wl,-Tn64.ld" "-Wl,-T,${CMAKE_SOURCE_DIR}/cmake/n64_data_cache.ld -Wl,-Tn64.ld" CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
+			set_property(TARGET ${NCINE_APP} APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/n64_data_cache.ld")
+		else()
+			message(WARNING "-Wl,-Tn64.ld is not among the linker flags, the data of the N64 build is placed without cmake/n64_data_cache.ld")
+		endif()
+
 		# Package a bootable .z64 ROM, reproducing libdragon's n64.mk "%.z64" rule: the symbol table for
 		# on-console backtraces, the stripped+compressed ELF, and a DragonFS image with the game content
 		# ("rom:/Content/", where the N64 branch of ContentResolver::GetContentPath() looks for it) are

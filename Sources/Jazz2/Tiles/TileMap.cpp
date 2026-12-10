@@ -1605,9 +1605,11 @@ namespace Jazz2::Tiles
 		// Save the tile X at the left border so that we can roll back to it at the start of every row
 		std::int32_t tileXs = tileX;
 
-		// The last coordinates to draw to, three tiles past x1/y1 always reach past the far edge of the view (two didn't)
-		float x3 = x1 + (TileSet::DefaultTileSize * 3) + cullingRect.W;
-		float y3 = y1 + (TileSet::DefaultTileSize * 3) + cullingRect.H;
+		// The last coordinates to draw to. The walk starts less than HardcodedOffset before the near edge of the view, so this
+		// many tiles always reach past its far edge, whatever its size - a fixed count of tiles past it either fell short (two,
+		// with a size that isn't a multiple of a tile) or walked a row and a column nobody sees (three, +18% tiles per layer)
+		float x3 = x1 + TileSet::DefaultTileSize * (ceilFast((cullingRect.W + HardcodedOffset) / TileSet::DefaultTileSize) - 0.5f);
+		float y3 = y1 + TileSet::DefaultTileSize * (ceilFast((cullingRect.H + HardcodedOffset) / TileSet::DefaultTileSize) - 0.5f);
 
 #if defined(WITH_RHI_SOFTWARE) || defined(DEATH_TARGET_N64) || (defined(TILEMAP_OPAQUE_COVERAGE) && defined(WITH_ANGELSCRIPT))
 		// Whether every non-zero entry of the sprite palette (row 0, the one tile layers sample) is fully
@@ -2027,14 +2029,17 @@ namespace Jazz2::Tiles
 				}
 
 #if defined(TILEMAP_PER_TILE_OPACITY)
-				// The tile's own flag holds while the palette its tile set was built with is in effect, a script can apply another
-				const bool tileOpaqueAsBuilt = tileSet->IsTileOpaque(tileId) && (!tileSet->IsIndexed || tileSet->OpaquePaletteRevision == paletteRevision);
+				// The tile's own flag holds while the palette its tile set was built with is in effect, a script can apply another.
+				// Looked up only where it's read, not for every tile of every layer
+				const auto tileOpaqueAsBuilt = [&]() -> bool {
+					return tileSet->IsTileOpaque(tileId) && (!tileSet->IsIndexed || tileSet->OpaquePaletteRevision == paletteRevision);
+				};
 #endif
 #if defined(WITH_RHI_SOFTWARE) || defined(DEATH_TARGET_N64) || (defined(TILEMAP_OPAQUE_COVERAGE) && defined(WITH_ANGELSCRIPT))
 				// Whether every pixel this tile samples is provably opaque (see spritePaletteOpaque
 				// above). Read before ResolveTextureDiffuse(), which rebases the ID into its texture chunk
 #	if defined(TILEMAP_PER_TILE_OPACITY)
-				const bool tileFilled = tileSet->IsTileFilled(tileId) && (!tileSet->IsIndexed || spritePaletteOpaque || tileOpaqueAsBuilt);
+				const bool tileFilled = tileSet->IsTileFilled(tileId) && (!tileSet->IsIndexed || spritePaletteOpaque || tileOpaqueAsBuilt());
 #	else
 				const bool tileFilled = tileSet->IsTileFilled(tileId) && (!tileSet->IsIndexed || spritePaletteOpaque);
 #	endif
@@ -2048,7 +2053,7 @@ namespace Jazz2::Tiles
 					// caches of the culled layers (see LayerMeshCache), so a coverage that changes as the view
 					// scrolls trades their cache hits for the skipped rectangles - not yet measured on that console.
 #	if defined(TILEMAP_PER_TILE_OPACITY)
-					const bool tileOpaque = tileOpaqueAsBuilt;
+					const bool tileOpaque = tileOpaqueAsBuilt();
 #	else
 					const bool tileOpaque = tileFilled;
 #	endif
