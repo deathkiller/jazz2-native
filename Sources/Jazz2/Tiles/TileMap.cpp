@@ -4113,10 +4113,15 @@ namespace Jazz2::Tiles
 
 	bool TileMap::ResetLayer(std::int32_t layerIndex, Vector2i size, const LayerDescription& description)
 	{
-		// Only a layer drawn as tiles, the others have state of their own
-		if (layerIndex < 0 || layerIndex >= (std::int32_t)_layers.size() || layerIndex == _sprLayerIndex ||
-			!LayerDescription::IsSpriteLayerRenderer(_layers[layerIndex].Description.RendererType)) {
+		if (layerIndex < 0 || layerIndex >= (std::int32_t)_layers.size() || layerIndex == _sprLayerIndex) {
 			return false;
+		}
+		// A layer drawn otherwise than as tiles (a textured background of a script) gives up what it has of its own first
+		if (!LayerDescription::IsSpriteLayerRenderer(_layers[layerIndex].Description.RendererType)) {
+			LayerDescription tiles = _layers[layerIndex].Description;
+			tiles.RendererType = LayerRendererType::Default;
+			tiles.Color = Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+			SetLayerDescription(layerIndex, tiles, false);
 		}
 
 		TileMapLayer layer;

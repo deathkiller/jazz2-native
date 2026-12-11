@@ -41,6 +41,7 @@ namespace Jazz2::Actors::Solid
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
+		bool OnTileDeactivated() override;
 		void OnPersistState(ActorStateArchive& ar) override;
 		void OnPacketReceived(MemoryStream& packet) override;
 

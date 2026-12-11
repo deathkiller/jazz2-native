@@ -279,6 +279,12 @@ namespace Jazz2::Actors::Environment
 		UpdateHitbox(50, 50);
 	}
 
+	bool RollingRock::OnTileDeactivated()
+	{
+		// As measured in the original, a rock never deactivates, so one that rolled away doesn't come back to its start
+		return false;
+	}
+
 	void RollingRock::OnPersistState(ActorStateArchive& ar)
 	{
 		EnemyBase::OnPersistState(ar);

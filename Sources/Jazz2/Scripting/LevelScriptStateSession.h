@@ -62,14 +62,16 @@ namespace Jazz2::Scripting
 			EnabledCallbacks,
 			WeaponOptions,
 			Characters,
-			BossArea,
+			Flags,
 			Particles,
 			Layers,
 			LayerTiles,
 			AnimatedTiles,
 			TileTypes,
 			TileImages,
-			AnimationLayout
+			AnimationLayout,
+			AnimationEntries,
+			TileMasks
 		};
 
 		// How the objects of a type of the application are stored, see HandlerOf()
@@ -129,8 +131,9 @@ namespace Jazz2::Scripting
 		bool ReadSection(Section section, ArrayView<const std::uint8_t> data, Sections& sections);
 		void ApplySections(Sections& sections);
 		void ApplyLayers(Sections& sections);
-		// Loads again what the script loaded after onLevelLoad() where it was in the tables, the loads record themselves again
-		void ReplayScriptLoads(Sections& sections);
+		// Loads again what the script loaded after onLevelLoad() where it was in the tables, the loads record themselves again;
+		// returns whether the tables got the layout they had
+		bool ReplayScriptLoads(Sections& sections);
 
 		bool SavePlayerHandle(void* object, Stream& dest);
 		void* RestorePlayerHandle(Stream& src, bool& owned);

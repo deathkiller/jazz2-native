@@ -808,6 +808,8 @@ namespace Jazz2::Scripting
 		bool SetTileColors(std::int32_t tileId, const Legacy::jjPALCOLOR* colors);
 		/** @brief Returns whether a tile that isn't animated is a true color tile, `jjTileIs32Bit[]` of JJ2+ */
 		bool IsTileTrueColor(std::int32_t tileId);
+		/** @brief Overwrites the mask of a tile that isn't animated by 32 × 32 values, 1 where it's solid */
+		bool SetTileMask(std::int32_t tileId, const std::uint8_t* mask);
 
 		/**
 		 * @brief Returns the properties of a weapon by its number of JJ2+ (`WEAPON::BLASTER` is 1), `jjWeapons[]`
@@ -1081,7 +1083,7 @@ namespace Jazz2::Scripting
 		// those tiles go
 		void ReapplyEventWrites();
 
-		// What scripts changed of the animated tiles, the tile types and the images of tiles, kept with the state of the script
+		// What scripts changed of the animated tiles, the tile types, the images and the masks of tiles, kept with the state of the script
 		HashMap<std::int32_t, bool> _animatedTileWrites;
 		HashMap<std::int32_t, bool> _tileTypeWrites;
 		struct TileImageWrite {
@@ -1089,6 +1091,7 @@ namespace Jazz2::Scripting
 			std::unique_ptr<std::uint8_t[]> Pixels;
 		};
 		HashMap<std::int32_t, TileImageWrite> _tileImageWrites;
+		HashMap<std::int32_t, std::unique_ptr<std::uint8_t[]>> _tileMaskWrites;
 		// What a script loaded after onLevelLoad(), loaded again in the same order with a restored state
 		enum class ScriptLoadKind : std::uint8_t {
 			AnimSet,

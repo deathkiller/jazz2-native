@@ -94,6 +94,19 @@ namespace Jazz2::Scripting
 			SmallVector<Legacy::AnimationTables::SetPlacement, 0> Placements;
 		};
 
+		// The entries of the tables of the animations scripts changed after onLevelLoad()
+		struct AnimationEntriesState {
+			SmallVector<Legacy::AnimationTables::SetState, 0> Sets;
+			SmallVector<Legacy::AnimationTables::AnimationState, 0> Animations;
+			SmallVector<Legacy::AnimationTables::FrameState, 0> Frames;
+		};
+
+		struct TileMaskEntry {
+			std::int32_t TileId;
+			// A bit for each pixel, row after row, the lowest bit first
+			std::uint8_t Bits[TilePixelCount / 8];
+		};
+
 		// A block of bytes with its size, read as a view of the data of the section
 		void PersistBlock(StateArchive& ar, ArrayView<const std::uint8_t>& block, const std::uint8_t* data)
 		{
@@ -322,6 +335,78 @@ namespace Jazz2::Scripting
 			}
 		}
 
+		void PersistAnimationEntries(StateArchive& ar, AnimationEntriesState& entries, const std::uint8_t* data)
+		{
+			using Tables = Legacy::AnimationTables;
+
+			std::uint32_t setCount = std::uint32_t(entries.Sets.size());
+			ar.Count(setCount, 2);
+			if (ar.IsLoading()) {
+				entries.Sets.resize(setCount);
+			}
+			for (Tables::SetState& set : entries.Sets) {
+				ar.VariableUint32(set.SetID);
+				ar.VariableUint32(set.FirstAnim);
+				if (set.SetID >= Tables::SetCount || set.FirstAnim >= Tables::MaxAnimations) {
+					ar.SetError();
+					return;
+				}
+			}
+
+			std::uint32_t animCount = std::uint32_t(entries.Animations.size());
+			ar.Count(animCount, 6);
+			if (ar.IsLoading()) {
+				entries.Animations.resize(animCount);
+			}
+			for (Tables::AnimationState& anim : entries.Animations) {
+				ar.VariableUint32(anim.Index);
+				ar.ValueAsLE(anim.FrameCount);
+				ar.ValueAsLE(anim.Fps);
+				ar.VariableUint32(anim.FirstFrame);
+				if (anim.Index >= Tables::MaxAnimations || anim.FirstFrame >= Tables::MaxFrames) {
+					ar.SetError();
+					return;
+				}
+			}
+
+			std::uint32_t frameCount = std::uint32_t(entries.Frames.size());
+			ar.Count(frameCount, 21);
+			if (ar.IsLoading()) {
+				entries.Frames.resize(frameCount);
+			}
+			for (Tables::FrameState& frame : entries.Frames) {
+				ar.VariableUint32(frame.Index);
+				ar.VariableUint32(frame.Owner);
+				ar.ValueAsLE(frame.Width);
+				ar.ValueAsLE(frame.Height);
+				for (std::int16_t& spot : frame.Spots) {
+					ar.ValueAsLE(spot);
+				}
+				ar.Bool(frame.Transparent);
+				PersistBlock(ar, frame.Pixels, data);
+				PersistBlock(ar, frame.Colors, data);
+				const std::size_t pixelCount = std::size_t(frame.Width) * frame.Height;
+				if (frame.Index >= Tables::MaxFrames || (!frame.Pixels.empty() && frame.Pixels.size() != pixelCount) ||
+					(!frame.Colors.empty() && frame.Colors.size() != pixelCount * 4)) {
+					ar.SetError();
+					return;
+				}
+			}
+		}
+
+		void PersistTileMasks(StateArchive& ar, SmallVectorImpl<TileMaskEntry>& masks)
+		{
+			std::uint32_t count = std::uint32_t(masks.size());
+			ar.Count(count, 1 + sizeof(TileMaskEntry::Bits));
+			if (ar.IsLoading()) {
+				masks.resize(count);
+			}
+			for (TileMaskEntry& mask : masks) {
+				ar.VariableInt32(mask.TileId);
+				ar.Bytes(mask.Bits, sizeof(mask.Bits));
+			}
+		}
+
 		void PersistTileImages(StateArchive& ar, SmallVectorImpl<TileImageEntry>& images, const std::uint8_t* data)
 		{
 			std::uint32_t count = std::uint32_t(images.size());
@@ -374,18 +459,21 @@ namespace Jazz2::Scripting
 		SmallVector<WeaponOptions, 0> Weapons;
 		SmallVector<Legacy::jjCHARACTER, 0> Characters;
 		bool BossAreaActivated;
+		bool VerticalSplitscreen;
 		SmallVector<ParticleEntry, 0> Particles;
 		LayersState Layers;
 		SmallVector<LayerTileGroup, 0> LayerTiles;
 		SmallVector<AnimatedTileEntry, 0> AnimatedTiles;
 		SmallVector<std::pair<std::int32_t, std::uint8_t>, 0> TileTypes;
 		SmallVector<TileImageEntry, 0> TileImages;
+		SmallVector<TileMaskEntry, 0> TileMasks;
 		AnimationLayoutState AnimationLayout;
+		AnimationEntriesState AnimationEntries;
 		ScriptStateRestorer Globals;
 	};
 
 	LevelScriptLoader::StateSession::Sections::Sections(asIScriptModule* module, IScriptStateMapper* mapper)
-		: Present(0), GameFrames(0.0f), NextTick(0), EnabledCallbacks{}, BossAreaActivated(false), Layers{}, AnimationLayout{}, Globals(module, mapper)
+		: Present(0), GameFrames(0.0f), NextTick(0), EnabledCallbacks{}, BossAreaActivated(false), VerticalSplitscreen(false), Layers{}, AnimationLayout{}, AnimationEntries{}, Globals(module, mapper)
 	{
 	}
 
@@ -661,6 +749,13 @@ namespace Jazz2::Scripting
 		}
 		write(Section::AnimationLayout, [&](StateArchive& ar) { PersistAnimationLayout(ar, animationLayout); });
 
+		// What the script changed of the animations and their frames since, e.g. images saved into frames by `jjPIXELMAP`
+		AnimationEntriesState animationEntries = {};
+		if (Legacy::AnimationTables* tables = loader._animTables.get()) {
+			tables->GetChangedEntries(animationEntries.Sets, animationEntries.Animations, animationEntries.Frames);
+		}
+		write(Section::AnimationEntries, [&](StateArchive& ar) { PersistAnimationEntries(ar, animationEntries, nullptr); });
+
 		SmallVector<Sections::EventWriteEntry, 0> eventWrites;
 		for (auto& [position, eventWrite] : loader._eventWrites) {
 			eventWrites.push_back({ position, eventWrite });
@@ -700,9 +795,10 @@ namespace Jazz2::Scripting
 		}
 		write(Section::Characters, [&](StateArchive& ar) { PersistCharacters(ar, characters); });
 
-		// A boss the script drives is fought already
+		// A boss the script drives is fought already, and `jjVerticalSplitscreen` as the script set it
 		bool bossAreaActivated = loader._bossAreaActivated;
-		write(Section::BossArea, [&](StateArchive& ar) { ar.Bool(bossAreaActivated); });
+		bool verticalSplitscreen = loader._verticalSplitscreen;
+		write(Section::Flags, [&](StateArchive& ar) { ar.Flags8(bossAreaActivated, verticalSplitscreen); });
 
 		// The particles in use, `jjParticles`
 		SmallVector<ParticleEntry, 0> particles;
@@ -808,6 +904,19 @@ namespace Jazz2::Scripting
 			tileImages.push_back({ tileId, image.TrueColor, arrayView(image.Pixels.get(), size) });
 		}
 		write(Section::TileImages, [&](StateArchive& ar) { PersistTileImages(ar, tileImages, nullptr); });
+
+		SmallVector<TileMaskEntry, 0> tileMasks;
+		for (auto& [tileId, mask] : loader._tileMaskWrites) {
+			TileMaskEntry& entry = tileMasks.emplace_back();
+			entry.TileId = tileId;
+			std::memset(entry.Bits, 0, sizeof(entry.Bits));
+			for (std::int32_t i = 0; i < TilePixelCount; i++) {
+				if (mask[i] != 0) {
+					entry.Bits[i >> 3] |= std::uint8_t(1 << (i & 7));
+				}
+			}
+		}
+		write(Section::TileMasks, [&](StateArchive& ar) { PersistTileMasks(ar, tileMasks); });
 	}
 
 	bool LevelScriptLoader::StateSession::ReadSection(Section section, ArrayView<const std::uint8_t> data, Sections& sections)
@@ -835,7 +944,7 @@ namespace Jazz2::Scripting
 			case Section::EnabledCallbacks: ar.Bytes(sections.EnabledCallbacks, sizeof(sections.EnabledCallbacks)); break;
 			case Section::WeaponOptions: PersistWeaponOptions(ar, sections.Weapons); break;
 			case Section::Characters: PersistCharacters(ar, sections.Characters); break;
-			case Section::BossArea: ar.Bool(sections.BossAreaActivated); break;
+			case Section::Flags: ar.Flags8(sections.BossAreaActivated, sections.VerticalSplitscreen); break;
 			case Section::Particles: PersistParticles(ar, sections.Particles); break;
 			case Section::Layers: Sections::PersistLayers(ar, sections.Layers, &scratchLayer, data.data()); break;
 			case Section::LayerTiles: PersistLayerTiles(ar, sections.LayerTiles); break;
@@ -843,6 +952,8 @@ namespace Jazz2::Scripting
 			case Section::TileTypes: PersistTileTypes(ar, sections.TileTypes); break;
 			case Section::TileImages: PersistTileImages(ar, sections.TileImages, data.data()); break;
 			case Section::AnimationLayout: PersistAnimationLayout(ar, sections.AnimationLayout); break;
+			case Section::AnimationEntries: PersistAnimationEntries(ar, sections.AnimationEntries, data.data()); break;
+			case Section::TileMasks: PersistTileMasks(ar, sections.TileMasks); break;
 			default:
 				// Of a later version, it's left out
 				return true;
@@ -866,14 +977,28 @@ namespace Jazz2::Scripting
 			loader._rolledBackFrames = sections.GameFrames - loader._lastElapsedFrames;
 			loader._onLevelUpdateLastFrame = sections.NextTick;
 		}
+		bool animationLayoutKept = true;
 		if (sections.Has(Section::ScriptLoads) || sections.Has(Section::AnimationLayout)) {
-			ReplayScriptLoads(sections);
+			animationLayoutKept = ReplayScriptLoads(sections);
+		}
+		if (sections.Has(Section::AnimationEntries)) {
+			const AnimationEntriesState& entries = sections.AnimationEntries;
+			if (!animationLayoutKept) {
+				// The entries are by their indices, they'd be written over other animations
+				LOGW("The animations the script changed aren't restored, the tables of the animations differ from when the state was saved");
+			} else if (!entries.Sets.empty() || !entries.Animations.empty() || !entries.Frames.empty()) {
+				Legacy::AnimationTables& tables = loader.GetAnimationTables();
+				tables.RestoreChangedEntries(arrayView(entries.Sets.data(), entries.Sets.size()),
+					arrayView(entries.Animations.data(), entries.Animations.size()), arrayView(entries.Frames.data(), entries.Frames.size()));
+				tables.Flush();
+			}
 		}
 		if (sections.Has(Section::EventWrites)) {
+			// The events of the level came back with the level as they were, with what the game changed after the script
+			// (a pickup the script marked is collected), they're written again only after a death (see ReapplyEventWrites())
 			for (const auto& entry : sections.EventWrites) {
 				loader._eventWrites[entry.Position] = entry.Write;
 			}
-			loader.ReapplyEventWrites();
 		}
 		if (sections.Has(Section::WrittenEvents)) {
 			for (const auto& entry : sections.WrittenEvents) {
@@ -900,8 +1025,9 @@ namespace Jazz2::Scripting
 				*loader.GetCharacter(PlayerType(std::int32_t(PlayerType::Jazz) + std::int32_t(i))) = sections.Characters[i];
 			}
 		}
-		if (sections.Has(Section::BossArea)) {
+		if (sections.Has(Section::Flags)) {
 			loader._bossAreaActivated = sections.BossAreaActivated;
+			loader._verticalSplitscreen = sections.VerticalSplitscreen;
 		}
 		if (sections.Has(Section::Particles)) {
 			// The particles of the level made already are replaced by those of the state
@@ -985,6 +1111,15 @@ namespace Jazz2::Scripting
 				}
 			}
 		}
+		if (sections.Has(Section::TileMasks)) {
+			for (const TileMaskEntry& entry : sections.TileMasks) {
+				std::uint8_t mask[TilePixelCount];
+				for (std::int32_t i = 0; i < TilePixelCount; i++) {
+					mask[i] = std::uint8_t((entry.Bits[i >> 3] >> (i & 7)) & 1);
+				}
+				loader.SetTileMask(entry.TileId, mask);
+			}
+		}
 		if (tileMap != nullptr) {
 			tileMap->InvalidateTexturedBackground();
 		}
@@ -1065,10 +1200,7 @@ namespace Jazz2::Scripting
 				tileMap->SetSpriteLayerRenderer(description.RendererType, description.Color);
 				layer.Visible = e.Visible;
 			} else {
-				if (e.IsScriptLayer && !Tiles::LayerDescription::IsSpriteLayerRenderer(description.RendererType)) {
-					description.RendererType = Tiles::LayerRendererType::Default;
-					description.Color = Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
-				}
+				// Also a textured background of a layer of a script (`jjPIXELMAP::makeTexture()`), it's drawn so again
 				if (e.HasTexture) {
 					tileMap->SetLayerTexture(index, e.Texture);
 				}
@@ -1091,11 +1223,12 @@ namespace Jazz2::Scripting
 		loader.ApplyUseLayer8Speeds();
 	}
 
-	void LevelScriptLoader::StateSession::ReplayScriptLoads(Sections& sections)
+	bool LevelScriptLoader::StateSession::ReplayScriptLoads(Sections& sections)
 	{
 		// The tables get the layout they had, scripts keep indices of animations and frames
 		const AnimationLayoutState& layout = sections.AnimationLayout;
 		Legacy::AnimationTables* tables = (layout.AnimationCount > 0 ? &_loader.GetAnimationTables() : nullptr);
+		bool layoutKept = true;
 		std::size_t nextPlacement = 0;
 		auto placeSetsBefore = [&](std::uint32_t animIndex) {
 			for (; tables != nullptr && nextPlacement < layout.Placements.size() && layout.Placements[nextPlacement].FirstAnim < animIndex; nextPlacement++) {
@@ -1103,6 +1236,7 @@ namespace Jazz2::Scripting
 				if (!tables->PlaceSet(placement.SetID, placement.FirstAnim, placement.FirstFrame)) {
 					LOGW("Animation set {} isn't at {} as it was when the state was saved, the script may refer to other animations",
 						placement.SetID, placement.FirstAnim);
+					layoutKept = false;
 				}
 			}
 		};
@@ -1120,6 +1254,7 @@ namespace Jazz2::Scripting
 					if (!tables->PadTables(load.AnimsBefore, load.FramesBefore)) {
 						LOGW("Animations the script loaded aren't at {} as they were when the state was saved, the script may refer to other animations",
 							load.AnimsBefore);
+						layoutKept = false;
 					}
 					Legacy::jjANIMSET* set = tables->GetSet(std::uint32_t(load.Params[0]));
 					if (set == nullptr) {
@@ -1160,9 +1295,10 @@ namespace Jazz2::Scripting
 		}
 		// The sets used after the last load, and the entries scripts reached past them
 		placeSetsBefore(UINT32_MAX);
-		if (tables != nullptr) {
-			tables->PadTables(layout.AnimationCount, layout.FrameCount);
+		if (tables != nullptr && !tables->PadTables(layout.AnimationCount, layout.FrameCount)) {
+			layoutKept = false;
 		}
+		return layoutKept;
 	}
 
 	void LevelScriptLoader::SerializeState(Stream& dest, const Actors::ActorStateContext& context)

@@ -97,9 +97,11 @@ game keeps the state of the script with the level as it was saved or left, and r
 	`jjWeapons[]`, `jjCharacters[]` and the particles
 - The layers - their properties, sprite modes, textures and order, the layers scripts made with their tiles, and
 	the tiles scripts wrote with `jjTileSet()` or `jjLAYER::tileSet()`
-- Animated tiles, tile types and images saved into tiles
+- Animated tiles, tile types, and images and masks saved into tiles
 - Animations, samples and tiles a script loaded after @ref onLevelLoad(), which are loaded again in the same order -
 	the animations and frames of the sets get the same indices of `jjAnimations[]` and `jjAnimFrames[]` as before
+- What a script changed of `jjAnimSets[]`, `jjAnimations[]` and `jjAnimFrames[]` after @ref onLevelLoad() - images
+	saved into frames, their spots and translucency, and the frame counts, frame rates and first frames of animations
 
 Constructors of script classes don't run when objects are restored, except for objects held by value in an array the
 script has already, e.g. a global `array<Foo>` filled while the level was played - the elements the state adds to it

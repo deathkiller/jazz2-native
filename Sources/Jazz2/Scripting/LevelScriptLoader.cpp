@@ -875,6 +875,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		// The scenery is activated by the templates as they are now, see RefreshSceneryObjects()
 		_sceneryObjectsMask = GetSceneryObjectsMask();
 		_levelLoadDone = true;
+		if (_animTables != nullptr) {
+			_animTables->TrackChanges();
+		}
 	}
 
 	void LevelScriptLoader::OnLevelBegin()

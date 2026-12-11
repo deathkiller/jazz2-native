@@ -948,12 +948,6 @@ namespace Jazz2::Scripting
 			if ((tileID & TileMap::TileFlagAnimated) != 0) {
 				return false;
 			}
-			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-			auto* tileMap = owner->GetLevelHandler()->TileMap();
-			if (tileMap == nullptr) {
-				return false;
-			}
-
 			bool flipX = ((tileID & TileMap::TileFlagFlipX) != 0);
 			bool flipY = ((tileID & TileMap::TileFlagFlipY) != 0);
 			std::uint8_t mask[Size * Size];
@@ -962,7 +956,8 @@ namespace Jazz2::Scripting
 					mask[y * Size + x] = (_mask[(flipY ? Size - 1 - y : y) * Size + (flipX ? Size - 1 - x : x)] ? 1 : 0);
 				}
 			}
-			return tileMap->OverrideTileMask(tileID & TileMap::TileIndexMask, mask);
+			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+			return owner->SetTileMask(tileID & TileMap::TileIndexMask, mask);
 		}
 	}
 

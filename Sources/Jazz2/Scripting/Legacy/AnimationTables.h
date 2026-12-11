@@ -65,6 +65,44 @@ namespace Jazz2::Scripting::Legacy
 			std::uint32_t FirstFrame;
 		};
 
+		/** @brief The first animation of a set a script changed, see @ref GetChangedEntries() */
+		struct SetState {
+			/** @brief Set ID */
+			std::uint32_t SetID;
+			/** @brief Index of its first animation */
+			std::uint32_t FirstAnim;
+		};
+
+		/** @brief An animation a script changed, see @ref GetChangedEntries() */
+		struct AnimationState {
+			/** @brief Index in the animation table */
+			std::uint32_t Index;
+			/** @brief Number of frames */
+			std::uint16_t FrameCount;
+			/** @brief Frame rate */
+			std::int16_t Fps;
+			/** @brief Index of its first frame */
+			std::uint32_t FirstFrame;
+		};
+
+		/** @brief A frame a script changed, see @ref GetChangedEntries() */
+		struct FrameState {
+			/** @brief Index in the frame table */
+			std::uint32_t Index;
+			/** @brief Index of the animation the frame was made for */
+			std::uint32_t Owner;
+			/** @brief Size in pixels */
+			std::uint16_t Width, Height;
+			/** @brief Hotspot, coldspot and gunspot, X and Y of each */
+			std::int16_t Spots[6];
+			/** @brief Whether the frame is drawn translucent */
+			bool Transparent;
+			/** @brief Palette indices, `Width × Height` of them, or empty if the frame has no image */
+			ArrayView<const std::uint8_t> Pixels;
+			/** @brief RGBA colors of a 32-bit frame, `Width × Height × 4` bytes, or empty */
+			ArrayView<const std::uint8_t> Colors;
+		};
+
 		/** @brief Creates the tables for the animation file of the given version of the game */
 		explicit AnimationTables(bool isTSF);
 		/** @brief Destroys the tables, restoring the graphics of the game they changed */
@@ -190,6 +228,21 @@ namespace Jazz2::Scripting::Legacy
 		void OnPaletteChanged();
 		/** @brief Tells the tables a frame changed in a way they can't see themselves */
 		void MarkChanged(jjANIMFRAME& frame);
+
+		/**
+		 * @brief Remembers from now on which entries scripts change, for the state of the script
+		 *
+		 * Called once `onLevelLoad()` returned, what it changed is changed again when the level is loaded.
+		 */
+		void TrackChanges();
+		/**
+		 * @brief Returns the entries scripts changed since @ref TrackChanges(), as they are now
+		 *
+		 * The images of the frames are views of the frames, valid until the tables change.
+		 */
+		void GetChangedEntries(SmallVectorImpl<SetState>& sets, SmallVectorImpl<AnimationState>& animations, SmallVectorImpl<FrameState>& frames);
+		/** @brief Gives the entries what @ref GetChangedEntries() returned in another session, the tables must have the same layout */
+		void RestoreChangedEntries(ArrayView<const SetState> sets, ArrayView<const AnimationState> animations, ArrayView<const FrameState> frames);
 
 		/**
 			@brief Returns whether two frames collide at the given positions, as `jjANIMFRAME::doesCollide()`
@@ -336,6 +389,8 @@ namespace Jazz2::Scripting::Legacy
 		// Counts the changes of the palette, a part of the signature of an animation with a 32-bit frame
 		std::uint32_t _paletteVersion = 0;
 		bool _warnedTrueColor;
+		// The entries scripts change are remembered, see TrackChanges()
+		bool _trackChanges;
 		// The graphics of the game were given back, see RestoreNativeGraphics()
 		bool _nativeGraphicsRestored = false;
 		// Writes of all tables into the graphics of the game when this one last checked, see ReclaimNativeGraphics()

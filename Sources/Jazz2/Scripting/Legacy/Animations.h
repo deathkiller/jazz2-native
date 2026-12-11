@@ -117,6 +117,8 @@ namespace Jazz2::Scripting
 			std::uint32_t _version;
 			// The spots as AnimationTables::Flush() saw them last, the ones a script writes are told apart by them
 			std::int16_t _seenSpots[6];
+			// Whether a script changed the frame after onLevelLoad(), it's kept with the state of the script then
+			bool _stateChanged;
 		};
 
 		/**
@@ -187,8 +189,11 @@ namespace Jazz2::Scripting
 			std::uint32_t _firstFrame;
 			// Whether the animation is in the list of animations AnimationTables::Flush() looks at
 			bool _watched;
-			// The frame count as AnimationTables::Flush() saw it last
+			// The frame count and the frame rate as AnimationTables::Flush() saw them last
 			std::uint16_t _seenFrameCount;
+			std::int16_t _seenFps;
+			// Whether a script changed the animation after onLevelLoad(), it's kept with the state of the script then
+			bool _stateChanged;
 			// Index of the graphics of the game the animation is shown in (see AnimationTables), -1 if it's in none
 			std::int32_t _native;
 			// The sprite sheet a script draws the animation with when it isn't in the graphics of the game, made on
@@ -272,6 +277,8 @@ namespace Jazz2::Scripting
 			// Whether the set is in the list of sets AnimationTables::Flush() looks at, and firstAnim as it saw it last
 			bool _watched;
 			std::uint32_t _seenFirstAnim;
+			// Whether a script changed firstAnim after onLevelLoad(), it's kept with the state of the script then
+			bool _stateChanged;
 			// How many times a script loaded or allocated animations into the set, see AnimationTables::GetFrameLocation()
 			std::uint32_t _loadCount;
 		};

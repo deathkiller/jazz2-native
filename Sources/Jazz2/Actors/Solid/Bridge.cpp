@@ -274,6 +274,12 @@ namespace Jazz2::Actors::Solid
 		AABBInner = AABBf(_pos.X - 16.0f, _pos.Y + BaseY, _pos.X + _bridgeWidth + 16.0f, _pos.Y - BaseY);
 	}
 
+	bool Bridge::OnTileDeactivated()
+	{
+		// As measured in the original, a bridge never deactivates
+		return false;
+	}
+
 	bool Bridge::OnDraw(RenderQueue& renderQueue)
 	{
 		if (_currentAnimation != nullptr) {

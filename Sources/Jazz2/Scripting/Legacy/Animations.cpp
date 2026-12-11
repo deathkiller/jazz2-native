@@ -21,7 +21,7 @@ namespace Jazz2::Scripting
 		// The entries of the tables
 
 		jjANIMFRAME::jjANIMFRAME(std::uint32_t index)
-			: _refCount(1), _index(index), _transparent(false), _watched(false), _source(-1), _owner(0), _version(0), _seenSpots{}
+			: _refCount(1), _index(index), _transparent(false), _watched(false), _source(-1), _owner(0), _version(0), _seenSpots{}, _stateChanged(false)
 		{
 		}
 
@@ -89,7 +89,7 @@ namespace Jazz2::Scripting
 		}
 
 		jjANIMATION::jjANIMATION(std::uint32_t index)
-			: _refCount(1), _index(index), _firstFrame(0), _watched(false), _seenFrameCount(0), _native(-1), _graphicsSignature(0),
+			: _refCount(1), _index(index), _firstFrame(0), _watched(false), _seenFrameCount(0), _seenFps(0), _stateChanged(false), _native(-1), _graphicsSignature(0),
 				_madeInSet(UINT32_MAX), _madeByLoad(0), _placeInSet(0), _ownFirstFrame(0)
 		{
 		}
@@ -154,7 +154,7 @@ namespace Jazz2::Scripting
 		}
 
 		jjANIMSET::jjANIMSET(std::uint32_t index)
-			: _refCount(1), _index(index), _resolved(false), _watched(false), _seenFirstAnim(0), _loadCount(0)
+			: _refCount(1), _index(index), _resolved(false), _watched(false), _seenFirstAnim(0), _stateChanged(false), _loadCount(0)
 		{
 		}
 
@@ -305,6 +305,9 @@ namespace Jazz2::Scripting
 	{
 		if (_animTables == nullptr) {
 			_animTables = std::make_unique<Legacy::AnimationTables>(versionTSF);
+			if (_levelLoadDone) {
+				_animTables->TrackChanges();
+			}
 		}
 		return *_animTables;
 	}

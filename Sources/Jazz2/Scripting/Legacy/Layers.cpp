@@ -2311,6 +2311,21 @@ namespace Jazz2::Scripting
 		return (data != nullptr && std::size_t(fileTileId) < data->TrueColor.size() && data->TrueColor[fileTileId] != 0);
 	}
 
+	bool LevelScriptLoader::SetTileMask(std::int32_t tileId, const std::uint8_t* mask)
+	{
+		constexpr std::int32_t PixelCount = TileSet::DefaultTileSize * TileSet::DefaultTileSize;
+
+		auto tileMap = _levelHandler->_tileMap.get();
+		if (tileMap == nullptr || tileId < 0 || !tileMap->OverrideTileMask(tileId, StaticArrayView<PixelCount, const std::uint8_t>(mask))) {
+			return false;
+		}
+
+		std::unique_ptr<std::uint8_t[]>& write = _tileMaskWrites[tileId];
+		write = std::make_unique<std::uint8_t[]>(PixelCount);
+		std::memcpy(write.get(), mask, PixelCount);
+		return true;
+	}
+
 	void LevelScriptLoader::SyncLayerProperties()
 	{
 		if (_layerProxies.empty()) {

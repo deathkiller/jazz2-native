@@ -146,6 +146,12 @@ namespace Jazz2::Actors::Solid
 		}
 	}
 
+	bool Pole::OnTileDeactivated()
+	{
+		// As measured in the original, a pole never deactivates, so a fallen one stays fallen
+		return false;
+	}
+
 	void Pole::OnPersistState(ActorStateArchive& ar)
 	{
 		ActorBase::OnPersistState(ar);

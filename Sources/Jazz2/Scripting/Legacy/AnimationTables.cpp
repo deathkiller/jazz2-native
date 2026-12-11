@@ -286,7 +286,7 @@ namespace Jazz2::Scripting::Legacy
 	}
 
 	AnimationTables::AnimationTables(bool isTSF)
-		: _isTSF(isTSF), _changes(0), _flushedChanges(0), _lastFrameVersion(0), _warnedTrueColor(false)
+		: _isTSF(isTSF), _changes(0), _flushedChanges(0), _lastFrameVersion(0), _warnedTrueColor(false), _trackChanges(false)
 	{
 		_mapping = std::make_unique<Compatibility::AnimSetMapping>(Compatibility::AnimSetMapping::GetAnimMapping(
 			isTSF ? Compatibility::JJ2Version::TSF : Compatibility::JJ2Version::BaseGame));
@@ -746,6 +746,7 @@ namespace Jazz2::Scripting::Legacy
 				MarkChanged(*target);
 			}
 			set.firstAnim = animIndex;
+			set._stateChanged |= _trackChanges;
 			_changes++;
 			return true;
 		}
@@ -802,6 +803,7 @@ namespace Jazz2::Scripting::Legacy
 		}
 
 		set.firstAnim = animIndex;
+		set._stateChanged |= _trackChanges;
 		_changes++;
 		return true;
 	}
@@ -820,6 +822,7 @@ namespace Jazz2::Scripting::Legacy
 		}
 
 		set.firstAnim = std::uint32_t(_animations.size());
+		set._stateChanged |= _trackChanges;
 		std::uint32_t load = ++set._loadCount;
 		for (std::uint32_t frameCount : frameCounts) {
 			jjANIMATION* anim = AddAnimation();
@@ -940,13 +943,113 @@ namespace Jazz2::Scripting::Legacy
 		frame._seenSpots[3] = frame.coldSpotY;
 		frame._seenSpots[4] = frame.gunSpotX;
 		frame._seenSpots[5] = frame.gunSpotY;
+		frame._stateChanged |= _trackChanges;
 		_changes++;
 	}
 
 	void AnimationTables::MarkChanged(jjANIMATION& anim)
 	{
 		anim._seenFrameCount = anim.frameCount;
+		anim._seenFps = anim.fps;
+		anim._stateChanged |= _trackChanges;
 		_changes++;
+	}
+
+	void AnimationTables::TrackChanges()
+	{
+		_trackChanges = true;
+	}
+
+	void AnimationTables::GetChangedEntries(SmallVectorImpl<SetState>& sets, SmallVectorImpl<AnimationState>& animations, SmallVectorImpl<FrameState>& frames)
+	{
+		for (const jjANIMSET* set : _sets) {
+			if (set != nullptr && set->_stateChanged) {
+				sets.push_back({ set->_index, set->firstAnim });
+			}
+		}
+		for (const jjANIMATION* anim : _animations) {
+			if (anim->_stateChanged) {
+				animations.push_back({ anim->_index, anim->frameCount, anim->fps, anim->_firstFrame });
+			}
+		}
+		for (jjANIMFRAME* frame : _frames) {
+			if (!frame->_stateChanged) {
+				continue;
+			}
+			EnsureFrameImage(*frame);
+			FrameState& state = frames.emplace_back();
+			state.Index = frame->_index;
+			state.Owner = frame->_owner;
+			state.Width = frame->width;
+			state.Height = frame->height;
+			const std::int16_t spots[6] = { frame->hotSpotX, frame->hotSpotY, frame->coldSpotX, frame->coldSpotY, frame->gunSpotX, frame->gunSpotY };
+			std::memcpy(state.Spots, spots, sizeof(spots));
+			state.Transparent = frame->_transparent;
+			std::size_t count = std::size_t(frame->width) * frame->height;
+			if (frame->_pixels != nullptr && count > 0) {
+				state.Pixels = arrayView(frame->_pixels.get(), count);
+			}
+			if (frame->_colors != nullptr && count > 0) {
+				state.Colors = arrayView(reinterpret_cast<const std::uint8_t*>(frame->_colors.get()), count * sizeof(jjPALCOLOR));
+			}
+		}
+	}
+
+	void AnimationTables::RestoreChangedEntries(ArrayView<const SetState> sets, ArrayView<const AnimationState> animations, ArrayView<const FrameState> frames)
+	{
+		for (const FrameState& state : frames) {
+			// The first frame is the empty one
+			if (state.Index == 0 || state.Index >= _frames.size()) {
+				continue;
+			}
+			jjANIMFRAME& frame = *_frames[state.Index];
+			// What isn't read yet would be read over what's restored
+			frame._source = -1;
+			frame._owner = (state.Owner < _animations.size() ? state.Owner : 0);
+			frame.width = state.Width;
+			frame.height = state.Height;
+			frame.hotSpotX = state.Spots[0];
+			frame.hotSpotY = state.Spots[1];
+			frame.coldSpotX = state.Spots[2];
+			frame.coldSpotY = state.Spots[3];
+			frame.gunSpotX = state.Spots[4];
+			frame.gunSpotY = state.Spots[5];
+			frame._transparent = state.Transparent;
+			std::size_t count = std::size_t(state.Width) * state.Height;
+			frame._pixels = nullptr;
+			frame._colors = nullptr;
+			if (count > 0 && state.Pixels.size() == count) {
+				frame._pixels = std::make_unique<std::uint8_t[]>(count);
+				std::memcpy(frame._pixels.get(), state.Pixels.data(), count);
+			}
+			if (count > 0 && state.Colors.size() == count * sizeof(jjPALCOLOR)) {
+				frame._colors = std::make_unique<jjPALCOLOR[]>(count);
+				std::memcpy(frame._colors.get(), state.Colors.data(), count * sizeof(jjPALCOLOR));
+			}
+			MarkChanged(frame);
+		}
+		for (const AnimationState& state : animations) {
+			if (state.Index >= _animations.size()) {
+				continue;
+			}
+			jjANIMATION& anim = *_animations[state.Index];
+			anim.frameCount = state.FrameCount;
+			anim.fps = state.Fps;
+			anim._firstFrame = state.FirstFrame;
+			MarkChanged(anim);
+		}
+		for (const SetState& state : sets) {
+			if (state.SetID >= SetCount) {
+				continue;
+			}
+			jjANIMSET* set = EnsureSet(state.SetID);
+			// A set of the original was placed where it was already, see PlaceSet()
+			ResolveSet(*set);
+			set->firstAnim = state.FirstAnim;
+			set->_seenFirstAnim = state.FirstAnim;
+			set->_stateChanged |= _trackChanges;
+			_changes++;
+		}
 	}
 
 	bool AnimationTables::DoFramesCollide(const jjANIMFRAME& frame1, std::int32_t x1, std::int32_t y1, std::int32_t direction1,
@@ -1201,7 +1304,7 @@ namespace Jazz2::Scripting::Legacy
 		}
 		for (std::size_t i = 0; i < _watchedAnimations.size(); ) {
 			jjANIMATION* anim = _watchedAnimations[i];
-			if (anim->frameCount != anim->_seenFrameCount) {
+			if (anim->frameCount != anim->_seenFrameCount || anim->fps != anim->_seenFps) {
 				MarkChanged(*anim);
 			}
 			if (anim->_refCount <= 1) {
@@ -1216,6 +1319,7 @@ namespace Jazz2::Scripting::Legacy
 			jjANIMSET* set = _watchedSets[i];
 			if (set->firstAnim != set->_seenFirstAnim) {
 				set->_seenFirstAnim = set->firstAnim;
+				set->_stateChanged |= _trackChanges;
 				_changes++;
 			}
 			if (set->_refCount <= 1) {
@@ -1379,6 +1483,7 @@ namespace Jazz2::Scripting::Legacy
 			}
 
 			anim->_seenFrameCount = anim->frameCount;
+			anim->_seenFps = anim->fps;
 			anim->_native = std::int32_t(nativeIndex);
 			native.OriginalSignature = GetSignature(*anim);
 			native.ShownSignature = native.OriginalSignature;

@@ -1640,6 +1640,7 @@ namespace Jazz2::Scripting
 			const Value* Data;
 			void* Address;
 			std::int32_t TypeId;
+			std::uint32_t Global;
 		};
 		HashMap<String, std::uint32_t> globalsByName;
 		for (std::uint32_t i = 0; i < _globals.size(); i++) {
@@ -1660,7 +1661,7 @@ namespace Jazz2::Scripting
 			if (it == globalsByName.end() || TypeIdOf(_globals[it->second].Decl) != typeId) {
 				continue;
 			}
-			targets.push_back({ &_values[_globals[it->second].Value], _module->GetAddressOfGlobalVar(i), typeId });
+			targets.push_back({ &_values[_globals[it->second].Value], _module->GetAddressOfGlobalVar(i), typeId, it->second });
 		}
 
 		// The objects the script has already are filled where they are, what can't be stored keeps its value then
@@ -1691,6 +1692,9 @@ namespace Jazz2::Scripting
 		for (const Target& target : targets) {
 			if (Fill(*target.Data, target.Address, target.TypeId)) {
 				summary.RestoredGlobals++;
+			} else {
+				const Global& global = _globals[target.Global];
+				LOGD("Global variable \"{}\" isn't restored", StringAt(global.NameOffset, global.NameLength));
 			}
 		}
 		for (ParsedObject& object : _objects) {

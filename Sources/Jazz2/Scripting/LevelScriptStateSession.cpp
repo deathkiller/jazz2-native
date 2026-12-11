@@ -243,6 +243,11 @@ namespace Jazz2::Scripting
 		parts.push_back({ "warpID", &player->warpID, asTYPEID_INT32 });
 		parts.push_back({ "bossNumber", &player->bossNumber, asTYPEID_INT32 });
 		parts.push_back({ "boss", &player->boss, asTYPEID_INT32 });
+		// A fight the script ended itself stays ended, though the area of the boss is still activated
+		parts.push_back({ "bossActivated", &player->bossActive, asTYPEID_BOOL });
+		parts.push_back({ "syncedBossActive", &player->_syncedBossActive, asTYPEID_BOOL });
+		parts.push_back({ "syncedOnce", &player->_syncedOnce, asTYPEID_BOOL });
+		parts.push_back({ "bossLostByDeath", &player->_bossLostByDeath, asTYPEID_BOOL });
 		parts.push_back({ "platform", &player->platform, asTYPEID_INT32 });
 		parts.push_back({ "flag", &player->flag, asTYPEID_INT32 });
 		parts.push_back({ "timerState", &player->_timerState, asTYPEID_UINT32 });
