@@ -510,6 +510,14 @@ int asCScriptEngine::SetEngineProperty(asEEngineProp property, asPWORD value)
 		ep.allowMixinFunctions = value ? true : false;
 		break;
 
+	// Death™
+	case asEP_USING_KEYWORD:
+		if (value > 1)
+			return asINVALID_ARG;
+		ep.usingKeyword = value ? true : false;
+		tok.InitJumpTable();
+		break;
+
 	default:
 		return asINVALID_ARG;
 	}
@@ -649,6 +657,10 @@ asPWORD asCScriptEngine::GetEngineProperty(asEEngineProp property) const
 	case asEP_ALLOW_MIXIN_FUNCTIONS:
 		return ep.allowMixinFunctions;
 
+	// Death™
+	case asEP_USING_KEYWORD:
+		return ep.usingKeyword;
+
 	default:
 		return 0;
 	}
@@ -729,6 +741,7 @@ asCScriptEngine::asCScriptEngine()
 		ep.foreachSupport                = true;
 		ep.allowNonConstImplicitThisCall = false;
 		ep.allowMixinFunctions           = false;     // Death™
+		ep.usingKeyword                  = true;      // Death™
 	}
 
 	gc.engine = this;

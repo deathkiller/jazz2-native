@@ -1019,6 +1019,8 @@ namespace Jazz2::Actors
 		static constexpr float LegacySpringRetriggerTicks = 4.0f;
 		/** @brief Sprite pixels the player and a spring must share to launch it, as in the original */
 		static constexpr std::int32_t LegacySpringMinOverlapPixels = 8;
+		/** @brief How far below the top of its tile the player may be for a spring on a ceiling to launch it, measured in JJ2+ */
+		static constexpr float LegacyCeilingSpringReach = 19.5f;
 		/** @brief Ticks an upward spring's launch speed is held before gravity acts on it, measured in the original */
 		static constexpr float LegacySpringRiseHoldTicks = 2.0f;
 		/** @brief Ticks a horizontal pole's carry lasts after a vertical spring that keeps the horizontal speed */
@@ -1278,6 +1280,9 @@ namespace Jazz2::Actors
 		float _jumpStrength;
 		// ID + 1 of the warp event the player goes through, 0 for none or a warp without an ID
 		std::int32_t _warpingTo;
+		// Where the warp in progress leads and how, a saved game plays it again from there (see PersistTransientState())
+		Vector2f _warpTargetPos;
+		WarpFlags _warpTargetFlags;
 		// The spring that launched the player last, only compared, never used
 		const ActorBase* _lastSpring;
 		// Pushing an object that isn't solid (a rolling rock), counted down in frames
@@ -1290,6 +1295,9 @@ namespace Jazz2::Actors
 		float _specialMoveInputLeft;
 		// Counts the warps taken, picks among several targets of the same warp in turn
 		std::uint32_t _warpTurn;
+		// Speed the last spring launched by and the count of launches, the next tick of the scripts sees it uncapped
+		Vector2f _springLaunchSpeed;
+		std::uint32_t _springLaunchCount;
 		// Frames a sucker tube with a wait still holds the player, and the tile that holds or last launched it
 		float _tubeWaitLeft;
 		Vector2i _tubeWaitTile;
@@ -1309,6 +1317,8 @@ namespace Jazz2::Actors
 		float _springHoldLeft = 0.0f;
 		// Remaining script ball (`jjPLAYER::ballTime`), carried uncapped like a pole launch
 		float _ballCarryLeft = 0.0f;
+		// Remaining carry after a script ended noclip mode (`jjPLAYER::noclipMode`), as `_ballCarryLeft` but not ended by `ballTime`
+		float _noclipCarryLeft = 0.0f;
 		// Remaining landed copter counter, see `_copterCarried`
 		float _copterLandGraceLeft = 0.0f;
 		// Frames Jump has been up

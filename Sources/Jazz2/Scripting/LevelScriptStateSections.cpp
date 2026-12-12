@@ -13,6 +13,7 @@
 #include "../StateArchive.h"
 #include "../WeaponDefinition.h"
 #include "../Actors/ActorStateArchive.h"
+#include "../Actors/Player.h"
 #include "../Formats/LevelFile.h"
 #include "../Rendering/PlayerViewport.h"
 #include "../Tiles/TileMap.h"
@@ -100,6 +101,28 @@ namespace Jazz2::Scripting
 			SmallVector<Legacy::AnimationTables::AnimationState, 0> Animations;
 			SmallVector<Legacy::AnimationTables::FrameState, 0> Frames;
 		};
+
+		// Where a script fixed the camera of a player (`jjPLAYER::cameraFreeze()`), on each axis
+		struct CameraEntry {
+			std::uint8_t PlayerIndex;
+			bool FixedX, FixedY;
+			Vector2f Center;
+		};
+
+		void PersistCameras(StateArchive& ar, SmallVectorImpl<CameraEntry>& cameras)
+		{
+			std::uint32_t count = std::uint32_t(cameras.size());
+			ar.Count(count, 10);
+			if (ar.IsLoading()) {
+				cameras.resize(count);
+			}
+			for (CameraEntry& camera : cameras) {
+				ar.Value(camera.PlayerIndex);
+				ar.Flags8(camera.FixedX, camera.FixedY);
+				ar.ValueAsLE(camera.Center.X);
+				ar.ValueAsLE(camera.Center.Y);
+			}
+		}
 
 		struct TileMaskEntry {
 			std::int32_t TileId;
@@ -467,6 +490,7 @@ namespace Jazz2::Scripting
 		SmallVector<std::pair<std::int32_t, std::uint8_t>, 0> TileTypes;
 		SmallVector<TileImageEntry, 0> TileImages;
 		SmallVector<TileMaskEntry, 0> TileMasks;
+		SmallVector<CameraEntry, 0> Cameras;
 		AnimationLayoutState AnimationLayout;
 		AnimationEntriesState AnimationEntries;
 		ScriptStateRestorer Globals;
@@ -917,6 +941,15 @@ namespace Jazz2::Scripting
 			}
 		}
 		write(Section::TileMasks, [&](StateArchive& ar) { PersistTileMasks(ar, tileMasks); });
+
+		SmallVector<CameraEntry, 0> cameras;
+		for (auto& viewport : levelHandler->_assignedViewports) {
+			auto* player = runtime_cast<Actors::Player>(viewport->_targetActor);
+			if (player != nullptr && (viewport->_cameraFixedX || viewport->_cameraFixedY)) {
+				cameras.push_back({ std::uint8_t(player->GetPlayerIndex()), viewport->_cameraFixedX, viewport->_cameraFixedY, viewport->_cameraFixedPos });
+			}
+		}
+		write(Section::Cameras, [&](StateArchive& ar) { PersistCameras(ar, cameras); });
 	}
 
 	bool LevelScriptLoader::StateSession::ReadSection(Section section, ArrayView<const std::uint8_t> data, Sections& sections)
@@ -954,6 +987,7 @@ namespace Jazz2::Scripting
 			case Section::AnimationLayout: PersistAnimationLayout(ar, sections.AnimationLayout); break;
 			case Section::AnimationEntries: PersistAnimationEntries(ar, sections.AnimationEntries, data.data()); break;
 			case Section::TileMasks: PersistTileMasks(ar, sections.TileMasks); break;
+			case Section::Cameras: PersistCameras(ar, sections.Cameras); break;
 			default:
 				// Of a later version, it's left out
 				return true;
@@ -1122,6 +1156,18 @@ namespace Jazz2::Scripting
 		}
 		if (tileMap != nullptr) {
 			tileMap->InvalidateTexturedBackground();
+		}
+		if (sections.Has(Section::Cameras)) {
+			// A script may fix the camera once and leave it so for long (a finish sequence), it's fixed there again
+			for (const CameraEntry& camera : sections.Cameras) {
+				for (auto& viewport : levelHandler->_assignedViewports) {
+					auto* player = runtime_cast<Actors::Player>(viewport->_targetActor);
+					if (player != nullptr && player->GetPlayerIndex() == camera.PlayerIndex) {
+						viewport->OverrideCamera(camera.FixedX ? CameraOverride::Fix : CameraOverride::Follow, camera.Center.X,
+							camera.FixedY ? CameraOverride::Fix : CameraOverride::Follow, camera.Center.Y, true, true);
+					}
+				}
+			}
 		}
 
 		if (sections.Has(Section::Globals)) {

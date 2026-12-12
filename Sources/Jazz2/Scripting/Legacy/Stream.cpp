@@ -63,9 +63,10 @@ namespace Jazz2::Scripting
 					return result;
 				}
 				// A file the server sent with the level, then the files of the original game - a script of a server reads
-				// only `.asdat` files of those there, as in JJ2+
+				// only `.asdat` files of those there, as in JJ2+. A file the script requires or offers is the one the server
+				// checked on joining, also if it was found here and not downloaded (SE weapons test their `.j2a` so)
 				bool ofServer = (owner != nullptr && owner->IsScriptOfServer());
-				path = (ofServer ? owner->FindServerFile(filename, true) : String());
+				path = (ofServer ? owner->FindServerFile(filename, !owner->IsRequiredFile(filename)) : String());
 				if (!fs::IsReadableFile(path) && (!ofServer || fs::GetExtension(filename) == "asdat"_s)) {
 					path = fs::CombinePath(ContentResolver::Get().GetSourcePath(), filename);
 				}

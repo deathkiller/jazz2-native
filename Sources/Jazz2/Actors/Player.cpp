@@ -99,7 +99,7 @@ namespace Jazz2::Actors
 		:
 		// 0 = original colors, remote players get theirs from the network
 		_furColor(PreferencesCache::PlayerFurColor), _exactFireTicks(0), _exactFireCount(-1), _tubeCurled(false), _scriptShield(ShieldType::None), _jumpStrength(LegacyJumpSpeed),
-		_warpingTo(0), _lastTriggerZoneTile(INT32_MIN, INT32_MIN), _lastSpring(nullptr), _pushObjectHoldTime(0.0f), _pushGapTicks(0.0f), _crouchTime(0.0f), _specialMoveInputLeft(0.0f), _copterJumpTicks(1000.0f), _warpTurn(0), _tubeWaitLeft(0.0f), _tubeWaitTile(INT32_MIN, INT32_MIN), _birdPose(0), _birdChargeDirY(0),
+		_warpingTo(0), _warpTargetPos(Vector2f::Zero), _warpTargetFlags(WarpFlags::Default), _lastTriggerZoneTile(INT32_MIN, INT32_MIN), _lastSpring(nullptr), _pushObjectHoldTime(0.0f), _pushGapTicks(0.0f), _crouchTime(0.0f), _specialMoveInputLeft(0.0f), _copterJumpTicks(1000.0f), _warpTurn(0), _springLaunchSpeed(Vector2f::Zero), _springLaunchCount(0), _tubeWaitLeft(0.0f), _tubeWaitTile(INT32_MIN, INT32_MIN), _birdPose(0), _birdChargeDirY(0),
 		_isActivelyPushing(false), _wasActivelyPushing(false), _wasOnAccBelt(false), _pushContactThisFrame(false),
 		_kickPushedThisFrame(false), _kickWasPushing(false), _controllable(true), _controllableExternal(true),
 		_wasUpPressed(false), _wasDownPressed(false), _wasJumpPressed(false), _wasFirePressed(false), _isRunPressed(false),
@@ -645,9 +645,10 @@ namespace Jazz2::Actors
 			return LegacyFallGravity;
 		}
 		// Releasing jump makes the rest of the ascent heavier, easing off near the apex. A float-up rise reads
-		// the live key (there was no jump to release), a jump reads the latch set in HandleJump().
+		// the live key (there was no jump to release), a jump reads the latch set in HandleJump(). Nothing cuts
+		// a spring's rise short, also a speed a script set on the way (measured in the original)
 		if (_riseFromFloatUp) {
-			if (_levelHandler->PlayerActionPressed(const_cast<Player*>(this), PlayerAction::Jump)) {
+			if (_isSpring || _levelHandler->PlayerActionPressed(const_cast<Player*>(this), PlayerAction::Jump)) {
 				return LegacyRiseGravity;
 			}
 		} else if (!_jumpReleased) {
@@ -702,8 +703,8 @@ namespace Jazz2::Actors
 				_maxAppliedSpeedX = std::max(LegacyAppliedSpeedCap, std::abs(_speed.X));
 			} else {
 				_hPoleCarry = false;
-				// So is a script's ball roll, as measured in JJ2+
-				_maxAppliedSpeedX = (_ballCarryLeft > 0.0f
+				// So is a script's ball roll and the roll after a script's noclip mode, as measured in JJ2+
+				_maxAppliedSpeedX = (_ballCarryLeft > 0.0f || _noclipCarryLeft > 0.0f
 					? std::max(LegacyAppliedSpeedCap, std::abs(_speed.X))
 					: LegacyAppliedSpeedCap);
 			}
@@ -711,6 +712,10 @@ namespace Jazz2::Actors
 				// Noclip travels the whole speed on both axes, as measured in JJ2+
 				_maxAppliedSpeedX = 0.0f;
 				_maxRiseSpeed = 0.0f;
+			} else if (_maxAppliedSpeedX == LegacyAppliedSpeedCap && _currentSpecialMove == SpecialMoveType::None && !_revUpCarry &&
+				_springHoldLeft <= 0.0f && _keepRunningTime <= 0.0f) {
+				// Carried by nothing, the speed is held to the run cap, a faster one a script set included (measured in JJ2+)
+				_speed.X = std::clamp(_speed.X, -LegacyCarryExitRunSpeed, LegacyCarryExitRunSpeed);
 			}
 		}
 		bool legacyFooting = (!_levelHandler->IsReforged() && !IsBird());
@@ -1036,6 +1041,24 @@ namespace Jazz2::Actors
 				_speed.X = std::clamp(_speed.X, -LegacyCarryExitRunSpeed, LegacyCarryExitRunSpeed);
 				_hPoleCarry = false;
 				_ballCarryLeft = 0.0f;
+			}
+		}
+		if (_noclipCarryLeft > 0.0f) {
+			_noclipCarryLeft -= timeMult;
+			if (_noclipCarryLeft <= 0.0f) {
+				// The part of this frame after the end already moved by the carried speed
+				float afterEnd = std::min(-_noclipCarryLeft, timeMult);
+				_noclipCarryLeft = 0.0f;
+				// It ends with the same clamp as every other carry (measured in JJ2+)
+				if (!_levelHandler->IsReforged()) {
+					float carriedX = _speed.X;
+					float exitCap = (_isRunPressed ? LegacyCarryExitRunSpeed : LegacyWalkSpeed);
+					_speed.X = std::clamp(_speed.X, -exitCap, exitCap);
+					float clampedX = std::clamp(_speed.X, -LegacyAppliedSpeedCap, LegacyAppliedSpeedCap);
+					if (afterEnd > 0.0f && carriedX != clampedX) {
+						MoveInstantly(Vector2f((clampedX - carriedX) * afterEnd, 0.0f), MoveType::Relative);
+					}
+				}
 			}
 		}
 		if (_ballCarryLeft > 0.0f) {
@@ -1823,8 +1846,10 @@ namespace Jazz2::Actors
 		_dashGraceLeft -= timeMult;
 		if (_dashGraceLeft <= 0.0f) {
 			_dashGraceLeft = 0.0f;
-			// Only the dash's own speed; launches, sidekicks and RF blasts own theirs
-			if (_keepRunningTime <= 0.0f && _rfBlastLeft <= 0.0f && _currentSpecialMove != SpecialMoveType::Sidekick) {
+			// Only the dash's own speed; launches, sidekicks, RF blasts, rolls and tubes own theirs, as does a script in noclip mode
+			// (measured in JJ2+, a roll ends with its own clamp)
+			if (_keepRunningTime <= 0.0f && _rfBlastLeft <= 0.0f && _currentSpecialMove != SpecialMoveType::Sidekick &&
+				_noclipCarryLeft <= 0.0f && _ballCarryLeft <= 0.0f && _inTubeTime <= 0.0f && GetState(ActorState::CollideWithTileset)) {
 				_speed.X = std::clamp(_speed.X, -LegacyWalkSpeed, LegacyWalkSpeed);
 			}
 		}
@@ -2010,7 +2035,7 @@ namespace Jazz2::Actors
 					if (_suspendType == SuspendType::None && !_inWater && (_levelHandler->IsReforged() ? _isRunPressed
 						: (IsDashActive() || (dashStarting && frameTicks > 1.0f)))) {
 						float maxDashSpeed = (_levelHandler->IsReforged() ? MaxDashingSpeed : LegacyDashSpeed);
-						if (_ballCarryLeft > 0.0f && !_levelHandler->IsReforged()) {
+						if ((_ballCarryLeft > 0.0f || _noclipCarryLeft > 0.0f) && !_levelHandler->IsReforged()) {
 							// A rolling ball keeps speeding up past the dash speed (measured in JJ2+)
 							maxDashSpeed = std::max(maxDashSpeed, std::abs(_speed.X) + acceleration * timeMult);
 						}
@@ -2057,8 +2082,8 @@ namespace Jazz2::Actors
 			} else if (!_levelHandler->IsReforged() && (_suspendType == SuspendType::Vine || _suspendType == SuspendType::Hook)) {
 				// The original stops dead on a vine once no direction is held
 				_speed.X = 0.0f;
-			} else if (_inTubeTime <= 0.0f && _currentSpecialMove != SpecialMoveType::Sidekick) {
-				// A sidekick owns its speed for its fixed distance, so it isn't braked
+			} else if (_inTubeTime <= 0.0f && _noclipCarryLeft <= 0.0f && _currentSpecialMove != SpecialMoveType::Sidekick) {
+				// A sidekick owns its speed for its fixed distance, so it isn't braked, nor is the roll after a script's noclip mode
 				float absSpeedX = std::abs(_speed.X);
 				// Coast to a stop, braking harder while dashing and less on a slide tile
 				float deceleration;
@@ -2132,12 +2157,15 @@ namespace Jazz2::Actors
 						SetFacingLeft(movement < 0.0f);
 					}
 				}
-			} else if (absSpeedX < 1.0f) {
+			} else if (absSpeedX < 1.0f && (_levelHandler->IsReforged() || !_hPoleCarry)) {
+				// Stopped, except a horizontal pole's, which holds the controls for its whole time whatever stops the player
+				// (measured in JJ2+)
 				_keepRunningTime = 0.0f;
 			}
 
-			// The carry ends with the same clamp as every other carry (measured in the original)
-			if (!_levelHandler->IsReforged() && _keepRunningTime <= 0.0f) {
+			// The carry ends with the same clamp as every other carry (measured in the original), not in noclip mode, where a
+			// script moves the player as it wants (measured in JJ2+, a loop of tubes is left at its speed)
+			if (!_levelHandler->IsReforged() && _keepRunningTime <= 0.0f && GetState(ActorState::CollideWithTileset)) {
 				float exitCap = (_isRunPressed ? LegacyCarryExitRunSpeed : LegacyWalkSpeed);
 				_speed.X = std::clamp(_speed.X, -exitCap, exitCap);
 			}
@@ -2629,6 +2657,9 @@ namespace Jazz2::Actors
 
 	void Player::HandleJump(float timeMult)
 	{
+		// The original reads no jump while a horizontal pole carries the player (measured in JJ2+, a press on the way is lost)
+		bool jumpBlockedByCarry = (!_levelHandler->IsReforged() && _hPoleCarry && _keepRunningTime > 0.0f);
+
 		// Jump
 		if (_levelHandler->PlayerActionPressed(this, PlayerAction::Jump)) {
 			// Outside Reforged a jump only suspends a wind-up (some levels rely on it)
@@ -2645,7 +2676,7 @@ namespace Jazz2::Actors
 				_wasJumpPressed = true;
 
 				// Only Reforged waits between jumps, the original launches again as soon as it lands
-				if (_suspendType == SuspendType::None && (_jumpTime <= 0.0f || !_levelHandler->IsReforged())) {
+				if (_suspendType == SuspendType::None && (_jumpTime <= 0.0f || !_levelHandler->IsReforged()) && !jumpBlockedByCarry) {
 					if (_isLifting && CanJump() && _currentSpecialMove == SpecialMoveType::None) {
 						SetState(ActorState::CanJump, false);
 						SetAnimation(_currentAnimation->State & ~(AnimState::Lookup | AnimState::Crouch));
@@ -2727,7 +2758,7 @@ namespace Jazz2::Actors
 					SetCopterFlight(GetCopterFlightTime(), IsFlyCheatActive() ? FlightType::Cheat : FlightType::Normal);
 				}
 			// The original jumps with Down held too (the buttstomp follows in the air), Reforged doesn't
-			} else if (_currentSpecialMove == SpecialMoveType::None && (_jumpTime <= 0.0f || !_levelHandler->IsReforged()) &&
+			} else if (_currentSpecialMove == SpecialMoveType::None && (_jumpTime <= 0.0f || !_levelHandler->IsReforged()) && !jumpBlockedByCarry &&
 				(!_levelHandler->IsReforged() || !_levelHandler->PlayerActionPressed(this, PlayerAction::Down))) {
 				// Standard jump
 				if (IsContinuousJumpAllowed() || _levelHandler->PlayerActionHit(this, PlayerAction::Jump)) {
@@ -2812,8 +2843,9 @@ namespace Jazz2::Actors
 	void Player::TryLegacyOneWayRejump(float timeMult)
 	{
 		// Runs after the move, because the original launches from the position the move ended on
+		// No jump while a horizontal pole carries the player either, see HandleJump()
 		if (!IsOnLegacyOneWayFloor() || _currentSpecialMove != SpecialMoveType::None || !_controllable ||
-			_levelHandler->PlayerActionPressed(this, PlayerAction::Down) ||
+			(_hPoleCarry && _keepRunningTime > 0.0f) || _levelHandler->PlayerActionPressed(this, PlayerAction::Down) ||
 			!_levelHandler->PlayerActionPressed(this, PlayerAction::Jump)) {
 			return;
 		}
@@ -3825,10 +3857,17 @@ namespace Jazz2::Actors
 			bool touching = (_levelHandler->IsReforged()
 				? spring->AABBInner.Overlaps(AABBInner)
 				: GetOverlappingPixelCount(spring, LegacySpringMinOverlapPixels) >= LegacySpringMinOverlapPixels);
+			bool inReach = true;
+			if (!_levelHandler->IsReforged() && spring->IsOnCeiling()) {
+				// The original tests how low the player is against a vertical spring, one on a ceiling fires only once the
+				// player is close below it (measured in JJ2+), whatever the sprites share
+				float tileTop = std::floor(spring->GetPos().Y / Tiles::TileSet::DefaultTileSize) * Tiles::TileSet::DefaultTileSize;
+				inReach = (_pos.Y <= tileTop + LegacyCeilingSpringReach);
+			}
 			// The wait is for the spring that just fired, another one fires at once like in the original (bouncing between two)
 			bool cooledDown = (_springCooldown <= 0.0f || (!_levelHandler->IsReforged() && spring != _lastSpring));
 			if (_controllableExternal && (_currentTransition == nullptr || _currentTransition->State != AnimState::TransitionLedgeClimb) && cooledDown &&
-				(touching || HasCrossedOver(spring))) {
+				inReach && (touching || HasCrossedOver(spring))) {
 				Vector2f force = spring->Activate();
 				if (force != Vector2f::Zero) {
 					_lastSpring = spring;
@@ -4220,7 +4259,10 @@ namespace Jazz2::Actors
 			if (!keepSpeedX && !revUpLaunch) {
 				_speed.X = 0.0f;
 				_externalForce.X = 0.0f;
-				_keepRunningTime = 0.0f;
+				// A horizontal pole still holds the controls for its whole time (measured in JJ2+, the player rises straight up)
+				if (_levelHandler->IsReforged() || !_hPoleCarry) {
+					_keepRunningTime = 0.0f;
+				}
 			} else if (!_levelHandler->IsReforged() && ((_hPoleCarry && _keepRunningTime > 0.0f) || _ballCarryLeft > 0.0f)) {
 				// The pole's carry ends a few ticks after it, as measured in JJ2+
 				_springHoldLeft = LegacyVerticalSpringCarryTicks / LegacyFrameRateScale;
@@ -4258,6 +4300,12 @@ namespace Jazz2::Actors
 
 			_levelHandler->PlayerExecuteRumble(this, "Spring"_s);
 			PlayPlayerSfx("Spring"_s);
+		}
+
+		// The original caps the speed in the next tick after the scripts saw it, the frames until then cap it sooner
+		if (force.X != 0.0f || force.Y != 0.0f) {
+			_springLaunchSpeed = _speed;
+			_springLaunchCount++;
 		}
 	}
 
@@ -7177,7 +7225,8 @@ namespace Jazz2::Actors
 
 		_levelHandler->SetAmbientLight(this, ambientLight);
 
-		if ((std::int32_t)currentWeapon >= (std::int32_t)WeaponType::Count || _inventory.WeaponAmmo[(std::int32_t)currentWeapon] == 0) {
+		// A weapon without ammo too, only a script selects one (`currWeapon`, to leave the player without a weapon)
+		if ((std::int32_t)currentWeapon >= (std::int32_t)WeaponType::Count) {
 			currentWeapon = WeaponType::Blaster;
 		}
 		_currentWeapon = currentWeapon;
@@ -7220,10 +7269,32 @@ namespace Jazz2::Actors
 		ar.Value<std::uint8_t>(modifier);
 		ar.ValueAsLE(copterFramesLeft);
 
+		// A warp in progress, its animation isn't kept (a transition has a callback), it's played again from the phase it was in
+		std::uint8_t warpPhase = 0;
+		if (_currentTransition != nullptr) {
+			AnimState state = _currentTransition->State;
+			if (state == AnimState::TransitionWarpIn || state == AnimState::TransitionWarpInFreefall) {
+				warpPhase = 1;
+			} else if (state == AnimState::TransitionWarpOut || state == AnimState::TransitionWarpOutFreefall) {
+				warpPhase = 2;
+			}
+		}
+		Vector2f warpPos = _warpTargetPos;
+		WarpFlags warpFlags = _warpTargetFlags;
+		std::int32_t warpingTo = _warpingTo;
+		ar.Value(warpPhase);
+		if (warpPhase != 0) {
+			ar.ValueAsLE(warpPos.X);
+			ar.ValueAsLE(warpPos.Y);
+			ar.Value<std::uint32_t>(warpFlags);
+			ar.VariableInt32(warpingTo);
+		}
+
 		if (ar.IsSaving()) {
 			return;
 		}
-		if (ar.HasError() || shield >= ShieldType::Count || invulnerableType > InvulnerableType::Shielded || modifier > Modifier::LizardCopter) {
+		if (ar.HasError() || shield >= ShieldType::Count || invulnerableType > InvulnerableType::Shielded || modifier > Modifier::LizardCopter ||
+			warpPhase > 2) {
 			ar.SetError();
 			return;
 		}
@@ -7287,6 +7358,19 @@ namespace Jazz2::Actors
 			}
 			default:
 				break;
+		}
+
+		// Scripts tell a warp by it (`jjPLAYER::warpID`), a death of a script is often a warp to the start
+		if (warpPhase != 0) {
+			_warpingTo = warpingTo;
+			if (warpPhase == 1) {
+				WarpToPosition(warpPos, warpFlags & ~WarpFlags::Fast);
+			} else {
+				// Already where it leads, a lap was counted then, kept for a save made again in it
+				_warpTargetPos = warpPos;
+				_warpTargetFlags = warpFlags;
+				DoWarpOut(_pos, warpFlags & ~WarpFlags::IncrementLaps);
+			}
 		}
 	}
 
@@ -7367,6 +7451,8 @@ namespace Jazz2::Actors
 			// For warping from the water
 			_renderer.SetRotation(0.0f);
 
+			_warpTargetPos = pos;
+			_warpTargetFlags = flags;
 			if ((flags & WarpFlags::SkipWarpIn) == WarpFlags::SkipWarpIn) {
 				DoWarpOut(pos, flags);
 			} else {

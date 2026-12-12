@@ -210,6 +210,8 @@ enum asEEngineProp
 	asEP_ALLOW_NONCONST_IMPLICIT_THIS_CALL  = 41,
 	// Death™: `mixin void f(T@ self, ...)` declares a function that is called as `obj.f(...)`
 	asEP_ALLOW_MIXIN_FUNCTIONS              = 42,
+	// Death™: `using` is a keyword (`using namespace`), not before 2.38 - older scripts name variables so
+	asEP_USING_KEYWORD                      = 43,
 
 	asEP_LAST_PROPERTY
 };

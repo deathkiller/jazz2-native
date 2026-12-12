@@ -242,7 +242,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler)
 		: _levelHandler(levelHandler), _onLevelUpdate(nullptr), _onLevelUpdateLastFrame(1), _onDrawAmmo(nullptr),
 			_onDrawHealth(nullptr), _onDrawLives(nullptr), _onDrawPlayerTimer(nullptr), _onDrawScore(nullptr), _onDrawGameModeHUD(nullptr),
-			_drawingHud(false), _enabledCallbacks(NoInit, 256), _localPlayerHookDepth(0), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _effectObject(nullptr), _gameDrawsWeaponHud(false), _particlesDrawPending(false), _levelLoadDone(false)
+			_drawingHud(false), _enabledCallbacks(NoInit, 256), _localPlayerHookDepth(0), _inLevelTick(false), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _effectObject(nullptr), _gameDrawsWeaponHud(false), _particlesDrawPending(false), _levelLoadDone(false)
 	{
 	}
 
@@ -372,6 +372,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				GetEngine()->SetEngineProperty(asEP_ALLOW_NONCONST_IMPLICIT_THIS_CALL, true);
 				GetEngine()->SetEngineProperty(asEP_MEMBER_INIT_MODE, 0);
 				GetEngine()->SetEngineProperty(asEP_FOREACH_SUPPORT, false);
+				// SE weapons name a variable `using`
+				GetEngine()->SetEngineProperty(asEP_USING_KEYWORD, false);
 				break;
 			case ScriptContextType::Standard:
 				RegisterStandardFunctions(GetEngine(), GetMainModule());
@@ -680,6 +682,16 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			}
 		}
 		_requiredFiles.push_back({ fileName, (fs::IsReadableFile(fullPath) ? String(fullPath) : String()), optional });
+	}
+
+	bool LevelScriptLoader::IsRequiredFile(StringView fileName) const
+	{
+		for (const RequiredFile& file : _requiredFiles) {
+			if (StringUtils::equalsIgnoreCase(file.Name, fileName)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	String LevelScriptLoader::FindScriptFilePath(StringView fileName) const
@@ -1067,6 +1079,17 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		checkedMaxSubVideoHeight = (_maxResolution.Y > 0 ? _maxResolution.Y : subscreenSize.Y);
 	}
 
+	float LevelScriptLoader::GetTickLagFrames() const
+	{
+		// Not in a behavior of an object, JJ2+ moves the players before the objects
+		if (!_inLevelTick || _objectBehaviorDepth > 0) {
+			return 0.0f;
+		}
+		// The tick began this long before the frame its callbacks run at the start of, a slow frame runs a few at once
+		float tickStart = float(_onLevelUpdateLastFrame - 1) * (60.0f / 70.0f);
+		return std::clamp(_levelHandler->_elapsedFrames + _rolledBackFrames - tickStart, 0.0f, MaxTickLagFrames);
+	}
+
 	std::int32_t LevelScriptLoader::GetGameTick() const
 	{
 		// The level goes back in time to a checkpoint when a player dies, the ticks of JJ2+ never do - the scripts would
@@ -1089,7 +1112,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		// What the script drew in the level lasts until it updates again, in the next tick - a frame without one draws it
 		// again, the objects draw only in ticks too (see Legacy::ScriptObjectHost::OnUpdate())
 		std::int32_t currentTick = GetGameTick();
+		float clock = _levelHandler->_elapsedFrames + _rolledBackFrames;
 		for (auto& store : _playerBackingStore) {
+			store.second->BeginFrameTicks(clock);
 			store.second->ApplyPendingSpeed(currentTick);
 			store.second->UpdateLaps(currentTick);
 			store.second->TrackMoves(currentTick);
@@ -1172,9 +1197,19 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				asIScriptContext* ctx = GetEngine()->RequestContext();
 
 				std::int32_t currentFrame = currentTick;
+				// A speed a function of the script gave a player (a spring) moves it from the start of the tick too
+				auto catchUpSpeeds = [this]() {
+					for (auto& store : _playerBackingStore) {
+						store.second->CatchUpSpeedChanges();
+					}
+				};
+				_inLevelTick = true;
 				while (_onLevelUpdateLastFrame <= currentFrame) {
 					// The scripts decide again in each tick
 					std::fill(std::begin(_inputOverrideMask), std::end(_inputOverrideMask), 0);
+					for (auto& store : _playerBackingStore) {
+						store.second->BeginTick();
+					}
 					if (onPlayerInput != nullptr) {
 						for (auto* player : _levelHandler->_players) {
 							// Only the players of this machine, their localPlayerID indexes arrays of jjLocalPlayerCount
@@ -1193,6 +1228,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 								AS_LOG_EXCEPTION(ctx);
 							}
 						}
+						catchUpSpeeds();
 					}
 					if (_onLevelUpdate != nullptr) {
 						ctx->Prepare(_onLevelUpdate);
@@ -1202,6 +1238,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 							// Don't call the method again if an exception occurs
 							//_onLevelUpdate = nullptr;
 						}
+						catchUpSpeeds();
 					}
 					if (onPlayer != nullptr) {
 						for (auto* player : _levelHandler->_players) {
@@ -1222,6 +1259,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 								//_onLevelUpdate = nullptr;
 							}
 						}
+						catchUpSpeeds();
 						// The players swim by the water as onPlayer() left it, the objects of the tick come after them in JJ2+
 						_levelHandler->_playerWaterLevel = _levelHandler->_waterLevel;
 						_levelHandler->_playerWaterLevelSet = true;
@@ -1281,6 +1319,10 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 						}
 					}
 					_onLevelUpdateLastFrame++;
+				}
+				_inLevelTick = false;
+				for (auto& store : _playerBackingStore) {
+					store.second->EndFrameTicks();
 				}
 
 				GetEngine()->ReturnContext(ctx);
@@ -1977,6 +2019,12 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		DEATH_DEBUG_ASSERT(success);
 		result->second->SyncPropertiesToBackingStore();
 		return result->second.get();
+	}
+
+	jjPLAYER* LevelScriptLoader::FindPlayerBackingStore(Actors::Player* player) const
+	{
+		auto it = _playerBackingStore.find(player->GetPlayerIndex());
+		return (it != _playerBackingStore.end() && it->second->_player == player ? it->second.get() : nullptr);
 	}
 
 	void LevelScriptLoader::OnPlayerRemoved(Actors::Player* player)

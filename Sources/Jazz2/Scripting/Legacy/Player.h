@@ -33,6 +33,13 @@ namespace Jazz2::Scripting
 			friend class jjOBJ;		// jjOBJ::doesCollidePlayer() reads the hitbox of the player
 
 		public:
+			/**
+			 * @brief How much lower @ref yPos is than the position of the player in the game
+			 *
+			 * A player standing on the ground is 0.6 to 1.9 px lower in JJ2+ (measured), scripts test the ground by `yPos + 21`.
+			 */
+			static constexpr float PlayerOffsetY = 1.0f;
+
 			/** @brief Creates a new instance wrapping the given engine player */
 			jjPLAYER(LevelScriptLoader* levelScripts, Actors::Player* player);
 			~jjPLAYER();
@@ -64,7 +71,8 @@ namespace Jazz2::Scripting
 			/**
 			 * @brief Returns the horizontal position in pixels
 			 *
-			 * Assigning it moves the player there at once, without colliding with or triggering anything on the way.
+			 * Assigning it moves the player there at once, without colliding with or triggering anything on the way. In the
+			 * callbacks of a tick, it's where the player was when the tick began (see @ref GetTickShift()).
 			 */
 			float get_xPos() const;
 			/** @brief Sets the horizontal position in pixels */
@@ -1064,10 +1072,12 @@ namespace Jazz2::Scripting
 			/**
 			 * @brief Makes the player collide with an object as with one of @p playerHandling
 			 *
-			 * Even where they aren't. With `scriptedCollisions` the object is told of it, @ref HANDLING::HURT,
-			 * @ref HANDLING::ENEMYBULLET and @ref HANDLING::ENEMY with @p force 0 hurt the player (the bullet explodes),
-			 * @ref HANDLING::ENEMY with an attack hurts an object that exists only for the script, @ref HANDLING::PICKUP
-			 * collects one as the pickup of the game of its event. An object of the game collides as the game has it otherwise.
+			 * Even where they aren't. An object of `scriptedCollisions` is told of it only as @ref HANDLING::SPECIAL or
+			 * @ref HANDLING::PICKUP, and it's never reported as hit then; as @ref HANDLING::ENEMY an attack takes 4 of its
+			 * energy instead. @ref HANDLING::HURT, @ref HANDLING::ENEMYBULLET and @ref HANDLING::ENEMY with @p force 0 hurt
+			 * the player (the bullet explodes), @ref HANDLING::ENEMY with an attack hurts an object that exists only for the
+			 * script, @ref HANDLING::PICKUP collects one as the pickup of the game of its event. An object of the game
+			 * collides as the game has it otherwise.
 			 * @param target The object to collide with
 			 * @param force How hard the player hits: 0 for a plain touch, 1 for a buttstomp or sugar rush, -1 for a special move
 			 * @param playerHandling How the object is handled
@@ -1129,6 +1139,21 @@ namespace Jazz2::Scripting
 			bool FireScriptedWeapon(WeaponType weaponType, float aimAngle = -1.0f, Actors::ActorBase** lastShot = nullptr, std::uint8_t fireFlags = 0);
 			/** @brief Moves the player by the `ySpeed` a behavior of an object set in an earlier tick, as JJ2+ moves the players before the objects */
 			void ApplyPendingSpeed(std::int32_t currentTick);
+			/**
+			 * @brief Returns how far the player moved since the tick whose callbacks are running began
+			 *
+			 * The callbacks of a tick run at the start of the first frame after the tick began, the player moved in the frames
+			 * since. The scripts see and place the player where it was then, and a speed they set moves it from then, as in JJ2+.
+			 */
+			Vector2f GetTickShift() const;
+			/** @brief Called at the start of each frame before the ticks with the time in frames, measures how the player moves and tubes it enters */
+			void BeginFrameTicks(float clock);
+			/** @brief Called after the ticks of a frame */
+			void EndFrameTicks();
+			/** @brief Called at the start of each tick before its callbacks */
+			void BeginTick();
+			/** @brief Called after each callback of a tick, a speed a function gave the player (a spring) moves it from the start of the tick */
+			void CatchUpSpeedChanges();
 			/** @brief Hands what the script changed of the plain properties over to the player, after each call of the script */
 			void ApplyScriptFields();
 			/** @brief Shows the player pushing an object a behavior made solid, see @ref jjOBJ::beSolid() */
@@ -1160,6 +1185,24 @@ namespace Jazz2::Scripting
 			// `ySpeed` a behavior of an object set and the tick it did, the player moves by it from the next tick
 			float _pendingYSpeed = 0.0f;
 			std::int32_t _pendingYSpeedTick = 0;
+			// How fast the player moved since the tick began in px per frame, where the frame started and its time in frames,
+			// see GetTickShift()
+			Vector2f _tickSpeed;
+			Vector2f _framePos;
+			float _frameClock = -1.0f;
+			// A faster move in a frame is a warp, it isn't measured
+			static constexpr float MaxTrackedSpeed = 32.0f;
+			// The speed of the player when the tick began, and as the catch-ups of the tick left it (see CatchUpSpeedChanges())
+			Vector2f _tickStartSpeed;
+			Vector2f _tickRawSpeed;
+			// The speed of a spring launch since the last tick, as the tick sees it before it's capped (see BeginTick())
+			Vector2f _launchSpeed;
+			std::uint32_t _seenSpringLaunches;
+			bool _hasLaunchSpeed[2];
+			// Ticks the player rolls on uncapped after its noclip mode ends, as measured in JJ2+
+			static constexpr std::int32_t NoclipCarryTicks = 9;
+			// The tube time left since the script set `ballTime` to 0 in a sucker tube, it reads 0 until another tube (see BeginFrameTicks())
+			float _tubeTimeZeroedAt = 0.0f;
 			// The ticks a buttstomp started, its fall started, a special move started and the player landed, see TrackMoves()
 			std::int32_t _stompStartTick = 0;
 			std::int32_t _stompFallTick = 0;
@@ -1216,11 +1259,16 @@ namespace Jazz2::Scripting
 			std::int32_t _absentPaletteOffset;
 
 			void ApplyYSpeed(float value);
+			// Moves the player on the axis as if the speed set in a tick had moved it from the start of the tick
+			void CatchUpTickStart(std::int32_t axis);
 			// Returns the actor of the player of another machine it stands for, `nullptr` if it's none or not here
 			Actors::ActorBase* GetRemoteActor() const;
 			// On the server, tells the client of the player of a change a script made to it
 			void ForwardChange(ScriptPlayerChange change, float value);
 			void ForwardChange(ScriptPlayerChange change, std::int32_t value);
+			// On the server, sends what a script changed of a player to the client of it, the shield to everyone
+			enum class ForwardedState { WeaponAmmo, WeaponUpgrades, Score, Lives, Shield };
+			void ForwardState(ForwardedState state, std::int32_t weaponIndex = 0);
 			void ForwardSuckerTube(std::int32_t xSpeed, std::int32_t ySpeed, std::int32_t flags);
 			// Finds the animation of the original the player shows and the frame of it, false if it's none of them
 			bool FindShownFrame(std::uint32_t& anim, std::uint32_t& position, std::uint32_t& firstFrame) const;

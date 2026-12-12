@@ -2619,6 +2619,9 @@ namespace Jazz2::Scripting
 					_host->Delete();
 				} else if (behavior == aBULLET && _host->IsScriptedBullet()) {
 					_host->RunBullet(draw);
+				} else if (_host->IsStandInBullet() && (behavior == aTNT || (behavior >= aPLAYERBULLET1 && behavior <= aPLAYERBULLETC3))) {
+					// TNT flying as a bullet has no shot of the game to run them (the bubbles of the bubble gun of MLLE)
+					_host->RunBullet(draw);
 				} else if (behavior == BehaviorMonitor) {
 					_host->RunMonitor(draw);
 				} else {

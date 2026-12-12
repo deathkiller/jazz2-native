@@ -11,7 +11,7 @@ written as `.csv` when only the `.gz` is present, so nothing needs to know which
 | Path | Captured from | Settings |
 |---|---|---|
 | `original/` | Original Jazz Jackrabbit 2 with JJ2+ Beta v6.6h, driven by `Level/_pt.j2as` | Its own fixed tick rate, measured at 70.021 Hz. 601 scenarios, 357 350 rows across 24 category files (counted 2026-10-27). |
-| `engine/` | This engine, driven by `PhysicsProbe.cpp` | **`/max-fps:60`**, Debug x64, original-style camera pinned with `/config` (see below). 610 scenarios, 312 684 rows across 25 category files, one whole sweep (2026-11-11, the last of that day). |
+| `engine/` | This engine, driven by `PhysicsProbe.cpp` | **`/max-fps:60`**, Debug x64, original-style camera pinned with `/config` (see below). 610 scenarios, 312 575 rows across 25 category files, one whole sweep (2026-12-11). |
 | `diam3-original.csv.gz`, `diam3-engine.csv.gz` | The same two probes in a **different level** — the original game's own Diamondus 3 — for the single `dm_chain` scenario | Kept apart from the pair above on purpose: a trace holds one level's geometry, and merging two would make the level-version caveat below meaningless. See *Running it in another level* in `../README.md`. |
 
 **Split by category, one file per category on each side.** A full sweep is about eighty minutes a side, so
@@ -101,6 +101,16 @@ air floor snap reaches `max(8, 4 + whole pixels of sideways speed per tick)` whe
 horizontal spring's 16 px/tick therefore lands a player 18 px above the floor on the next tick, which is what lets
 it catch a pole behind the spring), a tube holds the player at pixel 15 of the tile on both axes, and a player in
 a tube too low for its standing hitbox is curled up. Scores: 349 / 487 / 531 / 548 of 599, median 0.1 px/s.
+
+**Re-swept whole on 2026-12-11** (60 FPS, five parallel sections of one build, minimized, `_pt.j2as` blanked) after
+rules measured on a scripted loop: a rise that starts on the ground skips gravity for that tick, a ceiling spring
+fires only within 9.5 px of it, the horizontal speed is held to ±16 outside a carry, and a horizontal pole's carry
+holds the direction keys and Jump (the one-way relaunch included) for its whole 70 ticks, through a vertical spring
+or a stop. Scores: 350 / 492 / 534 / 552 of 599 within 1 / 5 / 10 / 25 px/s, median 0.1 px/s, 59 of 557 scenarios
+with a materially different animation structure (66 before). Switching the first three rules off in the same build
+moved `pb_pad_copter` 49 → 176 px/s and `ob_spring_down`'s rise 93.9 → 87.0 px (the original reads 94.4), and
+nothing else outside the chaotic `pb_bump_*` and `fz_r_*`. `fz_r_run045` flips between 38 and 518 px/s from sweep
+to sweep. `ob_spring_red` launching about 12 ticks late is the same with the rules off and predates them.
 
 **Blank the level's own script before a sweep.** `_pt` carries the probe script of the original game, and left in
 `Cache/Episodes/unknown/_pt.j2as` it runs in this engine too and presses keys of its own: every scenario starts
@@ -217,11 +227,13 @@ through `cmd /c` redirection, because PowerShell re-encodes binary on `>`.
 ## What the comparison said when these were captured
 
 ```
-Compared 406 scenarios present in both traces.
+Compared 599 scenarios present in both traces.
 Median speed-distribution error: 0.1 px/s
-Scenarios within 25 px/s: 376 / 406
-Scenarios whose animation-segment count differs by over 25%: 70 / 397
+Scenarios within 25 px/s: 552 / 599
+Scenarios whose animation-segment count differs by over 25%: 59 / 557
 ```
+
+*(The sweep of 2026-12-11. The next two paragraphs were written for an earlier 406-scenario pair.)*
 
 The scenarios that fall outside that are listed in `../README.md` under *Scenarios that do not measure the
 same thing on both sides*. Every one of them has a known cause, and most are not physics differences at all

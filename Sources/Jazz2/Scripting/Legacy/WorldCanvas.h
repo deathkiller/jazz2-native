@@ -50,6 +50,8 @@ namespace Jazz2::Scripting::Legacy
 			std::int32_t PaletteOffset;
 			/** @brief Object the position is relative to, where it is when it's drawn, `nullptr` for the level */
 			Actors::ActorBase* Anchor = nullptr;
+			/** @brief Where the object was when the script drew it, set by @ref AddSprite() */
+			Vector2f AnchorStart;
 			/** @brief The frame is `transparent`, see @ref AnimationTables::ResolveFrame() */
 			bool TranslucentFrame = false;
 			/** @brief Length of a swinging vine drawn of the frame from the position down, 0 for a plain sprite */
@@ -108,14 +110,7 @@ namespace Jazz2::Scripting::Legacy
 		}
 
 		/** @brief Draws a sprite in the level until the next @ref Clear() */
-		void AddSprite(SpriteDraw draw) {
-			// One that follows an object is drawn where the object is
-			if (draw.Anchor == nullptr) {
-				draw.X += DrawShift.X;
-				draw.Y += DrawShift.Y;
-			}
-			_sprites.push_back(draw);
-		}
+		void AddSprite(SpriteDraw draw);
 		/** @brief Draws a rectangle in the level until the next @ref Clear() */
 		void AddSolid(SolidDraw draw) {
 			draw.X += DrawShift.X;

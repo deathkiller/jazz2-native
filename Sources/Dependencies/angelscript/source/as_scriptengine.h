@@ -532,6 +532,7 @@ public:
 		bool   allowNonConstImplicitThisCall;
 		// Death™
 		bool   allowMixinFunctions;
+		bool   usingKeyword;
 	} ep;
 
 	// Callbacks

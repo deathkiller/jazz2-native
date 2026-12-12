@@ -788,14 +788,27 @@ namespace Jazz2::Scripting
 		engine->RegisterGlobalFunction("bool get_jjVerticalSplitscreen()", asFUNCTION(getSplitscreenType), asCALL_CDECL);
 		engine->RegisterGlobalFunction("bool set_jjVerticalSplitscreen(bool)", asFUNCTION(setSplitscreenType), asCALL_CDECL);
 
+		// There's no aiming by the mouse, scripts aim by the keys then (SE weapons ask for both)
+		static bool allowsMouseAim = true, mouseAim = false;
+		/**
+		 * @brief Whether the server allows aiming by the mouse
+		 *
+		 * Always `true`, as JJ2+ has it by default.
+		 */
+		engine->RegisterGlobalProperty("const bool jjAllowsMouseAim", &allowsMouseAim);
+		/**
+		 * @brief Whether the local player aims by the mouse
+		 *
+		 * Always `false`, the game has no aiming by the mouse.
+		 */
+		engine->RegisterGlobalProperty("const bool jjMouseAim", &mouseAim);
+
 		// TODO
-		/*engine->RegisterGlobalProperty("const bool jjAllowsMouseAim", &checkedAllowMouseAim);
-		engine->RegisterGlobalProperty("const bool jjAllowsReady", &checkedAllowReady);
+		/*engine->RegisterGlobalProperty("const bool jjAllowsReady", &checkedAllowReady);
 		engine->RegisterGlobalProperty("const bool jjAllowsWalljump", &checkedAllowWalljump);
 		engine->RegisterGlobalProperty("const bool jjAlwaysRunning", &alwaysRunning);
 		engine->RegisterGlobalProperty("const bool jjAutoWeaponChange", &weaponChange);
 		engine->RegisterGlobalProperty("const bool jjFriendlyFire", &checkedFriendlyFire);
-		engine->RegisterGlobalProperty("const bool jjMouseAim", &mouseAim);
 		engine->RegisterGlobalProperty("const bool jjNoBlink", &checkedNoBlink);
 		engine->RegisterGlobalProperty("const bool jjNoMovement", &checkedNoMovement);
 		engine->RegisterGlobalProperty("const bool jjQuirks", &testQuirksMode);

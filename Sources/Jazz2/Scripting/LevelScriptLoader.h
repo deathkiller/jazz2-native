@@ -854,6 +854,8 @@ namespace Jazz2::Scripting
 		ArrayView<const RequiredFile> GetRequiredFiles() const {
 			return arrayView(_requiredFiles.data(), _requiredFiles.size());
 		}
+		/** @brief Returns `true` if the script includes, requires or offers the file, see @ref GetRequiredFiles() */
+		bool IsRequiredFile(StringView fileName) const;
 		/**
 		 * @brief On a client of an online game, returns full path of a file the script names as the server offered it, empty otherwise
 		 *
@@ -872,6 +874,8 @@ namespace Jazz2::Scripting
 
 		/** @brief Returns script backing store for specified player */
 		jjPLAYER* GetPlayerBackingStore(Actors::Player* player);
+		/** @brief Returns script backing store for specified player if it has one, without syncing it */
+		jjPLAYER* FindPlayerBackingStore(Actors::Player* player) const;
 		/** @brief Detaches the backing store of a player whose actor is gone, before it's destroyed */
 		void OnPlayerRemoved(Actors::Player* player);
 		/** @brief Returns script backing store for the player scripts know by the number (see @ref GetScriptPlayerID()) */
@@ -920,6 +924,13 @@ namespace Jazz2::Scripting
 		void OnLevelUpdate(float timeMult);
 		/** @brief Returns the number of the current tick of the scripts of JJ2+, 70 of them in a second (`jjGameTicks`) */
 		std::int32_t GetGameTick() const;
+		/**
+		 * @brief Returns how many frames ago the tick whose callbacks are running began, 0 outside of them
+		 *
+		 * The callbacks of the ticks run at the start of the first frame after the tick began, a speed of a player they set
+		 * should move the player from the start of the tick.
+		 */
+		float GetTickLagFrames() const;
 		/** @brief Returns the difficulty of the next level (`jjDifficultyNext`), or @p current if it's not a valid one */
 		GameDifficulty GetNextLevelDifficulty(GameDifficulty current) const;
 		/** @brief Changes the speed or the auto speed of a layer on one axis, keeping it in place in the view of the first player */
@@ -1012,6 +1023,10 @@ namespace Jazz2::Scripting
 		std::int32_t _objectBehaviorDepth = 0;
 		// How many callbacks of a local player are running (`onPlayer()`, `onPlayerInput()`), see CanAddObjects()
 		std::int32_t _localPlayerHookDepth;
+		// The callbacks of a tick are running in OnLevelUpdate(), see GetTickLagFrames()
+		bool _inLevelTick;
+		// A frame that took longer is a hitch, the ticks of it aren't caught up further
+		static constexpr float MaxTickLagFrames = 2.0f;
 		// See IsAddingScriptObject()
 		bool _addingScriptObject;
 		// The controls of each local player the scripts set in the last tick and what to, see OverridePlayerInput()

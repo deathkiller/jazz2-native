@@ -83,6 +83,9 @@ void asCTokenizer::InitJumpTable()
 		// Check if a token must be skipped due to engine properties
 		if (current.tokenType == ttForEach && engine && !engine->ep.foreachSupport)
 			continue;
+		// Death™: an identifier then
+		if (current.tokenType == ttUsing && engine && !engine->ep.usingKeyword)
+			continue;
 
 		unsigned char start = current.word[0];
 

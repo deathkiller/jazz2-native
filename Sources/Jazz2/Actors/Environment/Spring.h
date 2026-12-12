@@ -42,6 +42,10 @@ namespace Jazz2::Actors::Environment
 		}
 		/** @brief Thaws a frozen spring */
 		void Thaw();
+		/** @brief Returns whether it hangs from a ceiling and launches down */
+		bool IsOnCeiling() const {
+			return (_orientation == Orientation::Top);
+		}
 
 		/** @brief Returns the strength a spring launches by for a speed of the original (pixels per tick at 70 Hz) */
 		static float GetStrengthOfLegacySpeed(ILevelHandler* levelHandler, float speed, bool horizontal);

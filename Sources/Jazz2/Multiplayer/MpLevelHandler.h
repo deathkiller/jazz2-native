@@ -26,6 +26,11 @@ namespace Jazz2::Actors::Multiplayer
 namespace Jazz2::Scripting
 {
 	struct ScriptedFire;
+
+	namespace Legacy
+	{
+		class jjPLAYER;
+	}
 }
 
 namespace Jazz2::UI::Multiplayer
@@ -84,6 +89,7 @@ namespace Jazz2::Multiplayer
 
 #if defined(WITH_ANGELSCRIPT)
 		friend class Scripting::LevelScriptLoader;
+		friend class Scripting::Legacy::jjPLAYER;
 #endif
 		friend class Actors::Multiplayer::MpPlayer;
 		friend class Actors::Multiplayer::PlayerOnServer;
@@ -772,6 +778,20 @@ namespace Jazz2::Multiplayer
 		bool _enableSpawning;
 		bool _enqueuedPlaylistChange; // Server: apply the next playlist entry once the end-of-level transition finishes
 		HashMap<std::uint32_t, std::shared_ptr<Actors::ActorBase>> _remoteActors; // Client: Actor ID -> Remote Actor created by server
+		// Client: the last update of an actor that came before the actor was made on the main thread (guarded by _lock)
+		struct PendingActorUpdate {
+			std::uint32_t Update;
+			std::uint8_t Flags;
+			bool HasPosition;
+			bool HasAnimation;
+			Vector2f Pos;
+			AnimState Animation;
+			float Rotation;
+			float ScaleX;
+			float ScaleY;
+			Actors::ActorRendererType RendererType;
+		};
+		HashMap<std::uint32_t, PendingActorUpdate> _pendingActorUpdates;
 		HashMap<Actors::ActorBase*, RemotingActorInfo> _remotingActors; // Server: Local Actor created by server -> Info
 		HashMap<Peer, PeerReplication> _peerReplication;	// Server: per-peer relevance and the state last sent (main thread only)
 		SmallVector<Peer, 0> _forceResyncPeers;			// Server: peers that requested a full update (guarded by _lock)

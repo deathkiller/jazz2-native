@@ -170,6 +170,7 @@ namespace Jazz2::Scripting::Legacy
 
 		void OnUpdate(Actors::ActorBase* actor, float timeMult) override;
 		bool IsDrawn() const override;
+		bool HasUpdated() const override;
 		/**
 		 * @brief Lets the script handle a collision of the object with a player or a bullet
 		 *
@@ -294,6 +295,12 @@ namespace Jazz2::Scripting::Legacy
 		 * See @ref LevelScriptLoader::FirePlayerWeapon(), such a bullet flies as `BEHAVIOR::BULLET` of JJ2+ (see @ref RunBullet()).
 		 */
 		bool IsScriptedBullet() const;
+		/**
+		 * @brief Returns `true` for a scripted bullet whose shot is no shot of the game of its weapon (TNT flying as a bullet)
+		 *
+		 * The behaviors of the bullets of the weapons run as `BEHAVIOR::BULLET` on it, see @ref RunBullet().
+		 */
+		bool IsStandInBullet() const;
 		/**
 		 * @brief Runs `BEHAVIOR::BULLET` of JJ2+ on a bullet of a weapon whose bullets a script controls
 		 *

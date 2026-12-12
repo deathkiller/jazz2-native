@@ -7468,6 +7468,23 @@ namespace Jazz2::Multiplayer
 			{
 				std::unique_lock lock(_lock);
 				_remoteActors[actorId] = remoteActor;
+				// What the updates that came before it was made changed (see HandleServerPacketUpdateAllActors()), a few
+				// updates old at most - an older one is of an actor gone before with the same ID
+				constexpr std::uint32_t MaxPendingAge = 60;
+				auto pendingIt = _pendingActorUpdates.find(actorId);
+				if (pendingIt != _pendingActorUpdates.end()) {
+					const PendingActorUpdate& pending = pendingIt->second;
+					if (_lastUpdated - pending.Update <= MaxPendingAge) {
+						if (pending.HasPosition) {
+							remoteActor->SyncPositionWithServer(pending.Pos);
+						}
+						if (pending.HasAnimation) {
+							remoteActor->SyncAnimationWithServer(pending.Animation, pending.Rotation, pending.ScaleX, pending.ScaleY, pending.RendererType);
+						}
+						remoteActor->SyncMiscWithServer(pending.Flags);
+					}
+					_pendingActorUpdates.erase(pendingIt);
+				}
 			}
 			AddActor(remoteActor);
 		});
@@ -7504,6 +7521,8 @@ namespace Jazz2::Multiplayer
 				{
 					std::unique_lock lock(_lock);
 					_remoteActors[actorId] = actor;
+					// A mirrored actor runs itself, the updates of a remote actor aren't for it
+					_pendingActorUpdates.erase(actorId);
 				}
 				AddActor(actor);
 #if defined(WITH_ANGELSCRIPT)
@@ -7527,6 +7546,7 @@ namespace Jazz2::Multiplayer
 
 		InvokeAsync([this, actorId]() {
 			std::unique_lock lock(_lock);
+			_pendingActorUpdates.erase(actorId);
 			if DEATH_UNLIKELY(actorId == _lastSpawnedActorId) {
 				// Server requested to despawn controllable player
 				if (!_players.empty()) {
@@ -7600,6 +7620,8 @@ namespace Jazz2::Multiplayer
 		// same way a newly created remote actor gets them. Everything else here only overwrites values.
 		SmallVector<std::pair<std::uint32_t, std::uint32_t>, 16> pendingLightRanges;
 		SmallVector<LightEmitter, MaxRemotedLights> pendingLights;
+		// Animations too - a renderer type change switches the shader, rebuilding the uniforms the main thread draws
+		SmallVector<std::pair<std::uint32_t, PendingActorUpdate>, 16> pendingAnimations;
 
 		for (std::uint32_t i = 0; i < actorCount; i++) {
 			std::uint32_t actorId = packet.ReadVariableUint32();
@@ -7650,13 +7672,44 @@ namespace Jazz2::Multiplayer
 						remoteActor->SyncPositionWithServer(Vector2f(posX, posY));
 					}
 					if (animationChanged) {
-						remoteActor->SyncAnimationWithServer(anim, rotation, scaleX, scaleY, rendererType);
+						PendingActorUpdate& pending = pendingAnimations.emplace_back(actorId, PendingActorUpdate{}).second;
+						pending.Animation = anim;
+						pending.Rotation = rotation;
+						pending.ScaleX = scaleX;
+						pending.ScaleY = scaleY;
+						pending.RendererType = rendererType;
 					}
 					if (lightsChanged) {
 						pendingLightRanges.emplace_back(actorId, (std::uint32_t)lights.size());
 						pendingLights.append(lights.begin(), lights.end());
 					}
 					remoteActor->SyncMiscWithServer(flags);
+				}
+			} else {
+				// The actor is made on the main thread (see HandleServerPacketCreateRemoteActor()), an update that comes first
+				// is applied then - an actor that doesn't change again (a crate the server put on the ground) would keep what
+				// it was made with otherwise
+				constexpr std::size_t MaxPendingUpdates = 1024;
+				auto pendingIt = _pendingActorUpdates.find(actorId);
+				if (pendingIt == _pendingActorUpdates.end() && _pendingActorUpdates.size() < MaxPendingUpdates) {
+					pendingIt = _pendingActorUpdates.try_emplace(actorId, PendingActorUpdate{}).first;
+				}
+				if (pendingIt != _pendingActorUpdates.end()) {
+					PendingActorUpdate& pending = pendingIt->second;
+					pending.Update = now;
+					pending.Flags = flags;
+					if (positionChanged) {
+						pending.HasPosition = true;
+						pending.Pos = Vector2f(posX, posY);
+					}
+					if (animationChanged) {
+						pending.HasAnimation = true;
+						pending.Animation = anim;
+						pending.Rotation = rotation;
+						pending.ScaleX = scaleX;
+						pending.ScaleY = scaleY;
+						pending.RendererType = rendererType;
+					}
 				}
 			}
 		}
@@ -7665,6 +7718,20 @@ namespace Jazz2::Multiplayer
 		// lights to queue made it depend on the contents of a packet whether the SendTo() further down runs
 		// with the lock held, so any lock ordering inside the network manager was exercised both ways.
 		lock.unlock();
+
+		if (!pendingAnimations.empty()) {
+			InvokeAsync([this, pendingAnimations = Death::move(pendingAnimations)]() {
+				std::unique_lock lock(_lock);
+				for (const auto& [actorId, pending] : pendingAnimations) {
+					auto it = _remoteActors.find(actorId);
+					if (it != _remoteActors.end()) {
+						if (auto* remoteActor = runtime_cast<Actors::Multiplayer::RemoteActor>(it->second.get())) {
+							remoteActor->SyncAnimationWithServer(pending.Animation, pending.Rotation, pending.ScaleX, pending.ScaleY, pending.RendererType);
+						}
+					}
+				}
+			});
+		}
 
 		if (!pendingLightRanges.empty()) {
 			InvokeAsync([this, pendingLightRanges = Death::move(pendingLightRanges), pendingLights = Death::move(pendingLights)]() {
@@ -14324,9 +14391,10 @@ namespace Jazz2::Multiplayer
 			return false;
 		}
 #if defined(WITH_ANGELSCRIPT)
-		// The clients draw what the script drew instead (see LevelScriptLoader::WriteObjectDraws())
+		// The clients draw what the script drew instead (see LevelScriptLoader::WriteObjectDraws()), nothing before its
+		// behavior ran (TNT of a weapon of a script showed as TNT until the next update)
 		if (Actors::IActorUpdateOverride* updateOverride = actor->GetUpdateOverride()) {
-			return updateOverride->IsDrawn();
+			return (updateOverride->HasUpdated() && updateOverride->IsDrawn());
 		}
 #endif
 		return true;

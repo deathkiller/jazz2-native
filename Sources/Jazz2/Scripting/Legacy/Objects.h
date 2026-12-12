@@ -792,6 +792,9 @@ namespace Jazz2::Scripting
 				std::uint8_t Freeze;
 				// The animation has more frames than the graphics of the game, the frame is drawn as it is (see PullFromActor())
 				bool LongerAnim;
+				// The speeds go to the object of the game in the next PushToActor() whatever they are, those a bullet of a script
+				// is fired with (see ScriptObjectHost::InitializeScriptedBullet())
+				bool PushSpeeds;
 			};
 			SyncedState _synced = {};
 

@@ -42,7 +42,7 @@ namespace Jazz2::Actors::Multiplayer
 		void ChangeMetadata(StringView path);
 		/** @brief Synchronizes the position with the server */
 		void SyncPositionWithServer(Vector2f pos);
-		/** @brief Synchronizes the animation and transform with the server */
+		/** @brief Synchronizes the animation and transform with the server, on the main thread only (it may switch the shader) */
 		void SyncAnimationWithServer(AnimState anim, float rotation, float scaleX, float scaleY, Actors::ActorRendererType rendererType);
 		/** @brief Synchronizes miscellaneous state flags with the server */
 		void SyncMiscWithServer(std::uint8_t flags);

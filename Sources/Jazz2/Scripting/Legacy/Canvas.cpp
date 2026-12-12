@@ -3,6 +3,7 @@
 #include "Canvas.h"
 #include "AnimationTables.h"
 #include "ObjectHost.h"
+#include "Player.h"
 #include "WorldCanvas.h"
 #include "Internal.h"
 
@@ -506,6 +507,18 @@ namespace Jazz2::Scripting
 			return *this;
 		}
 
+		void ScriptWorldCanvas::AddSprite(SpriteDraw draw)
+		{
+			// One that follows an object is drawn where the object is
+			if (draw.Anchor == nullptr) {
+				draw.X += DrawShift.X;
+				draw.Y += DrawShift.Y;
+			} else {
+				draw.AnchorStart = draw.Anchor->GetPos();
+			}
+			_sprites.push_back(draw);
+		}
+
 		bool ScriptWorldCanvas::OnDraw(RenderQueue& renderQueue)
 		{
 			Canvas::OnDraw(renderQueue);
@@ -541,9 +554,20 @@ namespace Jazz2::Scripting
 				keyed = &keyedDraw;
 			}
 #endif
+			// Farther than an object moves between two ticks of the script, it was moved there (a warp, a respawn)
+			constexpr float MaxAnchorFollow = 64.0f;
 			for (const SpriteDraw& draw : _sprites) {
-				// Following the object in every frame, not only in the ticks of the script (a player drawn by `onPlayerDraw()`)
-				Vector2f anchor = (draw.Anchor != nullptr ? draw.Anchor->GetPos() : Vector2f::Zero);
+				// Following the object in every frame, not only in the ticks of the script (a player drawn by `onPlayerDraw()`),
+				// but not where it was moved to, that's drawn by the next tick
+				Vector2f anchor = Vector2f::Zero;
+				if (draw.Anchor != nullptr) {
+					anchor = draw.Anchor->GetPos();
+					if ((anchor - draw.AnchorStart).SqrLength() > MaxAnchorFollow * MaxAnchorFollow) {
+						anchor = draw.AnchorStart;
+					}
+				}
+				// In whole pixels as the objects of the game and JJ2+, a sprite following a player isn't blurred between them
+				anchor = Vector2f(std::round(anchor.X + draw.X), std::round(anchor.Y + draw.Y)) - Vector2f(draw.X, draw.Y);
 				std::uint16_t z = draw.Z;
 #if defined(TILEMAP_LAYER_EFFECTS)
 				bool isKeyed = (draw.Mode == spriteType_CHROMAKEY && draw.VineLength <= 0);
@@ -1104,6 +1128,21 @@ namespace Jazz2::Scripting
 		Legacy::ScriptWorldCanvas::SpriteDraw draw = { graphics, cell, x, y, direction, scaleX, scaleY, angle, mode, param, owner->GetLayerDrawZ(layerZ),
 			owner->GetSpritePaletteOffset(mode, param) };
 		draw.TranslucentFrame = translucent;
+		// One right where a player is (a player the script hides and draws itself) follows it between the ticks of the script,
+		// as `onPlayerDraw()` does - in JJ2+ both move once per tick, here the player moves in every frame and would leave it behind
+		for (Actors::Player* player : owner->GetLevelHandler()->GetPlayers()) {
+			// Where the script sees the player, see jjPLAYER::GetTickShift()
+			Vector2f pos = player->GetPos();
+			if (Legacy::jjPLAYER* store = owner->FindPlayerBackingStore(player)) {
+				pos -= store->GetTickShift();
+			}
+			if (std::abs(x - pos.X) < 0.01f && std::abs(y - (pos.Y + Legacy::jjPLAYER::PlayerOffsetY)) < 0.01f) {
+				draw.X = 0.0f;
+				draw.Y = Legacy::jjPLAYER::PlayerOffsetY;
+				draw.Anchor = player;
+				break;
+			}
+		}
 		owner->GetWorldCanvas().AddSprite(draw);
 #if defined(TILEMAP_LAYER_EFFECTS)
 		if (mode == Legacy::spriteType_CHROMAKEY) {

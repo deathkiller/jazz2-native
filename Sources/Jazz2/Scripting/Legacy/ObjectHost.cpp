@@ -801,10 +801,6 @@ namespace Jazz2::Scripting::Legacy
 	{
 		_obj->AddRef();
 		_obj->_host = this;
-		// The speeds of the view go to the object again in its first tick - those a script gave a new object were given to
-		// it before, but the object of the game may have changed them in its own update since (a gun thrown by a lizard)
-		_obj->_synced.XSpeed = NAN;
-		_obj->_synced.YSpeed = NAN;
 		_nativeSolid = actor->GetState(Actors::ActorState::IsSolidObject);
 		// The masks of vines are solid to the enemies of JJ2+
 		if (runtime_cast<Actors::Enemies::EnemyBase>(actor) != nullptr) {
@@ -1315,6 +1311,11 @@ namespace Jazz2::Scripting::Legacy
 		return _drawn;
 	}
 
+	bool ScriptObjectHost::HasUpdated() const
+	{
+		return (_nextTick >= 0);
+	}
+
 	void ScriptObjectHost::ApplyCausesRicochet(LevelScriptLoader* levelScripts, Actors::ActorBase* actor, Actors::Weapons::ShotBase* shot)
 	{
 		// As JJ2+ does before anything else is done with the bullet: one that's neither fire nor a laser ricochets off the
@@ -1346,7 +1347,9 @@ namespace Jazz2::Scripting::Legacy
 		if (player == nullptr && shot == nullptr) {
 			auto* tnt = runtime_cast<Actors::Weapons::TNT>(other);
 			if (tnt == nullptr || !tnt->IsExploded()) {
-				return false;
+				// Under a behavior of the script the object does to others only what the behavior does, as in JJ2+ (a shell a script
+				// made a bomb doesn't knock the enemy it's born in over, which would leave the shell of that enemy too)
+				return ((obj.behavior.function != nullptr || obj.behavior.object != nullptr) && !_ranOwnBehavior);
 			}
 			if (_lastBlast == tnt) {
 				// A blast hits once, the TNT still touching it afterwards doesn't
@@ -1653,6 +1656,9 @@ namespace Jazz2::Scripting::Legacy
 		PullFromActor(_levelScripts, *_obj, *actor, false);
 		_obj->state = sKILL;
 		_obj->energy = 0;
+		// A pickup that's collected only sparkles (the game shows it), as in the original it never bursts, also with a frame of a
+		// script (food of other sprites)
+		const bool isCollectible = (runtime_cast<Actors::Collectibles::CollectibleBase>(actor) != nullptr);
 		if (hasBehavior) {
 			// The behavior sees the object killed in a tick of its own, as in JJ2+, most make their particles then (the enemies
 			// of Jazz1), the object of the game is gone after it - unless the behavior gives it energy and another state
@@ -1668,13 +1674,13 @@ namespace Jazz2::Scripting::Legacy
 			}
 			jjOBJ* colliderView = (collider != nullptr ? _levelScripts->GetObjectView(collider) : nullptr);
 			bool killedByShot = (runtime_cast<Actors::Weapons::ShotBase>(collider) != nullptr || (colliderView != nullptr && colliderView->IsBullet()));
-			if ((_ranOwnBehavior || killedByShot) && _obj->_skinAnim > 0 && _obj->curFrame != 0) {
+			if ((_ranOwnBehavior || killedByShot) && !isCollectible && _obj->_skinAnim > 0 && _obj->curFrame != 0) {
 				// A behavior of the game it ran bursts the frame the object shows (zombie dogs), and so does a bullet that
 				// kills it whatever its behavior does then (smelly ghosts, measured in JJ2+) - the game makes it, so it dies
 				// as the objects of the game do (burnt by fire...), see below
 				CreateDeathEffect(actor, collider);
 			}
-		} else if (_obj->_skinAnim > 0 && _obj->curFrame != 0) {
+		} else if (!isCollectible && _obj->_skinAnim > 0 && _obj->curFrame != 0) {
 			// The behavior of the game bursts the frame the object shows, which is one of the script (penguins made of lizards),
 			// the debris of the object of the game would be of the animation it doesn't show
 			CreateDeathEffect(actor, collider);
@@ -2397,6 +2403,12 @@ namespace Jazz2::Scripting::Legacy
 		return _obj->_scriptedBullet;
 	}
 
+	bool ScriptObjectHost::IsStandInBullet() const
+	{
+		auto* shot = runtime_cast<Actors::Weapons::ShotBase>(_actor);
+		return (_obj->_scriptedBullet && shot != nullptr && shot->GetSourceWeapon() == WeaponType::TNT);
+	}
+
 	void ScriptObjectHost::InitializeScriptedBullet(jjOBJ& obj, const jjOBJ& preset, Actors::ActorBase& actor, std::int8_t spreadSlot, float gunspotOffsetY,
 		bool upward, float aimAngle, Vector2f ownerPos, float ownerSpeedX, bool facingLeft, bool replica, bool clientHits)
 	{
@@ -2453,6 +2465,9 @@ namespace Jazz2::Scripting::Legacy
 			obj.ySpeed = std::abs(x) * preset.ySpeed + y * preset.xSpeed;
 			obj.yAcc = std::abs(x) * preset.yAcc + y * preset.xAcc;
 		}
+		// These speeds go to the shot of the game in its first tick, it would give the bullet its own otherwise (an ice cloud
+		// flew off by 7 pixels a tick instead of 1)
+		obj._synced.PushSpeeds = true;
 		// The speed of the player it takes along, 8 at most, in 1/65536 of a pixel (measured in JJ2+, swords spin by it)
 		constexpr float PlayerSpeedToTicks = 60.0f / 70.0f;
 		obj.set_var(7, std::int32_t(std::clamp(ownerSpeedX * PlayerSpeedToTicks, -8.0f, 8.0f) * 65536.0f));
@@ -3248,7 +3263,8 @@ namespace Jazz2::Scripting::Legacy
 			}
 			actor.MoveInstantly(pos, Actors::MoveType::Absolute | Actors::MoveType::Force);
 		}
-		if (obj.xSpeed != synced.XSpeed || obj.ySpeed != synced.YSpeed) {
+		if (synced.PushSpeeds || obj.xSpeed != synced.XSpeed || obj.ySpeed != synced.YSpeed) {
+			synced.PushSpeeds = false;
 			if (auto* spring = runtime_cast<Actors::Environment::Spring>(&actor)) {
 				// The speeds of a spring are what it launches by, it doesn't move
 				spring->SetLegacyLaunchSpeed(Vector2f(obj.xSpeed, obj.ySpeed));
@@ -3719,7 +3735,7 @@ namespace Jazz2::Scripting
 		std::int32_t creatorId = -1;
 		bool madeByObject = false;
 		if (auto* shot = runtime_cast<Actors::Weapons::ShotBase>(actor.get())) {
-			// There's no bullet of TNT, the ones of the 8th and the 9th weapon follow the 6th, there's none of a weapon JJ2+ doesn't have
+			// There's no bullet of TNT but TNT itself, the ones of the 8th and the 9th weapon follow the 6th, there's none of a weapon JJ2+ doesn't have
 			WeaponType weapon = shot->GetWeaponType();
 			std::uint8_t bullet;
 			bool shieldShot = true;
@@ -3743,10 +3759,14 @@ namespace Jazz2::Scripting
 				bullet = Legacy::aPLAYERBULLET8;
 			} else if (weapon == WeaponType::Electro) {
 				bullet = Legacy::aPLAYERBULLET9;
+			} else if (weapon == WeaponType::TNT && actor.get() == _firingBullet.Shot) {
+				// TNT flying as a bullet (see IsScriptedWeapon()), it has no powered-up object
+				bullet = Legacy::aTNT;
 			} else {
 				return;
 			}
-			eventId = std::uint8_t(bullet + (!shieldShot && shot->IsUpgraded() ? Legacy::aPLAYERBULLETP1 - Legacy::aPLAYERBULLET1 : 0));
+			bool hasPoweredUp = (!shieldShot && bullet != Legacy::aTNT);
+			eventId = std::uint8_t(bullet + (hasPoweredUp && shot->IsUpgraded() ? Legacy::aPLAYERBULLETP1 - Legacy::aPLAYERBULLET1 : 0));
 			if (actor.get() == _firingBullet.Shot) {
 				// Also a player of another machine, which is no player here (see FireScriptedBullets())
 				creatorId = _firingBullet.OwnerID;

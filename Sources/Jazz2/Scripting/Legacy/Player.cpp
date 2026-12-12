@@ -12,6 +12,7 @@
 #include "../../Actors/Environment/Spring.h"
 #include "../../Actors/Weapons/BlasterShot.h"
 #include "../../Actors/Weapons/BouncerShot.h"
+#include "../../Actors/Weapons/CustomShot.h"
 #include "../../Actors/Weapons/ElectroShot.h"
 #include "../../Actors/Weapons/FreezerShot.h"
 #include "../../Actors/Weapons/PepperShot.h"
@@ -77,6 +78,13 @@ namespace Jazz2::Scripting
 			auto* mpPlayer = runtime_cast<Actors::Multiplayer::MpPlayer>(player);
 			return (mpPlayer != nullptr ? mpPlayer->GetPeerDescriptor() : nullptr);
 		}
+
+		// The server, when a change a script made to a player of a client goes to the client
+		Multiplayer::MpLevelHandler* GetChangeReceiver(LevelScriptLoader* levelScripts, Actors::Player* player)
+		{
+			auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(levelScripts->GetLevelHandler());
+			return (mpHandler != nullptr && mpHandler->IsServer() && player != nullptr && !levelScripts->IsLocalPlayer(player) ? mpHandler : nullptr);
+		}
 #endif
 	}
 
@@ -128,7 +136,7 @@ namespace Jazz2::Scripting
 
 		jjPLAYER::jjPLAYER(LevelScriptLoader* levelScripts, Actors::Player* player)
 			: jumpStrength(-10.0f), _levelScriptLoader(levelScripts), _player(player), _timerCallback(nullptr), _override(nullptr),
-				_timerState(0), _timerLeft(0.0f), _syncedJumpStrength(-10.0f), _lightType(LightTypePlayer), _tickLightType(0),
+				_launchSpeed(Vector2f::Zero), _seenSpringLaunches(player != nullptr ? player->_springLaunchCount : 0), _hasLaunchSpeed{false, false}, _timerState(0), _timerLeft(0.0f), _syncedJumpStrength(-10.0f), _lightType(LightTypePlayer), _tickLightType(0),
 				_lapsSeen(0), _lapStartTick(-1), _lapTimes{}, _lapTimeBest(0), _light(0), _tickLight(0), _tickLightSet(false),
 				_timerPersists(false), _bossLostByDeath(false), _drawnInMode(false), _remotePlayerID(-1), _absentFur(0), _absentPaletteOffset(-1) {
 			// Without a player, it stands for the players that aren't in the game, see LevelScriptLoader::GetPlayerBackingStore()
@@ -161,7 +169,10 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			_player->_score = value;
+			if (_player->_score != value) {
+				_player->_score = value;
+				ForwardState(ForwardedState::Score);
+			}
 			return _player->_score;
 		}
 		std::int32_t jjPLAYER::get_scoreDisplayed() const {
@@ -171,11 +182,7 @@ namespace Jazz2::Scripting
 			return _player->_score;
 		}
 		std::int32_t jjPLAYER::set_scoreDisplayed(std::int32_t value) {
-			if (_player == nullptr) {
-				return {};
-			}
-			_player->_score = value;
-			return _player->_score;
+			return set_score(value);
 		}
 
 		std::int32_t jjPLAYER::setScore(std::int32_t value) {
@@ -191,39 +198,39 @@ namespace Jazz2::Scripting
 				Actors::ActorBase* remote = GetRemoteActor();
 				return (remote != nullptr ? remote->GetPos().X : 0.0f);
 			}
-			return _player->_pos.X;
+			// Where it was when the tick began, see GetTickShift()
+			return _player->_pos.X - GetTickShift().X;
 		}
 		float jjPLAYER::set_xPos(float value) {
 			if (_player == nullptr) {
 				return {};
 			}
 			// The hitbox goes along, a move of the player from a stale one would end up inside what it's next to
-			float delta = value - _player->_pos.X;
-			_player->_pos.X = value;
+			float newX = value + GetTickShift().X;
+			float delta = newX - _player->_pos.X;
+			_player->_pos.X = newX;
 			_player->AABBInner.L += delta;
 			_player->AABBInner.R += delta;
 			// A scripted move is a teleport, not a path the player walked, so nothing between the two positions
 			// may be collided with or triggered (see Actors::ActorBase::ResetPathTracking())
 			_player->ResetPathTracking();
 			ForwardChange(ScriptPlayerChange::XPos, value);
-			return _player->_pos.X;
+			return value;
 		}
-		// A player standing on the ground is 0.6 to 1.9 px lower in JJ2+ (measured), scripts test the ground by `yPos + 21`
-		static constexpr float PlayerOffsetY = 1.0f;
-
 		float jjPLAYER::get_yPos() const {
 			if (_player == nullptr) {
 				Actors::ActorBase* remote = GetRemoteActor();
 				return (remote != nullptr ? remote->GetPos().Y + PlayerOffsetY : 0.0f);
 			}
-			return _player->_pos.Y + PlayerOffsetY;
+			return _player->_pos.Y + PlayerOffsetY - GetTickShift().Y;
 		}
 		float jjPLAYER::set_yPos(float value) {
 			if (_player == nullptr) {
 				return {};
 			}
-			float delta = value - PlayerOffsetY - _player->_pos.Y;
-			_player->_pos.Y = value - PlayerOffsetY;
+			float newY = value - PlayerOffsetY + GetTickShift().Y;
+			float delta = newY - _player->_pos.Y;
+			_player->_pos.Y = newY;
 			_player->AABBInner.T += delta;
 			_player->AABBInner.B += delta;
 			_player->ResetPathTracking();
@@ -291,14 +298,16 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			return _player->_speed.X * PlayerSpeedToTicks;
+			return (_hasLaunchSpeed[0] ? _launchSpeed.X : _player->_speed.X) * PlayerSpeedToTicks;
 		}
 		float jjPLAYER::set_xSpeed(float value) {
 			if (_player == nullptr) {
 				return {};
 			}
+			_hasLaunchSpeed[0] = false;
 			_player->_speed.X = value / PlayerSpeedToTicks;
 			ForwardChange(ScriptPlayerChange::XSpeed, value);
+			CatchUpTickStart(0);
 			return value;
 		}
 		float jjPLAYER::get_ySpeed() {
@@ -309,12 +318,13 @@ namespace Jazz2::Scripting
 				return _pendingYSpeed;
 			}
 			// Plus 0 so a stop under reversed gravity doesn't read as -0
-			return _player->_speed.Y * PlayerSpeedToTicks * GravitySign(_player) + 0.0f;
+			return (_hasLaunchSpeed[1] ? _launchSpeed.Y : _player->_speed.Y) * PlayerSpeedToTicks * GravitySign(_player) + 0.0f;
 		}
 		float jjPLAYER::set_ySpeed(float value) {
 			if (_player == nullptr) {
 				return {};
 			}
+			_hasLaunchSpeed[1] = false;
 			if (_levelScriptLoader->_objectBehaviorDepth > 0) {
 				// JJ2+ moves the players before the objects, what a behavior sets moves the player from the next tick (a sword
 				// stabbing up, measured), the frames of the game until then would move it by it already
@@ -337,6 +347,99 @@ namespace Jazz2::Scripting
 			if (value * GravitySign(_player) < 0.0f) {
 				// An assigned rise slows by the live Jump key, as a float-up column's (a sword stabbing up)
 				_player->_riseFromFloatUp = true;
+			}
+			CatchUpTickStart(1);
+		}
+		void jjPLAYER::CatchUpTickStart(std::int32_t axis) {
+			// The callbacks of a tick run at the start of a frame that began later than the tick, the player moved since - by
+			// the speed set, it would have moved from the start of the tick (a script steering every tick, a loop of tubes)
+			float speed = _player->_speed[axis];
+			_tickRawSpeed[axis] = speed;
+			float lag = _levelScriptLoader->GetTickLagFrames();
+			if (lag <= 0.0f) {
+				return;
+			}
+			if (axis == 0 && _player->_maxAppliedSpeedX > 0.0f) {
+				speed = std::clamp(speed, -_player->_maxAppliedSpeedX, _player->_maxAppliedSpeedX);
+			} else if (axis == 1 && _player->_maxRiseSpeed > 0.0f && speed < -_player->_maxRiseSpeed) {
+				speed = -_player->_maxRiseSpeed;
+			}
+			Vector2f shift;
+			shift[axis] = (speed - _tickSpeed[axis]) * lag;
+			_tickSpeed[axis] = speed;
+			if (shift[axis] != 0.0f) {
+				_player->MoveInstantly(shift, Actors::MoveType::Relative);
+			}
+		}
+		Vector2f jjPLAYER::GetTickShift() const {
+			float lag = _levelScriptLoader->GetTickLagFrames();
+			if (lag <= 0.0f || _player == nullptr) {
+				return Vector2f::Zero;
+			}
+			// The position then on a grid of 1/1024 px, scripts snap players to tiles and move them by whole pixels, the error
+			// of the floats would put an edge of a tile a hair off and the script would read the tile before
+			Vector2f pos = _player->_pos;
+			Vector2f tickPos = pos - _tickSpeed * lag;
+			tickPos.X = std::round(tickPos.X * 1024.0f) / 1024.0f;
+			tickPos.Y = std::round(tickPos.Y * 1024.0f) / 1024.0f;
+			return pos - tickPos;
+		}
+		void jjPLAYER::BeginTick() {
+			_hasLaunchSpeed[0] = _hasLaunchSpeed[1] = false;
+			if (_player == nullptr) {
+				return;
+			}
+			_tickStartSpeed = _tickRawSpeed = _player->_speed;
+			// A spring launches after the players move, the next tick's callbacks see its speed before the cap (see Player::OnHitSpring())
+			if (_player->_springLaunchCount != _seenSpringLaunches) {
+				_seenSpringLaunches = _player->_springLaunchCount;
+				for (std::int32_t axis = 0; axis < 2; axis++) {
+					float launch = _player->_springLaunchSpeed[axis];
+					if (launch * _player->_speed[axis] > 0.0f) {
+						_launchSpeed[axis] = launch;
+						_hasLaunchSpeed[axis] = true;
+					}
+				}
+			}
+		}
+		void jjPLAYER::CatchUpSpeedChanges() {
+			if (_player == nullptr) {
+				return;
+			}
+			for (std::int32_t axis = 0; axis < 2; axis++) {
+				if (_player->_speed[axis] != _tickRawSpeed[axis]) {
+					CatchUpTickStart(axis);
+				}
+			}
+		}
+		void jjPLAYER::BeginFrameTicks(float clock) {
+			if (_player == nullptr) {
+				return;
+			}
+			// How the player really moved in the last frame, against a wall it doesn't however fast it runs
+			Vector2f pos = _player->_pos;
+			float frames = clock - _frameClock;
+			_tickSpeed = Vector2f::Zero;
+			if (_frameClock >= 0.0f && frames > 0.0f) {
+				Vector2f speed = (pos - _framePos) / frames;
+				// Not a warp
+				if (std::abs(speed.X) < MaxTrackedSpeed && std::abs(speed.Y) < MaxTrackedSpeed) {
+					_tickSpeed = speed;
+				}
+			}
+			_framePos = pos;
+			_frameClock = clock;
+
+			// The tube time only counts down, a tube that takes the player again raises it and `rolling` reads it again
+			if (_tubeTimeZeroedAt > 0.0f) {
+				float tubeTime = _player->_inTubeTime;
+				_tubeTimeZeroedAt = (tubeTime > 0.0f && tubeTime <= _tubeTimeZeroedAt ? tubeTime : 0.0f);
+			}
+		}
+		void jjPLAYER::EndFrameTicks() {
+			if (_player != nullptr) {
+				// The frame moves the player from here, the catch-ups of the ticks aren't its speed
+				_framePos = _player->_pos;
 			}
 		}
 		void jjPLAYER::ApplyPendingSpeed(std::int32_t currentTick) {
@@ -433,8 +536,9 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			auto pos = _player->_pos;
-			return ((std::int32_t)pos.X / 32) + ((std::int32_t)pos.Y / 32 * 65536);
+			// The tile of `xPos` and `yPos`, scripts compare it with the tile they read the events of
+			float x = get_xPos(), y = get_yPos();
+			return ((std::int32_t)x / 32) + ((std::int32_t)y / 32 * 65536);
 		}
 		bool jjPLAYER::startSugarRush(std::int32_t time) {
 			if (_player == nullptr) {
@@ -481,9 +585,14 @@ namespace Jazz2::Scripting
 			}
 			// The nearest count of fast fires for the game, the delay itself is kept to the tick until a pickup changes the count
 			std::int32_t count = std::clamp<std::int32_t>(std::int32_t(std::ceil((Actors::Player::FireBaseHoldTicks - float(value)) / Actors::Player::FireFastFireStepTicks)), 0, MaxFastFires);
-			_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] = (std::uint8_t)((_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] & 0x1) | (count << 1));
+			std::uint8_t& upgrades = _player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster];
+			std::uint8_t prevUpgrades = upgrades;
+			upgrades = (std::uint8_t)((upgrades & 0x1) | (count << 1));
 			_player->_exactFireTicks = std::clamp<std::int32_t>(value, 1, UINT8_MAX);
 			_player->_exactFireCount = count;
+			if (upgrades != prevUpgrades) {
+				ForwardState(ForwardedState::WeaponUpgrades, (std::int32_t)WeaponType::Blaster);
+			}
 			return value;
 		}
 
@@ -510,7 +619,10 @@ namespace Jazz2::Scripting
 			if (index < 0) {
 				return std::int8_t(std::int32_t(_player->_currentWeapon) + 1);
 			}
-			_player->_currentWeapon = (WeaponType)index;
+			// Online, the other side is told of it (a pickup of a script switches the weapon of a client's player on the server)
+			if (_player->_currentWeapon != (WeaponType)index) {
+				_player->SetCurrentWeapon((WeaponType)index, Actors::Player::SetCurrentWeaponReason::Unknown);
+			}
 			return value;
 		}
 
@@ -674,8 +786,9 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			if (value >= 0 && value < (std::int32_t)ShieldType::Count) {
+			if (value >= 0 && value < (std::int32_t)ShieldType::Count && _player->_activeShield != (ShieldType)value) {
 				_player->_activeShield = (ShieldType)value;
+				ForwardState(ForwardedState::Shield);
 			}
 			return value;
 		}
@@ -689,7 +802,11 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			_player->_activeShieldTime = value * FrameTimer::FramesPerSecond / 70.0f;
+			float timeLeft = value * FrameTimer::FramesPerSecond / 70.0f;
+			if (_player->_activeShieldTime != timeLeft) {
+				_player->_activeShieldTime = timeLeft;
+				ForwardState(ForwardedState::Shield);
+			}
 			return value;
 		}
 
@@ -714,8 +831,9 @@ namespace Jazz2::Scripting
 			return (_player != nullptr ? _player->_lives : 0);
 		}
 		std::int32_t jjPLAYER::set_lives(std::int32_t value) {
-			if (_player != nullptr) {
+			if (_player != nullptr && _player->_lives != value) {
 				_player->_lives = value;
+				ForwardState(ForwardedState::Lives);
 			}
 			return value;
 		}
@@ -786,6 +904,10 @@ namespace Jazz2::Scripting
 				return {};
 			}
 			if (_player->_inTubeTime > 0.0f) {
+				// Zero once a script set it so, until another tube takes the player
+				if (_player->_inTubeTime <= _tubeTimeZeroedAt) {
+					return 0;
+				}
 				return (std::int32_t)(_player->_inTubeTime * 70.0f / FrameTimer::FramesPerSecond);
 			}
 			return std::max<std::int32_t>(_ballTime - (_levelScriptLoader->GetGameTick() - _ballTimeTick), 0);
@@ -803,14 +925,24 @@ namespace Jazz2::Scripting
 				_player->_tubeBallPoseLeft = std::max(_player->_tubeBallPoseLeft, value * FrameTimer::FramesPerSecond / 70.0f);
 				// ...which can't shoot meanwhile (measured), as on a pinball paddle
 				_player->_onPinballPaddleTime = std::max(_player->_onPinballPaddleTime, value * FrameTimer::FramesPerSecond / 70.0f);
-				_player->_ballCarryLeft = value * FrameTimer::FramesPerSecond / 70.0f;
+				// From the start of the tick, as its speeds (see GetTickShift())
+				_player->_ballCarryLeft = std::max(value * FrameTimer::FramesPerSecond / 70.0f - _levelScriptLoader->GetTickLagFrames(), 0.0f);
 			} else {
 				_ballTime = 0;
 				_player->_ballCarryLeft = 0.0f;
-				if (_player->_inTubeTime > 0) {
+				// The ball pose ends with it and so does the ban on shooting (measured in JJ2+, a ball flying off a loop of tubes
+				// uncurls)
+				_player->_tubeBallPoseLeft = 0.0f;
+				_player->_onPinballPaddleTime = 0.0f;
+				// A sucker tube of the game launches on without control for its time (measured in JJ2+), a script's noclip tube
+				// (see suckerTube()) is let go
+				if (_player->_inTubeTime > Actors::Player::TubeControlTime) {
 					_player->_controllable = true;
 					_player->SetState(Actors::ActorState::ApplyGravitation | Actors::ActorState::CollideWithTileset, true);
 					_player->_inTubeTime = 0.0f;
+					_tubeTimeZeroedAt = 0.0f;
+				} else {
+					_tubeTimeZeroedAt = _player->_inTubeTime;
 				}
 			}
 		
@@ -961,6 +1093,11 @@ namespace Jazz2::Scripting
 				ySpeed != 0.0f ? std::copysign(Actors::Environment::Spring::GetStrengthOfLegacySpeed(levelHandler, std::abs(ySpeed), false), ySpeed) : 0.0f);
 			bool removeSpecialMove = false;
 			_player->OnHitSpring(_player->_pos, force, keepZeroSpeeds && xSpeed == 0.0f, keepZeroSpeeds && ySpeed == 0.0f, removeSpecialMove);
+			_hasLaunchSpeed[0] = _hasLaunchSpeed[1] = false;
+			if (_levelScriptLoader->_objectBehaviorDepth == 0) {
+				// Launched in the phase of the players, the next tick sees it capped already
+				_seenSpringLaunches = _player->_springLaunchCount;
+			}
 			if (removeSpecialMove) {
 				_player->_controllable = true;
 				_player->EndDamagingMove();
@@ -1165,7 +1302,23 @@ namespace Jazz2::Scripting
 			}
 			// Toggles tileset collision so the player can pass through level geometry, and gravity, a player in noclip mode keeps
 			// the speed it has (a burger booth makes the player rise slowly by it)
+			bool wasNoclip = !_player->GetState(Actors::ActorState::CollideWithTileset);
 			_player->SetState(Actors::ActorState::CollideWithTileset | Actors::ActorState::ApplyGravitation, !value);
+			if (wasNoclip && !value && _levelScriptLoader->_inLevelTick && _levelScriptLoader->_objectBehaviorDepth == 0) {
+				// As measured in JJ2+, leaving it brings back the speeds the player had when the tick began (what the script set
+				// before is lost, a loop of tubes launching the player out), the player rolls on uncapped for 9 ticks after it,
+				// whatever `ballTime` becomes, and `ballTime` reads 9 then
+				_player->_speed = _tickStartSpeed;
+				CatchUpTickStart(0);
+				CatchUpTickStart(1);
+				// From the start of the tick, as its speeds (see GetTickShift())
+				_player->_noclipCarryLeft = std::max(NoclipCarryTicks * FrameTimer::FramesPerSecond / 70.0f - _levelScriptLoader->GetTickLagFrames(), 0.0f);
+				std::int32_t tick = _levelScriptLoader->GetGameTick();
+				if (_ballTime - (tick - _ballTimeTick) < NoclipCarryTicks) {
+					_ballTime = NoclipCarryTicks;
+					_ballTimeTick = tick;
+				}
+			}
 			ForwardChange(ScriptPlayerChange::NoclipMode, std::int32_t(value ? 1 : 0));
 			return value;
 		}
@@ -1313,7 +1466,11 @@ namespace Jazz2::Scripting
 			}
 			// The rest of the bits are the fast fire of the blaster (see get_fastfire())
 			std::uint8_t& upgrades = _player->_inventory.WeaponUpgrades[index];
+			std::uint8_t prevUpgrades = upgrades;
 			upgrades = std::uint8_t((upgrades & ~0x01) | (value ? 0x01 : 0x00));
+			if (upgrades != prevUpgrades) {
+				ForwardState(ForwardedState::WeaponUpgrades, index);
+			}
 			return value;
 		}
 		std::int32_t jjPLAYER::get_ammo(std::uint8_t number) const {
@@ -1335,6 +1492,7 @@ namespace Jazz2::Scripting
 			}
 			// A weapon of `jjWEAPON::infinite` that the player has gets the unlimited ammo the HUD shows as such
 			std::uint16_t& ammo = _player->_inventory.WeaponAmmo[index];
+			std::uint16_t prevAmmo = ammo;
 			std::int32_t count = std::clamp<std::int32_t>(value, 0, UINT16_MAX / 256 - 1);
 			if (_levelScriptLoader->GetWeapon(std::uint8_t(index + 1))->Infinite) {
 				if (count > 0) {
@@ -1347,6 +1505,10 @@ namespace Jazz2::Scripting
 				}
 			} else {
 				ammo = std::uint16_t(count * 256);
+			}
+			// A pickup of a script runs on the server, the client of the player has to know of the ammo to fire it
+			if (ammo != prevAmmo) {
+				ForwardState(ForwardedState::WeaponAmmo, index);
 			}
 			return value;
 		}
@@ -1380,6 +1542,8 @@ namespace Jazz2::Scripting
 			if (c.X >= 0.0f && c.Y >= 0.0f) {
 				_player->_warpingTo = std::int32_t(warpID) + 1;
 				_player->WarpToPosition(c, fast ? WarpFlags::Fast : WarpFlags::Default);
+				// As in JJ2+, the script sees the warp right away, not first in the next tick
+				this->warpID = GetWarpID();
 				return true;
 			}
 			return false;
@@ -1733,6 +1897,7 @@ namespace Jazz2::Scripting
 			}
 			if (depleteAmmo && !infinite) {
 				ammo = std::uint16_t(ammo - 256);
+				ForwardState(ForwardedState::WeaponAmmo, index);
 			}
 			// The weapon waits for the next shot as after one the player fired (see Player::FireCurrentWeapon())
 			_player->_weaponCooldown = std::max(_player->_weaponCooldown, _player->GetFastFireIntervalFrames());
@@ -1888,13 +2053,16 @@ namespace Jazz2::Scripting
 			constexpr std::uint32_t HandlingPickup = 5;
 			constexpr std::uint32_t HandlingDelayedPickup = 6;
 			constexpr std::uint32_t HandlingHurt = 7;
+			constexpr std::uint32_t HandlingSpecial = 8;
 			constexpr std::uint32_t BehaviorExplosion2 = aCOUNT + 21;
 			constexpr std::uint32_t HandlingExplosion = 4;
 			std::shared_ptr<Actors::ActorBase> victim = (target != nullptr ? target->_actor.lock() : nullptr);
 			bool result = false;
-			if (_player != nullptr && target != nullptr && target->_scriptedCollisions) {
-				// The behavior decides, as in JJ2+ - the game doesn't collect a pickup then
-				result = ScriptObjectHost::CallObjectHit(_levelScriptLoader, *target, nullptr, this, force);
+			const bool scripted = (_player != nullptr && target != nullptr && target->_scriptedCollisions);
+			if (scripted && (playerHandling == HandlingSpecial || playerHandling == HandlingPickup || playerHandling == HandlingDelayedPickup)) {
+				// As measured in JJ2+, a special object or a pickup of the script is told of it and the game doesn't collect it,
+				// but it's never reported as hit (a bomb that tests what it rolls into finds itself otherwise)
+				ScriptObjectHost::CallObjectHit(_levelScriptLoader, *target, nullptr, this, force);
 			} else if (_player != nullptr && target != nullptr && (playerHandling == HandlingHurt || playerHandling == HandlingEnemyBullet ||
 				(playerHandling == HandlingEnemy && force == 0))) {
 				// It hurts the player, a bullet of an enemy explodes on it
@@ -1905,13 +2073,16 @@ namespace Jazz2::Scripting
 				if (playerHandling == HandlingEnemyBullet) {
 					target->state = sEXPLODE;
 				}
-			} else if (_player != nullptr && target != nullptr && playerHandling == HandlingEnemy && victim == nullptr) {
-				// An attacking player hurts an enemy that exists only for the script, as one a script made of another object
+			} else if (_player != nullptr && target != nullptr && playerHandling == HandlingEnemy && (scripted || victim == nullptr)) {
+				// An attacking player hurts an enemy that exists only for the script, as one a script made of another object, and
+				// one of `scriptedCollisions` as an enemy of the game, the script isn't told of it (measured in JJ2+)
 				target->energy = std::int8_t(std::max<std::int32_t>(target->energy - 4, 0));
 				if (target->energy <= 0) {
 					target->state = sKILL;
 				}
 				result = true;
+			} else if (scripted) {
+				// Nothing else happens to it (measured with HANDLING::PARTICLE)
 			} else if (_player != nullptr && target != nullptr && victim == nullptr &&
 				(playerHandling == HandlingPickup || playerHandling == HandlingDelayedPickup)) {
 				// A pickup that exists only for the script is collected as the pickup of the game of its event
@@ -2330,12 +2501,18 @@ namespace Jazz2::Scripting
 		// The bullet of the weapon must have a behavior of the script, the behavior moves the bullets then
 		std::uint8_t bullet;
 		switch (weaponType) {
+			case WeaponType::TNT: bullet = Legacy::aTNT; break;
 			case WeaponType::Pepper: bullet = Legacy::aPLAYERBULLET8; break;
 			case WeaponType::Electro: bullet = Legacy::aPLAYERBULLET9; break;
 			default: bullet = (weaponType <= WeaponType::Toaster ? std::uint8_t(Legacy::aPLAYERBULLET1 + std::int32_t(weaponType)) : std::uint8_t(0)); break;
 		}
 		const Legacy::jjOBJ* preset = (bullet != 0 ? FindObjectPreset(bullet) : nullptr);
-		return (preset != nullptr && (preset->behavior.function != nullptr || preset->behavior.object != nullptr));
+		if (preset == nullptr || (preset->behavior.function == nullptr && preset->behavior.object == nullptr)) {
+			return false;
+		}
+		// TNT whose template has a speed flies off as a bullet in JJ2+ (MLLE weapons give it 1 to tell the direction), other
+		// TNT is laid down as the game's
+		return (weaponType != WeaponType::TNT || preset->xSpeed != 0.0f);
 	}
 
 	template<typename T>
@@ -2346,7 +2523,8 @@ namespace Jazz2::Scripting
 		bool upward = ((fire.Flags & ScriptedFire::FlagsType::Upward) == ScriptedFire::FlagsType::Upward);
 		float angleOffset = slot * (facingLeft ? -0.2f : 0.2f);
 
-		std::uint8_t shotParams[1] = { fire.Upgrades };
+		// The weapon is for a custom shot, which stands for the bullet of TNT, the other shots read only the upgrades
+		std::uint8_t shotParams[3] = { fire.Upgrades, std::uint8_t(fire.Weapon), 0 };
 		std::shared_ptr<T> shot = std::make_shared<T>();
 		shot->OnActivated(Actors::ActorActivationDetails(_levelHandler, fire.InitialPos, shotParams));
 		shot->OnFire(owner, fire.GunspotPos, fire.OwnerSpeed, fire.Angle + angleOffset, facingLeft);
@@ -2406,6 +2584,8 @@ namespace Jazz2::Scripting
 				case WeaponType::Seeker: shot = FireScriptedBullet<Actors::Weapons::SeekerShot>(owner, ownerID, fire, slot, replica, clientHits); break;
 				case WeaponType::RF: shot = FireScriptedBullet<Actors::Weapons::RFShot>(owner, ownerID, fire, slot, replica, clientHits); break;
 				case WeaponType::Toaster: shot = FireScriptedBullet<Actors::Weapons::ToasterShot>(owner, ownerID, fire, slot, replica, clientHits); break;
+				// TNT flying as a bullet (see IsScriptedWeapon()) has no shot of the game, a custom one of the slot carries the behavior
+				case WeaponType::TNT: shot = FireScriptedBullet<Actors::Weapons::CustomShot>(owner, ownerID, fire, slot, replica, clientHits); break;
 				case WeaponType::Pepper: shot = FireScriptedBullet<Actors::Weapons::PepperShot>(owner, ownerID, fire, slot, replica, clientHits); break;
 				case WeaponType::Electro: shot = FireScriptedBullet<Actors::Weapons::ElectroShot>(owner, ownerID, fire, slot, replica, clientHits); break;
 				default: break;
@@ -2584,15 +2764,6 @@ namespace Jazz2::Scripting
 		return moved;
 	}
 
-#if defined(WITH_MULTIPLAYER)
-	// The server, when a change a script made to a player of a client goes to the client
-	static Multiplayer::MpLevelHandler* GetChangeReceiver(LevelScriptLoader* levelScripts, Actors::Player* player)
-	{
-		auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(levelScripts->GetLevelHandler());
-		return (mpHandler != nullptr && mpHandler->IsServer() && player != nullptr && !levelScripts->IsLocalPlayer(player) ? mpHandler : nullptr);
-	}
-#endif
-
 	namespace Legacy
 	{
 		Actors::ActorBase* jjPLAYER::GetRemoteActor() const {
@@ -2615,6 +2786,29 @@ namespace Jazz2::Scripting
 				data.WriteValue<std::uint8_t>(std::uint8_t(change));
 				data.WriteVariableInt32(value);
 				mpHandler->QueueScriptPlayerChange(_player, arrayView(data.GetBuffer(), std::size_t(data.GetSize())));
+			}
+#endif
+		}
+		void jjPLAYER::ForwardState(ForwardedState state, std::int32_t weaponIndex) {
+#if defined(WITH_MULTIPLAYER)
+			if (state == ForwardedState::Shield) {
+				// Every peer draws the shield of every player, also of the players of the server
+				auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler());
+				if (mpHandler != nullptr && mpHandler->IsServer() && _player != nullptr) {
+					mpHandler->HandlePlayerSetShield(_player, _player->_activeShield, _player->_activeShieldTime);
+				}
+				return;
+			}
+			auto* mpHandler = GetChangeReceiver(_levelScriptLoader, _player);
+			if (mpHandler == nullptr) {
+				return;
+			}
+			switch (state) {
+				case ForwardedState::WeaponAmmo: mpHandler->HandlePlayerRefreshAmmo(_player, WeaponType(weaponIndex)); break;
+				case ForwardedState::WeaponUpgrades: mpHandler->HandlePlayerRefreshWeaponUpgrades(_player, WeaponType(weaponIndex)); break;
+				case ForwardedState::Score: mpHandler->HandlePlayerSetScore(_player, _player->_score); break;
+				case ForwardedState::Lives: mpHandler->HandlePlayerSetLives(_player, _player->_lives); break;
+				default: break;
 			}
 #endif
 		}
@@ -2649,6 +2843,8 @@ namespace Jazz2::Scripting
 			_player = player;
 			_override = nullptr;
 			isActive = (player != nullptr);
+			_seenSpringLaunches = (player != nullptr ? player->_springLaunchCount : 0);
+			_hasLaunchSpeed[0] = _hasLaunchSpeed[1] = false;
 		}
 	}
 

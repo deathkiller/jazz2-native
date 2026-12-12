@@ -133,6 +133,10 @@ namespace Jazz2::Actors
 		virtual void OnUpdate(ActorBase* actor, float timeMult) = 0;
 		/** @brief Returns `false` if the object isn't drawn in this frame */
 		virtual bool IsDrawn() const = 0;
+		/** @brief Returns `false` until the first update decided whether the object is drawn, see @ref IsDrawn() */
+		virtual bool HasUpdated() const {
+			return true;
+		}
 		/**
 		 * @brief Called before the object and another one handle their collision
 		 *
@@ -739,6 +743,13 @@ namespace Jazz2::Actors
 		bool _footingGrace = false;
 		/** @brief Whether each tick's gravity is applied before that tick's move, as the original's player */
 		bool _gravityBeforeMove = false;
+		/**
+		 * @brief Whether the actor rose with ground right below its feet at the end of the last frame
+		 *
+		 * With @ref _footingGrace, such a rise isn't slowed by gravity in the next frame, the original applies gravity only
+		 * after a tick in the air - a player running up a slope keeps its rise and is launched off the top of it.
+		 */
+		bool _risingOnGround = false;
 		/** @brief Whether mostly-horizontal movement in the air climbs a gentle upslope instead of hitting it */
 		bool _climbsSlopesInAir = true;
 		/** @brief Whether a landing made by the air floor snap can lose the next tick's move, as the original's player */

@@ -93,8 +93,9 @@ namespace Jazz2::Actors::Multiplayer
 		/**
 		 * @brief Samples the interpolated position at the given time
 		 *
-		 * @return `true` and writes @p result when @p renderTime is covered by the buffer; `false` when it is
-		 * ahead of the newest received state, in which case @p result is left untouched.
+		 * Past the newest received state, it's the newest position - where the interpolation ends anyway, and the only
+		 * one a hidden actor has (see @ref Push()), whose last update before it stood still was never shown otherwise.
+		 * @return Always `true`, @p result is written
 		 */
 		bool Sample(std::int64_t renderTime, Vector2f& result) const {
 			std::int32_t nextIdx = _cursor - 1;
@@ -103,7 +104,8 @@ namespace Jazz2::Actors::Multiplayer
 			}
 
 			if (renderTime > _frames[nextIdx].Time) {
-				return false;
+				result = _frames[nextIdx].Pos;
+				return true;
 			}
 
 			std::int32_t prevIdx;

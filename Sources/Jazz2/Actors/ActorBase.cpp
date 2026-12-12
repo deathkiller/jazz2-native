@@ -471,9 +471,13 @@ namespace Jazz2::Actors
 			_frameSpeedChangeX = 0.0f;
 		}
 
+		// A rise that went on along the ground isn't slowed (see `_risingOnGround`), a launch from standing still is
+		bool holdRise = (_footingGrace && _risingOnGround && _speed.Y < 0.0f);
+		_risingOnGround = false;
+
 		// Half a step of gravity (velocity Verlet) keeps jump height frame-rate independent, only in flight
 		// and before the rise cap, otherwise a capped rise is slowed twice
-		if (currentGravity > 0.0f && (_state & ActorState::ApplyGravitation) == ActorState::ApplyGravitation &&
+		if (currentGravity > 0.0f && (_state & ActorState::ApplyGravitation) == ActorState::ApplyGravitation && !holdRise &&
 			(_speed.Y < 0.0f || (_state & ActorState::CanJump) != ActorState::CanJump)) {
 			float gravityStep = GetGravityModifier(currentGravity, /*isRising:*/_speed.Y < 0.0f);
 			effectiveSpeedY += 0.5f * gravityStep * timeMult;
@@ -683,7 +687,17 @@ namespace Jazz2::Actors
 			} else {
 				// Actor is going up - only apply gravity
 				SetState(ActorState::CanJump, false);
-				_speed.Y += GetGravityModifier(currentGravity, /*isRising:*/true) * timeMult;
+				if (!holdRise) {
+					_speed.Y += GetGravityModifier(currentGravity, /*isRising:*/true) * timeMult;
+				}
+				if (_footingGrace && _speed.Y < 0.0f) {
+					// Ground right below the feet after the move, the original's player is on the ground then (running up a slope)
+					AABBf aabb = ToGravitySpace(AABBInner);
+					aabb.B += CollisionCheckStep;
+					aabb.T = std::max(aabb.T, aabb.B - 2.0f);
+					TileCollisionParams probeParams = { TileDestructType::None, true };
+					_risingOnGround = !_levelHandler->IsPositionEmpty(this, ToGravitySpace(aabb), probeParams);
+				}
 			}
 
 			_externalForce.Y = std::min(_externalForce.Y + currentGravity * 0.33f * timeMult, 0.0f);

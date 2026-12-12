@@ -315,6 +315,15 @@ against 217.4, and a fall from rest agrees to 0.02 px over 40 ticks (`sp_copter_
 early still read 1.5 to 2.5 px low at 60 FPS (`ap_r05`, `ap_r10`). The probe's press and release land on
 frame starts, which shortens a five-tick hold to about 4.3 ticks.
 
+@m_class{m-block m-info}
+
+@par Gravity needs a tick in the air
+The original adds gravity only when the player was already in the air on the previous tick. A rise that starts
+with the ground still under the feet, such as a script assigning an upward speed to a player running up a curved
+ramp, keeps that speed whole for the tick. Ours skips the frame's gravity and its half step while
+@cpp ActorBase::_risingOnGround @ce is set: the footing grace still holds, the player is rising, and there is
+ground within 2 px below the feet. A jump is unaffected, because the frame before its launch is not rising.
+
 @m_class{m-block m-warning}
 
 @par The probe's mid-air placements
@@ -621,6 +630,14 @@ tick and the next two. The snap put ours 10 px lower. Only a <em>fall</em> onto 
 west end, where those 10 px decide between escaping and looping spring-to-pole for ever (204.5 px/s before
 the fix, 0 after).
 
+@m_class{m-block m-danger}
+
+@par A spring on a ceiling needs the player right under it
+Measured in JJ2+: a downward spring fires only while the player's @cpp yPos @ce is at most about 9.5 px below
+the spring's own @cpp y @ce. A player who touches it from further down, rising through its tile or running round
+a loop beneath it, passes under it. Ours fired on any contact and now requires @cpp _pos.Y <= tileTop + 19.5 @ce
+(@ref Jazz2::Actors::Player::LegacyCeilingSpringReach), for a touch and for crossing over alike.
+
 @subsection movement-accuracy-objects-floatup Float-up areas hold a speed, they do not push
 
 An @ref EventType::AreaFloatUp assigns @cpp ys = -8 @ce <b>every tick the player is inside it</b> --- not an
@@ -828,6 +845,14 @@ The <b>exit clamp has two targets</b>: with Run, 18 and 24 snap to exactly <b>16
 brake, while without, 6 and 12 snap to <b>4</b> at the walk brake. A tube (8) and Spaz's kick (15.88) never reach
 16. All three share @ref Jazz2::Actors::Player::LegacyCarryExitRunSpeed.
 
+@m_class{m-block m-info}
+
+@par Outside a carry the speed is held to 16
+The original also clamps the horizontal speed to ±16 on every tick that nothing carries the player. Ours does
+the same while the speed is at the applied cap and there is no special move, rev-up, spring hold or run-along
+carry. A script can otherwise leave a larger figure behind: a loop assigned −31, and since the reach that keeps
+a running player on a downward slope grows with the speed, the unclamped value snapped the player 33 px down.
+
 With Run the original also <em>travels</em> less than it reports, and it is a ceiling, not a subtraction: on
 `bl_acc_right_run` travel follows `xs` (5.145, 6.719, 8.291, 9.863) and then flattens at 10 while `xs` goes on
 to 18. The ceiling is <b>the belt's strength plus the walk cap</b>, Run bonus excluded (ours used to be exempt):
@@ -920,6 +945,16 @@ ever</b> (@cpp _lastPoleTime @ce excludes the tile for only 10 ticks, a re-grab 
 grab tick reads 9.5215, one dash step (0.3662) short. `ob_hpole` is scored by travel and ends against a wall
 in both games (3636.9 vs 3636.8), which hid a 12% launch error.
 
+@m_class{m-block m-danger}
+
+@par A horizontal pole takes the controls for 70 ticks
+Measured in JJ2+ by pressing keys at intervals after a horizontal launch: the direction keys and Jump do nothing
+for about 68 ticks after the release, even once a vertical spring has zeroed the horizontal speed or the player
+has stopped. That is @ref Jazz2::Actors::Player::HPoleKeepRunningTime (60 frames, 70 ticks). Ours used to end
+the carry on a vertical spring or below 1 px/tick, and let Jump through, the one-way floor's relaunch
+(@ref movement-accuracy-objects-oneway) included. The crouch is the exception and waits only for the exit
+animation (@ref movement-accuracy-stopanim).
+
 @subsection movement-accuracy-objects-poleascent What a pole launch decays at
 
 A pole launch (−22.25 in the original) decays by <b>exactly 0.875 a tick over 25 ticks</b> --- the
@@ -992,6 +1027,39 @@ The fix is in shared event-detection geometry relative to the hitbox, not a move
 3.8.0 computed @cpp pushSpeedX * 1.2 * timeMult @ce, making pushing <b>2.5× faster at 24 FPS than at 60</b>.
 The original is a flat 0.375, player and object together, and <b>Run makes no difference</b>
 @m_span{m-text m-dim} (walking into a box and dashing into a rock push at the same rate) @m_endspan.
+
+@subsection movement-accuracy-objects-scripted Movement driven by a level script
+
+Scripted loops and tubes move the player through @cpp jjPLAYER @ce, so the timing of a script's writes is part
+of the movement. Everything here was measured in JJ2+ by running the same probe script in both games, at 70 FPS
+here so that ticks and frames line up, and then at 60 FPS.
+
+-   <b>A tick's callbacks see the start of the tick.</b> JJ2+ runs @cpp onPlayer @ce and @cpp onMain @ce before
+    the tick moves the player. Here they run at the start of a frame, part way into a tick that has already
+    moved the player. During those callbacks @cpp xPos @ce and @cpp yPos @ce read and write where the player
+    was when the tick began, rounded to 1/1024 px, and assigning a speed shifts the player by the change over
+    the part of the tick already played (@cpp jjPLAYER::GetTickShift() @ce). The speed used is the one measured
+    over the frame, not @cpp _speed @ce, which a wall leaves as it was. Without the rounding, x 3679.999 put the
+    player in the tile to the left and the loop script restarted its corner.
+-   <b>A speed a function gives is caught up the same way.</b> After each callback, a change made by
+    @cpp spring() @ce or similar moves the player from the start of the tick
+    (@cpp jjPLAYER::CatchUpSpeedChanges() @ce).
+-   <b>Turning noclip off restores the speeds the tick started with</b>, on both axes: whatever the script wrote
+    to @cpp xSpeed @ce and @cpp ySpeed @ce earlier in that tick is lost. @cpp ballTime @ce then reads 9 and counts
+    down, and the player rolls on for 9 ticks with no speed cap and no air brake, whatever the script does to
+    @cpp ballTime @ce meanwhile. Then the speed clamps to 16 with Run held, or to the walk cap.
+-   <b>A rise a script assigns after a spring is not braked</b>, even with Jump released: the original brakes a
+    released rise only while no spring launch is active.
+-   <b>@cpp ballTime @ce = 0 ends the ball pose at once</b>, a pinball paddle's included. A tube the script holds
+    in noclip is released, but a game sucker tube keeps its control window.
+
+@m_class{m-noindent}
+
+With these and the rules above (@ref movement-accuracy-air-order, @ref movement-accuracy-objects-springs,
+@ref movement-accuracy-objects-hforce, @ref movement-accuracy-objects-poles), a loop route of springs, a ceiling
+spring, an exit tube and a horizontal pole takes the same path as JJ2+ with each input held through it: Right
+with and without Run, Run released, Jump taps, Down, Fire, Up, and Left part way round. Start every variant from
+a fresh level on both sides: resetting mid-run teleports a player who is still held by the pole.
 
 @section movement-accuracy-special Special moves
 
@@ -1993,6 +2061,10 @@ Scenarios within 25 px/s: 286 / 328
 
 @m_class{m-noindent}
 
+@m_span{m-text m-dim} (The latest sweep, 2026-12-11, all 599 scenarios at 60 FPS: median 0.1 px/s, 552 of 599
+within 25 px/s. The breakdown below is from the 328-scenario run. The probe runs no level script, so the rules in
+@ref movement-accuracy-objects-scripted are checked only by the JJ2+ comparisons described there.) @m_endspan
+
 Outside that band:
 
 -   <b>Twenty-five of the twenty-eight do not measure the same thing on both sides.</b> The original's frozen spring never
@@ -2050,6 +2122,8 @@ What the bird scenarios did not reach | The second bird was measured with a Seek
 Boosting a player standing on you | Cannot be measured here, because both probes drive a single player. | Changed from a report. Reforged bumps the lower player sideways. Non-Reforged hands the rise upward at @ref Jazz2::Actors::Player::LegacyJumpSpeed, with the rise gravity stated explicitly (see @ref movement-accuracy-objects-poleascent). Stacking is Cooperation-only and unaffected.
 Reaching the level exit | The original stops the player dead at the exit: every tick it faces right, zeroes the horizontal speed and both accelerations, lets the player fall but not rise, and drops a hanging player. The ending pose plays once grounded, and the fade starts about 132 ticks in whatever happens. Ours keeps the speed (a dash slides well past the sign) and waits up to 300 frames for the player to slow down. | Known, left as it is for now. See @ref Jazz2::Actors::Player::OnLevelChanging().
 Pressed against a wall in the air | At the end of the same run the original keeps reporting −16 px/tick against the wall and rests <b>10 px</b> closer to it than ours (x −1712 against −1701.9), which reports 0. The reported speed is invisible; the 10 px is not. | Unmeasured. On the ground `wb_wallfind` stops within 0.2 px, so this is airborne-only.
+Scripted loop route: two small residuals | Every input variant takes the same path as JJ2+ (see @ref movement-accuracy-objects-scripted), but in one of them JJ2+ stops against a rock wall at x 3613 and ours does not, and ours reaches the route's last blue spring about 8 px earlier and peaks about 14 px higher. | Unmeasured beyond that. Both look like a few pixels of contact geometry.
+`ob_spring_red` launches late | The red spring fires about 12 ticks later than the original's, and `sp_side_run` scores outside the band. Both are the same with and without the rules of 2026-12-11. | Not investigated.
 
 <b>Not gaps: read before chasing</b>
 
@@ -2072,6 +2146,8 @@ Tapping Run on the spot (superseded) | Scripted @cpp jjPLAYER.keyRun @ce does no
 
 Gap | Final fact
 --- | ----------
+A horizontal pole's carry ended early | The original ignores the direction keys and Jump for about 68 ticks after the release, through a vertical spring and a stop. Ours ended the carry on either and let Jump through. Now neither ends it, and Jump and the one-way relaunch wait for it. `ob_hpole_zr` 9.1 → 2.3 px/s. See @ref movement-accuracy-objects-poles.
+A rise along the ground was slowed at once, a ceiling spring fired from below, and a script could leave a speed above 16 | Three rules measured on a scripted loop: gravity only after a tick in the air (@ref movement-accuracy-air-order), a ceiling spring's 9.5 px reach (@ref movement-accuracy-objects-springs), and the ±16 clamp outside a carry (@ref movement-accuracy-objects-hforce). Switching the three on and off in one build moved `pb_pad_copter` 176 → 49 px/s and `ob_spring_down`'s rise 87.0 → 93.9 px against the original's 94.4. Nothing else changed apart from chaotic scenarios (`pb_bump_*`, `fz_r_*`).
 A fallen pole stopped the player | The original's fallen pole is only a line from its base to its tip. Every tick, a player between the two ends who is up to 28 px above it (or 4 px under it) and not rising faster than 1 px/tick is put on it. Nothing else collides with it, so it has no wall at its base and no bumps along it. Ours collided with the rotated sprite's pixels, so the bark stopped a slow walk and the base was a wall. Now the same line, see @ref Jazz2::Actors::Solid::Pole. A sweep over the whole fallen pole in Carrotus moves both ways from every position.
 The push pose came late | Measured in the original: a box or a rock that moves is pushed in the push pose from the tick it is reached (`ob_push_box` at 22, `ob_push_rock` at 28), against a wall the player stands for 8 ticks first (`wb_wallfind` 164 → 172). Ours waited about 15 ticks for both. Now the same ticks, see @ref Jazz2::Actors::Player::LegacyPushPoseTicks.
 A landing lost a tick of travel it shouldn't have | The original loses the tick after a landing only when the landing is a snap at the end of a tick, a tick that reaches the floor before it ends steps onto it and keeps going. Ours lost it whenever the frame's own move was stopped by the floor. The stall is now decided on the original's tick grid (see @ref Jazz2::Actors::ActorBase::TryStandardMovement()). `lh_g3_walk` 280 → 0 px/s.

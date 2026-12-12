@@ -248,6 +248,13 @@ namespace Jazz2::Scripting
 		parts.push_back({ "syncedBossActive", &player->_syncedBossActive, asTYPEID_BOOL });
 		parts.push_back({ "syncedOnce", &player->_syncedOnce, asTYPEID_BOOL });
 		parts.push_back({ "bossLostByDeath", &player->_bossLostByDeath, asTYPEID_BOOL });
+		// The count `ammo` gives for a weapon of `jjWEAPON::infinite`, the player has unlimited ammo then (63 is unlimited for some scripts)
+		static const char* const InfiniteAmmoNames[] = { "infiniteAmmo0", "infiniteAmmo1", "infiniteAmmo2", "infiniteAmmo3", "infiniteAmmo4",
+			"infiniteAmmo5", "infiniteAmmo6", "infiniteAmmo7", "infiniteAmmo8", "infiniteAmmo9" };
+		static_assert(arraySize(InfiniteAmmoNames) == std::size_t(WeaponType::Count), "A name for each weapon");
+		for (std::size_t i = 0; i < arraySize(InfiniteAmmoNames); i++) {
+			parts.push_back({ InfiniteAmmoNames[i], &player->_infiniteAmmo[i], asTYPEID_UINT16 });
+		}
 		parts.push_back({ "platform", &player->platform, asTYPEID_INT32 });
 		parts.push_back({ "flag", &player->flag, asTYPEID_INT32 });
 		parts.push_back({ "timerState", &player->_timerState, asTYPEID_UINT32 });
@@ -759,6 +766,10 @@ namespace Jazz2::Scripting
 	{
 		// The fields go to the objects of the game, a behavior of the script gets its object driven again
 		_loader.SyncObjectsToActors();
+		// The sprite mode, invisibility and light the players got (a player hidden by the script, which draws it itself)
+		for (auto& [index, player] : _loader._playerBackingStore) {
+			player->UpdateDrawOverride();
+		}
 		for (ObjectSlot& slot : _loader._objectSlots) {
 			if (slot.Object != nullptr && slot.Object->_host != nullptr) {
 				slot.Object->_host->ResumeAtTick(_loader._onLevelUpdateLastFrame);
