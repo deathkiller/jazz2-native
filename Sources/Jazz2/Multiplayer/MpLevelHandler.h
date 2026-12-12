@@ -389,6 +389,8 @@ namespace Jazz2::Multiplayer
 		bool GetRemoteObjectId(Actors::ActorBase* actor, std::uint32_t& actorId) const;
 		/** @brief On a client, tells the server what a bullet of a weapon of a level script hit, see @ref Scripting::LevelScriptLoader::ReportBulletHits() */
 		void SendScriptedHit(std::uint16_t sequence, std::int8_t slot, std::uint32_t actorId);
+		/** @brief On the server, tells the clients that a bullet of a weapon of a level script hit a player at @p pos, see @ref Scripting::LevelScriptLoader::OnBulletHitPlayer() */
+		void SendPlayerStopScriptedBullet(std::int32_t ownerID, std::uint16_t sequence, std::int8_t slot, Vector2f pos);
 		/** @brief Largest data a level script can send at once, see @ref SendScriptPacket() */
 		static constexpr std::size_t MaxScriptPacketSize = 32768;
 		/** @brief Shows the text as it is to all players, use the @ref ServerMessage overload for texts of the game */
@@ -856,7 +858,6 @@ namespace Jazz2::Multiplayer
 		std::int32_t _waitingForPlayerCount;	// Client: number of players needed to start the game
 		std::uint32_t _lastUpdated; // Server/Client: last update from the server
 		std::uint32_t _lastObjectDrawsUpdate;	// Client: newest update of the script draws, older ones are dropped
-		std::uint64_t _seqNumWarped; // Client: set to _seqNum from HandlePlayerWarped() when warped
 		std::uint64_t _lastSentPressedActions; // Client: input state last sent in PlayerKeyPress
 		Threading::Spinlock _lock;
 		bool _suppressRemoting; // Server: if true, actor will not be automatically remoted to other players
@@ -1133,6 +1134,7 @@ namespace Jazz2::Multiplayer
 		bool HandleServerPacketAdvanceTileAnimation(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateDebris(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateEffect(const Peer& peer, ArrayView<const std::uint8_t> data);
+		bool HandleServerPacketPlayScriptEffect(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateControllablePlayer(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateRemoteActor(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateMirroredActor(const Peer& peer, ArrayView<const std::uint8_t> data);
@@ -1146,21 +1148,20 @@ namespace Jazz2::Multiplayer
 		bool HandleServerPacketSyncGameModeObjects(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketSyncScoreboard(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketSyncRoundResults(const Peer& peer, ArrayView<const std::uint8_t> data);
+		bool HandleServerPacketUpdateObjectDraws(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerSetProperty(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerResetProperties(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerRespawn(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerMoveInstantly(const Peer& peer, ArrayView<const std::uint8_t> data);
-		bool HandleServerPacketPlayerAckWarped(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerEmitWeaponFlare(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerChangeWeapon(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerTakeDamage(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerPush(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerActivateSpring(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerWarpIn(const Peer& peer, ArrayView<const std::uint8_t> data);
+		bool HandleServerPacketPlayerApplyScriptChanges(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketPlayerScriptedFire(const Peer& peer, ArrayView<const std::uint8_t> data);
-		bool HandleServerPacketUpdateObjectDraws(const Peer& peer, ArrayView<const std::uint8_t> data);
-		bool HandleServerPacketPlayerScriptChange(const Peer& peer, ArrayView<const std::uint8_t> data);
-		bool HandleServerPacketScriptEffect(const Peer& peer, ArrayView<const std::uint8_t> data);
+		bool HandleServerPacketPlayerStopScriptedBullet(const Peer& peer, ArrayView<const std::uint8_t> data);
 
 #if defined(DEATH_DEBUG) && defined(WITH_IMGUI)
 		static constexpr std::int32_t PlotValueCount = 512;

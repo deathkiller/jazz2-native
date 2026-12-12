@@ -2225,6 +2225,19 @@ namespace Jazz2
 		return _weapons.Weapons[std::int32_t(weaponType)];
 	}
 
+	bool LevelHandler::IsStockWeapon(WeaponType weaponType) const
+	{
+		if (GetWeaponDefinition(weaponType).Kind != WeaponKind::Stock) {
+			return false;
+		}
+#if defined(WITH_ANGELSCRIPT)
+		if (_scripts != nullptr && _scripts->HasBulletBehavior(weaponType)) {
+			return false;
+		}
+#endif
+		return true;
+	}
+
 	WeaponDefinition* LevelHandler::GetWritableWeaponDefinition(WeaponType weaponType)
 	{
 		return (weaponType < WeaponType::Count ? &_weapons.Weapons[std::int32_t(weaponType)] : nullptr);

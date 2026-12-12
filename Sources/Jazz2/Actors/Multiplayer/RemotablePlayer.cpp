@@ -57,7 +57,7 @@ namespace Jazz2::Actors::Multiplayer
 		}
 
 		if (_weaponCooldown > 0.0f) {
-			return (weaponType != WeaponType::TNT);
+			return IsFiredInShootingPose(weaponType);
 		}
 
 		// The server fires the shots, only their pace is kept here, the shooting animation and the rumble go by it
@@ -88,7 +88,7 @@ namespace Jazz2::Actors::Multiplayer
 				default: _weaponCooldown = GetFireIntervalFrames(fastFire); break;
 			}
 		}
-		return true;
+		return IsFiredInShootingPose(weaponType);
 	}
 
 	void RemotablePlayer::SetCurrentWeapon(WeaponType weaponType, SetCurrentWeaponReason reason)

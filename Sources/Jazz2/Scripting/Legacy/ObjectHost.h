@@ -515,6 +515,8 @@ namespace Jazz2::Scripting::Legacy
 		bool CollidesByFrame() const;
 		// Hits what the frame of the bullet collides with, as JJ2 has bullets hit objects (a sword)
 		void CollideByFrame();
+		// On the server of an online game, hits the players of others the frame of a bullet of a player touches, the game decides what it does to them
+		void HitPlayersByFrame();
 		// Returns `true` for a special object the script collides itself, which players touch by the box of JJ2+
 		bool TouchesPlayersByBox() const;
 		// Tells the script of the players touching it, before its behavior runs, as JJ2+ collides players first

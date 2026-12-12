@@ -261,6 +261,8 @@ namespace Jazz2
 		virtual bool HandlePlayerFire(Actors::Player* player, WeaponType weaponType) = 0;
 		/** @brief Returns what the level makes of a weapon (see @ref Formats::WeaponsChunk) */
 		virtual const WeaponDefinition& GetWeaponDefinition(WeaponType weaponType) const = 0;
+		/** @brief Returns `true` if the weapon fires the shots of the game, `false` if it's a weapon of the level or a level script gave its bullets a behavior */
+		virtual bool IsStockWeapon(WeaponType weaponType) const = 0;
 		/** @brief Returns the weapons of the level with the images they use */
 		virtual const WeaponsDescription& GetWeapons() const = 0;
 		/** @brief Called when a player collects or losts coins */

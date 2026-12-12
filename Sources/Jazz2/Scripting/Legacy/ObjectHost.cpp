@@ -46,6 +46,10 @@
 #include "../../Events/EventMap.h"
 #include "../../Tiles/TileMap.h"
 
+#if defined(WITH_MULTIPLAYER)
+#	include "../../Multiplayer/MpLevelHandler.h"
+#endif
+
 #include <algorithm>
 #include <cfloat>
 #include <cstring>
@@ -76,6 +80,7 @@ namespace Jazz2::Scripting::Legacy
 		constexpr std::uint32_t hSPECIAL = 8;
 		constexpr std::uint32_t hDYING = 9;
 		constexpr std::uint32_t hSPECIALDONE = 10;
+		constexpr std::uint32_t hSELFCOLLISION = 11;
 		constexpr std::uint32_t hIGNOREBULLET = 1;
 		constexpr std::uint32_t hDESTROYBULLET = 2;
 		constexpr std::uint32_t hDETECTBULLET = 3;
@@ -129,25 +134,32 @@ namespace Jazz2::Scripting::Legacy
 		// BEHAVIOR::MONKEYBULLET of JJ2+, a banana thrown by a monkey
 		constexpr std::uint32_t BehaviorMonkeyBullet = aCOUNT + 13;
 
-		// The `playerHandling` the template of the objects of an event has before a script changes it, PICKUP for the
-		// pickups of the original - ammo, coins, gems, food and the power-ups collected by touching them - PLAYERBULLET
-		// for the bullets of the players, and ENEMY (0) for the rest, which the game handles on its own anyway (see
-		// ScriptObjectHost::OnCollision())
+		// The `playerHandling` the template of the objects of an event has before a script changes it, as measured in the
+		// original: PICKUP for the pickups - ammo, coins, gems, food and the power-ups collected by touching them -, PLAYERBULLET
+		// for the bullets of the players, SPECIAL for what any bullet or attack breaks (ammo crates, the giant gem, the shield
+		// monitors), PARTICLE for shards and explosions, and ENEMY (0) for the rest, which the game handles on its own anyway
+		// (see ScriptObjectHost::OnCollision())
 		std::uint32_t GetDefaultPlayerHandling(std::uint8_t eventId)
 		{
-			if (eventId >= aPLAYERBULLET1 && eventId <= aPLAYERBULLETC3) {
+			if ((eventId >= aPLAYERBULLET1 && eventId <= aPLAYERBULLETC3) || eventId == aPLAYERLASER) {
 				return hPLAYERBULLET;
 			}
 			switch (eventId) {
+				case aGUN3AMMO15: case aGUN2AMMO15: case aGUN4AMMO15: case aGUN5AMMO15: case aGUN6AMMO15:
+				case aSUPERREDGEM:
+				case aFIRESHIELD: case aWATERSHIELD: case aLIGHTSHIELD: case aLASERSHIELD:
+					return hSPECIAL;
+				case aSHARD: case aEXPLOSION: case aBOUNCEONCE:
+					return hPARTICLE;
+				case aPINLEFTPADDLE: case aPINRIGHTPADDLE:
+					return hSELFCOLLISION;
 				case aREDGEMTEMP:
 				case aGUN3AMMO3: case aGUN2AMMO3: case aGUN4AMMO3: case aGUN5AMMO3:
 				case aGUN6AMMO3: case aGUN7AMMO3: case aGUN8AMMO3: case aGUN9AMMO3:
 				case aSILVERCOIN: case aGOLDCOIN:
-				case aGUN3AMMO15: case aGUN2AMMO15: case aGUN4AMMO15: case aGUN5AMMO15: case aGUN6AMMO15:
 				case aGUNFASTFIRE:
-				case aREDGEM: case aGREENGEM: case aBLUEGEM: case aPURPLEGEM: case aSUPERREDGEM:
+				case aREDGEM: case aGREENGEM: case aBLUEGEM: case aPURPLEGEM:
 				case aENERGYUP: case aFULLENERGY:
-				case aFIRESHIELD: case aWATERSHIELD: case aLIGHTSHIELD: case aLASERSHIELD:
 				case aFASTFEET: case aEXTRALIFE: case aINVINCIBILITY: case aEXTRATIME: case aFREEZER: case aSTOPWATCH:
 				case aFLYCARROT: case aAIRBOARD:
 				case aRECTREDGEM: case aRECTGREENGEM: case aRECTBLUEGEM:
@@ -1012,6 +1024,7 @@ namespace Jazz2::Scripting::Legacy
 			if (!_obj->_clientHits) {
 				CollideByFrame();
 			}
+			HitPlayersByFrame();
 			HitScenery(previousState);
 			HitPlayersAsEnemyBullet(_levelScripts, *_obj, *actor);
 		}
@@ -1231,13 +1244,11 @@ namespace Jazz2::Scripting::Legacy
 			if (target == nullptr || target->curFrame == 0 || other->GetState(Actors::ActorState::IsDestroyed)) {
 				continue;
 			}
-			// Bullets go through pickups, particles, explosions and other bullets in JJ2 (a pickup of the game would stop the
-			// sword here), as the player collides with them
-			constexpr std::uint32_t hEXPLOSION = 4;
+			// Bullets hit only enemies and special objects in JJ2, they go through pickups, particles, explosions, other bullets and
+			// the rest (a pickup of the game would stop the sword here), as the player collides with them
 			std::uint32_t handling = (target->_playerHandlingSet ? target->_playerHandling
 				: (runtime_cast<Actors::Collectibles::CollectibleBase>(other) != nullptr ? hPICKUP : GetDefaultPlayerHandling(target->eventID)));
-			if (handling == hPICKUP || handling == hDELAYEDPICKUP || handling == hPARTICLE || handling == hEXPLOSION ||
-				handling == hPLAYERBULLET || handling == hENEMYBULLET) {
+			if (handling != 0 && handling != hSPECIAL) {
 				continue;
 			}
 			jjANIMFRAME* targetFrame = tables.GetFrame(target->curFrame);
@@ -1256,6 +1267,39 @@ namespace Jazz2::Scripting::Legacy
 			}
 		}
 		frame->Release();
+	}
+
+	void ScriptObjectHost::HitPlayersByFrame()
+	{
+#if defined(WITH_MULTIPLAYER)
+		// The game hurts the players of others by bullets only on the server, natural collisions with a bullet the script moves
+		// are swallowed (see OnCollision()) and the server's copy of a bullet of a client has none
+		auto* shot = runtime_cast<Actors::Weapons::ShotBase>(_actor);
+		if (shot == nullptr || !_obj->_scriptedBullet || _obj->curFrame == 0 || _obj->get_playerHandling() != hPLAYERBULLET ||
+			_obj->state == sEXPLODE || _obj->state == sKILL || _actor->GetState(Actors::ActorState::IsDestroyed) || _actor->GetHealth() <= 0) {
+			return;
+		}
+		auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_actor->_levelHandler);
+		if (mpHandler == nullptr || !mpHandler->IsServer()) {
+			return;
+		}
+		Actors::Player* owner = shot->GetOwner();
+		for (Actors::Player* player : _levelScripts->GetPlayers()) {
+			// By the pixels of both frames, as any object touches a player (see DoesObjectTouchPlayer())
+			if (player == owner || player->GetHealth() <= 0 || player->GetState(Actors::ActorState::IsDestroyed) ||
+				!DoesObjectTouchPlayer(_levelScripts, *_obj, *player, false)) {
+				continue;
+			}
+			// The player hurt ends the bullet as any other hit (see OnPerish()), a teammate isn't hit and the bullet flies on
+			_collidingByFrame = true;
+			static_cast<Actors::ActorBase*>(player)->OnHandleCollision(_actor);
+			_collidingByFrame = false;
+			if (_obj->state == sEXPLODE || _obj->state == sKILL || _actor->GetState(Actors::ActorState::IsDestroyed) || _actor->GetHealth() <= 0) {
+				_levelScripts->OnBulletHitPlayer(_actor);
+				break;
+			}
+		}
+#endif
 	}
 
 	bool ScriptObjectHost::HitByFrame(Actors::ActorBase* other)
@@ -1334,6 +1378,10 @@ namespace Jazz2::Scripting::Legacy
 		jjOBJ& obj = *_obj;
 		auto* player = runtime_cast<Actors::Player>(other);
 		auto* shot = (player == nullptr ? runtime_cast<Actors::Weapons::ShotBase>(other) : nullptr);
+		if (_collidingByFrame) {
+			// The bullet hits what its frame touches, the game handles it as the hit of any bullet (see HitByFrame())
+			return false;
+		}
 		if (CollidesByFrame()) {
 			// See CollideByFrame()
 			return true;

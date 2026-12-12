@@ -1050,7 +1050,7 @@ here so that ticks and frames line up, and then at 60 FPS.
     @cpp ballTime @ce meanwhile. Then the speed clamps to 16 with Run held, or to the walk cap.
 -   <b>A rise a script assigns after a spring is not braked</b>, even with Jump released: the original brakes a
     released rise only while no spring launch is active.
--   <b>@cpp ballTime @ce = 0 ends the ball pose at once</b>, a pinball paddle's included. A tube the script holds
+-   <b>`ballTime` = 0 ends the ball pose at once</b>, a pinball paddle's included. A tube the script holds
     in noclip is released, but a game sucker tube keeps its control window.
 
 @m_class{m-noindent}

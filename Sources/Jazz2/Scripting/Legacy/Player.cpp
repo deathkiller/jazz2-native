@@ -2499,6 +2499,22 @@ namespace Jazz2::Scripting
 	bool LevelScriptLoader::IsScriptedWeapon(WeaponType weaponType) const
 	{
 		// The bullet of the weapon must have a behavior of the script, the behavior moves the bullets then
+		const Legacy::jjOBJ* preset = FindBulletPreset(weaponType);
+		if (preset == nullptr) {
+			return false;
+		}
+		// TNT whose template has a speed flies off as a bullet in JJ2+ (MLLE weapons give it 1 to tell the direction), other
+		// TNT is laid down as the game's
+		return (weaponType != WeaponType::TNT || preset->xSpeed != 0.0f);
+	}
+
+	bool LevelScriptLoader::HasBulletBehavior(WeaponType weaponType) const
+	{
+		return (FindBulletPreset(weaponType) != nullptr);
+	}
+
+	const Legacy::jjOBJ* LevelScriptLoader::FindBulletPreset(WeaponType weaponType) const
+	{
 		std::uint8_t bullet;
 		switch (weaponType) {
 			case WeaponType::TNT: bullet = Legacy::aTNT; break;
@@ -2507,12 +2523,7 @@ namespace Jazz2::Scripting
 			default: bullet = (weaponType <= WeaponType::Toaster ? std::uint8_t(Legacy::aPLAYERBULLET1 + std::int32_t(weaponType)) : std::uint8_t(0)); break;
 		}
 		const Legacy::jjOBJ* preset = (bullet != 0 ? FindObjectPreset(bullet) : nullptr);
-		if (preset == nullptr || (preset->behavior.function == nullptr && preset->behavior.object == nullptr)) {
-			return false;
-		}
-		// TNT whose template has a speed flies off as a bullet in JJ2+ (MLLE weapons give it 1 to tell the direction), other
-		// TNT is laid down as the game's
-		return (weaponType != WeaponType::TNT || preset->xSpeed != 0.0f);
+		return (preset != nullptr && (preset->behavior.function != nullptr || preset->behavior.object != nullptr) ? preset : nullptr);
 	}
 
 	template<typename T>
@@ -2534,14 +2545,23 @@ namespace Jazz2::Scripting
 		_levelHandler->AddActor(shot);
 		_firingBullet = {};
 
+#if defined(WITH_MULTIPLAYER)
+		auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelHandler);
+		if (mpHandler != nullptr && mpHandler->IsServer() && !mpHandler->IsLocalSession()) {
+			// A bullet that hits a player on the server ends there on the clients too (see OnBulletHitPlayer())
+			_bulletKeys[shot.get()] = { ownerID, fire.Sequence, slot };
+		}
+#endif
 		if (replica) {
 			// The bullet of the player of this client reports what it hits (see ReportBulletHits())
 			auto* player = runtime_cast<Actors::Player>(owner.get());
 			if (player != nullptr && IsLocalPlayer(player)) {
 				_reportingBullets[shot.get()] = { fire.Sequence, slot, {} };
 			}
-		} else if (clientHits) {
-			// What the client of the player reports it hit is hit by it, the ones gone are dropped now and then
+		}
+		if (replica || clientHits) {
+			// What the client of the player reports it hit is hit by it on the server, a copy on a client ends where the server's
+			// one hit a player - the ones gone are dropped now and then
 			if (_clientBullets.size() >= 256) {
 				SmallVector<std::uint64_t, 0> gone;
 				for (const auto& [key, bullet] : _clientBullets) {
@@ -2706,9 +2726,44 @@ namespace Jazz2::Scripting
 		return true;
 	}
 
+	void LevelScriptLoader::OnBulletHitPlayer(Actors::ActorBase* bullet)
+	{
+#if defined(WITH_MULTIPLAYER)
+		auto it = _bulletKeys.find(bullet);
+		if (it == _bulletKeys.end()) {
+			return;
+		}
+		if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelHandler)) {
+			mpHandler->SendPlayerStopScriptedBullet(it->second.OwnerID, it->second.Sequence, it->second.Slot, bullet->GetPos());
+		}
+		_bulletKeys.erase(it);
+#endif
+	}
+
+	void LevelScriptLoader::StopBulletReplica(std::int32_t ownerID, std::uint16_t sequence, std::int8_t slot, Vector2f pos)
+	{
+		auto it = _clientBullets.find(GetClientBulletKey(ownerID, sequence, slot));
+		if (it == _clientBullets.end()) {
+			return;
+		}
+		std::shared_ptr<Actors::ActorBase> bullet = it->second.lock();
+		_clientBullets.erase(it);
+		Legacy::jjOBJ* view = (bullet != nullptr ? GetObjectView(bullet.get()) : nullptr);
+		if (view == nullptr || !view->_replica || bullet->GetState(Actors::ActorState::IsDestroyed) || bullet->GetHealth() <= 0 ||
+			view->state == Legacy::sEXPLODE || view->state == Legacy::sKILL) {
+			return;
+		}
+		// It flew on here meanwhile, it explodes where the server's one hit - as any bullet that hits something (see ScriptObjectHost::OnPerish())
+		bullet->MoveInstantly(pos, Actors::MoveType::Absolute | Actors::MoveType::Force);
+		view->xPos = pos.X;
+		view->yPos = pos.Y;
+		bullet->DecreaseHealth(INT32_MAX);
+	}
+
 	void LevelScriptLoader::ForgetBullet(const Actors::ActorBase* bullet)
 	{
 		_reportingBullets.erase(bullet);
+		_bulletKeys.erase(bullet);
 	}
 
 	void LevelScriptLoader::SendEffectToClients(Vector2f pos, ArrayView<const std::uint8_t> data)

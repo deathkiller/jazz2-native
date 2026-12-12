@@ -353,6 +353,8 @@ namespace Jazz2::Scripting
 		bool FirePlayerWeapon(Actors::Player* player, WeaponType weaponType);
 		/** @brief Returns `true` if a script controls the bullets of the weapon, see @ref FirePlayerWeapon() */
 		bool IsScriptedWeapon(WeaponType weaponType) const;
+		/** @brief Returns `true` if a script gave the bullets of the weapon a behavior, also TNT laid down as the game's (unlike @ref IsScriptedWeapon()) */
+		bool HasBulletBehavior(WeaponType weaponType) const;
 		/**
 		 * @brief Fires the bullets of a weapon whose bullets a script controls as the machine of the player fired them
 		 *
@@ -370,6 +372,10 @@ namespace Jazz2::Scripting
 		void ReportBulletHits(Actors::ActorBase* bullet);
 		/** @brief On the server, has the bullet of the firing @p sequence of a client hit @p target, as the client saw it, `false` if there's no such bullet */
 		bool ApplyClientHit(Actors::Player* player, std::uint16_t sequence, std::int8_t slot, Actors::ActorBase* target, float maxDistance);
+		/** @brief On the server, tells the clients that the bullet hit a player, their copies of it end there too */
+		void OnBulletHitPlayer(Actors::ActorBase* bullet);
+		/** @brief On a client, ends the copy of a bullet that hit a player on the server where it hit, see @ref OnBulletHitPlayer() */
+		void StopBulletReplica(std::int32_t ownerID, std::uint16_t sequence, std::int8_t slot, Vector2f pos);
 		/** @brief Forgets a bullet that is gone, see @ref ReportBulletHits() */
 		void ForgetBullet(const Actors::ActorBase* bullet);
 		/** @brief Called right before an object is removed from the level, its view sees what became of it once more */
@@ -1188,8 +1194,16 @@ namespace Jazz2::Scripting
 			SmallVector<std::uint32_t, 2> Reported;
 		};
 		HashMap<const Actors::ActorBase*, ReportingBullet> _reportingBullets;
-		// Server: the bullets of the players of clients, by the player, the firing and the place in the spread (see ApplyClientHit())
+		// By the player, the firing and the place in the spread: on the server the bullets of the players of clients (see ApplyClientHit()),
+		// on a client the copies it shows (see StopBulletReplica())
 		HashMap<std::uint64_t, std::weak_ptr<Actors::ActorBase>> _clientBullets;
+		// Server of an online game: the player, the firing and the place in the spread of each bullet, as the clients know their copies (see OnBulletHitPlayer())
+		struct BulletKey {
+			std::int32_t OwnerID;
+			std::uint16_t Sequence;
+			std::int8_t Slot;
+		};
+		HashMap<const Actors::ActorBase*, BulletKey> _bulletKeys;
 		// Server of an online game: what the scripts drew for each object in its last tick (see BeginObjectDraws())
 		HashMap<const Actors::ActorBase*, std::unique_ptr<ObjectDrawList>> _objectDraws;
 		ObjectDrawList* _recordingDraws;
@@ -1331,6 +1345,8 @@ namespace Jazz2::Scripting
 		template<typename T>
 		Actors::ActorBase* FireScriptedBullet(const std::shared_ptr<Actors::ActorBase>& owner, std::int32_t ownerID, const ScriptedFire& fire,
 			std::int8_t slot, bool replica, bool clientHits);
+		// Returns the template of the bullet of the weapon if a script gave it a behavior, `nullptr` otherwise
+		const Legacy::jjOBJ* FindBulletPreset(WeaponType weaponType) const;
 		static std::uint64_t GetClientBulletKey(std::int32_t playerIndex, std::uint16_t sequence, std::int8_t slot) {
 			return (std::uint64_t(std::uint32_t(playerIndex)) << 24) | (std::uint64_t(sequence) << 8) | std::uint8_t(slot);
 		}

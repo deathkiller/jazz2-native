@@ -1559,8 +1559,10 @@ namespace Jazz2::Actors
 		/** @brief Ends active damaging move */
 		void EndDamagingMove();
 
-		/** @brief Fires currently equipped weapon */
+		/** @brief Fires currently equipped weapon, returns `true` if it fired in the shooting pose (see @ref IsFiredInShootingPose()) */
 		virtual bool FireCurrentWeapon(WeaponType weaponType);
+		/** @brief Returns `true` if the weapon is fired in the shooting pose, stock TNT is laid down without it */
+		bool IsFiredInShootingPose(WeaponType weaponType) const;
 		/** @brief Returns the interval of a held fire in frames with the given number of fast fire pickups */
 		static float GetFireIntervalFrames(std::int32_t fastFire);
 		/** @brief Returns the interval of a held fire of the player in frames, by its fast fires or the delay a script set */

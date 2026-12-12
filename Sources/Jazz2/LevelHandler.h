@@ -284,6 +284,7 @@ namespace Jazz2
 		void HandlePlayerGems(Actors::Player* player, std::uint8_t gemType, std::int32_t prevCount, std::int32_t newCount) override;
 		bool HandlePlayerFire(Actors::Player* player, WeaponType weaponType) override;
 		const WeaponDefinition& GetWeaponDefinition(WeaponType weaponType) const override;
+		bool IsStockWeapon(WeaponType weaponType) const override;
 		/** @brief Returns what the level makes of a weapon, which a script may change, `nullptr` for no weapon */
 		WeaponDefinition* GetWritableWeaponDefinition(WeaponType weaponType);
 		const WeaponsDescription& GetWeapons() const override {

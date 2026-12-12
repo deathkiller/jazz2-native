@@ -29,8 +29,6 @@ namespace Jazz2::Actors::Multiplayer
 			IsVisible = 0x20,			/**< Player is visible */
 			IsActivelyPushing = 0x40,	/**< Player is actively pushing against something */
 
-			JustWarped = 0x100,			/**< Player has just warped */
-
 			EnableContinuousJump = 0x200,	/**< Continuous jump is enabled */
 			GravityFlipped = 0x400,		/**< Gravity pulls the player up */
 

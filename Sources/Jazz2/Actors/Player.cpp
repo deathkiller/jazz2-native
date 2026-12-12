@@ -6456,7 +6456,7 @@ namespace Jazz2::Actors
 		}
 
 		if (_weaponCooldown > 0.0f) {
-			return (weaponType != WeaponType::TNT);
+			return IsFiredInShootingPose(weaponType);
 		}
 
 		std::uint16_t ammoDecrease = 256;
@@ -6609,7 +6609,13 @@ namespace Jazz2::Actors
 			PlayPlayerSfx("ChangeWeapon"_s);
 		}
 
-		return (weaponType != WeaponType::TNT);
+		return IsFiredInShootingPose(weaponType);
+	}
+
+	bool Player::IsFiredInShootingPose(WeaponType weaponType) const
+	{
+		// JJ2+ shows the pose for every weapon, stock TNT is laid down without it here - TNT a level changes (a bubble gun) is shot in it
+		return (weaponType != WeaponType::TNT || !_levelHandler->IsStockWeapon(weaponType));
 	}
 
 	bool Player::FireCustomWeapon(WeaponType weaponType, const WeaponDefinition& definition, std::uint16_t& ammoDecrease)

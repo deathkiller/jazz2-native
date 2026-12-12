@@ -29,8 +29,8 @@ namespace Jazz2::Multiplayer
 	{
 		Null,						/**< Empty packet */
 		Ping,						/**< Ping request to measure round trip time */
-		Reserved,					/**< Reserved */
-		Rpc,						/**< Remote procedure call forwarded to a scripted actor */
+
+		Rpc = 3,					/**< Remote procedure call forwarded to a scripted actor */
 
 		Auth = 10,					/**< Authentication request */
 		LevelReady,					/**< Notifies the server that the level finished loading */
@@ -64,8 +64,8 @@ namespace Jazz2::Multiplayer
 	{
 		Null,							/**< Empty packet */
 		Pong,							/**< Response to a ping request */
-		Reserved,						/**< Reserved */
-		Rpc,							/**< Remote procedure call forwarded to a scripted actor */
+
+		Rpc = 3,						/**< Remote procedure call forwarded to a scripted actor */
 
 		AuthResponse = 70,				/**< Response to an authentication request */
 		PeerSetProperty,				/**< Sets a property of a peer */
@@ -74,22 +74,20 @@ namespace Jazz2::Multiplayer
 
 		LoadLevel = 80,					/**< Requests the client to load a level */
 		LevelSetProperty,				/**< Sets a property of the current level */
-		LevelResetProperties,		// TODO
 		ShowInGameLobby,				/**< Requests the client to show the in-game lobby */
 		FadeOut,						/**< Requests the client to fade out the screen */
 		PlaySfx,						/**< Plays a sound effect attached to an actor */
 		PlayCommonSfx,					/**< Plays a common sound effect at a position */
-		Reserved2,						/**< Unused, kept so the following values don't change */
 		ChatMessage,					/**< Chat message of a player or of the server console, see @ref ServerMessage for the rest */
 		SyncTileMap,					/**< Synchronizes the state of the tile map */
 		SetTrigger,						/**< Sets the state of a trigger */
 		AdvanceTileAnimation,			/**< Advances a destructible tile animation */
-		RevertTileAnimation,		// TODO
 		CreateDebris,					/**< Creates particle or sprite debris */
 		StopSfx,						/**< Stops a sound effect attached to an actor, started with @ref SfxFlags::Exclusive */
 		ServerMessage,					/**< Alert or console line of the server, formatted by the client in its own language, see @ref ServerMessageType */
 		ScriptPacket,					/**< Data the level script of the server sends to the client (`jjSendPacket()`) */
 		CreateEffect,					/**< Creates a one-shot procedural effect, see @ref Effects::EffectEvent */
+		PlayScriptEffect,				/**< A sample a level script of the server played or a frame it burst, for an object only the server has */
 
 		CreateControllablePlayer = 110,	/**< Creates a player controllable by the client */
 		CreateRemoteActor,				/**< Creates a remote actor on the client */
@@ -110,18 +108,15 @@ namespace Jazz2::Multiplayer
 		PlayerResetProperties,			/**< Resets all properties of a player */
 		PlayerRespawn,					/**< Respawns a player */
 		PlayerMoveInstantly,			/**< Moves a player instantly to a position */
-		PlayerAckWarped,			// TODO
-		PlayerActivateForce,		// TODO
 		PlayerEmitWeaponFlare,			/**< Emits a weapon flare from a player */
 		PlayerChangeWeapon,				/**< Changes the current weapon of a player */
 		PlayerTakeDamage,				/**< Applies damage to a player */
 		PlayerPush,						/**< Pushes a player */
 		PlayerActivateSpring,			/**< Activates a spring under a player */
 		PlayerWarpIn,					/**< Warps a player into the level */
+		PlayerApplyScriptChanges,		/**< Changes a level script of the server made to the player of the client, see @ref Scripting::ScriptPlayerChange */
 		PlayerScriptedFire,				/**< A player fired the bullets of a weapon a level script controls, see @ref Scripting::ScriptedFire */
-		PlayerScriptChange,				/**< Changes a level script of the server made to the player of the client, see @ref Scripting::ScriptPlayerChange */
-
-		ScriptEffect = 160				/**< A sample a level script of the server played or a frame it burst, for an object only the server has */
+		PlayerStopScriptedBullet		/**< A bullet of a weapon a level script controls hit a player on the server, the clients end their copies of it there */
 	};
 
 	/**
@@ -205,7 +200,6 @@ namespace Jazz2::Multiplayer
 		Score,				/**< Current score */
 
 		Points = 90,		/**< Earned points in the session */
-		PositionInRound,	// TODO: Unused
 		Deaths,				/**< Deaths in the current round */
 		Kills,				/**< Kills in the current round */
 		Laps,				/**< Completed laps in the current round */
