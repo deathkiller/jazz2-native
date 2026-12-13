@@ -10,7 +10,8 @@ namespace Death {
 
 Multiplayer comes in two flavors, both optional at build time:
 
--   <b>Local splitscreen</b> @m_span{m-text m-dim} (`WITH_MULTIPLAYER`) @m_endspan --- two to four players
+-   <b>Local splitscreen</b> @m_span{m-text m-dim} (`WITH_LOCAL_MULTIPLAYER`, not on the 3DS and the PSP, which
+    have one controller) @m_endspan --- two to four players
     on one machine, no networking. Every game mode can be played this way.
 -   <b>Online multiplayer</b> @m_span{m-text m-dim} (`WITH_ONLINE_MULTIPLAYER`, plus `WITH_WEBSOCKET` for the
     WebSocket transport) @m_endspan --- players connect to a server, either the game itself or a headless
@@ -25,8 +26,9 @@ in no single-player game.
 
 Online sessions are <b>server-authoritative</b>: the server runs the whole game (damage, collectibles,
 scores, rounds) and clients send input, so the level has to be present on the server. The same executable is
-both game and server unless built with `DEDICATED_SERVER`. Multiplayer requires threads
-@m_span{m-text m-dim} (`NCINE_WITH_THREADS`) @m_endspan, see @ref building-config-params-game.
+both game and server unless built with `DEDICATED_SERVER`. Online multiplayer requires threads
+@m_span{m-text m-dim} (`NCINE_WITH_THREADS`) @m_endspan, local splitscreen alone doesn't, so it's available on the
+single-threaded PlayStation 2 and classic Amiga too, see @ref building-config-params-game.
 
 @section multiplayer-modes Game modes
 

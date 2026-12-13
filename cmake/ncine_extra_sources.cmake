@@ -2356,6 +2356,9 @@ endif()
 
 if(WITH_MULTIPLAYER)
 	target_compile_definitions(${NCINE_APP} PUBLIC "WITH_MULTIPLAYER")
+	if(WITH_LOCAL_MULTIPLAYER)
+		target_compile_definitions(${NCINE_APP} PUBLIC "WITH_LOCAL_MULTIPLAYER")
+	endif()
 
 	list(APPEND HEADERS
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/CtfBase.h

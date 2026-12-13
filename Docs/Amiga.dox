@@ -216,8 +216,9 @@ Variable | Effect
 Workbench 3.1 lacks it and fails with `Recoverable Alert 0006 8881`. The 68080 and Emu68 need
 nothing.</li>
 <li><b>RTG only</b>, no chunky-to-planar path.</li>
-<li><b>No threads</b> (`WITH_THREADS` off): audio streaming decodes on the main thread and multiplayer
-client/server aren't built.</li>
+<li><b>No threads</b> (`WITH_THREADS` off): audio streaming decodes on the main thread and online multiplayer
+isn't built. Local splitscreen runs no thread of its own and works, for the two joystick ports and the keyboard.
+Its minimap is off by default, a local game traces the track it shows when the level loads.</li>
 <li><b>Music is libxmp</b> @m_span{m-text m-dim} (`cmake/Findlibxmp.cmake`) @m_endspan: it can't read
 MO3, so the four `.mo3` tracks are silent @m_span{m-text m-dim} (as on PSP, see
 @ref consoles-psp-limits) @m_endspan.</li>

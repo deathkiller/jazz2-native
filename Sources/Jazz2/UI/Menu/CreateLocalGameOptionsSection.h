@@ -1,6 +1,6 @@
 #pragma once
 
-#if defined(WITH_MULTIPLAYER) || defined(DOXYGEN_GENERATING_OUTPUT)
+#if defined(WITH_LOCAL_MULTIPLAYER) || defined(DOXYGEN_GENERATING_OUTPUT)
 
 #include "WidgetSection.h"
 #include "../../Input/ControlScheme.h"

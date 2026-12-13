@@ -461,7 +461,9 @@ The following parameters can be used to customize the build:
         `-O2`: building everything for size cost about a fifth of the frame rate when it was measured,
         see @ref consoles-n64-limits
 -   `NCINE_WITH_THREADS` (default @cpp ON @ce except on **Emscripten**, **Nintendo 64**, **PlayStation 2**, **PlayStation 3**, the **classic Amiga**, **MorphOS** and **MS-DOS**) --- Allow to use multiple threads for better performance
-    -   Multiplayer requires threads, so it's compiled out where they are unavailable
+    -   Online multiplayer requires threads, so it's compiled out where they are unavailable. Local splitscreen runs no
+        thread of its own, so it stays on the **PlayStation 2** and the **classic Amiga** (the **Nintendo 64** doesn't have
+        the performance for it)
     -   Each of those targets is off for its own reason, none of them a configuration choice --- see
         @ref consoles-ps2-limits, @ref consoles-ps3-limits, @ref consoles-n64-limits,
         @ref amiga-limits and @ref amiga-morphos-limits. The **PlayStation Portable** is *not* among
@@ -631,6 +633,7 @@ The platform itself is selected with CMake's own variables --- `CMAKE_SYSTEM_NAM
 -   `TILEMAP_USE_SINGLE_DRAW` (default @cpp ON @ce) --- Aggregate draw calls for each tilemap layer
 -   `SHAREWARE_DEMO_ONLY` (default @cpp OFF @ce) --- Shareware Demo only, usually used on **Emscripten** platform
 -   `WITH_MULTIPLAYER` (default @cpp ON @ce) --- Enable multiplayer support
+-   `WITH_LOCAL_MULTIPLAYER` (default @cpp ON @ce if `WITH_MULTIPLAYER`, except on **Nintendo 3DS** and **PlayStation Portable**, which have only their built-in controls) --- Enable also local splitscreen multiplayer
 -   `WITH_ONLINE_MULTIPLAYER` (default @cpp ON @ce if `WITH_MULTIPLAYER`) --- Enable also online multiplayer support, otherwise only local splitscreen is enabled
 -   `WITH_WEBSOCKET` (default @cpp ON @ce) --- Enable WebSocket transport for online multiplayer
 -   `WITH_WEBSOCKET_TLS_BACKEND` (default @cpp OpenSSL @ce) --- TLS backend for WebSocket transport

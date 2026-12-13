@@ -3,6 +3,9 @@
 #if defined(DEATH_TARGET_DREAMCAST)
 
 #include "../../../Main.h"
+#if defined(WITH_RHI_PVR)
+#	include "../../Graphics/RHI/PVR/PvrTexture.h"
+#endif
 
 #include <malloc.h>
 
@@ -30,10 +33,16 @@ namespace nCine::Backends
 		const std::uint32_t heapWindow = std::uint32_t(heapTop > heapBase ? heapTop - heapBase : 0);
 		const std::uint32_t arena = std::uint32_t(info.arena);
 
+#if defined(WITH_RHI_PVR)
+		// Free video memory inside the padding of the texture stores, which the smaller stores are placed in
+		const std::uint32_t vramInPadding = std::uint32_t(RHI::PVR::PvrTexture::GetFreePaddingSize());
+#else
+		const std::uint32_t vramInPadding = 0;
+#endif
 		LOGI("Memory ({}): heap {} KB used of {} KB ({} KB reserved by the allocator, {} KB never touched), "
-			"VRAM {} KB free, sound RAM {} KB free", reason, std::uint32_t(info.uordblks) / 1024,
+			"VRAM {} KB free (and {} KB in texture padding), sound RAM {} KB free", reason, std::uint32_t(info.uordblks) / 1024,
 			heapWindow / 1024, arena / 1024, (heapWindow > arena ? heapWindow - arena : 0) / 1024,
-			std::uint32_t(pvr_mem_available()) / 1024, snd_mem_available() / 1024);
+			std::uint32_t(pvr_mem_available()) / 1024, vramInPadding / 1024, snd_mem_available() / 1024);
 	}
 
 	void DcPlatform::GetHeapUsage(std::size_t& used, std::size_t& total)

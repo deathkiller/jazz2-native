@@ -1,6 +1,6 @@
 #include "CreateLocalGameOptionsSection.h"
 
-#if defined(WITH_MULTIPLAYER)
+#if defined(WITH_LOCAL_MULTIPLAYER)
 
 #include "MainMenu.h"
 #include "MenuResources.h"

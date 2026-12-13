@@ -73,7 +73,7 @@ namespace nCine::RHI::GX
 		inline std::int32_t GetStrideBytes() const {
 			return _strideBytes;
 		}
-		/** @brief Returns the base pointer of the linear host store (may be `nullptr` before an upload) */
+		/** @brief Returns the base pointer of the linear host store (`nullptr` before an upload, and for textures that keep only the tiled store, see @ref KeepsLinearStore()) */
 		inline const std::uint8_t* GetPixels(std::int32_t level = 0) const {
 			static_cast<void>(level);
 			return _pixels.empty() ? nullptr : _pixels.data();
@@ -164,7 +164,7 @@ namespace nCine::RHI::GX
 		void CompressedTexImage2D(std::int32_t level, PixelFormat format, std::int32_t width, std::int32_t height, std::int32_t imageSize, const void* data);
 		/** @brief Compressed sub-upload (unsupported, accepted as a no-op) */
 		void CompressedTexSubImage2D(std::int32_t level, std::int32_t xoffset, std::int32_t yoffset, std::int32_t width, std::int32_t height, PixelFormat format, std::int32_t imageSize, const void* data);
-		/** @brief Reads back level-0 texels of the linear host store into client memory */
+		/** @brief Reads back level-0 texels into client memory (de-tiled when only the tiled store is kept) */
 		void GetTexImage(std::int32_t level, PixelFormat format, bool bgr, void* pixels);
 
 		/** @brief Sets the minification filter */
@@ -251,8 +251,15 @@ namespace nCine::RHI::GX
 		BakedSlot _bakedSlots[BakedSlotCount];
 		std::int32_t _nextBakedSlot;
 
+		/** @brief Whether the linear host store is kept - only the palette texture (its rows become TLUTs) and RG8 (baked per palette row) read it after an upload */
+		inline bool KeepsLinearStore() const {
+			return (_isPaletteTexture || _uploadFormat == PixelFormat::RG8);
+		}
+
 		void Allocate(PixelFormat format, std::int32_t width, std::int32_t height);
-		void RefreshTiledStore();
+		void FreeLinearStore();
+		bool EnsureTiledStore();
+		void WriteTiledRect(std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height, const std::uint8_t* src, std::int32_t srcBpp);
 		void InitTexObj(GXTexObj& obj, void* store, std::uint8_t gxFormat, bool ci);
 		void FreeTiledStores();
 	};

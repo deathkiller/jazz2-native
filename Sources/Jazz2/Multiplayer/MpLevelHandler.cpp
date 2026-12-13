@@ -215,7 +215,7 @@ namespace Jazz2::Multiplayer
 			_lastUpdated(0), _lastObjectDrawsUpdate(0), _lastSentPressedActions(0), _suppressRemoting(false), _ignorePackets(false), _changingCharacterInLobby(false),
 			_controllableExternal(true), _autoWeightTreasure(false), _activePoll(VoteType::None), _activePollTimeLeft(0.0f), _recalcPositionInRoundTime(0.0f),
 			_overtimeTimeLeft(0.0f), _overtimeStarted(false), _raceFinishedCount(0), _roundStartedFrames(0.0f),
-			_limitCameraLeft(0), _limitCameraWidth(0), _totalTreasureCount(0), _raceCheckpointsOrdered(false), _ctfCaptures{}, _teamKills{}, _lastGameModeObjectId(0), _overtimeScoreCap(0), _localClientID(0), _teamTriggerId(-1), _serverTriggerId(-1), _teamTriggerOnForBlue(false), _specialTriggersResolved(false), _killingPlayer(false), _silentKill(false), _modeOvertime(false), _scoreboardSyncTime(0.0f),
+			_limitCameraLeft(0), _limitCameraWidth(0), _totalTreasureCount(0), _raceCheckpointsOrdered(false), _trackCheckpointsBuilt(false), _ctfCaptures{}, _teamKills{}, _lastGameModeObjectId(0), _overtimeScoreCap(0), _localClientID(0), _teamTriggerId(-1), _serverTriggerId(-1), _teamTriggerOnForBlue(false), _specialTriggersResolved(false), _killingPlayer(false), _silentKill(false), _modeOvertime(false), _scoreboardSyncTime(0.0f),
 			_activeBossHealth(-1), _activeBossMaxHealth(0)
 #if defined(DEATH_DEBUG)
 			, _debugAverageUpdatePacketSize(0)
@@ -305,10 +305,15 @@ namespace Jazz2::Multiplayer
 			}
 		}
 
-		auto& resolver = ContentResolver::Get();
-		resolver.PreloadMetadataAsync("Interactive/PlayerJazz"_s);
-		resolver.PreloadMetadataAsync("Interactive/PlayerSpaz"_s);
-		resolver.PreloadMetadataAsync("Interactive/PlayerLori"_s);
+		if (!IsLocalSession()) {
+			// A remote player can join with (or switch to) any character, so all of them are kept loaded to avoid
+			// a hitch then. Local splitscreen players were already spawned with their metadata above, and loading
+			// the characters nobody plays cost 3 MB of the GameCube's 24 MB - enough to run it out of memory.
+			auto& resolver = ContentResolver::Get();
+			resolver.PreloadMetadataAsync("Interactive/PlayerJazz"_s);
+			resolver.PreloadMetadataAsync("Interactive/PlayerSpaz"_s);
+			resolver.PreloadMetadataAsync("Interactive/PlayerLori"_s);
+		}
 
 		if (!ContentResolver::Get().IsHeadless()) {
 			_inGameCanvasLayer = std::make_unique<UI::Multiplayer::MpInGameCanvasLayer>(this);
@@ -2994,8 +2999,8 @@ namespace Jazz2::Multiplayer
 		// The level didn't change, but the new mode may need the track (the race ranking, or the minimap) and a
 		// different one - a lap in race modes, the way to the exit otherwise - so it's recomputed and re-synced to
 		// all clients (the per-peer sync only happens on level load)
-		bool isRace = (serverConfig.GameMode == MpGameMode::Race || serverConfig.GameMode == MpGameMode::TeamRace);
-		if (isRace || IsMinimapAllowed()) {
+		_trackCheckpointsBuilt = false;
+		if (IsTrackNeeded()) {
 			BuildTrackCheckpoints();
 		}
 
@@ -9087,9 +9092,7 @@ namespace Jazz2::Multiplayer
 
 			const auto& serverConfig = _networkManager->GetServerConfiguration();
 
-			// The race ranking needs the track even with the minimap disabled, other modes only for the minimap
-			bool isRace = (serverConfig.GameMode == MpGameMode::Race || serverConfig.GameMode == MpGameMode::TeamRace);
-			if (isRace || IsMinimapAllowed()) {
+			if (IsTrackNeeded()) {
 				BuildTrackCheckpoints();
 			}
 			// Capture The Flag bases/flags are (re)built at round start in ResetAllPlayerStats(), not here: at level
@@ -12734,11 +12737,25 @@ namespace Jazz2::Multiplayer
 	}
 
 
+	bool MpLevelHandler::IsTrackNeeded() const
+	{
+		// The race ranking needs the track even with the minimap disabled, other modes only for the minimap. An online
+		// server can't know whether its clients show it, but a local game shows only its own: tracing the track of a level
+		// without waypoints takes seconds on the older consoles, where the minimap is hidden by default, so it's left until
+		// the minimap is first shown there (see MpHUD::DrawMinimap())
+		const auto& serverConfig = _networkManager->GetServerConfiguration();
+		if (serverConfig.GameMode == MpGameMode::Race || serverConfig.GameMode == MpGameMode::TeamRace) {
+			return true;
+		}
+		return (IsMinimapAllowed() && (!_isLocalSession || PreferencesCache::ShowMinimap));
+	}
+
 	void MpLevelHandler::BuildTrackCheckpoints()
 	{
 		// (Re)builds the track geometry from the current level - the minimap in any mode, and in race modes also the
 		// race checkpoints of the position ranking. Called on the server at level load and whenever the game mode is
 		// switched at runtime, if the mode needs it (see SetGameMode()). Safe to call repeatedly.
+		_trackCheckpointsBuilt = true;
 		_raceCheckpoints.clear();
 		_orderedRaceCheckpoints.clear();
 		_raceStartMarkers.clear();

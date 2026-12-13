@@ -76,7 +76,14 @@ namespace Jazz2
 	PerformanceMetricsLevel PreferencesCache::PerformanceMetrics = PerformanceMetricsLevel::Off;
 	bool PreferencesCache::KeepAspectRatioInCinematics = false;
 	bool PreferencesCache::ShowPlayerTrails = true;
+#if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_PS2) || \
+		defined(DEATH_TARGET_AMIGAOS)
+	// In a local game, showing the minimap means tracing the track of every level without waypoints when it loads, which
+	// takes seconds on these (see MpLevelHandler::IsTrackNeeded()), so it's opt-in there
+	bool PreferencesCache::ShowMinimap = false;
+#else
 	bool PreferencesCache::ShowMinimap = true;
+#endif
 	bool PreferencesCache::LowWaterQuality = false;
 	bool PreferencesCache::UnalignedViewport = false;
 	bool PreferencesCache::PreferVerticalSplitscreen = false;

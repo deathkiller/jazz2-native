@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include <dc/sq.h>
+#include <kos/dbglog.h>
 
 using namespace Death::Containers::Literals;
 
@@ -123,6 +124,27 @@ namespace nCine::RHI::PVR
 			}
 		};
 
+		// Exponent of a power of two
+		inline std::uint32_t Log2OfPow2(std::size_t value)
+		{
+			std::uint32_t result = 0;
+			while ((std::size_t(1) << result) < value) {
+				result++;
+			}
+			return result;
+		}
+
+		// Gathers the even bits of a Morton index (the PowerVR's twiddled order keeps Y there and X in the odd ones)
+		inline std::int32_t CompactEvenBits(std::uint32_t value)
+		{
+			value &= 0x55555555u;
+			value = (value | (value >> 1)) & 0x33333333u;
+			value = (value | (value >> 2)) & 0x0F0F0F0Fu;
+			value = (value | (value >> 4)) & 0x00FF00FFu;
+			value = (value | (value >> 8)) & 0x0000FFFFu;
+			return std::int32_t(value);
+		}
+
 		// Texture memory only supports 16 and 32-bit accesses. libc memcpy is free to fall back to byte
 		// writes for unaligned heads and odd tails, which silently corrupts texels on real hardware while
 		// emulators tolerate it - so copies into video memory spell their access width out
@@ -155,7 +177,8 @@ namespace nCine::RHI::PVR
 			_minFilter(nCine::SamplerFilter::Nearest), _magFilter(nCine::SamplerFilter::Nearest), _wrap(SamplerWrapping::ClampToEdge),
 			_textureUnit(0), _pixelsCompressed(false), _isRenderTarget(false), _isPaletteTexture(false),
 			_vram(nullptr), _vramFormat(0), _vramBytesPerTexel(0), _paddedWidth(0), _paddedHeight(0), _uScale(1.0f), _vScale(1.0f),
-			_bakedSlots{}, _nextBakedSlot(0), _livePrev(nullptr), _liveNext(nullptr), _lastUsedScene(NeverUsed)
+			_bakedSlots{}, _nextBakedSlot(0), _livePrev(nullptr), _liveNext(nullptr), _lastUsedScene(NeverUsed),
+			_vramHost(nullptr), _vramHostOffset(0), _vramLog2Size(0), _lendsPadding(false)
 	{
 		_swizzle[0] = SwizzleChannel::Red;
 		_swizzle[1] = SwizzleChannel::Green;
@@ -172,6 +195,7 @@ namespace nCine::RHI::PVR
 
 	PvrTexture* PvrTexture::_liveHead = nullptr;
 	PvrTexture* PvrTexture::_liveTail = nullptr;
+	SmallVector<PvrTexture::PaddingBlock, 0> PvrTexture::_paddingBlocks;
 
 	void PvrTexture::Unlink()
 	{
@@ -191,6 +215,10 @@ namespace nCine::RHI::PVR
 
 	void PvrTexture::Touch()
 	{
+		// A store in the padding of another one lives as long as that one does, so drawing it keeps both
+		if (_vramHost != nullptr) {
+			_vramHost->Touch();
+		}
 		_lastUsedScene = PvrDevice::GetSceneCounter();
 		if (_liveHead == this) {
 			return;
@@ -223,6 +251,24 @@ namespace nCine::RHI::PVR
 
 	pvr_ptr_t PvrTexture::AllocateVram(std::size_t size, const PvrTexture* keepAlive)
 	{
+		// The attempts below are expected to fail while the video memory is full - an eviction then makes room - and KOS
+		// reports every failed allocation through dbglog(), which writes synchronously to the serial port: about 5 ms per
+		// line at 115200 baud, for every texture that comes back while splitscreen keeps the memory full. They are muted
+		// for the duration, the caller logs an allocation that fails for good itself.
+		struct DbglogMute {
+			int Previous;
+			DbglogMute() : Previous(dbglog_level) {
+				if (Previous > DBG_CRITICAL) {
+					dbglog_set_level(DBG_CRITICAL);
+				}
+			}
+			~DbglogMute() {
+				if (Previous > DBG_CRITICAL) {
+					dbglog_set_level(Previous);
+				}
+			}
+		} dbglogMute;
+
 		if (pvr_ptr_t result = pvr_mem_malloc(size)) {
 			return result;
 		}
@@ -242,15 +288,21 @@ namespace nCine::RHI::PVR
 			PvrTexture* victim = _liveTail;
 			while (victim != nullptr) {
 				PvrTexture* next = victim->_livePrev;
-				// Render targets have no copy in main memory to rebuild from, so they are never evicted
-				const bool evictable = (victim != keepAlive && !victim->_isRenderTarget &&
+				// Render targets have no copy in main memory to rebuild from, so they are never evicted. Neither is
+				// a store in the padding of another one, freeing it would not give any memory back to the system.
+				const bool evictable = (victim != keepAlive && !victim->_isRenderTarget && victim->_vramHost == nullptr &&
 					(!sparingCurrentScene || victim->_lastUsedScene != currentScene));
 				if (evictable) {
+					// The stores in its padding go along with it, and the next one in the walk may be among them
+					const bool lendsPadding = victim->_lendsPadding;
 					victim->FreeVramStores();
 					victim->Unlink();
 
 					if (pvr_ptr_t result = pvr_mem_malloc(size)) {
 						return result;
+					}
+					if (lendsPadding) {
+						next = _liveTail;
 					}
 				}
 				victim = next;
@@ -258,6 +310,163 @@ namespace nCine::RHI::PVR
 		}
 
 		return nullptr;
+	}
+
+	void PvrTexture::ReleaseVram()
+	{
+		if (_vram == nullptr) {
+			return;
+		}
+		if (_vramHost != nullptr) {
+			ReturnPaddingBlock(_vramHost, _vramHostOffset, _vramLog2Size);
+			_vramHost = nullptr;
+		} else {
+			RevokePadding();
+			pvr_mem_free(_vram);
+		}
+		_vram = nullptr;
+		_vramBytesPerTexel = 0;
+	}
+
+	void PvrTexture::LendPadding()
+	{
+		if (_lendsPadding || _vram == nullptr || _vramHost != nullptr || _uploadFormat != PixelFormat::R8 ||
+			_isRenderTarget || _magFilter != nCine::SamplerFilter::Nearest) {
+			return;
+		}
+
+		// The image and the margin next to it stay this texture's own
+		const std::int32_t usedWidth = std::min(_width + 1, _paddedWidth);
+		const std::int32_t usedHeight = std::min(_height + 1, _paddedHeight);
+		if (usedWidth >= _paddedWidth && usedHeight >= _paddedHeight) {
+			return;
+		}
+
+		// A rectangular store is a row (or a column) of squares of its shorter side, each twiddled on its own
+		const std::int32_t side = std::min(_paddedWidth, _paddedHeight);
+		const std::uint32_t squareLog2Size = 2 * Log2OfPow2(std::size_t(side));
+		const std::int32_t squareCount = std::max(_paddedWidth, _paddedHeight) / side;
+		const std::size_t blocksBefore = _paddingBlocks.size();
+		for (std::int32_t i = 0; i < squareCount; i++) {
+			const std::int32_t squareX = (_paddedWidth > _paddedHeight ? i * side : 0);
+			const std::int32_t squareY = (_paddedWidth > _paddedHeight ? 0 : i * side);
+			CollectPaddingBlocks(this, std::uint32_t(i) << squareLog2Size, 0, squareLog2Size, squareX, squareY, usedWidth, usedHeight);
+		}
+		_lendsPadding = (_paddingBlocks.size() > blocksBefore);
+	}
+
+	void PvrTexture::CollectPaddingBlocks(PvrTexture* host, std::uint32_t squareOffset, std::uint32_t localOffset, std::uint32_t log2Size,
+		std::int32_t squareX, std::int32_t squareY, std::int32_t usedWidth, std::int32_t usedHeight)
+	{
+		// Too small to hold even the smallest store the hardware takes (8x8 at 8bpp)
+		constexpr std::uint32_t MinLog2Size = 6;
+
+		// A naturally aligned run of 2^log2Size texels covers a rectangle: the Y bits fill the even positions from the bottom,
+		// so the run takes up one more of them than of the X bits when the exponent is odd
+		const std::int32_t x = squareX + CompactEvenBits(localOffset >> 1);
+		const std::int32_t y = squareY + CompactEvenBits(localOffset);
+		const std::int32_t width = 1 << (log2Size >> 1);
+		const std::int32_t height = 1 << ((log2Size + 1) >> 1);
+		if (x >= usedWidth || y >= usedHeight) {
+			if (log2Size >= MinLog2Size) {
+				_paddingBlocks.push_back({ host, squareOffset + localOffset, log2Size });
+			}
+			return;
+		}
+		if ((x + width <= usedWidth && y + height <= usedHeight) || log2Size <= MinLog2Size) {
+			return;
+		}
+		const std::uint32_t halfLog2Size = log2Size - 1;
+		CollectPaddingBlocks(host, squareOffset, localOffset, halfLog2Size, squareX, squareY, usedWidth, usedHeight);
+		CollectPaddingBlocks(host, squareOffset, localOffset + (1u << halfLog2Size), halfLog2Size, squareX, squareY, usedWidth, usedHeight);
+	}
+
+	void PvrTexture::RevokePadding()
+	{
+		if (!_lendsPadding) {
+			return;
+		}
+		_lendsPadding = false;
+
+		// Every store with memory attached is in the live list
+		PvrTexture* texture = _liveHead;
+		while (texture != nullptr) {
+			PvrTexture* next = texture->_liveNext;
+			if (texture->_vramHost == this) {
+				texture->FreeVramStores();
+				texture->Unlink();
+			}
+			texture = next;
+		}
+
+		for (std::size_t i = 0; i < _paddingBlocks.size(); ) {
+			if (_paddingBlocks[i].Host == this) {
+				_paddingBlocks[i] = _paddingBlocks.back();
+				_paddingBlocks.pop_back();
+			} else {
+				i++;
+			}
+		}
+	}
+
+	pvr_ptr_t PvrTexture::AllocateFromPadding(std::size_t size)
+	{
+		const std::uint32_t log2Size = Log2OfPow2(size);
+		std::size_t best = _paddingBlocks.size();
+		for (std::size_t i = 0; i < _paddingBlocks.size(); i++) {
+			const std::uint32_t blockLog2Size = _paddingBlocks[i].Log2Size;
+			if (blockLog2Size >= log2Size && (best == _paddingBlocks.size() || blockLog2Size < _paddingBlocks[best].Log2Size)) {
+				best = i;
+				if (blockLog2Size == log2Size) {
+					break;
+				}
+			}
+		}
+		if (best == _paddingBlocks.size()) {
+			return nullptr;
+		}
+
+		PaddingBlock block = _paddingBlocks[best];
+		_paddingBlocks[best] = _paddingBlocks.back();
+		_paddingBlocks.pop_back();
+		while (block.Log2Size > log2Size) {
+			block.Log2Size--;
+			_paddingBlocks.push_back({ block.Host, block.Offset + (1u << block.Log2Size), block.Log2Size });
+		}
+
+		_vramHost = block.Host;
+		_vramHostOffset = block.Offset;
+		_vramLog2Size = block.Log2Size;
+		return static_cast<std::uint8_t*>(block.Host->_vram) + block.Offset;
+	}
+
+	void PvrTexture::ReturnPaddingBlock(PvrTexture* host, std::uint32_t offset, std::uint32_t log2Size)
+	{
+		while (true) {
+			const std::uint32_t buddyOffset = offset ^ (1u << log2Size);
+			std::size_t i = 0;
+			while (i < _paddingBlocks.size() && !(_paddingBlocks[i].Host == host && _paddingBlocks[i].Offset == buddyOffset &&
+				_paddingBlocks[i].Log2Size == log2Size)) {
+				i++;
+			}
+			if (i == _paddingBlocks.size()) {
+				break;
+			}
+			_paddingBlocks[i] = _paddingBlocks.back();
+			_paddingBlocks.pop_back();
+			offset = std::min(offset, buddyOffset);
+			log2Size++;
+		}
+		_paddingBlocks.push_back({ host, offset, log2Size });
+	}
+
+	std::size_t PvrTexture::GetFreePaddingSize()
+	{
+		std::size_t size = 0;
+		for (const PaddingBlock& block : _paddingBlocks) {
+			size += std::size_t(1) << block.Log2Size;
+		}
+		return size;
 	}
 
 	pvr_ptr_t PvrTexture::AcquireVramPointer()
@@ -273,11 +482,7 @@ namespace nCine::RHI::PVR
 
 	void PvrTexture::FreeVramStores()
 	{
-		if (_vram != nullptr) {
-			pvr_mem_free(_vram);
-			_vram = nullptr;
-			_vramBytesPerTexel = 0;
-		}
+		ReleaseVram();
 		for (std::int32_t i = 0; i < BakedSlotCount; i++) {
 			if (_bakedSlots[i].Vram != nullptr) {
 				pvr_mem_free(_bakedSlots[i].Vram);
@@ -396,13 +601,20 @@ namespace nCine::RHI::PVR
 	bool PvrTexture::EnsureVramStore(std::int32_t bytesPerTexel)
 	{
 		if (_vram != nullptr && _vramBytesPerTexel != bytesPerTexel) {
-			pvr_mem_free(_vram);
-			_vram = nullptr;
+			ReleaseVram();
 		}
 		if (_vram == nullptr) {
-			_vram = AllocateVram(std::size_t(_paddedWidth) * std::size_t(_paddedHeight) * std::size_t(bytesPerTexel), this);
+			const std::size_t size = std::size_t(_paddedWidth) * std::size_t(_paddedHeight) * std::size_t(bytesPerTexel);
+			// The tile accelerator renders into a render target, and the cinematics rewrite their RGB565 store every frame
+			// straight from the decoder, so those keep memory of their own
+			if (!_isRenderTarget && _uploadFormat != PixelFormat::RGB565) {
+				_vram = AllocateFromPadding(size);
+			}
 			if (_vram == nullptr) {
-				return false;
+				_vram = AllocateVram(size, this);
+				if (_vram == nullptr) {
+					return false;
+				}
 			}
 		}
 		_vramBytesPerTexel = bytesPerTexel;
@@ -435,7 +647,9 @@ namespace nCine::RHI::PVR
 		}
 
 		if (_uploadFormat == PixelFormat::R8) {
-			// 8bpp paletted, twiddled; the palette bank is or-ed into the format word per draw
+			// 8bpp paletted, twiddled; the palette bank is or-ed into the format word per draw. The whole padded
+			// image is written below, so the stores lent the padding have to move out first.
+			RevokePadding();
 			const std::size_t size = std::size_t(_paddedWidth) * std::size_t(_paddedHeight);
 			if (!EnsureVramStore(1)) {
 				LOGE("Out of PVR memory allocating {} B (8bpp {}x{}, source {}x{})", size, _paddedWidth, _paddedHeight, _width, _height);
@@ -461,6 +675,7 @@ namespace nCine::RHI::PVR
 			}
 			pvr_txr_load_ex(staging.data(), _vram, std::uint32_t(_paddedWidth), std::uint32_t(_paddedHeight), PVR_TXRLOAD_8BPP);
 			_vramFormat = PVR_TXRFMT_PAL8BPP | PVR_TXRFMT_TWIDDLED;
+			LendPadding();
 		} else if (_uploadFormat == PixelFormat::RGB565) {
 			// Already in a format the hardware samples directly, so the rows go straight into video memory -
 			// no conversion and no twiddling. This is the cheap path for textures that are replaced every
@@ -831,6 +1046,13 @@ namespace nCine::RHI::PVR
 	void PvrTexture::SetMagFiltering(nCine::SamplerFilter filter)
 	{
 		_magFilter = filter;
+		// Bilinear sampling reads past the margin LendPadding() keeps. Textures are created with it and switched to
+		// nearest only after their upload, which is when the padding of most of them becomes free to lend.
+		if (filter == nCine::SamplerFilter::Nearest) {
+			LendPadding();
+		} else {
+			RevokePadding();
+		}
 	}
 
 	void PvrTexture::SetWrap(SamplerWrapping wrap)

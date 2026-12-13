@@ -118,11 +118,10 @@ namespace Jazz2::Input
 		/** @{ @name Constants */
 
 		/** @brief Maximum number of supported local players */
-#if defined(WITH_MULTIPLAYER)
+#if defined(WITH_LOCAL_MULTIPLAYER)
 		static constexpr std::int32_t MaxSupportedPlayers = 4;
 #else
-		// Local multiplayer (splitscreen) comes with WITH_MULTIPLAYER, so without it the mappings of the other players
-		// would only take memory and room in the save
+		// Without local multiplayer (splitscreen) the mappings of the other players would only take memory and room in the save
 		static constexpr std::int32_t MaxSupportedPlayers = 1;
 #endif
 		/** @brief Maximum number of supported connected gamepads */

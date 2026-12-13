@@ -563,9 +563,12 @@ cmake_dependent_option(DISABLE_RESCALE_SHADERS "Disable all rescaling options" O
 # Off for Software, which rasterizes per tile
 cmake_dependent_option(TILEMAP_USE_SINGLE_DRAW "Aggregate draw calls for each tilemap layer" ON "NOT NCINE_PREFERRED_RHI STREQUAL Software" OFF)
 
-# Needs threads even for local splitscreen (NetworkManagerBase owns a thread), Emscripten has its own path,
-# MS-DOS services the transport from the main loop instead (WITH_POLLED_NETWORKING)
-cmake_dependent_option(WITH_MULTIPLAYER "Enable multiplayer support" ON "NCINE_WITH_THREADS OR EMSCRIPTEN OR PLATFORM_DOS" OFF)
+# The online transport needs threads, Emscripten has its own path, MS-DOS services the transport from the main loop
+# instead (WITH_POLLED_NETWORKING). Local splitscreen alone runs no thread, so the single-threaded PS2 and Amiga
+# get it too (without the online part); the N64 doesn't have the performance for it.
+cmake_dependent_option(WITH_MULTIPLAYER "Enable multiplayer support" ON "NCINE_WITH_THREADS OR EMSCRIPTEN OR PLATFORM_DOS OR PLATFORM_PS2 OR PLATFORM_AMIGA" OFF)
+# The 3DS and the PSP have their own built-in controls and nothing a second player could plug in, so only online multiplayer there
+cmake_dependent_option(WITH_LOCAL_MULTIPLAYER "Enable local splitscreen multiplayer (requires WITH_MULTIPLAYER)" ON "WITH_MULTIPLAYER;NOT NINTENDO_3DS;NOT PLATFORM_PSP" OFF)
 # Online transport (ENet) is unavailable on:
 #  - libogc consoles, N64, Dreamcast: no sockets stack wired up
 #  - PS2: the bundled IXWebSocket needs <netinet/ip.h>, which PS2SDK lacks

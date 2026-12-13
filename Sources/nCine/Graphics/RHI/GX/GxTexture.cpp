@@ -166,8 +166,16 @@ namespace nCine::RHI::GX
 		_height = height;
 		_bytesPerPixel = BytesPerPixel(_format);
 		_strideBytes = width * _bytesPerPixel;
-		_pixels.assign(std::size_t(_strideBytes) * std::size_t(height > 0 ? height : 0), std::uint8_t(0));
 		FreeTiledStores();
+		if (KeepsLinearStore()) {
+			_pixels.assign(std::size_t(_strideBytes) * std::size_t(height > 0 ? height : 0), std::uint8_t(0));
+		} else {
+			// Everything else is only ever sampled from the tiled store, so the texels go straight there and
+			// no linear copy is kept - it doubled the memory of every sprite sheet and tileset, which on the
+			// GameCube's 24 MB was what a local splitscreen game ran out of
+			std::vector<std::uint8_t>().swap(_pixels);
+			EnsureTiledStore();
+		}
 		_contentVersion = ++_nextContentVersion;
 	}
 
@@ -185,21 +193,26 @@ namespace nCine::RHI::GX
 		GX_InitTexObjFilterMode(&obj, filter, filter);
 	}
 
-	void GxTexture::RefreshTiledStore()
+	void GxTexture::FreeLinearStore()
 	{
-		_texObjValid = false;
-		if (_pixels.empty() || _width <= 0 || _height <= 0 || _isPaletteTexture) {
-			return;
+		// clear() would keep the block allocated
+		std::vector<std::uint8_t>().swap(_pixels);
+	}
+
+	bool GxTexture::EnsureTiledStore()
+	{
+		if (_width <= 0 || _height <= 0) {
+			return false;
 		}
 
-		std::size_t required = 0;
-		if (_uploadFormat == PixelFormat::R8) {
+		const bool isCi8 = (_uploadFormat == PixelFormat::R8 && !_isRenderTarget);
+		std::size_t required;
+		if (isCi8) {
 			required = TiledSizeCi8(_width, _height);
-		} else if (_uploadFormat == PixelFormat::RGB8 || _uploadFormat == PixelFormat::RGBA8) {
+		} else if (_uploadFormat == PixelFormat::R8 || _uploadFormat == PixelFormat::RGB8 || _uploadFormat == PixelFormat::RGBA8) {
 			required = TiledSizeRgba8(_width, _height);
 		} else {
-			// RG8 keeps only the linear store; the tiled copy is baked per palette row on demand
-			return;
+			return false;
 		}
 
 		if (_tiledStore == nullptr || _tiledStoreSize != required) {
@@ -207,23 +220,63 @@ namespace nCine::RHI::GX
 				free(_tiledStore);
 			}
 			_tiledStore = static_cast<std::uint8_t*>(memalign(32, required));
-			_tiledStoreSize = required;
+			_tiledStoreSize = (_tiledStore != nullptr ? required : 0);
 			if (_tiledStore == nullptr) {
+				_texObjValid = false;
 				LOGE("Out of memory allocating a {} B tiled texture store", required);
-				return;
+				return false;
 			}
+			std::memset(_tiledStore, 0, required);
+			DCFlushRange(_tiledStore, std::uint32_t(required));
 		}
 
-		if (_uploadFormat == PixelFormat::R8) {
-			TileCi8(_tiledStore, _pixels.data(), _width, _height, _strideBytes);
-			InitTexObj(_texObj, _tiledStore, GX_TF_CI8, true);
+		InitTexObj(_texObj, _tiledStore, isCi8 ? GX_TF_CI8 : GX_TF_RGBA8, isCi8);
+		_texObjValid = true;
+		return true;
+	}
+
+	void GxTexture::WriteTiledRect(std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height, const std::uint8_t* src, std::int32_t srcBpp)
+	{
+		if (_tiledStore == nullptr || src == nullptr || srcBpp <= 0) {
+			return;
+		}
+
+		const bool isCi8 = (_uploadFormat == PixelFormat::R8 && !_isRenderTarget);
+		const std::size_t srcStride = std::size_t(width) * std::size_t(srcBpp);
+		if (x == 0 && y == 0 && width == _width && height == _height && srcBpp == _bytesPerPixel) {
+			// The whole level in the store's own format, which is what every texture load does
+			if (isCi8) {
+				TileCi8(_tiledStore, src, _width, _height, std::int32_t(srcStride));
+			} else {
+				TileRgba8(_tiledStore, src, _width, _height, std::int32_t(srcStride), srcBpp);
+			}
 		} else {
-			TileRgba8(_tiledStore, _pixels.data(), _width, _height, _strideBytes, _bytesPerPixel);
-			InitTexObj(_texObj, _tiledStore, GX_TF_RGBA8, false);
+			// Channels the source lacks are opaque, the ones the store lacks are dropped
+			const std::int32_t channels = (srcBpp < _bytesPerPixel ? srcBpp : _bytesPerPixel);
+			const std::int32_t x0 = (x > 0 ? x : 0);
+			const std::int32_t y0 = (y > 0 ? y : 0);
+			const std::int32_t x1 = (x + width < _width ? x + width : _width);
+			const std::int32_t y1 = (y + height < _height ? y + height : _height);
+			const std::int32_t tilesX = (isCi8 ? AlignUp(_width, 8) / 8 : AlignUp(_width, 4) / 4);
+			for (std::int32_t dy = y0; dy < y1; dy++) {
+				const std::uint8_t* srcRow = src + std::size_t(dy - y) * srcStride;
+				for (std::int32_t dx = x0; dx < x1; dx++) {
+					const std::uint8_t* px = srcRow + std::size_t(dx - x) * std::size_t(srcBpp);
+					if (isCi8) {
+						_tiledStore[std::size_t((dy >> 2) * tilesX + (dx >> 3)) * 32 + std::size_t((dy & 3) * 8 + (dx & 7))] = px[0];
+					} else {
+						std::uint8_t* tile = _tiledStore + std::size_t((dy >> 2) * tilesX + (dx >> 2)) * 64;
+						const std::int32_t i = (dy & 3) * 4 + (dx & 3);
+						tile[i * 2 + 0] = (channels >= 4 ? px[3] : std::uint8_t(255));
+						tile[i * 2 + 1] = px[0];
+						tile[32 + i * 2 + 0] = (channels >= 2 ? px[1] : std::uint8_t(255));
+						tile[32 + i * 2 + 1] = (channels >= 3 ? px[2] : std::uint8_t(255));
+					}
+				}
+			}
 		}
 		DCFlushRange(_tiledStore, std::uint32_t(_tiledStoreSize));
 		GX_InvalidateTexAll();
-		_texObjValid = true;
 	}
 
 	GXTexObj* GxTexture::GetTexObj()
@@ -349,6 +402,8 @@ namespace nCine::RHI::GX
 				InitTexObj(_texObj, _tiledStore, GX_TF_RGBA8, false);
 				_texObjValid = true;
 			}
+			// The EFB copy writes the tiled store and draws sample it, a linear copy would never be read
+			FreeLinearStore();
 		}
 	}
 
@@ -378,24 +433,34 @@ namespace nCine::RHI::GX
 			return;		// Level 0 only
 		}
 		Allocate(format, width, height);
-		if (data != nullptr && !_pixels.empty()) {
-			std::memcpy(_pixels.data(), data, _pixels.size());
+		if (data != nullptr) {
+			if (!_pixels.empty()) {
+				std::memcpy(_pixels.data(), data, _pixels.size());
+			} else {
+				WriteTiledRect(0, 0, width, height, static_cast<const std::uint8_t*>(data), _bytesPerPixel);
+			}
 			_contentVersion = ++_nextContentVersion;
 		}
 		if (_isPaletteTexture) {
 			GxDevice::NotifyPaletteTextureChanged(this, 0, _height);
-		} else {
-			RefreshTiledStore();
 		}
 	}
 
 	void GxTexture::TexSubImage2D(std::int32_t level, std::int32_t xoffset, std::int32_t yoffset, std::int32_t width, std::int32_t height, PixelFormat format, bool bgr, const void* data)
 	{
 		static_cast<void>(bgr);
-		if (level != 0 || data == nullptr || _pixels.empty()) {
+		if (level != 0 || data == nullptr) {
 			return;
 		}
 		const std::int32_t srcBpp = BytesPerPixel(format);
+		if (_pixels.empty()) {
+			// Only the tiled store is kept (see Allocate()), the region is written into it directly
+			if (_tiledStore != nullptr && srcBpp > 0) {
+				WriteTiledRect(xoffset, yoffset, width, height, static_cast<const std::uint8_t*>(data), srcBpp);
+				_contentVersion = ++_nextContentVersion;
+			}
+			return;
+		}
 		const std::int32_t dstBpp = _bytesPerPixel;
 		const std::int32_t copyBpp = (srcBpp < dstBpp ? srcBpp : dstBpp);
 		for (std::int32_t y = 0; y < height; y++) {
@@ -436,10 +501,6 @@ namespace nCine::RHI::GX
 		_contentVersion = ++_nextContentVersion;
 		if (_isPaletteTexture) {
 			GxDevice::NotifyPaletteTextureChanged(this, yoffset, height);
-		} else {
-			// v1 keeps the tiling simple: any sub-update re-tiles the whole level (sub-updates are rare -
-			// tileset overrides and the palette, which is intercepted above)
-			RefreshTiledStore();
 		}
 	}
 
@@ -469,8 +530,28 @@ namespace nCine::RHI::GX
 		static_cast<void>(level);
 		static_cast<void>(format);
 		static_cast<void>(bgr);
-		if (pixels != nullptr && !_pixels.empty()) {
+		if (pixels == nullptr) {
+			return;
+		}
+		if (!_pixels.empty()) {
 			std::memcpy(pixels, _pixels.data(), _pixels.size());
+		} else if (_tiledStore != nullptr && _bytesPerPixel > 0) {
+			// De-tiled from the only store kept, the inverse of WriteTiledRect()
+			const bool isCi8 = (_uploadFormat == PixelFormat::R8 && !_isRenderTarget);
+			const std::int32_t tilesX = (isCi8 ? AlignUp(_width, 8) / 8 : AlignUp(_width, 4) / 4);
+			std::uint8_t* dst = static_cast<std::uint8_t*>(pixels);
+			for (std::int32_t y = 0; y < _height; y++) {
+				for (std::int32_t x = 0; x < _width; x++, dst += _bytesPerPixel) {
+					if (isCi8) {
+						dst[0] = _tiledStore[std::size_t((y >> 2) * tilesX + (x >> 3)) * 32 + std::size_t((y & 3) * 8 + (x & 7))];
+					} else {
+						const std::uint8_t* tile = _tiledStore + std::size_t((y >> 2) * tilesX + (x >> 2)) * 64;
+						const std::int32_t i = (y & 3) * 4 + (x & 3);
+						const std::uint8_t rgba[4] = { tile[i * 2 + 1], tile[32 + i * 2 + 0], tile[32 + i * 2 + 1], tile[i * 2 + 0] };
+						std::memcpy(dst, rgba, std::size_t(_bytesPerPixel));
+					}
+				}
+			}
 		}
 	}
 
@@ -500,7 +581,7 @@ namespace nCine::RHI::GX
 		_wrap = wrap;
 		// Wrap only parameterizes GX_InitTexObj (read by InitTexObj), so the texture objects are
 		// re-initialized in place over the existing stores - the texel data is unaffected, and re-tiling
-		// the whole level through RefreshTiledStore() here was pure wasted work
+		// the whole level here was pure wasted work
 		if (_texObjValid && _tiledStore != nullptr) {
 			// Render targets always hold an RGBA8 store, whatever the upload format was (see SetRenderTarget)
 			if (_uploadFormat == PixelFormat::R8 && !_isRenderTarget) {
@@ -542,6 +623,10 @@ namespace nCine::RHI::GX
 		if (label == "Palettes"_s) {
 			_isPaletteTexture = true;
 			FreeTiledStores();
+			if (_pixels.empty() && _strideBytes > 0 && _height > 0) {
+				// Labeled after its storage was allocated - its rows are read from the linear store
+				_pixels.assign(std::size_t(_strideBytes) * std::size_t(_height), std::uint8_t(0));
+			}
 			GxDevice::RegisterPaletteTexture(this);
 		}
 	}

@@ -67,8 +67,10 @@ namespace Jazz2::UI::Menu
 		list->Add<ListItem>(_("Create Private Server"), [root]() { root->SwitchToSection<EpisodeSelectSection>(EpisodeSelectMode::OnlineMultiplayer, true); });
 #	endif
 #endif
+#if defined(WITH_LOCAL_MULTIPLAYER)
 		// TRANSLATORS: Menu item in Multiplayer section (local splitscreen multiplayer)
 		list->Add<ListItem>(_("Create Local Splitscreen Game"), [root]() { root->SwitchToSection<EpisodeSelectSection>(EpisodeSelectMode::LocalMultiplayer); });
+#endif
 		SetContent(Death::move(list));
 	}
 }

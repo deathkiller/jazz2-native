@@ -212,7 +212,8 @@ Audio backend | `N64` @m_span{m-text m-dim} (RSP mixer) @m_endspan | `AICA` | `A
 Sound effects | Yes | Yes | Yes | Yes | Yes | Yes @m_span{m-text m-dim} (needs DSP firmware, see @ref consoles-3ds-limits) @m_endspan | Yes | Yes | Yes | SDK-dependent | SDK-dependent
 Module music | Yes @m_span{m-text m-dim} (**XM64**, converted ahead, see @ref consoles-n64-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-dreamcast-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-wii-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-wii-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp) @m_endspan | Yes @m_span{m-text m-dim} (libxmp) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-psp-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-ps2-limits) @m_endspan | Yes @m_span{m-text m-dim} (libopenmpt, from source, single-threaded) @m_endspan | Yes @m_span{m-text m-dim} (libopenmpt, with libxmp packaged too, see @ref consoles-vita-limits) @m_endspan | SDK-dependent
 Underwater low-pass filter | **No** | **No** | **No** | **No** | **No** | **No** | **No** | **No** | **No** | SDK-dependent | Yes
-Local splitscreen | **No** --- needs threads | Yes | Yes | Yes | Yes | Yes @m_span{m-text m-dim} (one controller) @m_endspan | Yes @m_span{m-text m-dim} (one controller) @m_endspan | **No** --- needs threads | **No** --- needs threads | Yes | Yes
+Local splitscreen | **No** --- not enough performance | Yes | Yes | Yes | Yes | **No** --- one controller | **No** --- one controller | Yes @m_span{m-text m-dim} (two controllers) @m_endspan | **No** --- needs threads | Yes | Yes
+Minimap shown by default @m_span{m-text m-dim} (`PreferencesCache::ShowMinimap`) @m_endspan | --- | **No** --- a local game traces its track at level load, which takes seconds | **No** | **No** | Yes | Yes | Yes | **No** | --- | Yes | Yes
 Online multiplayer | **No** | **No** | **No** | **No** | Yes @m_span{m-text m-dim} (ENet only, see @ref consoles-wiiu-limits) @m_endspan | Yes @m_span{m-text m-dim} (ENet only, see @ref consoles-3ds-limits) @m_endspan | Yes @m_span{m-text m-dim} (ENet only, see @ref consoles-psp-limits) @m_endspan | **No** | **No** | Yes @m_span{m-text m-dim} (ENet only, see @ref consoles-vita-limits) @m_endspan | Yes
 Post-processing and rescale filters | **No** | **No** | **No** | **No** | Yes | **No** | **No** | **No** | Yes | Yes | Yes
 X-ray and blur-behind tile layers @m_span{m-text m-dim} (`TILEMAP_LAYER_EFFECTS`) @m_endspan | **No** --- reduced at load | **No** --- reduced at load | **No** --- reduced at load | **No** --- reduced at load | Yes | **No** --- reduced at load | **No** --- reduced at load | **No** --- reduced at load | Yes @m_span{m-text m-dim} (microcode generated, not yet run on a console) @m_endspan | Yes | Yes
@@ -789,6 +790,12 @@ and serial output is block-buffered, so a crash loses everything since the last 
     <b>"Particle Quality"</b> option in Options > Graphics (@ref Jazz2::ParticleQuality, all
     platforms) reduces further: <em>Low</em> halves bursts and weather, <em>Off</em> drops debris and
     weather, <em>High</em> is unrestricted.
+-   <b>Video memory is shared by the framebuffers, the vertex buffer and every texture</b>, and a texture
+    store is padded up to powers of two (about a third of what the sprite sheets take). The stores are a
+    cache of the host copies: the least recently used ones are dropped when it runs out (and rebuilt when
+    drawn again), and the smaller ones are placed into the padding of the paletted, nearest-filtered ones
+    (see @ref nCine::RHI::PVR::PvrTexture). Splitscreen fills it up: 2-player `xmas99/xmas3` keeps under
+    100 KB free.
 -   After every level load the log has a line
     `Memory (level loaded): heap … VRAM … sound RAM …` (see @ref nCine::Backends::DcPlatform).
 
@@ -1897,8 +1904,8 @@ Black        | Never --- none of the executable ran: the loader, the file or the
 
 <b>Threads and saving</b>
 
--   <b>Threads are off</b>, so multiplayer @m_span{m-text m-dim} (including local splitscreen)
-    @m_endspan is compiled out and asset loading is synchronous.
+-   <b>Threads are off</b>, so online multiplayer is compiled out and asset loading is synchronous. Local
+    splitscreen runs no thread of its own and works, for the two controller ports.
 -   <b>Saves need writable storage.</b> Preferences and progress go to a memory card
     @m_span{m-text m-dim} (`mc0:/Jazz2/`, the first usable slot, with the `icon.sys` the console's browser
     needs or it shows "Corrupted Data") @m_endspan --- or, when booted from removable storage, next to the

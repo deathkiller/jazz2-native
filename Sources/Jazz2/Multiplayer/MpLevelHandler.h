@@ -848,6 +848,7 @@ namespace Jazz2::Multiplayer
 		Vector2i _minimapBoundsMin;									// Minimap extent in tiles (covers the whole area players can reach; synced to clients)
 		Vector2i _minimapBoundsMax;
 		bool _raceCheckpointsOrdered;								// Whether _orderedRaceCheckpoints come from authored waypoints (trusted for progress-based ranking)
+		bool _trackCheckpointsBuilt;								// Whether BuildTrackCheckpoints() ran for the current level and game mode
 		SmallVector<PendingSfx, 0> _pendingSfx;
 #if defined(WITH_AUDIO)
 		SmallVector<TrackedSfx, 0> _trackedSfx;
@@ -975,6 +976,7 @@ namespace Jazz2::Multiplayer
 		void SendLevelStateToAllPlayers();
 		void ResetAllPlayerStats();
 		Vector2f GetSpawnPoint(PlayerType playerType, std::uint8_t team = 0);
+		bool IsTrackNeeded() const;
 		void BuildTrackCheckpoints();
 		void ConsolidateRaceCheckpoints();
 		void ConsolidateOrderedRaceCheckpoints();

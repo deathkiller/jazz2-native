@@ -10,6 +10,8 @@
 
 #if defined(WITH_MULTIPLAYER)
 #	include "CreateServerOptionsSection.h"
+#endif
+#if defined(WITH_LOCAL_MULTIPLAYER)
 #	include "CreateLocalGameOptionsSection.h"
 #endif
 
@@ -529,11 +531,13 @@ namespace Jazz2::UI::Menu
 			levelName = "unknown/"_s + selectedItem.LevelName;
 		}
 
-#if defined(WITH_MULTIPLAYER)
+#if defined(WITH_LOCAL_MULTIPLAYER)
 		if (_localGame) {
 			_root->SwitchToSection<CreateLocalGameOptionsSection>(levelName, nullptr);
 			return;
 		}
+#endif
+#if defined(WITH_MULTIPLAYER)
 		if (_multiplayer) {
 			_root->SwitchToSection<CreateServerOptionsSection>(levelName, nullptr, _privateServer);
 			return;

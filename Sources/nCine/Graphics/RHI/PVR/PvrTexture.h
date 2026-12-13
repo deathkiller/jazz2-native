@@ -247,6 +247,9 @@ namespace nCine::RHI::PVR
 		/** @brief Returns the number of bytes occupied by one texel of the given format (0 if unsupported) */
 		static std::int32_t BytesPerPixel(PixelFormat format);
 
+		/** @brief Returns the video memory currently free inside the padding of other textures' stores, in bytes, see @ref LendPadding() */
+		static std::size_t GetFreePaddingSize();
+
 	private:
 		static std::uint32_t _nextHandle;
 		static std::uint32_t _nextContentVersion;
@@ -328,6 +331,47 @@ namespace nCine::RHI::PVR
 		void Allocate(PixelFormat format, std::int32_t width, std::int32_t height);
 		void RefreshVramStore();
 		void FreeVramStores();
+		/** @brief Gives the main VRAM store back - to the texture whose padding it lives in, or to the system */
+		void ReleaseVram();
+
+		/**
+			@brief Lends the parts of the padding of this texture's store that it never samples to other stores
+
+			The PowerVR samples only power-of-two textures, so every store is padded up to the next power of two
+			on both axes - which wastes about a third of the video memory the sprite sheets take up. A twiddled
+			store is laid out in Morton order (one square of the shorter side after another), where every aligned
+			power-of-two run of texels is a rectangle of the image, so the runs that lie wholly outside the image
+			are free memory in one piece. Smaller stores are placed there instead of in memory of their own.
+			Only an 8bpp store qualifies (one texel per byte, so a run of texels is a run of bytes) and only with
+			nearest filtering: bilinear sampling reads neighbors past the image's edges, with the hardware's default
+			wrap mode even from the opposite side of the store. The column and the row right next to the image stay
+			unlent anyway, for coordinates that land exactly on its edge.
+		*/
+		void LendPadding();
+		/** @brief Takes the lent padding back, evicting the stores that were placed there (they are rebuilt when used again) */
+		void RevokePadding();
+
+		// The texture whose padding holds the main store, or nullptr if it has memory of its own
+		PvrTexture* _vramHost;
+		std::uint32_t _vramHostOffset;
+		std::uint32_t _vramLog2Size;
+		// Whether parts of the padding of this texture's store are lent out (see LendPadding())
+		bool _lendsPadding;
+
+		/** @brief Free run of video memory inside the padding of a store, a naturally aligned power of two bytes long */
+		struct PaddingBlock {
+			PvrTexture* Host;
+			std::uint32_t Offset;
+			std::uint32_t Log2Size;
+		};
+		static SmallVector<PaddingBlock, 0> _paddingBlocks;
+
+		static void CollectPaddingBlocks(PvrTexture* host, std::uint32_t squareOffset, std::uint32_t localOffset, std::uint32_t log2Size,
+			std::int32_t squareX, std::int32_t squareY, std::int32_t usedWidth, std::int32_t usedHeight);
+		/** @brief Takes the smallest lent block that fits @p size bytes, splitting it like a buddy allocator, or returns `nullptr` */
+		pvr_ptr_t AllocateFromPadding(std::size_t size);
+		/** @brief Returns a block to the pool, merging it with its free buddy as long as there is one */
+		static void ReturnPaddingBlock(PvrTexture* host, std::uint32_t offset, std::uint32_t log2Size);
 
 		/** @brief Returns the size of the linear (uncompressed) level-0 image in bytes */
 		inline std::int32_t RawPixelsSize() const {

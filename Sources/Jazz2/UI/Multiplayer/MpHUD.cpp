@@ -1313,6 +1313,13 @@ namespace Jazz2::UI::Multiplayer
 	{
 		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
 
+		// A local game doesn't trace the track while the minimap is hidden (see MpLevelHandler::IsTrackNeeded()), so
+		// it's done the first time it's shown
+		if (mpLevelHandler->_isLocalSession && PreferencesCache::ShowMinimap && !mpLevelHandler->_trackCheckpointsBuilt &&
+			mpLevelHandler->IsTrackNeeded()) {
+			mpLevelHandler->BuildTrackCheckpoints();
+		}
+
 		const auto& checkpoints = mpLevelHandler->_orderedRaceCheckpoints;
 		if (checkpoints.size() < 2 || !PreferencesCache::ShowMinimap || mpLevelHandler->_console->IsVisible()) {
 			return;
@@ -1375,7 +1382,12 @@ namespace Jazz2::UI::Multiplayer
 		const float innerW = boxW - 2.0f * Pad, innerH = boxH - 2.0f * Pad;
 		const float scale = std::min(innerW / spanX, innerH / spanY);
 		const Vector2f drawnSize(spanX * scale, spanY * scale);
-		const Vector2f origin(boxX + Pad + (innerW - drawnSize.X) * 0.5f, boxY + Pad + (innerH - drawnSize.Y) * 0.5f);
+		// Where the track starts inside the box, computed apart from where the box is: the cached track textures are
+		// keyed by its exact bits, and subtracting the box position back out of a screen-space origin rounds differently
+		// for each splitscreen viewport, so the viewports kept invalidating each other's textures (rasterizing the track
+		// twice a frame cost 73 ms on the GameCube)
+		const Vector2f localOrigin(Pad + (innerW - drawnSize.X) * 0.5f, Pad + (innerH - drawnSize.Y) * 0.5f);
+		const Vector2f origin(boxX + localOrigin.X, boxY + localOrigin.Y);
 
 		auto toMinimap = [&](Vector2f world) -> Vector2f {
 			return Vector2f(origin.X + (world.X - mn.X) * scale, origin.Y + (world.Y - mn.Y) * scale);
@@ -1398,7 +1410,7 @@ namespace Jazz2::UI::Multiplayer
 		{
 			const std::int32_t texWidth = (std::int32_t)std::ceil(boxW);
 			const std::int32_t texHeight = (std::int32_t)std::ceil(boxH);
-			RefreshMinimapTrackTextures(texWidth, texHeight, origin - Vector2f(boxX, boxY), mn, scale, 1.8f, 2.6f);
+			RefreshMinimapTrackTextures(texWidth, texHeight, localOrigin, mn, scale, 1.8f, 2.6f);
 			if (_minimapTrackTexture != nullptr && _minimapTrackShadowTexture != nullptr) {
 				Vector2f boxPos(boxX, boxY);
 				Vector2f texSize((float)texWidth, (float)texHeight);
