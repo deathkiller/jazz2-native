@@ -14,10 +14,11 @@
 #include "../../../nCine/Application.h"
 #include "../../../nCine/Input/IInputManager.h"
 
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Graphics/RenderQueue.h"
 #include "../../../nCine/Graphics/Texture.h"
 #include "../../../nCine/Graphics/RHI/RhiFwd.h"	// RHI_CAP_SHADERS (a header macro, not a build define)
+
+#include <Core/I18n.h>
 
 #include <algorithm>
 #include <cmath>

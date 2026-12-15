@@ -14,7 +14,6 @@
 #	include "Scripting/LevelScriptLoader.h"
 #endif
 
-#include "../nCine/I18n.h"
 #include "../nCine/MainApplication.h"
 #include "../nCine/ServiceLocator.h"
 #include "../nCine/tracy.h"
@@ -44,6 +43,7 @@
 #include <Containers/StaticArray.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/MemoryStream.h>
 #include <Utf8.h>
 

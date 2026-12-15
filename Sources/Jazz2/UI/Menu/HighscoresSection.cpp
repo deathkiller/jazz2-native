@@ -6,7 +6,13 @@
 #include "../../PreferencesCache.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
+
+#include <Containers/DateTime.h>
+#include <Containers/StringConcatenable.h>
+#include <Containers/StringUtils.h>
+#include <Core/I18n.h>
+#include <IO/Compression/DeflateStream.h>
+#include <Utf8.h>
 
 #if defined(DEATH_TARGET_ANDROID)
 #	include "../../../nCine/Backends/Android/AndroidApplication.h"
@@ -15,11 +21,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <Containers/DateTime.h>
-#include <Containers/StringConcatenable.h>
-#include <Containers/StringUtils.h>
-#include <IO/Compression/DeflateStream.h>
-#include <Utf8.h>
 
 using namespace Death::IO::Compression;
 using namespace Jazz2::UI::Menu::Resources;

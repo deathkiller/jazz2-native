@@ -20,7 +20,6 @@
 #	include <unistd.h>
 #endif
 
-#include "nCine/I18n.h"
 #if defined(DEATH_TARGET_PSP)
 #	include "nCine/Backends/Psp/PspNetwork.h"
 #endif
@@ -32,6 +31,8 @@
 #include "nCine/Graphics/BinaryShaderCache.h"
 #include "nCine/Graphics/RenderResources.h"
 #include "nCine/Input/IInputEventHandler.h"
+
+#include <Core/I18n.h>
 #include <Threading/Thread.h>
 
 #include "Jazz2/IRootController.h"
@@ -2147,7 +2148,8 @@ void GameEventHandler::OnAfterInitialize()
 		auto& resolver = ContentResolver::Get();
 		auto& i18n = I18n::Get();
 		StringView userContentPath = resolver.GetUserContentPath();
-		if ((userContentPath.empty() || !i18n.LoadFromFile(fs::CombinePath({ userContentPath, "Translations"_s, String(PreferencesCache::Language + ".mo"_s) }))) &&
+		// Custom translations are read, not mapped, so translators can overwrite them while the game runs
+		if ((userContentPath.empty() || !i18n.LoadFromFile(fs::CombinePath({ userContentPath, "Translations"_s, String(PreferencesCache::Language + ".mo"_s) }), I18n::LoadMode::ReadIntoMemory)) &&
 			!i18n.LoadFromFile(fs::CombinePath({ resolver.GetCachePath(), "Translations"_s, String(PreferencesCache::Language + ".mo"_s) }))) {
 			i18n.LoadFromFile(fs::CombinePath({ resolver.GetContentPath(), "Translations"_s, String(PreferencesCache::Language + ".mo"_s) }));
 		}

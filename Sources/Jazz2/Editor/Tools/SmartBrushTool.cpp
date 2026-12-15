@@ -7,7 +7,7 @@
 #include "../Smart/SmartTileModel.h"
 #include "../../Tiles/TileMap.h"
 
-#include "../../../nCine/I18n.h"
+#include <Core/I18n.h>
 
 #include <algorithm>
 #include <cmath>

@@ -5,24 +5,25 @@
 #include "UI/DiscordRpcClient.h"
 
 #include "../nCine/Application.h"
-#include "../nCine/I18n.h"
 #include "../nCine/Base/FrameStatistics.h"
 #include "../nCine/Base/FrameTimer.h"
 #include "../nCine/Base/Random.h"
 #include "../nCine/Graphics/RHI/RhiFwd.h"	// RHI_LOW_POWER_GPU (a header macro, not a build define)
 
-#include <algorithm>
-#include <cmath>
-#include <cstring>
 #include <Containers/SmallVector.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringStl.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <Cpu.h>
 #include <Environment.h>
+#include <IO/Compression/DeflateStream.h>
 #include <IO/FileSystem.h>
 #include <IO/MemoryStream.h>
-#include <IO/Compression/DeflateStream.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
 
 #if defined(DEATH_TARGET_ANDROID)
 #	include "../nCine/Backends/Android/AndroidApplication.h"
@@ -2187,37 +2188,74 @@ namespace
 	}
 #endif
 
+	// A language tag in the spelling of POSIX locales and gettext catalogs: "pt-br" is "pt_BR" and "zh-hant-tw" is "zh_Hant_TW"
+	static String ToPosixLanguageName(StringView language)
+	{
+		String result{language};
+		std::size_t subtagStart = 0;
+		for (std::size_t i = 0; i <= result.size(); i++) {
+			if (i == result.size() || result[i] == '-') {
+				const std::size_t length = i - subtagStart;
+				if (subtagStart > 0 && (length == 2 || length == 4)) {
+					// A region in uppercase, a script capitalized
+					for (std::size_t j = subtagStart; j < (length == 2 ? i : subtagStart + 1); j++) {
+						if (result[j] >= 'a' && result[j] <= 'z') {
+							result[j] = char(result[j] - 'a' + 'A');
+						}
+					}
+				}
+				if (i < result.size()) {
+					result[i] = '_';
+				}
+				subtagStart = i + 1;
+			}
+		}
+		return result;
+	}
+
 	void PreferencesCache::TryLoadPreferredLanguage()
 	{
 		auto& i18n = I18n::Get();
 		auto& resolver = ContentResolver::Get();
 		StringView userContentPath = resolver.GetUserContentPath();
 
+		auto tryLoad = [&](StringView language) {
+			if (language.empty() || language.size() >= sizeof(PreferencesCache::Language)) {
+				return false;
+			}
+			String fileName(language + ".mo"_s);
+			// Custom translations are read, not mapped, so translators can overwrite them while the game runs
+			if ((!userContentPath.empty() && i18n.LoadFromFile(fs::CombinePath({ userContentPath, "Translations"_s, fileName }), I18n::LoadMode::ReadIntoMemory)) ||
+				i18n.LoadFromFile(fs::CombinePath({ resolver.GetCachePath(), "Translations"_s, fileName })) ||
+				i18n.LoadFromFile(fs::CombinePath({ resolver.GetContentPath(), "Translations"_s, fileName }))) {
+				std::memcpy(PreferencesCache::Language, language.data(), language.size());
+				std::memset(PreferencesCache::Language + language.size(), '\0', sizeof(PreferencesCache::Language) - language.size());
+				return true;
+			}
+			return false;
+		};
+
+		// The tags are lowercase with "-", e.g. "pt-br"
 		Array<String> languages = I18n::GetPreferredLanguages();
-		for (String language : languages) {
-			if (!language.empty() && language.size() < sizeof(PreferencesCache::Language)) {
-				if (language == "en"_s) {
-					break;
-				}
-				if ((!userContentPath.empty() && i18n.LoadFromFile(fs::CombinePath({ userContentPath, "Translations"_s, String(language + ".mo"_s) }))) ||
-					i18n.LoadFromFile(fs::CombinePath({ resolver.GetCachePath(), "Translations"_s, String(language + ".mo"_s) })) ||
-					i18n.LoadFromFile(fs::CombinePath({ resolver.GetContentPath(), "Translations"_s, String(language + ".mo"_s) }))) {
-					std::memcpy(PreferencesCache::Language, language.data(), language.size());
-					std::memset(PreferencesCache::Language + language.size(), '\0', sizeof(PreferencesCache::Language) - language.size());
-					break;
-				}
+		for (const String& language : languages) {
+			// English is built in
+			if (language == "en"_s) {
+				break;
+			}
+			if (tryLoad(language)) {
+				break;
 			}
 
 			StringView baseLanguage = I18n::TryRemoveLanguageSpecifiers(language);
-			if (baseLanguage != language && !baseLanguage.empty() && baseLanguage.size() < sizeof(PreferencesCache::Language)) {
+			if (baseLanguage != language) {
+				// Translation files with a region are usually named like POSIX locales ("pt_BR.mo")
+				if (tryLoad(ToPosixLanguageName(language))) {
+					break;
+				}
 				if (baseLanguage == "en"_s) {
 					break;
 				}
-				if ((!userContentPath.empty() && i18n.LoadFromFile(fs::CombinePath({ userContentPath, "Translations"_s, String(baseLanguage + ".mo"_s) }))) ||
-					i18n.LoadFromFile(fs::CombinePath({ resolver.GetCachePath(), "Translations"_s, String(baseLanguage + ".mo"_s) })) ||
-					i18n.LoadFromFile(fs::CombinePath({ resolver.GetContentPath(), "Translations"_s, String(baseLanguage + ".mo"_s) }))) {
-					std::memcpy(PreferencesCache::Language, baseLanguage.data(), baseLanguage.size());
-					std::memset(PreferencesCache::Language + baseLanguage.size(), '\0', sizeof(PreferencesCache::Language) - baseLanguage.size());
+				if (tryLoad(baseLanguage)) {
 					break;
 				}
 			}

@@ -2,7 +2,8 @@
 #include "MenuResources.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
+
+#include <Core/I18n.h>
 
 // Rendering backend (RHI) currently compiled in. The non-OpenGL backends take precedence; the OpenGL family
 // backend reports which of its profiles was built (see `NCINE_RHI_GL_PROFILE`).

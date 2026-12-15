@@ -5,9 +5,10 @@
 #include "MenuResources.h"
 #include "MainMenu.h"
 
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Graphics/BinaryShaderCache.h"
 #include "../../../nCine/Graphics/RenderResources.h"
+
+#include <Core/I18n.h>
 
 using namespace Jazz2::UI::Menu::Resources;
 using namespace nCine;

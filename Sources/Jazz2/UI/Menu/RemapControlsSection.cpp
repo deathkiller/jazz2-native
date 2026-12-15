@@ -4,9 +4,10 @@
 #include "../../PreferencesCache.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/FrameTimer.h"
 #include "../../../nCine/Input/JoyMapping.h"
+
+#include <Core/I18n.h>
 
 #include <algorithm>
 #include <cstring>

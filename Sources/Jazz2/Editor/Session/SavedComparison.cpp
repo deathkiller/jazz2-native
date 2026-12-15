@@ -11,9 +11,8 @@
 #include "../../UI/Windows/Theme.h"
 #include "../UI/EditorUi.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/DateTime.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 
 #include <algorithm>

@@ -4,9 +4,10 @@
 
 #include "../ServerInitialization.h"
 #include "../../Actors/Player.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/Algorithms.h"
 #include "../../../nCine/Base/Random.h"
+
+#include <Core/I18n.h>
 
 #include <float.h>
 #include <algorithm>

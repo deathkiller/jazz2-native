@@ -19,7 +19,6 @@
 #endif
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 
 #if defined(DEATH_TARGET_ANDROID)
 #	include "../../../nCine/Backends/Android/AndroidApplication.h"
@@ -27,6 +26,7 @@
 #endif
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <Environment.h>
 #include <Utf8.h>
 

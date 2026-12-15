@@ -10,7 +10,6 @@
 #include "../../Multiplayer/NetworkManagerBase.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/FrameTimer.h"
 
 #if defined(DEATH_TARGET_ANDROID)
@@ -19,6 +18,7 @@
 #endif
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 
 using namespace Death::IO;
 using namespace Jazz2::UI::Menu::Resources;

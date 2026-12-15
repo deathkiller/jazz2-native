@@ -9,9 +9,9 @@
 #include "../../PreferencesCache.h"
 #include "../../Multiplayer/NetworkManager.h"
 
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/Random.h"
 
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 using namespace Jazz2::Multiplayer;

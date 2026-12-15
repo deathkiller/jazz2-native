@@ -12,7 +12,6 @@
 #include "../../Formats/LevelPreview.h"
 #include "../../Formats/TileSetFile.h"
 
-#include "../../../nCine/I18n.h"
 #if defined(WITH_THREADS)
 #	include "../../../nCine/Threading/ThreadSync.h"
 #endif
@@ -20,6 +19,7 @@
 #include <Containers/DateTime.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 
 #include <algorithm>

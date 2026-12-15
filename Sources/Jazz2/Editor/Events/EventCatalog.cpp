@@ -8,11 +8,11 @@
 #include "../../Compatibility/JJ2Level.h"
 // Before I18n.h, its _f() formats through Death::format()
 #include "../../../nCine/Base/Algorithms.h"
-#include "../../../nCine/I18n.h"
 
 #include <Containers/SmallVector.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 #include <algorithm>

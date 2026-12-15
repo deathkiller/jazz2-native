@@ -6,7 +6,6 @@
 #include "../../PreferencesCache.h"
 
 #include "../../../nCine/Base/FrameTimer.h"
-#include "../../../nCine/I18n.h"
 
 #if defined(WITH_MULTIPLAYER)
 #	include "CreateServerOptionsSection.h"
@@ -16,6 +15,7 @@
 #endif
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <IO/MemoryStream.h>
 #include <IO/Compression/DeflateStream.h>
 

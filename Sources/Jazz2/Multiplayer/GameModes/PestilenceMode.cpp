@@ -4,9 +4,10 @@
 
 #include "../ServerInitialization.h"
 #include "../../Actors/Player.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/FrameTimer.h"
 #include "../../../nCine/Base/Random.h"
+
+#include <Core/I18n.h>
 
 #include <algorithm>
 

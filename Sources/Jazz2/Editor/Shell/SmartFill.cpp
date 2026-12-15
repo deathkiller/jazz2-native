@@ -10,15 +10,17 @@
 #include "../Smart/SmartTileModel.h"
 #include "../../Formats/TileSetFile.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <Cryptography/xxHash.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
+
+using Death::_fx;
+using Death::_x;
 
 namespace Jazz2::Editor
 {

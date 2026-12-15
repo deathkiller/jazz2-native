@@ -1,8 +1,9 @@
 #include "RescaleModeSection.h"
 #include "../../PreferencesCache.h"
 
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Graphics/RHI/RhiFwd.h"	// RHI_CAP_POSTPROCESSING (a header macro, not a build define)
+
+#include <Core/I18n.h>
 
 namespace Jazz2::UI::Menu
 {

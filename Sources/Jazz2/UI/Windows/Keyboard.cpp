@@ -4,9 +4,8 @@
 
 #include "Surface.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 
 #include <cstring>
 

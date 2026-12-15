@@ -19,10 +19,10 @@
 #include "../../PreferencesCache.h"
 
 #include "../../../nCine/Graphics/Texture.h"
-#include "../../../nCine/I18n.h"
 
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 
 #include <algorithm>

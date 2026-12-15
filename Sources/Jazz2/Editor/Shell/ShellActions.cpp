@@ -12,9 +12,8 @@
 #include "../Document/Commands.h"
 #include "../Document/DocumentChanges.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 using namespace Death::Containers::Literals;

@@ -5,11 +5,12 @@
 #include "../../PreferencesCache.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
+
+#include <Core/I18n.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <cmath>
-#include <Utf8.h>
 
 using namespace Jazz2::UI::Menu::Resources;
 

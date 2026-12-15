@@ -3,9 +3,11 @@
 #if defined(WITH_EDITOR)
 
 #include "../../AnimState.h"
-#include "../../../nCine/I18n.h"
 
-using namespace nCine;
+#include <Core/I18n.h>
+
+using namespace Death::Containers;
+using Death::_x;
 
 namespace Jazz2::Editor::EventCatalogParts
 {

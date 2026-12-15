@@ -5,8 +5,9 @@
 #include "MenuResources.h"
 #include "../../PreferencesCache.h"
 
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/Algorithms.h"
+
+#include <Core/I18n.h>
 
 using namespace Jazz2::UI::Menu::Resources;
 

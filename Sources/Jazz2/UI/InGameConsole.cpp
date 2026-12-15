@@ -5,7 +5,6 @@
 #include "../PreferencesCache.h"
 
 #include "../../nCine/Application.h"
-#include "../../nCine/I18n.h"
 #include "../../nCine/Graphics/RenderQueue.h"
 #include "../../nCine/Input/IInputManager.h"
 
@@ -15,6 +14,7 @@
 #endif
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 namespace Jazz2::UI

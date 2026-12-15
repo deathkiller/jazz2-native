@@ -7,9 +7,9 @@
 #include "../../PreferencesCache.h"
 #include "../../Tiles/TileCollisionParams.h"
 #include "../../Tiles/TileMap.h"
-#include "../../../nCine/I18n.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 
 #include <algorithm>
 #include <cmath>

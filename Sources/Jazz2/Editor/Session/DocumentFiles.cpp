@@ -36,12 +36,12 @@
 #endif
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Graphics/IGfxDevice.h"
 
 #include <Containers/DateTime.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 #include <Utf8.h>
 

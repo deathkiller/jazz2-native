@@ -6,7 +6,7 @@
 #include "../Input/ActionIds.h"
 #include "../Runtime/TileDrawing.h"
 
-#include "../../../nCine/I18n.h"
+#include <Core/I18n.h>
 
 #include <algorithm>
 #include <cmath>

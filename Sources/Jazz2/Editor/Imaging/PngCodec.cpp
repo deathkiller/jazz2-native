@@ -2,14 +2,15 @@
 
 #if defined(WITH_EDITOR)
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 
+using namespace Death::Containers;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
 using namespace nCine;
+using Death::_x;
 
 namespace Jazz2::Editor
 {

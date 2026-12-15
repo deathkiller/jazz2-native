@@ -5,7 +5,7 @@
 #include "EpisodeSelectSection.h"
 #include "ServerSelectSection.h"
 
-#include "../../../nCine/I18n.h"
+#include <Core/I18n.h>
 
 #if defined(DEATH_TARGET_DOS) && defined(WITH_ONLINE_MULTIPLAYER)
 #	include "SimpleMessageSection.h"

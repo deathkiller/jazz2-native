@@ -8,12 +8,13 @@
 
 #include "../../../nCine/Application.h"
 #include "../../../nCine/Base/FrameTimer.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Graphics/RHI/RhiFwd.h"	// RHI_CAP_POSTPROCESSING (a header macro, not a build define)
 
-#include <algorithm>
+#include <Core/I18n.h>
 #include <Environment.h>
 #include <Utf8.h>
+
+#include <algorithm>
 
 #if defined(DEATH_TARGET_ANDROID)
 #	include "../../../nCine/Backends/Android/AndroidApplication.h"

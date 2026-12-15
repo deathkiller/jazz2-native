@@ -153,6 +153,8 @@ namespace Jazz2::UI
 			return;
 		}
 
+		AddMissingLowercase();
+
 		// The atlas holds one palette index per pixel, with index 0 standing for no pixel at all. The PowerVR
 		// samples such an image directly - a paletted texture is one of its native formats - so there it is
 		// uploaded as it is and the hardware resolves the colors, which costs a quarter of the video memory
@@ -210,6 +212,8 @@ namespace Jazz2::UI
 			}
 		}
 
+		AddMissingLowercase();
+
 		_texture = std::make_unique<Texture>(name, Texture::Format::RGBA8, width, height);
 		_texture->LoadFromTexels(pixels, 0, 0, width, height);
 		_texture->SetMinFiltering(SamplerFilter::Linear);
@@ -243,6 +247,48 @@ namespace Jazz2::UI
 
 		auto it = _unicodeChars.find(std::uint32_t(c));
 		return (it != _unicodeChars.end() ? it->second : _asciiChars[0]);
+	}
+
+	void Font::AddMissingLowercase()
+	{
+		// The fonts of the game have only the capitals of Cyrillic, so translations and language names can be written
+		// in normal case and still be drawn. Done once here, so GetGlyph() stays a single lookup.
+		auto alias = [this](char32_t lower, char32_t upper) {
+			if (_unicodeChars.find(std::uint32_t(lower)) != _unicodeChars.end()) {
+				return;
+			}
+			auto it = _unicodeChars.find(std::uint32_t(upper));
+			if (it != _unicodeChars.end()) {
+				// Copied first, inserting can move the elements
+				const FontFormat::Glyph glyph = it->second;
+				_unicodeChars[std::uint32_t(lower)] = glyph;
+			}
+		};
+
+		// Cyrillic: а-я, ѐ-џ and ґ
+		for (char32_t c = 0x0430; c <= 0x044F; c++) {
+			alias(c, c - 0x20);
+		}
+		for (char32_t c = 0x0450; c <= 0x045F; c++) {
+			alias(c, c - 0x50);
+		}
+		alias(0x0491, 0x0490);
+
+		// Greek: α-ρ, σ-ϋ, final ς and the letters with tonos
+		for (char32_t c = 0x03B1; c <= 0x03C1; c++) {
+			alias(c, c - 0x20);
+		}
+		for (char32_t c = 0x03C3; c <= 0x03CB; c++) {
+			alias(c, c - 0x20);
+		}
+		alias(0x03C2, 0x03A3);
+		alias(0x03AC, 0x0386);
+		alias(0x03AD, 0x0388);
+		alias(0x03AE, 0x0389);
+		alias(0x03AF, 0x038A);
+		alias(0x03CC, 0x038C);
+		alias(0x03CD, 0x038E);
+		alias(0x03CE, 0x038F);
 	}
 
 	Vector2f Font::MeasureChar(char32_t c) const

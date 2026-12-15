@@ -4,8 +4,9 @@
 
 #include "../ServerInitialization.h"
 #include "../../Actors/Player.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/FrameTimer.h"
+
+#include <Core/I18n.h>
 
 namespace Jazz2::Multiplayer::GameModes
 {

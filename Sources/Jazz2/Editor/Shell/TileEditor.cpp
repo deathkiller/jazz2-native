@@ -22,9 +22,8 @@
 #include "../../Formats/TileSetFile.h"
 #include "../../Tiles/TileMap.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <Cryptography/xxHash.h>
 #include <IO/FileSystem.h>
 

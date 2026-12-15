@@ -205,6 +205,11 @@ namespace Death { namespace IO {
 		return {};
 	}
 
+	AAssetManager* AndroidAssetStream::GetAssetManager()
+	{
+		return (_nativeActivity != nullptr ? _nativeActivity->assetManager : nullptr);
+	}
+
 	const char* AndroidAssetStream::GetInternalDataPath()
 	{
 		return _nativeActivity->internalDataPath;

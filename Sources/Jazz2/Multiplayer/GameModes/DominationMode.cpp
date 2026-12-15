@@ -5,9 +5,10 @@
 #include "../ServerInitialization.h"
 #include "../../Actors/Player.h"
 #include "../../UI/Font.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/Algorithms.h"
 #include "../../../nCine/Base/FrameTimer.h"
+
+#include <Core/I18n.h>
 
 #include <float.h>
 #include <cstring>

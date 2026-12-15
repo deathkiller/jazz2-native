@@ -1,18 +1,19 @@
 #include "LanguageSelectSection.h"
 #include "../../PreferencesCache.h"
-#include "../../../nCine/I18n.h"
 
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 
 namespace Jazz2::UI::Menu
 {
 	// Applies the chosen language and recreates the menu (or leaves the section on failure)
-	static void ApplyLanguage(IMenuContainer* root, const String& fileName)
+	static void ApplyLanguage(IMenuContainer* root, const String& fileName, bool isCustom)
 	{
 		bool success = false;
 		if (!fileName.empty()) {
-			if (I18n::Get().LoadFromFile(fileName)) {
+			// Custom translations are read, not mapped, so translators can overwrite them while the game runs
+			if (I18n::Get().LoadFromFile(fileName, isCustom ? I18n::LoadMode::ReadIntoMemory : I18n::LoadMode::MapIfPossible)) {
 				auto language = fs::GetFileNameWithoutExtension(fileName);
 				std::memcpy(PreferencesCache::Language, language.data(), language.size());
 				std::memset(PreferencesCache::Language + language.size(), 0, sizeof(PreferencesCache::Language) - language.size());
@@ -48,7 +49,7 @@ namespace Jazz2::UI::Menu
 		auto list = std::make_unique<ScrollView>();
 
 		// Default (built-in English)
-		list->Add<ListItem>("English \f[c:#707070]· en"_s, [root]() { ApplyLanguage(root, {}); });
+		list->Add<ListItem>("English \f[c:#707070]· en"_s, [root]() { ApplyLanguage(root, {}, false); });
 
 		std::int32_t selectedIndex = 0;
 		std::int32_t nextIndex = 1;
@@ -71,12 +72,13 @@ namespace Jazz2::UI::Menu
 			String displayName = isCustom
 				? String{I18n::GetLanguageName(language) + " \f[c:#707070]· "_s + language + "⁺"_s}
 				: String{I18n::GetLanguageName(language) + " \f[c:#707070]· "_s + language};
-			if (language == StringView(PreferencesCache::Language)) {
+			// The saved name keeps the case of its file ("pt_BR"), the one here is lowercase
+			if (StringUtils::equalsIgnoreCase(language, StringView(PreferencesCache::Language))) {
 				selectedIndex = nextIndex;
 			}
 
 			String fileName = languageFile;
-			list->Add<ListItem>(displayName, [root, fileName]() { ApplyLanguage(root, fileName); });
+			list->Add<ListItem>(displayName, [root, fileName, isCustom]() { ApplyLanguage(root, fileName, isCustom); });
 			nextIndex++;
 		};
 

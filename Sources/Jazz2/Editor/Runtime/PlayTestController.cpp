@@ -18,10 +18,10 @@
 #include "../../Tiles/TileMap.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Graphics/Viewport.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <IO/MemoryStream.h>
 
 #include <algorithm>

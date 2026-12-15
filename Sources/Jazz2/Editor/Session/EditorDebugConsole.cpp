@@ -36,11 +36,11 @@
 #include "../../Tiles/TileMap.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/FrameStatistics.h"
 
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 #include <IO/MemoryStream.h>
 

@@ -7,7 +7,8 @@
 #include "../../UI/Canvas.h"
 
 #include "../../../nCine/Base/Algorithms.h"
-#include "../../../nCine/I18n.h"
+
+#include <Core/I18n.h>
 
 #include <algorithm>
 #include <cmath>

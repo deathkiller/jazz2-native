@@ -63,13 +63,13 @@
 #include "../Tiles/TileMap.h"
 
 #include "../../nCine/Application.h"
-#include "../../nCine/I18n.h"
 #include "../../nCine/Graphics/IGfxDevice.h"
 #include "../../nCine/Graphics/Viewport.h"
 #include "../../nCine/Input/IInputManager.h"
 
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 
 #include <algorithm>

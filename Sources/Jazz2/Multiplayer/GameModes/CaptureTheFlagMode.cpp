@@ -5,7 +5,9 @@
 #include "../ServerInitialization.h"
 #include "../Teams.h"
 
-#include "../../../nCine/I18n.h"
+#include <Core/I18n.h>
+
+using Death::_;
 
 namespace Jazz2::Multiplayer::GameModes
 {

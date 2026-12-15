@@ -7,7 +7,9 @@
 #include "../../PreferencesCache.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
+
+#include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 
 #if defined(DEATH_TARGET_ANDROID)
 #	include "../../../nCine/Backends/Android/AndroidApplication.h"
@@ -15,7 +17,6 @@
 #endif
 
 #include <algorithm>
-#include <Containers/StringConcatenable.h>
 
 using namespace Jazz2::UI::Menu::Resources;
 

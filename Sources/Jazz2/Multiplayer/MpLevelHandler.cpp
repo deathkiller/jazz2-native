@@ -22,7 +22,6 @@
 #endif
 
 #include "../../nCine/Application.h"
-#include "../../nCine/I18n.h"
 #include "../../nCine/Base/Random.h"
 #include "../../nCine/Primitives/Half.h"
 
@@ -58,6 +57,7 @@
 #include <Containers/StaticArray.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/MemoryStream.h>
 #include <IO/Compression/DeflateStream.h>
 #include <Utf8.h>

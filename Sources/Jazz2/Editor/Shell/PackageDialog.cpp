@@ -20,11 +20,10 @@
 #include "../UI/EditorUi.h"
 #include "../../ContentResolver.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/StaticArray.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 #include <IO/MemoryStream.h>
 

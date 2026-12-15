@@ -3594,6 +3594,11 @@ namespace Death { namespace IO {
 				return {};
 		}
 
+#		if defined(O_CLOEXEC)
+		// The descriptor stays open while the file is mapped, child processes mustn't inherit it
+		flags |= O_CLOEXEC;
+#		endif
+
 		const std::int32_t fd = ::open(String::nullTerminatedView(path).data(), flags);
 		if (fd == -1) {
 #		if defined(DEATH_TRACE_VERBOSE_IO)

@@ -19,7 +19,8 @@
 #include "../../UI/Windows/Surface.h"
 #include "../UI/EditorUi.h"
 #include "../../Tiles/TileMap.h"
-#include "../../../nCine/I18n.h"
+
+#include <Core/I18n.h>
 
 #include <algorithm>
 #include <cmath>

@@ -22,10 +22,9 @@
 #include "../../Formats/TileSetFile.h"
 #include "../../../nCine/Graphics/Texture.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/DateTime.h>
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <Cryptography/xxHash.h>
 
 #include <algorithm>

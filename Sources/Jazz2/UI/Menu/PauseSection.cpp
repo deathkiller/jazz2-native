@@ -6,8 +6,7 @@
 #	include "ScoreboardSection.h"
 #endif
 
-#include "../../../nCine/I18n.h"
-
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 namespace Jazz2::UI::Menu

@@ -5,7 +5,7 @@
 #include "ControlsOptionsSection.h"
 #include "UserProfileOptionsSection.h"
 
-#include "../../../nCine/I18n.h"
+#include <Core/I18n.h>
 
 namespace Jazz2::UI::Menu
 {

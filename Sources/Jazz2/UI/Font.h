@@ -159,5 +159,7 @@ namespace Jazz2::UI
 
 		/** @brief Returns the glyph of the specified character, or the placeholder if the font doesn't have it */
 		const FontFormat::Glyph& GetGlyph(char32_t c) const;
+		/** @brief Gives the lowercase Cyrillic and Greek letters the font doesn't have the glyphs of their capitals */
+		void AddMissingLowercase();
 	};
 }

@@ -7,9 +7,8 @@
 #include "../../Actors/Player.h"
 #include "../../UI/Font.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Base/Format.h>
+#include <Core/I18n.h>
 
 namespace Jazz2::Multiplayer::GameModes
 {

@@ -68,7 +68,9 @@ namespace Death { namespace IO {
 
 		/** @brief Returns the path of an Android asset without the prefix */
 		static Containers::StringView TryGetAssetPath(const Containers::StringView path);
-
+		
+		/** @brief Returns the asset manager of the application, or @cpp nullptr @ce before @ref InitializeAssetManager() */
+		static AAssetManager* GetAssetManager();
 		/** @brief Returns path to the application's internal data directory */
 		static const char* GetInternalDataPath();
 		/** @brief Returns path to the application's external (removable/mountable) data directory */

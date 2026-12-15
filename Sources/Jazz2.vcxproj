@@ -314,6 +314,7 @@
     <ClInclude Include="$(ExtensionLibraryPath)\Threading\Event.h" />
     <ClInclude Include="$(ExtensionLibraryPath)\Threading\Implementation\WaitOnAddress.h" />
     <ClInclude Include="$(ExtensionLibraryPath)\Core\Backward.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\I18n.h" />
     <ClInclude Include="$(ExtensionLibraryPath)\Core\ITraceSink.h" />
     <ClInclude Include="$(ExtensionLibraryPath)\Core\Logger.h" />
     <ClInclude Include="$(ExtensionLibraryPath)\Threading\Spinlock.h" />
@@ -886,7 +887,6 @@
     <ClInclude Include="nCine\Graphics\TextureSaverPng.h" />
     <ClInclude Include="nCine\Graphics\TextureSaverWebP.h" />
     <ClInclude Include="nCine\Graphics\Viewport.h" />
-    <ClInclude Include="nCine\I18n.h" />
     <ClInclude Include="nCine\IAppEventHandler.h" />
     <ClInclude Include="nCine\Backends\GlfwInputManager.h" />
     <ClInclude Include="nCine\imconfig.h" />
@@ -1033,6 +1033,7 @@
     <ClCompile Include="$(ExtensionLibraryPath)\IO\Stream.cpp" />
     <ClCompile Include="$(ExtensionLibraryPath)\IO\PakFile.cpp" />
     <ClCompile Include="$(ExtensionLibraryPath)\Threading\Implementation\WaitOnAddress.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\I18n.cpp" />
     <ClCompile Include="$(ExtensionLibraryPath)\Core\Logger.cpp" />
     <ClCompile Include="$(ExtensionLibraryPath)\IO\EmscriptenFileStream.cpp" />
     <ClCompile Include="$(ExtensionLibraryPath)\IO\Compression\DeflateStream.cpp" />
@@ -1414,7 +1415,6 @@
     <ClCompile Include="nCine\Graphics\Viewport.cpp" />
     <ClCompile Include="nCine\Backends\GlfwInputManager.cpp" />
     <ClCompile Include="nCine\Backends\GlfwKeys.cpp" />
-    <ClCompile Include="nCine\I18n.cpp" />
     <ClCompile Include="nCine\Input\IInputManager.cpp" />
     <ClCompile Include="nCine\Input\ImGuiJoyMappedInput.cpp" />
     <ClCompile Include="nCine\Input\JoyMapping.cpp" />

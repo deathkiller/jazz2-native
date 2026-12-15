@@ -11,10 +11,10 @@
 #include "../../Formats/LevelFile.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Input/IInputManager.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 
 #include <algorithm>
 #include <cmath>

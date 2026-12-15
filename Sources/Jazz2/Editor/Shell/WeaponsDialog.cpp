@@ -22,13 +22,13 @@
 #include "../../ContentResolver.h"
 #include "../../PreferencesCache.h"
 
-#include "../../../nCine/I18n.h"
 #if defined(WITH_AUDIO)
 #	include "../../../nCine/Audio/AudioBufferPlayer.h"
 #endif
 
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 #include <Utf8.h>
 

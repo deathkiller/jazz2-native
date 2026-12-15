@@ -6,8 +6,9 @@
 #include "MenuResources.h"
 #include "../../Multiplayer/MpLevelHandler.h"
 
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Base/FrameTimer.h"
+
+#include <Core/I18n.h>
 
 using namespace Jazz2::Multiplayer;
 using namespace Jazz2::UI::Menu::Resources;

@@ -6,10 +6,10 @@
 #include "Surface.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Input/IInputManager.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 #include <algorithm>

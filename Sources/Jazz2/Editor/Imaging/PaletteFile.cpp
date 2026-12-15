@@ -4,20 +4,22 @@
 
 #include "PngCodec.h"
 #include "../../Utils/AtomicFile.h"
-#include "../../../nCine/I18n.h"
 
 #include <Containers/StaticArray.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
+using namespace Death::Containers;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
 using namespace nCine;
+using Death::_x;
 
 namespace Jazz2::Editor
 {

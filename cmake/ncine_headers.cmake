@@ -34,6 +34,7 @@ set(HEADERS
 	${NCINE_SOURCE_DIR}/Shared/Containers/StringUtils.h
 	${NCINE_SOURCE_DIR}/Shared/Containers/StringView.h
 	${NCINE_SOURCE_DIR}/Shared/Containers/Tags.h
+	${NCINE_SOURCE_DIR}/Shared/Core/I18n.h
 	${NCINE_SOURCE_DIR}/Shared/Core/ITraceSink.h
 	${NCINE_SOURCE_DIR}/Shared/Core/Logger.h
 	${NCINE_SOURCE_DIR}/Shared/Cryptography/Sha256.h
@@ -84,7 +85,6 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/nCine/Application.h
 	${NCINE_SOURCE_DIR}/nCine/CommonConstants.h
 	${NCINE_SOURCE_DIR}/nCine/CommonHeaders.h
-	${NCINE_SOURCE_DIR}/nCine/I18n.h
 	${NCINE_SOURCE_DIR}/nCine/IAppEventHandler.h
 	${NCINE_SOURCE_DIR}/nCine/ServiceLocator.h
 	${NCINE_SOURCE_DIR}/nCine/Audio/AudioBuffer.h

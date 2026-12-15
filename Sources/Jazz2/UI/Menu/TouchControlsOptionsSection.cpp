@@ -8,7 +8,8 @@
 #include "../../LevelHandler.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
+
+#include <Core/I18n.h>
 
 using namespace Jazz2::UI::Menu::Resources;
 

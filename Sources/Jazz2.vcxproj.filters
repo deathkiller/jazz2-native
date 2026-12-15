@@ -1488,9 +1488,6 @@
     <ClInclude Include="Jazz2\Actors\Environment\SwingingVine.h">
       <Filter>Header Files\Jazz2\Actors\Environment</Filter>
     </ClInclude>
-    <ClInclude Include="nCine\I18n.h">
-      <Filter>Header Files\nCine</Filter>
-    </ClInclude>
     <ClInclude Include="Jazz2\UI\Menu\LanguageSelectSection.h">
       <Filter>Header Files\Jazz2\UI\Menu</Filter>
     </ClInclude>
@@ -1921,6 +1918,9 @@
       <Filter>Header Files\Shared\Threading</Filter>
     </ClInclude>
     <ClInclude Include="$(ExtensionLibraryPath)\Core\Backward.h">
+      <Filter>Header Files\Shared\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\I18n.h">
       <Filter>Header Files\Shared\Core</Filter>
     </ClInclude>
     <ClInclude Include="$(ExtensionLibraryPath)\Core\Logger.h">
@@ -3740,9 +3740,6 @@
     <ClCompile Include="Jazz2\Actors\Environment\SwingingVine.cpp">
       <Filter>Source Files\Jazz2\Actors\Environment</Filter>
     </ClCompile>
-    <ClCompile Include="nCine\I18n.cpp">
-      <Filter>Source Files\nCine</Filter>
-    </ClCompile>
     <ClCompile Include="Jazz2\UI\Menu\LanguageSelectSection.cpp">
       <Filter>Source Files\Jazz2\UI\Menu</Filter>
     </ClCompile>
@@ -4015,6 +4012,9 @@
     </ClCompile>
     <ClCompile Include="$(ExtensionLibraryPath)\Threading\Implementation\WaitOnAddress.cpp">
       <Filter>Source Files\Shared\Threading\Implementation</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\I18n.cpp">
+      <Filter>Source Files\Shared\Core</Filter>
     </ClCompile>
     <ClCompile Include="$(ExtensionLibraryPath)\Core\Logger.cpp">
       <Filter>Source Files\Shared\Core</Filter>

@@ -2,11 +2,12 @@
 #include "InGameMenu.h"
 #include "../../PreferencesCache.h"
 
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Graphics/RHI/RhiFwd.h"
 
-#include <algorithm>
+#include <Core/I18n.h>
 #include <Utf8.h>
+
+#include <algorithm>
 
 namespace Jazz2::UI::Menu
 {

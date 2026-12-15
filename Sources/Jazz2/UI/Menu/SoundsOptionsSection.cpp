@@ -1,13 +1,14 @@
 #include "SoundsOptionsSection.h"
 #include "../../PreferencesCache.h"
 
-#include "../../../nCine/I18n.h"
 #if defined(WITH_PSPAUDIO) || defined(WITH_PS2AUDIO) || defined(WITH_NDSP) || defined(WITH_AHIAUDIO) || defined(WITH_SBAUDIO)
 #	include "../../../nCine/ServiceLocator.h"
 #	include "../../../nCine/Audio/IAudioDevice.h"
 #endif
 
 #include <algorithm>
+
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 namespace Jazz2::UI::Menu

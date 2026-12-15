@@ -12,7 +12,6 @@
 #include "WebhookClient.h"
 #include "../ContentResolver.h"
 #include "../PreferencesCache.h"
-#include "../../nCine/I18n.h"
 #include "../../nCine/Base/Algorithms.h"
 
 #include <jsoncpp/json.h>
@@ -25,6 +24,7 @@
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 #include <Containers/StringStlView.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 #include <IO/MemoryStream.h>
 

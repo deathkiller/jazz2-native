@@ -8,11 +8,10 @@
 #endif
 #include "../../Multiplayer/MpGameMode.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <algorithm>
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 
 using namespace Jazz2::Multiplayer;
 

@@ -41,10 +41,9 @@
 #include "../../ContentResolver.h"
 #include "../../Tiles/TileMap.h"
 
-#include "../../../nCine/I18n.h"
-
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 
 #include <algorithm>

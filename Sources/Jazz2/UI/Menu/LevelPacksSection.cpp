@@ -11,9 +11,9 @@
 
 #include "../../../nCine/Base/FrameTimer.h"
 #include "../../../nCine/Graphics/PngCodec.h"
-#include "../../../nCine/I18n.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/I18n.h>
 #include <IO/FileSystem.h>
 
 using namespace Death::IO;

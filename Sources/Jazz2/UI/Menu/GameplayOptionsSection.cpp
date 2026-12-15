@@ -9,7 +9,7 @@
 #include "../../PreferencesCache.h"
 #include "../../ContentResolver.h"
 
-#include "../../../nCine/I18n.h"
+#include <Core/I18n.h>
 
 #include <cmath>
 

@@ -6,7 +6,6 @@
 #include "../../PreferencesCache.h"
 #include "../../Rendering/UpscaleRenderPass.h"
 
-#include "../../../nCine/I18n.h"
 #if defined(WITH_AUDIO)
 #	include "../../../nCine/ServiceLocator.h"
 #	include "../../../nCine/Audio/IAudioDevice.h"
@@ -24,8 +23,10 @@
 #endif
 
 #include <cstring>
+
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 using namespace Jazz2::UI::Menu::Resources;

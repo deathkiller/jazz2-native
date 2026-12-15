@@ -93,9 +93,6 @@ See also @ref third-party for the licenses of the libraries used.
 /** @file nCine/CommonConstants.h
 	@brief Common mathematical constants
 */
-/** @file nCine/I18n.h
-	@brief Class @ref nCine::I18n
-*/
 /** @file nCine/IAppEventHandler.h
 	@brief Interface @ref nCine::IAppEventHandler
 */

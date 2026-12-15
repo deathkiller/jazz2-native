@@ -10,6 +10,7 @@ set(SHARED_SOURCES
 	${NCINE_SOURCE_DIR}/Shared/Containers/String.cpp
 	${NCINE_SOURCE_DIR}/Shared/Containers/StringUtils.cpp
 	${NCINE_SOURCE_DIR}/Shared/Containers/StringView.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/I18n.cpp
 	${NCINE_SOURCE_DIR}/Shared/Core/Logger.cpp
 	${NCINE_SOURCE_DIR}/Shared/Cryptography/Sha256.cpp
 	${NCINE_SOURCE_DIR}/Shared/Cryptography/xxHash.cpp
@@ -68,7 +69,6 @@ list(APPEND SOURCES
 list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/nCine/AppConfiguration.cpp
 	${NCINE_SOURCE_DIR}/nCine/Application.cpp
-	${NCINE_SOURCE_DIR}/nCine/I18n.cpp
 	${NCINE_SOURCE_DIR}/nCine/ServiceLocator.cpp
 	${NCINE_SOURCE_DIR}/nCine/Audio/AudioBuffer.cpp
 	${NCINE_SOURCE_DIR}/nCine/Audio/AudioStream.cpp

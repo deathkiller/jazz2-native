@@ -26,7 +26,7 @@ msgid ""
 "Spaz ate the dopefish."
 msgstr ""
 "\n"
-"СПАЗ З'ЇВ ДОУПФІША."
+"Спаз з'їв Доупфіша."
 
 #: .fake/Translations/flash/diam1.j2l.h:2
 msgctxt "flash/diam1"
@@ -35,7 +35,7 @@ msgid ""
 "Find the gopher."
 msgstr ""
 "\n"
-"ЗНАЙДИ ГОФЕРА."
+"Знайди гофера."
 
 #: .fake/Translations/flash/diam1.j2l.h:3
 msgctxt "flash/diam1"
@@ -44,7 +44,7 @@ msgid ""
 "Dragons live in burbank."
 msgstr ""
 "\n"
-"ДРАКОНИ ЖИВУТЬ У БЕРБАНКУ."
+"Дракони живуть у Бербанку."
 
 #: .fake/Translations/flash/diam1.j2l.h:4
 msgctxt "flash/diam1"
@@ -54,8 +54,8 @@ msgid ""
 "Hoo Hah!"
 msgstr ""
 "\n"
-"МАРК НОСИТЬ ТРУСИ. \n"
-"ХУ ХА!"
+"Марк носить труси. \n"
+"Ху ха!"
 
 #: .fake/Translations/flash/diam1.j2l.h:5
 msgctxt "flash/diam1"
@@ -65,8 +65,8 @@ msgid ""
 "Always has!"
 msgstr ""
 "\n"
-"НІК ЛЮБИТЬ БЛИСКУЧЕ. \n"
-"ЗАВЖДИ ЛЮБИВ!"
+"Нік любить блискуче. \n"
+"Завжди любив!"
 
 #: .fake/Translations/flash/diam3.j2l.h:1
 msgctxt "flash/diam3"
@@ -75,7 +75,7 @@ msgid ""
 "Send Tim new socks."
 msgstr ""
 "\n"
-"НАДІШЛИ ТІМУ НОВІ ШКАРПЕТКИ."
+"Надішли Тіму нові шкарпетки."
 
 #: .fake/Translations/flash/diam3.j2l.h:2
 msgctxt "flash/diam3"
@@ -84,7 +84,7 @@ msgid ""
 "Send Nigel a green card."
 msgstr ""
 "\n"
-"НАДІШЛИ НІГЕЛЮ ЗЕЛЕНУ КАРТУ."
+"Надішли Нігелю зелену карту."
 
 #: .fake/Translations/flash/diam3.j2l.h:3
 msgctxt "flash/diam3"
@@ -93,7 +93,7 @@ msgid ""
 "Beware of chainsaw schmalz."
 msgstr ""
 "\n"
-"ОСТЕРІГАЙСЯ ШМАЛЬЗУ БЕНЗОПИЛОЮ."
+"Остерігайся шмальзу бензопилою."
 
 #: .fake/Translations/flash/diam3.j2l.h:4
 msgctxt "flash/diam3"
@@ -102,7 +102,7 @@ msgid ""
 "Dont give mark a burrito."
 msgstr ""
 "\n"
-"НЕ ДАВАЙ МАРКУ БУРІТТО."
+"Не давай Марку бурітто."
 
 #: .fake/Translations/flash/garglair.j2l.h:1
 msgctxt "flash/garglair"
@@ -112,8 +112,8 @@ msgid ""
 "To Clear Your Path"
 msgstr ""
 "\n"
-"ДУПОГУПНИ СРІБНИЙ ЯЩИК\n"
-"ЩОБ ПРОЧИСТИТИ ШЛЯХ"
+"Дупогупни срібний ящик\n"
+"щоб прочистити шлях"
 
 #: .fake/Translations/flash/garglair.j2l.h:2
 msgctxt "flash/garglair"
@@ -122,7 +122,7 @@ msgid ""
 "Crates can also make platforms appear..."
 msgstr ""
 "\n"
-"ЯЩИКИ ТАКОЖ МОЖУТЬ СТВОРЮВАТИ ПЛАТФОРМИ..."
+"Ящики також можуть створювати платформи..."
 
 #: .fake/Translations/flash/garglair.j2l.h:3
 msgctxt "flash/garglair"
@@ -131,7 +131,7 @@ msgid ""
 "Melt the Spring..."
 msgstr ""
 "\n"
-"РОЗТОПИ ПРУЖИНУ..."
+"Розтопи пружину..."
 
 #: .fake/Translations/flash/garglair.j2l.h:4
 msgctxt "flash/garglair"
@@ -140,7 +140,7 @@ msgid ""
 "Leh is a Camper"
 msgstr ""
 "\n"
-"ЛЕХ - КЕМПЕР"
+"Лех - кемпер"
 
 #: .fake/Translations/flash/medivo1.j2l.h:1
 msgctxt "flash/medivo1"
@@ -149,7 +149,7 @@ msgid ""
 "Beware of falling enemies."
 msgstr ""
 "\n"
-"ОСТЕРІГАЙСЯ ПАДАЮЧИХ ВОРОГІВ."
+"Остерігайся падаючих ворогів."
 
 #: .fake/Translations/flash/medivo1.j2l.h:2
 msgctxt "flash/medivo1"
@@ -158,7 +158,7 @@ msgid ""
 "Craig is still a doofus!"
 msgstr ""
 "\n"
-"КРЕЙГ ВСЕ ЩЕ ДУРЕНЬ!"
+"Крейг все ще дурень!"
 
 #: .fake/Translations/flash/medivo1.j2l.h:3
 msgctxt "flash/medivo1"
@@ -167,7 +167,7 @@ msgid ""
 "Secret Level Time!!!"
 msgstr ""
 "\n"
-"ЧАС СЕКРЕТНОГО РІВНЯ!!!"
+"Час секретного рівня!!!"
 
 #: .fake/Translations/monk/damn2.j2l.h:2
 msgctxt "monk/damn2"
@@ -177,8 +177,8 @@ msgid ""
 "This is NOT over!"
 msgstr ""
 "\n"
-"ЯКОГО БІСА? ААААХ! НІ!  \n"
-"ЦЕ ЩЕ НЕ КІНЕЦЬ!"
+"Якого біса? Аааах! Ні!  \n"
+"Це ще НЕ кінець!"
 
 #: .fake/Translations/monk/hell.j2l.h:1
 msgctxt "monk/hell"
@@ -187,7 +187,7 @@ msgid ""
 "Long live the ice level."
 msgstr ""
 "\n"
-"ХАЙ ЖИВЕ ЛЬОДОВИЙ РІВЕНЬ."
+"Хай живе льодовий рівень."
 
 #: .fake/Translations/monk/hell.j2l.h:2
 msgctxt "monk/hell"
@@ -196,7 +196,7 @@ msgid ""
 "Goodnight, bubba!"
 msgstr ""
 "\n"
-"НА ДОБРАНІЧ, БУББА!"
+"На добраніч, бубба!"
 
 #: .fake/Translations/monk/jung1.j2l.h:1
 msgctxt "monk/jung1"
@@ -206,8 +206,8 @@ msgid ""
 "give you a headache."
 msgstr ""
 "\n"
-"ВІД ПАДАЮЧИХ ВАЛУНІВ МОЖЕ \n"
-"ЗАБОЛІТИ ГОЛОВА."
+"Від падаючих валунів може \n"
+"заболіти голова."
 
 #: .fake/Translations/monk/jung1.j2l.h:2
 msgctxt "monk/jung1"
@@ -217,8 +217,8 @@ msgid ""
 "well against bugs."
 msgstr ""
 "\n"
-"ВОГНЕМЕТ ПРАЦЮЄ\n"
-"ГАРНО ПРОТИ КОМАХ."
+"Вогнемет працює\n"
+"гарно проти комах."
 
 #: .fake/Translations/prince/carrot1.j2l.h:1
 msgctxt "prince/carrot1"
@@ -227,7 +227,7 @@ msgid ""
 "Stomp your booty to exit."
 msgstr ""
 "\n"
-"ТРОЩИ СВОЄЮ ДУПОЮ ЩОБ ВИЙТИ."
+"Трощи своєю дупою щоб вийти."
 
 #: .fake/Translations/prince/carrot1.j2l.h:2
 msgctxt "prince/carrot1"
@@ -236,7 +236,7 @@ msgid ""
 "This spring is frozen."
 msgstr ""
 "\n"
-"ЦЯ ПРУЖИНА ЗАМЕРЗЛА."
+"Ця пружина замерзла."
 
 #: .fake/Translations/prince/carrot1n.j2l.h:1
 msgctxt "prince/carrot1n"
@@ -245,7 +245,7 @@ msgid ""
 "Super dooper secret."
 msgstr ""
 "\n"
-"СУПЕР ДУПЕР СЕКРЕТ."
+"Супер дупер секрет."
 
 #: .fake/Translations/prince/carrot1n.j2l.h:2
 msgctxt "prince/carrot1n"
@@ -255,8 +255,8 @@ msgid ""
 "special ammo for a short time."
 msgstr ""
 "\n"
-"ЩИТИ ДАДУТЬ ТОБІ НЕОБМЕЖЕНУ КІЛЬКІСТЬ \n"
-"СПЕЦІАЛЬНИХ ПАТРОНІВ НА КОРОТКИЙ ЧАС."
+"Щити дадуть тобі необмежену кількість \n"
+"спеціальних патронів на короткий час."
 
 #: .fake/Translations/prince/carrot1n.j2l.h:4
 msgctxt "prince/carrot1n"
@@ -266,8 +266,8 @@ msgid ""
 "the life of a shield."
 msgstr ""
 "\n"
-"СЕКУНДОМЕРИ ДОДАДУТЬ ЧАС ДО\n"
-"ЧАСУ ЖИТТЯ ЩИТА."
+"Секундомери додадуть час до\n"
+"часу життя щита."
 
 #: .fake/Translations/prince/carrot1n.j2l.h:5
 msgctxt "prince/carrot1n"
@@ -276,7 +276,7 @@ msgid ""
 "This schwartzenguard is toast!"
 msgstr ""
 "\n"
-"ЦЬОМУ ШВАРЦЕНҐВАРДУ ГАПЛИК!"
+"Цьому шварценґварду гаплик!"
 
 #: .fake/Translations/prince/castle1.j2l.h:1
 msgctxt "prince/castle1"
@@ -286,8 +286,8 @@ msgid ""
 " you can go even faster."
 msgstr ""
 "\n"
-"СТОВПИ РОЗКРУЧУЮТЬ ТЕБЕ, ТОЖ\n"
-" ТИ МОЖЕШ РУХАТИСЯ ЩЕ ШВИДШЕ."
+"Стовпи розкручують тебе, тож\n"
+" ти можеш рухатися ще швидше."
 
 #: .fake/Translations/prince/castle1.j2l.h:2
 msgctxt "prince/castle1"
@@ -296,7 +296,7 @@ msgid ""
 "You found a secret area."
 msgstr ""
 "\n"
-"ТИ ЗНАЙШОВ СЕКРЕТНУ ЗОНУ."
+"Ти знайшов секретну зону."
 
 #: .fake/Translations/prince/castle1.j2l.h:3
 msgctxt "prince/castle1"
@@ -305,7 +305,7 @@ msgid ""
 "Secret Treasure Room."
 msgstr ""
 "\n"
-"СЕКРЕТНА КІМНАТА СКАРБІВ."
+"Секретна кімната скарбів."
 
 #: .fake/Translations/prince/castle1.j2l.h:4
 msgctxt "prince/castle1"
@@ -314,7 +314,7 @@ msgid ""
 "Nothing to see here."
 msgstr ""
 "\n"
-"ТУТ НІЧОГО ЦІКАВОГО."
+"Тут нічого цікавого."
 
 #: .fake/Translations/prince/castle1.j2l.h:5
 msgctxt "prince/castle1"
@@ -324,8 +324,8 @@ msgid ""
 "bonus warp devices."
 msgstr ""
 "\n"
-"ЗБЕРИ МОНЕТИ ЩОБ АКТИВУВАТИ \n"
-"БОНУСНІ ВАРП-ПРИСТРОЇ."
+"Збери монети щоб активувати \n"
+"бонусні варп-пристрої."
 
 #: .fake/Translations/prince/castle1n.j2l.h:1
 msgctxt "prince/castle1n"
@@ -334,7 +334,7 @@ msgid ""
 "Cheese is green on tuesday."
 msgstr ""
 "\n"
-"СИР ЗЕЛЕНИЙ У ВІВТОРОК."
+"Сир зелений у вівторок."
 
 #: .fake/Translations/prince/castle1n.j2l.h:2
 msgctxt "prince/castle1n"
@@ -343,7 +343,7 @@ msgid ""
 "Craig is king doofus."
 msgstr ""
 "\n"
-"КРЕЙГ ЦЕ ДУРЕНЬ-КОРОЛЬ."
+"Крейг це дурень-король."
 
 #: .fake/Translations/prince/castle1n.j2l.h:3
 msgctxt "prince/castle1n"
@@ -353,8 +353,8 @@ msgid ""
 "shoot her off her ledge."
 msgstr ""
 "\n"
-"ЩОБ ПЕРЕМОГТИ КОРОЛЕВУ \n"
-"ВИСТРІЛЯЙ ЇЇ З КРАЮ."
+"Щоб перемогти королеву \n"
+"вистріляй її з краю."
 
 #: .fake/Translations/prince/castle1n.j2l.h:4
 msgctxt "prince/castle1n"
@@ -364,8 +364,8 @@ msgid ""
 "Now go get Devan Shell!"
 msgstr ""
 "\n"
-"ГАРНА РОБОТА! \n"
-"А ТЕПЕР ВИРУШАЙ І ДІСТАНЬ ДЕВАНА ШЕЛЛА!"
+"Гарна робота! \n"
+"А тепер вирушай і дістань Девана Шелла!"
 
 #: .fake/Translations/prince/castle1n.j2l.h:5
 msgctxt "prince/castle1n"
@@ -375,8 +375,8 @@ msgid ""
 "blocks, press down and jump!"
 msgstr ""
 "\n"
-"ЩОБ ПРОРВАТИСЯ ЧЕРЕЗ ЦІ\n"
-"БЛОКИ, НАТИСНИ ВНИЗ І СТРИБОК!"
+"Щоб прорватися через ці\n"
+"блоки, натисни вниз і стрибок!"
 
 #: .fake/Translations/prince/castle1n.j2l.h:6
 msgctxt "prince/castle1n"
@@ -386,8 +386,8 @@ msgid ""
 "these blocks to break them!"
 msgstr ""
 "\n"
-"НАТИСНИ ВНИЗ І СТРИБОК ПІД \n"
-"ЦИМИ БЛОКАМИ ЩОБ ЇХ ЗЛАМАТИ!"
+"Натисни вниз і стрибок під \n"
+"цими блоками щоб їх зламати!"
 
 #: .fake/Translations/prince/castle1n.j2l.h:7
 msgctxt "prince/castle1n"
@@ -397,8 +397,8 @@ msgid ""
 "to open key blocks!"
 msgstr ""
 "\n"
-"ДУПОГУПНИ МЕТАЛІЧНИЙ ЯЩИК \n"
-"ЩОБ ВІДКРИТИ БЛОКИ-КЛЮЧІ!"
+"Дупогупни металічний ящик \n"
+"щоб відкрити блоки-ключі!"
 
 #: .fake/Translations/prince/labrat2.j2l.h:1
 msgctxt "prince/labrat2"
@@ -410,8 +410,8 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"ТИ МЕНЕ НЕ ЗДОЛАЕШ, ДЖАЗЗ!\n"
-"ПРИГОТУЙСЯ БИТИСЯ З МОЇМ СУПЕРБОТОМ!"
+"Ти мене не здолаєш, Джазз!\n"
+"Приготуйся битися з моїм суперботом!"
 
 #: .fake/Translations/prince/labrat2.j2l.h:2
 msgctxt "prince/labrat2"
@@ -422,7 +422,7 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"АА! Я ЗВІДСИ ТІКАЮ!"
+"Аа! Я звідси тікаю!"
 
 #: .fake/Translations/prince/labrat2.j2l.h:3
 msgctxt "prince/labrat2"
@@ -432,8 +432,8 @@ msgid ""
 "Run into them at full speed!"
 msgstr ""
 "\n"
-"ЦІ БЛОКИ - БЛОКИ ШВИДКОСТІ.\n"
-"БІЖИ В НИХ НА ПОВНІЙ ШВИДКОСТІ!"
+"Ці блоки - блоки швидкості.\n"
+"Біжи в них на повній швидкості!"
 
 #: .fake/Translations/prince/trainer.j2l.h:1
 msgctxt "prince/trainer"
@@ -443,8 +443,8 @@ msgid ""
 " This is a training level."
 msgstr ""
 "\n"
-"ЛАСКАВО ПРОСИМО ДО Jazz Jackrabbit 2. \n"
-" ЦЕ ТРЕНУВАЛЬНИЙ РІВЕНЬ."
+"Ласкаво просимо до Jazz Jackrabbit 2. \n"
+" Це тренувальний рівень."
 
 #: .fake/Translations/prince/trainer.j2l.h:2
 msgctxt "prince/trainer"
@@ -454,8 +454,8 @@ msgid ""
 "points and surprises."
 msgstr ""
 "\n"
-"ЗБИРАЙ БОНУСИ ДЛЯ\n"
-"БАЛІВ ТА СЮРПРИЗІВ."
+"Збирай бонуси для\n"
+"балів та сюрпризів."
 
 #: .fake/Translations/prince/trainer.j2l.h:3
 msgctxt "prince/trainer"
@@ -465,8 +465,8 @@ msgid ""
 "again to do a special move."
 msgstr ""
 "\n"
-"ПІСЛЯ СТРИБКА, НАТИСНИ КНОПКУ СТРИБКА\n"
-"ЩЕ РАЗ ЩОБ ЗРОБИТИ СПЕЦІАЛЬНИЙ ПРИЙОМ."
+"Після стрибка, натисни кнопку стрибка\n"
+"ще раз щоб зробити спеціальний прийом."
 
 #: .fake/Translations/prince/trainer.j2l.h:4
 msgctxt "prince/trainer"
@@ -475,7 +475,7 @@ msgid ""
 "Some walls can be shot."
 msgstr ""
 "\n"
-"ДЕЯКІ СТІНИ МОЖУТЬ ПРОСТРІЛЮВАТИСЯ."
+"Деякі стіни можуть прострілюватися."
 
 #: .fake/Translations/prince/trainer.j2l.h:5
 msgctxt "prince/trainer"
@@ -485,8 +485,8 @@ msgid ""
 "to stomp with your butt."
 msgstr ""
 "\n"
-"У ПОВІТРІ, НАТИСНИ НИЗ\n"
-"ЩОБ СТУКНУТИСЯ ДУПОЮ (ДУПОГУП)."
+"У повітрі, натисни низ\n"
+"щоб стукнутися дупою (дупогуп)."
 
 #: .fake/Translations/prince/trainer.j2l.h:6
 msgctxt "prince/trainer"
@@ -496,8 +496,8 @@ msgid ""
 " Check the walls."
 msgstr ""
 "\n"
-"У Jazz 2 БАГАТО ТАЄМНИЦЬ. \n"
-" ПЕРЕВІРЯЙ СТІНИ."
+"У Jazz 2 багато таємниць. \n"
+" Перевіряй стіни."
 
 #: .fake/Translations/prince/trainer.j2l.h:7
 msgctxt "prince/trainer"
@@ -507,8 +507,8 @@ msgid ""
 "look for secrets."
 msgstr ""
 "\n"
-"МОЛОДЕЦЬ. НЕ ЗАБУДЬ\n"
-"ШУКАТИ СЕКРЕТИ."
+"Молодець. Не забудь\n"
+"шукати секрети."
 
 #: .fake/Translations/prince/trainer.j2l.h:8
 msgctxt "prince/trainer"
@@ -518,8 +518,8 @@ msgid ""
 "an extra life."
 msgstr ""
 "\n"
-"ЗБИРАЙ КРИСТАЛИ ЩОБ \n"
-"ОТРИМАТИ ДОДАТКОВЕ ЖИТТЯ."
+"Збирай кристали щоб \n"
+"отримати додаткове життя."
 
 #: .fake/Translations/prince/trainer.j2l.h:9
 msgctxt "prince/trainer"
@@ -529,8 +529,8 @@ msgid ""
 "as one gem."
 msgstr ""
 "\n"
-"ЧЕРВОНІ КРИСТАЛИ РАХУЮТЬСЯ\n"
-"ЗА ОДИН ГЕМ."
+"Червоні кристали рахуються\n"
+"за один гем."
 
 #: .fake/Translations/prince/trainer.j2l.h:10
 msgctxt "prince/trainer"
@@ -540,8 +540,8 @@ msgid ""
 "as five gems."
 msgstr ""
 "\n"
-"ЗЕЛЕНІ КРИСТАЛИ РАХУЮТЬСЯ\n"
-"ЗА П'ЯТЬ ГЕМІВ."
+"Зелені кристали рахуються\n"
+"за п'ять гемів."
 
 #: .fake/Translations/prince/trainer.j2l.h:11
 msgctxt "prince/trainer"
@@ -551,8 +551,8 @@ msgid ""
 "as ten gems."
 msgstr ""
 "\n"
-"СИНІ КРИСТАЛИ РАХУЮТЬСЯ\n"
-"ЗА ДЕСЯТЬ ГЕМІВ."
+"Сині кристали рахуються\n"
+"за десять гемів."
 
 #: .fake/Translations/prince/trainer.j2l.h:12
 msgctxt "prince/trainer"
@@ -561,7 +561,7 @@ msgid ""
 "Carrots give you health."
 msgstr ""
 "\n"
-"МОРКВА ДАЄ ТОБІ ЖИТТЯ."
+"Морква дає тобі життя."
 
 #: .fake/Translations/prince/trainer.j2l.h:13
 msgctxt "prince/trainer"
@@ -571,8 +571,8 @@ msgid ""
 "spot if you lose a life."
 msgstr ""
 "\n"
-"ЧЕКПОІНТИ ЗБЕРІГАЮТЬ ТВОЄ\n"
-"МІСЦЕ, ЯКЩО ТИ ВТРАТИШ ЖИТТЯ."
+"Чекпоінти зберігають твоє\n"
+"місце, якщо ти втратиш життя."
 
 #: .fake/Translations/prince/trainer.j2l.h:14
 msgctxt "prince/trainer"
@@ -582,8 +582,8 @@ msgid ""
 "unlock bonus rooms."
 msgstr ""
 "\n"
-"ЗБИРАЙ МОНЕТИ, ЩОБ\n"
-"РОЗБЛОКУВАТИ БОНУС КІМНАТИ."
+"Збирай монети, щоб\n"
+"розблокувати бонус кімнати."
 
 #: .fake/Translations/prince/trainer.j2l.h:15
 msgctxt "prince/trainer"
@@ -593,8 +593,8 @@ msgid ""
 "It hurts."
 msgstr ""
 "\n"
-"ОСТЕРІГАЙСЯ ВСЬОГО ГОСТРОГО.\n"
-"ЦЕ БОЛЯЧЕ."
+"Остерігайся всього гострого.\n"
+"Це боляче."
 
 #: .fake/Translations/prince/trainer.j2l.h:16
 msgctxt "prince/trainer"
@@ -604,8 +604,8 @@ msgid ""
 " Good luck and have fun."
 msgstr ""
 "\n"
-"ТЕПЕР ТИ ГОТОВИЙ ДО ГРИ.\n"
-" УСПІХУ Й ВЕСЕЛОЩІВ."
+"Тепер ти готовий до гри.\n"
+" Успіху й веселощів."
 
 #: .fake/Translations/rescue/colon1.j2l.h:1
 msgctxt "rescue/colon1"
@@ -614,7 +614,7 @@ msgid ""
 "Buttstomp the manhole cover!"
 msgstr ""
 "\n"
-"ДУПОГУПНИ НА КРИШКУ ЛЮКА!"
+"Дупогупни на кришку люка!"
 
 #: .fake/Translations/rescue/psych1.j2l.h:1
 msgctxt "rescue/psych1"
@@ -624,8 +624,8 @@ msgid ""
 "make you dizzy."
 msgstr ""
 "\n"
-"ДИМОВІ КІЛЬЦЯ ВИКЛИЧУТЬ\n"
-"У ТЕБЕ ЗАПАМОРОЧЕННЯ."
+"Димові кільця викличуть\n"
+"у тебе запаморочення."
 
 #: .fake/Translations/secretf/easter1.j2l.h:1
 msgctxt "secretf/easter1"
@@ -635,8 +635,8 @@ msgid ""
 "so go up and around!"
 msgstr ""
 "\n"
-"ТУТ НЕ МОЖНА ДУПОГУПАТИ\n"
-"ТОЖ ПІДНІМАЙСЯ І ОБХОДЬ!"
+"Тут не можна дупогупати\n"
+"тож піднімайся і обходь!"
 
 #: .fake/Translations/secretf/easter1.j2l.h:2
 msgctxt "secretf/easter1"
@@ -646,8 +646,8 @@ msgid ""
 "with itchy trigger fingers."
 msgstr ""
 "\n"
-"НЕМА НАГОРОД ДЛЯ ТИХ\n"
-"У КОГО СВЕРБЛЯЧІ ПАЛЬЦІ НА ГАЧКУ."
+"Нема нагород для тих\n"
+"у кого сверблячі пальці на гачку."
 
 #: .fake/Translations/secretf/easter1.j2l.h:3
 msgctxt "secretf/easter1"
@@ -656,7 +656,7 @@ msgid ""
 "Todays Forcast: Strong Winds!"
 msgstr ""
 "\n"
-"СЬОГОДНІШНІЙ ПРОГНОЗ: СИЛЬНИЙ ВІТЕР!"
+"Сьогоднішній прогноз: сильний вітер!"
 
 #: .fake/Translations/secretf/easter1.j2l.h:4
 msgctxt "secretf/easter1"
@@ -666,8 +666,8 @@ msgid ""
 "to clear your path."
 msgstr ""
 "\n"
-"ЗНАЙДИ ЯЩИК\n"
-"ЩОБ ПРОЧИСТИТИ ШЛЯХ."
+"Знайди ящик\n"
+"щоб прочистити шлях."
 
 #: .fake/Translations/secretf/easter1.j2l.h:5
 msgctxt "secretf/easter1"
@@ -678,7 +678,7 @@ msgid ""
 "The Secret Files!"
 msgstr ""
 "\n"
-"ЛАСКАВО ПРОСИМО У\n"
+"Ласкаво просимо у\n"
 "Jazz Jackrabbit 2:\n"
 "The Secret Files!"
 
@@ -692,10 +692,10 @@ msgid ""
 "to stand on."
 msgstr ""
 "\n"
-"ТІЛЬКИ СПАЗ МОЖЕ ДІЙТИ ДО\n"
-"КІМНАТИ ЗВЕРХУ ЗЛІВА.\n"
-"ЙОМУ СКОРІШ ЗА ВСЕ ЗНАДОБИТЬСЯ НА\n"
-"ЧОМУСЬ СТОЯТИ."
+"Тільки Спаз може дійти до\n"
+"кімнати зверху зліва.\n"
+"Йому скоріш за все знадобиться на\n"
+"чомусь стояти."
 
 #: .fake/Translations/secretf/easter1.j2l.h:7
 msgctxt "secretf/easter1"
@@ -705,8 +705,8 @@ msgid ""
 "You've veen warned. :)"
 msgstr ""
 "\n"
-"НЕ БИЙ НІГЕЛЯ У БАСЕЙНІ.\n"
-"ТИ БУВ ПОПЕРЕДЖЕНИЙ. :)"
+"Не бий Нігеля у басейні.\n"
+"Ти був попереджений. :)"
 
 #: .fake/Translations/secretf/easter1.j2l.h:16
 msgctxt "secretf/easter1"
@@ -714,8 +714,8 @@ msgid ""
 "Eating too many chocolate\n"
 "eggs can make you sick :p"
 msgstr ""
-"ЗАНАДТО БАГАТО ШОКОЛАДНИХ\n"
-"ЯЄЦЬ МОЖЕ ВИКЛИКАТИ НУДОТУ :Р"
+"Занадто багато шоколадних\n"
+"яєць може викликати нудоту :р"
 
 #: .fake/Translations/secretf/easter2.j2l.h:1
 msgctxt "secretf/easter2"
@@ -724,7 +724,7 @@ msgid ""
 "Sloping Tunnel Entrance"
 msgstr ""
 "\n"
-"ВХІД У ПОХИЛИЙ ТУНЕЛЬ"
+"Вхід у похилий тунель"
 
 #: .fake/Translations/secretf/easter2.j2l.h:2
 msgctxt "secretf/easter2"
@@ -734,8 +734,8 @@ msgid ""
 "find the access warp."
 msgstr ""
 "\n"
-"ЩОБ ОТРИМАТИ ДОСТУП ДО ТУНЕЛІВ ВИЩЕ\n"
-"ЗНАЙДІТЬ ВАРП ДО НЬОГО."
+"Щоб отримати доступ до тунелів вище\n"
+"знайдіть варп до нього."
 
 #: .fake/Translations/secretf/easter2.j2l.h:3
 msgctxt "secretf/easter2"
@@ -745,8 +745,8 @@ msgid ""
 "One route leads to battle."
 msgstr ""
 "\n"
-"ОДИН ШЛЯХ ВЕДЕ ДО БАГАТСТВА.\n"
-"ІНШИЙ ШЛЯХ ВЕДЕ ДО БИТВИ."
+"Один шлях веде до багатства.\n"
+"Інший шлях веде до битви."
 
 #: .fake/Translations/secretf/easter3.j2l.h:1
 msgctxt "secretf/easter3"
@@ -756,8 +756,8 @@ msgid ""
 "can get to the goodies!"
 msgstr ""
 "\n"
-"ТІЛЬКИ ТІ, ХТО МОЖЕ ПОДВІЙНО СТРИБАТИ,\n"
-"МОЖУТЬ ДІЙТИ ДО БОНУСІВ!"
+"Тільки ті, хто може подвійно стрибати,\n"
+"можуть дійти до бонусів!"
 
 #: .fake/Translations/secretf/easter3.j2l.h:2
 msgctxt "secretf/easter3"
@@ -767,8 +767,8 @@ msgid ""
 "your climbing blocks appear"
 msgstr ""
 "\n"
-"ЗНАЙДИ ЯЩИК ЩОБ З'ЯВИЛИСЯ\n"
-"ТВОЇ БЛОКИ ДЛЯ ПІДЙОМУ"
+"Знайди ящик щоб з'явилися\n"
+"твої блоки для підйому"
 
 #: .fake/Translations/secretf/easter3.j2l.h:3
 msgctxt "secretf/easter3"
@@ -778,8 +778,8 @@ msgid ""
 "free's some enemies :)"
 msgstr ""
 "\n"
-"ЗНИЩЕННЯ ЦЬОГО ЯЩИКА ТАКОЖ\n"
-"ЗВІЛЬНЯЄ ДЕЯКИХ ВОРОГІВ :)"
+"Знищення цього ящика також\n"
+"звільняє деяких ворогів :)"
 
 #: .fake/Translations/secretf/haunted1.j2l.h:1
 msgctxt "secretf/haunted1"
@@ -788,7 +788,7 @@ msgid ""
 "Enter the house with caution....."
 msgstr ""
 "\n"
-"ВХОДИ У БУДИНОК З ОБЕРЕЖНІСТЮ....."
+"Входи у будинок з обережністю....."
 
 #: .fake/Translations/secretf/haunted1.j2l.h:3
 msgctxt "secretf/haunted1"
@@ -797,7 +797,7 @@ msgid ""
 "Silver Crates can't be broken underwater..."
 msgstr ""
 "\n"
-"СРІБНІ ЯЩИКИ НЕ ЛАМАЮТЬСЯ ПІД ВОДОЮ..."
+"Срібні ящики не ламаються під водою..."
 
 #: .fake/Translations/secretf/haunted1.j2l.h:4
 msgctxt "secretf/haunted1"
@@ -806,7 +806,7 @@ msgid ""
 "Water Level control crate above."
 msgstr ""
 "\n"
-"ЯЩИК КОНТРОЛЮ РІВНЯ ВОДИ ЗВЕРХУ."
+"Ящик контролю рівня води зверху."
 
 #: .fake/Translations/secretf/haunted1.j2l.h:5
 msgctxt "secretf/haunted1"
@@ -815,7 +815,7 @@ msgid ""
 "Stomping crates can be good and bad..."
 msgstr ""
 "\n"
-"ТРОЩЕННЯ ЯЩИКІВ МОЖЕ БУТИ КОРИСНИМ ТА НЕБЕЗПЕЧНИМ..."
+"Трощення ящиків може бути корисним та небезпечним..."
 
 #: .fake/Translations/secretf/haunted1.j2l.h:7
 msgctxt "secretf/haunted1"
@@ -824,7 +824,7 @@ msgid ""
 "But you need a way to get up there..."
 msgstr ""
 "\n"
-"АЛЕ ТОБІ ТРЕБА ЯКОСЬ ТУДИ ДІСТАТИСЯ..."
+"Але тобі треба якось туди дістатися..."
 
 #: .fake/Translations/secretf/haunted3.j2l.h:16
 msgctxt "secretf/haunted3"
@@ -834,8 +834,8 @@ msgid ""
 "I will love you always and forever :)"
 msgstr ""
 "\n"
-"МІШЕЛЬ,\n"
-"Я ТЕБЕ КОХАЮ ЗАВЖДИ ТА НАЗАВЖДИ :)"
+"Мішель,\n"
+"Я тебе кохаю завжди та назавжди :)"
 
 #: .fake/Translations/secretf/town1.j2l.h:1
 msgctxt "secretf/town1"
@@ -844,7 +844,7 @@ msgid ""
 "Take to the roof tops!"
 msgstr ""
 "\n"
-"ВИБИРАЙСЯ НА ДАХИ!"
+"Вибирайся на дахи!"
 
 #: .fake/Translations/secretf/town1.j2l.h:2
 msgctxt "secretf/town1"
@@ -854,8 +854,8 @@ msgid ""
 "those who stomp..."
 msgstr ""
 "\n"
-"НЕБЕСА ВГОРІ ДАЮТЬ НАГОРОДУ\n"
-"ТИМ ХТО ТРОЩИТЬ..."
+"Небеса вгорі дають нагороду\n"
+"тим хто трощить..."
 
 #: .fake/Translations/secretf/town1.j2l.h:3
 msgctxt "secretf/town1"
@@ -865,8 +865,8 @@ msgid ""
 "right as you possibly can..."
 msgstr ""
 "\n"
-"СТРИБАЙ ЯКНАЙДАЛІ ВПРАВО,\n"
-"НАСКІЛЬКИ ЦЕ МОЖЛИВО..."
+"Стрибай якнайдалі вправо,\n"
+"наскільки це можливо..."
 
 #: .fake/Translations/secretf/town1.j2l.h:4
 msgctxt "secretf/town1"
@@ -875,7 +875,7 @@ msgid ""
 "Didn't make the jump huh? :)"
 msgstr ""
 "\n"
-"ЩО, НЕ ДОСТРИБНУВ, ГА? :)"
+"Що, не дострибнув, га? :)"
 
 #: .fake/Translations/secretf/town1.j2l.h:5
 msgctxt "secretf/town1"
@@ -884,7 +884,7 @@ msgid ""
 "Well Done!"
 msgstr ""
 "\n"
-"МОЛОДЕЦЬ!"
+"Молодець!"
 
 #: .fake/Translations/secretf/town1.j2l.h:6
 msgctxt "secretf/town1"
@@ -895,9 +895,9 @@ msgid ""
 "For Spaz, Press Jump Twice!"
 msgstr ""
 "\n"
-"ВИКОРИСТОВУЙ СПЕЦІАЛЬНІ ПРИЙОМИ, ЩОБ ПІДНЯТИСЯ НА КОНДИЦІОНЕРИ!\n"
-"ДЛЯ ДЖАЗА, НАТИСНИ ПРИСІСТИ + СТРИБОК.\n"
-"ДЛЯ СПАЗА, НАТИСНИ СТРИБОК ДВІЧІ!"
+"Використовуй спеціальні прийоми, щоб піднятися на кондиціонери!\n"
+"Для Джаза, натисни присісти + стрибок.\n"
+"Для Спаза, натисни стрибок двічі!"
 
 #: .fake/Translations/secretf/town2.j2l.h:1
 msgctxt "secretf/town2"
@@ -906,7 +906,7 @@ msgid ""
 "Find the crate and the gems are yours!"
 msgstr ""
 "\n"
-"ЗНАЙДИ ЯЩИК ТА ЦІ КРИСТАЛИ ТВОЇ!"
+"Знайди ящик та ці кристали твої!"
 
 #: .fake/Translations/secretf/town2.j2l.h:2
 msgctxt "secretf/town2"
@@ -915,7 +915,7 @@ msgid ""
 "Springs Don't Work When Frozen..."
 msgstr ""
 "\n"
-"ПРУЖИНИ НЕ ПРАЦЮЮТЬ, ЯКЩО ВОНИ ЗАМЕРЗЛИ..."
+"Пружини не працюють, якщо вони замерзли..."
 
 #: .fake/Translations/secretf/town2.j2l.h:3
 msgctxt "secretf/town2"
@@ -924,7 +924,7 @@ msgid ""
 "Collecting 20 coins is more rewarding..."
 msgstr ""
 "\n"
-"ЗБИРАТИ 20 МОНЕТ БІЛЬШ ВИГІДНІШЕ..."
+"Збирати 20 монет більш вигідніше..."
 
 #: .fake/Translations/secretf/town3.j2l.h:1
 msgctxt "secretf/town3"
@@ -933,7 +933,7 @@ msgid ""
 "Find the crate to clear the blocks...."
 msgstr ""
 "\n"
-"ЗНАЙДИ ЯЩИК, ЩОБ ПРИБРАТИ БЛОКИ...."
+"Знайди ящик, щоб прибрати блоки...."
 
 #: .fake/Translations/secretf/town3.j2l.h:2
 msgctxt "secretf/town3"
@@ -943,8 +943,8 @@ msgid ""
 "be very dangerous."
 msgstr ""
 "\n"
-"ОБЕРЕЖНО! ЗГРАЇ ВОРОН МОЖУТЬ\n"
-"БУТИ ДУЖЕ НЕБЕЗПЕЧНІ."
+"ОБЕРЕЖНО! Зграї ворон можуть\n"
+"бути дуже небезпечні."
 
 #: .fake/Translations/secretf/town3.j2l.h:3
 msgctxt "secretf/town3"
@@ -954,8 +954,8 @@ msgid ""
 "look to the tallest building."
 msgstr ""
 "\n"
-"ЩОБ ПРИБРАТИ БЛОКИ\n"
-"ШУКАЙ НАЙВИЩУ БУДІВЛЮ."
+"Щоб прибрати блоки\n"
+"шукай найвищу будівлю."
 
 #: .fake/Translations/secretf/town3.j2l.h:4
 msgctxt "secretf/town3"
@@ -964,7 +964,7 @@ msgid ""
 "Choose a cover and stomp away!"
 msgstr ""
 "\n"
-"ОБИРАЙ КРИШКУ І ТРОЩИ ЩОСИЛИ!"
+"Обирай кришку і трощи щосили!"
 
 #: .fake/Translations/secretf/town3.j2l.h:5
 msgctxt "secretf/town3"
@@ -973,7 +973,7 @@ msgid ""
 "Hi GeoBunny :)"
 msgstr ""
 "\n"
-"ПРИВІТ GeoBunny:)"
+"Привіт GeoBunny:)"
 
 #: .fake/Translations/secretf/town3.j2l.h:6
 msgctxt "secretf/town3"
@@ -984,9 +984,9 @@ msgid ""
 "password: BUNNYLOVER\n"
 msgstr ""
 "\n"
-"ЇДИ ДО www.project2.com\n"
-"ВИКОРИСТОВУЙ ЦЕЙ\n"
-"ПАРОЛЬ: BUNNYLOVER\n"
+"Їди до www.project2.com\n"
+"використовуй цей\n"
+"пароль: BUNNYLOVER\n"
 
 #: .fake/Translations/share/share1.j2l.h:1
 msgctxt "share/share1"
@@ -995,7 +995,7 @@ msgid ""
 "Shoot these blocks!"
 msgstr ""
 "\n"
-"ВИСТРІЛИ У ЦІ БЛОКИ!"
+"Вистріли у ці блоки!"
 
 #: .fake/Translations/share/share1.j2l.h:2
 msgctxt "share/share1"
@@ -1005,8 +1005,8 @@ msgid ""
 "to stomp with your butt."
 msgstr ""
 "\n"
-"КОЛИ ТИ У ПОВІТРІ, НАТИСНИ ВНИЗ\n"
-"ЩОБ ТРОЩИТИ СВОЄЮ ДУПОЮ."
+"Коли ти у повітрі, натисни вниз\n"
+"щоб трощити своєю дупою."
 
 #: .fake/Translations/share/share1.j2l.h:3
 msgctxt "share/share1"
@@ -1016,8 +1016,8 @@ msgid ""
 "the secret metal crate."
 msgstr ""
 "\n"
-"ЩОБ ПРОЙТИ ЦЮ ЗОНУ, РОЗТРОЩИ\n"
-"СЕКРЕТНИЙ МЕТАЛЕВИЙ ЯЩИК."
+"Щоб пройти цю зону, розтрощи\n"
+"секретний металевий ящик."
 
 #: .fake/Translations/share/share1.j2l.h:4
 msgctxt "share/share1"
@@ -1027,8 +1027,8 @@ msgid ""
 "through this secret warp!"
 msgstr ""
 "\n"
-"ТОБІ ТРЕБА ДВАДЦЯТЬ МОНЕТ ЩОБ ПРОЙТИ \n"
-"КРІЗЬ ЦЕЙ ТАЄМНИЙ ТЕЛЕПОРТ!"
+"Тобі треба двадцять монет щоб пройти \n"
+"крізь цей таємний телепорт!"
 
 #: .fake/Translations/share/share1.j2l.h:5
 msgctxt "share/share1"
@@ -1038,8 +1038,8 @@ msgid ""
 "warps that appear later."
 msgstr ""
 "\n"
-"МОНЕТИ МОЖУТЬ ДАТИ ТОБІ ДОСТУП ДО\n"
-"ТЕЛЕПОРТУ ЯКІ З'ЯВЛЯТЬСЯ ПІЗНІШЕ."
+"Монети можуть дати тобі доступ до\n"
+"телепорту які з'являться пізніше."
 
 #: .fake/Translations/share/share1.j2l.h:6
 msgctxt "share/share1"
@@ -1049,8 +1049,8 @@ msgid ""
 "you might find a surprise!"
 msgstr ""
 "\n"
-"ГУПНИ У ПРАВИЛЬНОМУ МІСЦІ ТА\n"
-"МОЖЛИВО ЗНАЙДЕШ СЮРПРИЗ!"
+"Гупни у правильному місці та\n"
+"можливо знайдеш сюрприз!"
 
 #: .fake/Translations/share/share1.j2l.h:7
 msgctxt "share/share1"
@@ -1060,8 +1060,8 @@ msgid ""
 "bombs or baddies!"
 msgstr ""
 "\n"
-"ДЕЯКІ ЯЩИКИ МІСТЯТЬ\n"
-"БОМБИ АБО ЗЛОДІЇВ!"
+"Деякі ящики містять\n"
+"бомби або злодіїв!"
 
 #: .fake/Translations/share/share2.j2l.h:1
 msgctxt "share/share2"
@@ -1071,8 +1071,8 @@ msgid ""
 "through this secret warp!"
 msgstr ""
 "\n"
-"ТОБІ ТРЕБА ДВАДЦЯТЬ МОНЕТ ЩОБ ПРОЙТИ \n"
-"КРІЗЬ ЦЕЙ ТАЄМНИЙ ТЕЛЕПОРТ!"
+"Тобі треба двадцять монет щоб пройти \n"
+"крізь цей таємний телепорт!"
 
 #: .fake/Translations/share/share2.j2l.h:2
 msgctxt "share/share2"
@@ -1082,8 +1082,8 @@ msgid ""
 "against nasty bugs."
 msgstr ""
 "\n"
-"ВОГНЕМЕТ ПРАЦЮЄ\n"
-"ГАРНО ПРОТИ КОМАХ."
+"Вогнемет працює\n"
+"гарно проти комах."
 
 #: .fake/Translations/share/share2.j2l.h:3
 msgctxt "share/share2"
@@ -1093,8 +1093,8 @@ msgid ""
 "you very dizzy!"
 msgstr ""
 "\n"
-"ДИМОВІ КІЛЬЦЯ ВИКЛИЧУТЬ\n"
-"У ТЕБЕ ЗАПАМОРОЧЕННЯ!"
+"Димові кільця викличуть\n"
+"у тебе запаморочення!"
 
 #: .fake/Translations/share/share3.j2l.h:1
 msgctxt "share/share3"
@@ -1104,8 +1104,8 @@ msgid ""
 "turn you into a frog."
 msgstr ""
 "\n"
-"ОСТЕРІГАЙСЯ ВІДЬМИ! ВОНА МОЖЕ\n"
-"ПЕРЕТВОРИТИ ТЕБЕ У ЖАБУ."
+"Остерігайся відьми! Вона може\n"
+"перетворити тебе у жабу."
 
 #: .fake/Translations/share/share3.j2l.h:2
 msgctxt "share/share3"
@@ -1115,8 +1115,8 @@ msgid ""
 "Eva Earlong can help!"
 msgstr ""
 "\n"
-"ЯКЩО ВИ ПЕРЕТВОРИЛИСЯ У ЖАБУ\n"
-"ЕВА ЕРЛОНГ ДОПОМОЖЕ!"
+"Якщо ви перетворилися у жабу\n"
+"Ева Ерлонг допоможе!"
 
 #: .fake/Translations/share/share3.j2l.h:3
 msgctxt "share/share3"
@@ -1128,10 +1128,10 @@ msgid ""
 "for M O R E!"
 msgstr ""
 "\n"
-"ТИ ДІЙШОВ! ЦЕ КІНЕЦЬ\n"
-" Shareware-ДЕМО ВЕРСІЇ.\n"
-"ТЕПЕР ОЗНАЙОМСЯ З ІНФОРМАЦІЄЮ ПРО ЗАМОВЛЕННЯ\n"
-"ЩОБ ОТРИМАТИ Б І Л Ь Ш Е!"
+"Ти дійшов! Це кінець\n"
+" Shareware-демо версії.\n"
+"Тепер ознайомся з інформацією про замовлення\n"
+"щоб отримати Б І Л Ь Ш Е!"
 
 #: .fake/Translations/xmas99/xmas1.j2l.h:1
 msgctxt "xmas99/xmas1"
@@ -1140,7 +1140,7 @@ msgid ""
 "Watch out for the spikes below!"
 msgstr ""
 "\n"
-"СТЕРЕЖІТЬСЯ ШИПІВ ЗНИЗУ!"
+"Стережіться шипів знизу!"
 
 #: .fake/Translations/xmas99/xmas1.j2l.h:2
 msgctxt "xmas99/xmas1"
@@ -1151,9 +1151,9 @@ msgid ""
 "in the pathways!"
 msgstr ""
 "\n"
-"ТИ МОЖЕШ ДУПОГУПНУТИ\n"
-"ДЕЯКІ СЛАБКІ МІСЦЯ\n"
-"НА ШЛЯХУ!"
+"Ти можеш дупогупнути\n"
+"деякі слабкі місця\n"
+"на шляху!"
 
 #: .fake/Translations/xmas99/xmas1.j2l.h:3
 msgctxt "xmas99/xmas1"
@@ -1164,9 +1164,9 @@ msgid ""
 "certain weapon."
 msgstr ""
 "\n"
-"ДЕЯКІ БЛОКИ МОЖУТЬ\n"
-"БУТИ ЗЛАМАНІ ТІЛЬКИ З\n"
-"ПЕВНОЮ ЗБРОЄЮ."
+"Деякі блоки можуть\n"
+"бути зламані тільки з\n"
+"певною зброєю."
 
 #: .fake/Translations/xmas99/xmas1.j2l.h:4
 msgctxt "xmas99/xmas1"
@@ -1175,7 +1175,7 @@ msgid ""
 "Welcome to Christmas Chronicles!"
 msgstr ""
 "\n"
-"ЛАСКАВО ПРОСИМО ДО РІЗДВЯНИХ ХРОНІК!"
+"Ласкаво просимо до Різдвяних хронік!"
 
 #: .fake/Translations/xmas99/xmas1.j2l.h:5
 msgctxt "xmas99/xmas1"
@@ -1187,9 +1187,9 @@ msgid ""
 "Project 2 Interactive!"
 msgstr ""
 "\n"
-"ВІТАННЯ ЗІ СВЯТАМИ ВІД\n"
+"Вітання зі святами від\n"
 "Epic MegaGames\n"
-"Orange Games ТА\n"
+"Orange Games та\n"
 "Project 2 Interactive!"
 
 #: .fake/Translations/xmas99/xmas2.j2l.h:1
@@ -1200,8 +1200,8 @@ msgid ""
 "of some of the trees!"
 msgstr ""
 "\n"
-"ВИ МОЖЕТЕ СТАТИ НА ВЕРХІВЦІ\n"
-"ДЕЯКИХ ДЕРЕВ!"
+"Ви можете стати на верхівці\n"
+"деяких дерев!"
 
 #: .fake/Translations/xmas99/xmas2.j2l.h:2
 msgctxt "xmas99/xmas2"
@@ -1212,9 +1212,9 @@ msgid ""
 "in the pathways!"
 msgstr ""
 "\n"
-"ТИ МОЖЕШ ДУПОГУПНУТИ\n"
-"ДЕЯКІ СЛАБКІ МІСЦЯ\n"
-"НА ШЛЯХУ!"
+"Ти можеш дупогупнути\n"
+"деякі слабкі місця\n"
+"на шляху!"
 
 #: .fake/Translations/xmas99/xmas2.j2l.h:3
 msgctxt "xmas99/xmas2"
@@ -1224,8 +1224,8 @@ msgid ""
 "can be rewarding."
 msgstr ""
 "\n"
-"ПРОБИВАТИ БЛОКИ НАД СОБОЮ\n"
-"МОЖЕ ПРИНЕСТИ ВИНАГОРОДУ."
+"Пробивати блоки над собою\n"
+"може принести винагороду."
 
 #: .fake/Translations/xmas99/xmas2.j2l.h:6
 msgctxt "xmas99/xmas2"
@@ -1234,7 +1234,7 @@ msgid ""
 "Gem Trail Entry Crate."
 msgstr ""
 "\n"
-"СКРИНЬКА ПОЧАТКУ ГЕМОВОЇ ДОРІЖКИ."
+"Скринька початку гемової доріжки."
 
 #: .fake/Translations/xmas99/xmas2.j2l.h:7
 msgctxt "xmas99/xmas2"
@@ -1245,9 +1245,9 @@ msgid ""
 "and stomp the Entry Crate."
 msgstr ""
 "\n"
-"ВХІД ГЕМОВОЇ ДОРІЖКИ.\n"
-"ВЗБЕРИСЬ НА ВЕРХІВКИ ДЕРЕВ, ЩОБ ЗНАЙТИ\n"
-"ТА ДУПОГУПНУТИ ПОЧАТКОВУ СКРИНЬКУ."
+"Вхід гемової доріжки.\n"
+"Взберись на верхівки дерев, щоб знайти\n"
+"та дупогупнути початкову скриньку."
 
 #: .fake/Translations/xmas99/xmas2.j2l.h:14
 msgctxt "xmas99/xmas2"
@@ -1260,9 +1260,9 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"ПРИВІТ, ПІГГІ!\n"
+"Привіт, Піггі!\n"
 "\n"
-"- ПУПІ"
+"- Пупі"
 
 #: .fake/Translations/xmas99/xmas2.j2l.h:15
 msgctxt "xmas99/xmas2"
@@ -1276,10 +1276,10 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"МІШЕЛЬ:\n"
-"ТИ ЗМІНИЛА МОЄ ЖИТТЯ В БАГАТЬОХ АСПЕКТАХ\n"
-"Я ПРИСВЯЧУЮ ЦЕЙ ПРОЕКТ ТОБІ.\n"
-"Я ДУЖЕ ТЕБЕ ЛЮБЛЮ."
+"Мішель:\n"
+"Ти змінила моє життя в багатьох аспектах\n"
+"я присвячую цей проект тобі.\n"
+"Я дуже тебе люблю."
 
 #: .fake/Translations/xmas99/xmas2.j2l.h:16
 msgctxt "xmas99/xmas2"
@@ -1293,10 +1293,10 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"КАССІ НІКОЛЬ:\n"
-"МІЛЬЙОН РЕЧЕЙ Я ХОЧУ ТОБІ СКАЗАТИ\n"
-"АЛЕ МОЇ СЛОВА ЗАВЖДИ ПРИВОДЯТЬ ДО ОДНОГО КІНЦЯ\n"
-"Я ТЕБЕ ЛЮБЛЮ, Я ТЕБЕ КОХАЮ."
+"Кассі Ніколь:\n"
+"Мільйон речей я хочу тобі сказати\n"
+"Але мої слова завжди приводять до одного кінця\n"
+"Я тебе люблю, я тебе кохаю."
 
 #: .fake/Translations/xmas99/xmas3.j2l.h:1
 msgctxt "xmas99/xmas3"
@@ -1305,7 +1305,7 @@ msgid ""
 "Please use your TNT wisely."
 msgstr ""
 "\n"
-"БУДЬ ЛАСКА ВИКОРИСТОВУЙ TNT З УМОМ."
+"Будь ласка використовуй TNT з умом."
 
 #: .fake/Translations/xmas99/xmas3.j2l.h:2
 msgctxt "xmas99/xmas3"
@@ -1314,7 +1314,7 @@ msgid ""
 "Don't lose your grip!"
 msgstr ""
 "\n"
-"НЕ ВТРАЧАЙ РІВНОВАГИ!"
+"Не втрачай рівноваги!"
 
 #: .fake/Translations/xmas99/xmas3.j2l.h:3
 msgctxt "xmas99/xmas3"
@@ -1324,8 +1324,8 @@ msgid ""
 "Please drive carefully."
 msgstr ""
 "\n"
-"ЛАСКАВО ПРОСИМО У БУРРОУСВИЛЛЬ\n"
-"БУДЬ ЛАСКА, ЇДЬТЕ ОБЕРЕЖНО."
+"Ласкаво просимо у Бурроусвилль\n"
+"Будь ласка, їдьте обережно."
 
 #: .fake/Translations/xmas99/xmas3.j2l.h:4
 msgctxt "xmas99/xmas3"
@@ -1335,8 +1335,8 @@ msgid ""
 "look too safe..."
 msgstr ""
 "\n"
-"ЦЕЙ МІСТ НЕ\n"
-"ВИГЛЯДАЄ БЕЗПЕЧНО..."
+"Цей міст не\n"
+"виглядає безпечно..."
 
 #: .fake/Translations/xmas99/xmas3.j2l.h:5
 msgctxt "xmas99/xmas3"
@@ -1346,8 +1346,8 @@ msgid ""
 "Springs RULE! :)"
 msgstr ""
 "\n"
-"РОБЕРТ ТА КРЕЙГ:\n"
-"ПРУЖИНИ РУЛЯТЬ! :)"
+"Роберт та Крейг:\n"
+"Пружини РУЛЯТЬ! :)"
 
 #: .fake/Translations/xmas99/xmas3.j2l.h:6
 msgctxt "xmas99/xmas3"
@@ -1357,8 +1357,8 @@ msgid ""
 "Please visit again."
 msgstr ""
 "\n"
-"ВИ ЗАЛИШАЄТЕ БУРРОУСВИЛЛЬ\n"
-"ЗАВІТАЙТЕ ДО НАС ЗНОВУ."
+"Ви залишаєте Бурроусвилль\n"
+"Завітайте до нас знову."
 
 #: .fake/Translations/xmas99/xmas3.j2l.h:7
 msgctxt "xmas99/xmas3"
@@ -1369,8 +1369,8 @@ msgid ""
 "www.project2.com"
 msgstr ""
 "\n"
-"ПАРОЛЬ: xmasbunny\n"
-"БУДЬ ЛАСКА ВІДВІДАЙ\n"
+"Пароль: xmasbunny\n"
+"Будь ласка відвідай\n"
 "www.project2.com"
 
 #. TRANSLATORS: Status message after making the interface larger or smaller, {} is its size in percent
@@ -2183,7 +2183,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:160
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:220
 msgid "Easy"
-msgstr "ЛЕГКИЙ"
+msgstr "Легкий"
 
 #. TRANSLATORS: Choices of a parameter of an event (kinds of level exits)
 #. TRANSLATORS: Choices of a parameter of an event (themes of its look)
@@ -2210,14 +2210,14 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:164
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:220
 msgid "Hard"
-msgstr "СКЛАДНИЙ"
+msgstr "Складний"
 
 #. TRANSLATORS: Toggle in the Play menu, the level is play-tested with the gameplay of Resurrection instead of the original
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:554
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:53
 msgid "Reforged Gameplay"
-msgstr "ПЕРЕРОБЛЕНИЙ ГЕЙМПЛЕЙ"
+msgstr "Перероблений геймплей"
 
 #. TRANSLATORS: Toggle in the Play menu, players can climb up ledges in the play-test
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:560
@@ -2239,7 +2239,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:262
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:64
 msgid "Cooperation"
-msgstr "КООПЕРАЦІЯ"
+msgstr "Кооперація"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2250,7 +2250,7 @@ msgstr "КООПЕРАЦІЯ"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:248
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:66
 msgid "Battle"
-msgstr "БИТВА"
+msgstr "Битва"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2260,7 +2260,7 @@ msgstr "БИТВА"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:250
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:68
 msgid "Team Battle"
-msgstr "КОМАНДНА БИТВА"
+msgstr "Командна битва"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2270,7 +2270,7 @@ msgstr "КОМАНДНА БИТВА"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:252
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:70
 msgid "Race"
-msgstr "ГОНКА"
+msgstr "Гонка"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2280,7 +2280,7 @@ msgstr "ГОНКА"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:254
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:72
 msgid "Team Race"
-msgstr "КОМАНДНА ГОНКА"
+msgstr "Командна гонка"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2290,7 +2290,7 @@ msgstr "КОМАНДНА ГОНКА"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:256
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:74
 msgid "Treasure Hunt"
-msgstr "ПОЛЮВАННЯ НА СКАРБИ"
+msgstr "Полювання на скарби"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2300,7 +2300,7 @@ msgstr "ПОЛЮВАННЯ НА СКАРБИ"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:258
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:76
 msgid "Team Treasure Hunt"
-msgstr "КОМАНДНЕ ПОЛЮВАННЯ НА СКАРБИ"
+msgstr "Командне полювання на скарби"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2310,7 +2310,7 @@ msgstr "КОМАНДНЕ ПОЛЮВАННЯ НА СКАРБИ"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:260
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:78
 msgid "Capture The Flag"
-msgstr "ЗАХОПЛЕННЯ ПРАПОРА"
+msgstr "Захоплення прапора"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -6593,7 +6593,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:22
 #: Sources/Jazz2/UI/Multiplayer/MpInGameLobby.cpp:140
 msgid "Character"
-msgstr "ГЕРОЙ"
+msgstr "Герой"
 
 #. TRANSLATORS: Name of an undo step in the history, the difficulties of events were changed
 #. TRANSLATORS: Menu item to select difficulty
@@ -6603,7 +6603,7 @@ msgstr "ГЕРОЙ"
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:283
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:24
 msgid "Difficulty"
-msgstr "СКЛАДНІСТЬ"
+msgstr "Складність"
 
 #. TRANSLATORS: Menu item to select the multiplayer game mode
 #. TRANSLATORS: Menu item to select game mode
@@ -6611,7 +6611,7 @@ msgstr "СКЛАДНІСТЬ"
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:291
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:41
 msgid "Game Mode"
-msgstr "РЕЖИМ ГРИ"
+msgstr "Режим гри"
 
 #. TRANSLATORS: Menu in the menu bar of the editor
 #: Sources/Jazz2/Editor/Shell/EditorShell.cpp:646
@@ -7265,7 +7265,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/FindReplaceDialog.cpp:297
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:86
 msgid "Yes"
-msgstr "ТАК"
+msgstr "Так"
 
 #. TRANSLATORS: Short for "multiplayer only" in the list of events
 #: Sources/Jazz2/Editor/Shell/EventOutline.cpp:125
@@ -7789,7 +7789,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/FindReplaceDialog.cpp:297
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:86
 msgid "No"
-msgstr "НІ"
+msgstr "Ні"
 
 #. TRANSLATORS: Name of an undo step in the history, tiles were replaced in the Find and Replace dialog
 #: Sources/Jazz2/Editor/Shell/FindReplaceDialog.cpp:432
@@ -16999,14 +16999,14 @@ msgstr ""
 #: Sources/Jazz2/LevelHandler.cpp:352
 #, c++-format
 msgid "Level \"{}\" initialized"
-msgstr "РІВЕНЬ \"{}\" ІНІЦІАЛІЗОВАНИЙ"
+msgstr "Рівень \"{}\" ініціалізований"
 
 #. TRANSLATORS: Reply to the /help command in the console, followed by a link to the website
 #. TRANSLATORS: Link to website under header text in About section
 #: Sources/Jazz2/LevelHandler.cpp:1570
 #: Sources/Jazz2/UI/Menu/AboutSection.cpp:241
 msgid "For more information, visit the official website:"
-msgstr "ЩОБ ОТРИМАТИ БІЛЬШЕ ІНФОРМАЦІЇ, ВІДВІДАЙТЕ ОФІЦІЙНИЙ ВЕБ-САЙТ:"
+msgstr "Щоб отримати більше інформації, відвідайте офіційний веб-сайт:"
 
 #. TRANSLATORS: Debug message in the console when a level is restored from a saved state, {} is level name
 #: Sources/Jazz2/LevelHandler.cpp:3208
@@ -17017,7 +17017,7 @@ msgstr ""
 #: Sources/Jazz2/LevelHandler.cpp:4388
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4139
 msgid "Cheats are not allowed in current context"
-msgstr "ЧИТИ ЗАБОРОНЕНІ В ЦЬОМУ РЕЖИМІ"
+msgstr "Чити заборонені в цьому режимі"
 
 #. TRANSLATORS: Flag states shown in the HUD in Capture the Flag below each team's score (the flag is at its base, carried by an enemy, or lying on the ground), keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/CaptureTheFlagMode.cpp:17
@@ -17132,7 +17132,7 @@ msgstr ""
 #. TRANSLATORS: Shown in the HUD in Treasure Hunt when the player has collected enough treasure and can take the exit
 #: Sources/Jazz2/Multiplayer/GameModes/TreasureHuntMode.cpp:33
 msgid "Find exit!"
-msgstr "ЗНАЙДИ ВИХІД!"
+msgstr "Знайди вихід!"
 
 #. TRANSLATORS: Message shown to all players in multiplayer when the pre-game phase of a round starts, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4027
@@ -17143,7 +17143,7 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"ГРА ПОЧНЕТЬСЯ ЗА МИТЬ!"
+"Гра почнеться за мить!"
 
 #. TRANSLATORS: Message shown to all players in multiplayer when a player reaches the target points of the whole playlist, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4030
@@ -17236,7 +17236,7 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"ПЕРЕМОЖЕЦЬ - {}"
+"Переможець - {}"
 
 #. TRANSLATORS: Message shown to all players in multiplayer at the end of a round in team game modes, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4060
@@ -17580,28 +17580,28 @@ msgstr ""
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6080
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] disconnected"
-msgstr "\f[c:#d0705d]{}\f[/c] ВІДКЛЮЧИВСЯ"
+msgstr "\f[c:#d0705d]{}\f[/c] відключився"
 
 #. TRANSLATORS: Message in the console in multiplayer, {} is player name, keep \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5255
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6077
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] connected"
-msgstr "\f[c:#d0705d]{}\f[/c] ПІДКЛЮЧИВСЯ"
+msgstr "\f[c:#d0705d]{}\f[/c] підключився"
 
 #. TRANSLATORS: Message in the console in multiplayer when a player is killed by another player, first {} is victim name, second {} is attacker name, keep \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6102
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:9946
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] was roasted by \f[c:#d0705d]{}\f[/c]"
-msgstr "\f[c:#d0705d]{}\f[/c] БУВ ПІДСМАЖЕНИЙ \f[c:#d0705d]{}\f[/c]"
+msgstr "\f[c:#d0705d]{}\f[/c] був підсмажений \f[c:#d0705d]{}\f[/c]"
 
 #. TRANSLATORS: Message in the console in multiplayer when a player is killed by an enemy or a hazard (not by another player), {} is player name, keep \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6106
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:9978
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] was roasted by environment"
-msgstr "\f[c:#d0705d]{}\f[/c] БУВ ПІДСМАЖЕНИЙ СЕРЕДОВИЩЕМ"
+msgstr "\f[c:#d0705d]{}\f[/c] був підсмажений середовищем"
 
 #. TRANSLATORS: Shown in the HUD while spectating in multiplayer, may be followed by the name of the watched player
 #: Sources/Jazz2/UI/HUD.cpp:637
@@ -17616,7 +17616,7 @@ msgstr ""
 #. TRANSLATORS: Error message in the in-game console when the entered command is not recognized
 #: Sources/Jazz2/UI/InGameConsole.cpp:553
 msgid "Unknown command"
-msgstr "НЕВІДОМА КОМАНДА"
+msgstr "Невідома команда"
 
 #. TRANSLATORS: Header text in About section
 #: Sources/Jazz2/UI/Menu/AboutSection.cpp:239
@@ -17626,25 +17626,25 @@ msgid ""
 "'98, The Secret Files and Christmas Chronicles). Also, it partially supports "
 "some features of JJ2+ extension."
 msgstr ""
-"РЕІМПЛЕМЕНТАЦІЯ ГРИ \f[c:#9e7056]Jazz Jackrabbit 2\f[/c] ЯКА ВИЙШЛА У 1998. "
-"ПІДТРИМУЄ РІЗНІ ВЕРСІЇ ГРИ (Shareware Demo, Holiday Hare '98, The Secret "
-"Files and Christmas Chronicles). ТАКОЖ ЧАСТКОВО ПІДТРИМУЄ ДЕЯКІ МОЖЛИВОСТІ "
-"РОЗШИРЕННЯ JJ2+."
+"Реімплементація гри \f[c:#9e7056]Jazz Jackrabbit 2\f[/c] яка вийшла у 1998. "
+"Підтримує різні версії гри (Shareware Demo, Holiday Hare '98, The Secret "
+"Files and Christmas Chronicles). Також частково підтримує деякі можливості "
+"розширення JJ2+."
 
 #. TRANSLATORS: Label in About section
 #: Sources/Jazz2/UI/Menu/AboutSection.cpp:243
 msgid "Developers"
-msgstr "РОЗРОБНИКИ"
+msgstr "Розробники"
 
 #. TRANSLATORS: Label in About section
 #: Sources/Jazz2/UI/Menu/AboutSection.cpp:245
 msgid "Contributors"
-msgstr "ДОНОРИ"
+msgstr "Донори"
 
 #. TRANSLATORS: Label in About section
 #: Sources/Jazz2/UI/Menu/AboutSection.cpp:247
 msgid "Translators"
-msgstr "ПЕРЕКЛАДАЧІ"
+msgstr "Перекладачі"
 
 #. TRANSLATORS: Footer text in About section
 #: Sources/Jazz2/UI/Menu/AboutSection.cpp:249
@@ -17652,8 +17652,8 @@ msgid ""
 "This project uses modified \f[c:#9e7056]nCine\f[/c] game engine and "
 "following libraries:"
 msgstr ""
-"ЦЕЙ ПРОЕКТ ВИКОРИСТОВУЄ ІГРОВИЙ ДВИГУН \f[c:#9e7056]nCine\f[/c] ТА ЦІ "
-"БІБЛІОТЕКИ:"
+"Цей проект використовує ігровий двигун \f[c:#9e7056]nCine\f[/c] та ці "
+"бібліотеки:"
 
 #. TRANSLATORS: Menu item in main menu
 #. TRANSLATORS: Header of the episode list in Play Story section
@@ -17662,7 +17662,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:247
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:250
 msgid "Play Story"
-msgstr "ГРАТИ В СЮЖЕТНИЙ РЕЖИМ"
+msgstr "Грати в сюжетний режим"
 
 #. TRANSLATORS: Menu item in main menu
 #. TRANSLATORS: Header of Play Multiplayer section
@@ -17676,24 +17676,24 @@ msgstr ""
 #. TRANSLATORS: Menu item in main menu (Emscripten only)
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:74
 msgid "Play Shareware Demo"
-msgstr "ГРАТИ В Shareware-ДЕМО"
+msgstr "Грати в Shareware-демо"
 
 #. TRANSLATORS: Menu item in main menu (Emscripten only)
 #. TRANSLATORS: Header of Import Episodes section, opened from the main menu
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:89
 #: Sources/Jazz2/UI/Menu/ImportSection.cpp:66
 msgid "Import Episodes"
-msgstr "ІМПОРТУВАТИ ЕПІЗОДИ"
+msgstr "Імпортувати епізоди"
 
 #. TRANSLATORS: Menu item in main menu
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:94
 msgid "Continue"
-msgstr "ПРОДОВЖИТИ"
+msgstr "Продовжити"
 
 #. TRANSLATORS: Menu item in main menu
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:119
 msgid "Highscores"
-msgstr "РЕКОРДИ"
+msgstr "Рекорди"
 
 #. TRANSLATORS: Menu item in main menu
 #. TRANSLATORS: Subheader in First Run section
@@ -17704,27 +17704,27 @@ msgstr "РЕКОРДИ"
 #: Sources/Jazz2/UI/Menu/OptionsSection.cpp:23
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:72
 msgid "Options"
-msgstr "НАЛАШТУВАННЯ"
+msgstr "Налаштування"
 
 #. TRANSLATORS: Menu item in main menu
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:123
 msgid "About"
-msgstr "ПРО ГРУ"
+msgstr "Про гру"
 
 #. TRANSLATORS: Menu item in main menu
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:131
 msgid "Quit"
-msgstr "ВИХІД"
+msgstr "Вихід"
 
 #. TRANSLATORS: Label in main menu when the game is embedded in a web page, {} is the link to the website, the character before "Discord" is its icon
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:244
 #, c++-format
 msgid "For more information, visit {} and  Discord!"
-msgstr "БІЛЬШЕ ІНФОРМАЦІЇ Є НА {} ТА  Discord!"
+msgstr "Більше інформації є на {} та  Discord!"
 
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:257
 msgid "Access to external storage has been granted!"
-msgstr "ДОСТУП ДО ЗОВНІШНЬОГО СХОВИЩА БУВ ДОЗВОЛЕНИЙ!"
+msgstr "Доступ до зовнішнього сховища був дозволений!"
 
 #. TRANSLATORS: Label in main menu after access to external storage was granted (Android only), keep the color tags \f[c:...] as they are
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:260
@@ -17732,7 +17732,7 @@ msgid ""
 "\f[c:#337233]Restart the game to read \f[c:#9e7056]Jazz Jackrabbit "
 "2\f[c:#337233] files correctly."
 msgstr ""
-"\f[c:#337233]ПЕРЕЗАПУСТІТЬ ГРУ, ЩОБ КОРЕКТНО ПРОЧИТАТИ ФАЙЛИ "
+"\f[c:#337233]Перезапустіть гру, щоб коректно прочитати файли "
 "\f[c:#9e7056]Jazz Jackrabbit 2\f[c:#337233]."
 
 #. TRANSLATORS: Label in main menu when the files of the original game are missing, keep the color tags \f[c:...] as they are
@@ -17741,24 +17741,24 @@ msgid ""
 "\f[c:#704a4a]This game requires original \f[c:#9e7056]Jazz Jackrabbit "
 "2\f[c:#704a4a] files!"
 msgstr ""
-"\f[c:#704a4a]ЦЯ ГРА ПОТРЕБУЄ ОРИГІНАЛЬНІ ФАЙЛІВ \f[c:#9e7056]Jazz Jackrabbit "
+"\f[c:#704a4a]Ця гра потребує оригінальних файлів \f[c:#9e7056]Jazz Jackrabbit "
 "2\f[c:#704a4a]!"
 
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:273
 msgid "Make sure Jazz Jackrabbit 2 files are present in following path:"
-msgstr "ПЕРЕКОНАЙТЕСЯ, ЩО Jazz Jackrabbit 2 ЗНАХОДИТЬСЯ У ВКАЗАНІЙ ДИРЕКТОРІЇ:"
+msgstr "Переконайтеся, що Jazz Jackrabbit 2 знаходиться у вказаній директорії:"
 
 #. TRANSLATORS: Menu item in main menu (Android 11+ only)
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:281
 msgid "Allow access to external storage"
-msgstr "ДОЗВОЛИТИ ДОСТУП ДО ЗОВНІШНЬОГО СХОВИЩА"
+msgstr "Дозволити доступ до зовнішнього сховища"
 
 #. TRANSLATORS: Header of Options > Controls section
 #. TRANSLATORS: Menu item in Options section
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:31
 #: Sources/Jazz2/UI/Menu/OptionsSection.cpp:39
 msgid "Controls"
-msgstr "УПРАВЛІННЯ"
+msgstr "Управління"
 
 #. TRANSLATORS: Menu item in Options > Controls section
 #. TRANSLATORS: Header of Options > Controls > Remap Controls section, {} is the number of the player
@@ -17766,26 +17766,26 @@ msgstr "УПРАВЛІННЯ"
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:268
 #, c++-format
 msgid "Remap Controls for Player {}"
-msgstr "ПЕРЕПРИЗНАЧИТИ КЕРУВАННЯ ДЛЯ ГРАВЦЯ {}"
+msgstr "Перепризначити керування для гравця {}"
 
 #. TRANSLATORS: Menu item in Options > Controls section
 #. TRANSLATORS: Header of Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:52
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:272
 msgid "Remap Controls"
-msgstr "ПЕРЕПРИЗНАЧИТИ КЕРУВАННЯ"
+msgstr "Перепризначити керування"
 
 #. TRANSLATORS: Menu item in Options > Controls section
 #. TRANSLATORS: Header text of the touch controls layout editor in Options > Controls section
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:64
 #: Sources/Jazz2/UI/Menu/TouchControlsOptionsSection.cpp:114
 msgid "Touch Controls"
-msgstr "СЕНСОРНЕ УПРАВЛІННЯ"
+msgstr "Сенсорне управління"
 
 #. TRANSLATORS: Menu item in Options > Controls section
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:69
 msgid "Toggle Run"
-msgstr "ПЕРЕМИКАННЯ БІГУ"
+msgstr "Перемикання бігу"
 
 #. TRANSLATORS: Option for on/off items in Options > Controls section
 #. TRANSLATORS: Option for on/off items in Options > Gameplay > Enhancements section
@@ -17820,7 +17820,7 @@ msgstr "ПЕРЕМИКАННЯ БІГУ"
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:378
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:109
 msgid "Enabled"
-msgstr "УВІМКНЕНО"
+msgstr "Увімкнено"
 
 #. TRANSLATORS: Option for Gamepad Rumble in Options > Controls section
 #. TRANSLATORS: Option for on/off items in Options > Gameplay section
@@ -17855,7 +17855,7 @@ msgstr "УВІМКНЕНО"
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:386
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:109
 msgid "Disabled"
-msgstr "ВИМКНЕНО"
+msgstr "Вимкнено"
 
 #. TRANSLATORS: Menu item in Options > Controls section, keys of Jump action work as Change Weapon in menus and vice versa
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:75
@@ -17865,50 +17865,50 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > Controls section, which gamepad's button names and icons are shown
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:81
 msgid "Gamepad Button Labels"
-msgstr "МІТКИ КНОПОК ГЕЙМПАДА"
+msgstr "Мітки кнопок геймпада"
 
 #. TRANSLATORS: Menu item in Options > Controls section
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:105
 msgid "Gamepad Rumble"
-msgstr "ВІБРАЦІЯ ГЕЙМПАДА"
+msgstr "Вібрація геймпада"
 
 #. TRANSLATORS: Option for Gamepad Rumble in Options > Controls section
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:109
 msgid "Strong"
-msgstr "СИЛЬНИЙ"
+msgstr "Сильний"
 
 #. TRANSLATORS: Option for Gamepad Rumble in Options > Controls section
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:112
 msgid "Weak"
-msgstr "СЛАБКИЙ"
+msgstr "Слабкий"
 
 #. TRANSLATORS: Menu item in Options > Controls section, enables the extra features of PlayStation controllers
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:124
 msgid "Extended PlayStation™ Support"
-msgstr "РОЗШИРЕНА ПІДТРИМКА PlayStation™"
+msgstr "Розширена підтримка PlayStation™"
 
 #. TRANSLATORS: Menu item in Options > Controls section (Android only)
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:135
 msgid "Native Back Button"
-msgstr "ВБУДОВАНА КНОПКА \"НАЗАД\""
+msgstr "Вбудована кнопка \"Назад\""
 
 #. TRANSLATORS: Menu item in Options > Controls section
 #. TRANSLATORS: Header of Options > Controls > Input Diagnostics section
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:142
 #: Sources/Jazz2/UI/Menu/InputDiagnosticsSection.cpp:87
 msgid "Input Diagnostics"
-msgstr "ДІАГНОСТИКА ВВОДУ"
+msgstr "Діагностика вводу"
 
 #. TRANSLATORS: Menu item in Options > Controls section, resets all controls of all players to their defaults
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:145
 msgid "Reset To Default"
-msgstr "СКИНУТИ ДО ЗВИЧАЙНИХ НАЛАШТУВАНЬ"
+msgstr "Скинути до звичайних налаштувань"
 
 #. TRANSLATORS: Option for Difficulty item in Create Local Splitscreen Game section
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:162
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:220
 msgid "Medium"
-msgstr "СЕРЕДНІЙ"
+msgstr "Середній"
 
 #. TRANSLATORS: Header of Play Multiplayer > Create Local Splitscreen Game section
 #. TRANSLATORS: Header of the episode list in Play Multiplayer > Create Local Splitscreen Game section
@@ -17929,7 +17929,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:304
 #: Sources/Jazz2/UI/Menu/StartGameOptionsSection.cpp:26
 msgid "Start"
-msgstr "ПОЧАТИ"
+msgstr "Почати"
 
 #. TRANSLATORS: Menu item to select Wi-Fi or ad hoc connection (PSP only)
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:44
@@ -17939,7 +17939,7 @@ msgstr ""
 #. TRANSLATORS: Menu item to create server with selected settings
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:47
 msgid "Create Server"
-msgstr "СТВОРИТИ СЕРВЕР"
+msgstr "Створити сервер"
 
 #. TRANSLATORS: Transport mode in Create Server section on PSP, local wireless connection between consoles
 #. TRANSLATORS: Transport mode in Connect To Server section on PSP, local wireless connection between consoles
@@ -17961,11 +17961,11 @@ msgid ""
 "Playlist is not properly configured.\n"
 "Please review server configuration and try it again."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО СТВОРИТИ СЕРВЕР!\f[/c]\n"
+"\f[c:#704a4a]Неможливо створити сервер!\f[/c]\n"
 "\n"
 "\n"
-"ПЛЕЙЛИСТ БУЛО НАЛАШТОВАНО НЕКОРЕКТНО\n"
-"БУДЬ ЛАСКА, ПЕРЕВІРТЕ КОНФІГУРАЦІЮ ВАШОГО СЕРВЕРА ТА СПРОБУЙТЕ ЩЕ РАЗ."
+"Плейлист було налаштовано некоректно\n"
+"Будь ласка, перевірте конфігурацію вашого сервера та спробуйте ще раз."
 
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:489
 msgid ""
@@ -17975,27 +17975,27 @@ msgid ""
 "Please verify that no other server\n"
 "is running on that port and try it again."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО СТВОРИТИ СЕРВЕР!\f[/c]\n"
+"\f[c:#704a4a]Неможливо створити сервер!\f[/c]\n"
 "\n"
 "\n"
-"ПЕРЕКОНАЙТЕСЯ, ЩО НА ЦЬОМУ ПОРТУ\n"
-"НЕ ПРАЦЮЄ ЖОДЕН ІНШИЙ СЕРВЕР ТА СПРОБУЙТЕ ЩЕ РАЗ."
+"Переконайтеся, що на цьому порту\n"
+"не працює жоден інший сервер та спробуйте ще раз."
 
 #. TRANSLATORS: Header of the section with the list of custom levels
 #. TRANSLATORS: Item in the episode list (Play Story section) that opens the list of custom levels
 #: Sources/Jazz2/UI/Menu/CustomLevelSelectSection.cpp:174
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:652
 msgid "Play Custom Levels"
-msgstr "ГРАТИ У КОРИСТУВАЦЬКІ РІВНІ"
+msgstr "Грати у користувацькі рівні"
 
 #: Sources/Jazz2/UI/Menu/CustomLevelSelectSection.cpp:376
 msgid "No custom level found!"
-msgstr "КОРИСТУВАЦЬКИХ РІВНІВ НЕ ЗНАЙДЕНО!"
+msgstr "Користувацьких рівнів не знайдено!"
 
 #. TRANSLATORS: Item in the list of levels when creating a multiplayer server, starts the server with the configured playlist instead of a single level
 #: Sources/Jazz2/UI/Menu/CustomLevelSelectSection.cpp:399
 msgid "Create server from playlist"
-msgstr "СТВОРИТИ СЕРВЕР ІЗ ПЛЕЙЛІСТИ"
+msgstr "Створити сервер із плейлиста"
 
 #. TRANSLATORS: Level in the list of custom levels, with its name and the name of who made it
 #: Sources/Jazz2/UI/Menu/CustomLevelSelectSection.cpp:686
@@ -18008,59 +18008,59 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:243
 #: Sources/Jazz2/UI/Menu/PlayMultiplayerSection.cpp:31
 msgid "Create Private Server"
-msgstr "СТВОРИТИ ПРИВАТНИЙ СЕРВЕР"
+msgstr "Створити приватний сервер"
 
 #. TRANSLATORS: Header of the episode list in Play Multiplayer > Create Public Server section
 #. TRANSLATORS: Menu item in Multiplayer section (host a publicly listed online server)
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:245
 #: Sources/Jazz2/UI/Menu/PlayMultiplayerSection.cpp:29
 msgid "Create Public Server"
-msgstr "СТВОРИТИ ПУБЛІЧНИЙ СЕРВЕР"
+msgstr "Створити публічний сервер"
 
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:261
 msgid "No episode found!"
-msgstr "ЕПІЗОДІВ НЕ ЗНАЙДЕНО!"
+msgstr "Епізодів не знайдено!"
 
 #. TRANSLATORS: Menu subitem in Play Story section
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:414
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:415
 msgid "Restart episode"
-msgstr "ПЕРЕЗАПУСТИТИ ЕПІЗОД"
+msgstr "Перезапустити епізод"
 
 #. TRANSLATORS: Information in Play Story section that episode is locked because the previous episode is not complete
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:440
 #, c++-format
 msgid "You must complete \"{}\" first!"
-msgstr "СПОЧАТКУ ТРЕБА ЗАВЕРШИТИ \"{}\"!"
+msgstr "Спочатку треба завершити \"{}\"!"
 
 #. TRANSLATORS: Information in Play Story section that episode is locked
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:444
 msgid "Episode is locked!"
-msgstr "ЕПІЗОД ЗАБЛОКОВАНИЙ!"
+msgstr "Епізод заблокований!"
 
 #. TRANSLATORS: Menu item in First Run section
 #: Sources/Jazz2/UI/Menu/FirstRunSection.cpp:113
 msgid "Legacy"
-msgstr "СТАРА"
+msgstr "Стара"
 
 #: Sources/Jazz2/UI/Menu/FirstRunSection.cpp:113
 msgid "I want to play the game the way it used to be."
-msgstr "Я ХОЧУ ГРАТИ ТАК, ЯК ЦЕ БУЛО КОЛИСЬ."
+msgstr "Я хочу грати так, як це було колись."
 
 #. TRANSLATORS: Menu item in First Run section
 #: Sources/Jazz2/UI/Menu/FirstRunSection.cpp:115
 msgid "Reforged"
-msgstr "ПЕРЕРОБЛЕНА"
+msgstr "Перероблена"
 
 #: Sources/Jazz2/UI/Menu/FirstRunSection.cpp:115
 msgid "I want to play the game with something new."
-msgstr "Я ХОЧУ ГРАТИ З НОВОВВЕДЕННЯМИ."
+msgstr "Я хочу грати з нововведеннями."
 
 #. TRANSLATORS: Header in First Run section
 #: Sources/Jazz2/UI/Menu/FirstRunSection.cpp:203
 msgid "Welcome to \f[c:#9e7056]Jazz Jackrabbit 2\f[/c] reimplementation!"
 msgstr ""
-"ЛАСКАВО ПРОСИМО У РЕІМПЛЕМЕНТАЦІЮ \f[c:#9e7056]Jazz Jackrabbit 2\f[/c]!"
+"Ласкаво просимо у реімплементацію \f[c:#9e7056]Jazz Jackrabbit 2\f[/c]!"
 
 #. TRANSLATORS: Header of Options > Gameplay section
 #. TRANSLATORS: Menu item in Options section
@@ -18068,7 +18068,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:39
 #: Sources/Jazz2/UI/Menu/OptionsSection.cpp:31
 msgid "Gameplay"
-msgstr "ГЕЙМПЛЕЙ"
+msgstr "Геймплей"
 
 #. TRANSLATORS: Header of Options > Gameplay > Enhancements section
 #. TRANSLATORS: Menu item in Options > Gameplay section
@@ -18076,7 +18076,7 @@ msgstr "ГЕЙМПЛЕЙ"
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:136
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:44
 msgid "Enhancements"
-msgstr "ПОКРАЩЕННЯ"
+msgstr "Покращення"
 
 #. TRANSLATORS: Subheader in First Run section
 #: Sources/Jazz2/UI/Menu/FirstRunSection.cpp:213
@@ -18087,10 +18087,10 @@ msgid ""
 "\f[c:#707070]{}\f[/c] > \f[c:#707070]{}\f[/c].\n"
 "For more information, visit {} and  Discord!"
 msgstr ""
-"ВИ МОЖЕТЕ ОБРАТИ СВІЙ БАЖАНИЙ СТИЛЬ ГРИ.\n"
-"ЦЯ ОПЦІЯ МОЖЕ БУТИ ЗМІНЕНА БУДЬ КОЛИ В \f[c:#707070]{}\f[/c] > \f[c:#707070]"
+"Ви можете обрати свій бажаний стиль гри.\n"
+"Ця опція може бути змінена будь коли в \f[c:#707070]{}\f[/c] > \f[c:#707070]"
 "{}\f[/c] > \f[c:#707070]{}\f[/c].\n"
-"БІЛЬШЕ ІНФОРМАЦІЇ Є НА {} ТА  Discord!"
+"Більше інформації є на {} та  Discord!"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:59
@@ -18100,12 +18100,12 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:64
 msgid "Reforged HUD"
-msgstr "ПЕРЕРОБЛЕНИЙ ІНТЕРФЕЙС"
+msgstr "Перероблений інтерфейс"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:69
 msgid "Reforged Main Menu"
-msgstr "ПЕРЕРОБЛЕНЕ ГОЛОВНЕ МЕНЮ"
+msgstr "Перероблене головне меню"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:80
@@ -18115,17 +18115,17 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:86
 msgid "Ledge Climbing"
-msgstr "ПІДЙОМ НА ВИСТУПИ"
+msgstr "Підйом на виступи"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:92
 msgid "Weapon Wheel"
-msgstr "КОЛЕСО ЗБРОЇ"
+msgstr "Колесо зброї"
 
 #. TRANSLATORS: Option for Weapon Wheel item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:96
 msgid "Enabled With Ammo Count"
-msgstr "УВІМКНЕНО З КІЛЬКІСТЮ БОЄПРИПАСІВ"
+msgstr "Увімкнено з кількістю боєприпасів"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section (weapon wheel shows also weapons the player doesn't have)
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:106
@@ -18135,29 +18135,29 @@ msgstr ""
 #. TRANSLATORS: Header in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:139
 msgid "You can enable enhancements that were added to this remake."
-msgstr "ВИ МОЖЕТЕ УВІМКНУТИ ПОКРАЩЕННЯ, ЯКІ БУЛИ ДОДАНІ ДО ЦЬОГО РЕМЕЙКУ."
+msgstr "Ви можете увімкнути покращення, які були додані до цього ремейку."
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #. TRANSLATORS: Header of Options > Gameplay > Language section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:46
 #: Sources/Jazz2/UI/Menu/LanguageSelectSection.cpp:45
 msgid "Language"
-msgstr "МОВА"
+msgstr "Мова"
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:51
 msgid "Scripting"
-msgstr "СКРИПТИНГ"
+msgstr "Скриптинг"
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:69
 msgid "Continuous Jump"
-msgstr "БЕЗПЕРЕРВНИЙ СТРИБОК"
+msgstr "Безперервний стрибок"
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:74
 msgid "Switch To New Weapon"
-msgstr "ПЕРЕЙТИ ДО НОВОЇ ЗБРОЇ"
+msgstr "Перейти до нової зброї"
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:79
@@ -18167,27 +18167,27 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:84
 msgid "Allow Cheats"
-msgstr "ДОЗВОЛИТИ ЧИТИ"
+msgstr "Дозволити чити"
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:90
 msgid "Overwrite Episode Completion"
-msgstr "ПЕРЕЗАПИСАТИ ЗАВЕРШЕННЯ ЕПІЗОДУ"
+msgstr "Перезаписати завершення епізоду"
 
 #. TRANSLATORS: Option for Overwrite Episode Completion item in Options > Gameplay section, only if the episode was completed without cheats
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:94
 msgid "No Cheats Only"
-msgstr "ТІЛЬКИ БЕЗ ЧИТІВ"
+msgstr "Тільки без читів"
 
 #. TRANSLATORS: Option for Overwrite Episode Completion item in Options > Gameplay section, only if the new score is higher
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:97
 msgid "Higher Score Only"
-msgstr "ТІЛЬКИ ВИЩИЙ БАЛ"
+msgstr "Тільки вищий бал"
 
 #. TRANSLATORS: Option for Overwrite Episode Completion item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:99
 msgid "Always"
-msgstr "ЗАВЖДИ"
+msgstr "Завжди"
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:110
@@ -18217,26 +18217,26 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:144
 msgid "Browse \"Source\" Directory"
-msgstr "ПЕРЕГЛЯНУТИ ДИРЕКТОРІЮ \"Source\""
+msgstr "Переглянути директорію \"Source\""
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #. TRANSLATORS: Header of Options > Gameplay > Refresh Cache section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:158
 #: Sources/Jazz2/UI/Menu/RefreshCacheSection.cpp:84
 msgid "Refresh Cache"
-msgstr "ОНОВИТИ КЕШ"
+msgstr "Оновити кеш"
 
 #. TRANSLATORS: Header of Options > Graphics section
 #. TRANSLATORS: Menu item in Options section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:41
 #: Sources/Jazz2/UI/Menu/OptionsSection.cpp:33
 msgid "Graphics"
-msgstr "ГРАФІКА"
+msgstr "Графіка"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:51
 msgid "Rescale Mode"
-msgstr "РЕЖИМ МАСШТАБУВАННЯ"
+msgstr "Режим масштабування"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:58
@@ -18252,12 +18252,12 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:175
 msgid "Fullscreen"
-msgstr "ПОВНИЙ ЕКРАН"
+msgstr "Повний екран"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:192
 msgid "Antialiasing"
-msgstr "ЗГЛАДЖУВАННЯ"
+msgstr "Згладжування"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:212
@@ -18306,42 +18306,42 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:298
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:319
 msgid "Low"
-msgstr "НИЗЬКА"
+msgstr "Низька"
 
 #. TRANSLATORS: Option for Particle Quality item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:300
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:319
 msgid "High"
-msgstr "ВИСОКА"
+msgstr "Висока"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:317
 msgid "Water Quality"
-msgstr "ЯКІСТЬ ВОДИ"
+msgstr "Якість води"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:327
 msgid "Show Player Trails"
-msgstr "ВІДОБРАЖАТИ СЛІДИ ГРАВЦЯ"
+msgstr "Відображати сліди гравця"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:336
 msgid "Preferred Splitscreen"
-msgstr "БАЖАНЕ РОЗДІЛЕННЯ ЕКРАНА"
+msgstr "Бажане розділення екрана"
 
 #. TRANSLATORS: Option for Preferred Splitscreen item in Options > Graphics section, the direction the screen is split in
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:338
 msgid "Vertical"
-msgstr "ВЕРТИКАЛЬНЕ"
+msgstr "Вертикальне"
 
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:338
 msgid "Horizontal"
-msgstr "ГОРИЗОНТАЛЬНЕ"
+msgstr "Горизонтальне"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:345
 msgid "Prefer Zoom Out"
-msgstr "НАДАТИ ПЕРЕВАГУ ЗМЕНШЕННЮ МАСШТАБУ"
+msgstr "Надати перевагу зменшенню масштабу"
 
 #. TRANSLATORS: Menu item in Options > Graphics section, a display wider than 2:1 shows more of the level to the sides instead of black bars
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:362
@@ -18358,22 +18358,22 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:376
 msgid "Keep Aspect Ratio In Cinematics"
-msgstr "ЗБЕРІГАТИ СПІВВІДНОШЕННЯ СТОРІН У РОЛИКАХ"
+msgstr "Зберігати співвідношення сторін у роликах"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:384
 msgid "Unaligned Viewport"
-msgstr "НЕВИРІВНЯНЕ ВІКНО ПЕРЕГЛЯДУ"
+msgstr "Невирівняне вікно перегляду"
 
 #. TRANSLATORS: Option for on/off items in Options > Graphics section, keep the color tags \f[c:#d0705d] and \f[/c] as they are
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:386
 msgid "Enabled \f[c:#d0705d](Experimental)\f[/c]"
-msgstr "УВІМКНЕНО \f[c:#d0705d](ЕКСПЕРЕМЕНТАЛЬНЕ)\f[/c]"
+msgstr "Увімкнено \f[c:#d0705d](експериментальне)\f[/c]"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:394
 msgid "Performance Metrics"
-msgstr "ПОКАЗНИКИ ПРОДУКТИВНОСТІ"
+msgstr "Показники продуктивності"
 
 #. TRANSLATORS: Option for Performance Metrics item in Options > Graphics section, only the frame rate is shown
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:400
@@ -18383,49 +18383,49 @@ msgstr ""
 #. TRANSLATORS: Option for Performance Metrics item in Options > Graphics section, the frame rate and the time each part of a frame takes
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:402
 msgid "Detailed"
-msgstr "ДЕТАЛІЗОВАНЕ"
+msgstr "Деталізоване"
 
 #. TRANSLATORS: Header text in Highscores section for the episodes of the full game, keep the color tags \f[c:#d0705d] and \f[/c] as they are
 #: Sources/Jazz2/UI/Menu/HighscoresSection.cpp:182
 msgid "Highscores for \f[c:#d0705d]Base game\f[/c]"
-msgstr "РЕКОРДИ ДЛЯ \f[c:#d0705d]БАЗОВОЇ ГРИ\f[/c]"
+msgstr "Рекорди для \f[c:#d0705d]базової гри\f[/c]"
 
 #. TRANSLATORS: Header text in Highscores section, {} is the name of the game edition (Shareware Demo or The Secret Files, not translated), keep the color tags \f[c:#d0705d] and \f[/c] as they are
 #: Sources/Jazz2/UI/Menu/HighscoresSection.cpp:193
 #, c++-format
 msgid "Highscores for \f[c:#d0705d]{}\f[/c]"
-msgstr "РЕКОРДИ ДЛЯ \f[c:#d0705d]{}\f[/c]"
+msgstr "Рекорди для \f[c:#d0705d]{}\f[/c]"
 
 #. TRANSLATORS: Header in Import Episodes section
 #: Sources/Jazz2/UI/Menu/ImportSection.cpp:69
 msgid "Select files of your original game to unlock additional episodes"
 msgstr ""
-"ВИБЕРІТЬ ФАЙЛИ ВАШОЇ ОРИГІНАЛЬНОЇ ГРИ ЩОБ РОЗБЛОКУВАТИ ДОДАТКОВІ ЕПІЗОДИ"
+"Виберіть файли вашої оригінальної гри щоб розблокувати додаткові епізоди"
 
 #. TRANSLATORS: Text in Import Episodes section while the selected files are being processed, {} is number of files
 #: Sources/Jazz2/UI/Menu/ImportSection.cpp:76
 #, c++-format
 msgid "Processing of {} file..."
 msgid_plural "Processing of {} files..."
-msgstr[0] "ОБРОБКА {} ФАЙЛУ…"
-msgstr[1] "ОБРОБКА {} ФАЙЛІВ…"
-msgstr[2] "ОБРОБКА {} ФАЙЛІВ…"
+msgstr[0] "Обробка {} файлу…"
+msgstr[1] "Обробка {} файлів…"
+msgstr[2] "Обробка {} файлів…"
 
 #: Sources/Jazz2/UI/Menu/ImportSection.cpp:79
 msgid "Waiting for files..."
-msgstr "ОЧІКУВАННЯ ФАЙЛІВ..."
+msgstr "Очікування файлів..."
 
 #: Sources/Jazz2/UI/Menu/ImportSection.cpp:85
 msgid "No files were selected!"
-msgstr "НЕ БУЛО ВИБРАНО ЖОДНОГО ФАЙЛУ!"
+msgstr "Не було вибрано жодного файлу!"
 
 #: Sources/Jazz2/UI/Menu/ImportSection.cpp:90
 msgid "No new episodes were imported!"
-msgstr "НЕ БУЛО ІМПОРТОВАНО НОВИХ ЕПІЗОДІВ!"
+msgstr "Не було імпортовано нових епізодів!"
 
 #: Sources/Jazz2/UI/Menu/InputDiagnosticsSection.cpp:101
 msgid "No gamepads are detected!"
-msgstr "НЕ БУЛО ВИЯВЛЕНО ГЕЙМПАДІВ!"
+msgstr "Не було виявлено геймпадів!"
 
 #. TRANSLATORS: Authors of a level pack
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:173
@@ -18484,7 +18484,7 @@ msgstr ""
 #. TRANSLATORS: Header of Select Game Mode section, opened from the Game Mode item when creating a multiplayer game
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:34
 msgid "Select Game Mode"
-msgstr "ВИБЕРІТЬ РЕЖИМ ГРИ"
+msgstr "Виберіть режим гри"
 
 #. TRANSLATORS: Description of Cooperation game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:150
@@ -18603,19 +18603,19 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/OptionsSection.cpp:36
 #: Sources/Jazz2/UI/Menu/SoundsOptionsSection.cpp:42
 msgid "Sounds"
-msgstr "ЗВУК"
+msgstr "Звук"
 
 #. TRANSLATORS: Menu item in Options section
 #. TRANSLATORS: Header of Options > User Profile section
 #: Sources/Jazz2/UI/Menu/OptionsSection.cpp:41
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:101
 msgid "User Profile"
-msgstr "ПРОФІЛЬ КОРИСТУВАЧА"
+msgstr "Профіль користувача"
 
 #. TRANSLATORS: Menu item in pause menu
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:42
 msgid "Resume"
-msgstr "ВІДНОВИТИ"
+msgstr "Відновити"
 
 #. TRANSLATORS: Menu item in pause menu
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:59
@@ -18625,7 +18625,7 @@ msgstr ""
 #. TRANSLATORS: Menu item in pause menu
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:62
 msgid "Spectate"
-msgstr "СПОСТЕРІГАТИ"
+msgstr "Спостерігати"
 
 #. TRANSLATORS: Menu item in pause menu
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:66
@@ -18636,11 +18636,11 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:87
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:90
 msgid "Save & Exit"
-msgstr "ЗБЕРЕГТИ ТА ВИЙТИ"
+msgstr "Зберегти та вийти"
 
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:87
 msgid "Disconnect & Exit"
-msgstr "ВІДКЛЮЧИТИСЬ ТА ВИЙТИ"
+msgstr "Відключитись та вийти"
 
 #. TRANSLATORS: Menu item in Multiplayer section (join an existing online server)
 #: Sources/Jazz2/UI/Menu/PlayMultiplayerSection.cpp:26
@@ -18650,51 +18650,51 @@ msgstr ""
 #. TRANSLATORS: Text in Refresh Cache section while the game files are being converted, "Source" is a directory name and must stay as it is, keep the color tags \f[c:#9e7056] and \f[/c] too
 #: Sources/Jazz2/UI/Menu/RefreshCacheSection.cpp:87
 msgid "Processing of files in \f[c:#9e7056]\"Source\"\f[/c] directory..."
-msgstr "ОБРОБКА ФАЙЛІВ У ДИРЕКТОРІЇ \f[c:#9e7056]\"Source\"\f[/c]..."
+msgstr "Обробка файлів у директорії \f[c:#9e7056]\"Source\"\f[/c]..."
 
 #: Sources/Jazz2/UI/Menu/RefreshCacheSection.cpp:90
 msgid "Newly added levels and episodes will be available soon."
-msgstr "НОВІ РІВНІ ТА ЕПІЗОДИ СКОРО БУДУТЬ ДОСТУПНІ."
+msgstr "Нові рівні та епізоди скоро будуть доступні."
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:52
 msgid "Left"
-msgstr "ЛІВО"
+msgstr "Ліво"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:54
 msgid "Right"
-msgstr "ПРАВО"
+msgstr "Право"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:56
 msgid "Up"
-msgstr "ВГОРУ"
+msgstr "Вгору"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:58
 msgid "Down"
-msgstr "ВНИЗ"
+msgstr "Вниз"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:60
 msgid "Buttstomp"
-msgstr "ДУПОГУП"
+msgstr "Дупогуп"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:62
 msgid "Fire"
-msgstr "СТРІЛЯТИ"
+msgstr "Стріляти"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:64
 msgid "Jump"
-msgstr "СТРИБАТИ"
+msgstr "Стрибати"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:66
 msgid "Run"
-msgstr "БІГТИ"
+msgstr "Бігти"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #. TRANSLATORS: Bottom hint in Options > Controls > Remap Controls section, the action whose key/button removes the assignment, followed by that key/button
@@ -18709,63 +18709,63 @@ msgstr "БІГТИ"
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:462
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:493
 msgid "Change Weapon"
-msgstr "ЗМІНИТИ ЗБРОЮ"
+msgstr "Змінити зброю"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:70
 msgid "Back"
-msgstr "НАЗАД"
+msgstr "Назад"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:72
 msgid "Toggle Console"
-msgstr "ПЕРЕМИКАЧ КОНСОЛІ"
+msgstr "Перемикач консолі"
 
 #. TRANSLATORS: Menu item in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:75
 #, c++-format
 msgid "Weapon {}"
-msgstr "ЗБРОЯ {}"
+msgstr "Зброя {}"
 
 #. TRANSLATORS: Bottom hint in Options > Controls > Remap Controls section
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:291
 msgid "Press any key or button to assign"
-msgstr "НАТИСНІТЬ НА БУДЬ ЯКУ КЛАВІШУ АБО КНОПКУ ЩОБ ПРИЗНАЧИТИ"
+msgstr "Натисніть на будь яку клавішу або кнопку щоб призначити"
 
 #. TRANSLATORS: Bottom hint in Options > Controls > Remap Controls section, prefixed with key/button to press
 #: Sources/Jazz2/UI/Menu/RemapControlsSection.cpp:304
 msgid "to remove assignment"
-msgstr "ЩОБ ВИДАЛИТИ ПРИЗНАЧЕННЯ"
+msgstr "щоб видалити призначення"
 
 #. TRANSLATORS: Header of Options > Graphics > Rescale Mode section
 #: Sources/Jazz2/UI/Menu/RescaleModeSection.cpp:33
 msgid "Select Rescale Mode"
-msgstr "ВИБЕРІТЬ РЕЖИМ МАСШТАБУВАННЯ"
+msgstr "Виберіть режим масштабування"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Rescale Mode section
 #: Sources/Jazz2/UI/Menu/RescaleModeSection.cpp:49
 msgid "None / Pixel-perfect"
-msgstr "НЕМАЄ / ІДЕАЛЬНА ТОЧНІСТЬ ПІКСЕЛІВ"
+msgstr "Немає / ідеальна точність пікселів"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Rescale Mode section
 #: Sources/Jazz2/UI/Menu/RescaleModeSection.cpp:67
 msgid "CRT Scanlines"
-msgstr "ЛІНІЇ СКАНУВАННЯ CRT"
+msgstr "Лінії сканування CRT"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Rescale Mode section
 #: Sources/Jazz2/UI/Menu/RescaleModeSection.cpp:69
 msgid "CRT Shadow Mask"
-msgstr "ТІНЬОВА МАСКА CRT"
+msgstr "Тіньова маска CRT"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Rescale Mode section
 #: Sources/Jazz2/UI/Menu/RescaleModeSection.cpp:71
 msgid "CRT Aperture Grille"
-msgstr "РЕШІТКА ОТВОРУ CRT"
+msgstr "Решітка отвору CRT"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Rescale Mode section
 #: Sources/Jazz2/UI/Menu/RescaleModeSection.cpp:74
 msgid "Monochrome"
-msgstr "МОНОХРОМНІСТЬ"
+msgstr "Монохромність"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Safe Area section
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:58
@@ -18827,7 +18827,7 @@ msgstr ""
 #. TRANSLATORS: Header of Play Multiplayer > Join Server section with the list of servers
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:292
 msgid "Connect To Server"
-msgstr "ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ"
+msgstr "Підключитися до серверу"
 
 #. TRANSLATORS: Shown in Connect To Server section on PSP while the console switches between Wi-Fi and ad hoc mode
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:307
@@ -18837,7 +18837,7 @@ msgstr ""
 #. TRANSLATORS: Shown in Connect To Server section while no server has been found yet, the search goes on, casual tone
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:313
 msgid "No servers found, but still searchin'!"
-msgstr "СЕРВЕРІВ НЕ ЗНАЙДЕНО, АЛЕ ВСЕ ЩЕ ШУКАЮ!"
+msgstr "Серверів не знайдено, але все ще шукаю!"
 
 #. TRANSLATORS: Label in Connect To Server > IP Address input field
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:431
@@ -18864,22 +18864,22 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/SimpleMessageSection.cpp:49
 #: Sources/Jazz2/UI/Multiplayer/MpInGameLobby.cpp:232
 msgid "Press \f[c:#d0705d]Fire\f[/c] to continue"
-msgstr "НАТИСНІТЬ \f[c:#d0705d]СТРІЛЯТИ\f[/c] ЩОБ ПРОДОВЖИТИ"
+msgstr "Натисніть \f[c:#d0705d]Стріляти\f[/c] щоб продовжити"
 
 #. TRANSLATORS: Menu item in Options > Sounds section
 #: Sources/Jazz2/UI/Menu/SoundsOptionsSection.cpp:52
 msgid "Master Volume"
-msgstr "ГОЛОВНА ГУЧНІСТЬ"
+msgstr "Головна гучність"
 
 #. TRANSLATORS: Menu item in Options > Sounds section
 #: Sources/Jazz2/UI/Menu/SoundsOptionsSection.cpp:60
 msgid "SFX Volume"
-msgstr "ГУЧНІСТЬ ЗВУКОВИХ ЕФЕКТІВ"
+msgstr "Гучність звукових ефектів"
 
 #. TRANSLATORS: Menu item in Options > Sounds section
 #: Sources/Jazz2/UI/Menu/SoundsOptionsSection.cpp:68
 msgid "Music Volume"
-msgstr "ГУЧНІСТЬ МУЗИКИ"
+msgstr "Гучність музики"
 
 #. TRANSLATORS: Menu item in Options > Sounds section
 #: Sources/Jazz2/UI/Menu/SoundsOptionsSection.cpp:85
@@ -18909,12 +18909,12 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > User Profile section
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:107
 msgid "Discord Integration"
-msgstr "ІНТЕГРАЦІЯ Discord"
+msgstr "Інтеграція Discord"
 
 #. TRANSLATORS: Menu item in Options > User Profile section
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:123
 msgid "Player Name"
-msgstr "ІМ'Я ГРАВЦЯ"
+msgstr "Ім'я гравця"
 
 #. TRANSLATORS: Menu item in Options > User Profile section (primary fur/body color)
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:166
@@ -18954,22 +18954,22 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > User Profile section
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:225
 msgid "Unique Player ID"
-msgstr "УНІКАЛЬНИЙ ID ГРАВЦЯ"
+msgstr "Унікальний ID гравця"
 
 #. TRANSLATORS: Shown in the HUD in multiplayer before a round starts, {} is the remaining time (minutes:seconds:hundredths)
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:375
 #, c++-format
 msgid "Game starts in {}"
-msgstr "ГРА ПОЧИНАЄТЬСЯ ЧЕРЕЗ {}"
+msgstr "Гра починається через {}"
 
 #. TRANSLATORS: Shown in the HUD in multiplayer until enough players join to start a round, {} is number of players still needed
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:384
 #, c++-format
 msgid "Waiting for {} more player"
 msgid_plural "Waiting for {} more players"
-msgstr[0] "ОЧІКУВАННЯ ЩЕ {} ГРАВЦЯ"
-msgstr[1] "ОЧІКУВАННЯ ЩЕ {} ГРАВЦІВ"
-msgstr[2] "ОЧІКУВАННЯ ЩЕ {} ГРАВЦІВ"
+msgstr[0] "Очікування ще {} гравця"
+msgstr[1] "Очікування ще {} гравців"
+msgstr[2] "Очікування ще {} гравців"
 
 #. TRANSLATORS: Shown in the HUD in a multiplayer race after the first player finished, {} is number of seconds left to finish, "s" stands for seconds, keep it short
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:408
@@ -19192,11 +19192,11 @@ msgid ""
 "Make sure all necessary files\n"
 "are accessible and try it again."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ЗАВАНТАЖИТИ ВКАЗАНИЙ РІВЕНЬ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо завантажити вказаний рівень!\f[/c]\n"
 "\n"
 "\n"
-"ПЕРЕКОНАЙТЕСЯ, ЩО НЕОБХІДНІ ФАЙЛИ\n"
-"ДОСТУПНІ, ТА СПРОБУЙТЕ ЩЕ РАЗ."
+"Переконайтеся, що необхідні файли\n"
+"доступні, та спробуйте ще раз."
 
 #: Sources/Main.cpp:1321
 msgid ""
@@ -19206,16 +19206,16 @@ msgid ""
 "Make sure all necessary files\n"
 "are accessible and try it again."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ВІДНОВИТИ ЗБЕРЕЖЕНИЙ СТАН!\f[/c]\n"
+"\f[c:#704a4a]Неможливо відновити збережений стан!\f[/c]\n"
 "\n"
 "\n"
-"ПЕРЕКОНАЙТЕСЯ, ЩО НЕОБХІДНІ ФАЙЛИ\n"
-"ДОСТУПНІ, ТА СПРОБУЙТЕ ЩЕ РАЗ."
+"Переконайтеся, що необхідні файли\n"
+"доступні, та спробуйте ще раз."
 
 #. TRANSLATORS: Default name of a multiplayer server created without a name, shown in the server list
 #: Sources/Main.cpp:1614
 msgid "Untitled server"
-msgstr "БЕЗІМЕННИЙ СЕРВЕР"
+msgstr "Безіменний сервер"
 
 #: Sources/Main.cpp:1756
 msgid ""
@@ -19224,10 +19224,10 @@ msgid ""
 "\n"
 "Invalid parameter specified."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"ВКАЗАНО НЕДІЙСНИЙ ПАРАМЕТР."
+"Вказано недійсний параметр."
 
 #: Sources/Main.cpp:1757
 msgid ""
@@ -19236,10 +19236,10 @@ msgid ""
 "\n"
 "Your client version is not compatible with the server."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"ВЕРСІЯ ЦЬОГО КЛІЄНТУ НЕ СУМІСНА З СЕРВЕРОМ."
+"Версія цього клієнту не сумісна з сервером."
 
 #: Sources/Main.cpp:1758
 msgid ""
@@ -19266,11 +19266,11 @@ msgid ""
 "Authentication failed.\n"
 "Contact server administrators for more information."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"ПОМИЛКА АУТЕНТИФІКАЦІЇ.\n"
-"ЗВЕРНІТЬСЯ ДО АДМІНІСТРАТОРІВ СЕРВЕРУ ДЛЯ ОТРИМАННЯ ДОДАТКОВОЇ ІНФОРМАЦІЇ."
+"Помилка аутентифікації.\n"
+"Зверніться до адміністраторів серверу для отримання додаткової інформації."
 
 #: Sources/Main.cpp:1761
 msgid ""
@@ -19279,10 +19279,10 @@ msgid ""
 "\n"
 "Invalid password specified."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"ВКАЗАНО НЕДІЙСНИЙ ПАРОЛЬ."
+"Вказано недійсний пароль."
 
 #: Sources/Main.cpp:1762
 msgid ""
@@ -19292,11 +19292,11 @@ msgid ""
 "Invalid player name specified.\n"
 "Please check your profile and try it again."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"ВКАЗАНО НЕДІЙСНЕ ІМ'Я ГРАВЦЯ.\n"
-"ПЕРЕВІРТЕ СВІЙ ПРОФІЛЬ ТА СПРОБУЙТЕ ЩЕ РАЗ."
+"Вказано недійсне ім'я гравця.\n"
+"Перевірте свій профіль та спробуйте ще раз."
 
 #: Sources/Main.cpp:1763
 msgid ""
@@ -19306,11 +19306,11 @@ msgid ""
 "This client is not in the server whitelist.\n"
 "Contact server administrators for more information."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"ЦЕЙ КЛІЕНТ НЕ ВХОДИТЬ ДО БІЛОГО СПИСКУ СЕРВЕРА.\n"
-"ЗВЕРНІТЬСЯ ДО АДМІНІСТРАТОРІВ СЕРВЕРУ ДЛЯ ОТРИМАННЯ ДОДАТКОВОЇ ІНФОРМАЦІЇ."
+"Цей клієнт не входить до білого списку сервера.\n"
+"Зверніться до адміністраторів серверу для отримання додаткової інформації."
 
 #: Sources/Main.cpp:1764
 msgid ""
@@ -19320,11 +19320,11 @@ msgid ""
 "Server requires 3rd party authentication provider.\n"
 "Contact server administrators for more information."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР ВИМАГАЄ ВИКОРИСТАННЯ СТОРОННЬОГО ПОСТАЧАЛЬНИКА АУТЕНТИФІКАЦІЇ.\n"
-"ЗВЕРНІТЬСЯ ДО АДМІНІСТРАТОРІВ СЕРВЕРУ ДЛЯ ОТРИМАННЯ ДОДАТКОВОЇ ІНФОРМАЦІЇ."
+"Сервер вимагає використання стороннього постачальника аутентифікації.\n"
+"Зверніться до адміністраторів серверу для отримання додаткової інформації."
 
 #: Sources/Main.cpp:1765
 msgid ""
@@ -19334,11 +19334,11 @@ msgid ""
 "Server capacity is full.\n"
 "Please try it later."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР ПЕРЕПОВНЕНИЙ.\n"
-"СПРОБУЙТЕ ПІЗНІШЕ."
+"Сервер переповнений.\n"
+"Спробуйте пізніше."
 
 #: Sources/Main.cpp:1766
 msgid ""
@@ -19348,11 +19348,11 @@ msgid ""
 "Server is not in a state where it can process your request.\n"
 "Please try again in a few seconds."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР НЕ МОЖЕ ОБРОБИТИ ВАШ ЗАПИТ НА ДАНИЙ МОМЕНТ.\n"
-"СПРОБУЙТЕ ЩЕ РАЗ ЧЕРЕЗ КІЛЬКА СЕКУНД."
+"Сервер не може обробити ваш запит на даний момент.\n"
+"Спробуйте ще раз через кілька секунд."
 
 #: Sources/Main.cpp:1767
 msgid ""
@@ -19362,11 +19362,11 @@ msgid ""
 "Server is shutting down.\n"
 "Please try it later."
 msgstr ""
-"\f[c:#704a4a]З'ЄДНАННЯ БУЛО ЗАКРИТО!\f[/c]\n"
+"\f[c:#704a4a]З'єднання було закрито!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР ВИМИКАЄТЬСЯ.\n"
-"СПРОБУЙТЕ ПІЗНІШЕ."
+"Сервер вимикається.\n"
+"Спробуйте пізніше."
 
 #: Sources/Main.cpp:1768
 msgid ""
@@ -19376,11 +19376,11 @@ msgid ""
 "Server is shutting down for maintenance.\n"
 "Please try it again later."
 msgstr ""
-"\f[c:#704a4a]З'ЄДНАННЯ БУЛО ЗАКРИТО!\f[/c]\n"
+"\f[c:#704a4a]З'єднання було закрито!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР ВИМИКАЄТЬСЯ ДЛЯ ТЕХНІЧНОГО ОБСЛУГОВУВАННЯ.\n"
-"СПРОБУЙТЕ ЩЕ РАЗ ПІЗНІШЕ."
+"Сервер вимикається для технічного обслуговування.\n"
+"Спробуйте ще раз пізніше."
 
 #: Sources/Main.cpp:1769
 msgid ""
@@ -19390,11 +19390,11 @@ msgid ""
 "Server is shutting down for reconfiguration.\n"
 "Please try it again later."
 msgstr ""
-"\f[c:#704a4a]З'ЄДНАННЯ БУЛО ЗАКРИТО!\f[/c]\n"
+"\f[c:#704a4a]З'єднання було закрито!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР ВИМИКАЄТЬСЯ ДЛЯ РЕКОНФІГУРАЦІЇ.\n"
-"СПРОБУЙТЕ ЩЕ РАЗ ПІЗНІШЕ."
+"Сервер вимикається для реконфігурації.\n"
+"Спробуйте ще раз пізніше."
 
 #: Sources/Main.cpp:1770
 msgid ""
@@ -19404,11 +19404,11 @@ msgid ""
 "Server is shutting down for update.\n"
 "Please check your client version and try it again in a minute."
 msgstr ""
-"\f[c:#704a4a]З'ЄДНАННЯ БУЛО ЗАКРИТО!\f[/c]\n"
+"\f[c:#704a4a]З'єднання було закрито!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР ВИМИКАЄТЬСЯ ДЛЯ ОНОВЛЕННЯ.\n"
-"ПЕРЕВІРТЕ ВЕРСІЮ ЦЬОГО КЛІЄНТУ ТА СПРОБУЙТЕ ЩЕ РАЗ ЧЕРЕЗ ХВИЛИНУ."
+"Сервер вимикається для оновлення.\n"
+"Перевірте версію цього клієнту та спробуйте ще раз через хвилину."
 
 #: Sources/Main.cpp:1771
 msgid ""
@@ -19418,11 +19418,11 @@ msgid ""
 "Please try it again and if the problem persists,\n"
 "check your network connection."
 msgstr ""
-"\f[c:#704a4a]ЗВ'ЯЗОК З СЕРВЕРОМ ВТРАЧЕНО!\f[/c]\n"
+"\f[c:#704a4a]Зв'язок з сервером втрачено!\f[/c]\n"
 "\n"
 "\n"
-"СПРОБУЙТЕ ЩЕ РАЗ, І ЯКЩО ПРОБЛЕМА НЕ ЗНИКНЕ,\n"
-"ПЕРЕВІРТЕ ІНТЕРНЕТ З'ЄДНАННЯ."
+"Спробуйте ще раз, і якщо проблема не зникне,\n"
+"перевірте інтернет з'єднання."
 
 #: Sources/Main.cpp:1772
 msgid ""
@@ -19431,10 +19431,10 @@ msgid ""
 "\n"
 "The server is not responding for connection request."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР НЕ ВІДПОВІДАЄ НА ЗАПИТИ ПІДКЛЮЧЕННЯ."
+"Сервер не відповідає на запити підключення."
 
 #: Sources/Main.cpp:1773
 msgid ""
@@ -19444,11 +19444,11 @@ msgid ""
 "You have been \f[c:#907050]kicked\f[/c] off the server.\n"
 "Contact server administrators for more information."
 msgstr ""
-"\f[c:#704a4a]З'ЄДНАННЯ БУЛО ЗАКРИТО!\f[/c]\n"
+"\f[c:#704a4a]З'єднання було закрито!\f[/c]\n"
 "\n"
 "\n"
-"ВИ БУЛИ \f[c:#907050]ВИГНАНІ\f[/c] З СЕРВЕРА.\n"
-"ЗВЕРНІТЬСЯ ДО АДМІНІСТРАТОРІВ СЕРВЕРУ ДЛЯ ОТРИМАННЯ ДОДАТКОВОЇ ІНФОРМАЦІЇ."
+"Ви були \f[c:#907050]вигнані\f[/c] з сервера.\n"
+"Зверніться до адміністраторів серверу для отримання додаткової інформації."
 
 #: Sources/Main.cpp:1774
 msgid ""
@@ -19458,11 +19458,11 @@ msgid ""
 "You have been \f[c:#725040]banned\f[/c] off the server.\n"
 "Contact server administrators for more information."
 msgstr ""
-"\f[c:#704a4a]З'ЄДНАННЯ БУЛО ЗАКРИТО!\f[/c]\n"
+"\f[c:#704a4a]З'єднання було закрито!\f[/c]\n"
 "\n"
 "\n"
-"ВИ БУЛИ \f[c:#725040]ЗАБЛОКОВАНІ\f[/c] НА СЕРВЕРІ.\n"
-"ЗВЕРНІТЬСЯ ДО АДМІНІСТРАТОРІВ СЕРВЕРУ ДЛЯ ОТРИМАННЯ ДОДАТКОВОЇ ІНФОРМАЦІЇ."
+"Ви були \f[c:#725040]заблоковані\f[/c] на сервері.\n"
+"Зверніться до адміністраторів серверу для отримання додаткової інформації."
 
 #: Sources/Main.cpp:1775
 msgid ""
@@ -19471,10 +19471,10 @@ msgid ""
 "\n"
 "Cheating detected."
 msgstr ""
-"\f[c:#704a4a]З'ЄДНАННЯ БУЛО ЗАКРИТО!\f[/c]\n"
+"\f[c:#704a4a]З'єднання було закрито!\f[/c]\n"
 "\n"
 "\n"
-"ВИЯВЛЕНО ЧІТИ."
+"Виявлено чити."
 
 #: Sources/Main.cpp:1776
 msgid ""
@@ -19484,11 +19484,11 @@ msgid ""
 "Your client doesn't contain required assets.\n"
 "Please download the required files and try it again."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"ВАШ КЛІЄНТ НЕ МІСТИТЬ НЕОБХІДНИХ РЕСУРСІВ.\n"
-"ЗАВАНТАЖТЕ НЕОБХІДНІ ФАЙЛИ ТА СПРОБУЙТЕ ЩЕ РАЗ."
+"Ваш клієнт не містить необхідних ресурсів.\n"
+"Завантажте необхідні файли та спробуйте ще раз."
 
 #: Sources/Main.cpp:1777
 msgid ""
@@ -19497,10 +19497,10 @@ msgid ""
 "\n"
 "The server has disconnected you due to inactivity."
 msgstr ""
-"\f[c:#704a4a]З'ЄДНАННЯ БУЛО ЗАКРИТО!\f[/c]\n"
+"\f[c:#704a4a]З'єднання було закрито!\f[/c]\n"
 "\n"
 "\n"
-"СЕРВЕР ВІДКЛЮЧИВ ВАС ЗА НЕАКТИВНІСТЬ."
+"Сервер відключив вас за неактивність."
 
 #: Sources/Main.cpp:1778
 msgid ""
@@ -19520,11 +19520,11 @@ msgid ""
 "Your client doesn't contain level \"{}\".\n"
 "Please download the required files and try it again."
 msgstr ""
-"\f[c:#704a4a]НЕМОЖЛИВО ПІДКЛЮЧИТИСЯ ДО СЕРВЕРУ!\f[/c]\n"
+"\f[c:#704a4a]Неможливо підключитися до серверу!\f[/c]\n"
 "\n"
 "\n"
-"ВАШ КЛІЄНТ НЕ МІСТИТЬ РІВНЯ \"{}\".\n"
-"ЗАВАНТАЖТЕ НЕОБХІДНІ ФАЙЛИ ТА СПРОБУЙТЕ ЩЕ РАЗ."
+"Ваш клієнт не містить рівня \"{}\".\n"
+"Завантажте необхідні файли та спробуйте ще раз."
 
 #~ msgid "Short"
 #~ msgstr "КОРОТКЕ"

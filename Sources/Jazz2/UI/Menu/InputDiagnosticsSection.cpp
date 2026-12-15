@@ -3,9 +3,9 @@
 #include "../../Input/ControlScheme.h"
 
 #include "../../../nCine/Application.h"
-#include "../../../nCine/I18n.h"
 #include "../../../nCine/Input/JoyMapping.h"
 
+#include <Core/I18n.h>
 #include <Utf8.h>
 
 using namespace Jazz2::UI::Menu::Resources;
