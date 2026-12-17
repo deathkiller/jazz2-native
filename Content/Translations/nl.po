@@ -3592,13 +3592,10 @@ msgid "Warp Target"
 msgstr "Warpdoel"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:314
-#| msgctxt "editor"
-#| msgid ""
-#| "Where warps with the same identifier lead, a random one if there are more."
 msgctxt "editor"
 msgid ""
 "Where warps with the same identifier lead, taken in turn if there are more."
-msgstr ""
+msgstr "Waar warps met hetzelfde ID naartoe leiden, om de beurt als er meer zijn."
 
 #. TRANSLATORS: Parameter of an event in the event properties
 #: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:26
@@ -13997,11 +13994,9 @@ msgstr "De originele tegelsets hebben 10 tegels per rij"
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1558
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1844
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1327
-#| msgctxt "editor"
-#| msgid "There is no place to save files to"
 msgctxt "editor"
 msgid "There's no place to save tile sets to"
-msgstr ""
+msgstr "Er is geen plek om tegelsets in op te slaan"
 
 #. TRANSLATORS: Status message after a tile set file was imported into the user content, {} is its name and the number of its tiles
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:722
@@ -18944,9 +18939,8 @@ msgstr "Aangepaste Hoofdmenu"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:80
-#| msgid "Blur Effects"
 msgid "Volumetric Effects"
-msgstr ""
+msgstr "Volumetrische effecten"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:86
@@ -19182,10 +19176,8 @@ msgstr "Beeld Uitzoomen"
 
 #. TRANSLATORS: Menu item in Options > Graphics section, a display wider than 2:1 shows more of the level to the sides instead of black bars
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:362
-#| msgctxt "editor"
-#| msgid "Fixed to Screen"
 msgid "Fill Ultrawide Screen"
-msgstr ""
+msgstr "Ultrabreed scherm vullen"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #. TRANSLATORS: Header of Options > Graphics > Safe Area section
@@ -19771,10 +19763,8 @@ msgstr ""
 
 #. TRANSLATORS: Slider in the touch controls layout editor to set transparency of the selected button, keep it short
 #: Sources/Jazz2/UI/Menu/TouchControlsOptionsSection.cpp:275
-#| msgctxt "editor"
-#| msgid "Opacity"
 msgid "Opacity"
-msgstr ""
+msgstr "Dekking"
 
 #. TRANSLATORS: Menu item in Options > User Profile section
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:107
