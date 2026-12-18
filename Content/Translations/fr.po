@@ -3584,13 +3584,10 @@ msgid "Warp Target"
 msgstr "Cible warp"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:314
-#| msgctxt "editor"
-#| msgid ""
-#| "Where warps with the same identifier lead, a random one if there are more."
 msgctxt "editor"
 msgid ""
 "Where warps with the same identifier lead, taken in turn if there are more."
-msgstr ""
+msgstr "Destination des warps de même identifiant, utilisées à tour de rôle s'il y en a plusieurs."
 
 #. TRANSLATORS: Parameter of an event in the event properties
 #: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:26
@@ -9604,10 +9601,8 @@ msgstr "Couleur à la surface"
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:613
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:653
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:188
-#| msgctxt "editor"
-#| msgid "Default: {}"
 msgid "Default"
-msgstr ""
+msgstr "Par défaut"
 
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1012
 msgctxt "editor"
@@ -11565,21 +11560,17 @@ msgstr "Ses tuiles"
 #. TRANSLATORS: Button in the Weapons dialog, reads a PNG strip as a new image of the weapons
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1674
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2021
-#| msgctxt "editor"
-#| msgid "Import Tile"
 msgctxt "editor"
 msgid "Import Image"
-msgstr ""
+msgstr "Importer une image"
 
 #. TRANSLATORS: Entry in the Texture choice of a layer, saves its texture as an image file (verb)
 #. TRANSLATORS: Button at the top of the Tile Sets dialog, saves the tiles of the tile set in the preview as an image
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1679
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:574
-#| msgctxt "editor"
-#| msgid "Export Title Image"
 msgctxt "editor"
 msgid "Export Image"
-msgstr ""
+msgstr "Exporter l'image"
 
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1683
 msgctxt "editor"
@@ -13878,11 +13869,9 @@ msgstr "Les jeux de tuiles d'origine ont 10 tuiles par ligne"
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1558
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1844
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1327
-#| msgctxt "editor"
-#| msgid "There is no place to save files to"
 msgctxt "editor"
 msgid "There's no place to save tile sets to"
-msgstr ""
+msgstr "Aucun emplacement pour enregistrer les jeux de tuiles"
 
 #. TRANSLATORS: Status message after a tile set file was imported into the user content, {} is its name and the number of its tiles
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:722
@@ -14180,102 +14169,86 @@ msgstr "Insère une tuile vide avant les tuiles sélectionnées"
 #: Sources/Jazz2/Editor/Tools/ToolActions.cpp:958
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:66
 #: Sources/Jazz2/UI/Menu/TouchControlsOptionsSection.cpp:144
-#| msgctxt "editor"
-#| msgid "Reset All"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1716
 msgctxt "editor"
 msgid "Put all tiles back where they were"
-msgstr ""
+msgstr "Remettre toutes les tuiles à leur place d'origine"
 
 #. TRANSLATORS: Header of the buttons that leave out duplicate and unused tiles in the Rearrange Tile Set dialog, a noun
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1721
-#| msgctxt "editor"
-#| msgid "Clear pixels"
 msgctxt "editor"
 msgid "Clean up"
-msgstr ""
+msgstr "Nettoyer"
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, leaves out the tiles that are the same as another one
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1724
 msgctxt "editor"
 msgid "Merge Duplicates"
-msgstr ""
+msgstr "Fusionner les doublons"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1732
 #, c++-format
-#| msgctxt "editor"
-#| msgid "- {} tile was the same as another one"
-#| msgid_plural "- {} tiles were the same as others"
 msgctxt "editor"
 msgid "{} tile was the same as another one, the levels show that one instead"
 msgid_plural "{} tiles were the same as others, the levels show those instead"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} tuile était identique à une autre, les niveaux affichent celle-ci à la place"
+msgstr[1] "{} tuiles étaient identiques à d'autres, les niveaux affichent celles-ci à la place"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1733
-#| msgctxt "editor"
-#| msgid "- {} tile was the same as another one"
-#| msgid_plural "- {} tiles were the same as others"
 msgctxt "editor"
 msgid "No tile is the same as another one"
-msgstr ""
+msgstr "Aucune tuile n'est identique à une autre"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1736
 msgctxt "editor"
 msgid ""
 "Leave out the tiles that look the same as one before them and have the same "
 "mask, the levels show that one instead"
-msgstr ""
+msgstr "Retirer les tuiles identiques à une tuile précédente avec le même masque, les niveaux affichent celle-ci à la place"
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, leaves out the tiles no level uses
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1738
-#| msgctxt "editor"
-#| msgid "Remove note"
 msgctxt "editor"
 msgid "Remove Unused"
-msgstr ""
+msgstr "Retirer les inutilisées"
 
 #. TRANSLATORS: Title of the progress dialog while the levels are searched for the tiles they use
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1757
 msgctxt "editor"
 msgid "Finding Unused Tiles"
-msgstr ""
+msgstr "Recherche des tuiles inutilisées"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1771
 #, c++-format
-#| msgctxt "editor"
-#| msgid "Pick a colorful tile the level uses a lot"
 msgctxt "editor"
 msgid "{} tile no level uses was left out"
 msgid_plural "{} tiles no level uses were left out"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} tuile qu'aucun niveau n'utilise a été retirée"
+msgstr[1] "{} tuiles qu'aucun niveau n'utilise ont été retirées"
 
 #. TRANSLATORS: In parentheses after the number of unused tiles left out, the number of levels that were searched
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1773
 #, c++-format
-#| msgid "{} level"
-#| msgid_plural "{} levels"
 msgctxt "editor"
 msgid "{} level looked at"
 msgid_plural "{} levels looked at"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} niveau examiné"
+msgstr[1] "{} niveaux examinés"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1774
 msgctxt "editor"
 msgid "Every tile is used by a level, a prefab or a rule"
-msgstr ""
+msgstr "Chaque tuile est utilisée par un niveau, un préfab ou une règle"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1778
 msgctxt "editor"
 msgid ""
 "Leave out the tiles that neither this level nor any level found that uses "
 "the tile set shows, nor its prefabs and rules"
-msgstr ""
+msgstr "Retirer les tuiles que ni ce niveau, ni aucun niveau trouvé utilisant ce jeu de tuiles, ni leurs préfabs et règles n'affichent"
 
 #. TRANSLATORS: Summary in the Rearrange Tile Set dialog, the number of tiles, then of the moved, removed, merged and inserted empty tiles
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1802
@@ -14283,20 +14256,16 @@ msgstr ""
 msgctxt "editor"
 msgid ""
 "{} tiles - {} in another place, {} removed, {} merged, {} new empty ones"
-msgstr ""
+msgstr "{} tuiles - {} déplacées, {} retirées, {} fusionnées, {} nouvelles vides"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1810
 #, c++-format
 msgctxt "editor"
 msgid "Used by {} levels - {} of them are changed with the tile set"
-msgstr ""
+msgstr "Utilisé par {} niveaux - {} d'entre eux sont modifiés avec le jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1812
 #, c++-format
-#| msgctxt "editor"
-#| msgid ""
-#| "This level isn't saved, it keeps the changed order and would show other "
-#| "tiles"
 msgctxt "editor"
 msgid ""
 "{} level is in the files of the game and can't be changed, it would show "
@@ -14304,82 +14273,66 @@ msgid ""
 msgid_plural ""
 "{} levels are in the files of the game and can't be changed, they would show "
 "other tiles"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} niveau fait partie des fichiers du jeu et ne peut pas être modifié, il afficherait d'autres tuiles"
+msgstr[1] "{} niveaux font partie des fichiers du jeu et ne peuvent pas être modifiés, ils afficheraient d'autres tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1814
 msgctxt "editor"
 msgid ""
 "So the tile set itself can't be changed, saving it as a new tile set changes "
 "only this level and leaves the others as they are"
-msgstr ""
+msgstr "Le jeu de tuiles lui-même ne peut donc pas être modifié ; l'enregistrer comme nouveau jeu de tuiles ne modifie que ce niveau et laisse les autres tels quels"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1816
 msgctxt "editor"
 msgid ""
 "Levels are looked for in the episodes and next to this level, levels "
 "elsewhere aren't changed"
-msgstr ""
+msgstr "Les niveaux sont recherchés dans les épisodes et à côté de ce niveau, les niveaux situés ailleurs ne sont pas modifiés"
 
 #. TRANSLATORS: Label of the name of the tile set saved as a new one in the Rearrange Tile Set dialog
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1821
-#| msgctxt "editor"
-#| msgid "Rename"
 msgctxt "editor"
 msgid "New name"
-msgstr ""
+msgstr "Nouveau nom"
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1827
-#| msgctxt "editor"
-#| msgid "New Tile Set"
 msgctxt "editor"
 msgid "Save as New Tile Set"
-msgstr ""
+msgstr "Enregistrer comme nouveau jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1838
 #, c++-format
-#| msgctxt "editor"
-#| msgid "A tile set of this name exists already"
 msgctxt "editor"
 msgid "A tile set \"{}\" exists already"
-msgstr ""
+msgstr "Un jeu de tuiles « {} » existe déjà"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1867
 #, c++-format
-#| msgctxt "editor"
-#| msgid "The level has too many extra tile sets"
 msgctxt "editor"
 msgid "The level uses the new tile set \"{}\" now"
-msgstr ""
+msgstr "Le niveau utilise maintenant le nouveau jeu de tuiles « {} »"
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, saves the tile set itself and the levels that use it
 #. TRANSLATORS: Title of the question before the tile set and its levels are saved, and its button that confirms it
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1870
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1889
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1896
-#| msgctxt "editor"
-#| msgid "Changing the Tile Set"
 msgctxt "editor"
 msgid "Change the Tile Set"
-msgstr ""
+msgstr "Modifier le jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1877
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1904
-#| msgctxt "editor"
-#| msgid ""
-#| "Levels that can't be changed, so the tile set can only be saved as a new "
-#| "one ({})"
 msgctxt "editor"
 msgid "Levels of the game use the tile set, it can only be saved as a new one"
-msgstr ""
+msgstr "Des niveaux du jeu utilisent ce jeu de tuiles, il ne peut être enregistré que comme nouveau jeu"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1888
-#| msgctxt "editor"
-#| msgid "Level \"{}\" is open in another editor, close it there first"
 msgctxt "editor"
 msgid "These levels are open in another editor, close them there first:"
-msgstr ""
+msgstr "Ces niveaux sont ouverts dans un autre éditeur, fermez-les d'abord :"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1893
 #, c++-format
@@ -14387,54 +14340,45 @@ msgctxt "editor"
 msgid ""
 "The tile set and {} levels that use it are saved changed, the previous files "
 "are kept as .bak files."
-msgstr ""
+msgstr "Le jeu de tuiles et les {} niveaux qui l'utilisent sont enregistrés modifiés, les fichiers précédents sont conservés en fichiers .bak."
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1894
 msgctxt "editor"
 msgid "This can't be undone, the history of changes of this level is cleared."
-msgstr ""
+msgstr "Cette action est irréversible, l'historique des modifications de ce niveau est effacé."
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1896
-#| msgid "Change Character"
 msgctxt "editor"
 msgid "Change It"
-msgstr ""
+msgstr "Modifier"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1916
-#| msgctxt "editor"
-#| msgid "Changing the tile set was stopped, nothing was changed"
 msgctxt "editor"
 msgid "List the files changing the tile set would write, nothing is written"
-msgstr ""
+msgstr "Lister les fichiers que la modification du jeu de tuiles écrirait, sans rien écrire"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1921
 msgctxt "editor"
 msgid ""
 "Put back the tile set and its levels as they were before they were last "
 "written over, from their .bak files"
-msgstr ""
+msgstr "Restaurer le jeu de tuiles et ses niveaux tels qu'ils étaient avant leur dernier écrasement, depuis leurs fichiers .bak"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1935
-#| msgctxt "editor"
-#| msgid "The tile set has a name that can't be saved"
 msgctxt "editor"
 msgid "The tile set of the level has a name that can't be saved"
-msgstr ""
+msgstr "Le jeu de tuiles du niveau a un nom qui ne peut pas être enregistré"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1940
-#| msgctxt "editor"
-#| msgid "The palette of the tile set can't be read"
 msgctxt "editor"
 msgid "The tile set of the level can't be read"
-msgstr ""
+msgstr "Le jeu de tuiles du niveau ne peut pas être lu"
 
 #. TRANSLATORS: Title of the progress dialog while the levels that use the tile set are searched for
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1954
-#| msgctxt "editor"
-#| msgid "Learning from the levels of the tile set - {}%"
 msgctxt "editor"
 msgid "Looking for Levels of the Tile Set"
-msgstr ""
+msgstr "Recherche des niveaux du jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1995
 #, c++-format
@@ -14443,84 +14387,65 @@ msgid ""
 "These levels of the game have more tile sets after \"{}\", they would show "
 "other tiles. Add the tiles to a new tile set or to the tiles of this level "
 "instead:"
-msgstr ""
+msgstr "Ces niveaux du jeu ont d'autres jeux de tuiles après « {} », ils afficheraient d'autres tuiles. Ajoutez plutôt les tuiles à un nouveau jeu de tuiles ou aux tuiles de ce niveau :"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1996
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:2001
-#| msgctxt "editor"
-#| msgid "The file can't be read"
 msgctxt "editor"
 msgid "Tiles Can't Be Added"
-msgstr ""
+msgstr "Impossible d'ajouter les tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:2000
-#| msgctxt "editor"
-#| msgid "Level \"{}\" is open in another editor, close it there first"
 msgctxt "editor"
 msgid ""
 "These levels use the tile set and are open in another editor, close them "
 "there first:"
-msgstr ""
+msgstr "Ces niveaux utilisent le jeu de tuiles et sont ouverts dans un autre éditeur, fermez-les d'abord :"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:99
 #, c++-format
-#| msgctxt "editor"
-#| msgid "{} tile that isn't in the tile set anymore was cleared"
-#| msgid_plural "{} tiles that aren't in the tile set anymore were cleared"
 msgctxt "editor"
 msgid "{} tile that isn't in the tile sets anymore was cleared"
 msgid_plural "{} tiles that aren't in the tile sets anymore were cleared"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} tuile qui n'est plus dans les jeux de tuiles a été effacée"
+msgstr[1] "{} tuiles qui ne sont plus dans les jeux de tuiles ont été effacées"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:277
-#| msgctxt "editor"
-#| msgid "Point at the tile in the level"
 msgctxt "editor"
 msgid "Click to show its tiles in the preview"
-msgstr ""
+msgstr "Cliquez pour afficher ses tuiles dans l'aperçu"
 
 #. TRANSLATORS: Tooltip of a tile in the preview of the Tile Sets dialog, with its index in the tile set and its tile ID in the level
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:359
 #, c++-format
-#| msgctxt "editor"
-#| msgid "Tile as in tile set"
 msgctxt "editor"
 msgid "Tile {} - tile ID {}"
-msgstr ""
+msgstr "Tuile {} - ID de tuile {}"
 
 #. TRANSLATORS: Tooltip of a tile in the preview of the Tile Sets dialog, with its index in the tile set file and its tile ID in the level
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:364
 #, c++-format
-#| msgctxt "editor"
-#| msgid "No tile of the tile sets uses entry {}"
 msgctxt "editor"
 msgid "Tile {} of the file - tile ID {}"
-msgstr ""
+msgstr "Tuile {} du fichier - ID de tuile {}"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:445
-#| msgctxt "editor"
-#| msgid "The level has too many extra tile sets"
 msgctxt "editor"
 msgid "The level has no extra tile sets"
-msgstr ""
+msgstr "Le niveau n'a pas de jeu de tuiles supplémentaire"
 
 #. TRANSLATORS: Name of an undo step in the history
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:475
-#| msgctxt "editor"
-#| msgid "Choose a tile set"
 msgctxt "editor"
 msgid "Change default tile set"
-msgstr ""
+msgstr "Changer le jeu de tuiles par défaut"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:485
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:677
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1205
-#| msgctxt "editor"
-#| msgid "A level can't have more texts"
 msgctxt "editor"
 msgid "A level can't have more extra tile sets"
-msgstr ""
+msgstr "Un niveau ne peut pas avoir plus de jeux de tuiles supplémentaires"
 
 #. TRANSLATORS: Name of an undo step in the history
 #. TRANSLATORS: Title of the file picker and the question that add an extra tile set to the level
@@ -14528,118 +14453,95 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:681
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:694
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1350
-#| msgctxt "editor"
-#| msgid "As in Tile Set"
 msgctxt "editor"
 msgid "Add Tile Set"
-msgstr ""
+msgstr "Ajouter un jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:515
-#| msgctxt "editor"
-#| msgid ""
-#| "The colors of the palette, click to edit the additional palettes of the "
-#| "level"
 msgctxt "editor"
 msgid ""
 "The tile set has another palette, its colors were matched to the palette of "
 "the level"
-msgstr ""
+msgstr "Le jeu de tuiles a une autre palette, ses couleurs ont été adaptées à la palette du niveau"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:549
-#| msgctxt "editor"
-#| msgid "A tile set with {} tile, it's copied into the user content."
-#| msgid_plural "A tile set with {} tiles, it's copied into the user content."
 msgctxt "editor"
 msgid "Make a new tile set, it's saved in the user content"
-msgstr ""
+msgstr "Créer un nouveau jeu de tuiles, enregistré dans le contenu utilisateur"
 
 #. TRANSLATORS: Item of the New Tile Set menu in the Tile Sets dialog, a tile set cut out of an image
 #. TRANSLATORS: Item of the Add Tiles menu in the Tile Sets dialog, tiles cut out of an image
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:555
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:567
-#| msgctxt "editor"
-#| msgid "Image"
 msgctxt "editor"
 msgid "From Image"
-msgstr ""
+msgstr "Depuis une image"
 
 #. TRANSLATORS: Item of the New Tile Set menu in the Tile Sets dialog, a tile set file of the original game (.j2t) converted, or a tile set file of this game copied
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:557
-#| msgctxt "editor"
-#| msgid "From Tile Set"
 msgctxt "editor"
 msgid "From Tile Set File (.j2t)"
-msgstr ""
+msgstr "Depuis un fichier de jeu de tuiles (.j2t)"
 
 #. TRANSLATORS: Button at the top of the Tile Sets dialog, opens a menu of the ways tiles can be added to a tile set
 #. TRANSLATORS: Button in the Add Tiles from Image dialog
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:562
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1809
-#| msgctxt "editor"
-#| msgid "Tiles"
 msgctxt "editor"
 msgid "Add Tiles"
-msgstr ""
+msgstr "Ajouter des tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:563
 msgctxt "editor"
 msgid ""
 "Add tiles to the end of a tile set, the tiles that are there keep their "
 "places"
-msgstr ""
+msgstr "Ajouter des tuiles à la fin d'un jeu de tuiles, les tuiles déjà présentes gardent leur place"
 
 #. TRANSLATORS: Item of the Add Tiles menu in the Tile Sets dialog, generated tiles for a layer with a blur or glass effect
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:569
-#| msgctxt "editor"
-#| msgid "Effects"
 msgctxt "editor"
 msgid "Effect Tiles"
-msgstr ""
+msgstr "Tuiles d'effet"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:579
 msgctxt "editor"
 msgid ""
 "Save the tiles of the tile set in the preview as an image, with an image of "
 "their masks next to it"
-msgstr ""
+msgstr "Enregistrer les tuiles du jeu affiché dans l'aperçu en image, avec une image de leurs masques à côté"
 
 #. TRANSLATORS: Button at the top of the Tile Sets dialog, deletes tiles of the default tile set and puts them in another order
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:582
-#| msgctxt "editor"
-#| msgid "Rearrange Tile Set"
 msgctxt "editor"
 msgid "Rearrange"
-msgstr ""
+msgstr "Réorganiser"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:583
 msgctxt "editor"
 msgid ""
 "Delete tiles of the default tile set and put them in another order, the "
 "levels that use it follow"
-msgstr ""
+msgstr "Supprimer des tuiles du jeu de tuiles par défaut et les remettre dans un autre ordre, les niveaux qui l'utilisent suivent"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:625
 msgctxt "editor"
 msgid "Tile set whose tiles are shown, as the level takes them"
-msgstr ""
+msgstr "Jeu de tuiles dont les tuiles sont affichées, telles que le niveau les prend"
 
 #. TRANSLATORS: Below the preview in the Tile Sets dialog, the first and the last tile ID of the tile set shown
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:637
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:642
 #, c++-format
-#| msgctxt "editor"
-#| msgid "Entries {} - {}"
 msgctxt "editor"
 msgid "Tile IDs {} - {}"
-msgstr ""
+msgstr "ID de tuile {} - {}"
 
 #. TRANSLATORS: Header of the list of the tile sets the level uses besides the default one
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:666
-#| msgctxt "editor"
-#| msgid "Next tile set"
 msgctxt "editor"
 msgid "Extra tile sets"
-msgstr ""
+msgstr "Jeux de tuiles supplémentaires"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:695
 msgctxt "editor"
@@ -14647,126 +14549,97 @@ msgid ""
 "The tile set has another palette than the level. Its tiles can get the "
 "closest colors of the palette of the level, otherwise they show the colors "
 "the palette of the level has at their indices."
-msgstr ""
+msgstr "Le jeu de tuiles a une autre palette que le niveau. Ses tuiles peuvent prendre les couleurs les plus proches de la palette du niveau, sinon elles affichent les couleurs que la palette du niveau a à leurs indices."
 
 #. TRANSLATORS: Buttons of the question when an added tile set has another palette, match its colors to the level palette or keep its color indices
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:698
-#| msgctxt "editor"
-#| msgid "Colors"
 msgctxt "editor"
 msgid "Match Colors"
-msgstr ""
+msgstr "Adapter les couleurs"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:698
 msgctxt "editor"
 msgid "Keep Indices"
-msgstr ""
+msgstr "Garder les indices"
 
 #. TRANSLATORS: Name of an undo step in the history
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:712
-#| msgctxt "editor"
-#| msgid "Remove it"
 msgctxt "editor"
 msgid "Remove tile set"
-msgstr ""
+msgstr "Retirer le jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:733
-#| msgctxt "editor"
-#| msgid ""
-#| "Click: the tiles of the brush - Right: the one learned from the levels"
 msgctxt "editor"
 msgid "Remove the tile set, its tiles are cleared from the level"
-msgstr ""
+msgstr "Retirer le jeu de tuiles, ses tuiles sont effacées du niveau"
 
 #. TRANSLATORS: Name of an undo step in the history
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:746
-#| msgctxt "editor"
-#| msgid "Move Tiles"
 msgctxt "editor"
 msgid "Move tile set"
-msgstr ""
+msgstr "Déplacer le jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:763
 msgctxt "editor"
 msgid "Move up, its tiles get lower tile IDs"
-msgstr ""
+msgstr "Monter, ses tuiles reçoivent des ID de tuile plus bas"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:763
 msgctxt "editor"
 msgid "Move down, its tiles get higher tile IDs"
-msgstr ""
+msgstr "Descendre, ses tuiles reçoivent des ID de tuile plus hauts"
 
 #. TRANSLATORS: Title of the file picker that chooses another tile set in place of the selected extra tile set
 #. TRANSLATORS: Name of an undo step in the history
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:789
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:814
-#| msgctxt "editor"
-#| msgid "Replace Tiles"
 msgctxt "editor"
 msgid "Replace Tile Set"
-msgstr ""
+msgstr "Remplacer le jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:819
-#| msgctxt "editor"
-#| msgid "No other tile is like this one"
 msgctxt "editor"
 msgid "Use another tile set in its place"
-msgstr ""
+msgstr "Utiliser un autre jeu de tuiles à sa place"
 
 #. TRANSLATORS: Label of the first tile of the file the level takes from the selected extra tile set
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:824
-#| msgctxt "editor"
-#| msgid "First level"
 msgctxt "editor"
 msgid "First tile"
-msgstr ""
+msgstr "Première tuile"
 
 #. TRANSLATORS: Name of an undo step in the history, the range of tiles taken from an extra tile set was changed
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:847
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:890
-#| msgctxt "editor"
-#| msgid "Tile Set Changed"
 msgctxt "editor"
 msgid "Tile set range"
-msgstr ""
+msgstr "Plage du jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:865
-#| msgctxt "editor"
-#| msgid "{} tile can't be read from its tile set"
-#| msgid_plural "{} tiles can't be read from their tile sets"
 msgctxt "editor"
 msgid "First tile taken from the tile set"
-msgstr ""
+msgstr "Première tuile prise dans le jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:895
-#| msgctxt "editor"
-#| msgid "{} entry differs from the tile set"
-#| msgid_plural "{} entries differ from the tile set"
 msgctxt "editor"
 msgid "Number of tiles taken from the tile set"
-msgstr ""
+msgstr "Nombre de tuiles prises dans le jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:899
-#| msgctxt "editor"
-#| msgid "Closest colors of the level palette"
 msgctxt "editor"
 msgid "Match colors to the level palette"
-msgstr ""
+msgstr "Adapter les couleurs à la palette du niveau"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:916
-#| msgctxt "editor"
-#| msgid "The palette can't be read: {}"
 msgctxt "editor"
 msgid "The palettes can't be read"
-msgstr ""
+msgstr "Les palettes ne peuvent pas être lues"
 
 #. TRANSLATORS: Name of an undo step in the history, the colors of an extra tile set were matched or unmatched to the level palette
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:941
-#| msgctxt "editor"
-#| msgid "The file has no colors"
 msgctxt "editor"
 msgid "Tile set colors"
-msgstr ""
+msgstr "Couleurs du jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:945
 msgctxt "editor"
@@ -14774,290 +14647,243 @@ msgid ""
 "Each color of the tile set is replaced by the closest one of the palette of "
 "the level, otherwise its colors are the entries of the level palette of the "
 "same index"
-msgstr ""
+msgstr "Chaque couleur du jeu de tuiles est remplacée par la plus proche de la palette du niveau, sinon ses couleurs sont celles de la palette du niveau au même indice"
 
 #. TRANSLATORS: Bottom of the Tile Sets dialog, the number of tile IDs the level uses and the number it can have
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:963
 #, c++-format
 msgctxt "editor"
 msgid "Tile IDs used: {} of {}"
-msgstr ""
+msgstr "ID de tuile utilisés : {} sur {}"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:965
 msgctxt "editor"
 msgid "(scripts can't refer to all of them)"
-msgstr ""
+msgstr "(les scripts ne peuvent pas tous les désigner)"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1028
-#| msgctxt "editor"
-#| msgid "The image couldn't be saved"
 msgctxt "editor"
 msgid "The images couldn't be saved"
-msgstr ""
+msgstr "Les images n'ont pas pu être enregistrées"
 
 #. TRANSLATORS: Status message after exporting a tile set image, {} are the file names of the image and of its masks
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1035
 #, c++-format
-#| msgctxt "editor"
-#| msgid "Saved {}"
 msgctxt "editor"
 msgid "Saved {} and {}"
-msgstr ""
+msgstr "{} et {} enregistrés"
 
 #. TRANSLATORS: Shown in place of the name of a tile set for the tiles stored in the level itself
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1042
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1437
-#| msgctxt "editor"
-#| msgid "Extra tile set of this level"
 msgctxt "editor"
 msgid "Tiles of this level"
-msgstr ""
+msgstr "Tuiles de ce niveau"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1122
 msgctxt "editor"
 msgid ""
 "The level can't refer to so many tiles, it has 65536 tile IDs for all of its "
 "tile sets and animated tiles"
-msgstr ""
+msgstr "Le niveau ne peut pas désigner autant de tuiles, il dispose de 65536 ID de tuile pour tous ses jeux de tuiles et tuiles animées"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1285
-#| msgctxt "editor"
-#| msgid "A level can't have more texts"
 msgctxt "editor"
 msgid "A tile set can't have more tiles"
-msgstr ""
+msgstr "Un jeu de tuiles ne peut pas avoir plus de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1293
 msgctxt "editor"
 msgid ""
 "The level takes only a part of this tile set, let it take the tiles up to "
 "its end in Tile Sets first"
-msgstr ""
+msgstr "Le niveau ne prend qu'une partie de ce jeu de tuiles, laissez-le d'abord prendre les tuiles jusqu'à la fin dans Jeux de tuiles"
 
 #. TRANSLATORS: Names of undo steps in the history, a tile copied into the tiles stored in the level, a new tile set added, or tiles added to a tile set
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1350
-#| msgctxt "editor"
-#| msgid "Copy into This Level"
 msgctxt "editor"
 msgid "Copy tile into the level"
-msgstr ""
+msgstr "Copier la tuile dans le niveau"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1350
-#| msgctxt "editor"
-#| msgid "Tile as in tile set"
 msgctxt "editor"
 msgid "Add tiles to tile set"
-msgstr ""
+msgstr "Ajouter des tuiles au jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1443
 msgctxt "editor"
 msgid ""
 "Tiles of this level are stored in the level itself, not in any tile set file"
-msgstr ""
+msgstr "Les tuiles de ce niveau sont stockées dans le niveau lui-même, dans aucun fichier de jeu de tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1465
-#| msgctxt "editor"
-#| msgid "The line goes along the edges of the tiles, no tile has to be cut"
 msgctxt "editor"
 msgid "The level keeps the tiles, no other level has them"
-msgstr ""
+msgstr "Le niveau garde les tuiles, aucun autre niveau ne les a"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1474
-#| msgctxt "editor"
-#| msgid "- a copy in the user content is used instead of it"
 msgctxt "editor"
 msgid "A copy in the user content is used instead of it from now on"
-msgstr ""
+msgstr "Une copie dans le contenu utilisateur est désormais utilisée à sa place"
 
 #. TRANSLATORS: Title of the progress dialog while tiles from an image are added to a tile set
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1674
-#| msgctxt "editor"
-#| msgid "Animated Tiles"
 msgctxt "editor"
 msgid "Adding Tiles"
-msgstr ""
+msgstr "Ajout des tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1699
-#| msgctxt "editor"
-#| msgid "Making the tile set was stopped"
 msgctxt "editor"
 msgid "Adding the tiles was stopped"
-msgstr ""
+msgstr "L'ajout des tuiles a été interrompu"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1727
-#| msgctxt "editor"
-#| msgid "The episode has a level of that name already"
 msgctxt "editor"
 msgid "The tile set has all tiles of the image already"
-msgstr ""
+msgstr "Le jeu de tuiles contient déjà toutes les tuiles de l'image"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1735
-#| msgctxt "editor"
-#| msgid "The tile set was changed with {} level"
-#| msgid_plural "The tile set was changed with {} levels"
 msgctxt "editor"
 msgid "The tile set was changed meanwhile, add the tiles again"
-msgstr ""
+msgstr "Le jeu de tuiles a été modifié entre-temps, ajoutez de nouveau les tuiles"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1746
 #, c++-format
-#| msgctxt "editor"
-#| msgid "{} changed tile was saved into tile set \"{}\""
-#| msgid_plural "{} changed tiles were saved into tile set \"{}\""
 msgctxt "editor"
 msgid "{} tile was added to tile set \"{}\", from tile {}"
 msgid_plural "{} tiles were added to tile set \"{}\", from tile {}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} tuile a été ajoutée au jeu de tuiles « {} », à partir de la tuile {}"
+msgstr[1] "{} tuiles ont été ajoutées au jeu de tuiles « {} », à partir de la tuile {}"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1773
-#| msgctxt "editor"
-#| msgid "The tiles are added to the end of the tile set"
 msgctxt "editor"
 msgid "The tiles of the image go to the end of the tile set, in its colors."
-msgstr ""
+msgstr "Les tuiles de l'image vont à la fin du jeu de tuiles, dans ses couleurs."
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1776
-#| msgctxt "editor"
-#| msgid "Skip tiles that are the same as another"
 msgctxt "editor"
 msgid "Skip tiles the tile set has already"
-msgstr ""
+msgstr "Ignorer les tuiles que le jeu de tuiles contient déjà"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1778
-#| msgctxt "editor"
-#| msgid "Pixels between two tiles next to each other"
 msgctxt "editor"
 msgid "Mix colors between two of the palette (dither)"
-msgstr ""
+msgstr "Mélanger les couleurs entre deux de la palette (tramage)"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1780
-#| msgctxt "editor"
-#| msgid ""
-#| "Colors between two of the palette are mixed - by a regular pattern, or by "
-#| "spreading what each pixel misses to the next ones (Floyd-Steinberg)"
 msgctxt "editor"
 msgid "Spread what each pixel misses to the next ones (Floyd-Steinberg)"
-msgstr ""
+msgstr "Répartir ce qui manque à chaque pixel sur les suivants (Floyd-Steinberg)"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1782
 msgctxt "editor"
 msgid ""
 "Mixes colors more smoothly than a regular pattern, best for pictures with "
 "gradients"
-msgstr ""
+msgstr "Mélange les couleurs plus doucement qu'un motif régulier, idéal pour les images avec des dégradés"
 
 #. TRANSLATORS: Checkbox after "Transparent" in the Add Tiles from Image dialog, the color, magenta pixels are transparent
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1801
 msgctxt "editor"
 msgid "Magenta"
-msgstr ""
+msgstr "Magenta"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1802
 msgctxt "editor"
 msgid ""
 "Magenta pixels are transparent, as many sprite sheets without alpha have them"
-msgstr ""
+msgstr "Les pixels magenta sont transparents, comme dans beaucoup de planches de sprites sans alpha"
 
 #: Sources/Jazz2/Editor/Shell/ToolOptionsBar.cpp:299
 msgctxt "editor"
 msgid "More options of the tool"
-msgstr ""
+msgstr "Plus d'options de l'outil"
 
 #: Sources/Jazz2/Editor/Shell/WeaponPreview.cpp:327
 msgctxt "editor"
 msgid "Drag the player or the target to move them"
-msgstr ""
+msgstr "Faites glisser le joueur ou la cible pour les déplacer"
 
 #. TRANSLATORS: Under the preview of a custom weapon in the Weapons dialog: shots fired while fire is held, hits on the target, how far they reach and for how long
 #: Sources/Jazz2/Editor/Shell/WeaponPreview.cpp:377
 #, c++-format
 msgctxt "editor"
 msgid "Shots {}, hits {}, reach {} px, time {:.2} s"
-msgstr ""
+msgstr "Tirs {}, touches {}, portée {} px, durée {:.2} s"
 
 #: Sources/Jazz2/Editor/Shell/WeaponPreview.cpp:489
 msgctxt "editor"
 msgid "Only a custom weapon is shown here"
-msgstr ""
+msgstr "Seule une arme personnalisée est affichée ici"
 
 #. TRANSLATORS: Tooltip of the pencil next to a value in the Weapons dialog that differs from the stock weapon
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:508
 msgctxt "editor"
 msgid "Changed from the stock weapon"
-msgstr ""
+msgstr "Modifiée par rapport à l'arme d'origine"
 
 #. TRANSLATORS: In the Weapons dialog, a sound embedded in the level, its number
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:546
 #, c++-format
 msgctxt "editor"
 msgid "Embedded sound {}"
-msgstr ""
+msgstr "Son intégré {}"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:678
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:887
-#| msgctxt "editor"
-#| msgid "Script"
 msgctxt "editor"
 msgid "(script)"
-msgstr ""
+msgstr "(script)"
 
 #. TRANSLATORS: After the name of a weapon in the list of the Weapons dialog, a weapon the level describes itself
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:681
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:874
-#| msgctxt "editor"
-#| msgid "Custom"
 msgctxt "editor"
 msgid "(custom)"
-msgstr ""
+msgstr "(personnalisée)"
 
 #. TRANSLATORS: Choice of what a weapon is in the Weapons dialog, the weapon of the game
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:843
-#| msgid "Switch To New Weapon"
 msgctxt "editor"
 msgid "Stock weapon"
-msgstr ""
+msgstr "Arme d'origine"
 
 #. TRANSLATORS: Choice of what a weapon is in the Weapons dialog, a weapon the level describes, which the game fires itself
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:845
-#| msgctxt "editor"
-#| msgid "Custom"
 msgctxt "editor"
 msgid "Custom weapon"
-msgstr ""
+msgstr "Arme personnalisée"
 
 #. TRANSLATORS: Choice of what a weapon is in the Weapons dialog, a weapon the script of the level sets up (JJ2+)
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:847
 msgctxt "editor"
 msgid "Script-driven weapon"
-msgstr ""
+msgstr "Arme pilotée par script"
 
 #. TRANSLATORS: Label in the Weapons dialog, a described weapon the weapon can be made as with one click
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:865
 msgctxt "editor"
 msgid "Template"
-msgstr ""
+msgstr "Modèle"
 
 #. TRANSLATORS: In the Weapons dialog, the list of templates of weapons, before one is chosen
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:868
-#| msgctxt "editor"
-#| msgid "Save it as a PNG image"
 msgctxt "editor"
 msgid "Make it as a template"
-msgstr ""
+msgstr "Créer à partir d'un modèle"
 
 #. TRANSLATORS: In the list of templates of the Weapons dialog when there are none
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:909
 msgctxt "editor"
 msgid "No templates in \"Editor/Weapons\""
-msgstr ""
+msgstr "Aucun modèle dans « Editor/Weapons »"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:916
 msgctxt "editor"
 msgid ""
 "Makes the weapon as a template of \"Editor/Weapons\" describes it, the "
 "images and sounds it needs are embedded in the level"
-msgstr ""
+msgstr "Crée l'arme comme la décrit un modèle de « Editor/Weapons », les images et sons nécessaires sont intégrés au niveau"
 
 #. TRANSLATORS: Tooltip of the button next to the templates in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:919
@@ -15065,911 +14891,818 @@ msgctxt "editor"
 msgid ""
 "Saves the custom weapon as a template, with its images and sounds, to make "
 "it in other levels"
-msgstr ""
+msgstr "Enregistre l'arme personnalisée comme modèle, avec ses images et sons, pour la créer dans d'autres niveaux"
 
 #. TRANSLATORS: In the Weapons dialog, the script of the level changes the weapon by its own code, which is shown after it
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:927
 #, c++-format
-#| msgctxt "editor"
-#| msgid "The palette of the level was saved into tile set \"{}\""
 msgctxt "editor"
 msgid "The script of the level also changes it by itself: {}"
-msgstr ""
+msgstr "Le script du niveau la modifie aussi lui-même : {}"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:930
 msgctxt "editor"
 msgid ""
 "Its look and how it fires in the game come from the script then, they aren't "
 "shown here"
-msgstr ""
+msgstr "Son apparence et sa façon de tirer en jeu viennent alors du script, elles ne sont pas affichées ici"
 
 #. TRANSLATORS: In the Weapons dialog of a build of the game without the scripting engine
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:934
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2283
 msgctxt "editor"
 msgid "Scripts can't run in this build"
-msgstr ""
+msgstr "Les scripts ne peuvent pas s'exécuter dans cette version"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:951
 msgctxt "editor"
 msgid ""
 "Shown when the weapon is taken in hand, the name of the weapon of the game "
 "if it's empty"
-msgstr ""
+msgstr "Affiché quand l'arme est prise en main ; le nom de l'arme du jeu s'il est vide"
 
 #. TRANSLATORS: Label in the Weapons dialog, the weapon of the game a custom weapon was made from
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:956
-#| msgctxt "editor"
-#| msgid "Move frame"
 msgctxt "editor"
 msgid "Made from"
-msgstr ""
+msgstr "Créée à partir de"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:966
 msgctxt "editor"
 msgid ""
 "Starts the weapon anew from a weapon of the game, crates and bosses treat "
 "its shots as that weapon's"
-msgstr ""
+msgstr "Recrée l'arme à partir d'une arme du jeu, les caisses et les boss traitent ses tirs comme ceux de cette arme"
 
 #. TRANSLATORS: Button in the Weapons dialog, the weapon becomes the weapon of the game again
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:972
-#| msgid "Reset To Default"
 msgctxt "editor"
 msgid "Reset to Default"
-msgstr ""
+msgstr "Rétablir par défaut"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:979
 msgctxt "editor"
 msgid "Forgets all the level changes of this weapon"
-msgstr ""
+msgstr "Oublie toutes les modifications de cette arme dans le niveau"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:986
-#| msgid "Allow Cheats"
 msgctxt "editor"
 msgid "Allowed"
-msgstr ""
+msgstr "Autorisée"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:986
-#| msgctxt "editor"
-#| msgid "Changes are saved with the level"
 msgctxt "editor"
 msgid "Players can have and fire it in the level"
-msgstr ""
+msgstr "Les joueurs peuvent l'avoir et tirer avec dans le niveau"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:989
 msgctxt "editor"
 msgid "Can be powered up"
-msgstr ""
+msgstr "Peut être améliorée"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:989
 msgctxt "editor"
 msgid "A power-up monitor powers it up in the level"
-msgstr ""
+msgstr "Un écran d'amélioration l'améliore dans le niveau"
 
 #. TRANSLATORS: Label in the Weapons dialog, the most ammo of the weapon a player can have
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:992
 msgctxt "editor"
 msgid "Maximum ammo"
-msgstr ""
+msgstr "Munitions maximales"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:992
 msgctxt "editor"
 msgid "The most ammo a player can have, 0 is as in the game (99)"
-msgstr ""
+msgstr "Le maximum de munitions qu'un joueur peut avoir, 0 comme dans le jeu (99)"
 
 #. TRANSLATORS: Label in the Weapons dialog, ammo a player has when the level starts
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:996
-#| msgid "Start"
 msgctxt "editor"
 msgid "Start ammo"
-msgstr ""
+msgstr "Munitions de départ"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:996
 msgctxt "editor"
 msgid "Ammo every player has when the level starts"
-msgstr ""
+msgstr "Munitions de chaque joueur au début du niveau"
 
 #. TRANSLATORS: Label in the Weapons dialog, how many times as much ammo a pickup gives
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1000
-#| msgctxt "editor"
-#| msgid "Multiply"
 msgctxt "editor"
 msgid "Multiplier"
-msgstr ""
+msgstr "Multiplicateur"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1000
 msgctxt "editor"
 msgid ""
 "A pickup gives this many times as much ammo, and the ammo shown is divided "
 "by it"
-msgstr ""
+msgstr "Un objet ramassé donne autant de fois plus de munitions, et les munitions affichées sont divisées par ce nombre"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1004
 msgctxt "editor"
 msgid "Infinite ammo"
-msgstr ""
+msgstr "Munitions infinies"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1004
 msgctxt "editor"
 msgid "The ammo never runs out"
-msgstr ""
+msgstr "Les munitions ne s'épuisent jamais"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1007
 msgctxt "editor"
 msgid "Full when the level starts"
-msgstr ""
+msgstr "Pleine au début du niveau"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1007
-#| msgctxt "editor"
-#| msgid "Changes the level without the fade-out"
 msgctxt "editor"
 msgid "Players start the level with the most ammo of it"
-msgstr ""
+msgstr "Les joueurs commencent le niveau avec le maximum de munitions de cette arme"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1010
 msgctxt "editor"
 msgid "From gun crates"
-msgstr ""
+msgstr "Dans les caisses d'armes"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1010
-#| msgctxt "editor"
-#| msgid "Crates, barrels and monitors"
 msgctxt "editor"
 msgid "Crates and barrels of random ammo may give its ammo"
-msgstr ""
+msgstr "Les caisses et tonneaux de munitions aléatoires peuvent donner ses munitions"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog, the bird that helps the player fires this weapon
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1013
 msgctxt "editor"
 msgid "Birds fire it"
-msgstr ""
+msgstr "Les oiseaux tirent avec"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1013
 msgctxt "editor"
 msgid "A bird helping the player fires this weapon while the player holds it"
-msgstr ""
+msgstr "Un oiseau qui aide le joueur tire avec cette arme tant que le joueur la tient"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1016
 msgctxt "editor"
 msgid "Birds fire it powered up"
-msgstr ""
+msgstr "Les oiseaux tirent amélioré"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1016
 msgctxt "editor"
 msgid "A bird fires it powered up if the player's is"
-msgstr ""
+msgstr "Un oiseau tire avec l'arme améliorée si celle du joueur l'est"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1019
 msgctxt "editor"
 msgid "Shield fires instead"
-msgstr ""
+msgstr "Le bouclier tire à la place"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1019
 msgctxt "editor"
 msgid "While the player has a shield, the shield fires in place of this weapon"
-msgstr ""
+msgstr "Tant que le joueur a un bouclier, le bouclier tire à la place de cette arme"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1022
-#| msgctxt "editor"
-#| msgid "Under water"
 msgctxt "editor"
 msgid "Bubbles under water"
-msgstr ""
+msgstr "Bulles sous l'eau"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1022
 msgctxt "editor"
 msgid "Under water it fires air bubbles, which do no harm"
-msgstr ""
+msgstr "Sous l'eau, elle tire des bulles d'air inoffensives"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1025
 msgctxt "editor"
 msgid "Sound of firing"
-msgstr ""
+msgstr "Son du tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1025
-#| msgctxt "editor"
-#| msgid "Parameters of the event spawned when it breaks"
 msgctxt "editor"
 msgid "Plays the sound of the weapon when it fires"
-msgstr ""
+msgstr "Joue le son de l'arme quand elle tire"
 
 #. TRANSLATORS: Label in the Weapons dialog, gems a player hit by this weapon loses in Treasure Hunt
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1028
-#| msgctxt "editor"
-#| msgid "Gems"
 msgctxt "editor"
 msgid "Gems lost"
-msgstr ""
+msgstr "Gemmes perdues"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1028
 msgctxt "editor"
 msgid "Gems a player hit by a shot loses in Treasure Hunt"
-msgstr ""
+msgstr "Gemmes que perd un joueur touché par un tir en Chasse au trésor"
 
 #. TRANSLATORS: Label in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1032
 msgctxt "editor"
 msgid "Gems lost powered up"
-msgstr ""
+msgstr "Gemmes perdues (améliorée)"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1032
 msgctxt "editor"
 msgid "Gems a player hit by a powered-up shot loses in Treasure Hunt"
-msgstr ""
+msgstr "Gemmes que perd un joueur touché par un tir amélioré en Chasse au trésor"
 
 #. TRANSLATORS: Choice of how often a weapon fires in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1039
 msgctxt "editor"
 msgid "While held"
-msgstr ""
+msgstr "Tant que maintenu"
 
 #. TRANSLATORS: Choice of how often a weapon fires in the Weapons dialog, once per press of the button
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1041
 msgctxt "editor"
 msgid "Once per press"
-msgstr ""
+msgstr "Une fois par appui"
 
 #. TRANSLATORS: Choice of how often a weapon fires in the Weapons dialog, never slower than this even with fast fire
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1043
-#| msgctxt "editor"
-#| msgid "Tile {}, not used"
 msgctxt "editor"
 msgid "While held, not slower"
-msgstr ""
+msgstr "Tant que maintenu, sans ralentir"
 
 #. TRANSLATORS: Choice of how often a weapon fires in the Weapons dialog, tapping fire doesn't fire faster
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1045
 msgctxt "editor"
 msgid "While held, tapping not faster"
-msgstr ""
+msgstr "Tant que maintenu, appuis répétés pas plus rapides"
 
 #. TRANSLATORS: Label in the Weapons dialog, how often the weapon fires
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1048
-#| msgid "Fire"
 msgctxt "editor"
 msgid "Fires"
-msgstr ""
+msgstr "Tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1054
 msgctxt "editor"
 msgid ""
 "A weapon of the game keeps how it fires, but tapping a capped one isn't "
 "faster"
-msgstr ""
+msgstr "Une arme du jeu garde sa façon de tirer, mais les appuis répétés sur une arme limitée ne sont pas plus rapides"
 
 #. TRANSLATORS: Label in the Weapons dialog, frames between two shots
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1063
 msgctxt "editor"
 msgid "Time between"
-msgstr ""
+msgstr "Intervalle"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1063
 msgctxt "editor"
 msgid "Frames between two shots, at 60 a second"
-msgstr ""
+msgstr "Images entre deux tirs, à 60 par seconde"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1066
-#| msgctxt "editor"
-#| msgid "Frames the last frame stays before the animation starts again"
 msgctxt "editor"
 msgid "Frames each fast fire takes from the time between shots"
-msgstr ""
+msgstr "Images que chaque tir rapide retire de l'intervalle entre les tirs"
 
 #. TRANSLATORS: Label in the Weapons dialog, ammo one shot takes
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1069
-#| msgctxt "editor"
-#| msgid "Ammo Crate"
 msgctxt "editor"
 msgid "Ammo a shot"
-msgstr ""
+msgstr "Munitions par tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1069
 msgctxt "editor"
 msgid "Ammo one shot takes, 1 is one round"
-msgstr ""
+msgstr "Munitions consommées par un tir, 1 correspond à une munition"
 
 #. TRANSLATORS: Label in the Weapons dialog, shots fired at once
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1074
-#| msgctxt "editor"
-#| msgid "The pit kills at once"
 msgctxt "editor"
 msgid "Shots at once"
-msgstr ""
+msgstr "Tirs simultanés"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1074
 msgctxt "editor"
 msgid "Shots fired at once, spread over the angle below"
-msgstr ""
+msgstr "Tirs lancés en même temps, répartis sur l'angle ci-dessous"
 
 #. TRANSLATORS: Label in the Weapons dialog, the angle the shots fired at once are spread over
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1078
-#| msgctxt "editor"
-#| msgid "Swap angles"
 msgctxt "editor"
 msgid "Spread angle"
-msgstr ""
+msgstr "Angle de dispersion"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1078
 msgctxt "editor"
 msgid "Angle the shots fired at once are spread over, in degrees"
-msgstr ""
+msgstr "Angle sur lequel les tirs simultanés sont répartis, en degrés"
 
 #. TRANSLATORS: Label in the Weapons dialog, a random angle added to each shot
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1082
-#| msgctxt "editor"
-#| msgid "Random delay"
 msgctxt "editor"
 msgid "Random angle"
-msgstr ""
+msgstr "Angle aléatoire"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1082
-#| msgctxt "editor"
-#| msgid "Up to this many frames are added to the delay at random"
 msgctxt "editor"
 msgid "Up to this many degrees are added to each shot at random"
-msgstr ""
+msgstr "Jusqu'à ce nombre de degrés est ajouté au hasard à chaque tir"
 
 #. TRANSLATORS: Label in the Weapons dialog, how hard firing pushes the player back
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1086
 msgctxt "editor"
 msgid "Recoil"
-msgstr ""
+msgstr "Recul"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1086
 msgctxt "editor"
 msgid "How hard firing pushes the player back"
-msgstr ""
+msgstr "Force avec laquelle le tir repousse le joueur"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1089
-#| msgctxt "editor"
-#| msgid "Under water"
 msgctxt "editor"
 msgid "Fires under water"
-msgstr ""
+msgstr "Tire sous l'eau"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1089
-#| msgctxt "secretf/haunted1"
-#| msgid ""
-#| "\n"
-#| "Silver Crates can't be broken underwater..."
 msgctxt "editor"
 msgid "It can be fired under water"
-msgstr ""
+msgstr "Elle peut tirer sous l'eau"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog, the weapon fires only while the player doesn't walk or run
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1092
-#| msgid "Final standings"
 msgctxt "editor"
 msgid "Only while standing"
-msgstr ""
+msgstr "Seulement à l'arrêt"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1092
 msgctxt "editor"
 msgid ""
 "It doesn't fire while the player walks, runs or hangs on a pole, as the "
 "thunderbolt"
-msgstr ""
+msgstr "Elle ne tire pas pendant que le joueur marche, court ou est suspendu à une barre, comme le Thunderbolt"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog, the muzzle of the gun flashes
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1095
 msgctxt "editor"
 msgid "Muzzle flash"
-msgstr ""
+msgstr "Flash du canon"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1095
 msgctxt "editor"
 msgid "The muzzle flashes when it fires"
-msgstr ""
+msgstr "Le canon émet un flash quand elle tire"
 
 #. TRANSLATORS: In the Weapons dialog, the sound of a weapon given by the name of a sound of the game
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1107
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1110
-#| msgctxt "editor"
-#| msgid "file name"
 msgctxt "editor"
 msgid "By name"
-msgstr ""
+msgstr "Par nom"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1128
 msgctxt "editor"
 msgid ""
 "A sound of the game by its name, or a sound embedded in the level, see "
 "Embedded assets on the Animations page"
-msgstr ""
+msgstr "Un son du jeu par son nom, ou un son intégré au niveau, voir Ressources intégrées sur la page Animations"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1141
 msgctxt "editor"
 msgid ""
 "Name of a sound of the shot's metadata or of the player's, such as \"Fire\" "
 "or \"WeaponBlaster\""
-msgstr ""
+msgstr "Nom d'un son des métadonnées du tir ou du joueur, comme « Fire » ou « WeaponBlaster »"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1152
 msgctxt "editor"
 msgid ""
 "The sound can't be played, it isn't in the metadata of the shot or the "
 "player, or sounds are muted"
-msgstr ""
+msgstr "Le son ne peut pas être joué : il n'est pas dans les métadonnées du tir ou du joueur, ou les sons sont coupés"
 
 #. TRANSLATORS: Tooltip of the button next to the sound of a weapon in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1156
-#| msgid "Teams are only used in team game modes"
 msgctxt "editor"
 msgid "Plays the sound as the game does"
-msgstr ""
+msgstr "Joue le son comme le fait le jeu"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1159
-#| msgctxt "editor"
-#| msgid "No tile was found"
 msgctxt "editor"
 msgid "Stops the sound"
-msgstr ""
+msgstr "Arrête le son"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog, the sound plays again and again while the weapon fires
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1168
 msgctxt "editor"
 msgid "Sound in a loop"
-msgstr ""
+msgstr "Son en boucle"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1168
 msgctxt "editor"
 msgid ""
 "The sound plays in a loop while the weapon fires, it must be the player's or "
 "embedded"
-msgstr ""
+msgstr "Le son est joué en boucle pendant que l'arme tire, il doit être celui du joueur ou intégré"
 
 #. TRANSLATORS: Button in the Weapons dialog, the powered-up shot becomes the same as the usual one
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1178
 msgctxt "editor"
 msgid "Same as the Usual Shot"
-msgstr ""
+msgstr "Identique au tir normal"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1181
 msgctxt "editor"
 msgid "What the powered-up shot doesn't change is as the usual one"
-msgstr ""
+msgstr "Ce que le tir amélioré ne modifie pas reste comme le tir normal"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1184
-#| msgctxt "editor"
-#| msgid "Pixels"
 msgctxt "editor"
 msgid "Pixels a frame"
-msgstr ""
+msgstr "Pixels par image"
 
 #. TRANSLATORS: Label in the Weapons dialog, how much faster the shot flies each frame
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1187
-#| msgctxt "editor"
-#| msgid "Reflection"
 msgctxt "editor"
 msgid "Acceleration"
-msgstr ""
+msgstr "Accélération"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1187
 msgctxt "editor"
 msgid ""
 "Speed added in the direction of flight each frame, below 0 it slows down "
 "until it stops"
-msgstr ""
+msgstr "Vitesse ajoutée dans le sens du vol à chaque image, en dessous de 0 il ralentit jusqu'à s'arrêter"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1190
 msgctxt "editor"
 msgid "Adds the player's speed"
-msgstr ""
+msgstr "Ajoute la vitesse du joueur"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1190
 msgctxt "editor"
 msgid "A running player fires the shot faster"
-msgstr ""
+msgstr "Un joueur qui court tire plus vite"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1193
 msgctxt "editor"
 msgid "Speed added downwards each frame, below 0 it rises"
-msgstr ""
+msgstr "Vitesse ajoutée vers le bas à chaque image, en dessous de 0 il monte"
 
 #. TRANSLATORS: Label in the Weapons dialog, how long the shot lasts
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1196
 msgctxt "editor"
 msgid "Lasts"
-msgstr ""
+msgstr "Durée"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1196
 msgctxt "editor"
 msgid "Frames the shot lasts, at 60 a second"
-msgstr ""
+msgstr "Images pendant lesquelles le tir dure, à 60 par seconde"
 
 #. TRANSLATORS: Label in the Weapons dialog, the damage of a shot
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1199
-#| msgctxt "editor"
-#| msgid "Image"
 msgctxt "editor"
 msgid "Damage"
-msgstr ""
+msgstr "Dégâts"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1199
 msgctxt "editor"
 msgid "Health a shot takes from an enemy"
-msgstr ""
+msgstr "Santé qu'un tir retire à un ennemi"
 
 #. TRANSLATORS: Label in the Weapons dialog, enemies a shot passes through
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1202
-#| msgctxt "editor"
-#| msgid "Passthrough Event"
 msgctxt "editor"
 msgid "Passes through"
-msgstr ""
+msgstr "Traverse"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1202
 msgctxt "editor"
 msgid "Enemies the shot passes through before it stops"
-msgstr ""
+msgstr "Ennemis que le tir traverse avant de s'arrêter"
 
 #. TRANSLATORS: Label in the Weapons dialog, walls a shot bounces off
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1205
 msgctxt "editor"
 msgid "Bounces"
-msgstr ""
+msgstr "Rebonds"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1205
 msgctxt "editor"
 msgid "Walls, floors and ceilings the shot bounces off before it stops"
-msgstr ""
+msgstr "Murs, sols et plafonds sur lesquels le tir rebondit avant de s'arrêter"
 
 #. TRANSLATORS: Label in the Weapons dialog, the speed kept after a bounce
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1208
-#| msgctxt "editor"
-#| msgid "Inner speed X"
 msgctxt "editor"
 msgid "Bounce speed"
-msgstr ""
+msgstr "Vitesse de rebond"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1208
 msgctxt "editor"
 msgid "Part of the speed kept after a bounce, 1 keeps all of it"
-msgstr ""
+msgstr "Part de la vitesse conservée après un rebond, 1 la conserve entièrement"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1211
-#| msgctxt "editor"
-#| msgid "Flies through walls towards nearby players."
 msgctxt "editor"
 msgid "Flies through walls"
-msgstr ""
+msgstr "Traverse les murs"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1211
 msgctxt "editor"
 msgid "Walls don't stop it, it can still break blocks"
-msgstr ""
+msgstr "Les murs ne l'arrêtent pas, il peut toujours casser des blocs"
 
 #. TRANSLATORS: Label in the Weapons dialog, how fast the shot turns towards an enemy, in degrees each frame
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1214
 msgctxt "editor"
 msgid "Homing turn"
-msgstr ""
+msgstr "Virage du guidage"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1214
 msgctxt "editor"
 msgid "Degrees the shot turns towards an enemy each frame, 0 never"
-msgstr ""
+msgstr "Degrés dont le tir tourne vers un ennemi à chaque image, 0 jamais"
 
 #. TRANSLATORS: Label in the Weapons dialog, how far a homing shot sees an enemy
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1218
 msgctxt "editor"
 msgid "Homing range"
-msgstr ""
+msgstr "Portée du guidage"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1218
 msgctxt "editor"
 msgid "Pixels the shot sees an enemy to turn to from"
-msgstr ""
+msgstr "Distance en pixels à partir de laquelle le tir voit un ennemi vers lequel tourner"
 
 #. TRANSLATORS: Label in the Weapons dialog, how long the shot freezes what it hits
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1221
 msgctxt "editor"
 msgid "Freezes for"
-msgstr ""
+msgstr "Gèle pendant"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1221
 msgctxt "editor"
 msgid "Frames it freezes what it hits for, 0 doesn't freeze"
-msgstr ""
+msgstr "Images pendant lesquelles il gèle ce qu'il touche, 0 ne gèle pas"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1224
 msgctxt "editor"
 msgid "Thaws"
-msgstr ""
+msgstr "Dégèle"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1224
-#| msgctxt "editor"
-#| msgid "Starts frozen, only fire melts it"
 msgctxt "editor"
 msgid "It thaws what's frozen, as fire does"
-msgstr ""
+msgstr "Il dégèle ce qui est gelé, comme le feu"
 
 #. TRANSLATORS: Label in the Weapons dialog, the weapon of the game whose destructible blocks the shot breaks
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1228
 msgctxt "editor"
 msgid "Breaks blocks of"
-msgstr ""
+msgstr "Casse les blocs de"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1235
 msgctxt "editor"
 msgid "Destructible blocks of this weapon of the game break by the shot"
-msgstr ""
+msgstr "Les blocs destructibles de cette arme du jeu sont cassés par le tir"
 
 #. TRANSLATORS: Choice of when a shot goes off in the Weapons dialog, when it hits something
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1243
 msgctxt "editor"
 msgid "When it hits"
-msgstr ""
+msgstr "Quand il touche"
 
 #. TRANSLATORS: Choice of when a shot goes off in the Weapons dialog, when an enemy comes close, like a mine
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1245
 msgctxt "editor"
 msgid "When an enemy is close"
-msgstr ""
+msgstr "Quand un ennemi est proche"
 
 #. TRANSLATORS: Choice of when a shot goes off in the Weapons dialog, when its time runs out
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1247
-#| msgctxt "editor"
-#| msgid "Use its tiles"
 msgctxt "editor"
 msgid "When its time is up"
-msgstr ""
+msgstr "Quand son temps est écoulé"
 
 #. TRANSLATORS: Label in the Weapons dialog, when the shot goes off
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1250
-#| msgctxt "editor"
-#| msgid "Tiles of"
 msgctxt "editor"
 msgid "Goes off"
-msgstr ""
+msgstr "Explose"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1256
 msgctxt "editor"
 msgid "With a speed of 0, a shot that goes off by an enemy close is a mine"
-msgstr ""
+msgstr "Avec une vitesse de 0, un tir qui explose à l'approche d'un ennemi est une mine"
 
 #. TRANSLATORS: Label in the Weapons dialog, how close an enemy has to come for a mine to go off
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1262
-#| msgctxt "editor"
-#| msgid "Trigger Zone"
 msgctxt "editor"
 msgid "Trigger distance"
-msgstr ""
+msgstr "Distance de déclenchement"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1262
 msgctxt "editor"
 msgid "Pixels an enemy has to come to for the shot to go off"
-msgstr ""
+msgstr "Pixels dont un ennemi doit s'approcher pour que le tir explose"
 
 #. TRANSLATORS: Label in the Weapons dialog, the radius of the blast where the shot goes off
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1265
-#| msgctxt "editor"
-#| msgid "Far Radius"
 msgctxt "editor"
 msgid "Blast radius"
-msgstr ""
+msgstr "Rayon de l'explosion"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1265
 msgctxt "editor"
 msgid ""
 "Pixels around where it goes off that it hurts and breaks blocks, 0 for none"
-msgstr ""
+msgstr "Pixels autour du point d'explosion où il blesse et casse des blocs, 0 pour aucun"
 
 #. TRANSLATORS: Label in the Weapons dialog, the damage of the blast
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1268
 msgctxt "editor"
 msgid "Blast damage"
-msgstr ""
+msgstr "Dégâts de l'explosion"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1268
 msgctxt "editor"
 msgid "Health the blast takes from each enemy in it"
-msgstr ""
+msgstr "Santé que l'explosion retire à chaque ennemi touché"
 
 #. TRANSLATORS: Label in the Weapons dialog, how hard the blast pushes players away
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1271
 msgctxt "editor"
 msgid "Blast push"
-msgstr ""
+msgstr "Souffle de l'explosion"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1271
 msgctxt "editor"
 msgid "How hard the blast pushes players in it away"
-msgstr ""
+msgstr "Force avec laquelle l'explosion repousse les joueurs touchés"
 
 #. TRANSLATORS: Label in the Weapons dialog, the explosion shown where the shot goes off
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1283
-#| msgctxt "editor"
-#| msgid "Exclusion"
 msgctxt "editor"
 msgid "Explosion"
-msgstr ""
+msgstr "Explosion"
 
 #. TRANSLATORS: Label in the Weapons dialog, the radius of the light of the shot
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1294
-#| msgctxt "editor"
-#| msgid "Lights"
 msgctxt "editor"
 msgid "Light radius"
-msgstr ""
+msgstr "Rayon de lumière"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1294
 msgctxt "editor"
 msgid "Radius of its light in pixels, 0 for none"
-msgstr ""
+msgstr "Rayon de sa lumière en pixels, 0 pour aucune"
 
 #. TRANSLATORS: Label in the Weapons dialog, how bright the light of the shot is
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1297
-#| msgctxt "editor"
-#| msgid "Intensity"
 msgctxt "editor"
 msgid "Light intensity"
-msgstr ""
+msgstr "Intensité de la lumière"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1297
 msgctxt "editor"
 msgid "From 0 to 1"
-msgstr ""
+msgstr "De 0 à 1"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog, the sprite of the shot turns the way it flies
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1300
 msgctxt "editor"
 msgid "Turns as it flies"
-msgstr ""
+msgstr "Tourne en vol"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1300
-#| msgctxt "editor"
-#| msgid "The spring throws the player {} tiles far"
 msgctxt "editor"
 msgid "The sprite turns the way the shot flies"
-msgstr ""
+msgstr "Le sprite s'oriente dans le sens du vol du tir"
 
 #. TRANSLATORS: Choice of how a shot is drawn in the Weapons dialog, its sprite as it is
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1305
-#| msgctxt "editor"
-#| msgid "Sprite layer"
 msgctxt "editor"
 msgid "Sprite"
-msgstr ""
+msgstr "Sprite"
 
 #. TRANSLATORS: Choice of how a shot is drawn in the Weapons dialog, its sprite added to what's behind, as the pepper spray
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1307
 msgctxt "editor"
 msgid "Glowing sprite"
-msgstr ""
+msgstr "Sprite lumineux"
 
 #. TRANSLATORS: Choice of how a shot is drawn in the Weapons dialog, sparks of its sprite left behind it, as the electro blaster
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1309
 msgctxt "editor"
 msgid "Swirl of sparks"
-msgstr ""
+msgstr "Tourbillon d'étincelles"
 
 #. TRANSLATORS: Choice of how a shot is drawn in the Weapons dialog, a beam from the gun, as the thunderbolt
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1311
 msgctxt "editor"
 msgid "Beam"
-msgstr ""
+msgstr "Rayon"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1320
 msgctxt "editor"
 msgid ""
 "A swirl of sparks hides the shot and leaves frames of its sprite behind it, "
 "a beam doesn't fly and reaches as far as the shot would fly in its time"
-msgstr ""
+msgstr "Un tourbillon d'étincelles cache le tir et laisse des images de son sprite derrière lui ; un rayon ne vole pas et porte aussi loin que le tir volerait pendant sa durée"
 
 #. TRANSLATORS: Choices of whether the sprite of a shot is flipped in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1328
 msgctxt "editor"
 msgid "Never"
-msgstr ""
+msgstr "Jamais"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1329
-#| msgid "Always"
 msgctxt "editor"
 msgid "Always"
-msgstr ""
+msgstr "Toujours"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1330
-#| msgctxt "editor"
-#| msgid "Random"
 msgctxt "editor"
 msgid "Randomly"
-msgstr ""
+msgstr "Au hasard"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1349
 msgctxt "editor"
 msgid "The sprite shows its other side to where the shot flies"
-msgstr ""
+msgstr "Le sprite montre son autre côté dans le sens du vol du tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1351
 msgctxt "editor"
 msgid "The sprite is upside down, as half of the bolts of the thunderbolt"
-msgstr ""
+msgstr "Le sprite est à l'envers, comme la moitié des éclairs du Thunderbolt"
 
 #. TRANSLATORS: In the Weapons dialog, a sprite that is an image of the level, followed by its number
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1440
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1473
 msgctxt "editor"
 msgid "Embedded image"
-msgstr ""
+msgstr "Image intégrée"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1444
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1450
-#| msgid "Joining the game"
 msgctxt "editor"
 msgid "As in the game"
-msgstr ""
+msgstr "Comme dans le jeu"
 
 #. TRANSLATORS: In the Weapons dialog, a sprite that is an animation of the game
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1447
-#| msgctxt "editor"
-#| msgid "Animations"
 msgctxt "editor"
 msgid "Animation"
-msgstr ""
+msgstr "Animation"
 
 #. TRANSLATORS: Choice in the Weapons dialog, an animation of the game given by its metadata
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1458
-#| msgctxt "editor"
-#| msgid "End of the game"
 msgctxt "editor"
 msgid "Animation of the game"
-msgstr ""
+msgstr "Animation du jeu"
 
 #. TRANSLATORS: Placeholder of the box of the metadata of an animation in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1493
 msgctxt "editor"
 msgid "metadata"
-msgstr ""
+msgstr "métadonnées"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1503
 msgctxt "editor"
 msgid "Metadata of the animation, such as \"Weapon/Seeker\""
-msgstr ""
+msgstr "Métadonnées de l'animation, comme « Weapon/Seeker »"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1511
 msgctxt "editor"
 msgid "Animation state in the metadata"
-msgstr ""
+msgstr "État de l'animation dans les métadonnées"
 
 #. TRANSLATORS: Tooltip of an animation shown in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1516
-#| msgid "Joining the game"
 msgctxt "editor"
 msgid "As it's shown in the game"
-msgstr ""
+msgstr "Tel qu'il apparaît dans le jeu"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1534
 #, c++-format
-#| msgctxt "editor"
-#| msgid "The image has to be {} x {} pixels"
 msgctxt "editor"
 msgid "An image can be at most {0} × {0} pixels"
-msgstr ""
+msgstr "Une image peut faire au plus {0} × {0} pixels"
 
 #. TRANSLATORS: Name of an undo step in the history, an image imported for the weapons of the level
 #. TRANSLATORS: Title of the file dialog choosing a PNG strip for the weapons of the level
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1590
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2023
-#| msgctxt "editor"
-#| msgid "Export Background Image"
 msgctxt "editor"
 msgid "Import Weapon Image"
-msgstr ""
+msgstr "Importer une image d'arme"
 
 #. TRANSLATORS: In the Weapons dialog, after an image was imported, its frame layout can be changed on the Animations page
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1597
@@ -15978,311 +15711,285 @@ msgctxt "editor"
 msgid "{} frame was imported, its layout can be changed below the image"
 msgid_plural ""
 "{} frames were imported, their layout can be changed below the image"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} image a été importée, sa disposition peut être modifiée sous l'image"
+msgstr[1] "{} images ont été importées, leur disposition peut être modifiée sous l'image"
 
 #. TRANSLATORS: Title of the file dialog saving an image of the weapons of the level
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1646
-#| msgctxt "editor"
-#| msgid "Export Background Image"
 msgctxt "editor"
 msgid "Export Weapon Image"
-msgstr ""
+msgstr "Exporter l'image d'arme"
 
 #. TRANSLATORS: Title of the file dialog choosing a sound for the weapons of the level
 #. TRANSLATORS: Name of an undo step in the history, a sound imported for the weapons of the level
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1663
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1720
-#| msgctxt "editor"
-#| msgid "Import .po"
 msgctxt "editor"
 msgid "Import Weapon Sound"
-msgstr ""
+msgstr "Importer un son d'arme"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1676
 #, c++-format
 msgctxt "editor"
 msgid "A sound can be at most {} kB"
-msgstr ""
+msgstr "Un son peut faire au plus {} Ko"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1687
 msgctxt "editor"
 msgid "Only WAV and Ogg Vorbis sounds can be embedded"
-msgstr ""
+msgstr "Seuls les sons WAV et Ogg Vorbis peuvent être intégrés"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1724
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1785
 #, c++-format
-#| msgctxt "editor"
-#| msgid "The level \"{}\" that follows wasn't found"
 msgctxt "editor"
 msgid "The level can have at most {} weapon sounds"
-msgstr ""
+msgstr "Le niveau peut avoir au plus {} sons d'arme"
 
 #. TRANSLATORS: In the Weapons dialog, after a sound was imported
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1727
 msgctxt "editor"
 msgid ""
 "The sound was embedded, a custom weapon can choose it on the Firing page"
-msgstr ""
+msgstr "Le son a été intégré, une arme personnalisée peut le choisir sur la page Tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1759
 #, c++-format
-#| msgctxt "editor"
-#| msgid "A level can't have more layers"
 msgctxt "editor"
 msgid "The level can have at most {} weapon images"
-msgstr ""
+msgstr "Le niveau peut avoir au plus {} images d'arme"
 
 #. TRANSLATORS: Name of an undo step in the history, a weapon made as a template describes it
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1773
 msgctxt "editor"
 msgid "Apply weapon template"
-msgstr ""
+msgstr "Appliquer un modèle d'arme"
 
 #. TRANSLATORS: In the Weapons dialog, after a template was applied, followed by why a file couldn't be embedded
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1792
 #, c++-format
-#| msgctxt "editor"
-#| msgid "Some of the files couldn't be read, the package lacks them"
 msgctxt "editor"
 msgid ""
 "Some files of the template couldn't be embedded, they're as in the game: {}"
-msgstr ""
+msgstr "Certains fichiers du modèle n'ont pas pu être intégrés, ils restent comme dans le jeu : {}"
 
 #. TRANSLATORS: Name of a place in the file dialog, the folder of the weapon templates the Weapons dialog offers
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1810
-#| msgid "Weapon Wheel"
 msgctxt "editor"
 msgid "Weapon templates"
-msgstr ""
+msgstr "Modèles d'armes"
 
 #. TRANSLATORS: Title of the file dialog saving a custom weapon as a template for other levels
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1821
 msgctxt "editor"
 msgid "Save Weapon Template"
-msgstr ""
+msgstr "Enregistrer le modèle d'arme"
 
 #. TRANSLATORS: In the Weapons dialog, after a weapon was saved as a template
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1860
 msgctxt "editor"
 msgid ""
 "The template was saved, in \"Editor/Weapons\" it's offered for every level"
-msgstr ""
+msgstr "Le modèle a été enregistré, il est proposé pour chaque niveau dans « Editor/Weapons »"
 
 #. TRANSLATORS: Label in the Weapons dialog, the sprite of the shot
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1868
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2702
 msgctxt "editor"
 msgid "Shot"
-msgstr ""
+msgstr "Tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1868
-#| msgctxt "editor"
-#| msgid "Edit Tile of the Brush"
 msgctxt "editor"
 msgid "Sprite of the shot"
-msgstr ""
+msgstr "Sprite du tir"
 
 #. TRANSLATORS: Label in the Weapons dialog, the second sprite of the shot, one of the two is chosen at random
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1870
 msgctxt "editor"
 msgid "Shot 2"
-msgstr ""
+msgstr "Tir 2"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1871
 msgctxt "editor"
 msgid ""
 "Each shot takes this sprite or the first one at random, as the thunderbolt "
 "has two bolts"
-msgstr ""
+msgstr "Chaque tir prend ce sprite ou le premier au hasard, comme le Thunderbolt qui a deux éclairs"
 
 #. TRANSLATORS: Label in the Weapons dialog, the sprite of the powered-up shot
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1873
 msgctxt "editor"
 msgid "Powered-up shot"
-msgstr ""
+msgstr "Tir amélioré"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1873
 msgctxt "editor"
 msgid "Sprite of the powered-up shot"
-msgstr ""
+msgstr "Sprite du tir amélioré"
 
 #. TRANSLATORS: Label in the Weapons dialog, the second sprite of the powered-up shot, one of the two is chosen at random
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1875
 msgctxt "editor"
 msgid "Powered-up shot 2"
-msgstr ""
+msgstr "Tir amélioré 2"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1876
 msgctxt "editor"
 msgid "Each powered-up shot takes this sprite or the first one at random"
-msgstr ""
+msgstr "Chaque tir amélioré prend ce sprite ou le premier au hasard"
 
 #. TRANSLATORS: Label in the Weapons dialog, the icon of the weapon on the screen
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1878
 msgctxt "editor"
 msgid "Icon"
-msgstr ""
+msgstr "Icône"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1878
 msgctxt "editor"
 msgid "Icon on the screen while the weapon is in hand, and in the weapon wheel"
-msgstr ""
+msgstr "Icône à l'écran quand l'arme est en main, et dans la roue des armes"
 
 #. TRANSLATORS: Label in the Weapons dialog, the icon of the powered-up weapon on the screen
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1880
 msgctxt "editor"
 msgid "Powered-up icon"
-msgstr ""
+msgstr "Icône améliorée"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1880
 msgctxt "editor"
 msgid ""
 "Icon while the weapon is powered up, the usual one if it's as in the game"
-msgstr ""
+msgstr "Icône quand l'arme est améliorée, l'icône normale si elle est comme dans le jeu"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1882
 msgctxt "editor"
 msgid "Sprite of the ammo of the weapon placed in the level"
-msgstr ""
+msgstr "Sprite des munitions de l'arme placées dans le niveau"
 
 #. TRANSLATORS: Header of the images of the weapons in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1886
 msgctxt "editor"
 msgid "Embedded assets"
-msgstr ""
+msgstr "Ressources intégrées"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1887
 msgctxt "editor"
 msgid "PNG images of frames in rows and columns, in the colors of the sprites"
-msgstr ""
+msgstr "Images PNG d'images en lignes et colonnes, dans les couleurs des sprites"
 
 #. TRANSLATORS: In the Weapons dialog, an embedded image: its number, the size of a frame and how many frames it has
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1903
 #, c++-format
 msgctxt "editor"
 msgid "{}. {} × {}, {} frames"
-msgstr ""
+msgstr "{}. {} × {}, {} images"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1917
 msgctxt "editor"
 msgid "Hotspot X, the point of a frame at the position of the shot"
-msgstr ""
+msgstr "Point chaud X, le point d'une image à la position du tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1929
 msgctxt "editor"
 msgid "Hotspot Y, the point of a frame at the position of the shot"
-msgstr ""
+msgstr "Point chaud Y, le point d'une image à la position du tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1941
 msgctxt "editor"
 msgid "Speed of the animation, as the metadata of the game have it"
-msgstr ""
+msgstr "Vitesse de l'animation, comme dans les métadonnées du jeu"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1948
 msgctxt "editor"
 msgid "Saves the image as PNG, as it was imported"
-msgstr ""
+msgstr "Enregistre l'image en PNG, telle qu'elle a été importée"
 
 #. TRANSLATORS: Name of an undo step in the history, an image of the weapons of the level removed
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1951
-#| msgctxt "editor"
-#| msgid "Remove animated tile"
 msgctxt "editor"
 msgid "Remove weapon image"
-msgstr ""
+msgstr "Retirer l'image d'arme"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1974
 msgctxt "editor"
 msgid "Removes the image, what uses it looks as in the game again"
-msgstr ""
+msgstr "Retire l'image, ce qui l'utilise retrouve l'apparence du jeu"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1994
-#| msgctxt "editor"
-#| msgid "From the centre of the tile"
 msgctxt "editor"
 msgid "Frames in a row of the image"
-msgstr ""
+msgstr "Images par ligne de l'image"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2006
 msgctxt "editor"
 msgid "Rows of frames in the image"
-msgstr ""
+msgstr "Lignes d'images dans l'image"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2016
 msgctxt "editor"
 msgid ""
 "How many of them are frames, by rows from the top left, the last row may "
 "have fewer"
-msgstr ""
+msgstr "Combien d'entre elles sont des images, par lignes depuis le haut à gauche, la dernière ligne peut en avoir moins"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2024
 msgctxt "editor"
 msgid ""
 "Reads a PNG image, square frames side by side or one below another if it's a "
 "strip of them, its frame layout can be changed after"
-msgstr ""
+msgstr "Lit une image PNG, avec des images carrées côte à côte ou les unes sous les autres s'il s'agit d'une bande ; la disposition des images peut être modifiée ensuite"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2027
 msgctxt "editor"
 msgid "Sounds in WAV or Ogg Vorbis, a custom weapon can fire with them"
-msgstr ""
+msgstr "Sons WAV ou Ogg Vorbis, une arme personnalisée peut tirer avec"
 
 #. TRANSLATORS: In the Weapons dialog, an embedded sound: its number and name, and its size in kB
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2038
 #, c++-format
-#| msgctxt "editor"
-#| msgid "{}, {}: {}"
 msgctxt "editor"
 msgid "{}, {} kB"
-msgstr ""
+msgstr "{}, {} Ko"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2044
 msgctxt "editor"
 msgid "The sound can't be played, it may be damaged or sounds are muted"
-msgstr ""
+msgstr "Le son ne peut pas être joué, il est peut-être endommagé ou les sons sont coupés"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2047
-#| msgid "Player not found"
 msgctxt "editor"
 msgid "Plays the sound"
-msgstr ""
+msgstr "Joue le son"
 
 #. TRANSLATORS: Name of an undo step in the history, a sound of the weapons of the level removed
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2050
-#| msgctxt "editor"
-#| msgid "Remove Warp"
 msgctxt "editor"
 msgid "Remove weapon sound"
-msgstr ""
+msgstr "Retirer le son d'arme"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2069
 msgctxt "editor"
 msgid "Removes the sound, what uses it fires with the sound by its name again"
-msgstr ""
+msgstr "Retire le son, ce qui l'utilise tire de nouveau avec le son désigné par son nom"
 
 #. TRANSLATORS: Button in the Weapons dialog, reads a WAV or Ogg file as a new sound of the weapons
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2074
-#| msgctxt "editor"
-#| msgid "Import .po"
 msgctxt "editor"
 msgid "Import Sound"
-msgstr ""
+msgstr "Importer un son"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2076
 msgctxt "editor"
 msgid "Reads a WAV or Ogg Vorbis file, embedded in the level as it is"
-msgstr ""
+msgstr "Lit un fichier WAV ou Ogg Vorbis, intégré au niveau tel quel"
 
 #. TRANSLATORS: In the Weapons dialog, a parameter of a weapon of a script that has no name, {} is its number
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2171
 #, c++-format
-#| msgctxt "editor"
-#| msgid "Parameters"
 msgctxt "editor"
 msgid "Parameter {}"
-msgstr ""
+msgstr "Paramètre {}"
 
 #. TRANSLATORS: In the Weapons dialog, bytes of the parameters of a weapon of a script its description doesn't tell
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2250
@@ -16290,27 +15997,27 @@ msgstr ""
 msgctxt "editor"
 msgid "And {} byte more, kept as it is"
 msgid_plural "And {} bytes more, kept as they are"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Et {} octet de plus, conservé tel quel"
+msgstr[1] "Et {} octets de plus, conservés tels quels"
 
 #. TRANSLATORS: In the Weapons dialog, the code of the level script that sets the weapon up follows
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2267
 #, c++-format
 msgctxt "editor"
 msgid "The script of the level sets this weapon up by its own code: {}"
-msgstr ""
+msgstr "Le script du niveau configure cette arme par son propre code : {}"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2270
 msgctxt "editor"
 msgid "Its look and how it fires come from that code, the editor only shows it"
-msgstr ""
+msgstr "Son apparence et sa façon de tirer viennent de ce code, l'éditeur ne fait que l'afficher"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2271
 msgctxt "editor"
 msgid ""
 "It's a script-driven weapon too, so it's set up twice, which one wins "
 "depends on the script"
-msgstr ""
+msgstr "C'est aussi une arme pilotée par script, elle est donc configurée deux fois, laquelle l'emporte dépend du script"
 
 #. TRANSLATORS: In the Weapons dialog, the option of the game that lets scripts of levels run is off
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2278
@@ -16318,39 +16025,37 @@ msgctxt "editor"
 msgid ""
 "Scripts of levels are turned off in the options of the game, script-driven "
 "weapons don't work even in play-tests"
-msgstr ""
+msgstr "Les scripts des niveaux sont désactivés dans les options du jeu, les armes pilotées par script ne fonctionnent pas, même en test"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2285
 msgctxt "editor"
 msgid ""
 "Choose Script-driven weapon on the General page to set it up as MLLE does"
-msgstr ""
+msgstr "Choisissez Arme pilotée par script sur la page Général pour la configurer comme le fait MLLE"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2292
 msgctxt "editor"
 msgid "The script of the level sets this weapon up, as MLLE does"
-msgstr ""
+msgstr "Le script du niveau configure cette arme, comme le fait MLLE"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2293
-#| msgctxt "editor"
-#| msgid "The weapons couldn't be written into the script of the level"
 msgctxt "editor"
 msgid ""
 "The lines that do it are written into the script when the level is saved"
-msgstr ""
+msgstr "Les lignes qui le font sont écrites dans le script quand le niveau est enregistré"
 
 #. TRANSLATORS: Submenu in the Weapons dialog, weapons found in script libraries that no description of weapons tells
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2361
 msgctxt "editor"
 msgid "Found in libraries"
-msgstr ""
+msgstr "Trouvées dans les bibliothèques"
 
 #. TRANSLATORS: In the Weapons dialog, no weapon of a script was found, keep "Editor/Weapons" as it is
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2382
 msgctxt "editor"
 msgid ""
 "No weapons found, descriptions go into \"Editor/Weapons\" of the content"
-msgstr ""
+msgstr "Aucune arme trouvée, les descriptions vont dans « Editor/Weapons » du contenu"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2388
 msgctxt "editor"
@@ -16358,7 +16063,7 @@ msgid ""
 "Weapons of the descriptions in \"Editor/Weapons\" (.ini of MLLE or .json), "
 "and of the script libraries (.asc) next to the level and in the files of the "
 "original game"
-msgstr ""
+msgstr "Armes des descriptions de « Editor/Weapons » (.ini de MLLE ou .json), et des bibliothèques de scripts (.asc) à côté du niveau et dans les fichiers du jeu original"
 
 #. TRANSLATORS: In the Weapons dialog, the script library of a weapon isn't found, {} is its file name
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2395
@@ -16367,252 +16072,224 @@ msgctxt "editor"
 msgid ""
 "The library \"{}\" isn't next to the level or in the files of the original "
 "game, the script of the level won't run"
-msgstr ""
+msgstr "La bibliothèque « {} » n'est ni à côté du niveau ni dans les fichiers du jeu original, le script du niveau ne s'exécutera pas"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2402
 msgctxt "editor"
 msgid ""
 "Put the library (.asc) next to the level or into the \"Source\" folder, with "
 "the files it needs"
-msgstr ""
+msgstr "Placez la bibliothèque (.asc) à côté du niveau ou dans le dossier « Source », avec les fichiers dont elle a besoin"
 
 #. TRANSLATORS: In the Weapons dialog, nothing in the library of a weapon of a script reads parameters
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2415
 #, c++-format
 msgctxt "editor"
 msgid "It takes no parameters, as {} shows"
-msgstr ""
+msgstr "Elle ne prend aucun paramètre, comme l'indique {}"
 
 #. TRANSLATORS: In the Weapons dialog, the parameters of a weapon of a script were guessed from its library
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2419
 #, c++-format
 msgctxt "editor"
 msgid "Parameters guessed from {}"
-msgstr ""
+msgstr "Paramètres déduits de {}"
 
 #. TRANSLATORS: In the Weapons dialog, only some parameters of a weapon of a script could be guessed from its library
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2421
 #, c++-format
 msgctxt "editor"
 msgid "Only the first {} parameters could be guessed from {}"
-msgstr ""
+msgstr "Seuls les {} premiers paramètres ont pu être déduits de {}"
 
 #. TRANSLATORS: In the Weapons dialog, the file that describes a weapon of a script follows
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2424
 #, c++-format
 msgctxt "editor"
 msgid "Described by {}"
-msgstr ""
+msgstr "Décrite par {}"
 
 #. TRANSLATORS: In the Weapons dialog, callbacks of the level script the weapon needs and the calls they have to make follow
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2446
 #, c++-format
-#| msgctxt "editor"
-#| msgid "The palette of the level was saved into tile set \"{}\""
 msgctxt "editor"
 msgid "The script of the level has to pass these on to the weapon: {}"
-msgstr ""
+msgstr "Le script du niveau doit transmettre ceci à l'arme : {}"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2449
 msgctxt "editor"
 msgid ""
 "MLLE doesn't write them, the callbacks of the script have to call the hook "
 "of the weapons themselves"
-msgstr ""
+msgstr "MLLE ne les écrit pas, les callbacks du script doivent appeler eux-mêmes le hook des armes"
 
 #. TRANSLATORS: Button in the Weapons dialog, the parameters of a weapon of a script become as its description has them
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2456
-#| msgctxt "editor"
-#| msgid "Parameters"
 msgctxt "editor"
 msgid "Reset Parameters"
-msgstr ""
+msgstr "Réinitialiser les paramètres"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2463
 msgctxt "editor"
 msgid "The parameters become as the description of the weapon has them"
-msgstr ""
+msgstr "Les paramètres reprennent les valeurs de la description de l'arme"
 
 #. TRANSLATORS: Label in the Weapons dialog, the script code that creates the weapon
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2467
-#| msgctxt "editor"
-#| msgid "Create"
 msgctxt "editor"
 msgid "Created by"
-msgstr ""
+msgstr "Créée par"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2478
-#| msgctxt "editor"
-#| msgid "Monitor that upgrades a weapon when it's broken"
 msgctxt "editor"
 msgid "Script code that creates the weapon, with its arguments"
-msgstr ""
+msgstr "Code de script qui crée l'arme, avec ses arguments"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2488
 #, c++-format
 msgctxt "editor"
 msgid "{} byte, kept as it is"
 msgid_plural "{} bytes, kept as they are"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} octet, conservé tel quel"
+msgstr[1] "{} octets, conservés tels quels"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2493
 msgctxt "editor"
 msgid "Removes the parameters, the weapon starts with what it has by default"
-msgstr ""
+msgstr "Retire les paramètres, l'arme démarre avec ses valeurs par défaut"
 
 #. TRANSLATORS: Label in the Weapons dialog, the argument of the hook all weapons of the script share
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2497
 msgctxt "editor"
 msgid "Hook argument"
-msgstr ""
+msgstr "Argument du hook"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2506
 msgctxt "editor"
 msgid ""
 "Packet ID of the hook the weapons of the script share, -1 for none, as all "
 "levels of MLLE"
-msgstr ""
+msgstr "ID de paquet du hook partagé par les armes du script, -1 pour aucun, comme tous les niveaux de MLLE"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2511
 msgctxt "editor"
 msgid "One shot"
-msgstr ""
+msgstr "Un tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2512
 msgctxt "editor"
 msgid "Two shots, up and down"
-msgstr ""
+msgstr "Deux tirs, vers le haut et vers le bas"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2513
 msgctxt "editor"
 msgid "Three shots"
-msgstr ""
+msgstr "Trois tirs"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2514
 msgctxt "editor"
 msgid "Two shots, three powered up"
-msgstr ""
+msgstr "Deux tirs, trois amélioré"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2515
 msgctxt "editor"
 msgid "Two shots, ahead and aimed"
-msgstr ""
+msgstr "Deux tirs, devant et visé"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2516
 msgctxt "editor"
 msgid "One shot, two powered up"
-msgstr ""
+msgstr "Un tir, deux amélioré"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2517
 msgctxt "editor"
 msgid "Spray"
-msgstr ""
+msgstr "Jet"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2518
 msgctxt "editor"
 msgid "One shot, spray powered up"
-msgstr ""
+msgstr "Un tir, jet amélioré"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2519
 msgctxt "editor"
 msgid "One shot, faster with fast fire"
-msgstr ""
+msgstr "Un tir, plus rapide avec Tir rapide"
 
 #. TRANSLATORS: Label in the Weapons dialog, how the bullets a script moves are spread (SPREAD::Spread of JJ2+)
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2522
 msgctxt "editor"
 msgid "Spread"
-msgstr ""
+msgstr "Dispersion"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2531
 msgctxt "editor"
 msgid ""
 "How many bullets a script that moves them fires at once, as SPREAD of JJ2+"
-msgstr ""
+msgstr "Nombre de balles qu'un script qui les déplace tire à la fois, comme SPREAD de JJ2+"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2606
-#| msgctxt "editor"
-#| msgid ""
-#| "The weapons of the level are of a newer version, this version of the game "
-#| "plays it with its own weapons"
 msgctxt "editor"
 msgid ""
 "The weapons of the level are of a newer version, they can't be changed here"
-msgstr ""
+msgstr "Les armes du niveau sont d'une version plus récente, elles ne peuvent pas être modifiées ici"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2607
-#| msgctxt "editor"
-#| msgid ""
-#| "The weapons of the level are damaged, the game plays it with its own "
-#| "weapons"
 msgctxt "editor"
 msgid "The weapons of the level are damaged, they can't be changed here"
-msgstr ""
+msgstr "Les armes du niveau sont endommagées, elles ne peuvent pas être modifiées ici"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2647
-#| msgctxt "editor"
-#| msgid ""
-#| "The weapons of the level are of a newer version, this version of the game "
-#| "plays it with its own weapons"
 msgctxt "editor"
 msgid ""
 "The weapons of the level are of a newer version, they're shown but can't be "
 "changed"
-msgstr ""
+msgstr "Les armes du niveau sont d'une version plus récente, elles sont affichées mais ne peuvent pas être modifiées"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2648
-#| msgctxt "editor"
-#| msgid ""
-#| "The weapons of the level are damaged, the game plays it with its own "
-#| "weapons"
 msgctxt "editor"
 msgid "The weapons of the level are damaged, they're kept as they are"
-msgstr ""
+msgstr "Les armes du niveau sont endommagées, elles sont conservées telles quelles"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2673
 msgctxt "editor"
 msgid ""
 "Plays the level from the middle of the view with this weapon in hand and "
 "full of ammo"
-msgstr ""
+msgstr "Joue le niveau depuis le milieu de la vue avec cette arme en main et pleine de munitions"
 
 #. TRANSLATORS: Button in the Weapons dialog, plays the level with the chosen weapon powered up in hand
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2675
 msgctxt "editor"
 msgid "Try Powered Up"
-msgstr ""
+msgstr "Essayer améliorée"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2679
 msgctxt "editor"
 msgid "The same, with the weapon powered up"
-msgstr ""
+msgstr "Pareil, avec l'arme améliorée"
 
 #. TRANSLATORS: Pages of the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2699
-#| msgctxt "editor"
-#| msgid "Generate"
 msgctxt "editor"
 msgid "General"
-msgstr ""
+msgstr "Général"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2701
-#| msgctxt "editor"
-#| msgid "Spring"
 msgctxt "editor"
 msgid "Firing"
-msgstr ""
+msgstr "Tir"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2703
 msgctxt "editor"
 msgid "Powered Up"
-msgstr ""
+msgstr "Améliorée"
 
 #. TRANSLATORS: Checkbox under the preview of a weapon in the Weapons dialog
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2755
 msgctxt "editor"
 msgid "Show it powered up"
-msgstr ""
+msgstr "L'afficher améliorée"
 
 #. TRANSLATORS: Status message after a block of tiles was grabbed as the brush with B, {0} and {1} are its width and height in tiles, {2} the number of events on it, {3} is the name of a key
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:52
@@ -16622,112 +16299,95 @@ msgid ""
 "Grabbed {0}x{1} tiles with {2} event - {3}+click paints the empty tiles too"
 msgid_plural ""
 "Grabbed {0}x{1} tiles with {2} events - {3}+click paints the empty tiles too"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{0}x{1} tuiles saisies avec {2} événement - {3}+clic peint aussi les tuiles vides"
+msgstr[1] "{0}x{1} tuiles saisies avec {2} événements - {3}+clic peint aussi les tuiles vides"
 
 #. TRANSLATORS: Status message after a block of tiles was grabbed as the brush with B, {0} and {1} are its width and height in tiles, {2} is the name of a key
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:56
 #, c++-format
 msgctxt "editor"
 msgid "Grabbed {0}x{1} tiles - {2}+click paints the empty tiles too"
-msgstr ""
+msgstr "{0}x{1} tuiles saisies - {2}+clic peint aussi les tuiles vides"
 
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:70
-#| msgctxt "editor"
-#| msgid "Point at the tile in the level"
 msgctxt "editor"
 msgid "Point at a corner of the block in the level"
-msgstr ""
+msgstr "Pointez un coin du bloc dans le niveau"
 
 #. TRANSLATORS: Shown by the pointer while a block of tiles is being grabbed with B, its width and height in tiles
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:144
 #, c++-format
-#| msgctxt "editor"
-#| msgid "{} x {} tiles"
 msgctxt "editor"
 msgid "{} x {}"
-msgstr ""
+msgstr "{} x {}"
 
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:203
 #: Sources/Jazz2/Editor/Tools/ToolActions.cpp:214
-#| msgctxt "editor"
-#| msgid "Select tiles of the sprite layer first"
 msgctxt "editor"
 msgid "Select tiles of the layer first"
-msgstr ""
+msgstr "Sélectionnez d'abord des tuiles du calque"
 
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:307
-#| msgctxt "editor"
-#| msgid "Nothing is called like that"
 msgctxt "editor"
 msgid "Nothing is selected to grab"
-msgstr ""
+msgstr "Rien n'est sélectionné à saisir"
 
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:318
-#| msgctxt "editor"
-#| msgid "Tiles can't be moved out of the layer"
 msgctxt "editor"
 msgid "The block is outside of the layer"
-msgstr ""
+msgstr "Le bloc est en dehors du calque"
 
 #. TRANSLATORS: Status message after the first corner of a block of tiles was marked, {} is the name of a key
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:335
 #, c++-format
 msgctxt "editor"
 msgid "Again at the other corner grabs the block, {} cancels"
-msgstr ""
+msgstr "De nouveau sur l'autre coin pour saisir le bloc, {} annule"
 
 #. TRANSLATORS: Status message after the first corner of a block of tiles was marked, {0} is the keyboard shortcut of grabbing a block, such as B, {1} is the name of a key
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:338
 #, c++-format
 msgctxt "editor"
 msgid "{0} at the other corner grabs the block, {1} cancels"
-msgstr ""
+msgstr "{0} sur l'autre coin pour saisir le bloc, {1} annule"
 
 #. TRANSLATORS: Name of an undo step in the history, after events were erased
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:476
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:540
-#| msgctxt "editor"
-#| msgid "Place Events"
 msgctxt "editor"
 msgid "Erase Events"
-msgstr ""
+msgstr "Effacer les événements"
 
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:509
 msgctxt "editor"
 msgid "Only a single event can be placed off the grid"
-msgstr ""
+msgstr "Un seul événement peut être placé hors grille"
 
 #. TRANSLATORS: Name of an undo step in the history, after an event was changed by dragging its handle
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:568
-#| msgid "Change Weapon"
 msgctxt "editor"
 msgid "Change Event"
-msgstr ""
+msgstr "Modifier l'événement"
 
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1112
 #: Sources/Jazz2/Editor/Tools/TileTools.cpp:900
 msgctxt "editor"
 msgid "The area is too large, only a part of it was filled"
-msgstr ""
+msgstr "La zone est trop grande, seule une partie a été remplie"
 
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1187
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1207
-#| msgctxt "editor"
-#| msgid "Tiles can't be moved out of the layer"
 msgctxt "editor"
 msgid "Events can't be moved out of the level"
-msgstr ""
+msgstr "Les événements ne peuvent pas sortir du niveau"
 
 #. TRANSLATORS: Name of an undo step in the history, after events were moved
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1220
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1223
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1233
-#| msgctxt "editor"
-#| msgid "Movement"
 msgctxt "editor"
 msgid "Move Events"
-msgstr ""
+msgstr "Déplacer les événements"
 
 #. TRANSLATORS: Hint while an event off the grid is dragged, {0}, {1} and {2} are names of keys, {1} and {2} are held to snap only that axis
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1489
@@ -16736,7 +16396,7 @@ msgctxt "editor"
 msgid ""
 "{0}: to the middle of the tile - hold {1} or {2}: snap only that axis, with "
 "{0} to half tiles"
-msgstr ""
+msgstr "{0} : au milieu de la tuile - maintenir {1} ou {2} : aligner seulement sur cet axe, avec {0} aux demi-tuiles"
 
 #. TRANSLATORS: Hint of the event tool, {} is the name of a key
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1493
@@ -16745,14 +16405,14 @@ msgctxt "editor"
 msgid ""
 "Drag over empty tiles: place the event on all of them - {}: over events too "
 "- click an event: select it"
-msgstr ""
+msgstr "Glisser sur des tuiles vides : placer l'événement sur chacune - {} : aussi sur les événements - clic sur un événement : le sélectionner"
 
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1494
 msgctxt "editor"
 msgid ""
 "Click an empty tile: place the event on the area of such tiles joined to it "
 "- click an event: select it"
-msgstr ""
+msgstr "Clic sur une tuile vide : placer l'événement sur la zone de tuiles vides qui y sont reliées - clic sur un événement : le sélectionner"
 
 #. TRANSLATORS: Hint of the event tool, "Right" is the right mouse button, {0}, {1} and {2} are names of keys
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1496
@@ -16761,7 +16421,7 @@ msgctxt "editor"
 msgid ""
 "Click or drag: select - {0}: add - {1}: toggle or take away - Drag selected "
 "events: move them - Right: erase - {2}: pick"
-msgstr ""
+msgstr "Clic ou glisser : sélectionner - {0} : ajouter - {1} : inverser ou retirer - Glisser les événements sélectionnés : les déplacer - Droit : effacer - {2} : pipette"
 
 #. TRANSLATORS: Hint of the event tool, "Right" is the right mouse button, {0}, {1} and {2} are names of keys
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1500
@@ -16770,62 +16430,54 @@ msgctxt "editor"
 msgid ""
 "Click: place or select - Drag: move - Right: erase - {0}: pick - {1}: select "
 "more - {1}+{2}: place off the grid"
-msgstr ""
+msgstr "Clic : placer ou sélectionner - Glisser : déplacer - Droit : effacer - {0} : pipette - {1} : sélectionner plus - {1}+{2} : placer hors grille"
 
 #. TRANSLATORS: How the event tool places events, by clicking, in a rectangle, by filling an area, or that it only selects them
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1507
 msgctxt "editor"
 msgid "Click"
-msgstr ""
+msgstr "Clic"
 
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:497
 msgctxt "editor"
 msgid "The tile set has no pieces of ground whose masks follow a line"
-msgstr ""
+msgstr "Le jeu de tuiles n'a aucun morceau de sol dont les masques suivent une ligne"
 
 #. TRANSLATORS: Name of an undo step in the history, after the ground laid by a ground line was removed
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:892
-#| msgctxt "editor"
-#| msgid "Foreground"
 msgctxt "editor"
 msgid "Remove ground"
-msgstr ""
+msgstr "Retirer le sol"
 
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:895
 msgctxt "editor"
 msgid ""
 "Click points of the surface first, the right button then lays the ground"
-msgstr ""
+msgstr "Cliquez d'abord des points de la surface, le bouton droit pose ensuite le sol"
 
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:908
 msgctxt "editor"
 msgid ""
 "A line has two points at least, a shape three - the right button removes the "
 "whole ground"
-msgstr ""
+msgstr "Une ligne a au moins deux points, une forme trois - le bouton droit retire tout le sol"
 
 #. TRANSLATORS: Name of an undo step in the history, after a ground line and its ground were changed
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:913
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:1027
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:1232
-#| msgctxt "editor"
-#| msgid "Erase ground"
 msgctxt "editor"
 msgid "Change ground"
-msgstr ""
+msgstr "Modifier le sol"
 
 #. TRANSLATORS: Hint of the ground line tool, "Right" is the right mouse button, {0} and {1} are names of keys
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:1173
 #, c++-format
-#| msgctxt "editor"
-#| msgid ""
-#| "Click: add a point - {0}: middle of a tile - Right: place the events - "
-#| "{1}: start again"
 msgctxt "editor"
 msgid ""
 "Click: add a point of the surface - {0}: corner of a tile - Right: lay the "
 "ground - {1}: start again"
-msgstr ""
+msgstr "Clic : ajouter un point de la surface - {0} : coin d'une tuile - Droit : poser le sol - {1} : recommencer"
 
 #. TRANSLATORS: Hint of the ground line tool, "Right" is the right mouse button, {} is the name of a key
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:1176
@@ -16834,19 +16486,17 @@ msgctxt "editor"
 msgid ""
 "Click: start a line, or drag a point of one - click on a line: add a point - "
 "{}+click: remove one - Right on a line: remove it"
-msgstr ""
+msgstr "Clic : commencer une ligne, ou faire glisser un de ses points - clic sur une ligne : ajouter un point - {}+clic : en retirer un - Droit sur une ligne : la retirer"
 
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:1183
-#| msgctxt "editor"
-#| msgid "A shape has three points at least"
 msgctxt "editor"
 msgid "Click at least three points around the shape first"
-msgstr ""
+msgstr "Cliquez d'abord au moins trois points autour de la forme"
 
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:1183
 msgctxt "editor"
 msgid "Click at least two points of the surface first"
-msgstr ""
+msgstr "Cliquez d'abord au moins deux points de la surface"
 
 #. TRANSLATORS: Name of an undo step in the history, after a ground line laid new ground
 #: Sources/Jazz2/Editor/Tools/GroundLineTool.cpp:1200
@@ -18977,9 +18627,8 @@ msgstr "Menu principal modernisé"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:80
-#| msgid "Blur Effects"
 msgid "Volumetric Effects"
-msgstr ""
+msgstr "Effets volumétriques"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:86
@@ -19215,10 +18864,8 @@ msgstr "Préférer dézoomé"
 
 #. TRANSLATORS: Menu item in Options > Graphics section, a display wider than 2:1 shows more of the level to the sides instead of black bars
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:362
-#| msgctxt "editor"
-#| msgid "Fixed to Screen"
 msgid "Fill Ultrawide Screen"
-msgstr ""
+msgstr "Remplir l'écran ultra-large"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #. TRANSLATORS: Header of Options > Graphics > Safe Area section
@@ -19802,10 +19449,8 @@ msgstr ""
 
 #. TRANSLATORS: Slider in the touch controls layout editor to set transparency of the selected button, keep it short
 #: Sources/Jazz2/UI/Menu/TouchControlsOptionsSection.cpp:275
-#| msgctxt "editor"
-#| msgid "Opacity"
 msgid "Opacity"
-msgstr ""
+msgstr "Opacité"
 
 #. TRANSLATORS: Menu item in Options > User Profile section
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:107
