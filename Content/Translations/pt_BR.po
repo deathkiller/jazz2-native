@@ -18550,7 +18550,7 @@ msgstr ""
 #. TRANSLATORS: Description of Team Treasure Hunt game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:162
 msgid "Treasure Hunt in teams. The treasure of all team members adds up."
-msgstr "Caça ao tesouro em equipe. O tesouro de todas as equipes se acumulam"
+msgstr "Caça ao tesouro em equipe. O tesouro de cada equipe se acumulam."
 
 #. TRANSLATORS: Description of Capture The Flag game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:164
@@ -18581,8 +18581,8 @@ msgid ""
 "Last Rabbit Standing where every roast is a point. The last three players "
 "left get bonus points."
 msgstr ""
-"Último Coelho de Pé, cada vez quando pegar alguém é um ponto. Os últimos "
-"três jogadores recebem pontos extras."
+"Último Coelho de Pé, cada abate também vale um ponto, ganhará um ponto.  Os "
+"últimos três jogadores recebem pontos extras."
 
 #. TRANSLATORS: Description of Pestilence game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:172
@@ -18615,8 +18615,8 @@ msgid ""
 "Capture The Flag where every roast scores too. After a capture, everybody "
 "starts over."
 msgstr ""
-"Captura Bandeira onde toda vez quando alguém for pego, ganhará um ponto. "
-"Depois de uma captura, todo mundo recomeçará."
+"Captura Bandeira, cada abate também vale um ponto, ganhará um ponto. Depois "
+"de uma captura, todo mundo recomeçará."
 
 #. TRANSLATORS: Description of Flag Run game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:180
@@ -18633,8 +18633,8 @@ msgid ""
 "Touch control points to capture them. Every point your team holds keeps "
 "scoring."
 msgstr ""
-"Controles de toque apontam para capturá-los. Cada ponto que a equipe tiver, "
-"ela continua pontuando."
+"Toque nos pontos de controle para capturá-los. Cada ponto que a equipe "
+"tiver, ela continua pontuando."
 
 #. TRANSLATORS: Description of Head Hunters game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:184
@@ -19097,7 +19097,7 @@ msgstr "Tempo"
 #. TRANSLATORS: Column header in the final standings shown at the end of a multiplayer round (number of kills), keep it short
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1171
 msgid "Kills"
-msgstr "Vítimas"
+msgstr "Abates"
 
 #. TRANSLATORS: Title of the results board shown at the end of a multiplayer round
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1218
