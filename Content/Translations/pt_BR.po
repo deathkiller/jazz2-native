@@ -3,8 +3,8 @@ msgstr ""
 "Project-Id-Version: jazz2-resurrection\n"
 "POT-Creation-Date: 2026-12-10 16:00+0100\n"
 "PO-Revision-Date: \n"
-"Last-Translator: Dan R.\n"
-"Language-Team: edukara & Gabriel Fernando Machado Benicio\n"
+"Last-Translator: gabsF\n"
+"Language-Team: edukara & gabsF\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1455,7 +1455,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:67
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:77
 msgid "Exit Editor"
-msgstr ""
+msgstr "Sair do editor"
 
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:74
 msgctxt "editor"
@@ -2170,7 +2170,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/EditorShell.cpp:344
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:50
 msgid "Back to Editor"
-msgstr ""
+msgstr "Voltar ao editor"
 
 #. TRANSLATORS: Choices in the Play menu of the difficulty to play-test the level with
 #. TRANSLATORS: Check boxes of the difficulties the event is in, in the event properties
@@ -2201,7 +2201,7 @@ msgstr "Fácil"
 #: Sources/Jazz2/Editor/Tools/TileTools.cpp:333
 msgctxt "editor"
 msgid "Normal"
-msgstr ""
+msgstr "Normal"
 
 #. TRANSLATORS: Option for Difficulty item in Create Local Splitscreen Game section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:538
@@ -2320,7 +2320,7 @@ msgstr "Captura Bandeira"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:264
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:80
 msgid "Roast Tag"
-msgstr ""
+msgstr "Pega-Pega"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2330,7 +2330,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:266
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:82
 msgid "Last Rabbit Standing"
-msgstr ""
+msgstr "Último Coelho de Pé"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2340,7 +2340,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:268
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:84
 msgid "Extended Last Rabbit Standing"
-msgstr ""
+msgstr "Último Coelho de Pé extendido"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2350,7 +2350,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:270
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:86
 msgid "Pestilence"
-msgstr ""
+msgstr "Pestilência"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2360,7 +2360,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:272
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:88
 msgid "Team Last Rabbit Standing"
-msgstr ""
+msgstr "Último Coelho de Pé de equipe"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2370,7 +2370,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:274
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:90
 msgid "Jailbreak"
-msgstr ""
+msgstr "Prisão"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2380,7 +2380,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:276
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:92
 msgid "Death Capture The Flag"
-msgstr ""
+msgstr "Captura Bandeira de Morte"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2390,7 +2390,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:278
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:94
 msgid "Flag Run"
-msgstr ""
+msgstr "Corrida da Bandeira"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2400,7 +2400,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:280
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:96
 msgid "Domination"
-msgstr ""
+msgstr "Dominação"
 
 #. TRANSLATORS: Option for Game Mode item in Create Local Splitscreen Game section
 #. TRANSLATORS: Option for Game Mode item in Create Server section
@@ -2410,7 +2410,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:282
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:98
 msgid "Head Hunters"
-msgstr ""
+msgstr "Caçadores"
 
 #. TRANSLATORS: Choice in the Play menu of how many players play-test a multiplayer game mode on one screen, {} is the number
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:603
@@ -5668,7 +5668,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "\"{}\" of \"{}\" in event \"{}\" refers to no parameter"
-msgstr ""
+msgstr "\"{}\" de \"{}\" no evento \"{}\" faz referência a nenhum parâmetro"
 
 #. TRANSLATORS: Error in event descriptions, with the name of a parameter and of its event, keep "TypeParam" as it is, it's a key in the JSON
 #: Sources/Jazz2/Editor/Events/EventCatalog.cpp:718
@@ -5947,7 +5947,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Menu/EpisodeSelectSection.cpp:118
 #: Sources/Jazz2/UI/Menu/LevelPacksSection.cpp:199
 msgid "Level Packs"
-msgstr ""
+msgstr "Pacote de fases"
 
 #. TRANSLATORS: Shown in the file dialog after the name of a level pack, the folder of its levels of no episode
 #. TRANSLATORS: Header of the levels that use the tile set in the Rearrange Tile Set dialog
@@ -6333,6 +6333,8 @@ msgstr ""
 msgctxt "editor"
 msgid "\"{}\" couldn't be started, the script is opened as the system opens it"
 msgstr ""
+"não foi possível iniciar o \"{}\", o script está aberto enquanto o sistema o "
+"inicia"
 
 #: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:1320
 #, c++-format
@@ -6412,7 +6414,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:1565
 #: Sources/Jazz2/UI/Menu/BeginSection.cpp:115
 msgid "Level Editor"
-msgstr ""
+msgstr "Editor de fase"
 
 #. TRANSLATORS: Name of an undo step in the history, after tiles were painted
 #: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:290
@@ -6618,7 +6620,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid " ({})"
-msgstr ""
+msgstr " ({})"
 
 #. TRANSLATORS: In front of a text of an event shown in a bubble over the level, {} is the name of the parameter that holds the text
 #: Sources/Jazz2/Editor/Shell/EditorShell.cpp:2113
@@ -7063,7 +7065,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "\"{}\" becomes \"{}\""
-msgstr ""
+msgstr "\"{}\" virou \"{}\""
 
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1392
 #, c++-format
@@ -7181,7 +7183,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1501
 msgctxt "editor"
 msgid "\"unknown\" isn't an episode, it's where the levels of no episode are"
-msgstr ""
+msgstr "\"unknown\" não é um episódio, é onde as fases sem episódios ficam"
 
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1505
 msgctxt "editor"
@@ -7219,8 +7221,8 @@ msgstr ""
 #, c++-format
 msgid "{} level"
 msgid_plural "{} levels"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Fase {}"
+msgstr[1] "Fases {}"
 
 #. TRANSLATORS: Below an episode in the Move to Episode dialog that has only a folder of levels, no episode file
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1585
@@ -7294,8 +7296,8 @@ msgstr ""
 msgctxt "editor"
 msgid "{} event"
 msgid_plural "{} events"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} evento"
+msgstr[1] "{} eventos"
 
 #. TRANSLATORS: In the Event List dialog, how many events the filter shows of how many there are in the level
 #: Sources/Jazz2/Editor/Shell/EventOutline.cpp:351
@@ -7636,7 +7638,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "{} - not found"
-msgstr ""
+msgstr "{} - não encontrado"
 
 #: Sources/Jazz2/Editor/Shell/FilePickers.cpp:280
 #: Sources/Jazz2/Editor/Shell/LevelCheck.cpp:954
@@ -8179,7 +8181,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "{} + click"
-msgstr ""
+msgstr "{} + clique"
 
 #: Sources/Jazz2/Editor/Shell/HelpDialogs.cpp:460
 msgctxt "editor"
@@ -8334,7 +8336,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "{}"
-msgstr ""
+msgstr "{}"
 
 #. TRANSLATORS: Label in the Resize Layer dialog before the 3x3 buttons that choose which side or corner of the layer stays where it is
 #: Sources/Jazz2/Editor/Shell/LayerDialogs.cpp:188
@@ -8691,8 +8693,8 @@ msgstr ""
 msgctxt "editor"
 msgid "{} ammo or power-up of a weapon that isn't allowed"
 msgid_plural "{} ammo or power-ups of weapons that aren't allowed"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} munição ou power up de uma arma não é permitida"
+msgstr[1] "{} munição ou power ups das armas não é permitida"
 
 #: Sources/Jazz2/Editor/Shell/LevelCheck.cpp:570
 msgctxt "editor"
@@ -8887,7 +8889,7 @@ msgstr[1] ""
 #, c++-format
 msgctxt "editor"
 msgid "{} \"{}\" isn't found"
-msgstr ""
+msgstr "{} \"{}\" não encontrado"
 
 #: Sources/Jazz2/Editor/Shell/LevelCheck.cpp:986
 #, c++-format
@@ -9017,7 +9019,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "{} ({})"
-msgstr ""
+msgstr "{} ({})"
 
 #: Sources/Jazz2/Editor/Shell/LevelCheck.cpp:1277
 msgctxt "editor"
@@ -9736,7 +9738,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "{} deaths in them"
-msgstr ""
+msgstr "{} mortes"
 
 #. TRANSLATORS: In the Statistics dialog, the time the last play-test took as minutes:seconds.hundredths and how many times the player died in it
 #: Sources/Jazz2/Editor/Shell/LevelStatistics.cpp:344
@@ -10171,6 +10173,7 @@ msgstr ""
 msgctxt "editor"
 msgid "- sprites use some of the moved entries, they show other colors now"
 msgstr ""
+"- sprites usam algumas entradas movidas, elas mostram outras cores agora"
 
 #. TRANSLATORS: Name of an undo step in the history, a color of the palette of the level was changed
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:709
@@ -10557,8 +10560,8 @@ msgstr ""
 msgctxt "editor"
 msgid "{} entry differs from the tile set"
 msgid_plural "{} entries differ from the tile set"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} entrada difere nesta coleção de peças"
+msgstr[1] "{} entradas difere nesta coleção de peças"
 
 #. TRANSLATORS: Button in the Level Palette dialog, saves the palette of the level into its tile set
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1336
@@ -10592,16 +10595,16 @@ msgstr ""
 msgctxt "editor"
 msgid "{} color was imported"
 msgid_plural "{} colors were imported"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "a cor {} foi importada"
+msgstr[1] "as cores {} foram importadas"
 
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1373
 #, c++-format
 msgctxt "editor"
 msgid "{} color was imported, the level has its own palette now"
 msgid_plural "{} colors were imported, the level has its own palette now"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "a cor {} foi importada, a fase agora tem a sua própria paleta"
+msgstr[1] "as cores {} foram importadas, a fase agora tem a sua própria paleta"
 
 #: Sources/Jazz2/Editor/Shell/PaletteDialog.cpp:1377
 msgctxt "editor"
@@ -10799,7 +10802,7 @@ msgstr ""
 #, c++-format
 msgctxt "editor"
 msgid "{} (copy)"
-msgstr ""
+msgstr "{} (cópia)"
 
 #. TRANSLATORS: Menu item in the Layer menu, also the name of an undo step in the history, copies the current layer (verb)
 #: Sources/Jazz2/Editor/Shell/ShellActions.cpp:54
@@ -12996,14 +12999,14 @@ msgstr ""
 msgctxt "editor"
 msgid "{} changed tile was saved into tile set \"{}\""
 msgid_plural "{} changed tiles were saved into tile set \"{}\""
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} peça alterada foi salva em \"{}\""
+msgstr[1] "{} peças alteradas foram salvas em \"{}\""
 
 #. TRANSLATORS: Added to the end of the message about how many changed tiles were saved into a tile set
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:287
 msgctxt "editor"
 msgid "- and the palette of the level"
-msgstr ""
+msgstr "- e a paleta da fase"
 
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:319
 msgctxt "editor"
@@ -13035,8 +13038,8 @@ msgstr ""
 msgctxt "editor"
 msgid "{} changed tile"
 msgid_plural "{} changed tiles"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} peça alterada"
+msgstr[1] "{} peças alteradas"
 
 #. TRANSLATORS: Checkbox in the Save Tile Changes into Tile Set dialog, the palette of the level is saved into the tile set too
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:389
@@ -13073,7 +13076,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:421
 msgctxt "editor"
 msgid "- a copy in the user content is used instead of it"
-msgstr ""
+msgstr "- uma cópia no conteúdo do usuário está sendo usado"
 
 #. TRANSLATORS: Choices of what is done with the new tile set after it's made, after "Then"
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:52
@@ -13145,6 +13148,7 @@ msgstr[1] ""
 msgctxt "editor"
 msgid "- the image didn't start with an empty tile, so one was put first"
 msgstr ""
+"- a imagem não começa com uma peça vazia, então uma foi colocada primeira"
 
 #. TRANSLATORS: Added to the end of the message that a tile set was made from an image, {} is the number of new palette colors
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:279
@@ -13152,8 +13156,8 @@ msgstr ""
 msgctxt "editor"
 msgid "- {} color was made for it"
 msgid_plural "- {} colors were made for it"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "- A cor {} foi feita para isso"
+msgstr[1] "- As cores {} foram feitas para isso"
 
 #. TRANSLATORS: Added to the end of the message that a tile set was made from an image
 #. TRANSLATORS: Added to the end of the message about how many tiles from an image were added to a tile set
@@ -13161,7 +13165,7 @@ msgstr[1] ""
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1749
 msgctxt "editor"
 msgid "- some colors became the closest ones of the palette"
-msgstr ""
+msgstr "- algumas cores se tornam o mais perto da paleta"
 
 #. TRANSLATORS: Added to the end of the message that a tile set was made from an image, {} is the number of duplicate tiles left out
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:286
@@ -13169,8 +13173,8 @@ msgstr ""
 msgctxt "editor"
 msgid "- {} tile was the same as another one"
 msgid_plural "- {} tiles were the same as others"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "- A peça {} era o mesmo que o outro"
+msgstr[1] "- As peças {} eram os mesmos que os outros"
 
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:308
 msgctxt "editor"
@@ -13195,8 +13199,8 @@ msgstr[1] ""
 msgctxt "editor"
 msgid "{} color made for it"
 msgid_plural "{} colors made for it"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} cor feitas para isso"
+msgstr[1] "{} cores feitas para isso"
 
 #. TRANSLATORS: Part of the summary of the preview in the New Tile Set from Image dialog, colors of the image became the closest palette colors
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:317
@@ -14203,7 +14207,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:965
 msgctxt "editor"
 msgid "(scripts can't refer to all of them)"
-msgstr ""
+msgstr "(scripts não pode referenciar todos)"
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1028
 msgctxt "editor"
@@ -14377,14 +14381,14 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:887
 msgctxt "editor"
 msgid "(script)"
-msgstr ""
+msgstr "(script)"
 
 #. TRANSLATORS: After the name of a weapon in the list of the Weapons dialog, a weapon the level describes itself
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:681
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:874
 msgctxt "editor"
 msgid "(custom)"
-msgstr ""
+msgstr "(personalizado)"
 
 #. TRANSLATORS: Choice of what a weapon is in the Weapons dialog, the weapon of the game
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:843
@@ -15694,8 +15698,8 @@ msgstr ""
 msgctxt "editor"
 msgid "{} byte, kept as it is"
 msgid_plural "{} bytes, kept as they are"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} byte, mantenha do jeito que está"
+msgstr[1] "{} bytes, mantenha do jeito que estão"
 
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2493
 msgctxt "editor"
@@ -16935,7 +16939,7 @@ msgstr "Para mais informações, visite o site oficial:"
 #: Sources/Jazz2/LevelHandler.cpp:3208
 #, c++-format
 msgid "Level \"{}\" restored"
-msgstr ""
+msgstr "Fase \"{}\" restaurado"
 
 #: Sources/Jazz2/LevelHandler.cpp:4388
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4139
@@ -16958,18 +16962,18 @@ msgstr "solto"
 #. TRANSLATORS: Label of the score in the HUD of multiplayer game modes, followed by the score and the score to reach
 #: Sources/Jazz2/Multiplayer/GameModes/CustomGameModeBase.cpp:42
 msgid "Score"
-msgstr ""
+msgstr "Pontuação"
 
 #. TRANSLATORS: Label of the control points in the HUD in Domination, short for "control points"
 #: Sources/Jazz2/Multiplayer/GameModes/DominationMode.cpp:215
 msgid "CPs:"
-msgstr ""
+msgstr "PCs:"
 
 #. TRANSLATORS: Status shown in the HUD in Flag Run to the flag carrier, {} is number of seconds left
 #: Sources/Jazz2/Multiplayer/GameModes/FlagRunMode.cpp:195
 #, c++-format
 msgid "Take the flag to an enemy base! {}"
-msgstr ""
+msgstr "Leve a bandeira para uma base inimiga! {}"
 
 #. TRANSLATORS: Column header in the multiplayer scoreboard (points in modes that score other than by kills), keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/FlagRunMode.cpp:202
@@ -16978,28 +16982,28 @@ msgstr ""
 #: Sources/Jazz2/Multiplayer/GameModes/PestilenceMode.cpp:150
 #: Sources/Jazz2/Multiplayer/GameModes/RoastTagMode.cpp:124
 msgid "Points"
-msgstr ""
+msgstr "Pontos"
 
 #. TRANSLATORS: Label shown above the flag carrier in Flag Run, keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/FlagRunMode.cpp:209
 msgid "Flag"
-msgstr ""
+msgstr "Bandeira"
 
 #. TRANSLATORS: Shown in the HUD in Jailbreak under the score of a team, first {} is the number of its players in jail, second {} is the number of all its players
 #: Sources/Jazz2/Multiplayer/GameModes/JailbreakMode.cpp:209
 #, c++-format
 msgid "jailed {}/{}"
-msgstr ""
+msgstr "preso {}/{}"
 
 #. TRANSLATORS: Status shown in the HUD in Jailbreak to a jailed player
 #: Sources/Jazz2/Multiplayer/GameModes/JailbreakMode.cpp:215
 msgid "You are in jail!"
-msgstr ""
+msgstr "Você está preso!"
 
 #. TRANSLATORS: Label shown above a jailed player in Jailbreak, keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/JailbreakMode.cpp:223
 msgid "Jailed"
-msgstr ""
+msgstr "Preso"
 
 #. TRANSLATORS: Column header in the multiplayer scoreboard (lives left in Last Rabbit Standing modes), keep it short
 #. TRANSLATORS: Label in the HUD of Last Rabbit Standing modes, followed by the number of lives left
@@ -17008,49 +17012,49 @@ msgstr ""
 #: Sources/Jazz2/Multiplayer/GameModes/TeamLastRabbitStandingMode.cpp:181
 #: Sources/Jazz2/Multiplayer/GameModes/TeamLastRabbitStandingMode.cpp:186
 msgid "Lives"
-msgstr ""
+msgstr "Vidas"
 
 #. TRANSLATORS: Score line in the HUD of Extended Last Rabbit Standing, first {} is the number of lives left, second {} the points
 #: Sources/Jazz2/Multiplayer/GameModes/LastRabbitStandingMode.cpp:248
 #, c++-format
 msgid "Lives: {}  Points: {}"
-msgstr ""
+msgstr "Vidas: {}  Pontos: {}"
 
 #. TRANSLATORS: Status shown in the HUD in Pestilence to an infected player
 #: Sources/Jazz2/Multiplayer/GameModes/PestilenceMode.cpp:144
 msgid "You are a zombie!"
-msgstr ""
+msgstr "Você é um zumbi!"
 
 #. TRANSLATORS: Label shown above an infected player in Pestilence, keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/PestilenceMode.cpp:163
 msgid "Zombie"
-msgstr ""
+msgstr "Zumbi"
 
 #. TRANSLATORS: Status shown in the HUD in Roast Tag to the player holding the ring
 #: Sources/Jazz2/Multiplayer/GameModes/RoastTagMode.cpp:114
 msgid "You have the ring!"
-msgstr ""
+msgstr "Tá com você!"
 
 #. TRANSLATORS: Status shown in the HUD in Roast Tag to the player with the fewest points, anyone can roast them
 #: Sources/Jazz2/Multiplayer/GameModes/RoastTagMode.cpp:117
 msgid "You are the bottom feeder"
-msgstr ""
+msgstr "Você é o alvo fácil"
 
 #. TRANSLATORS: Label shown above the player holding the ring in Roast Tag, keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/RoastTagMode.cpp:131
 msgid "Ring"
-msgstr ""
+msgstr "Tá com ele!"
 
 #. TRANSLATORS: Label shown above the player with the fewest points in Roast Tag, keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/RoastTagMode.cpp:135
 msgid "Bottom feeder"
-msgstr ""
+msgstr "O alvo fácil"
 
 #. TRANSLATORS: Shown in the HUD in Team Last Rabbit Standing under the lives of a team, {} is the number of lives in its reserve
 #: Sources/Jazz2/Multiplayer/GameModes/TeamLastRabbitStandingMode.cpp:194
 #, c++-format
 msgid "reserve {}"
-msgstr ""
+msgstr "{} reserva"
 
 #. TRANSLATORS: Shown in the HUD in Treasure Hunt when the player has collected enough treasure and can take the exit
 #: Sources/Jazz2/Multiplayer/GameModes/TreasureHuntMode.cpp:33
@@ -17066,7 +17070,7 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"O jogo já vai começar!"
+"A partida vai começar daqui a pouco!"
 
 #. TRANSLATORS: Message shown to all players in multiplayer when a player reaches the target points of the whole playlist, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4030
@@ -17088,6 +17092,9 @@ msgid ""
 "\n"
 "First to reach {} points wins!"
 msgstr ""
+"\n"
+"\n"
+"Primeiro que alcançar {} pontos, vence!"
 
 #. TRANSLATORS: Message shown to all players in multiplayer when players were moved between teams to even them out, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4036
@@ -17110,7 +17117,7 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"A equipe {} pegou a bandeira do {}!"
+"{} pegou a bandeira do(a) {}!"
 
 #. TRANSLATORS: Message shown to all players in Capture the Flag when a dropped flag is returned to its base, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4042
@@ -17157,6 +17164,10 @@ msgid ""
 "{} finished the race!\n"
 "{} seconds remaining"
 msgstr ""
+"\n"
+"\n"
+"{} terminou a corrida!\n"
+"{} segundos restantes"
 
 #. TRANSLATORS: Message shown to all players in a multiplayer race, first {} is player name, second {} is the finishing position as a number followed by the dot (e.g. "2." for second), keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4054
@@ -17166,6 +17177,9 @@ msgid ""
 "\n"
 "{} finished {}."
 msgstr ""
+"\n"
+"\n"
+"{} chegou em {}."
 
 #. TRANSLATORS: Message shown to all players in multiplayer at the end of a round, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4057
@@ -17198,6 +17212,9 @@ msgid ""
 "\n"
 "Overtime!"
 msgstr ""
+"\n"
+"\n"
+"Tempo extra!"
 
 #. TRANSLATORS: Message shown to all players in multiplayer when the time runs out in team game modes and no team leads, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4066
@@ -17219,12 +17236,15 @@ msgid ""
 "\n"
 "{} team captured {}!"
 msgstr ""
+"\n"
+"\n"
+"A equipe {} capturou {}!"
 
 #. TRANSLATORS: Default name of a control point in Domination, {} is its number
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4073
 #, c++-format
 msgid "Control Point {}"
-msgstr ""
+msgstr "Ponto de controle {}"
 
 #. TRANSLATORS: Message shown to all players in Flag Run when a player took the flag, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4078
@@ -17234,6 +17254,9 @@ msgid ""
 "\n"
 "{} took the flag!"
 msgstr ""
+"\n"
+"\n"
+"{} pegou a bandeira!"
 
 #. TRANSLATORS: Message shown to all players in Flag Run when the flag carrier ran out of time, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4081
@@ -17243,6 +17266,9 @@ msgid ""
 "\n"
 "{} ran out of time!"
 msgstr ""
+"\n"
+"\n"
+"{} ficou sem tempo!"
 
 #. TRANSLATORS: Message shown to all players in Flag Run when an injured carrier passed the flag, first {} is name of the carrier, second {} name of the teammate, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4084
@@ -17252,6 +17278,9 @@ msgid ""
 "\n"
 "{} passed the flag to {}!"
 msgstr ""
+"\n"
+"\n"
+"{} passou a bandeira ao {}!"
 
 #. TRANSLATORS: Message shown to all players in Flag Run when the flag was delivered, first {} is player name, second {} is number of points, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4087
@@ -17261,6 +17290,9 @@ msgid ""
 "\n"
 "{} scored {} points!"
 msgstr ""
+"\n"
+"\n"
+"{} conseguiu {} pontos!"
 
 #. TRANSLATORS: Message shown to all players in Flag Run when a player stole the flag, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4090
@@ -17270,6 +17302,9 @@ msgid ""
 "\n"
 "{} stole the flag!"
 msgstr ""
+"\n"
+"\n"
+"{} roubou a bandeira!"
 
 #. TRANSLATORS: Message shown to all players in Head Hunters when gems were delivered, first {} is player name, second {} is number of gems, third {} is number of points, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4093
@@ -17279,6 +17314,9 @@ msgid ""
 "\n"
 "{} delivered {} gems for {} points!"
 msgstr ""
+"\n"
+"\n"
+"{} entregou {} gemas por {} pontos!"
 
 #. TRANSLATORS: Message shown to all players in Last Rabbit Standing modes when a player lost all lives, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4096
@@ -17288,17 +17326,22 @@ msgid ""
 "\n"
 "{} is out!"
 msgstr ""
+"\n"
+"\n"
+"{} está fora!"
 
 #. TRANSLATORS: Message in the console of all players in Last Rabbit Standing modes when a player didn't roast anybody for 2 minutes, first {} is player name, the others are tile coordinates of the player
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4099
 #, c++-format
 msgid "*** {} is currently at position {}, {}"
-msgstr ""
+msgstr "*** {} está na posição {}, {}"
 
 #. TRANSLATORS: Chat message in Pestilence when no zombie roasted anybody for 2 minutes and a random player becomes a zombie
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4102
 msgid "*** No kills by zombies for 2 minutes means random new zombie"
 msgstr ""
+"*** Se nenhum zumbi matar alguém por dois minutos, terá um novo zumbi "
+"aleatório"
 
 #. TRANSLATORS: Message shown to all players in Pestilence when the last human was infected, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4105
@@ -17308,6 +17351,9 @@ msgid ""
 "\n"
 "{} was the last survivor!"
 msgstr ""
+"\n"
+"\n"
+"{} era o último sobrevivente!"
 
 #. TRANSLATORS: Message shown to all players in Pestilence when a player was infected, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4108
@@ -17317,17 +17363,20 @@ msgid ""
 "\n"
 "{} became a zombie!"
 msgstr ""
+"\n"
+"\n"
+"{} virou um zumbi!"
 
 #. TRANSLATORS: Message in the console of all players in Jailbreak when the jails open
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4111
 msgid "*** All prisoners have been released"
-msgstr ""
+msgstr "*** Todos os prisioneiros foram liberados"
 
 #. TRANSLATORS: Message in the console of all players in Jailbreak when all enemies are jailed, {} is the team color name in English (Blue, Red, Green or Yellow)
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4114
 #, c++-format
 msgid "*** {} Team scored a point"
-msgstr ""
+msgstr "*** A equipe {} ganhou um ponto"
 
 #. TRANSLATORS: Message shown to all players in Roast Tag when the player holding the ring roasted nobody for too long, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4117
@@ -17337,6 +17386,9 @@ msgid ""
 "\n"
 "{} lost the ring for being idle!"
 msgstr ""
+"\n"
+"\n"
+"{} não pegou ninguém por ficar parado!"
 
 #. TRANSLATORS: Message shown to all players in Roast Tag when a player takes the ring, {} is player name, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4120
@@ -17346,6 +17398,9 @@ msgid ""
 "\n"
 "{} has the ring!"
 msgstr ""
+"\n"
+"\n"
+"Tá com o {}!"
 
 #. TRANSLATORS: Alert in multiplayer, shown to a player who was moved to spectate mode for inactivity
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4124
@@ -17354,6 +17409,9 @@ msgid ""
 "\n"
 "You were idle, so you are spectating now"
 msgstr ""
+"\n"
+"\n"
+"Você estava ausente, então você está apenas espectando"
 
 #. TRANSLATORS: Message in the console in multiplayer, shown to a player who was moved to spectate mode for inactivity, "Fire" is the name of the action
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4127
@@ -17361,6 +17419,9 @@ msgid ""
 "You were idle for too long, so you are spectating now. Hold Fire or choose "
 "\"Join Game\" in the pause menu to play again."
 msgstr ""
+"Você ficou parado por muito tempo, então está apenas espectando. Segure "
+"Atirar ou escolhe \"Juntar-se à partida\" no menu de pausa para jogar "
+"novamente."
 
 #. TRANSLATORS: Alert in multiplayer, shown to a player who can only spectate because the level needs scripts, which are disabled in the options
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4130
@@ -17369,6 +17430,9 @@ msgid ""
 "\n"
 "Scripts are disabled, so you can only spectate"
 msgstr ""
+"\n"
+"\n"
+"Scripts estão desativados, você poderá apenas espectar"
 
 #. TRANSLATORS: Message in the console in multiplayer, shown to a player who can only spectate because the level needs scripts
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4133
@@ -17376,15 +17440,18 @@ msgid ""
 "This level requires scripting, which is disabled in your options. You can "
 "only spectate until a level without a script is played."
 msgstr ""
+"Esta fase requer scripting, que está desativado nas suas opções. Você poderá "
+"apenas espectar até que a fase sem script seja escolhido."
 
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4135
 msgid ""
 "You have already finished the race, you can play again in the next round"
 msgstr ""
+"Você já terminou a corrida, você poderá jogar novamente na próxima rodada"
 
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4137
 msgid "You cannot join the game right now"
-msgstr ""
+msgstr "Você não pode se juntar à partida agora"
 
 #. TRANSLATORS: Message in the console after the player changed team, {} is the team color name in English (Blue, Red, Green or Yellow)
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4142
@@ -17434,30 +17501,30 @@ msgstr "Valor fora do alcance (2-{})"
 #. TRANSLATORS: Help for the /focus command in the console, keep the command, "#" and "off" as they are, <#player|name|off> stands for the player number or name
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4166
 msgid "Usage: /focus <#player|name|off>"
-msgstr ""
+msgstr "Uso: /focus <#player|name|off>"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin locked the camera of all spectators onto a player, {} is player name
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4169
 #, c++-format
 msgid "An admin locked the camera of all spectators onto {}"
-msgstr ""
+msgstr "Um admin trancou a câmera de todos os espectadores em {}"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin released the camera of the spectators
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4172
 msgid "Spectators can watch anyone again"
-msgstr ""
+msgstr "Espectadores podem assistir qualquer um novamente"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the player all spectators watched left the game, {} is player name
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4175
 #, c++-format
 msgid "{} left the game, spectators can watch anyone again"
-msgstr ""
+msgstr "{} saiu da partida, espectadores podem assistir qualquer um novamente"
 
 #. TRANSLATORS: Reply in the console to the /focus command of a server admin, {} is player name
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4178
 #, c++-format
 msgid "{} is not in the game, spectators can only watch players"
-msgstr ""
+msgstr "{} não está na partida, espectadores apenas podem assistir jogadores"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4182
@@ -17465,6 +17532,8 @@ msgid ""
 "Poll started to \f[c:#777777]restart playlist\f[/c], type \f[c:#587050]/"
 "yes\f[/c] to vote"
 msgstr ""
+"Votação iniciada: \f[c:#777777]reiniciar a playlist\f[/c], digite "
+"\f[c:#587050]/yes\f[/c] para votar"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4185
@@ -17472,6 +17541,8 @@ msgid ""
 "Poll started to \f[c:#777777]reset points\f[/c], type \f[c:#587050]/yes\f[/"
 "c] to vote"
 msgstr ""
+"Votação iniciada: \f[c:#777777]redefinir os pontos\f[/c], digite "
+"\f[c:#587050]/yes\f[/c] para votar"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4188
@@ -17479,48 +17550,50 @@ msgid ""
 "Poll started to \f[c:#777777]skip current level\f[/c], type \f[c:#587050]/"
 "yes\f[/c] to vote"
 msgstr ""
+"Votação iniciada: \f[c:#777777]pular a fase atual\f[/c], digite "
+"\f[c:#587050]/yes\f[/c] para votar"
 
 #. TRANSLATORS: Reply in the console to the /vote command in multiplayer, {} is number of seconds
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4191
 #, c++-format
 msgid "Another poll is already active, please wait {} seconds"
-msgstr ""
+msgstr "Outra votação já está ativa, por favor aguarde {} segundos"
 
 #. TRANSLATORS: Reply in the console to the /vote command in multiplayer, {} is the poll type the player typed
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4194
 #, c++-format
 msgid "Unsupported poll type \"{}\""
-msgstr ""
+msgstr "Tipo de votação inválida \"{}\""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin cancelled the poll
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4197
 msgid "Active poll has been cancelled"
-msgstr ""
+msgstr "A votação ativa foi cancelada"
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4200
 msgid "Successfully voted"
-msgstr ""
+msgstr "Votado com sucesso"
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4203
 msgid "Already voted"
-msgstr ""
+msgstr "Já votado"
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4206
 msgid "No poll is active"
-msgstr ""
+msgstr "Nenhuma votação está ativa"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the poll passed
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4209
 msgid "Poll accepted, the majority of players voted yes"
-msgstr ""
+msgstr "Votação aceita, a maioria dos jogadores votaram sim"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the poll didn't pass
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4212
 msgid "Not enough votes to pass the poll"
-msgstr ""
+msgstr "Não houve votos suficientes para passar a votação"
 
 #. TRANSLATORS: Message in the console in multiplayer, {} is player name, keep \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4953
@@ -17809,7 +17882,7 @@ msgstr "Desabilitado"
 #. TRANSLATORS: Menu item in Options > Controls section, keys of Jump action work as Change Weapon in menus and vice versa
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:75
 msgid "Swap Jump/Weapon in Menus"
-msgstr ""
+msgstr "Trocar pular/arma nos menus"
 
 #. TRANSLATORS: Menu item in Options > Controls section, which gamepad's button names and icons are shown
 #: Sources/Jazz2/UI/Menu/ControlsOptionsSection.cpp:81
@@ -17883,7 +17956,7 @@ msgstr "Começar"
 #. TRANSLATORS: Menu item to select Wi-Fi or ad hoc connection (PSP only)
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:44
 msgid "Connection"
-msgstr ""
+msgstr "Conexão"
 
 #. TRANSLATORS: Menu item to create server with selected settings
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:47
@@ -17895,12 +17968,12 @@ msgstr "Criar servidor"
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:295
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:483
 msgid "Ad hoc"
-msgstr ""
+msgstr "Ad hoc"
 
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:295
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:483
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:450
 msgid ""
@@ -17950,7 +18023,7 @@ msgstr "Criar servidor partir da lista de jogo"
 #: Sources/Jazz2/UI/Menu/CustomLevelSelectSection.cpp:686
 #, c++-format
 msgid "{} by {}"
-msgstr ""
+msgstr "{} por {}"
 
 #. TRANSLATORS: Header of the episode list in Play Multiplayer > Create Private Server section
 #. TRANSLATORS: Menu item in Multiplayer section (host a private online server)
@@ -18043,7 +18116,7 @@ msgstr ""
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:59
 msgid "Reforged Camera"
-msgstr ""
+msgstr "Câmera da Reforged"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:64
@@ -18059,7 +18132,7 @@ msgstr "Menu principal da Reforged"
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:80
 #| msgid "Blur Effects"
 msgid "Volumetric Effects"
-msgstr ""
+msgstr "Efeitos volumétricos"
 
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:86
@@ -18079,7 +18152,7 @@ msgstr "Habilitado com a contagem de munição"
 #. TRANSLATORS: Menu item in Options > Gameplay > Enhancements section (weapon wheel shows also weapons the player doesn't have)
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:106
 msgid "Show All Weapon Wheel Slots"
-msgstr ""
+msgstr "Mostrar todas as armas na roda"
 
 #. TRANSLATORS: Header in Options > Gameplay > Enhancements section
 #: Sources/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp:139
@@ -18146,22 +18219,22 @@ msgstr "Razer Chroma™"
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:123
 msgid "Logging to File"
-msgstr ""
+msgstr "Registrando no arquivo"
 
 #. TRANSLATORS: Option for Logging to File item in Options > Gameplay section, when "/log" or "/log:file" is passed to the game
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:127
 msgid "Overridden by command line"
-msgstr ""
+msgstr "Substituído por comando de linha"
 
 #. TRANSLATORS: Option for Logging to File item in Options > Gameplay section, the change requires the game to be restarted
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:132
 msgid "Enabled after restart"
-msgstr ""
+msgstr "Habilitado depois de reiniciar"
 
 #. TRANSLATORS: Option for Logging to File item in Options > Gameplay section, the change requires the game to be restarted
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:134
 msgid "Disabled after restart"
-msgstr ""
+msgstr "Desabilitado depois de reiniciar"
 
 #. TRANSLATORS: Menu item in Options > Gameplay section
 #: Sources/Jazz2/UI/Menu/GameplayOptionsSection.cpp:144
@@ -18191,12 +18264,12 @@ msgstr "Modo de Reescala"
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:58
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:107
 msgid "Screen Resolution"
-msgstr ""
+msgstr "Resolução da tela"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:124
 msgid "Rendering Resolution"
-msgstr ""
+msgstr "Resolução de renderização"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:175
@@ -18211,22 +18284,22 @@ msgstr "Antisserrilhamento"
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:212
 msgid "Dithering"
-msgstr ""
+msgstr "Dithering"
 
 #. TRANSLATORS: Option for Dithering in Options > Graphics section, only the textured and translucent background layers are dithered
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:218
 msgid "Background Layers"
-msgstr ""
+msgstr "Camadas de fundo"
 
 #. TRANSLATORS: Option for Dithering in Options > Graphics section, everything behind the sprites is dithered
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:220
 msgid "Behind Sprites"
-msgstr ""
+msgstr "Atrás dos sprites"
 
 #. TRANSLATORS: Option for Dithering in Options > Graphics section, the whole scene is dithered
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:222
 msgid "Whole Screen"
-msgstr ""
+msgstr "Tela inteira"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:239
@@ -18241,14 +18314,14 @@ msgstr "Resolução da iluminação"
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:292
 msgid "Particle Quality"
-msgstr ""
+msgstr "Qualidade de partícula"
 
 #. TRANSLATORS: Option for Particle Quality item in Options > Graphics section, no particles are shown
 #. TRANSLATORS: Option for Performance Metrics item in Options > Graphics section, nothing is shown
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:296
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:398
 msgid "Off"
-msgstr ""
+msgstr "Desligado"
 
 #. TRANSLATORS: Option for Particle Quality item in Options > Graphics section
 #. TRANSLATORS: Option for Water Quality item in Options > Graphics section
@@ -18295,14 +18368,14 @@ msgstr "Prefirir menos zoom"
 #. TRANSLATORS: Menu item in Options > Graphics section, a display wider than 2:1 shows more of the level to the sides instead of black bars
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:362
 msgid "Fill Ultrawide Screen"
-msgstr ""
+msgstr "Preencher a tela ultrawide"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #. TRANSLATORS: Header of Options > Graphics > Safe Area section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:374
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:54
 msgid "Safe Area"
-msgstr ""
+msgstr "Área segura"
 
 #. TRANSLATORS: Menu item in Options > Graphics section
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:376
@@ -18327,7 +18400,7 @@ msgstr "Métricas de performance"
 #. TRANSLATORS: Option for Performance Metrics item in Options > Graphics section, only the frame rate is shown
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:400
 msgid "Basic"
-msgstr ""
+msgstr "Básico"
 
 #. TRANSLATORS: Option for Performance Metrics item in Options > Graphics section, the frame rate and the time each part of a frame takes
 #: Sources/Jazz2/UI/Menu/GraphicsOptionsSection.cpp:402
@@ -18379,7 +18452,7 @@ msgstr "Nenhum controle foi detectado!"
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:173
 #, c++-format
 msgid "By {}"
-msgstr ""
+msgstr "Por {}"
 
 #. TRANSLATORS: Details of a level pack
 #. TRANSLATORS: Details of a level pack in the Level Packs section
@@ -18388,45 +18461,45 @@ msgstr ""
 #, c++-format
 msgid "{} episode"
 msgid_plural "{} episodes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Episódio {}"
+msgstr[1] "Episódios {}"
 
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:185
 #, c++-format
 msgid "{:.1f} MB"
-msgstr ""
+msgstr "{:.1f} MB"
 
 #. TRANSLATORS: Warning in the details of a level pack, some files its levels need aren't there
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:191
 #, c++-format
 msgid "Missing: {}"
-msgstr ""
+msgstr "Faltando: {}"
 
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:193
 #, c++-format
 msgid "Missing: {} and {} more"
-msgstr ""
+msgstr "Faltando: {} e {} mais"
 
 #. TRANSLATORS: Item in the details of a level pack that starts an episode of it
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:222
 #, c++-format
 msgid "Play episode \"{}\""
-msgstr ""
+msgstr "Jogar episódio \"{}\""
 
 #. TRANSLATORS: Item in the details of a level pack after it was selected once, to confirm the removal
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:231
 msgid "Press again to remove the pack"
-msgstr ""
+msgstr "Pressione novamente para remover o pacote"
 
 #. TRANSLATORS: Item in the details of a level pack that removes it
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:233
 msgid "Remove pack"
-msgstr ""
+msgstr "Remover pacote"
 
 #. TRANSLATORS: Shown in the Level Packs section when no level pack is installed
 #: Sources/Jazz2/UI/Menu/LevelPacksSection.cpp:212
 msgid "No level packs are installed yet"
-msgstr ""
+msgstr "Nenhum pacote de fases foi instalado!"
 
 #. TRANSLATORS: Header of Select Game Mode section, opened from the Game Mode item when creating a multiplayer game
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:34
@@ -18439,26 +18512,31 @@ msgid ""
 "Play the story levels together. Reaching the exit takes everyone to the next "
 "level."
 msgstr ""
+"Jogue as fases de história juntos. Alcançando as saídas os levarão à próxima "
+"fase."
 
 #. TRANSLATORS: Description of Battle game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:152
 msgid "Roast the other players. Each roast is a point."
-msgstr ""
+msgstr "Pegue os outros jogadores, cada vez quando pegar alguém é um ponto."
 
 #. TRANSLATORS: Description of Team Battle game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:154
 msgid "Battle in teams. The roasts of all team members add up."
 msgstr ""
+"Batalhas em equipes. Todos os membros da equipe acumulam os jogadores pegos."
 
 #. TRANSLATORS: Description of Race game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:156
 msgid "Be the first to finish all the laps."
-msgstr ""
+msgstr "Seja o primeiro na linha de chegada."
 
 #. TRANSLATORS: Description of Team Race game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:158
 msgid "Race in teams. A team wins when all its players have finished."
 msgstr ""
+"Corrida em equipes. Uma equipe vence quando todos os jogadores chegarem na "
+"linha de chegada."
 
 #. TRANSLATORS: Description of Treasure Hunt game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:160
@@ -18466,16 +18544,18 @@ msgid ""
 "Collect gems, then reach the exit with enough treasure. Getting hurt costs "
 "some of it."
 msgstr ""
+"Colete gemas, depois vá à saída com tesouro suficiente. Sofrendo dano faz "
+"perder um pouco."
 
 #. TRANSLATORS: Description of Team Treasure Hunt game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:162
 msgid "Treasure Hunt in teams. The treasure of all team members adds up."
-msgstr ""
+msgstr "Caça ao tesouro em equipe. O tesouro de cada equipe se acumulam."
 
 #. TRANSLATORS: Description of Capture The Flag game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:164
 msgid "Steal the enemy flag and bring it to your own base."
-msgstr ""
+msgstr "Roube a bandeira inimiga e traga para sua própria base."
 
 #. TRANSLATORS: Description of Roast Tag game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:166
@@ -18483,6 +18563,8 @@ msgid ""
 "The first roast wins the ring. Then only the ring holder and the player with "
 "the fewest points can roast or be roasted."
 msgstr ""
+"O primeiro a ser pego vai estar com ele(a). Então este e o jogador com menos "
+"pontos podem pegar ou serem pegos."
 
 #. TRANSLATORS: Description of Last Rabbit Standing game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:168
@@ -18490,6 +18572,8 @@ msgid ""
 "Everyone has a few lives. Lose them all and you're out. The last player left "
 "wins."
 msgstr ""
+"Todo mundo tem poucas vidas. Se perder todas as vidas e tá fora. O último "
+"jogador vence."
 
 #. TRANSLATORS: Description of Extended Last Rabbit Standing game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:170
@@ -18497,6 +18581,8 @@ msgid ""
 "Last Rabbit Standing where every roast is a point. The last three players "
 "left get bonus points."
 msgstr ""
+"Último Coelho de Pé, cada abate também vale um ponto, ganhará um ponto.  Os "
+"últimos três jogadores recebem pontos extras."
 
 #. TRANSLATORS: Description of Pestilence game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:172
@@ -18504,11 +18590,15 @@ msgid ""
 "Whoever dies becomes a zombie. Zombies and humans can only hurt each other. "
 "The last human gets bonus points."
 msgstr ""
+"Quem morrer se tornará um zumbi. Zumbis e humanos podem apenas causar dano "
+"um no outro. O último humano ganhará pontos extras."
 
 #. TRANSLATORS: Description of Team Last Rabbit Standing game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:174
 msgid "Every team shares a pool of lives. The last team with lives left wins."
 msgstr ""
+"Toda equipe compartilha uma quantidade de vidas. A última equipe com vidas "
+"restantes, vence."
 
 #. TRANSLATORS: Description of Jailbreak game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:176
@@ -18516,6 +18606,8 @@ msgid ""
 "Roasted players go to jail and teammates free them. Put the whole enemy team "
 "in jail to score."
 msgstr ""
+"Jogadores pegos vão ficar presos e os seus companheiros terão que libertá-"
+"los. Pegue a equipe inimiga inteira para pontuar."
 
 #. TRANSLATORS: Description of Death Capture The Flag game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:178
@@ -18523,6 +18615,8 @@ msgid ""
 "Capture The Flag where every roast scores too. After a capture, everybody "
 "starts over."
 msgstr ""
+"Captura Bandeira, cada abate também vale um ponto, ganhará um ponto. Depois "
+"de uma captura, todo mundo recomeçará."
 
 #. TRANSLATORS: Description of Flag Run game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:180
@@ -18530,6 +18624,8 @@ msgid ""
 "Pick up the flag at a capture point and carry it into an enemy base before "
 "the time runs out."
 msgstr ""
+"Pegue a bandeira em um ponto de captura e carregue até a base inimiga antes "
+"que o tempo acabe."
 
 #. TRANSLATORS: Description of Domination game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:182
@@ -18537,6 +18633,8 @@ msgid ""
 "Touch control points to capture them. Every point your team holds keeps "
 "scoring."
 msgstr ""
+"Toque nos pontos de controle para capturá-los. Cada ponto que a equipe "
+"tiver, ela continua pontuando."
 
 #. TRANSLATORS: Description of Head Hunters game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:184
@@ -18544,6 +18642,8 @@ msgid ""
 "Roasted players drop their gems. Bring at least 2 gems to your base, more at "
 "once score much more."
 msgstr ""
+"Jogadores pegos soltam as suas gemas. Traga pelo menos 2 gemas na sua base, "
+"quanto mais acumulado, mais pontos ganhará."
 
 #. TRANSLATORS: Menu item in Options section
 #. TRANSLATORS: Header of Options > Sounds section
@@ -18717,27 +18817,27 @@ msgstr "Monocromático"
 #. TRANSLATORS: Menu item in Options > Graphics > Safe Area section
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:58
 msgid "Left Margin"
-msgstr ""
+msgstr "Margem da esquerda"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Safe Area section
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:60
 msgid "Top Margin"
-msgstr ""
+msgstr "Margem superior"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Safe Area section
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:62
 msgid "Right Margin"
-msgstr ""
+msgstr "Margem da direita"
 
 #. TRANSLATORS: Menu item in Options > Graphics > Safe Area section
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:64
 msgid "Bottom Margin"
-msgstr ""
+msgstr "Margem inferior"
 
 #. TRANSLATORS: Value of a margin in Options > Graphics > Safe Area section
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:92
 msgid "None"
-msgstr ""
+msgstr "Nenhum"
 
 #. TRANSLATORS: Column header in the multiplayer scoreboard (number of completed laps in a race), keep it short
 #: Sources/Jazz2/UI/Menu/ScoreboardSection.cpp:140
@@ -18779,7 +18879,7 @@ msgstr "Conectar ao servidor"
 #. TRANSLATORS: Shown in Connect To Server section on PSP while the console switches between Wi-Fi and ad hoc mode
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:307
 msgid "Switching connection mode…"
-msgstr ""
+msgstr "Trocando o tipo de conexão..."
 
 #. TRANSLATORS: Shown in Connect To Server section while no server has been found yet, the search goes on, casual tone
 #: Sources/Jazz2/UI/Menu/ServerSelectSection.cpp:313
@@ -18831,7 +18931,7 @@ msgstr "Música"
 #. TRANSLATORS: Menu item in Options > Sounds section
 #: Sources/Jazz2/UI/Menu/SoundsOptionsSection.cpp:85
 msgid "Sample Rate"
-msgstr ""
+msgstr "Taxa de amostragem"
 
 #. TRANSLATORS: Toggle in the touch controls layout editor to use an on-screen joystick for movement, keep it short
 #: Sources/Jazz2/UI/Menu/TouchControlsOptionsSection.cpp:152
@@ -18851,7 +18951,7 @@ msgstr "Arrastar para mover · Pinçar ou no canto para mudar de tamanho"
 #. TRANSLATORS: Slider in the touch controls layout editor to set transparency of the selected button, keep it short
 #: Sources/Jazz2/UI/Menu/TouchControlsOptionsSection.cpp:275
 msgid "Opacity"
-msgstr ""
+msgstr "Opacidade"
 
 #. TRANSLATORS: Menu item in Options > User Profile section
 #: Sources/Jazz2/UI/Menu/UserProfileOptionsSection.cpp:107
@@ -18921,39 +19021,39 @@ msgstr[1] "Esperando por {} mais jogadores"
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:408
 #, c++-format
 msgid "Finish in {} s"
-msgstr ""
+msgstr "Termina em {} s"
 
 #. TRANSLATORS: Spectator hint in multiplayer, an admin locked the camera of all spectators onto one player
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:579
 msgid "Camera locked by an admin"
-msgstr ""
+msgstr "Câmera trancado por um admin"
 
 #. TRANSLATORS: Spectator control hint in multiplayer, switches the camera to another player
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:583
 msgid "Switch player"
-msgstr ""
+msgstr "Trocar de jogador"
 
 #. TRANSLATORS: Spectator control hint in multiplayer, stops following and lets the spectator move the camera
 #. TRANSLATORS: Shown in the HUD while a spectator moves the camera by hand in multiplayer
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:586
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:753
 msgid "Free camera"
-msgstr ""
+msgstr "Câmera livre"
 
 #. TRANSLATORS: Spectator control hint in multiplayer, the movement keys move the camera
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:591
 msgid "Move camera"
-msgstr ""
+msgstr "Mover câmera"
 
 #. TRANSLATORS: Spectator control hint in multiplayer, holding Run moves the camera faster
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:593
 msgid "Faster"
-msgstr ""
+msgstr "Mais rápido"
 
 #. TRANSLATORS: Spectator control hint in multiplayer, locks the camera onto a player
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:596
 msgid "Follow player"
-msgstr ""
+msgstr "Seguir jogador"
 
 #. TRANSLATORS: Spectator control hint in multiplayer, shown after the request to join the game was sent
 #. TRANSLATORS: Shown in the middle of the screen while a spectator holds the button to join the game in multiplayer
@@ -18961,54 +19061,54 @@ msgstr ""
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:627
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:769
 msgid "Joining..."
-msgstr ""
+msgstr "Se juntando..."
 
 #. TRANSLATORS: Spectator control hint in multiplayer, shown while the button to join the game is held
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:605
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:627
 msgid "Keep holding"
-msgstr ""
+msgstr "Continue segurando"
 
 #. TRANSLATORS: Spectator control hint in multiplayer, holding Fire joins the game
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:608
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:627
 msgid "Hold to join"
-msgstr ""
+msgstr "Segure para se juntar"
 
 #. TRANSLATORS: Shown in the HUD above the name of the player an admin locked the camera of all spectators onto in multiplayer
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:733
 msgid "Admin spotlight"
-msgstr ""
+msgstr "Destaque do admin"
 
 #. TRANSLATORS: Shown in the HUD above the name of the player a spectator is watching in multiplayer
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:735
 msgid "Watching"
-msgstr ""
+msgstr "Assistindo"
 
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:769
 msgid "Joining the game"
-msgstr ""
+msgstr "Se juntando à partida"
 
 #. TRANSLATORS: Column header in the final standings shown at the end of a multiplayer round (race finishing time), keep it short
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1166
 msgid "Time"
-msgstr ""
+msgstr "Tempo"
 
 #. TRANSLATORS: Column header in the final standings shown at the end of a multiplayer round (number of kills), keep it short
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1171
 msgid "Kills"
-msgstr ""
+msgstr "Abates"
 
 #. TRANSLATORS: Title of the results board shown at the end of a multiplayer round
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1218
 msgid "Final standings"
-msgstr ""
+msgstr "Últimos de pé"
 
 #. TRANSLATORS: Row of a team in the final standings shown at the end of a multiplayer round, {} is the team color name in English (Blue, Red, Green or Yellow)
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1234
 #, c++-format
 msgid "{} team"
-msgstr ""
+msgstr "Equipe {}"
 
 #. TRANSLATORS: Hint in the multiplayer lobby, "Up/Down" are the arrow keys or directions on the gamepad, keep the color tags \f[c:#d0705d] and \f[/c] as they are
 #: Sources/Jazz2/UI/Multiplayer/MpInGameLobby.cpp:227
@@ -19129,6 +19229,12 @@ msgid ""
 "Make sure all necessary files\n"
 "are accessible and try it again."
 msgstr ""
+"\f[c:#704a4a]Não foi possível abrir a fase no editor!\f[/c]\n"
+"\n"
+"\n"
+"Certifique-se que tenha todos os\n"
+"arquivos necessários são acessíveis\n"
+"e tente novamente."
 
 #: Sources/Main.cpp:1150 Sources/Main.cpp:1225
 msgid ""
@@ -19465,6 +19571,11 @@ msgid ""
 "The level requires scripting, which is not allowed.\n"
 "Please enable it in the options and try it again."
 msgstr ""
+"\f[c:#704a4a]Não foi possível conectar-se ao servidor!\f[/c]\n"
+"\n"
+"\n"
+"A fase requer scripting, que não é permitido.\n"
+"Por favor, ative nas opções e tente novamente."
 
 #: Sources/Main.cpp:2007
 #, c++-format
