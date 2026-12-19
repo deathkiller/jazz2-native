@@ -3668,7 +3668,7 @@ msgctxt "editor"
 msgid ""
 "Weapons that break the tile, a Freezer shot covers it in ice when Freezer "
 "isn't chosen"
-msgstr "Armi che rompono il tile, un colpo di congelatore lo copre di ghiaccio se il congelatore non è scelto"
+msgstr "Armi che rompono il tile, un colpo di Freezer lo copre di ghiaccio se Freezer non è scelto"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:86
 msgctxt "editor"
@@ -4011,7 +4011,7 @@ msgstr "Rimbalzo"
 #: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:205
 msgctxt "editor"
 msgid "Tile that Blaster shots bounce off."
-msgstr "Tile su cui rimbalzano i colpi del blaster."
+msgstr "Tile su cui rimbalzano i colpi del Blaster."
 
 #. TRANSLATORS: Name of an event, a tile modifier that makes the player slide
 #: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:207
@@ -14788,7 +14788,7 @@ msgctxt "editor"
 msgid ""
 "It doesn't fire while the player walks, runs or hangs on a pole, as the "
 "thunderbolt"
-msgstr "Non spara mentre il giocatore cammina, corre o è appeso a un palo, come il fulmine"
+msgstr "Non spara mentre il giocatore cammina, corre o è appeso a un palo, come il Thunderbolt"
 
 #. TRANSLATORS: Checkbox in the Weapons dialog, the muzzle of the gun flashes
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1095
@@ -15187,7 +15187,7 @@ msgstr "Lo sprite mostra l'altro lato verso la direzione in cui vola il colpo"
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1351
 msgctxt "editor"
 msgid "The sprite is upside down, as half of the bolts of the thunderbolt"
-msgstr "Lo sprite è capovolto, come metà delle saette del fulmine"
+msgstr "Lo sprite è capovolto, come metà delle saette del Thunderbolt"
 
 #. TRANSLATORS: In the Weapons dialog, a sprite that is an image of the level, followed by its number
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1440
@@ -15361,7 +15361,7 @@ msgctxt "editor"
 msgid ""
 "Each shot takes this sprite or the first one at random, as the thunderbolt "
 "has two bolts"
-msgstr "Ogni colpo usa a caso questo sprite o il primo, come il fulmine che ha due saette"
+msgstr "Ogni colpo usa a caso questo sprite o il primo, come il Thunderbolt che ha due saette"
 
 #. TRANSLATORS: Label in the Weapons dialog, the sprite of the powered-up shot
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1873
