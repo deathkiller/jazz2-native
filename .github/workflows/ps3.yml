@@ -29,6 +29,11 @@ jobs:
       # PSL1GHT is deliberately NOT set job-wide, because the two halves of this workflow mean different
       # things by it and one value cannot serve both - see the install and configure steps below.
       PS3DEV: /opt/ps3dev
+      # Unlike the compilers, PSL1GHT is not part of the nightly asset - step 8 below builds it from its
+      # master branch, so it has to be pinned here. Its 90882e3a (2026-12-17) replaced cgcomp and its
+      # program format with rsx-cgc's "RSXS" containers, which RsxShaderProgram and the microcode in
+      # RsxGeneratedShaders.h do not understand yet. This is the last commit before that change.
+      PSL1GHT_COMMIT: b457f9554e53d45cc8e475624c3fa0c26200385c
 
     steps:
     - name: 'Checkout Repository'
@@ -62,7 +67,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: /opt/ps3dev
-        key: ps3dev-${{ steps.toolchain.outputs.tag }}
+        key: ps3dev-${{ steps.toolchain.outputs.tag }}-psl1ght-${{ env.PSL1GHT_COMMIT }}
 
     - name: 'Install Dependencies'
       run: |
@@ -111,6 +116,9 @@ jobs:
         export PATH="${PS3DEV}/bin:${PS3DEV}/ppu/bin:${PS3DEV}/spu/bin:${PATH}"
         git clone --depth 1 https://github.com/ps3dev/ps3toolchain /tmp/ps3toolchain
         cd /tmp/ps3toolchain
+        # download.sh keeps an archive that is already there (PSL1GHT's has no checksum to verify), so
+        # placing the pinned snapshot under the name step 8 asks for replaces the master tarball
+        curl -fsSL -o ./archives/psl1ght.tar.gz "https://github.com/ps3dev/PSL1GHT/tarball/${PSL1GHT_COMMIT}"
         ./toolchain.sh 8 9
 
     - name: 'Configure CMake'

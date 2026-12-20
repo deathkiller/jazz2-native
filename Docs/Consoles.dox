@@ -1944,10 +1944,21 @@ export PATH=$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH
 curl -L -o ps3dev.tar.gz https://github.com/ps3dev/ps3toolchain/releases/download/<nightly>/ps3dev-linux-X64.tar.gz
 tar xzf ps3dev.tar.gz -C $(dirname $PS3DEV)
 
-# PSL1GHT and the host tools (step 8), then the portlibs (step 9)
+# PSL1GHT and the host tools (step 8), then the portlibs (step 9); PSL1GHT is pinned (see below)
 git clone --depth 1 https://github.com/ps3dev/ps3toolchain
-cd ps3toolchain && ./toolchain.sh 8 9
+cd ps3toolchain
+curl -L -o archives/psl1ght.tar.gz https://github.com/ps3dev/PSL1GHT/tarball/b457f9554e53d45cc8e475624c3fa0c26200385c
+./toolchain.sh 8 9
 @endcode
+
+@m_class{m-block m-warning}
+
+@par PSL1GHT is pinned to the cgcomp era
+Step 8 otherwise builds PSL1GHT's master, which since 90882e3a (2026-12-17) replaced `cgcomp` and its
+program format with `rsx-cgc` and "RSXS" containers. The RSX backend and the microcode embedded in
+`RsxGeneratedShaders.h` still use the old format and do not compile against it. Placing the pinned
+snapshot as `archives/psl1ght.tar.gz` works because `download.sh` keeps an archive that already exists.
+The CI workflow pins the same commit (`PSL1GHT_COMMIT` in `.github/workflows/ps3.yml`).
 
 @m_class{m-block m-warning}
 
