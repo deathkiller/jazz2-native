@@ -584,7 +584,7 @@ function(ncine_apply_compiler_options target)
 	else() # GCC and LLVM
 		target_compile_options(${target} PRIVATE 
 			"-Wall" "-Wextra"
-			"-Winit-self" "-Wno-old-style-cast" "-Wno-unused-parameter" "-Wno-variadic-macros"
+			"-Winit-self" "$<$<COMPILE_LANGUAGE:CXX>:-Wno-old-style-cast>" "-Wno-unused-parameter" "-Wno-variadic-macros"
 			"-Wno-multichar" "-Wno-switch" "-Wno-unknown-pragmas"
 			# `-Werror=return-type` doesn't work on nvcc, use it just for C and C++
 			"$<$<OR:$<STREQUAL:$<TARGET_PROPERTY:LINKER_LANGUAGE>,C>,$<STREQUAL:$<TARGET_PROPERTY:LINKER_LANGUAGE>,CXX>>:-Werror=return-type>"
@@ -592,7 +592,7 @@ function(ncine_apply_compiler_options target)
 			"-fno-strict-aliasing")
 		if(NOT PLATFORM_DOS)
 			# Not on MS-DOS, the COFF objects of DJGPP have no symbol visibility
-			target_compile_options(${target} PRIVATE "-fvisibility=hidden" "-fvisibility-inlines-hidden")
+			target_compile_options(${target} PRIVATE "-fvisibility=hidden" "$<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>")
 		endif()
 
 		if(ARGS_ALLOW_EXCEPTIONS)
@@ -601,7 +601,7 @@ function(ncine_apply_compiler_options target)
 			target_compile_options(${target} PRIVATE "-fno-exceptions")
 		endif()
 		if(ARGS_DISABLE_RTTI)
-			target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>")
+			target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-fno-rtti>")
 		endif()
 		if(DEATH_USE_FAST_MATH)
 			target_compile_options(${target} PRIVATE $<$<CONFIG:Release>:-ffast-math>)
@@ -679,7 +679,7 @@ function(ncine_apply_compiler_options target)
 		if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
 			target_compile_options(${target} PRIVATE "-fdiagnostics-color=auto")
 			target_compile_options(${target} PRIVATE "-Wno-long-long" "-Wno-ignored-qualifiers"
-				"-Wcast-align"  "-Wno-reorder" "-Wno-sign-compare" "-Wno-free-nonheap-object" "-Wdouble-promotion"
+				"-Wcast-align"  "$<$<COMPILE_LANGUAGE:CXX>:-Wno-reorder>" "-Wno-sign-compare" "-Wno-free-nonheap-object" "-Wdouble-promotion"
 				"$<$<STREQUAL:$<TARGET_PROPERTY:LINKER_LANGUAGE>,CXX>:-Wzero-as-null-pointer-constant>")
 
 			target_compile_options(${target} PRIVATE $<$<CONFIG:Debug>:-fvar-tracking-assignments>)

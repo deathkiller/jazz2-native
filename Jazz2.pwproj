@@ -1,0 +1,31 @@
+{
+  "Name": "Jazz² Resurrection",
+  "Icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB2ElEQVR42sVXMVbEIBClS5EjWHgECwpLC49gYWlHY2mxh7Cw2Iq3R7DYA3gACwsLS4/hAVgGGD6ERDcrsLw3byCb8P/8PyRvxYohbShxMxibNeUwV/H3hkMx4Phy5fPmMsxBiO5rQUQy8PB6S8CUKegarSOhTJWKQyYVp8AUTKogVFsJknhaLYP6jGvVVSD/UTUA02tMrLoKJD82HQWD8JzylFhVBWQKRFbYHEHs3GeQ4HWV6qMFYUOVrdELGTGbq1WfK1E2ZfoeUBStwAtF7gZBlUYCdt3sJVQoQWC7CxF9/7h2a0uiY/UeFAESdZtvsXrzQEHAFDzvRCAAIrYdCYwCkoMEwEfRjoAMoXMS7H8E17gXcRogsvr+3Ju3/dbsnp/M5vHegXk7mEhsQrqH7nVhn6NYfURleEjPbKAtCBRADxTHkckXRI4cOgXOm3AC/s4EFhoRRI4mIYPkKQHp3wFLTVj0gpzrHybxpx3su/n54iBv3eZTEvB/chJQOe+xzgbeINixSAJHECchKeBEcFiRKcCECBAkshMwB6h4/o/zjygtKEmkgLX/M0hYUPbAKPp8lpUnwSoweJ/PcSQBJfqDByvYhrYfoV9V8CTOR8CROIf8btQ6Ygfbl2HhTUjYKwAAAABJRU5ErkJggg==",
+  "Package": "jazz2-resurrection",
+  "SourceLanguage": "en",
+  "BasePath": ".",
+  "Catalogs": "Content/Translations/*.po",
+  "Sources": [
+    {
+      "Parser": "cpp",
+      "Paths": [
+        "Sources/Jazz2",
+        ".fake/Translations",
+        "Sources/Main.cpp"
+      ],
+      "Keywords": [
+        "_",
+        "_n:1,2",
+        "_x:1c,2",
+        "_nx:1c,2,3",
+        "_f",
+        "_fn:1,2",
+        "_fx:1c,2",
+        "_fnx:1c,2,3"
+      ],
+      "Comments": "TRANSLATORS:"
+    }
+  ],
+  "Exclude": [],
+  "GeneratorHeader": false
+}

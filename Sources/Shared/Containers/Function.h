@@ -477,9 +477,9 @@ namespace Death { namespace Containers {
 #endif
 		_call{other._call}
 	{
-		// Move out the other instance, if it's heap-allocated data
-		if(!_call && _storage.functor.call)
-			other._storage.functor.call = nullptr;
+		// The other instance is left empty, also with a functor stored inline - it would stay callable otherwise
+		other._call = nullptr;
+		other._storage.functor.call = nullptr;
 	}
 
 	inline FunctionData::~FunctionData() {
@@ -489,9 +489,18 @@ namespace Death { namespace Containers {
 	}
 
 	inline FunctionData& FunctionData::operator=(FunctionData&& other) noexcept {
-		using Death::swap;
-		swap(other._storage, _storage);
-		swap(other._call, _call);
+		if (this != &other) {
+			// The previous function is released now, not with the other instance, which is left empty
+			Storage previous = _storage;
+			const bool previousAllocated = isAllocated();
+			_storage = other._storage;
+			_call = other._call;
+			other._call = nullptr;
+			other._storage.functor.call = nullptr;
+			if (previousAllocated) {
+				previous.functor.free(previous);
+			}
+		}
 		return *this;
 	}
 
