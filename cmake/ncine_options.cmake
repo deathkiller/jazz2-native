@@ -236,6 +236,7 @@ endif()
 
 if(EMSCRIPTEN)
 	option(NCINE_WITH_THREADS "Enable Emscripten Pthreads support" OFF)
+	set(NCINE_ARCH_EXTENSIONS "" CACHE STRING "Specifies WebAssembly features for code generation (simd128 needs Chrome 91, Firefox 89 or Safari 16.4)")
 elseif(PLATFORM_N64 OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_MORPHOS OR PLATFORM_DOS)
 	# Single-threaded:
 	#  - PS2: threads from libpthreadglue never get scheduled

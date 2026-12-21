@@ -22,8 +22,15 @@
 #		include <sys/file.h>	// For flock()
 #	endif
 #endif
+#if defined(DEATH_TARGET_EMSCRIPTEN)
+#	include <emscripten/emscripten.h>
+#endif
 
 using namespace Death::Containers;
+
+#if defined(DEATH_TARGET_EMSCRIPTEN)
+EM_JS_DEPS(deathFileStream, "$FS");
+#endif
 
 namespace Death { namespace IO {
 //###==##====#=====--==~--~=~- --- -- -  -  -   -
@@ -140,6 +147,10 @@ namespace Death { namespace IO {
 		if (_fileDescriptor >= 0) {
 			std::int32_t fileDescriptor = _fileDescriptor;
 			_fileDescriptor = -1;
+#	if defined(DEATH_TARGET_EMSCRIPTEN)
+			// What a page writes where its save dialogs put files goes to the user, see the web FileDialog of Death::UI
+			bool saved = (_path.hasPrefix("/$s/") && (::fcntl(fileDescriptor, F_GETFL) & O_ACCMODE) != O_RDONLY);
+#	endif
 			if (::close(fileDescriptor) >= 0) {
 #	if defined(DEATH_TRACE_VERBOSE_IO)
 				LOGB("File \"{}\" closed", _path);
@@ -149,6 +160,39 @@ namespace Death { namespace IO {
 				LOGW("Failed to close file \"{}\"", _path);
 #	endif
 			}
+#	if defined(DEATH_TARGET_EMSCRIPTEN)
+			if (saved) {
+				// Only the path a dialog gave, into the file chosen in the browser where it could choose one, otherwise as a download
+				MAIN_THREAD_EM_ASM({
+					var path = UTF8ToString($0);
+					var handles = (Module["deathSaveHandles"] || {});
+					if (!(path in handles)) {
+						return;
+					}
+					var data = FS.readFile(path);
+					var handle = handles[path];
+					if (handle) {
+						handle.createWritable().then(function(stream) {
+							return stream.write(data).then(function() {
+								return stream.close();
+							});
+						}).catch(function(error) {
+							console.error("The file couldn't be saved: " + error);
+						});
+					} else {
+						var link = document.createElement("a");
+						link.href = URL.createObjectURL(new Blob([data]));
+						link.download = path.substring(path.lastIndexOf("/") + 1);
+						document.body.appendChild(link);
+						link.click();
+						link.remove();
+						setTimeout(function() {
+							URL.revokeObjectURL(link.href);
+						}, 30000);
+					}
+				}, _path.data());
+			}
+#	endif
 		}
 #endif
 

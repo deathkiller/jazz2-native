@@ -70,6 +70,10 @@
 #	endif
 #endif
 
+#if defined(DEATH_TARGET_EMSCRIPTEN)
+EM_JS_DEPS(deathFileSystem, "$FS,$IDBFS");
+#endif
+
 #if defined(DEATH_TARGET_N64)
 // The POSIX face of libdragon's own directory API: dir_findfirst()/dir_findnext() walk by PATH rather
 // than by handle, so the handle here is the remembered path plus one entry of read-ahead - the lookahead

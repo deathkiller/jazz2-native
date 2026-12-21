@@ -41,10 +41,6 @@
 #endif
 
 /* Beginning of xxh_x86dispatch.c */
-#if defined (__cplusplus)
-extern "C" {
-#endif
-
 #ifdef XXH_X86DISPATCH
 
 #ifndef XXH_HAS_INCLUDE
@@ -8083,10 +8079,6 @@ XXH3_128bits_update_dispatch(XXH_NOESCAPE XXH3_state_t* state, XXH_NOESCAPE cons
 
 #endif
 /*! @} */
-
-#if defined (__cplusplus)
-}
-#endif
 /* End of xxh_x86dispatch.h */
 
 namespace Death { namespace Cryptography {
