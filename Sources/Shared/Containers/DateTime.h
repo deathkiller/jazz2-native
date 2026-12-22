@@ -440,9 +440,8 @@ namespace Death { namespace Containers {
 			return TimeSpan(GetValue() * n);
 		}
 
-		constexpr TimeSpan& operator-() noexcept {
-			_value = -GetValue();
-			return *this;
+		constexpr TimeSpan operator-() const noexcept {
+			return TimeSpan(-GetValue());
 		}
 
 		constexpr bool operator!() const noexcept {
@@ -484,6 +483,7 @@ namespace Death { namespace Containers {
 	}
 
 	inline DateTime::DateTime(const Tm& tm) noexcept
+		: _time(INT64_MIN)
 	{
 		Set(tm);
 	}
@@ -506,11 +506,13 @@ namespace Death { namespace Containers {
 	}
 
 	inline DateTime::DateTime(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour, std::int32_t minute, std::int32_t second, std::int32_t milliseconds) noexcept
+		: _time(INT64_MIN)
 	{
 		Set(year, month, day, hour, minute, second, milliseconds);
 	}
 
 	inline DateTime::DateTime(std::int32_t year, std::int32_t month, std::int32_t day, std::int32_t hour, std::int32_t minute, std::int32_t second, std::int32_t milliseconds, TimeZone tz) noexcept
+		: _time(INT64_MIN)
 	{
 		Set(year, month, day, hour, minute, second, milliseconds, tz);
 	}

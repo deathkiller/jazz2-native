@@ -39,9 +39,6 @@ namespace Jazz2::Actors::Enemies
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
-		float GetTurnLookAhead() const override {
-			return 31.0f;
-		}
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
 		void OnPersistState(ActorStateArchive& ar) override;
@@ -82,7 +79,6 @@ namespace Jazz2::Actors::Enemies
 #endif
 
 		float _attackTime;
-		bool _stuck;
 		std::uint8_t _extraLoops;
 
 		void Idle(float timeMult);

@@ -2,6 +2,7 @@
 #include "../../ILevelHandler.h"
 #include "../../Events/EventMap.h"
 #include "../Player.h"
+#include "../Weapons/ShotBase.h"
 
 #include "../../../nCine/Base/Random.h"
 
@@ -272,6 +273,20 @@ namespace Jazz2::Actors::Environment
 				}
 			}
 		}
+	}
+
+	bool RollingRock::OnHandleCollision(ActorBase* other)
+	{
+		// Shots push a rock that was already set off, a waiting one ignores them
+		if (_rockState == RockState::Rolling || _rockState == RockState::Done) {
+			auto* shotBase = runtime_cast<Weapons::ShotBase>(other);
+			if (shotBase != nullptr && shotBase->GetStrength() > 0) {
+				float speedX = _speedPerTick.X + shotBase->GetSpeed().X / TicksPerFrame * shotBase->GetStrength() * 0.125f;
+				StartRolling(speedX, _speedPerTick.Y, speedX < 0.0f ? -RollAcceleration : RollAcceleration);
+			}
+		}
+
+		return EnemyBase::OnHandleCollision(other);
 	}
 
 	void RollingRock::OnUpdateHitbox()

@@ -13,7 +13,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Bosses
 {
 	Queen::Queen()
-		: _state(StateWaiting), _ticks(0.0f), _idleTicks(FirstIdleTicks), _hits(0), _backstepLoops(0), _endText(0)
+		: _state(StateIdle), _ticks(0.0f), _idleTicks(FirstIdleTicks), _hits(0), _backstepLoops(0), _endText(0)
 	{
 	}
 
@@ -67,9 +67,7 @@ namespace Jazz2::Actors::Bosses
 
 	bool Queen::OnActivatedBoss()
 	{
-		MoveInstantly(_originPos, MoveType::Absolute | MoveType::Force);
-		_hits = 0;
-		EnterIdle(FirstIdleTicks);
+		// She already acts since the first player came close
 		return true;
 	}
 
@@ -109,6 +107,13 @@ namespace Jazz2::Actors::Bosses
 
 	void Queen::OnUpdate(float timeMult)
 	{
+		if (_state == StateGone) {
+			if (AdvanceDefeat(_ticks, timeMult)) {
+				_levelHandler->BeginLevelChange(this, ExitType::Boss);
+			}
+			return;
+		}
+
 		TileCollisionParams params = { TileDestructType::Weapon | TileDestructType::Speed, _speed.Y >= 0.0f, WeaponType::Blaster, 1 };
 		// Speed tiles break for whoever declares a speed, so she has to
 		params.Speed = 64.0f;
@@ -122,134 +127,138 @@ namespace Jazz2::Actors::Bosses
 
 		UpdateBlock();
 
-		if (_state != StateWaiting) {
-			float ticks = timeMult * TicksPerFrame;
+		float ticks = timeMult * TicksPerFrame;
 
-			switch (_state) {
-				case StateIdle: {
-					if (IsPlayerInRegion()) {
-						_idleTicks -= ticks;
-						if (_idleTicks < 0.0f || _hits >= HitsForBackstep) {
-							ChooseAction();
-						}
+		switch (_state) {
+			case StateIdle: {
+				if (IsPlayerInRegion()) {
+					_idleTicks -= ticks;
+					if (_idleTicks < 0.0f || _hits >= HitsForBackstep) {
+						ChooseAction();
 					}
-					break;
 				}
-				case StateScream: {
-					_ticks += ticks;
-
-					// Every player is pushed away, harder on Hard
-					float push = (GetDifficultyIndex() == 2 ? 2.0f : 1.0f) * TicksPerFrame * timeMult;
-					auto players = _levelHandler->GetPlayers();
-					for (auto* player : players) {
-						if (player->GetHealth() <= 0) {
-							continue;
-						}
-
-						player->MoveInstantly(Vector2f(-push, 0.0f), MoveType::Relative);
-						// Resync the push to the owning client, otherwise remote players aren't affected in multiplayer
-						_levelHandler->HandlePlayerPushed(player);
-					}
-
-					if (_ticks >= ScreamTicks) {
-						EnterIdle(ShortIdleTicks);
-					}
-					break;
-				}
-				case StateStomp: {
-					_ticks += ticks;
-					if (_ticks >= StompTicks) {
-						Player* player = FindNearestPlayer(StompRangeSqr);
-						if (player != nullptr) {
-							std::shared_ptr<Brick> brick = std::make_shared<Brick>();
-							brick->OnActivated(ActorActivationDetails(
-								_levelHandler,
-								Vector3i((std::int32_t)player->GetPos().X, (std::int32_t)(_originPos.Y - BrickHeight), _renderer.GetLayer() - 20)
-							));
-							_levelHandler->AddActor(Death::move(brick));
-						}
-
-						_levelHandler->ShakeCameraViewNear(_pos, 20.0f);
-						EnterIdle(LongIdleTicks);
-					}
-					break;
-				}
-				case StateBackstep: {
-					_ticks += ticks;
-					if (_backstepLoops == 2) {
-						// The step is spread over the first loop, so she doesn't jump back at its end
-						MoveInstantly(Vector2f(BackstepDistance * ticks / BackstepLoopTicks, 0.0f), MoveType::Relative | MoveType::Force);
-					}
-					if (_ticks >= BackstepLoopTicks) {
-						_ticks -= BackstepLoopTicks;
-						_backstepLoops--;
-						if (_backstepLoops < 1) {
-							EnterIdle(ShortIdleTicks);
-						} else {
-							// After the step it checks for ground under her
-							float oldX = _pos.X - BackstepDistance;
-							if (!IsSolidAt(oldX + 18.0f, _pos.Y)) {
-								_state = StateLedge;
-								_ticks = 0.0f;
-								SetShielded(false);
-								SetTransition((AnimState)1073741827, false);
-							} else {
-								SetTransition((AnimState)1073741826, false);
-							}
-						}
-					}
-					break;
-				}
-				case StateLedge: {
-					_ticks += ticks;
-					// The fall starts once the ledge animation has played
-					if (_ticks >= LedgeTicks || _currentTransition == nullptr) {
-						_state = StateFalling;
-						SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset, false);
-						MoveInstantly(Vector2f(2.0f, 0.0f), MoveType::Relative | MoveType::Force);
-						_speed.X = FallSpeedX;
-						_speed.Y = 0.0f;
-						SetAnimation(AnimState::Fall);
-					}
-					break;
-				}
-				case StateFalling: {
-					_speed.X *= std::pow(15.0f / 16.0f, ticks);
-					_speed.Y += Gravity * timeMult;
-
-					if (FindSpring()) {
-						_state = StateFlung;
-						_ticks = 0.0f;
-						_speed.X = 0.0f;
-						_speed.Y = -LaunchSpeed;
-						SetState(ActorState::CollideWithTileset, true);
-						SetAnimation(AnimState::Fall);
-						PlaySfx("Spring"_s);
-					}
-					break;
-				}
-				case StateFlung: {
-					_ticks += ticks;
-					_speed.Y = -LaunchSpeed;
-
-					if (_ticks >= FlightTicks) {
-						StringView text = _levelHandler->GetLevelText(_endText);
-						_levelHandler->ShowLevelText(text);
-						DecreaseHealth(INT32_MAX);
-					}
-					break;
-				}
+				break;
 			}
+			case StateScream: {
+				_ticks += ticks;
 
-			// The players cannot get past a wall in front of her
-			if (_state != StateWaiting) {
+				// Every player is pushed away, harder on Hard
+				float push = (GetDifficultyIndex() == 2 ? 2.0f : 1.0f) * TicksPerFrame * timeMult;
 				auto players = _levelHandler->GetPlayers();
 				for (auto* player : players) {
-					float limit = _pos.X - WallDistance;
-					if (player->GetHealth() > 0 && player->GetPos().X > limit) {
-						player->MoveInstantly(Vector2f(limit - player->GetPos().X, 0.0f), MoveType::Relative);
+					if (player->GetHealth() <= 0) {
+						continue;
+					}
+
+					player->MoveInstantly(Vector2f(-push, 0.0f), MoveType::Relative);
+					// Resync the push to the owning client, otherwise remote players aren't affected in multiplayer
+					_levelHandler->HandlePlayerPushed(player);
+				}
+
+				if (_ticks >= ScreamTicks) {
+					EnterIdle(ShortIdleTicks);
+				}
+				break;
+			}
+			case StateStomp: {
+				_ticks += ticks;
+				if (_ticks >= StompTicks) {
+					Player* player = FindNearestPlayer(StompRangeSqr);
+					if (player != nullptr) {
+						std::shared_ptr<Brick> brick = std::make_shared<Brick>();
+						brick->OnActivated(ActorActivationDetails(
+							_levelHandler,
+							Vector3i((std::int32_t)player->GetPos().X, (std::int32_t)(_originPos.Y - BrickHeight), _renderer.GetLayer() - 20)
+						));
+						_levelHandler->AddActor(Death::move(brick));
+					}
+
+					_levelHandler->ShakeCameraViewNear(_pos, 20.0f);
+					EnterIdle(LongIdleTicks);
+				}
+				break;
+			}
+			case StateBackstep: {
+				_ticks += ticks;
+				if (_backstepLoops == 2) {
+					// The step is spread over the first loop, so she doesn't jump back at its end
+					MoveInstantly(Vector2f(BackstepDistance * ticks / BackstepLoopTicks, 0.0f), MoveType::Relative | MoveType::Force);
+				}
+				if (_ticks >= BackstepLoopTicks) {
+					_ticks -= BackstepLoopTicks;
+					_backstepLoops--;
+					if (_backstepLoops < 1) {
+						EnterIdle(ShortIdleTicks);
+					} else {
+						// After the step it checks for ground under her
+						float oldX = _pos.X - BackstepDistance;
+						if (!IsSolidAt(oldX + 18.0f, _pos.Y)) {
+							_state = StateLedge;
+							_ticks = 0.0f;
+							SetShielded(false);
+							SetTransition((AnimState)1073741827, false);
+						} else {
+							SetTransition((AnimState)1073741826, false);
+						}
 					}
 				}
+				break;
+			}
+			case StateLedge: {
+				_ticks += ticks;
+				// The fall starts once the ledge animation has played
+				if (_ticks >= LedgeTicks || _currentTransition == nullptr) {
+					_state = StateFalling;
+					SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset, false);
+					MoveInstantly(Vector2f(2.0f, 0.0f), MoveType::Relative | MoveType::Force);
+					_speed.X = FallSpeedX;
+					_speed.Y = 0.0f;
+					SetAnimation(AnimState::Fall);
+				}
+				break;
+			}
+			case StateFalling: {
+				_speed.X *= std::pow(15.0f / 16.0f, ticks);
+				_speed.Y += Gravity * timeMult;
+
+				if (FindSpring()) {
+					_state = StateFlung;
+					_ticks = 0.0f;
+					_speed.X = 0.0f;
+					_speed.Y = -LaunchSpeed;
+					SetState(ActorState::CollideWithTileset, true);
+					SetAnimation(AnimState::Fall);
+					PlaySfx("Spring"_s);
+				}
+				break;
+			}
+			case StateFlung: {
+				_ticks += ticks;
+				_speed.Y = -LaunchSpeed;
+
+				if (_ticks >= FlightTicks) {
+					StringView text = _levelHandler->GetLevelText(_endText);
+					_levelHandler->ShowLevelText(text);
+
+					// She is gone, but the level goes on for a while
+					_state = StateGone;
+					_ticks = 0.0f;
+					_speed = Vector2f::Zero;
+					SetShielded(true);
+					SetState(ActorState::IsSolidObject | ActorState::CollideWithTileset | ActorState::CollideWithOtherActors, false);
+					_renderer.SetDrawEnabled(false);
+					return;
+				}
+				break;
+			}
+		}
+
+		// The players cannot get past a wall in front of her
+		auto players = _levelHandler->GetPlayers();
+		for (auto* player : players) {
+			float limit = _pos.X - WallDistance;
+			if (player->GetHealth() > 0 && player->GetPos().X > limit) {
+				player->MoveInstantly(Vector2f(limit - player->GetPos().X, 0.0f), MoveType::Relative);
 			}
 		}
 	}
@@ -266,9 +275,7 @@ namespace Jazz2::Actors::Bosses
 			}
 
 			// Hits only count while she is not shielded
-			if (_state != StateWaiting) {
-				_hits++;
-			}
+			_hits++;
 		}
 
 		return BossBase::OnHandleCollision(other);
@@ -294,10 +301,8 @@ namespace Jazz2::Actors::Bosses
 
 	void Queen::ChooseAction()
 	{
-		// The hits are spent on whichever action follows, otherwise she acts again the moment she is idle
-		std::int32_t hits = _hits;
-		_hits = 0;
-		if (hits < HitsForBackstep) {
+		// Only a backstep spends the hits, so she acts again the moment she is idle until it comes
+		if (_hits < HitsForBackstep) {
 			if (Random().Next(0, 2) == 0) {
 				StartScream();
 			} else {
@@ -339,7 +344,7 @@ namespace Jazz2::Actors::Bosses
 		_ticks = 0.0f;
 		_hits = 0;
 		_backstepLoops = 2;
-		SetShielded(false);
+		SetShielded(true);
 		SetTransition((AnimState)1073741826, false);
 	}
 

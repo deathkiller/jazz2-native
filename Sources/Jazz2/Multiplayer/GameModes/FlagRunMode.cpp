@@ -32,17 +32,36 @@ namespace Jazz2::Multiplayer::GameModes
 		SmallVector<CapturePointInfo, 0> points;
 		ctx.FindCapturePoints(points);
 		for (const auto& point : points) {
-			_capturePoints.push_back(point.Pos);
+			_capturePoints.push_back(pair(point.Pos, (std::uint8_t)GameModeObject::NeutralTeam));
 		}
 		_captures.clear();
-		if (_capturePoints.empty()) {
-			// A level not made for Flag Run, the flag waits at a spawn point
-			ctx.FindSpawnPoints(_capturePoints);
-		}
 
 		auto& objects = ctx.GetGameModeObjects();
 		objects.clear();
 		AddTeamBases(ctx, GameModeObjectType::Base, _basePos);
+		if (_capturePoints.empty()) {
+			// A level not made for Flag Run, the flag waits at the spawn points, where only the enemies of the nearest base can take it
+			SmallVector<Vector2f, 0> spawnPoints;
+			ctx.FindSpawnPoints(spawnPoints);
+			std::uint8_t teamCount = ctx.GetTeamCount();
+			bool hasFlag[MaxTeamCount] = {};
+			for (auto pos : spawnPoints) {
+				std::uint8_t nearestTeam = 0;
+				for (std::uint8_t team = 1; team < teamCount; team++) {
+					if ((pos - _basePos[team]).SqrLength() < (pos - _basePos[nearestTeam]).SqrLength()) {
+						nearestTeam = team;
+					}
+				}
+				hasFlag[nearestTeam] = true;
+				_capturePoints.push_back(pair(pos, nearestTeam));
+			}
+			if (std::count(hasFlag, hasFlag + teamCount, true) < 2) {
+				// All on one side, so anyone can take it
+				for (auto& point : _capturePoints) {
+					point.second() = GameModeObject::NeutralTeam;
+				}
+			}
+		}
 		RebuildFlags(ctx, Vector2f::Zero, GameModeObject::NeutralTeam);
 		ctx.SyncTeamScores();
 	}
@@ -64,8 +83,8 @@ namespace Jazz2::Multiplayer::GameModes
 				}
 				const Vector2f* touched = nullptr;
 				for (const auto& point : _capturePoints) {
-					if ((player->GetPos() - point).Length() <= TouchRadius) {
-						touched = &point;
+					if (point.second() != ctx.GetPlayerState(player).Team && (player->GetPos() - point.first()).Length() <= TouchRadius) {
+						touched = &point.first();
 						break;
 					}
 				}
@@ -122,16 +141,11 @@ namespace Jazz2::Multiplayer::GameModes
 				}
 			}
 		}
-		std::uint8_t teamCount = ctx.GetTeamCount();
-		for (std::uint8_t team = 0; team < teamCount; team++) {
-			if (team == state.Team || (carrier->GetPos() - _basePos[team]).Length() > TouchRadius) {
-				continue;
-			}
 
+		// As measured in JJ2+, the flag is delivered to the base of the carrier's own team
+		if (state.Team < ctx.GetTeamCount() && (carrier->GetPos() - _basePos[state.Team]).Length() <= TouchRadius) {
 			std::uint32_t points = (secsLeft > 30.0f ? 3 : (secsLeft > 15.0f ? 2 : 1)) + _extraPoints;
-			if (state.Team < MaxTeamCount) {
-				_teamPoints[state.Team] += points;
-			}
+			_teamPoints[state.Team] += points;
 			AddPoints(ctx, carrier, (std::int32_t)points);
 			AddCapture(carrier);
 
@@ -139,7 +153,6 @@ namespace Jazz2::Multiplayer::GameModes
 			ReturnFlag(ctx);
 			ctx.SyncTeamScores();
 			ctx.CheckGameEnds();
-			break;
 		}
 	}
 
@@ -182,6 +195,9 @@ namespace Jazz2::Multiplayer::GameModes
 				nearest = nullptr;
 				break;
 			}
+			if (obj.Team == state.Team) {
+				continue;
+			}
 			float distance = (obj.Pos - player->GetPos()).SqrLength();
 			if (distance < nearestDistance) {
 				nearestDistance = distance;
@@ -194,7 +210,7 @@ namespace Jazz2::Multiplayer::GameModes
 
 		if (HasFlag(ctx, player, PlayerModeFlags::CarriesFlag)) {
 			// TRANSLATORS: Status shown in the HUD in Flag Run to the flag carrier, {} is number of seconds left
-			DrawStatusLine(hud, view, _f("Take the flag to an enemy base! {}", state.ModeCarried),
+			DrawStatusLine(hud, view, _f("Take the flag to your base! {}", state.ModeCarried),
 				state.ModeCarried <= 15 ? Colorf(0.68f, 0.36f, 0.36f) : UI::Font::DefaultColor);
 		}
 	}
@@ -249,7 +265,7 @@ namespace Jazz2::Multiplayer::GameModes
 			AddObject(ctx, GameModeObjectType::Flag, carrierTeam, carrierPos).CarrierPlayerIndex = _carrierIndex;
 		} else {
 			for (const auto& point : _capturePoints) {
-				AddObject(ctx, GameModeObjectType::Flag, GameModeObject::NeutralTeam, point);
+				AddObject(ctx, GameModeObjectType::Flag, point.second(), point.first());
 			}
 		}
 		ctx.SyncGameModeObjects();

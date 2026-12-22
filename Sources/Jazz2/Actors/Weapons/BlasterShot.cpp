@@ -1,6 +1,5 @@
 ﻿#include "BlasterShot.h"
 #include "../../ILevelHandler.h"
-#include "../../Events/EventMap.h"
 #include "../Player.h"
 #include "../Explosion.h"
 #include "../../Effects/EffectSystem.h"
@@ -15,6 +14,7 @@ namespace Jazz2::Actors::Weapons
 {
 	BlasterShot::BlasterShot()
 	{
+		_hitsWallsByCenter = true;
 	}
 
 	Task<bool> BlasterShot::OnActivatedAsync(const ActorActivationDetails& details)
@@ -29,13 +29,12 @@ namespace Jazz2::Actors::Weapons
 		async_await RequestMetadataAsync("Weapon/Blaster"_s);
 
 		AnimState state = AnimState::Idle;
-		_ricochetLimit = MaxTileRicochets;
 		if ((_upgrades & 0x01) != 0) {
-			_timeLeft = 30.0f * TicksToFrames;
+			_timeLeft = 32.0f * TicksToFrames;
 			state |= (AnimState)1;
 			_strength = 2;
 		} else {
-			_timeLeft = 35.0f * TicksToFrames;
+			_timeLeft = 37.0f * TicksToFrames;
 			_strength = 1;
 		}
 
@@ -156,16 +155,12 @@ namespace Jazz2::Actors::Weapons
 
 	void BlasterShot::OnHitWall(float timeMult)
 	{
-		auto events = _levelHandler->EventMap();
-		if (events != nullptr) {
-			std::uint8_t* eventParams;
-			switch (events->GetEventByPosition(_pos.X + _speed.X, _pos.Y + _speed.Y, &eventParams)) {
-				case EventType::ModifierRicochet:
-					TriggerRicochet(nullptr);
-					return;
-			}
+		if (TryRicochetOffTile()) {
+			return;
 		}
 
+		// It's in the wall already, the explosion isn't a step ahead
+		_speed = Vector2f::Zero;
 		DecreaseHealth(INT32_MAX);
 
 		PlaySfx("WallPoof"_s);

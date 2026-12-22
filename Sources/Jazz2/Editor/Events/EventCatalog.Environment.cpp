@@ -79,7 +79,7 @@ namespace Jazz2::Editor::EventCatalogParts
 			BoolField(_x("editor", "Frozen"), 2, 1).WithDescription(_x("editor", "Starts frozen, only fire melts it")),
 			BoolField(_x("editor", "Keep Speed X"), 2, 2).WithDescription(_x("editor", "The player keeps their horizontal speed")),
 			BoolField(_x("editor", "Keep Speed Y"), 2, 3).WithDescription(_x("editor", "The player keeps their vertical speed")),
-			UIntField(_x("editor", "Delay"), 3, 8, 0, 255).WithUnit(ParamUnit::Frames).WithDescription(_x("editor", "Time before it can launch again, 0 is 6 frames")),
+			UIntField(_x("editor", "Delay"), 3, 16, 0, UINT16_MAX).WithUnit(ParamUnit::Frames).WithDescription(_x("editor", "Time before it can launch again, 0 is 6 frames")),
 		};
 
 		// Kinds of bridges aren't translated
@@ -101,11 +101,11 @@ namespace Jazz2::Editor::EventCatalogParts
 			{ "Carrotus Fruit", 1 }, { "Ball", 2 }, { "Carrotus Grass", 3 }, { "Lab", 4 },
 			{ "Sonic", 5 }, { "Spike", 6 }, { "Spike Ball", 7 }
 		};
-		// A platform going round is at `cos, sin` of `sync * 90 - speed * time` degrees, see MovingPlatform::GetPhasePosition().
+		// A platform going round is at `cos, sin` of `(1 - sync) * 90 - speed * time` degrees, see MovingPlatform::GetPhasePosition().
 		// Mirrored, it turns the other way and starts at the mirrored quarter turn: 180 degrees minus it horizontally, minus
 		// it vertically. A swinging one hangs from its mount, it isn't mirrored right vertically.
-		static const std::int32_t ChainSyncMirrorX[] = { 0, 2 };
-		static const std::int32_t ChainSyncMirrorY[] = { 1, 3 };
+		static const std::int32_t ChainSyncMirrorX[] = { 1, 3 };
+		static const std::int32_t ChainSyncMirrorY[] = { 0, 2 };
 		static const EventParamField MovingPlatformFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties
 			EnumField(_x("editor", "Type"), 0, 8, PlatformTypes, 1),
@@ -200,7 +200,7 @@ namespace Jazz2::Editor::EventCatalogParts
 		static const ParamOption PinballBumperLooks[] = { { _x("editor", "500 Points"), 0 }, { _x("editor", "Carrot"), 1 } };
 		static const EventParamField PinballBumperFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties, a noun, how it looks
-			EnumField(_x("editor", "Look"), 0, 8, PinballBumperLooks).WithDescription(_x("editor", "Both give 500 points")),
+			EnumField(_x("editor", "Look"), 0, 8, PinballBumperLooks).WithDescription(_x("editor", "The first one gives its points only once, the other one gives a carrot now and then")),
 		};
 		// PinballBumper uses the look as the animation, PinballBumper.res has 2 of them
 		static const EventPreviewCase PinballBumperPreview[] = {
@@ -262,6 +262,27 @@ namespace Jazz2::Editor::EventCatalogParts
 		static const EventParamField AirboardGeneratorFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties
 			UIntField(_x("editor", "Delay"), 0, 8, 0, 255, 30).WithUnit(ParamUnit::Seconds).WithDescription(_x("editor", "Time before it gives another airboard")),
+		};
+
+		// The first parameter tells a copter that is already taken
+		static const EventParamField CopterFields[] = {
+			// TRANSLATORS: Parameter of an event in the event properties
+			UIntField(_x("editor", "Flight time"), 1, 8, 0, 9).WithUnit(ParamUnit::Seconds)
+				.WithDescription(_x("editor", "How long it flies since it appeared, 0 is 4 seconds, a generated one always takes 4 seconds")),
+		};
+
+		// TRANSLATORS: Choices of a parameter of an event (what a Cheshire cat does)
+		static const ParamOption CheshireKinds[] = { { _x("editor", "Hides from the player"), 0 }, { _x("editor", "Takes the player up"), 1 } };
+		static const EventParamField CheshireFields[] = {
+			// TRANSLATORS: Parameter of an event in the event properties, what a Cheshire cat does
+			EnumField(_x("editor", "Behavior"), 0, 8, CheshireKinds),
+			// TRANSLATORS: Parameter of an event in the event properties
+			UIntField(_x("editor", "Flight time"), 1, 8, 0, 255).WithUnit(ParamUnit::Seconds)
+				.WithDescription(_x("editor", "How long it takes the player up, 0 is 4 seconds, a generated one always takes 4 seconds")),
+		};
+		// The one that takes the player hovers higher, see Cheshire::OnActivatedAsync()
+		static const EventPreviewCase CheshirePreview[] = {
+			{ 0, "Object/Cheshire", 2 }, { EventPreviewCase::AnyValue, "Object/CheshireCarrier", 2, false, 0, -32 }
 		};
 
 		// Triggers set the rocks of their ID rolling, see RollingRock::OnTriggeredEvent()
@@ -335,7 +356,7 @@ namespace Jazz2::Editor::EventCatalogParts
 				_x("editor", "A bomb that explodes shortly after it appears."), BombFields, "Object/Bomb", 2, EventTraits::Object),
 			// TRANSLATORS: Name of an event, an object in the level
 			DescribeEvent(EventType::PinballBumper, "PinballBumper", _x("editor", "Pinball Bumper"), EventCategory::Environment,
-				_x("editor", "Bounces the player away and gives 500 points."), PinballBumperFields, "Object/PinballBumper", 0, EventTraits::Object)
+				_x("editor", "Bounces the player away."), PinballBumperFields, "Object/PinballBumper", 0, EventTraits::Object)
 				.WithPreviewCases(0, PinballBumperPreview),
 			// TRANSLATORS: Name of an event, an object in the level
 			DescribeEvent(EventType::PinballPaddle, "PinballPaddle", _x("editor", "Pinball Paddle"), EventCategory::Environment,
@@ -358,7 +379,7 @@ namespace Jazz2::Editor::EventCatalogParts
 				_x("editor", "Gives the player an airboard, then comes back after a while."), AirboardGeneratorFields, "Object/Airboard", std::uint32_t(AnimState::Default), EventTraits::Object),
 			// TRANSLATORS: Name of an event, short for helicopter, a propeller the player can grab to fly
 			DescribeEvent(EventType::Copter, "Copter", _x("editor", "Copter"), EventCategory::Environment,
-				_x("editor", "A copter the player can grab to fly for a while."), "Enemy/LizardFloat", 1, EventTraits::Object),
+				_x("editor", "A copter the player can grab to fly for a while."), CopterFields, "Enemy/LizardFloat", 1, EventTraits::Object),
 			// TRANSLATORS: Name of an event, a boulder
 			DescribeEvent(EventType::RollingRock, "RollingRock", _x("editor", "Rolling Rock"), EventCategory::Environment,
 				_x("editor", "A boulder that starts rolling when a trigger with its ID is touched."), RollingRockFields, "Object/RollingRock", std::uint32_t(AnimState::Idle), EventTraits::Object),
@@ -368,6 +389,10 @@ namespace Jazz2::Editor::EventCatalogParts
 			// TRANSLATORS: Name of an event, an object in the level
 			DescribeEvent(EventType::SwingingVine, "SwingingVine", _x("editor", "Swinging Vine"), EventCategory::Environment,
 				_x("editor", "A swinging vine the player can hang on."), "Object/SwingingVine", std::uint32_t(AnimState::Default), EventTraits::Object),
+			// TRANSLATORS: Name of an event, the grinning cat that vanishes from Alice in Wonderland
+			DescribeEvent(EventType::Cheshire, "Cheshire", _x("editor", "Cheshire Cat"), EventCategory::Environment,
+				_x("editor", "A cat that appears and vanishes near the player."), CheshireFields, "Object/Cheshire", 2, EventTraits::Object)
+				.WithPreviewCases(0, CheshirePreview),
 		};
 
 		return Events;

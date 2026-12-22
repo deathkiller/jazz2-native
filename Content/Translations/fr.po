@@ -15701,8 +15701,8 @@ msgstr "PC :"
 #. TRANSLATORS: Status shown in the HUD in Flag Run to the flag carrier, {} is number of seconds left
 #: Sources/Jazz2/Multiplayer/GameModes/FlagRunMode.cpp:195
 #, c++-format
-msgid "Take the flag to an enemy base! {}"
-msgstr "Apportez le drapeau à une base ennemie ! {}"
+msgid "Take the flag to your base! {}"
+msgstr "Apportez le drapeau à votre base ! {}"
 
 #. TRANSLATORS: Column header in the multiplayer scoreboard (points in modes that score other than by kills), keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/FlagRunMode.cpp:202 Sources/Jazz2/Multiplayer/GameModes/HeadHuntersMode.cpp:151 Sources/Jazz2/Multiplayer/GameModes/LastRabbitStandingMode.cpp:256
@@ -17177,8 +17177,8 @@ msgstr "Capture du drapeau où chaque élimination rapporte aussi des points. Ap
 
 #. TRANSLATORS: Description of Flag Run game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:180
-msgid "Pick up the flag at a capture point and carry it into an enemy base before the time runs out."
-msgstr "Prenez le drapeau à un point de capture et portez-le dans une base ennemie avant la fin du temps."
+msgid "Pick up the flag at a capture point and bring it to your own base before the time runs out."
+msgstr "Prenez le drapeau à un point de capture et rapportez-le à votre base avant la fin du temps."
 
 #. TRANSLATORS: Description of Domination game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:182

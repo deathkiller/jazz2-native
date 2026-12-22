@@ -8,7 +8,7 @@ namespace Jazz2::Actors::Weapons
 		@brief Fire shield (shot)
 		
 		Projectile emitted by the fire shield power-up. It flies straight and fast, casts a bright light, and
-		dissipates on hitting a wall.
+		dissipates on hitting a wall, unless it is one of ricochet tiles.
 	*/
 	class ShieldFireShot : public ShotBase
 	{
@@ -37,5 +37,6 @@ namespace Jazz2::Actors::Weapons
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 		bool OnPerish(ActorBase* collider) override;
 		void OnHitWall(float timeMult) override;
+		void OnRicochet() override;
 	};
 }

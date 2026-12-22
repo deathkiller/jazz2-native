@@ -118,6 +118,8 @@ namespace Jazz2::Actors::Solid
 
 	bool PowerUpWeaponMonitor::OnPerish(ActorBase* collider)
 	{
+		GiveScore(collider, 1000);
+
 		CreateParticleDebrisOnPerish(ParticleDebrisEffect::Standard, Vector2f::Zero);
 
 		return SolidObjectBase::OnPerish(collider);

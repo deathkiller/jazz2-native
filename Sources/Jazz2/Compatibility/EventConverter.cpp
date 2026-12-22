@@ -28,6 +28,13 @@ namespace Jazz2::Compatibility
 			std::memcpy(&value, &params[offset], sizeof(value));
 			return Death::Memory::AsLE(value);
 		}
+
+		// Crates that leave objects of another event besides their own content
+		bool HasExtraContent(JJ2Event event)
+		{
+			return (event == JJ2Event::CRATE_AMMO || event == JJ2Event::CRATE_CARROT || event == JJ2Event::CRATE_ONEUP ||
+				event == JJ2Event::CRATE_BOMB || event == JJ2Event::CRATE_SPRING);
+		}
 	}
 
 	EventConverter::EventConverter()
@@ -42,11 +49,61 @@ namespace Jazz2::Compatibility
 		if (it != _converters.end()) {
 			result = it->second(level, eventParams);
 		}
+		if (HasExtraContent(old)) {
+			AddExtraContent(level, eventParams, result);
+		} else if (old == JJ2Event::GEM_RING) {
+			AddRingContent(level, eventParams, result);
+		}
 		// Scripts of JJ2+ read the events of the level as they are, also those the game has no use for
 		if (result.Type == EventType::Empty && old != JJ2Event::EMPTY) {
 			result = MakePassthroughEvent(old, eventParams);
 		}
 		return result;
+	}
+
+	void EventConverter::AddExtraContent(JJ2Level* level, std::uint32_t eventParams, ConversionResult& crate)
+	{
+		// The lower events are shots and areas, nothing a crate can leave
+		constexpr std::uint8_t FirstObjectEvent = 0x21;
+
+		std::uint8_t event = (std::uint8_t)(eventParams & 0xff);
+		std::uint8_t count = (std::uint8_t)((eventParams >> 8) & 0x0f);
+		if (event < FirstObjectEvent || count == 0) {
+			return;
+		}
+
+		// Measured in JJ2+: the object takes the parameters of the crate as its own, so crates in crates never end there,
+		// here they have only their own content
+		ConversionResult extra = TryConvert(level, (JJ2Event)event, HasExtraContent((JJ2Event)event) ? 0 : eventParams);
+		if (extra.Type == EventType::Spring) {
+			// Only a spring placed in the level has parameters
+			extra = TryConvert(level, (JJ2Event)event, 0);
+		}
+		if (extra.Type == EventType::Empty || extra.Type == EventType::PassthroughEvent) {
+			return;
+		}
+
+		// See GenericContainer::AddExtraContent()
+		WriteUint16(crate.Params, 7, (std::uint16_t)extra.Type);
+		crate.Params[9] = count;
+		std::memcpy(&crate.Params[10], extra.Params, 3);
+	}
+
+	void EventConverter::AddRingContent(JJ2Level* level, std::uint32_t eventParams, ConversionResult& ring)
+	{
+		JJ2Event event = (JJ2Event)((eventParams >> 10) & 0xff);
+		if (event == JJ2Event::EMPTY || event == JJ2Event::GEM_RING || (eventParams & 0xFF) == std::uint32_t(JJ2Event::GEM_RING)) {
+			return;
+		}
+
+		ConversionResult content = TryConvert(level, event, 0);
+		if (content.Type == EventType::Empty || content.Type == EventType::PassthroughEvent) {
+			return;
+		}
+
+		// See GemRing::OnActivatedAsync()
+		WriteUint16(ring.Params, 2, (std::uint16_t)content.Type);
+		std::memcpy(&ring.Params[4], content.Params, 4);
 	}
 
 	ConversionResult EventConverter::MakePassthroughEvent(JJ2Event event, std::uint32_t eventParams)
@@ -232,7 +289,10 @@ namespace Jazz2::Compatibility
 			}, eventParams);
 
 			if (eventParams[2] > 0) {
-				return { EventType::SceneryDestructSpeed, { (std::uint8_t)(eventParams[2] + 4) } };
+				std::uint16_t weaponMask = (eventParams[3] == 0
+					? (1 << (std::uint16_t)WeaponType::Pepper) | (1 << (std::uint16_t)WeaponType::Electro)
+					: 1 << ((std::uint16_t)eventParams[3] - 1));
+				return { EventType::SceneryDestructSpeed, { (std::uint8_t)(eventParams[2] + 4), (std::uint8_t)(weaponMask & 0xff), (std::uint8_t)((weaponMask >> 8) & 0xff) } };
 			} else {
 				std::uint16_t weaponMask;
 				if (eventParams[3] == 0) {
@@ -348,24 +408,18 @@ namespace Jazz2::Compatibility
 
 			return { EventType::AreaHForce, { left, right } };
 		});
-		Add(JJ2Event::MODIFIER_ACC_BELT_LEFT, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
-			if (jj2Params == 0) {
-				// Measured: a parameterless accelerating belt drives the original's player to 6.0 px/tick
-				// and an explicit 8 drives them to 12.0, so the substituted default is 4 and the speed is
-				// 1.5 per unit. The plain belt's default is 2 - the two events do not share one.
-				jj2Params = 4;
-			}
-
-			return { EventType::AreaHForce, { 0, 0, (std::uint8_t)jj2Params } };
-		});
-		Add(JJ2Event::MODIFIER_ACC_BELT_RIGHT, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
-			if (jj2Params == 0) {
-				// See MODIFIER_ACC_BELT_LEFT above
-				jj2Params = 4;
-			}
-
-			return { EventType::AreaHForce, { 0, 0, 0, (std::uint8_t)jj2Params } };
-		});
+		// Measured in the original: the strength is signed and with no strength it's 2, like the plain belt
+		auto accBeltConverter = [](std::int32_t direction) {
+			return [direction](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
+				std::int32_t strength = (std::int8_t)(jj2Params & 0xFF);
+				strength = (strength != 0 ? strength : 2) * direction;
+				std::uint8_t left = (std::uint8_t)(strength < 0 ? -strength : 0);
+				std::uint8_t right = (std::uint8_t)(strength > 0 ? strength : 0);
+				return { EventType::AreaHForce, { 0, 0, left, right } };
+			};
+		};
+		Add(JJ2Event::MODIFIER_ACC_BELT_LEFT, accBeltConverter(-1));
+		Add(JJ2Event::MODIFIER_ACC_BELT_RIGHT, accBeltConverter(1));
 
 		// The original pushes by the signed strength whichever event it is, with no strength by 4 units in its direction
 		auto windConverter = [](std::int32_t defaultStrength) {
@@ -787,6 +841,12 @@ namespace Jazz2::Compatibility
 
 		Add(JJ2Event::SWINGING_VINE, NoParamList(EventType::SwingingVine));
 
+		Add(JJ2Event::CHESHIRE_1, ConstantParamList(EventType::Cheshire, { 0 }));
+		Add(JJ2Event::CHESHIRE_2, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
+			// Duration of the ride (seconds)
+			return { EventType::Cheshire, { 1, (std::uint8_t)(jj2Params & 0xFF) } };
+		});
+
 		// Enemies
 		Add(JJ2Event::ENEMY_TURTLE_NORMAL, ConstantParamList(EventType::EnemyTurtle, { 0 }));
 		Add(JJ2Event::ENEMY_NORMAL_TURTLE_XMAS, ConstantParamList(EventType::EnemyTurtle, { 1 }));
@@ -901,11 +961,16 @@ namespace Jazz2::Compatibility
 
 		Add(JJ2Event::GEM_SUPER, NoParamList(EventType::GemGiant));
 		Add(JJ2Event::GEM_RING, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
+			// The parameters of a generator start with the number of the event, such a ring is the default one
+			if ((jj2Params & 0xFF) == std::uint32_t(JJ2Event::GEM_RING)) {
+				return { EventType::GemRing };
+			}
+
 			std::uint8_t eventParams[16];
 			ConvertParamInt(jj2Params, {
 				{ JJ2ParamUInt, 5 },	// Length
 				{ JJ2ParamUInt, 5 },	// Speed
-				{ JJ2ParamBool, 8 }		// Event
+				{ JJ2ParamUInt, 8 }		// Event, see AddRingContent()
 			}, eventParams);
 
 			return { EventType::GemRing, { eventParams[0], eventParams[1] } };
@@ -984,8 +1049,9 @@ namespace Jazz2::Compatibility
 			}, eventParams);
 
 			std::uint8_t type = eventParams[0] + 1;
-			if (type < 1 || type > 8) {
-				type = 1;	// Fallback to Bouncer if out of range
+			// Measured in JJ2+: the parameters of a generator start with the number of the event, such a crate stays Bouncer
+			if (type < 1 || type > 8 || (jj2Params & 0xFF) == std::uint32_t(JJ2Event::CRATE_AMMO_BOUNCER)) {
+				type = 1;
 			}
 
 			return { EventType::CrateAmmo, { type } };
@@ -998,41 +1064,25 @@ namespace Jazz2::Compatibility
 		Add(JJ2Event::CRATE_SPRING, ConstantParamList(EventType::Crate, { (std::uint8_t)EventType::Spring, (std::uint8_t)((std::int32_t)EventType::Spring >> 8), 1/*Count*/, 1/*Green*/, 0/*Up*/, 0x01 }));
 		Add(JJ2Event::CRATE_ONEUP, ConstantParamList(EventType::Crate, { (std::uint8_t)EventType::OneUp, (std::uint8_t)((std::int32_t)EventType::OneUp >> 8), 1/*Count*/ }));
 		Add(JJ2Event::CRATE_BOMB, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
-			std::uint8_t eventParams[16];
-			ConvertParamInt(jj2Params, {
-				{ JJ2ParamUInt, 8 },	// ExtraEvent
-				{ JJ2ParamUInt, 4 },	// NumEvent
-				{ JJ2ParamBool, 1 },	// RandomFly
-				{ JJ2ParamBool, 1 }		// NoBomb
-			}, eventParams);
-
-			// TODO: Implement RandomFly parameter
-
-			if (eventParams[0] > 0 && eventParams[1] > 0) {
-				// TODO: Convert ExtraEvent
-				//return { EventType::Crate, { (uint8_t)(eventParams[0] & 0xff), (uint8_t)((eventParams[0] >> 8) & 0xff), eventParams[1] } };
-				return { EventType::Crate };
-			} else if (eventParams[3] == 0) {
-				return { EventType::Crate, { (std::uint8_t)EventType::Bomb, (std::uint8_t)((std::int32_t)EventType::Bomb >> 8), 1 } };
-			} else {
+			// Bits 0-11 are the extra content, the original ignores bit 12 (RandomFly), and bit 13 is NoBomb
+			if ((jj2Params & 0x2000) != 0) {
 				return { EventType::Crate };
 			}
+			return { EventType::Crate, { (std::uint8_t)EventType::Bomb, (std::uint8_t)((std::int32_t)EventType::Bomb >> 8), 1 } };
 		});
 		Add(JJ2Event::BARREL_AMMO, NoParamList(EventType::BarrelAmmo));
 		Add(JJ2Event::BARREL_CARROT, ConstantParamList(EventType::Barrel, { (std::uint8_t)EventType::Carrot, (std::uint8_t)((std::int32_t)EventType::Carrot >> 8), 1 }));
 		Add(JJ2Event::BARREL_ONEUP, ConstantParamList(EventType::Barrel, { (std::uint8_t)EventType::OneUp, (std::uint8_t)((std::int32_t)EventType::OneUp >> 8), 1 }));
-		Add(JJ2Event::CRATE_GEM, ParamIntToParamList(EventType::CrateGem, {{
-			{ JJ2ParamUInt, 4 },		// Red
-			{ JJ2ParamUInt, 4 },		// Green
-			{ JJ2ParamUInt, 4 },		// Blue
-			{ JJ2ParamUInt, 4 }			// Purple
-		}}));
-		Add(JJ2Event::BARREL_GEM, ParamIntToParamList(EventType::BarrelGem, {{
-			{ JJ2ParamUInt, 4 },		// Red
-			{ JJ2ParamUInt, 4 },		// Green
-			{ JJ2ParamUInt, 4 },		// Blue
-			{ JJ2ParamUInt, 4 }			// Purple
-		}}));
+
+		auto gemContainerConverter = [](EventType ev) {
+			return [ev](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
+				// Red, green, blue and purple, measured in JJ2+: each has 4 bits, but the highest one is ignored
+				return { ev, { (std::uint8_t)(jj2Params & 7), (std::uint8_t)((jj2Params >> 4) & 7),
+					(std::uint8_t)((jj2Params >> 8) & 7), (std::uint8_t)((jj2Params >> 12) & 7) } };
+			};
+		};
+		Add(JJ2Event::CRATE_GEM, gemContainerConverter(EventType::CrateGem));
+		Add(JJ2Event::BARREL_GEM, gemContainerConverter(EventType::BarrelGem));
 
 		Add(JJ2Event::POWERUP_SWAP, [](JJ2Level* level, std::uint32_t jj2Params) -> ConversionResult {
 			if (level->GetVersion() == JJ2Version::TSF || level->GetVersion() == JJ2Version::CC) {
@@ -1080,7 +1130,7 @@ namespace Jazz2::Compatibility
 				{ JJ2ParamUInt, 8 }		// Flight time (seconds)
 			}, eventParams);
 
-			// The first parameter is taken, it tells a copter that already carries a player
+			// The first parameter is taken, it tells a copter that is already carried
 			return { EventType::Copter, { 0, eventParams[0] } };
 		});
 
@@ -1117,7 +1167,9 @@ namespace Jazz2::Compatibility
 			if (eventParams[1] != 0) flags |= 0x04;
 			if (eventParams[2] != 0) flags |= 0x08;
 
-			return { EventType::Spring, { type, orientation, flags, eventParams[3] } };
+			// Measured in JJ2+: 35 ticks for each unit and 21 ticks more, in every game mode; the game takes frames
+			std::uint16_t delay = (std::uint16_t)(eventParams[3] > 0 ? ((eventParams[3] * 35 + 21) * 6 + 3) / 7 : 0);
+			return { EventType::Spring, { type, orientation, flags, (std::uint8_t)(delay & 0xff), (std::uint8_t)((delay >> 8) & 0xff) } };
 		};
 	}
 

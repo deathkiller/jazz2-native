@@ -23,8 +23,10 @@ namespace Jazz2::Actors::Solid
 		EventParamsReader params(details);
 		EventType eventType = (EventType)params.GetUint16(0);
 		std::int32_t count = params.GetUint8(2);
+		// The parameters of the content end where the extra content starts, if there is any
+		std::int32_t contentParamsSize = (AddExtraContent(params) ? ExtraContentOffset : 16) - 3;
 		if (eventType != EventType::Empty && count > 0) {
-			AddContent(eventType, count, &details.Params[3], 16 - 3);
+			AddContent(eventType, count, &details.Params[3], contentParamsSize);
 		}
 
 		async_await RequestMetadataAsync("Object/Crate/Generic"_s);
@@ -66,6 +68,8 @@ namespace Jazz2::Actors::Solid
 
 	bool CrateContainer::OnPerish(ActorBase* collider)
 	{
+		GiveScore(collider, ContainerScore);
+
 		SetState(ActorState::CollideWithTileset | ActorState::CollideWithOtherActors | ActorState::ApplyGravitation, false);
 
 		CreateParticleDebrisOnPerish(ParticleDebrisEffect::Standard, Vector2f::Zero);

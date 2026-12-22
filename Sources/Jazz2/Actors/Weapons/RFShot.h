@@ -22,9 +22,15 @@ namespace Jazz2::Actors::Weapons
 
 		/** @brief Called when the shot is fired */
 		void OnFire(const std::shared_ptr<ActorBase>& owner, Vector2f gunspotPos, Vector2f speed, float angle, bool isFacingLeft);
-		/** @brief Sets which of the rockets fired together this is, -1 flies up from the aim, +1 down, 0 straight on, set before @ref OnFire() */
-		void SetSpread(float spread) {
+		/**
+		 * @brief Sets which of the rockets fired together this is, set before @ref OnFire()
+		 *
+		 * @param spread            -1 flies up from the aim, +1 down, 0 straight on
+		 * @param fromStandstill    Whether it starts without a speed of its own, as the first one of the second bird does
+		 */
+		void SetSpread(float spread, bool fromStandstill = false) {
 			_spread = spread;
+			_fromStandstill = fromStandstill;
 		}
 
 		WeaponType GetWeaponType() override {
@@ -48,11 +54,16 @@ namespace Jazz2::Actors::Weapons
 		static constexpr float HiddenTicks = 8.0f;
 		/** @brief @ref _blastDelayLeft when the fuse has not been lit, so reaching a wall twice cannot restart it */
 		static constexpr float BlastDelayUnarmed = -1.0f;
+		/** @brief Distance the blast throws players within, measured in the original */
+		static constexpr float BlastReach = 50.0f;
+		/** @brief Angle in radians a rocket at the side is turned by if fired up */
+		static constexpr float UpSpreadAngle = 0.201f;
 
 		float _smokeTimer;
 		/** @brief Counts @ref BlastDelayTicks down once a wall has been reached; @ref BlastDelayUnarmed until then */
 		float _blastDelayLeft;
 		float _hiddenLeft;
 		float _spread;
+		bool _fromStandstill;
 	};
 }

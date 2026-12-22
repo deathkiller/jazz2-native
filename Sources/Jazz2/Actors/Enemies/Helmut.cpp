@@ -7,7 +7,7 @@
 namespace Jazz2::Actors::Enemies
 {
 	Helmut::Helmut()
-		: _stateTime(0.0f), _originX(0.0f), _idling(false), _stuck(false)
+		: _stateTime(0.0f), _idling(false)
 	{
 	}
 
@@ -22,13 +22,13 @@ namespace Jazz2::Actors::Enemies
 		_scoreValue = 100;
 
 		async_await RequestMetadataAsync("Enemy/Helmut"_s);
-		SetFacingLeft(Random().NextBool());
+		// It always sets off to the right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Walk);
 
-		_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
+		_speed.X = DefaultSpeed;
 
 		PlaceOnGround();
-		_originX = _pos.X;
 
 		async_return true;
 	}
@@ -51,24 +51,17 @@ namespace Jazz2::Actors::Enemies
 				_stateTime = Random().NextFloat(280.0f, 360.0f);
 			}
 		} else {
-			if (GetState(ActorState::CanJump)) {
-				if (!CanMoveToPosition(_speed.X * 4.0f, 0.0f)) {
-					if (_stuck) {
-						MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-					} else if (Random().NextFloat() < 0.25f) {
-						// Measured in JJ2+: it sometimes stands at an edge for a while before turning
-						_speed.X = 0;
-						_idling = true;
-						SetAnimation(AnimState::Idle);
+			if (GetState(ActorState::CanJump) && TurnAroundIfBlocked(timeMult)) {
+				if (Random().NextFloat() < 0.25f) {
+					// Measured in JJ2+: it sometimes stands at an edge for a while before turning
+					SetFacingLeft(!IsFacingLeft());
+					_speed.X = 0.0f;
+					_idling = true;
+					SetAnimation(AnimState::Idle);
 
-						_stateTime = 50.0f / TicksPerFrame;
-					} else {
-						SetFacingLeft(!IsFacingLeft());
-						_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
-						_stuck = true;
-					}
+					_stateTime = 50.0f / TicksPerFrame;
 				} else {
-					_stuck = false;
+					_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
 				}
 			}
 		}
@@ -81,9 +74,7 @@ namespace Jazz2::Actors::Enemies
 		EnemyBase::OnPersistState(ar);
 
 		ar.ValueAsLE(_stateTime);
-		float unused = 0.0f;
-		ar.ValueAsLE(unused);
-		ar.Flags8(_idling, _stuck);
+		ar.Bool(_idling);
 	}
 
 	void Helmut::OnUpdateHitbox()
@@ -96,7 +87,7 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

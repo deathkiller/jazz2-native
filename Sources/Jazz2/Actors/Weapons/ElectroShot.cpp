@@ -22,7 +22,7 @@ namespace Jazz2::Actors::Weapons
 		async_await ShotBase::OnActivatedAsync(details);
 
 		_upgrades = details.Params[0];
-		_strength = 1;
+		_strength = ((_upgrades & 0x1) != 0 ? 3 : 1);
 		_timeLeft = 55.0f * TicksToFrames;
 
 		SetState(ActorState::SkipPerPixelCollisions, true);

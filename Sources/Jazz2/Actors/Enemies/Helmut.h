@@ -25,13 +25,6 @@ namespace Jazz2::Actors::Enemies
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
-		float GetTurnLookAhead() const override {
-			return 13.0f;
-		}
-		// Measured in JJ2+: it ignores Stop Enemy left of where it started
-		bool StopsAtStopEnemy() const override {
-			return _pos.X > _originX;
-		}
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
 		void OnPersistState(ActorStateArchive& ar) override;
@@ -40,8 +33,6 @@ namespace Jazz2::Actors::Enemies
 		static constexpr float DefaultSpeed = 0.91f * TicksPerFrame;
 
 		float _stateTime;
-		float _originX;
 		bool _idling;
-		bool _stuck;
 	};
 }

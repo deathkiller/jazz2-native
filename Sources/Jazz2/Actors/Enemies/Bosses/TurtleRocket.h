@@ -8,11 +8,10 @@ namespace Jazz2::Actors::Bosses
 	/**
 		@brief Rocket Turtle (boss)
 
-		Boss the original game hides: a turtle on a rocket. It's invisible until the boss is activated and it doesn't
-		hurt on touch, it can only be shot. With a speed (JJ2+) it flies at once, steered by the original events of the
-		tiles it enters as a butterfly is (see @ref Enemies::WaypointFlight). Without one it waits a few seconds, then
-		goes after the farthest of the original Area ID events it finds around itself, taking each one out of the
-		level, as in the original game.
+		Boss the original game hides: a turtle on a rocket. It's invisible and harmless until the boss is activated.
+		With a speed (JJ2+) it flies at once, steered by the original events of the tiles it enters as a butterfly is
+		(see @ref Enemies::WaypointFlight). Without one it waits a few seconds, then goes after the farthest of the
+		original Area ID events it finds around itself, taking each one out of the level, as in the original game.
 	*/
 	class TurtleRocket : public BossBase
 	{

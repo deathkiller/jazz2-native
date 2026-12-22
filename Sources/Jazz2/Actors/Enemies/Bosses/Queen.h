@@ -8,7 +8,8 @@ namespace Jazz2::Actors::Bosses
 		@brief Queen (boss)
 
 		The Queen of Board, who stands on a ledge and screams to shove the player backwards while dropping
-		bricks from above. She is shielded while idle, shots only count as hits while she acts. She cannot be
+		bricks from above. She doesn't wait to be activated, a player who comes close is enough. She is shielded
+		while idle and while she steps back, shots only count as hits while she screams or stomps. She cannot be
 		killed by normal damage; after enough hits she steps back toward the edge of the ledge, falls off it
 		onto a spring and is launched out of the level.
 	*/
@@ -25,6 +26,9 @@ namespace Jazz2::Actors::Bosses
 		~Queen();
 
 		bool OnHandleCollision(ActorBase* other) override;
+		bool CountsDownDeath() const override {
+			return true;
+		}
 
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
@@ -36,7 +40,6 @@ namespace Jazz2::Actors::Bosses
 		void OnUpdate(float timeMult) override;
 
 	private:
-		static constexpr std::int32_t StateWaiting = 0;
 		static constexpr std::int32_t StateIdle = 1;
 		static constexpr std::int32_t StateScream = 2;
 		static constexpr std::int32_t StateStomp = 3;
@@ -44,8 +47,9 @@ namespace Jazz2::Actors::Bosses
 		static constexpr std::int32_t StateLedge = 5;
 		static constexpr std::int32_t StateFalling = 6;
 		static constexpr std::int32_t StateFlung = 7;
+		static constexpr std::int32_t StateGone = 8;
 
-		/** @brief Idle ticks after activation */
+		/** @brief Idle ticks before her first action */
 		static constexpr float FirstIdleTicks = 140.0f;
 		/** @brief Idle ticks after a scream or a backstep */
 		static constexpr float ShortIdleTicks = 70.0f;

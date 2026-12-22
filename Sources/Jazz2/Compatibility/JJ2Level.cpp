@@ -2093,7 +2093,7 @@ namespace Jazz2::Compatibility
 		if (difficulty != 2 /*Hard*/) {
 			record.Flags |= Formats::EventRecord::Easy;
 		}
-		if (difficulty == 0 /*All*/) {
+		if (difficulty == 0 /*All*/ || difficulty == 3 /*Multiplayer*/) {
 			record.Flags |= Formats::EventRecord::Normal;
 		}
 		if (difficulty != 1 /*Easy*/) {

@@ -1,6 +1,5 @@
 ﻿#include "ShieldFireShot.h"
 #include "../../ILevelHandler.h"
-#include "../../Events/EventMap.h"
 #include "../Player.h"
 #include "../Explosion.h"
 
@@ -14,6 +13,7 @@ namespace Jazz2::Actors::Weapons
 {
 	ShieldFireShot::ShieldFireShot()
 	{
+		_hitsWallsByCenter = true;
 	}
 
 	Task<bool> ShieldFireShot::OnActivatedAsync(const ActorActivationDetails& details)
@@ -25,7 +25,7 @@ namespace Jazz2::Actors::Weapons
 
 		async_await RequestMetadataAsync("Weapon/ShieldFire"_s);
 
-		_timeLeft = 46.0f * TicksToFrames;
+		_timeLeft = 47.0f * TicksToFrames;
 		_strength = 3;
 
 		SetAnimation(AnimState::Idle);
@@ -117,6 +117,24 @@ namespace Jazz2::Actors::Weapons
 
 	void ShieldFireShot::OnHitWall(float timeMult)
 	{
+		if (TryRicochetOffTile()) {
+			return;
+		}
+
+		// It's in the wall already, the explosion isn't a step ahead
+		_speed = Vector2f::Zero;
 		DecreaseHealth(INT32_MAX);
+	}
+
+	void ShieldFireShot::OnRicochet()
+	{
+		Vector2f posBefore = _pos;
+		Vector2f speedBefore = Vector2f(_speed.X + _carriedSpeedX, _speed.Y);
+
+		OnRicochetExact();
+
+		_renderer.SetRotation(atan2Approx(_speed.Y, _speed.X));
+
+		CreateRicochetEffect(posBefore, speedBefore, Effects::EffectLook::Fire, 0.7f);
 	}
 }

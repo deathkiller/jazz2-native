@@ -136,12 +136,8 @@ namespace Jazz2::Actors::Weapons
 
 	bool SeekerShot::OnPerish(ActorBase* collider)
 	{
-		// Only the RF blast throws the player in the original - measured with the ammo count logged, so a
-		// trace showing no knockback could be told from one where the shot was never fired, a Seeker
-		// detonating one, two or three tiles away moves the player by exactly nothing, and neither does a
-		// TNT going off at their feet. There is no shared "explosion pushes the player" mechanic to share,
-		// so this reproduces nothing and is left to Reforged, where it is somebody's design choice rather
-		// than a claim about the original. See Player::ApplyBlastKnockback() for the one that is measured.
+		// Measured in the original, a Seeker that hits a wall doesn't throw the player, unlike an RF rocket or a TNT
+		// (see Player::ApplyBlastPush()), so this is left to Reforged
 		if (_levelHandler->IsReforged()) {
 			_levelHandler->FindCollisionActorsByRadius(_pos.X, _pos.Y, 36.0f, [this](ActorBase* actor) {
 				if (auto* player = runtime_cast<Player>(actor)) {

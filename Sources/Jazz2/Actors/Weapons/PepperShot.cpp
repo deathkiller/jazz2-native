@@ -21,7 +21,7 @@ namespace Jazz2::Actors::Weapons
 
 		_upgrades = details.Params[0];
 		_fireball = (details.Params[1] != 0);
-		_strength = 1;
+		_strength = ((_upgrades & 0x01) != 0 ? 2 : 1);
 
 		SetState(ActorState::SkipPerPixelCollisions, true);
 		SetState(ActorState::ApplyGravitation, false);
@@ -73,6 +73,11 @@ namespace Jazz2::Actors::Weapons
 		float baseSpeed = (_fireball ? 10.0f : (193.0f + float(Random().Next() % 128)) / 64.0f) * TickSpeedScale;
 		float sinAngle, cosAngle;
 		sincosApprox(angleRel, sinAngle, cosAngle);
+		if (!_fireball) {
+			// A drop takes the player's speed along and carries it on top once more, which fades
+			SetCarriedSpeed(speed.X, true);
+			speed.X = _carriedSpeedX;
+		}
 		_speed.X = (isFacingLeft ? -cosAngle : cosAngle) * baseSpeed + speed.X;
 		_speed.Y = sinAngle * baseSpeed;
 

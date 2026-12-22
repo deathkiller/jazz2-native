@@ -973,10 +973,7 @@ namespace Jazz2::Scripting
 		// a checkpoint when a player dies), so the ticks of the scripts go on (see GetGameTick())
 		mutable float _lastElapsedFrames = 0.0f;
 		mutable float _rolledBackFrames = 0.0f;
-		// The water level `jjSetWaterLevel()` asked for without `instant`, -1 for none, how fast the water gets there in
-		// pixels per tick and the tick it moved in last (see UpdateWaterLevel())
-		float _waterTarget = -1.0f;
-		float _waterChangeSpeed = 1.0f;
+		// The tick the water moved in last (see UpdateWaterLevel())
 		std::int32_t _waterTick = -1;
 		// The layer number `jjWaterLayer` puts the water in front of (see LevelHandler::SetWaterLayer())
 		std::int32_t _waterLayer = 1;

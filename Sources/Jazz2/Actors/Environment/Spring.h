@@ -72,7 +72,7 @@ namespace Jazz2::Actors::Environment
 
 		uint8_t _type;
 		Orientation _orientation;
-		uint8_t _delay;
+		std::uint16_t _delay;
 		State _state;
 		float _strength;
 		float _cooldown;

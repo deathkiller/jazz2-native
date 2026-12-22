@@ -69,6 +69,9 @@
 	"AllowLedgeClimb": true,
 	"RandomizePlaylist": false,
 	"TotalPlayerPoints": 100,
+	/* If "PlayerCollision" is not specified, the game mode decides who bumps into whom,
+	   teammates usually pass through each other in team modes */
+	/*"PlayerCollision": true,*/
 	"PlayerStacking": true,
 	
 	/* These properties are redundant, because they are overriden by the playlist */

@@ -20,10 +20,11 @@ namespace Jazz2::Actors::Solid
 	{
 		EventParamsReader params(details);
 		std::uint8_t length = params.GetUint8(2);
-		_speed = params.GetInt8(1) * 0.0072f;
+		_speed = params.GetInt8(1) * SpeedUnit;
 		std::uint8_t sync = params.GetUint8(0);
 		_isSwing = params.GetBool(3);
-		_phase = sync * fPiOver2 - _speed * _levelHandler->GetElapsedFrames();
+		// The same angle as of a moving platform
+		_phase = ((_isSwing ? 0 : 1) - (std::int32_t)sync) * fPiOver2 - _speed * _levelHandler->GetElapsedFrames();
 		_shade = params.GetBool(4);
 
 		_originPos = _pos;

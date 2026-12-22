@@ -432,6 +432,7 @@
     <ClInclude Include="Jazz2\Actors\Environment\Bird.h" />
     <ClInclude Include="Jazz2\Actors\Environment\BirdCage.h" />
     <ClInclude Include="Jazz2\Actors\Environment\Bomb.h" />
+    <ClInclude Include="Jazz2\Actors\Environment\Cheshire.h" />
     <ClInclude Include="Jazz2\Actors\Environment\Copter.h" />
     <ClInclude Include="Jazz2\Actors\Environment\EndOfLevel.h" />
     <ClInclude Include="Jazz2\Actors\Environment\Eva.h" />
@@ -1103,6 +1104,7 @@
     <ClCompile Include="Jazz2\Actors\Environment\Bird.cpp" />
     <ClCompile Include="Jazz2\Actors\Environment\BirdCage.cpp" />
     <ClCompile Include="Jazz2\Actors\Environment\Bomb.cpp" />
+    <ClCompile Include="Jazz2\Actors\Environment\Cheshire.cpp" />
     <ClCompile Include="Jazz2\Actors\Environment\Copter.cpp" />
     <ClCompile Include="Jazz2\Actors\Environment\EndOfLevel.cpp" />
     <ClCompile Include="Jazz2\Actors\Environment\Eva.cpp" />

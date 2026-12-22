@@ -14,7 +14,6 @@ namespace Jazz2::Actors::Enemies
 	MadderHatter::MadderHatter()
 		:
 		_attackTime(WalkTicks / TicksPerFrame),
-		_stuck(false),
 		_extraLoops(0)
 	{
 	}
@@ -32,10 +31,11 @@ namespace Jazz2::Actors::Enemies
 		SetState(ActorState::CollideWithTilesetReduced, true);
 
 		async_await RequestMetadataAsync("Enemy/MadderHatter"_s);
-		SetFacingLeft(Random().NextBool());
+		// It always sets off to the right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Walk);
 
-		_speed.X = (IsFacingLeft() ? -DefaultSpeed : DefaultSpeed);
+		_speed.X = DefaultSpeed;
 
 		PlaceOnGround();
 
@@ -73,18 +73,8 @@ namespace Jazz2::Actors::Enemies
 				_attackTime -= timeMult;
 			}
 
-			if (GetState(ActorState::CanJump)) {
-				if (!CanMoveToPosition(_speed.X * 4, 0)) {
-					if (_stuck) {
-						MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-					} else {
-						SetFacingLeft(!IsFacingLeft());
-						_speed.X = (IsFacingLeft() ? -DefaultSpeed : DefaultSpeed);
-						_stuck = true;
-					}
-				} else {
-					_stuck = false;
-				}
+			if (_currentTransition == nullptr && GetState(ActorState::CanJump) && TurnAroundIfBlocked(timeMult)) {
+				_speed.X = (IsFacingLeft() ? -DefaultSpeed : DefaultSpeed);
 			}
 		}
 	}
@@ -159,7 +149,7 @@ namespace Jazz2::Actors::Enemies
 
 		ar.ValueAsLE(_attackTime);
 		bool attacking = (_currentTransition != nullptr);
-		ar.Flags8(_stuck, attacking);
+		ar.Bool(attacking);
 
 		if (ar.IsLoading() && attacking) {
 			// The attack was interrupted, continue walking as the last transition callback would
@@ -184,7 +174,7 @@ namespace Jazz2::Actors::Enemies
 			CreateSpriteDebris((AnimState)3, 1); // Hat
 		}
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}
@@ -256,6 +246,11 @@ namespace Jazz2::Actors::Enemies
 
 	bool MadderHatter::BulletSpit::OnHandleCollision(ActorBase* other)
 	{
+		// It bursts also on a player it doesn't hurt, as measured in JJ2+
+		if (runtime_cast<Player>(other)) {
+			DecreaseHealth(INT32_MAX);
+		}
+
 		return false;
 	}
 

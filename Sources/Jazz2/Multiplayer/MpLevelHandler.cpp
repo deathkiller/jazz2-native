@@ -37,6 +37,7 @@
 #include "../Actors/Collectibles/CollectibleBase.h"
 #include "../Actors/Enemies/Bosses/BossBase.h"
 #include "../Actors/Environment/AirboardGenerator.h"
+#include "../Actors/Environment/Cheshire.h"
 #include "../Actors/Environment/SteamNote.h"
 #include "../Actors/Environment/SwingingVine.h"
 #include "../Actors/Solid/Bridge.h"
@@ -87,6 +88,9 @@ namespace Jazz2::Multiplayer
 		packet.WriteValueAsLE<std::uint16_t>(c.Lives);
 		packet.WriteValue<std::uint8_t>(c.FoodEaten);
 		packet.WriteValue<std::uint8_t>(c.FireTicks);
+		packet.WriteValue<std::uint8_t>((std::uint8_t)c.Shield);
+		packet.WriteValue<std::uint8_t>(c.Bird);
+		packet.WriteValueAsLE<float>(c.ShieldTime);
 		packet.WriteVariableInt32(c.Score);
 		for (std::int32_t i = 0; i < 4; i++) {
 			packet.WriteVariableInt32(c.Gems[i]);
@@ -107,6 +111,10 @@ namespace Jazz2::Multiplayer
 		c.Lives = packet.ReadValueAsLE<std::uint16_t>();
 		c.FoodEaten = packet.ReadValue<std::uint8_t>();
 		c.FireTicks = packet.ReadValue<std::uint8_t>();
+		std::uint8_t shield = packet.ReadValue<std::uint8_t>();
+		c.Shield = (shield < (std::uint8_t)ShieldType::Count ? (ShieldType)shield : ShieldType::None);
+		c.Bird = packet.ReadValue<std::uint8_t>();
+		c.ShieldTime = packet.ReadValueAsLE<float>();
 		c.Score = packet.ReadVariableInt32();
 		for (std::int32_t i = 0; i < 4; i++) {
 			c.Gems[i] = packet.ReadVariableInt32();
@@ -420,12 +428,6 @@ namespace Jazz2::Multiplayer
 		return true;
 	}
 
-	float MpLevelHandler::GetHurtInvulnerableTime() const
-	{
-		const auto& serverConfig = _networkManager->GetServerConfiguration();
-		return (serverConfig.GameMode == MpGameMode::Cooperation ? 180.0f : 80.0f);
-	}
-
 	float MpLevelHandler::GetShieldDurationScale() const
 	{
 		// As in the original, shields last half as long outside cooperation
@@ -550,7 +552,6 @@ namespace Jazz2::Multiplayer
 		// The clock of the round, the countdowns and the polls go by the time of the level, which a play-test of the level
 		// editor may slow down or stop
 		float timeMult = GetLevelTimeMult();
-		std::uint32_t frameCount = theApplication().GetFrameCount();
 		auto& serverConfig = _networkManager->GetServerConfiguration();
 
 		if (_isServer) {
@@ -558,7 +559,7 @@ namespace Jazz2::Multiplayer
 			SmallVector<Peer, 0> idleSpectatePeers;
 			bool canIdleSpectate = (serverConfig.IdleSpectateTimeSecs > 0 && _levelState != LevelState::Ending && _levelState != LevelState::Ended);
 
-			// Update last pressed keys only if it wasn't done this frame yet (because of PlayerKeyPress packet)
+			// The PlayerKeyPress packets are applied before the update, so a press is seen as hit by just one update
 			for (auto& [peer, peerDesc] : *_networkManager->GetPeers()) {
 				if (peerDesc->RemotePeer && !peerDesc->IsAuthenticated) {
 					// Anything that connects and never authenticates (a stuck client, a port scanner) would otherwise
@@ -573,10 +574,7 @@ namespace Jazz2::Multiplayer
 				}
 
 				if (auto* remotePlayerOnServer = runtime_cast<RemotePlayerOnServer>(peerDesc->Player)) {
-					if (remotePlayerOnServer->UpdatedFrame != frameCount) {
-						remotePlayerOnServer->UpdatedFrame = frameCount;
-						remotePlayerOnServer->PressedKeysLast = remotePlayerOnServer->PressedKeys;
-					}
+					remotePlayerOnServer->PressedKeysLast = remotePlayerOnServer->PressedKeys;
 
 					if (remotePlayerOnServer->PressedKeys == 0) {
 						// Both timeouts count from the last input, spectating doesn't reset it, so the kick still follows
@@ -1655,14 +1653,8 @@ namespace Jazz2::Multiplayer
 		//return LevelHandler::HandlePlayerDied(player, collider);
 
 		if (_isServer) {
-			auto& serverConfig = _networkManager->GetServerConfiguration();
 			auto* mpPlayer = static_cast<PlayerOnServer*>(player);
 			auto peerDesc = mpPlayer->GetPeerDescriptor();
-
-			// If the dying player was carrying an enemy flag, drop it where they fell
-			if (UsesCtfFlags(serverConfig.GameMode)) {
-				DropCtfFlag(player);
-			}
 
 			// The game mode decides where the player respawns (its own checkpoint vs. a fresh spawn point, or a jail), the
 			// spawn invulnerability, and while the round is running also whether the player may respawn at all
@@ -1886,11 +1878,11 @@ namespace Jazz2::Multiplayer
 		_networkManager->SendTo(AllPeers, NetworkChannel::Main, (std::uint8_t)ClientPacketType::PlayerAckWarped, packetAck);
 	}
 
-	void MpLevelHandler::HandlePlayerPushed(Actors::Player* player)
+	void MpLevelHandler::HandlePlayerPushed(Actors::Player* player, float controlLossTime)
 	{
 		// A server-side force was applied to the player (boss attack, explosion, bumper, ...). Resync the
 		// resulting position/velocity to the owning client so it isn't overwritten by the client's own state.
-		HandlePlayerBumped(player);
+		HandlePlayerBumped(player, controlLossTime);
 	}
 
 	void MpLevelHandler::HandlePlayerCoins(Actors::Player* player, std::int32_t prevCount, std::int32_t newCount)
@@ -2566,7 +2558,7 @@ namespace Jazz2::Multiplayer
 			return true;
 		}, true);
 
-		Vector2f pos = (found ? basePos : GetSpawnPoint(PlayerType::Jazz, team));
+		Vector2f pos = (found ? basePos : GetTeamStartPosition(team));
 		// The base sprites are anchored one tile above the ground
 		pos.Y += Tiles::TileSet::DefaultTileSize;
 		return pos;
@@ -2781,6 +2773,16 @@ namespace Jazz2::Multiplayer
 
 	bool MpLevelHandler::CanPlayersPush(Actors::Player* a, Actors::Player* b)
 	{
+		// An explicit setting wins outright, in whatever mode. Left unset, the game mode decides.
+		const auto& serverConfig = _networkManager->GetServerConfiguration();
+		if (serverConfig.PlayerCollisionSet) {
+			return serverConfig.PlayerCollision;
+		}
+		// Measured in JJ2+: teammates pass through each other, unless friendly fire lets them hurt each other
+		if (IsTeamGameMode(serverConfig.GameMode) && !serverConfig.FriendlyFire &&
+			static_cast<MpPlayer*>(a)->GetPeerDescriptor()->Team == static_cast<MpPlayer*>(b)->GetPeerDescriptor()->Team) {
+			return false;
+		}
 		return (_gameMode == nullptr || _levelState != LevelState::Running || _gameMode->CanPlayersPush(*this, a, b));
 	}
 
@@ -2907,16 +2909,42 @@ namespace Jazz2::Multiplayer
 
 	void MpLevelHandler::ApplySelfDeathPenalty(MpPlayer* player)
 	{
-		// A death by own fault (a pit, spikes) costs a point
 		const auto& serverConfig = _networkManager->GetServerConfiguration();
-		if (!serverConfig.PunishSelfDeaths) {
+		auto peerDesc = player->GetPeerDescriptor();
+		MpGameMode gameMode = serverConfig.GameMode;
+
+		bool scoresPoints = (gameMode == MpGameMode::RoastTag || gameMode == MpGameMode::Pestilence ||
+			gameMode == MpGameMode::ExtendedLastRabbitStanding || gameMode == MpGameMode::HeadHunters);
+		std::uint32_t& score = (scoresPoints ? peerDesc->ModePoints : peerDesc->Kills);
+
+		// As measured in JJ2+, a pit always costs an own roast, unless the mode counts lives
+		bool isPit = (player->_inDeathEvent && gameMode != MpGameMode::Cooperation &&
+			gameMode != MpGameMode::LastRabbitStanding && gameMode != MpGameMode::TeamLastRabbitStanding);
+		if (isPit) {
+			// With nothing to lose, the player comes back with 1 health instead
+			bool losesHealth = (gameMode == MpGameMode::TeamBattle ? GetTeamScore(peerDesc->Team) == 0
+				: score == 0 && (gameMode == MpGameMode::Battle || gameMode == MpGameMode::RoastTag || gameMode == MpGameMode::Pestilence));
+			if (losesHealth) {
+				static_cast<PlayerOnServer*>(player)->_respawnHealth = 1;
+			}
+		}
+
+		if (serverConfig.PunishSelfDeaths && IsTeamGameMode(gameMode)) {
+			ApplyDeathPenalty(peerDesc->Team, serverConfig.SelfDeathCostsTeamPoint, true);
+		}
+		if (score == 0 || (!isPit && (!serverConfig.PunishSelfDeaths || IsTeamGameMode(gameMode)))) {
 			return;
 		}
-		auto peerDesc = player->GetPeerDescriptor();
-		if (IsTeamGameMode(serverConfig.GameMode)) {
-			ApplyDeathPenalty(peerDesc->Team, serverConfig.SelfDeathCostsTeamPoint, true);
-		} else if (peerDesc->Kills > 0) {
-			peerDesc->Kills--;
+
+		score--;
+		if (scoresPoints) {
+			SyncPlayerModeState(player);
+		} else if (peerDesc->RemotePeer) {
+			MemoryStream packet(9);
+			packet.WriteValue<std::uint8_t>((std::uint8_t)PlayerPropertyType::Kills);
+			packet.WriteVariableUint32(player->_playerIndex);
+			packet.WriteVariableUint32(peerDesc->Kills);
+			_networkManager->SendTo(peerDesc->RemotePeer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::PlayerSetProperty, packet);
 		}
 	}
 
@@ -2956,6 +2984,12 @@ namespace Jazz2::Multiplayer
 		HandlePlayerSetHealth(player, 1);
 		player->WarpToPosition(GetSpawnPoint(player), WarpFlags::Default);
 		return true;
+	}
+
+	std::int32_t MpLevelHandler::GetDefaultPlayerHealth() const
+	{
+		// As measured in JJ2+, 3 hearts in every mode with flags or teams (races and treasure hunts have no limit)
+		return (IsTeamGameMode(_networkManager->GetServerConfiguration().GameMode) ? 3 : 5);
 	}
 
 	bool MpLevelHandler::IsPlayerEliminated(MpPlayer* player)
@@ -4035,14 +4069,11 @@ namespace Jazz2::Multiplayer
 				// TRANSLATORS: Message shown to all players in Capture the Flag, first {} is player name, second {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
 				return _f("\n\n{} took the {} flag!", message.GetText(0), team(1));
 			case ServerMessageType::CtfFlagReturned:
-				// TRANSLATORS: Message shown to all players in Capture the Flag when a dropped flag is returned to its base, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
+				// TRANSLATORS: Message shown to all players in Capture the Flag when the flag carrier dies or leaves, which returns the flag to its base, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
 				return _f("\n\nThe {} flag was returned", team(0));
 			case ServerMessageType::CtfFlagCaptured:
 				// TRANSLATORS: Message shown to all players in Capture the Flag, both {} are team color names in English (Blue, Red, Green or Yellow), keep the leading line breaks
 				return _f("\n\n{} team captured the {} flag!", team(0), team(1));
-			case ServerMessageType::CtfFlagDropped:
-				// TRANSLATORS: Message shown to all players in Capture the Flag when the flag carrier dies, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
-				return _f("\n\nThe {} flag was dropped", team(0));
 			case ServerMessageType::RaceFinishedFirst:
 				// TRANSLATORS: Message shown to all players in a multiplayer race when the first player finishes, first {} is player name, second {} is number of seconds left for the others, keep the line breaks
 				return _f("\n\n{} finished the race!\n{} seconds remaining", message.GetText(0), message.GetNumber(1));
@@ -5790,11 +5821,6 @@ namespace Jazz2::Multiplayer
 			}
 
 			if (auto* remotePlayerOnServer = runtime_cast<RemotePlayerOnServer>(peerDesc->Player)) {
-				std::uint32_t frameCount = theApplication().GetFrameCount();
-				if (remotePlayerOnServer->UpdatedFrame != frameCount) {
-					remotePlayerOnServer->UpdatedFrame = frameCount;
-					remotePlayerOnServer->PressedKeysLast = remotePlayerOnServer->PressedKeys;
-				}
 				remotePlayerOnServer->PressedKeys = pressedKeys;
 			}
 		});
@@ -6016,6 +6042,10 @@ namespace Jazz2::Multiplayer
 			mpPlayer->ForceResyncWithServer(ackPos, Vector2f(speedX, speedY));
 			mpPlayer->_canTakeDamage = true;
 			mpPlayer->_justWarped = true;
+			// The client respawns with its own full health
+			if (mpPlayer->_health > 0) {
+				HandlePlayerSetHealth(mpPlayer, mpPlayer->_health);
+			}
 		});
 		return true;
 	}
@@ -7971,8 +8001,6 @@ namespace Jazz2::Multiplayer
 				flags[i].State = packet.ReadValue<std::uint8_t>();
 				flags[i].BasePos.X = (float)packet.ReadVariableInt32();
 				flags[i].BasePos.Y = (float)packet.ReadVariableInt32();
-				flags[i].DropPos.X = (float)packet.ReadVariableInt32();
-				flags[i].DropPos.Y = (float)packet.ReadVariableInt32();
 				flags[i].CarrierActorId = packet.ReadVariableUint32();
 			}
 		}
@@ -7999,7 +8027,6 @@ namespace Jazz2::Multiplayer
 				for (std::size_t i = 0; i < flags.size(); i++) {
 					_ctfFlagStates[i].State = flags[i].State;
 					_ctfFlagStates[i].BasePos = flags[i].BasePos;
-					_ctfFlagStates[i].DropPos = flags[i].DropPos;
 					_ctfFlagStates[i].CarrierActorId = flags[i].CarrierActorId;
 				}
 			} else {
@@ -8285,10 +8312,11 @@ namespace Jazz2::Multiplayer
 		if (propertyType == PlayerPropertyType::Modifier) {
 			Actors::Player::Modifier modifier = (Actors::Player::Modifier)packet.ReadValue<std::uint8_t>();
 			std::uint32_t decorActorId = packet.ReadVariableUint32();
+			float copterFramesLeft = (float)packet.ReadVariableUint32();
 
 			LOGD("[MP] ServerPacketType::PlayerSetProperty::Modifier - playerIndex: {}, modifier: {}, decor: {}", playerIndex, modifier, decorActorId);
 
-			InvokeAsync([this, playerIndex, modifier, decorActorId]() {
+			InvokeAsync([this, playerIndex, modifier, decorActorId, copterFramesLeft]() {
 				std::unique_lock lock(_lock);
 				std::shared_ptr<Actors::ActorBase> decor;
 				if (modifier == Actors::Player::Modifier::LizardCopter) {
@@ -8301,8 +8329,13 @@ namespace Jazz2::Multiplayer
 				if (playerIndex == _lastSpawnedActorId) {
 					// Player::SetModifier() only detaches the decoration, which lets a remote actor keep interpolating
 					// its own (no longer updated) position against the rider's
-					if (!_players.empty() && _players[0]->SetModifier(modifier, decor) && decor != nullptr) {
-						decor->OnAttach(_players[0]);
+					if (!_players.empty() && _players[0]->SetModifier(modifier, decor)) {
+						if (decor != nullptr) {
+							decor->OnAttach(_players[0]);
+						}
+						if (modifier == Actors::Player::Modifier::LizardCopter) {
+							_players[0]->SetCopterFlight(copterFramesLeft);
+						}
 					}
 				} else {
 					auto it = _remoteActors.find(playerIndex);
@@ -8704,14 +8737,27 @@ namespace Jazz2::Multiplayer
 		float speedY = packet.ReadValueAsLE<std::int16_t>() / 512.0f;
 		float externalForceX = packet.ReadValueAsLE<std::int16_t>() / 512.0f;
 		float externalForceY = packet.ReadValueAsLE<std::int16_t>() / 512.0f;
+		float controlLossTime = 0.0f, blastHoldTime = 0.0f;
+		if (packet.GetPosition() < packet.GetSize()) {
+			controlLossTime = packet.ReadValueAsLE<std::uint16_t>() / 512.0f;
+			blastHoldTime = packet.ReadValueAsLE<std::uint16_t>() / 512.0f;
+		}
 
 		LOGD("[MP] ServerPacketType::PlayerMoveInstantly - playerIndex: {}, x: {}, y: {}, sx: {}, sy: {}",
 			playerIndex, posX, posY, speedX, speedY);
 
-		InvokeAsync([this, posX, posY, speedX, speedY, externalForceX, externalForceY]() {
+		InvokeAsync([this, posX, posY, speedX, speedY, externalForceX, externalForceY, controlLossTime, blastHoldTime]() {
 			if (!_players.empty()) {
 				auto* player = static_cast<RemotablePlayer*>(_players[0]);
+				if (controlLossTime > 0.0f) {
+					// An enemy may push again on every frame, the older position of the server would pull the player back each time
+					player->ThrowAway(Vector2f(speedX, speedY), controlLossTime);
+					return;
+				}
 				player->MoveRemotely(Vector2f(posX, posY), Vector2f(speedX, speedY), Vector2f(externalForceX, externalForceY));
+				if (blastHoldTime > 0.0f) {
+					player->HoldBlastSpeed(blastHoldTime);
+				}
 			}
 		});
 		return true;
@@ -9061,6 +9107,9 @@ namespace Jazz2::Multiplayer
 		_minimapBoundsMax = Vector2i(0, 0);
 
 		if (_isServer) {
+			// The spawn points and the track below are made of the events the mode has
+			ActivateDifficultyEvents(_networkManager->GetServerConfiguration().GameMode);
+
 			// Cache all possible multiplayer spawn points (if it's not coop level)
 			_multiplayerSpawnPoints.clear();
 			_totalTreasureCount = 0;
@@ -9077,9 +9126,12 @@ namespace Jazz2::Multiplayer
 					// Giant gem randowly spawns between 5 and 12 red gems, so use 8 as average
 					_totalTreasureCount += 8 * GetTreasureWeight(0);
 				} else if (e.Event == EventType::GemRing) {
-					// Gems in the ring are always red
-					std::int32_t count = (e.EventParams[0] > 0 ? e.EventParams[0] : 8) * GetTreasureWeight(0);
-					_totalTreasureCount += count;
+					// Red gems if the ring has no content set
+					EventType content = (EventType)(e.EventParams[2] | (e.EventParams[3] << 8));
+					if (content == EventType::Empty || content == EventType::Gem) {
+						std::uint8_t gemType = (content == EventType::Gem ? (e.EventParams[4] & 0x03) : 0);
+						_totalTreasureCount += (e.EventParams[0] > 0 ? e.EventParams[0] : 8) * GetTreasureWeight(gemType);
+					}
 				} else if (e.Event == EventType::CrateGem || e.Event == EventType::BarrelGem) {
 					std::int32_t count = e.EventParams[0] * GetTreasureWeight(0) +
 										 e.EventParams[1] * GetTreasureWeight(1) +
@@ -9773,11 +9825,12 @@ namespace Jazz2::Multiplayer
 				RevealActorToAllPeers(decor.get(), actorId);
 			}
 
-			MemoryStream packet(10);
+			MemoryStream packet(15);
 			packet.WriteValue<std::uint8_t>((std::uint8_t)PlayerPropertyType::Modifier);
 			packet.WriteVariableUint32(mpPlayer->_playerIndex);
 			packet.WriteValue<std::uint8_t>((std::uint8_t)modifier);
 			packet.WriteVariableUint32(actorId);
+			packet.WriteVariableUint32((std::uint32_t)std::max<float>(mpPlayer->_copterFramesLeft, 0.0f));
 
 			// Not only to the owning client, which simulates the modifier - the lizard copter is a separate actor that
 			// is destroyed right after it's mounted (see Player::SetModifier()), so every other peer has to attach its
@@ -10068,7 +10121,7 @@ namespace Jazz2::Multiplayer
 		}
 	}
 
-	void MpLevelHandler::HandlePlayerBumped(Actors::Player* player)
+	void MpLevelHandler::HandlePlayerBumped(Actors::Player* player, float controlLossTime)
 	{
 		// TODO: Only called by PlayerOnServer
 		if DEATH_LIKELY(_isServer) {
@@ -10078,7 +10131,7 @@ namespace Jazz2::Multiplayer
 			// The owning client simulates its own physics, so resync the post-bump position and velocity;
 			// reuses the existing PlayerMoveInstantly packet.
 			if (peerDesc->RemotePeer) {
-				MemoryStream packet(20);
+				MemoryStream packet(24);
 				packet.WriteVariableUint32(mpPlayer->_playerIndex);
 				packet.WriteValueAsLE<std::int32_t>((std::int32_t)(mpPlayer->_pos.X * 512.0f));
 				packet.WriteValueAsLE<std::int32_t>((std::int32_t)(mpPlayer->_pos.Y * 512.0f));
@@ -10086,6 +10139,9 @@ namespace Jazz2::Multiplayer
 				packet.WriteValueAsLE<std::int16_t>((std::int16_t)(mpPlayer->_speed.Y * 512.0f));
 				packet.WriteValueAsLE<std::int16_t>((std::int16_t)(mpPlayer->_externalForce.X * 512.0f));
 				packet.WriteValueAsLE<std::int16_t>((std::int16_t)(mpPlayer->_externalForce.Y * 512.0f));
+				// Only a push has these two, the client holds the speed for as long as the server does
+				packet.WriteValueAsLE<std::uint16_t>((std::uint16_t)(controlLossTime * 512.0f));
+				packet.WriteValueAsLE<std::uint16_t>((std::uint16_t)(mpPlayer->_rfBlastLeft * 512.0f));
 				_networkManager->SendTo(peerDesc->RemotePeer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::PlayerMoveInstantly, packet);
 			}
 		}
@@ -10106,6 +10162,10 @@ namespace Jazz2::Multiplayer
 		const auto& serverConfig = _networkManager->GetServerConfiguration();
 		if (serverConfig.PlayerStackingSet) {
 			return serverConfig.PlayerStacking;
+		}
+		// Nobody stands on a player the others pass through
+		if (serverConfig.PlayerCollisionSet && !serverConfig.PlayerCollision) {
+			return false;
 		}
 		return (serverConfig.GameMode == MpGameMode::Cooperation);
 	}
@@ -11956,7 +12016,6 @@ namespace Jazz2::Multiplayer
 
 				_ctfFlagStates[team].State = (flag != nullptr ? (std::uint8_t)flag->State : (std::uint8_t)CtfFlagState::AtBase);
 				_ctfFlagStates[team].BasePos = (flag != nullptr ? flag->BasePos : Vector2f::Zero);
-				_ctfFlagStates[team].DropPos = (flag != nullptr ? flag->DropPos : Vector2f::Zero);
 				_ctfFlagStates[team].CarrierActorId = (flag != nullptr && flag->State == CtfFlagState::Carried ? flag->CarrierPlayerIndex : 0);
 			}
 		}
@@ -11966,14 +12025,13 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
-		MemoryStream packet(2 + teamCount * 24);
+		MemoryStream packet(2 + teamCount * 16);
 		packet.WriteValue<std::uint8_t>(teamCount);
 		for (std::uint8_t team = 0; team < teamCount; team++) {
 			packet.WriteVariableUint32(_teamScores[team]);
 		}
-		// In Capture The Flag also send each team's flag state (home/taken/dropped), its base and drop positions and
-		// the carrier id, so clients can render the flag/base as local actors driven by this state (rather than relying
-		// on actor remoting)
+		// In Capture The Flag also send each team's flag state (home/taken), its base position and the carrier id, so
+		// clients can render the flag/base as local actors driven by this state (rather than relying on actor remoting)
 		packet.WriteValue<std::uint8_t>(isCtf ? 1 : 0);
 		if (isCtf) {
 			for (std::uint8_t team = 0; team < teamCount; team++) {
@@ -11981,8 +12039,6 @@ namespace Jazz2::Multiplayer
 				packet.WriteValue<std::uint8_t>(flagState.State);
 				packet.WriteVariableInt32((std::int32_t)flagState.BasePos.X);
 				packet.WriteVariableInt32((std::int32_t)flagState.BasePos.Y);
-				packet.WriteVariableInt32((std::int32_t)flagState.DropPos.X);
-				packet.WriteVariableInt32((std::int32_t)flagState.DropPos.Y);
 				packet.WriteVariableUint32(flagState.CarrierActorId);
 			}
 		}
@@ -12033,14 +12089,13 @@ namespace Jazz2::Multiplayer
 
 		for (std::uint8_t team = 0; team < teamCount; team++) {
 			// Fall back to the team's multiplayer spawn point if the level has no authored base for this team
-			Vector2f pos = (baseFound[team] ? basePos[team] : GetSpawnPoint(PlayerType::Jazz, team));
+			Vector2f pos = (baseFound[team] ? basePos[team] : GetTeamStartPosition(team));
 			// The base/flag sprites are anchored one tile above the ground, so shift them down a tile to sit on it
 			pos.Y += Tiles::TileSet::DefaultTileSize;
 
 			CtfFlag flag = {};
 			flag.Team = team;
 			flag.BasePos = pos;
-			flag.DropPos = pos;
 			flag.State = CtfFlagState::AtBase;
 			flag.CarrierPlayerIndex = UINT32_MAX;
 
@@ -12087,8 +12142,8 @@ namespace Jazz2::Multiplayer
 		bool killEveryone = false;
 		std::uint8_t scoringTeam = 0;
 
-		// Resolve the carrier actor for each carried flag and make the flag follow it. If the carrier is gone
-		// (disconnected, spectating, or dead) the flag is dropped where it last was.
+		// Resolve the carrier actor for each carried flag and make the flag follow it. As measured in JJ2+, once the
+		// carrier is gone (roasted, disconnected, spectating or in another team), the flag is back on its base at once.
 		for (auto& flag : _ctfFlags) {
 			if (flag.State != CtfFlagState::Carried) {
 				continue;
@@ -12097,29 +12152,26 @@ namespace Jazz2::Multiplayer
 			MpPlayer* carrier = nullptr;
 			for (auto* player : _players) {
 				auto* mpPlayer = static_cast<MpPlayer*>(player);
-				if (mpPlayer->_playerIndex == flag.CarrierPlayerIndex &&
-					mpPlayer->GetPeerDescriptor()->IsSpectating == SpectateMode::None && mpPlayer->_health > 0) {
+				auto peerDesc = mpPlayer->GetPeerDescriptor();
+				if (mpPlayer->_playerIndex == flag.CarrierPlayerIndex && peerDesc->Team == flag.CarrierTeam &&
+					peerDesc->IsSpectating == SpectateMode::None && mpPlayer->_health > 0) {
 					carrier = mpPlayer;
 					break;
 				}
 			}
 
 			if (carrier != nullptr) {
-				flag.DropPos = carrier->_pos;	// Drop point stays at the carrier's feet, not the banner offset
 				if (flag.Actor != nullptr) {
 					flag.Actor->MoveInstantly(carrier->_pos - Vector2f(0.0f, 20.0f), Actors::MoveType::Absolute | Actors::MoveType::Force);
 				}
 			} else {
-				flag.State = CtfFlagState::Dropped;
-				flag.CarrierPlayerIndex = UINT32_MAX;
-				if (flag.Actor != nullptr) {
-					flag.Actor->MoveInstantly(flag.DropPos, Actors::MoveType::Absolute | Actors::MoveType::Force);
-				}
+				ReturnCtfFlag(flag);
+				ShowAlertToAllPlayers(ServerMessage(ServerMessageType::CtfFlagReturned, ServerMessageTeam{flag.Team}));
 				stateChanged = true;
 			}
 		}
 
-		// Pickups (enemy flag) and returns (own dropped flag) on touch
+		// Pickups of an enemy flag on touch
 		for (auto* player : _players) {
 			auto* mpPlayer = static_cast<MpPlayer*>(player);
 			auto peerDesc = mpPlayer->GetPeerDescriptor();
@@ -12127,36 +12179,22 @@ namespace Jazz2::Multiplayer
 				continue;
 			}
 
-			std::uint8_t playerTeam = peerDesc->Team;
+			// No flag for a while after (re)spawning
+			if (_elapsedFrames - peerDesc->SpawnedFrames < pickupCooldown) {
+				continue;
+			}
+
 			for (auto& flag : _ctfFlags) {
-				if (flag.State == CtfFlagState::Carried) {
+				if (flag.State == CtfFlagState::Carried || flag.Team == peerDesc->Team ||
+					(mpPlayer->_pos - flag.BasePos).Length() > CtfTouchRadius) {
 					continue;
 				}
 
-				Vector2f flagPos = (flag.State == CtfFlagState::AtBase ? flag.BasePos : flag.DropPos);
-				if ((mpPlayer->_pos - flagPos).Length() > CtfTouchRadius) {
-					continue;
-				}
-
-				if (flag.Team != playerTeam) {
-					// No flag for a while after (re)spawning
-					if (_elapsedFrames - peerDesc->SpawnedFrames < pickupCooldown) {
-						continue;
-					}
-					// Enemy flag taken
-					flag.State = CtfFlagState::Carried;
-					flag.CarrierPlayerIndex = mpPlayer->_playerIndex;
-					ShowAlertToAllPlayers(ServerMessage(ServerMessageType::CtfFlagTaken, peerDesc->PlayerName, ServerMessageTeam{flag.Team}));
-					stateChanged = true;
-				} else if (flag.State == CtfFlagState::Dropped) {
-					// Own flag returned to base
-					flag.State = CtfFlagState::AtBase;
-					if (flag.Actor != nullptr) {
-						flag.Actor->MoveInstantly(flag.BasePos, Actors::MoveType::Absolute | Actors::MoveType::Force);
-					}
-					ShowAlertToAllPlayers(ServerMessage(ServerMessageType::CtfFlagReturned, ServerMessageTeam{flag.Team}));
-					stateChanged = true;
-				}
+				flag.State = CtfFlagState::Carried;
+				flag.CarrierPlayerIndex = mpPlayer->_playerIndex;
+				flag.CarrierTeam = peerDesc->Team;
+				ShowAlertToAllPlayers(ServerMessage(ServerMessageType::CtfFlagTaken, peerDesc->PlayerName, ServerMessageTeam{flag.Team}));
+				stateChanged = true;
 			}
 		}
 
@@ -12209,12 +12247,7 @@ namespace Jazz2::Multiplayer
 					}
 				}
 
-				// Return the captured flag to its base
-				flag.State = CtfFlagState::AtBase;
-				flag.CarrierPlayerIndex = UINT32_MAX;
-				if (flag.Actor != nullptr) {
-					flag.Actor->MoveInstantly(flag.BasePos, Actors::MoveType::Absolute | Actors::MoveType::Force);
-				}
+				ReturnCtfFlag(flag);
 
 				ShowAlertToAllPlayers(ServerMessage(ServerMessageType::CtfFlagCaptured, ServerMessageTeam{carrierTeam}, ServerMessageTeam{flag.Team}));
 
@@ -12407,10 +12440,11 @@ namespace Jazz2::Multiplayer
 			// Keep the base on its home position
 			info.BaseActor->MoveInstantly(info.BasePos, Actors::MoveType::Absolute | Actors::MoveType::Force);
 
-			// Position the flag according to its state
-			Vector2f flagPos;
+			// Position the flag according to its state, it's hidden with a carrier that isn't known here
+			Vector2f flagPos = info.BasePos;
+			bool found = true;
 			if (info.State == (std::uint8_t)CtfFlagState::Carried) {
-				bool found = false;
+				found = false;
 				if (info.CarrierActorId == _lastSpawnedActorId) {
 					if (!_players.empty()) {
 						flagPos = _players[0]->GetPos();
@@ -12430,39 +12464,22 @@ namespace Jazz2::Multiplayer
 						found = true;
 					}
 				}
-				if (!found) {
-					flagPos = info.DropPos;
-				} else {
+				if (found) {
 					flagPos.Y -= 20.0f;	// Sit above the carrier's head like a banner
 				}
-			} else if (info.State == (std::uint8_t)CtfFlagState::Dropped) {
-				flagPos = info.DropPos;
-			} else {
-				flagPos = info.BasePos;
 			}
 
+			info.FlagActor->_renderer.SetDrawEnabled(found);
 			info.FlagActor->MoveInstantly(flagPos, Actors::MoveType::Absolute | Actors::MoveType::Force);
 		}
 	}
 
-	void MpLevelHandler::DropCtfFlag(Actors::Player* player)
+	void MpLevelHandler::ReturnCtfFlag(CtfFlag& flag)
 	{
-		if DEATH_UNLIKELY(!_isServer || _ctfFlags.empty()) {
-			return;
-		}
-
-		std::uint32_t playerIndex = static_cast<MpPlayer*>(player)->_playerIndex;
-		for (auto& flag : _ctfFlags) {
-			if (flag.State == CtfFlagState::Carried && flag.CarrierPlayerIndex == playerIndex) {
-				flag.State = CtfFlagState::Dropped;
-				flag.CarrierPlayerIndex = UINT32_MAX;
-				flag.DropPos = player->_pos;
-				if (flag.Actor != nullptr) {
-					flag.Actor->MoveInstantly(player->_pos, Actors::MoveType::Absolute | Actors::MoveType::Force);
-				}
-				ShowAlertToAllPlayers(ServerMessage(ServerMessageType::CtfFlagDropped, ServerMessageTeam{flag.Team}));
-				SyncTeamScores();
-			}
+		flag.State = CtfFlagState::AtBase;
+		flag.CarrierPlayerIndex = UINT32_MAX;
+		if (flag.Actor != nullptr) {
+			flag.Actor->MoveInstantly(flag.BasePos, Actors::MoveType::Absolute | Actors::MoveType::Force);
 		}
 	}
 
@@ -12665,6 +12682,7 @@ namespace Jazz2::Multiplayer
 				// A spectator keeps its zero health, with any it would count as a living player
 				if (peerDesc->Player->_playerType != PlayerType::Spectate) {
 					ApplyInitialHealth(peerDesc->Player);
+					static_cast<PlayerOnServer*>(peerDesc->Player)->_respawnHealth = 0;
 				}
 
 				if (peerDesc->RemotePeer) {
@@ -12711,21 +12729,29 @@ namespace Jazz2::Multiplayer
 
 	Vector2f MpLevelHandler::GetSpawnPoint(PlayerType playerType, std::uint8_t team)
 	{
-		if (!_multiplayerSpawnPoints.empty()) {
-			// In team modes, prefer spawn points tagged for this team; fall back to any spawn point if the level
-			// doesn't provide team-tagged spawns (or none match the requested team)
-			auto& serverConfig = _networkManager->GetServerConfiguration();
-			if (IsTeamGameMode(serverConfig.GameMode)) {
-				SmallVector<std::uint32_t, 0> candidates;
-				for (std::uint32_t i = 0; i < _multiplayerSpawnPoints.size(); i++) {
-					if (_multiplayerSpawnPoints[i].Team == team) {
-						candidates.push_back(i);
-					}
-				}
-				if (!candidates.empty()) {
-					return _multiplayerSpawnPoints[candidates[Random().Next(0, candidates.size())]].Pos;
+		const auto& serverConfig = _networkManager->GetServerConfiguration();
+		if (serverConfig.GameMode != MpGameMode::Cooperation) {
+			// As measured in JJ2+, any start of Jazz or Spaz too, and the multiplayer ones by team only if every team has one
+			SmallVector<Vector2f, 0> candidates;
+			_eventMap->CollectSpawnPositions(0x01 | 0x02, candidates);
+			bool splitByTeam = IsTeamGameMode(serverConfig.GameMode);
+			std::uint8_t teamCount = GetTeamCount();
+			for (std::uint8_t i = 0; i < teamCount && splitByTeam; i++) {
+				splitByTeam = std::any_of(_multiplayerSpawnPoints.begin(), _multiplayerSpawnPoints.end(), [i](const MultiplayerSpawnPoint& spawnPoint) {
+					return (spawnPoint.Team == i);
+				});
+			}
+			for (const auto& spawnPoint : _multiplayerSpawnPoints) {
+				if (!splitByTeam || spawnPoint.Team == team) {
+					candidates.push_back(spawnPoint.Pos);
 				}
 			}
+			if (!candidates.empty()) {
+				return candidates[Random().Next(0, (std::uint32_t)candidates.size())];
+			}
+		}
+
+		if (!_multiplayerSpawnPoints.empty()) {
 			return _multiplayerSpawnPoints[Random().Next(0, _multiplayerSpawnPoints.size())].Pos;
 		} else {
 			Vector2f spawnPosition = EventMap()->GetSpawnPosition(playerType);
@@ -12736,6 +12762,16 @@ namespace Jazz2::Multiplayer
 		}
 	}
 
+	Vector2f MpLevelHandler::GetTeamStartPosition(std::uint8_t team)
+	{
+		SmallVector<Vector2f, 0> candidates;
+		for (const auto& spawnPoint : _multiplayerSpawnPoints) {
+			if (spawnPoint.Team == team) {
+				candidates.push_back(spawnPoint.Pos);
+			}
+		}
+		return (!candidates.empty() ? candidates[Random().Next(0, (std::uint32_t)candidates.size())] : GetSpawnPoint(PlayerType::Jazz, team));
+	}
 
 	bool MpLevelHandler::IsTrackNeeded() const
 	{
@@ -14421,7 +14457,8 @@ namespace Jazz2::Multiplayer
 
 		// List of objects that needs to be recreated on client-side instead of remoting
 		return (runtime_cast<Actors::Environment::SteamNote>(actor) || runtime_cast<Actors::Solid::Pole>(actor) ||
-				runtime_cast<Actors::Environment::SwingingVine>(actor) || runtime_cast<Actors::Solid::Bridge>(actor) ||
+				runtime_cast<Actors::Environment::SwingingVine>(actor) || runtime_cast<Actors::Environment::Cheshire>(actor) ||
+				runtime_cast<Actors::Solid::Bridge>(actor) ||
 				runtime_cast<Actors::Solid::MovingPlatform>(actor) || runtime_cast<Actors::Solid::PinballBumper>(actor) ||
 				runtime_cast<Actors::Solid::PinballPaddle>(actor) || runtime_cast<Actors::Solid::SpikeBall>(actor));
 	}
@@ -14450,8 +14487,7 @@ namespace Jazz2::Multiplayer
 			player->_health = INT32_MAX;
 			return;
 		} else {
-			// These team modes default to 3 hearts
-			player->_health = (IsCustomGameMode(serverConfig.GameMode) && IsTeamGameMode(serverConfig.GameMode) ? 3 : 5);
+			player->_health = GetDefaultPlayerHealth();
 		}
 		// Respawning restores the max health
 		player->_maxHealth = player->_health;

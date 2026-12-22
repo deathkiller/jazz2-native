@@ -28,6 +28,10 @@ namespace Jazz2::Actors::Enemies
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
 
+		float GetAttackProtectionTime(bool isSpecialMove) const override {
+			return 35.0f / TicksPerFrame;
+		}
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnTileDeactivated() override;

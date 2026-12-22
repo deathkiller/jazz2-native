@@ -146,7 +146,6 @@ namespace Jazz2::Multiplayer
 		bool CanActivateSugarRush() const override;
 		bool CanEventDisappear(EventType eventType) const override;
 		bool CanFreezeActor(Actors::ActorBase* actor, Actors::ActorBase* shooter) override;
-		float GetHurtInvulnerableTime() const override;
 		float GetShieldDurationScale() const override;
 		bool GetActiveBossHealth(std::int32_t& health, std::int32_t& maxHealth) const override;
 
@@ -179,7 +178,7 @@ namespace Jazz2::Multiplayer
 		void HandleGameOver(Actors::Player* player) override;
 		bool HandlePlayerDied(Actors::Player* player) override;
 		void HandlePlayerWarped(Actors::Player* player, Vector2f prevPos, WarpFlags flags) override;
-		void HandlePlayerPushed(Actors::Player* player) override;
+		void HandlePlayerPushed(Actors::Player* player, float controlLossTime = 0.0f) override;
 		void HandlePlayerCoins(Actors::Player* player, std::int32_t prevCount, std::int32_t newCount) override;
 		void HandlePlayerGems(Actors::Player* player, std::uint8_t gemType, std::int32_t prevCount, std::int32_t newCount) override;
 		void SetCheckpoint(Actors::Player* player, Vector2f pos) override;
@@ -279,6 +278,8 @@ namespace Jazz2::Multiplayer
 		void HandlePlayerHitByPlayer(Actors::Player* victim, Actors::Player* attacker);
 		/** @brief Called before a pit nobody caused roasts the player, returns `true` if the game mode kept it alive */
 		bool HandlePlayerHazardDeath(Actors::Player* player);
+		/** @brief Returns the health of the current game mode, players start with it (if the server sets no other) and carrots stop at it */
+		std::int32_t GetDefaultPlayerHealth() const;
 
 		/** @brief Returns the number of laps required to finish a race (Race/TeamRace) */
 		std::uint32_t GetTotalLaps() const;
@@ -538,8 +539,8 @@ namespace Jazz2::Multiplayer
 		void HandlePlayerSetLives(Actors::Player* player, std::int32_t count);
 		/** @brief Called when a player takes a damage */
 		void HandlePlayerTakeDamage(Actors::Player* player, std::int32_t amount, float pushForce);
-		/** @brief Called when a player is bumped by another player to synchronize the resulting knockback */
-		void HandlePlayerBumped(Actors::Player* player);
+		/** @brief Called when a player is bumped by another player to synchronize the resulting knockback, with no control for the specified time (in frames) */
+		void HandlePlayerBumped(Actors::Player* player, float controlLossTime = 0.0f);
 		/** @brief Returns `true` if players can stand on top of each other (per-level @ref ServerConfiguration::PlayerStacking) */
 		bool IsPlayerStackingEnabled() const;
 		/**
@@ -656,14 +657,13 @@ namespace Jazz2::Multiplayer
 
 		enum class CtfFlagState : std::uint8_t {
 			AtBase,		// Resting on its home base
-			Carried,	// Being carried by an enemy player (CarrierPlayerIndex)
-			Dropped		// Lying at DropPos after the carrier was killed/left
+			Carried		// Being carried by an enemy player (CarrierPlayerIndex)
 		};
 
 		struct CtfFlag {
 			std::uint8_t Team;
+			std::uint8_t CarrierTeam;	// Valid when State == Carried
 			Vector2f BasePos;
-			Vector2f DropPos;
 			CtfFlagState State;
 			std::uint32_t CarrierPlayerIndex;
 			std::shared_ptr<Actors::ActorBase> Actor;		// Server: local visual flag actor (host view; not remoted)
@@ -675,7 +675,6 @@ namespace Jazz2::Multiplayer
 		struct CtfClientFlag {
 			std::uint8_t State;
 			Vector2f BasePos;
-			Vector2f DropPos;
 			std::uint32_t CarrierActorId;	// Valid when State == Carried (player index = remote actor id)
 			std::shared_ptr<Actors::ActorBase> FlagActor;	// Client-local visual flag
 			std::shared_ptr<Actors::ActorBase> BaseActor;	// Client-local visual base
@@ -734,7 +733,7 @@ namespace Jazz2::Multiplayer
 		// are recalculated several times per second (the projection itself is cheap)
 		static constexpr float RecalcPositionInRoundInterval = FrameTimer::FramesPerSecond / 4.0f;
 		static constexpr float TeamSwitchCooldownFrames = 5.0f * FrameTimer::FramesPerSecond;
-		static constexpr float CtfTouchRadius = 40.0f;	// Pixel radius for picking up / returning / capturing flags
+		static constexpr float CtfTouchRadius = 40.0f;	// Pixel radius for picking up / capturing flags
 		// A connected peer that doesn't authenticate in this time is kicked - a genuine client does it right away
 		static constexpr std::int32_t AuthTimeoutSecs = 20;
 		// Set in the flags of PlayerPropertyType::OverrideCameraView when they carry the modes of the axes and whether it's
@@ -952,7 +951,7 @@ namespace Jazz2::Multiplayer
 
 		/** @brief Sends the mode fields of @ref MpPlayerState of the player to all peers */
 		void BroadcastPlayerModeState(Actors::Multiplayer::MpPlayer* mpPlayer);
-		/** @brief Applies @ref ServerConfiguration::PunishSelfDeaths to a player who died to a pit, a hazard or by its own hand */
+		/** @brief Takes an own roast for a pit, and applies @ref ServerConfiguration::PunishSelfDeaths to any other death by own fault */
 		void ApplySelfDeathPenalty(Actors::Multiplayer::MpPlayer* player);
 		/** @brief Either takes a point from the team, or gives one to every other team (if enabled) */
 		void ApplyDeathPenalty(std::uint8_t team, bool ownTeamLoses, bool enabled);
@@ -964,18 +963,21 @@ namespace Jazz2::Multiplayer
 		void UpdateGameModeObjectVisuals();
 		/** @brief Destroys all objects of the game mode and their actors */
 		void ClearGameModeObjects();
-		/** @brief Puts the easy-only and hard-only events back into the level in every mode but Cooperation */
+		/** @brief Puts the easy-only and hard-only events back into the level in every mode but Cooperation, and removes the single-player ones online */
 		void ActivateDifficultyEvents(MpGameMode gameMode);
 
 		void BuildCtfBases();
 		void UpdateCtf(float timeMult);
 		void UpdateCtfClient();
-		void DropCtfFlag(Actors::Player* player);
+		/** @brief Puts the flag back on its base, nobody carrying it */
+		void ReturnCtfFlag(CtfFlag& flag);
 		void BuildScoreboard();
 		void SetControllableToAllPlayers(bool enable);
 		void SendLevelStateToAllPlayers();
 		void ResetAllPlayerStats();
 		Vector2f GetSpawnPoint(PlayerType playerType, std::uint8_t team = 0);
+		/** @brief Returns a multiplayer start of the team, where its base is in a level without one */
+		Vector2f GetTeamStartPosition(std::uint8_t team);
 		bool IsTrackNeeded() const;
 		void BuildTrackCheckpoints();
 		void ConsolidateRaceCheckpoints();

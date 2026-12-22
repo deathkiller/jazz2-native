@@ -25,12 +25,6 @@ namespace Jazz2::Actors::Enemies
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
-		bool StopsAtStopEnemy() const override {
-			return false;
-		}
-		float GetTurnLookAhead() const override {
-			return 0.0f;
-		}
 		bool OnPerish(ActorBase* collider) override;
 		EventType GetPersistentType() const override;
 		void OnPersistState(ActorStateArchive& ar) override;
@@ -62,7 +56,6 @@ namespace Jazz2::Actors::Enemies
 
 		std::int32_t _cycle;
 		float _cycleTimer;
-		bool _stuck;
 		FallStage _fallStage;
 	};
 }

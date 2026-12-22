@@ -37,6 +37,14 @@ namespace Death {
 	*/
 	class I18n
 	{
+#ifndef DOXYGEN_GENERATING_OUTPUT
+		struct PluralOp
+		{
+			std::uint32_t Value;
+			std::uint8_t Type;
+		};
+#endif
+
 	public:
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		static constexpr char ContextSeparator = 0x04;
@@ -59,6 +67,49 @@ namespace Death {
 			MapIfPossible,
 			/** Read the file into memory, the file isn't kept open */
 			ReadIntoMemory
+		};
+
+		/**
+			@brief Plural rule of a catalog --- the `Plural-Forms` header field compiled into a program
+
+			A default-constructed rule is the one of English, `nplurals=2; plural=(n != 1);`.
+		*/
+		class PluralRule
+		{
+		public:
+			PluralRule() noexcept;
+			~PluralRule();
+
+			PluralRule(const PluralRule&) = delete;
+			PluralRule& operator=(const PluralRule&) = delete;
+			PluralRule(PluralRule&& other) noexcept;
+			PluralRule& operator=(PluralRule&& other) noexcept;
+
+			/**
+				@brief Compiles `nplurals=N; plural=EXPRESSION;`, the value of the `Plural-Forms` header field
+
+				Fails if either part is missing, @p N isn't between 1 and 999, or the expression isn't a valid C
+				expression of `n` (or is too complex). The rule is replaced only if it succeeds.
+			*/
+			bool TryParse(Containers::StringView pluralForms);
+
+			/** @brief Returns the number of plural forms */
+			std::uint32_t GetFormCount() const noexcept {
+				return _formCount;
+			}
+
+			/**
+				@brief Returns the index of the plural form for count @p n
+
+				Negative counts select the same form as their absolute value. The index may be out of range for
+				a rule that doesn't fit its number of forms.
+			*/
+			std::uint32_t Evaluate(std::int32_t n) const noexcept;
+
+		private:
+			std::unique_ptr<PluralOp[]> _ops;
+			std::uint32_t _opCount;
+			std::uint32_t _formCount;
 		};
 
 		I18n() noexcept;
@@ -162,12 +213,6 @@ namespace Death {
 		struct Storage;
 		class PluralCompiler;
 
-		struct PluralOp
-		{
-			std::uint32_t Value;
-			std::uint8_t Type;
-		};
-
 		static constexpr std::size_t MaxPluralOps = 256;
 		static constexpr std::size_t MaxPluralStack = 32;
 #endif
@@ -179,16 +224,13 @@ namespace Death {
 		const StringDesc* _transTable;
 		const std::uint32_t* _hashTable;
 		std::unique_ptr<Storage> _storage;
-		std::unique_ptr<PluralOp[]> _pluralOps;
-		std::uint32_t _pluralOpCount;
-		std::uint32_t _pluralCount;
+		PluralRule _plural;
 
 		bool LoadCopy(const void* data, std::size_t size, Containers::StringView displayPath);
 		bool LoadOwned(std::unique_ptr<char[]> buffer, std::size_t size, Containers::StringView displayPath);
 		bool LoadInPlace(const char* data, std::size_t size, std::unique_ptr<Storage> storage, Containers::StringView displayPath);
 		std::int32_t FindString(std::uint32_t hashValue, Containers::ArrayView<const Containers::StringView> parts, std::size_t keyLength) const noexcept;
 		Containers::StringView GetTranslationAt(std::int32_t index) const noexcept;
-		std::uint32_t EvaluatePlural(std::int32_t n) const noexcept;
 		void SwapWith(I18n& other) noexcept;
 	};
 

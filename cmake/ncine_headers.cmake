@@ -413,6 +413,7 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Bomb.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/BonusWarp.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Checkpoint.h
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Cheshire.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Copter.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/EndOfLevel.h
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Eva.h

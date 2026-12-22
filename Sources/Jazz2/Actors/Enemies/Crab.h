@@ -43,6 +43,5 @@ namespace Jazz2::Actors::Enemies
 		float _noiseCooldown;
 		float _stepCooldown;
 		bool _canJumpPrev;
-		bool _stuck;
 	};
 }

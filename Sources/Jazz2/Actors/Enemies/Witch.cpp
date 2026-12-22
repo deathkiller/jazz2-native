@@ -241,11 +241,12 @@ namespace Jazz2::Actors::Enemies
 	bool Witch::MagicBullet::OnHandleCollision(ActorBase* other)
 	{
 		if (auto* player = runtime_cast<Player>(other)) {
-			// An invulnerable player isn't turned into a frog, as in JJ2+
-			if (player->IsInvulnerable()) {
+			// An invulnerable player isn't turned into a frog, as in JJ2+, but stops the bullet too
+			bool isInvulnerable = player->IsInvulnerable();
+			DecreaseHealth(INT32_MAX);
+			if (isInvulnerable) {
 				return false;
 			}
-			DecreaseHealth(INT32_MAX);
 			if (auto owner = _owner.lock()) {
 				owner->OnPlayerHit();
 			}

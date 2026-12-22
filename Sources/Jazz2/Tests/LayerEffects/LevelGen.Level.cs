@@ -16,9 +16,9 @@ public static partial class LevelGen
 	// Event types and their parameters, see README.md
 	const int EvLevelStart = 1, EvCheckpoint = 3, EvSceneryDestruct = 5, EvSceneryCollapse = 8, EvOneWay = 10, EvHurt = 14;
 	const int EvHForce = 24, EvText = 25, EvEndOfLevel = 26, EvSpring = 48, EvSignEol = 54;
-	const int EvTurtle = 69, EvLizard = 70, EvLabRat = 73, EvBee = 83, EvDragonfly = 88, EvMadderHatter = 90;
-	const int EvCoin = 110, EvGem = 111, EvGemGiant = 112, EvGemRing = 113, EvCarrot = 115, EvOneUp = 118, EvFastFire = 119, EvFood = 120;
-	const int EvAmmo = 121, EvPowerUpWeapon = 122, EvCrate = 123, EvCrateAmmo = 125, EvCrateGem = 127, EvStopwatch = 62;
+	const int EvTurtle = 70, EvLizard = 71, EvLabRat = 74, EvBee = 84, EvDragonfly = 89, EvMadderHatter = 91;
+	const int EvCoin = 111, EvGem = 112, EvGemGiant = 113, EvGemRing = 114, EvCarrot = 116, EvOneUp = 119, EvFastFire = 120, EvFood = 121;
+	const int EvAmmo = 122, EvPowerUpWeapon = 123, EvCrate = 124, EvCrateAmmo = 126, EvCrateGem = 128, EvStopwatch = 62;
 
 	// Where things are, in tiles
 	const int CaveX0 = 75, FallX = 75, PoolX0 = 77, MarshX0 = 141, MarshX1 = 163, GateX = 172;

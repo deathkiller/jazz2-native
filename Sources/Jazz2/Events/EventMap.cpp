@@ -191,6 +191,15 @@ namespace Jazz2::Events
 		return Vector2f(-1, -1);
 	}
 
+	void EventMap::CollectSpawnPositions(std::uint8_t typeMask, SmallVectorImpl<Vector2f>& positions) const
+	{
+		for (const auto& target : _spawnPoints) {
+			if ((target.PlayerTypeMask & typeMask) != 0) {
+				positions.push_back(target.Pos);
+			}
+		}
+	}
+
 	void EventMap::SaveTileForRollback(std::uint32_t tileIndex, const EventTile& tile)
 	{
 		// Binary search keeps the list sorted by index and doubles as the duplicate check: only the first
@@ -375,12 +384,19 @@ namespace Jazz2::Events
 			} else if (generator.SpawnedActor == nullptr || generator.SpawnedActor->GetHealth() <= 0) {
 				std::int32_t x = generator.EventPos % _layoutSize.X;
 				std::int32_t y = generator.EventPos / _layoutSize.X;
+				if (generator.SpawnedActor != nullptr) {
+					generator.ScoreSpent = true;
+				}
 				if (generator.TimeLeft <= 0.0f) {
 					// Generator is active and is ready to spawn new actor
 					generator.TimeLeft = GetGeneratorDelayFrames(generator.Delay);
 
 					Vector2i pos = GetEventPosition(x, y);
-					generator.SpawnedActor = SpawnFromTile(generator.Event, generator.EventParams, Actors::ActorState::IsFromGenerator,
+					Actors::ActorState flags = Actors::ActorState::IsFromGenerator;
+					if (generator.ScoreSpent) {
+						flags |= Actors::ActorState::GivesNoScore;
+					}
+					generator.SpawnedActor = SpawnFromTile(generator.Event, generator.EventParams, flags,
 						Vector2i(x, y), pos, ILevelHandler::SpritePlaneZ);
 					if (generator.SpawnedActor != nullptr) {
 						_levelHandler->AddActor(generator.SpawnedActor);
@@ -971,6 +987,7 @@ namespace Jazz2::Events
 					std::memcpy(generator.EventParams, eventParams, sizeof(eventParams));
 					generator.Delay = event.GeneratorDelay;
 					generator.TimeLeft = timeLeft;
+					generator.ScoreSpent = false;
 
 					// JJ2 makes the tile of generated destructible scenery destructible as it is, showing the first frame of its
 					// animation until it's destroyed (with no delay, it wasn't made again in JJ2+ either)
@@ -1114,6 +1131,7 @@ namespace Jazz2::Events
 					std::memcpy(generator.EventParams, eventParams, sizeof(eventParams));
 					generator.Delay = event.GeneratorDelay;
 					generator.TimeLeft = ((event.GeneratorFlags & 0x01) != 0 ? GetGeneratorDelayFrames(event.GeneratorDelay) : 0.0f);
+					generator.ScoreSpent = false;
 
 					std::memset(eventParams, 0, sizeof(eventParams));
 					Actors::EventParamsWriter(eventParams).SetUint32(0, generatorIdx);
@@ -1276,8 +1294,10 @@ namespace Jazz2::Events
 		}
 		for (std::uint32_t i = 0; i < generatorCount; i++) {
 			float timeLeft = src.ReadValueAsLE<float>();
+			bool scoreSpent = (src.ReadValue<std::uint8_t>() != 0);
 			if (i < _generators.size()) {
 				_generators[i].TimeLeft = timeLeft;
+				_generators[i].ScoreSpent = scoreSpent;
 				_generators[i].SpawnedActor = nullptr;
 			}
 		}
@@ -1338,6 +1358,7 @@ namespace Jazz2::Events
 		dest.WriteVariableUint32((std::uint32_t)_generators.size());
 		for (const auto& generator : _generators) {
 			dest.WriteValueAsLE<float>(generator.TimeLeft);
+			dest.WriteValue<std::uint8_t>(generator.ScoreSpent ? 1 : 0);
 		}
 
 		dest.WriteValue<std::uint8_t>(_hasRollbackCheckpoint ? 1 : 0);

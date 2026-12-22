@@ -79,7 +79,7 @@ namespace Jazz2::Actors::Enemies
 			CreateParticleDebrisOnPerish(collider);
 			_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-			TryGenerateRandomDrop();
+			TryGenerateRandomDrop(collider);
 		} else {
 			Vector2f shotSpeed = Vector2f::Zero;
 			if (runtime_cast<Weapons::Thunderbolt>(collider)) {
@@ -104,6 +104,7 @@ namespace Jazz2::Actors::Enemies
 			);
 			// The sucker is a regular event object, so it can be spawned again from a level state snapshot
 			details.Type = EventType::EnemySucker;
+			sucker->InheritRandomDrop(*this);
 			sucker->OnActivated(details);
 			_levelHandler->AddActor(sucker);
 		}

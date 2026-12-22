@@ -160,7 +160,7 @@ namespace Jazz2::Actors::Enemies
 
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() + 2), Explosion::Type::SmallDark);
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

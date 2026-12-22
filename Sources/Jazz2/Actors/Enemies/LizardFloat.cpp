@@ -10,7 +10,6 @@
 #include "../Solid/PushableBox.h"
 #include "../Weapons/TNT.h"
 
-#include "../../../nCine/Base/Random.h"
 #include "../../../nCine/Base/FrameTimer.h"
 
 #include <algorithm>
@@ -63,7 +62,8 @@ namespace Jazz2::Actors::Enemies
 				async_await RequestMetadataAsync("Enemy/LizardFloatXmas"_s);
 				break;
 		}
-		SetFacingLeft(Random().NextBool());
+		// It always starts facing right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Idle);
 
 		_copter = std::make_shared<Environment::Copter>();
@@ -241,7 +241,7 @@ namespace Jazz2::Actors::Enemies
 			CreateParticleDebrisOnPerish(collider);
 			_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-			TryGenerateRandomDrop();
+			TryGenerateRandomDrop(collider);
 		} else {
 			std::shared_ptr<Lizard> lizard = std::make_shared<Lizard>();
 			std::uint8_t lizardParams[Events::EventSpawner::SpawnParamsSize] = {};
@@ -255,6 +255,7 @@ namespace Jazz2::Actors::Enemies
 			);
 			// The lizard is a regular event object, so it can be spawned again from a level state snapshot
 			details.Type = EventType::EnemyLizard;
+			lizard->InheritRandomDrop(*this);
 			lizard->OnActivated(details);
 			_levelHandler->AddActor(lizard);
 

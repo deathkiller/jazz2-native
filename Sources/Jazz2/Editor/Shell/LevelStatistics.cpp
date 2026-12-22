@@ -48,7 +48,14 @@ namespace Jazz2::Editor
 			switch (type) {
 				case EventType::Gem: stats.Gems += GetGemValue(params[0]) * count; break;
 				case EventType::GemGiant: stats.GiantGems += count; break;
-				case EventType::GemRing: stats.Gems += (params[0] != 0 ? params[0] : 8) * count; break;
+				case EventType::GemRing: {
+					// Red gems if the ring has no content set
+					EventType content = EventType(params[2] | (params[3] << 8));
+					if (content != EventType::GemRing) {
+						CountObject(stats, content != EventType::Empty ? content : EventType::Gem, &params[4], (params[0] != 0 ? params[0] : 8) * count);
+					}
+					break;
+				}
 				case EventType::GemStomp: stats.Gems += 8 * count; break;
 				case EventType::Coin: stats.Coins += GetCoinValue(params[0]) * count; break;
 				case EventType::Food: stats.Food += count; break;
@@ -97,6 +104,10 @@ namespace Jazz2::Editor
 					EventType content = EventType(event.Params[0] | (event.Params[1] << 8));
 					std::int32_t count = std::max<std::int32_t>(event.Params[2], 1);
 					CountObject(stats, content, &event.Params[3], count);
+					if (type == EventType::Crate && event.Params[9] > 0) {
+						// The extra content follows, see GenericContainer::AddExtraContent()
+						CountObject(stats, EventType(event.Params[7] | (event.Params[8] << 8)), &event.Params[10], event.Params[9]);
+					}
 					break;
 				}
 				case EventType::CrateGem:

@@ -34,10 +34,29 @@ namespace Jazz2::Actors::Enemies
 		virtual bool TakesSingleBlastDamage() const {
 			return false;
 		}
+		/** @brief Returns how much health a player it hurts loses */
+		virtual std::int32_t GetContactDamage() const {
+			return 1;
+		}
+		/** @brief Returns how long a player is protected after a stomp or a special move that hit it, in frames */
+		virtual float GetAttackProtectionTime(bool isSpecialMove) const {
+			return (isSpecialMove ? 0.0f : 70.0f / TicksPerFrame);
+		}
+		/** @brief Returns `true` if it hurts also a player that is stomping or doing a special move */
+		virtual bool HurtsAttackingPlayer() const {
+			return GetState(ActorState::IsInvulnerable);
+		}
 
 		/** @brief Whether the enemy can hurt player */
 		bool CanHurtPlayer() const {
 			return (_canHurtPlayer && _frozenTimeLeft <= 0.0f);
+		}
+
+		/** @brief Takes health for a shot or a blast, a frozen enemy loses more and thaws */
+		void TakeHit(std::int32_t damage, ActorBase* collider);
+		/** @brief Makes an enemy that came out of @p parent leave random drops as if the level placed it, if the parent did */
+		void InheritRandomDrop(const EnemyBase& parent) {
+			_inheritsDrop = parent.CanMakeRandomDrop();
 		}
 
 		/** @brief Returns the score awarded for destroying the enemy */
@@ -52,8 +71,6 @@ namespace Jazz2::Actors::Enemies
 	protected:
 		/** @brief Number of original 70 Hz game ticks in one 60 Hz frame, converts measured per-tick values */
 		static constexpr float TicksPerFrame = 70.0f / 60.0f;
-		/** @brief Default distance in front of the enemy's middle where it checks for a reason to turn */
-		static constexpr float DefaultTurnLookAhead = 21.0f;
 
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		// Hide these members from documentation before refactoring
@@ -72,18 +89,21 @@ namespace Jazz2::Actors::Enemies
 		virtual void SetHealthByDifficulty(std::int32_t health);
 		/** @brief Snaps the enemy onto the ground below it */
 		void PlaceOnGround();
-		/** @brief Returns whether the enemy can move to the specified relative offset */
-		bool CanMoveToPosition(float x, float y);
-		/** @brief Returns `true` if the enemy turns around at @ref EventType::AreaStopEnemy, as measured in JJ2+ */
-		virtual bool StopsAtStopEnemy() const {
-			return true;
-		}
-		/** @brief Returns the distance in front of the enemy's middle where the floor and @ref EventType::AreaStopEnemy are checked */
-		virtual float GetTurnLookAhead() const {
-			return DefaultTurnLookAhead;
-		}
+		/**
+		 * @brief Returns whether the enemy can walk on without reaching a wall, a ledge or @ref EventType::AreaStopEnemy
+		 *
+		 * @param distance		How far its hitbox must be able to move, negative to the left
+		 * @param looksBehind	Whether a tile behind it can make it ignore @ref EventType::AreaStopEnemy, as most walkers do
+		 */
+		bool CanWalkOn(float distance, bool looksBehind = true);
+		/** @brief Turns the enemy around if it can't walk on the way it faces, returns `true` if it did */
+		bool TurnAroundIfBlocked(float timeMult, bool looksBehind = true);
+		/** @brief Updates @p isStop if a tile is placed at the position, the original reads no event without one */
+		void ReadStopEnemy(float x, float y, bool& isStop) const;
 		/** @brief Returns the nearest living player within the squared distance or `nullptr`, optionally with its squared distance */
 		Player* FindNearestPlayer(float maxDistanceSqr, float* distanceSqr = nullptr) const;
+		/** @brief Returns `true` in single player and cooperation, where the harder hits and the random drops apply */
+		bool IsCooperative() const;
 		/** @brief Returns the difficulty as a number, 0 for Easy, 1 for Normal and 2 for Hard */
 		std::int32_t GetDifficultyIndex() const;
 		/** @brief Returns the original's ticks elapsed in the level, the same for every actor */
@@ -92,14 +112,27 @@ namespace Jazz2::Actors::Enemies
 		Vector2f ClampAboveWater(Vector2f pos) const;
 		/** @brief Returns the sine of an angle in 1024 steps per turn, as the original's table */
 		static float Sin1024(std::int32_t angle);
-		/** @brief Randomly spawns a drop (collectible) at the enemy's position */
-		void TryGenerateRandomDrop();
+		/** @brief Randomly spawns a drop (collectible) for the player who shot the enemy, before its score is given */
+		void TryGenerateRandomDrop(ActorBase* collider);
+		/** @brief Returns the health a hit of @p damage takes when the enemy is frozen */
+		virtual std::int32_t GetFrozenHitDamage(std::int32_t damage) const {
+			return std::max<std::int32_t>(damage, 3);
+		}
 		/** @brief Starts the white-mask blinking effect */
 		void StartBlinking();
 		/** @brief Advances the blinking effect */
 		void HandleBlinking(float timeMult);
 
 	private:
+		/** @brief Height above its feet at which a walking enemy looks for a wall */
+		static constexpr std::int32_t WallProbeHeight = 16;
+
 		float _blinkingTimeout;
+		/** @brief Solid row a walking enemy looks for walls and ledges from, the lowest one it walked on */
+		std::int32_t _walkFloorY;
+		bool _inheritsDrop;
+
+		bool CanMakeRandomDrop() const;
+		float GetTurnLookAhead() const;
 	};
 }

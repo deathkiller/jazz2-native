@@ -717,7 +717,7 @@ namespace Jazz2::UI
 				if (shouldDrawLives) {
 					if (lives != PlayerCarryOver::InfiniteLives) {
 						stringBuffer[0] = 'x';
-						i32tos(lives, stringBuffer + 1);
+						i32tos(player->GetShownLives(), stringBuffer + 1);
 
 						if constexpr (Font::ShadowsEnabled) {
 							_smallFont->DrawString(this, stringBuffer, charOffsetShadow, adjustedView.X + 36.0f - 4.0f, bottom - 1.0f + 1.0f, FontShadowLayer,
@@ -789,7 +789,7 @@ namespace Jazz2::UI
 				if (lives > 0) {
 					if (lives != PlayerCarryOver::InfiniteLives) {
 						stringBuffer[0] = 'x';
-						i32tos(lives, stringBuffer + 1);
+						i32tos(player->GetShownLives(), stringBuffer + 1);
 						if constexpr (Font::ShadowsEnabled) {
 							_smallFont->DrawString(this, stringBuffer, charOffsetShadow, adjustedView.X + 36.0f - 4.0f, bottom - 1.0f + 1.0f, FontShadowLayer,
 								Alignment::BottomLeft, Colorf(0.0f, 0.0f, 0.0f, 0.32f));

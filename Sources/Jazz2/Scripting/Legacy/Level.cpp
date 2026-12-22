@@ -61,46 +61,35 @@ namespace Jazz2::Scripting
 		return _this->_levelHandler->_waterLevel;
 	}
 	float LevelScriptLoader::getWaterLevel2() {
-		// Where the water goes, see UpdateWaterLevel()
+		// Where the water rests, its surface bobs around it (see LevelHandler::UpdateWaterLevel())
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		return (_this->_waterTarget >= 0.0f ? _this->_waterTarget : _this->_levelHandler->_waterLevel);
+		return _this->_levelHandler->_waterLevelTarget;
 	}
 	float LevelScriptLoader::setWaterLevel(float value, bool instant) {
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		_this->_levelHandler->_waterLevelTarget = (instant ? value : std::max(value, 0.0f));
 		if (instant) {
 			_this->_levelHandler->_waterLevel = value;
-			_this->_waterTarget = -1.0f;
-		} else {
-			_this->_waterTarget = std::max(value, 0.0f);
 		}
 		return value;
 	}
 	float LevelScriptLoader::get_waterChangeSpeed() {
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		return _this->_waterChangeSpeed;
+		return _this->_levelHandler->_waterChangeSpeed;
 	}
 	float LevelScriptLoader::set_waterChangeSpeed(float value) {
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		_this->_waterChangeSpeed = value;
+		_this->_levelHandler->_waterChangeSpeed = std::abs(value);
 		return value;
 	}
 
 	void LevelScriptLoader::UpdateWaterLevel(std::int32_t currentTick)
 	{
-		// As JJ2+ moves the water to the level `jjSetWaterLevel()` asked for, by jjWaterChangeSpeed pixels each tick
+		// Before the callbacks of the tick as in JJ2+, a script that sets the water in each of them keeps it still
 		std::int32_t ticks = (_waterTick >= 0 ? currentTick - _waterTick : 0);
 		_waterTick = currentTick;
-		if (_waterTarget < 0.0f || ticks <= 0) {
-			return;
-		}
-
-		float& waterLevel = _levelHandler->_waterLevel;
-		float step = std::abs(_waterChangeSpeed) * float(std::min<std::int32_t>(ticks, 70));
-		if (std::abs(_waterTarget - waterLevel) <= step) {
-			waterLevel = _waterTarget;
-			_waterTarget = -1.0f;
-		} else {
-			waterLevel += (_waterTarget > waterLevel ? step : -step);
+		if (ticks > 0) {
+			_levelHandler->UpdateWaterLevel(float(std::min<std::int32_t>(ticks, 70)));
 		}
 	}
 	std::int32_t LevelScriptLoader::get_waterLayer() {
@@ -375,7 +364,7 @@ namespace Jazz2::Scripting
 		/**
 		 * @brief Height in pixels the water surface is moving towards
 		 *
-		 * Differs from @ref jjWaterLevel only while the water is still moving after a non-instant @ref jjSetWaterLevel().
+		 * The surface at @ref jjWaterLevel bobs up to 8 pixels around it, unless @ref jjWaterChangeSpeed is that fast.
 		 */
 		engine->RegisterGlobalFunction("float get_jjWaterTarget()", asFUNCTION(getWaterLevel2), asCALL_CDECL);
 		/**

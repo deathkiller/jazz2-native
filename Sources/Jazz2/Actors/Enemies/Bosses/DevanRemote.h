@@ -24,6 +24,11 @@ namespace Jazz2::Actors::Bosses
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
 
+		/** @brief He is defeated once the robot has exploded, before he leaves */
+		bool IsDefeated() const override {
+			return _ending;
+		}
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;

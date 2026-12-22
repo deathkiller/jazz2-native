@@ -1424,7 +1424,6 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		const LevelSettingsChunk::Settings& settings = _levelHandler->_levelSettings;
 		warpsTransmuteCoins = settings.WarpsTransmuteCoins;
 		delayGeneratedCrateOrigins = settings.DelayGeneratedCrateOrigins;
-		_waterChangeSpeed = settings.WaterChangeSpeed / 70.0f;
 		switch (settings.Movement) {
 			case LevelSettingsChunk::WaterMovement::Swim: waterInteraction = Legacy::waterInteraction_SWIM; break;
 			case LevelSettingsChunk::WaterMovement::LowGravity: waterInteraction = Legacy::waterInteraction_LOWGRAVITY; break;
@@ -2189,6 +2188,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		_this->_levelHandler->_waterLevel = value;
+		_this->_levelHandler->_waterLevelTarget = value;
 	}
 
 	void LevelScriptLoader::asPreloadMetadata(const String& path)

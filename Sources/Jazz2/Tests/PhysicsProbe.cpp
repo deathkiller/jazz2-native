@@ -459,9 +459,8 @@ namespace Jazz2::Tests
 			// than a measurement of this particular case.
 			case 127: name = "jr_spring_fall"_s; break;
 			case 128: name = "jr_spring_fall_jrel"_s; jump = (t >= 5 && t < 12); break;
-			// Explosive knockback, one weapon at a time, against the upper floor's wall. Only the RF blast
-			// is known to move the player: this engine has an `ApplyBlastKnockback()` for RF, a bare
-			// `AddExternalForce(8, 0)` for the Seeker that was never measured, and nothing at all for TNT.
+			// Explosive knockback, one weapon at a time, against the upper floor's wall. RF and TNT throw
+			// the player by `ApplyBlastPush()`, the Seeker has a bare `AddExternalForce(8, 0)` in Reforged.
 			// Running the same distances with each is what says whether the original has one explosion
 			// mechanic or three. Parked and fired from rest on purpose - a shot fired while moving inherits
 			// the player's speed and detonates at a distance nobody chose, which is the mistake that made
@@ -2517,7 +2516,7 @@ namespace Jazz2::Tests
 		// rabbit standing still. The two probes are kept alike here so a fault in one cannot be argued away
 		// by the other behaving differently.
 		if (_waterRaised) {
-			_levelHandler->_waterLevel = _defaultWaterLevel;
+			_levelHandler->_waterLevel = _levelHandler->_waterLevelTarget = _defaultWaterLevel;
 			_waterRaised = false;
 		}
 
@@ -2712,7 +2711,7 @@ namespace Jazz2::Tests
 			case 449: case 450: case 451:
 			case 452: case 453: case 454:
 			case 455: case 456: case 457: case 458:
-				_levelHandler->_waterLevel = WaterLineY;
+				_levelHandler->_waterLevel = _levelHandler->_waterLevelTarget = WaterLineY;
 				_waterRaised = true;
 				if ((s >= 452 && s <= 454) || s == 458) {
 					for (std::int32_t k = 0; k <= 9; k++) { placeTileEvent(tx, ty - k, EventType::AreaFloatUp); }
@@ -2733,8 +2732,8 @@ namespace Jazz2::Tests
 			// Paired with bl_right / bl_acc_right, the same belts with no Run - see cases 364 and 365
 			case 187: case 364: fillFloor(0, 2, 0, 0); break;
 			case 188: fillFloor(2, 0, 0, 0); break;
-			case 189: case 365: fillFloor(0, 0, 0, 4); break;
-			case 190: fillFloor(0, 0, 4, 0); break;
+			case 189: case 365: fillFloor(0, 0, 0, 2); break;
+			case 190: fillFloor(0, 0, 2, 0); break;
 			case 191: fillFloor(0, 2, 0, 0); break;
 			// The slide tile, over a long enough run that the player cannot leave it while decelerating
 			case 192:

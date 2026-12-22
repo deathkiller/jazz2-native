@@ -25,13 +25,6 @@ namespace Jazz2::Actors::Enemies
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
-		// Measured in JJ2+: it walks through Stop Enemy and turns only at walls and ledges
-		bool StopsAtStopEnemy() const override {
-			return false;
-		}
-		float GetTurnLookAhead() const override {
-			return 0.0f;
-		}
 		void OnUpdateHitbox() override;
 		void OnHitFloor(float timeMult) override;
 		void OnHitWall(float timeMult) override;
@@ -46,7 +39,6 @@ namespace Jazz2::Actors::Enemies
 		static constexpr std::int32_t FallingHealth = 3;
 
 		std::uint8_t _theme;
-		bool _stuck;
 		bool _isFalling;
 	};
 }

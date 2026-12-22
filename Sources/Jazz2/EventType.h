@@ -13,7 +13,8 @@ namespace Jazz2
 		stored in the event map; @ref EventType::Generator marks a generator that repeatedly spawns another event, and
 		the `0x2000`-range values are kinds of objects made by no event (shots, what enemies leave behind), which a level
 		state keeps (see @ref Actors::ActorBase::GetPersistentType()). The event spawner maps each value below
-		@ref EventType::Count to the actor it instantiates. The values are stored in saved games, so they never change.
+		@ref EventType::Count to the actor it instantiates. The values are stored in levels and saved games, so moving
+		one makes the older files invalid, converted levels need a new @ref Compatibility::JJ2Anims::CacheVersion.
 	*/
 	enum class EventType : std::uint16_t
 	{
@@ -102,6 +103,7 @@ namespace Jazz2
 		RollingRock,						/**< Rolling rock */
 		RollingRockTrigger,					/**< Rolling rock trigger */
 		SwingingVine,						/**< Swinging vine */
+		Cheshire,							/**< Cheshire cat */
 
 		// Enemies
 		EnemyTurtle,						/**< Turtle enemy */

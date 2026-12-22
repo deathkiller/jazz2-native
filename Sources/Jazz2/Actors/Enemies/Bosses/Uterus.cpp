@@ -181,9 +181,14 @@ namespace Jazz2::Actors::Bosses
 
 	bool Uterus::OnHandleCollision(ActorBase* other)
 	{
-		// A shot at the shielded Uterus does no harm, but makes it drop a Crab
-		if (_hasShield && _state == StateActive && _crabTicks <= 0.0f && runtime_cast<Weapons::ShotBase>(other) != nullptr) {
-			_crabTicks = CrabTicks;
+		if (auto* shotBase = runtime_cast<Weapons::ShotBase>(other)) {
+			if (_touchable && shotBase->GetStrength() > 0) {
+				// Measured in the original, a shot at the open Uterus counts twice
+				DecreaseHealth(shotBase->GetStrength(), shotBase);
+			} else if (_hasShield && _state == StateActive && _crabTicks <= 0.0f) {
+				// A shot at the shielded Uterus does no harm, but makes it drop a Crab
+				_crabTicks = CrabTicks;
+			}
 		}
 
 		return BossBase::OnHandleCollision(other);
@@ -314,19 +319,9 @@ namespace Jazz2::Actors::Bosses
 
 	void Uterus::UpdateDying(float timeMult)
 	{
-		float ticks = timeMult * TicksPerFrame;
 		float before = _deathTicks;
-		_deathTicks += ticks;
-
-		// A player shooting skips some of the wait, as in the original
-		if (_deathTicks >= DeathSkipStartTick && _deathTicks < DeathSkipEndTick) {
-			for (Player* player : _levelHandler->GetPlayers()) {
-				if (_levelHandler->PlayerActionHit(player, PlayerAction::Fire)) {
-					_deathTicks = DeathSkipEndTick;
-					break;
-				}
-			}
-		}
+		float after = before + timeMult * TicksPerFrame;
+		bool ended = AdvanceDefeat(_deathTicks, timeMult);
 
 		// It falls onto the ground, and explodes all about while it lies there
 		Tiles::TileCollisionParams params = { Tiles::TileDestructType::None, true };
@@ -334,7 +329,7 @@ namespace Jazz2::Actors::Bosses
 		bool onGround = (tiles != nullptr && !tiles->IsTileEmpty(AABBf(_pos.X - 1.0f, _pos.Y + 20.0f, _pos.X + 1.0f, _pos.Y + 21.0f), params));
 		if (onGround) {
 			_speed.Y = 0.0f;
-			for (std::int32_t tick = std::int32_t(before) + 1; tick <= std::int32_t(_deathTicks) && float(tick) < DeathEndTick; tick++) {
+			for (std::int32_t tick = std::int32_t(before) + 1; tick <= std::int32_t(after) && float(tick) < DefeatEndTicks; tick++) {
 				std::int32_t roll = Random().Next(0, 16);
 				if (roll == 0 || roll == 2 || roll == 5 || roll == 7) {
 					Vector3i pos((std::int32_t)(_pos.X + Random().FastFloat(-128.0f, 128.0f)), (std::int32_t)(_pos.Y + Random().FastFloat(-32.0f, 16.0f)), _renderer.GetLayer() + 2);
@@ -349,7 +344,7 @@ namespace Jazz2::Actors::Bosses
 		// It's shown only every other half of 8 ticks
 		_renderer.SetDrawEnabled((std::int32_t(_deathTicks) & 7) >= 4);
 
-		if (before <= DeathEndTick && _deathTicks > DeathEndTick) {
+		if (ended) {
 			_levelHandler->BeginLevelChange(this, ExitType::Boss);
 		}
 	}
@@ -450,9 +445,10 @@ namespace Jazz2::Actors::Bosses
 	bool Uterus::ShieldPart::OnHandleCollision(ActorBase* other)
 	{
 		if (auto* shotBase = runtime_cast<Weapons::ShotBase>(other)) {
-			// The first hit only knocks it off, it takes damage once it has fallen
-			if (FallTime > 0.0f) {
+			if (shotBase->GetFrozenDuration() > 0.0f) {
 				DecreaseHealth(shotBase->GetStrength(), shotBase);
+			} else {
+				TakeHit(shotBase->GetStrength(), shotBase);
 			}
 
 			FallTime = ShieldFallTicks / TicksPerFrame;

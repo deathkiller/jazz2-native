@@ -50,17 +50,17 @@ namespace Jazz2::Actors::Weapons
 		_owner = owner;
 		SetFacingLeft(isFacingLeft);
 
-		// Never fired up, only along the swimming angle in water, as in the original
+		// Never fired up, only along the swimming angle in water or a bit lower by the second bird, as in the original
 		auto* player = runtime_cast<Player>(owner.get());
 		bool inWater = (player != nullptr && player->IsInWater());
-		if (!inWater) {
+		if (!inWater && std::abs(std::sin(angle)) > 0.5f) {
 			angle = 0.0f;
 		}
 
 		// From the middle of the player at the height of the gun, as JJ2+ does
 		Vector2f origin = gunspotPos;
 		if (owner != nullptr) {
-			origin = Vector2f(owner->GetPos().X, inWater ? owner->GetPos().Y : gunspotPos.Y);
+			origin = Vector2f(owner->GetPos().X + Player::LegacyOriginOffsetX, inWater ? owner->GetPos().Y + Player::LegacyOriginOffsetY : gunspotPos.Y);
 		}
 		_gunspotPos = origin;
 

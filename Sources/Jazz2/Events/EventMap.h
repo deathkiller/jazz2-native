@@ -81,6 +81,8 @@ namespace Jazz2::Events
 
 		/** @brief Returns spawn position for specified player type */
 		Vector2f GetSpawnPosition(PlayerType type);
+		/** @brief Collects all spawn positions for any of specified player types (a mask as in @ref EventType::LevelStart) */
+		void CollectSpawnPositions(std::uint8_t typeMask, SmallVectorImpl<Vector2f>& positions) const;
 		/** @brief Creates a checkpoint for eventual rollback */
 		void CreateCheckpointForRollback();
 		/**
@@ -257,6 +259,8 @@ namespace Jazz2::Events
 			std::uint8_t EventParams[EventSpawner::SpawnParamsSize];
 			std::uint8_t Delay;
 			float TimeLeft;
+			// Its first object is gone, the others give no points
+			bool ScoreSpent;
 
 			std::shared_ptr<Actors::ActorBase> SpawnedActor;
 		};

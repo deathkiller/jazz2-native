@@ -24,9 +24,6 @@ namespace Jazz2::Actors::Enemies
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
-		float GetTurnLookAhead() const override {
-			return 41.0f;
-		}
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
 		float GetGravityModifier(float baseGravity, bool isRising) const override;

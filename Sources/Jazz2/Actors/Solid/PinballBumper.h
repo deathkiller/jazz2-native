@@ -30,6 +30,7 @@ namespace Jazz2::Actors::Solid
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
+		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		/**
@@ -77,9 +78,12 @@ namespace Jazz2::Actors::Solid
 		float _cooldown;
 		float _tickTime;
 		bool _isCarrot = false;
+		bool _scoreSpent;
 		float _lightIntensity;
 		float _lightBrightness;
 
 		void LegacyTick();
+		// Only the first hit gives points, and only of the bumper without a carrot
+		void GiveScoreOnce(Player* player);
 	};
 }

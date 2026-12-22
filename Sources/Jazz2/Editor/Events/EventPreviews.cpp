@@ -715,9 +715,10 @@ namespace Jazz2::Editor
 	{
 		// GemRing::OnActivatedAsync(), OnUpdate() and OnDraw(): smaller see-through gems behind the objects, each its own frame
 		std::int32_t length = (event.Params[0] > 0 ? event.Params[0] : 8);
-		float speed = float(event.Params[1] > 0 ? event.Params[1] : 8) * 0.00625f;
-		float phase = animTime * (speed / UI::Canvas::AnimTimeMultiplier);
-		float distance = 8.0f * (4.0f + std::sin(phase * 1.1f));
+		// The speed of 1 is 1/1024 of a turn per tick of the original, it gets bigger and smaller always as fast as with 8
+		float phaseUnit = animTime * (((fTwoPi / 1024.0f) * (70.0f / 60.0f)) / UI::Canvas::AnimTimeMultiplier);
+		float phase = phaseUnit * float(event.Params[1] > 0 ? event.Params[1] : 8);
+		float distance = 8.0f * (4.0f + std::sin(phaseUnit * 8.0f));
 		DrawTarget pieceTarget = target;
 		if (pieceTarget.Canvas != nullptr) {
 			pieceTarget.Z = std::uint16_t(std::max<std::int32_t>(std::int32_t(target.Z) - 2, 0));

@@ -565,22 +565,22 @@ namespace Death { namespace Implementation {
 		}
 	}
 
-	std::size_t formatFormatters(char* buffer, std::size_t bufferSize, const char* const format, BufferFormatter* const formatters, std::size_t formatterCount) {
+	std::size_t formatFormatters(char* buffer, std::size_t bufferSize, const char* const format, BufferFormatter* const formatters, std::size_t formatterCount, bool canBeCut) {
 		std::size_t bufferOffset = 0;
-		formatWith([buffer, bufferSize, &bufferOffset](Containers::StringView data) {
+		formatWith([buffer, bufferSize, canBeCut, &bufferOffset](Containers::StringView data) {
 			if (buffer != nullptr) {
 				std::size_t bufferLeft = (bufferSize >= bufferOffset ? bufferSize - bufferOffset : 0);
 				std::size_t size = data.size();
-				std::memcpy(buffer + bufferOffset, data.data(), size > bufferLeft ? bufferLeft : size);
-				DEATH_DEBUG_ASSERT(size <= bufferLeft, ("Buffer too small, expected at least {} but got {}", bufferOffset + size, bufferSize), );
+				if (bufferLeft > 0) std::memcpy(buffer + bufferOffset, data.data(), size > bufferLeft ? bufferLeft : size);
+				DEATH_DEBUG_ASSERT(canBeCut || size <= bufferLeft, ("Buffer too small, expected at least {} but got {}", bufferOffset + size, bufferSize), );
 			}
 			bufferOffset += data.size();
-		}, [buffer, bufferSize, &bufferOffset](BufferFormatter& formatter, FormatContext& context) {
+		}, [buffer, bufferSize, canBeCut, &bufferOffset](BufferFormatter& formatter, FormatContext& context) {
 			std::size_t size;
 			if (buffer != nullptr) {
 				std::size_t bufferLeft = (bufferSize >= bufferOffset ? bufferSize - bufferOffset : 0);
 				size = formatter({ buffer + bufferOffset, bufferLeft }, context);
-				DEATH_DEBUG_ASSERT(bufferOffset + size <= bufferSize, ("Buffer too small, expected at least {} but got {}", bufferOffset + size, bufferSize), );
+				DEATH_DEBUG_ASSERT(canBeCut || bufferOffset + size <= bufferSize, ("Buffer too small, expected at least {} but got {}", bufferOffset + size, bufferSize), );
 			} else {
 				size = formatter(nullptr, context);
 			}

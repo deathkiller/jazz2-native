@@ -39,12 +39,21 @@ namespace Jazz2::Actors::Enemies
 		static constexpr float AttackDistance = 40.0f;
 		/** @brief Time it walks before it can attack, in original ticks */
 		static constexpr float AttackWaitTicks = 140.0f;
+		/** @brief Length of the attack and the part of it in which the belly hits the player, in original ticks */
+		static constexpr float AttackTicks = 60.0f;
+		static constexpr float BumpStartTicks = 25.0f;
+		static constexpr float BumpEndTicks = 35.0f;
+		/** @brief Speed the belly throws the player at, and how long the player has no control then, in frames */
+		static constexpr float BumpSpeedX = 16.0f * TicksPerFrame;
+		static constexpr float BumpSpeedY = 8.0f * TicksPerFrame;
+		static constexpr float BumpControlLossTime = 30.0f / TicksPerFrame;
 
 		bool _isAttacking;
-		bool _stuck;
 		float _attackCooldown;
+		float _attackTicks;
+		std::weak_ptr<ActorBase> _attackTarget;
 
 		bool FindNearestPlayer(float maxDistance, Vector2f& targetPos) const;
-		void Attack();
+		void Attack(Player* target);
 	};
 }

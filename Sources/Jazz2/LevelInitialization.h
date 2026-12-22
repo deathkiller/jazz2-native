@@ -3,6 +3,7 @@
 #include "ExitType.h"
 #include "GameDifficulty.h"
 #include "PlayerType.h"
+#include "ShieldType.h"
 #include "WeaponType.h"
 
 #include <memory>
@@ -41,10 +42,16 @@ namespace Jazz2
 		std::uint8_t FoodEaten;
 		/** @brief Delay of a held fire in ticks a script set, 0 if it's by the fast fires in @ref WeaponUpgrades */
 		std::uint8_t FireTicks;
+		/** @brief Active shield */
+		ShieldType Shield;
+		/** @brief Bird that follows the player, 0 if there is none, otherwise its kind plus one */
+		std::uint8_t Bird;
 		/** @brief Lives, @ref InfiniteLives if they never run out (scripts keep other counts in it, e.g. gems) */
 		std::uint16_t Lives;
 		/** @brief Score */
 		std::int32_t Score;
+		/** @brief Time left of @ref Shield, in frames */
+		float ShieldTime;
 		/** @brief Gems collected */
 		StaticArray<4, std::int32_t> Gems;
 		/** @brief Weapon ammo */
@@ -75,8 +82,8 @@ namespace Jazz2
 
 		/** @brief Maximum player count */
 		static constexpr std::int32_t MaxPlayerCount = 4;
-		/** @brief Default number of lives */
-		static constexpr std::int32_t DefaultLives = 3;
+		/** @brief Default number of lives, the last one included, outside of Reforged the HUD shows one less (see @ref Actors::Player::GetShownLives()) */
+		static constexpr std::int32_t DefaultLives = 4;
 
 		/** @} */
 

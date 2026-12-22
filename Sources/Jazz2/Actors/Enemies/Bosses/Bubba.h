@@ -35,6 +35,10 @@ namespace Jazz2::Actors::Bosses
 		std::int32_t GetLegacyState() const;
 
 	protected:
+		/** @brief Measured in the original, firing never shortens the wait after him */
+		float GetDefeatSkipTicks() const override {
+			return -1.0f;
+		}
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
 		void OnPersistState(ActorStateArchive& ar) override;
@@ -100,6 +104,9 @@ namespace Jazz2::Actors::Bosses
 			Fireball();
 
 			bool OnHandleCollision(ActorBase* other) override;
+			std::int32_t GetContactDamage() const override {
+				return (IsCooperative() ? 2 : 1);
+			}
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

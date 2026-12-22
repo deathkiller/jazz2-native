@@ -178,6 +178,7 @@ namespace Death { namespace IO {
 
 		std::int64_t bytesReadTotal = 0;
 		if (_mode == AccessMode::Writable || _mode == AccessMode::Growable) {
+			const std::int64_t previousSize = _size;
 			bool shouldTrim = false;
 			while (true) {
 				std::int32_t bytesToRead = BufferSize;
@@ -208,7 +209,7 @@ namespace Death { namespace IO {
 
 			if (shouldTrim) {
 				// Trim the stream to the actual size read, as we might have reserved more space than needed in the last iteration
-				_size = _pos;
+				_size = (_pos > previousSize ? _pos : previousSize);
 				arrayResize(_data, Containers::NoInit, _size);
 			}
 		}
@@ -219,12 +220,13 @@ namespace Death { namespace IO {
 	{
 		std::int64_t bytesReadTotal = 0;
 		if (bytesToRead > 0 && (_mode == AccessMode::Writable || _mode == AccessMode::Growable)) {
+			const std::int64_t previousSize = _size;
 			if (_size < _pos + bytesToRead) {
 				if (_mode == AccessMode::Growable) {
 					_size = _pos + bytesToRead;
 					arrayResize(_data, Containers::NoInit, _size);
 				} else {
-					bytesToRead = static_cast<std::int32_t>(_size - _pos);
+					bytesToRead = _size - _pos;
 				}
 			}
 
@@ -236,6 +238,12 @@ namespace Death { namespace IO {
 				_pos += bytesRead;
 				bytesReadTotal += bytesRead;
 				bytesToRead -= bytesRead;
+			}
+
+			if (_size > previousSize && _pos < _size) {
+				// The source had less than requested
+				_size = (_pos > previousSize ? _pos : previousSize);
+				arrayResize(_data, Containers::NoInit, _size);
 			}
 		}
 		return bytesReadTotal;

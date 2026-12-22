@@ -15,6 +15,7 @@
 #include "Weapons/FreezerShot.h"
 #include "Weapons/ToasterShot.h"
 #include "Weapons/Thunderbolt.h"
+#include "Weapons/TNT.h"
 
 #if !defined(WITH_COROUTINES)
 #	pragma message("WITH_COROUTINES is not defined, building without asynchronous loading support")
@@ -391,6 +392,26 @@ namespace Jazz2::Actors
 
 		_state |= ActorState::IsDestroyed | ActorState::SkipPerPixelCollisions;
 		return true;
+	}
+
+	Player* ActorBase::GetPlayerOfCollider(ActorBase* collider)
+	{
+		if (auto* shotBase = runtime_cast<Weapons::ShotBase>(collider)) {
+			return shotBase->GetOwner();
+		} else if (auto* tnt = runtime_cast<Weapons::TNT>(collider)) {
+			return tnt->GetOwner();
+		} else {
+			return runtime_cast<Player>(collider);
+		}
+	}
+
+	void ActorBase::GiveScore(ActorBase* collider, std::int32_t amount)
+	{
+		if (amount > 0 && !GetState(ActorState::GivesNoScore)) {
+			if (auto* player = GetPlayerOfCollider(collider)) {
+				player->AddScore(amount);
+			}
+		}
 	}
 
 	void ActorBase::OnHitFloor(float timeMult)

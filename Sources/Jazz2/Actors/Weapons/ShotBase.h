@@ -48,8 +48,8 @@ namespace Jazz2::Actors::Weapons
 		bool IsUpgraded() const {
 			return ((_upgrades & 0x01) != 0);
 		}
-		/** @brief Triggers shot ricochet */
-		void TriggerRicochet(ActorBase* other);
+		/** @brief Triggers shot ricochet, returns `false` if the shot may not ricochet off a tile (@p other is `nullptr`) yet or anymore */
+		bool TriggerRicochet(ActorBase* other);
 		/** @brief Returns how long the shot freezes what it hits, 0 if it doesn't */
 		float GetFrozenDuration() const {
 			return _frozenDuration;
@@ -75,10 +75,14 @@ namespace Jazz2::Actors::Weapons
 		static constexpr float MaxCarriedSpeed = 8.0f;
 		/** @brief Rate the carried speed of the player fades at, in px per tick squared */
 		static constexpr float CarriedSpeedDecay = 0.125f;
-		/** @brief Most shot ricochets off the tiles */
+		/** @brief Most ricochets off the tiles of a shot with a limit, see @ref LimitTileRicochets() */
 		static constexpr std::int32_t MaxTileRicochets = 8;
+		/** @brief Ticks before a shot ricochets off a tile again, half a tick less to not depend on the frame rate */
+		static constexpr float RicochetWaitTicks = 7.5f;
+		/** @brief The same for a shot with a limit, which waits after it was fired too */
+		static constexpr float LimitedRicochetWaitTicks = 4.5f;
 		/** @brief Range of the random vertical speed a ricochet adds, in px per tick */
-		static constexpr float RicochetRandomSpeedY = 8.0f;
+		static constexpr float RicochetRandomSpeedY = 4.0f;
 
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		// Hide these members from documentation before refactoring
@@ -92,7 +96,11 @@ namespace Jazz2::Actors::Weapons
 		/** @brief Where the muzzle was when the shot was fired */
 		Vector2f _gunspotPos;
 		float _speedCap;
+		/** @brief Horizontal distance of the last step, a ricochet takes it back */
+		float _lastStepX;
 		float _timeRate;
+		/** @brief Frames until the shot may ricochet off a tile again */
+		float _ricochetWait;
 		std::uint16_t _strength;
 		std::uint8_t _ricochetCount;
 		std::uint8_t _ricochetLimit;
@@ -100,6 +108,8 @@ namespace Jazz2::Actors::Weapons
 		/** @brief Updates since the shot was fired, up to 255 */
 		std::uint8_t _fired;
 		bool _carriedDecays;
+		/** @brief Whether only the middle of the shot meets walls, as in the original, otherwise its whole box does */
+		bool _hitsWallsByCenter;
 		/** @brief Procedural effect drawn instead of the sprite, see @ref ILevelHandler::GetEffects() */
 		Effects::EffectHandle _effect;
 #endif
@@ -116,6 +126,10 @@ namespace Jazz2::Actors::Weapons
 		virtual void OnRicochet();
 		/** @brief Ricochet as the weapons of the game do it, mirrors the horizontal speed and randomizes the vertical one */
 		void OnRicochetExact();
+		/** @brief Limits the ricochets off the tiles to @ref MaxTileRicochets, as the RF and the powered-up Freezer have it */
+		void LimitTileRicochets();
+		/** @brief Ricochets if the wall in the way is a ricochet tile, returns `false` if the shot hit the wall instead */
+		bool TryRicochetOffTile();
 		/** @brief Sends the sparks of a ricochet at @p pos that turned the shot from @p speedBefore, see @ref ILevelHandler::HandleCreateEffect() */
 		void CreateRicochetEffect(Vector2f pos, Vector2f speedBefore, Effects::EffectLook look, float scale = 1.0f);
 		/** @brief Returns `true` if a procedural effect is drawn instead of the sprite */

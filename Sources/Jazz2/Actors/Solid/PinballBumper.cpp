@@ -7,7 +7,7 @@
 namespace Jazz2::Actors::Solid
 {
 	PinballBumper::PinballBumper()
-		: _cooldown(0.0f), _tickTime(0.0f), _lightIntensity(0.0f), _lightBrightness(0.0f)
+		: _cooldown(0.0f), _tickTime(0.0f), _scoreSpent(false), _lightIntensity(0.0f), _lightBrightness(0.0f)
 	{
 	}
 
@@ -20,6 +20,7 @@ namespace Jazz2::Actors::Solid
 	{
 		std::uint8_t theme = details.Params[0];
 		_isCarrot = (theme == 1);
+		_scoreSpent = _isCarrot;
 
 		SetState(ActorState::CollideWithTileset | ActorState::IsSolidObject | ActorState::ApplyGravitation, false);
 
@@ -104,8 +105,7 @@ namespace Jazz2::Actors::Solid
 						player->EndDamagingMove();
 					}
 
-					// TODO: Check this
-					player->AddScore(500);
+					GiveScoreOnce(player);
 
 					// Resync the knockback to the owning client, otherwise remote players aren't affected in multiplayer
 					_levelHandler->HandlePlayerPushed(player);
@@ -193,7 +193,7 @@ namespace Jazz2::Actors::Solid
 					SetTransition(_currentAnimation->State | (AnimState)0x200, true);
 				}
 				PlaySfx("Hit"_s, 0.8f);
-				player->AddScore(500);
+				GiveScoreOnce(player);
 				carrotPending |= (_isCarrot && Random().Next(0, 4) == 3);
 			}
 		}
@@ -206,6 +206,21 @@ namespace Jazz2::Actors::Solid
 				_levelHandler->AddActor(carrot);
 			}
 		}
+	}
+
+	void PinballBumper::GiveScoreOnce(Player* player)
+	{
+		if (!_scoreSpent) {
+			_scoreSpent = true;
+			GiveScore(player, 500);
+		}
+	}
+
+	void PinballBumper::OnPersistState(ActorStateArchive& ar)
+	{
+		SolidObjectBase::OnPersistState(ar);
+
+		ar.Bool(_scoreSpent);
 	}
 
 	void PinballBumper::OnEmitLights(SmallVectorImpl<LightEmitter>& lights)

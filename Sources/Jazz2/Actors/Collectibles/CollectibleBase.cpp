@@ -69,7 +69,7 @@ namespace Jazz2::Actors::Collectibles
 	}
 
 	CollectibleBase::CollectibleBase()
-		: _scoreValue(0), _timeLeft(0.0f), _phase(0.0f), _startingY(0.0f), _pickupDelay(0.0f), _untouched(true)
+		: _scoreValue(0), _timeLeft(0.0f), _phase(0.0f), _startingY(0.0f), _pickupDelay(0.0f), _isDetached(false), _untouched(true)
 	{
 	}
 
@@ -199,9 +199,20 @@ namespace Jazz2::Actors::Collectibles
 
 	void CollectibleBase::OnCollect(Player* player)
 	{
-		player->AddScore(_scoreValue);
-		Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer()), Explosion::Type::Generator);
+		GiveScore(player, _scoreValue);
+		if (!_isDetached) {
+			Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer()), Explosion::Type::Generator);
+		}
 		DecreaseHealth(INT32_MAX);
+	}
+
+	bool CollectibleBase::CollectDetached(Player* player)
+	{
+		// The same object may be collected many times
+		_isDetached = true;
+		_health = _maxHealth;
+		OnCollect(player);
+		return (_health <= 0);
 	}
 
 	void CollectibleBase::Throw(Vector2f speed)

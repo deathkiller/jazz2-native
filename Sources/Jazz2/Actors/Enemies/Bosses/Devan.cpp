@@ -767,6 +767,15 @@ namespace Jazz2::Actors::Bosses
 		light.RadiusFar = 28.0f;
 	}
 
+	bool Devan::Bullet::OnHandleCollision(ActorBase* other)
+	{
+		if (runtime_cast<Player>(other)) {
+			DecreaseHealth(INT32_MAX);
+		}
+
+		return EnemyBase::OnHandleCollision(other);
+	}
+
 	bool Devan::Bullet::OnPerish(ActorBase* collider)
 	{
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)(_pos.X + _speed.X), (std::int32_t)(_pos.Y + _speed.Y), _renderer.GetLayer() + 2), Explosion::Type::Small);
@@ -857,6 +866,15 @@ namespace Jazz2::Actors::Bosses
 		light.Brightness = 0.4f;
 		light.RadiusNear = 0.0f;
 		light.RadiusFar = 30.0f;
+	}
+
+	bool Devan::Fireball::OnHandleCollision(ActorBase* other)
+	{
+		if (runtime_cast<Player>(other)) {
+			DecreaseHealth(INT32_MAX);
+		}
+
+		return EnemyBase::OnHandleCollision(other);
 	}
 
 	bool Devan::Fireball::OnPerish(ActorBase* collider)

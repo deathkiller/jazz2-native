@@ -326,7 +326,7 @@ namespace Death { namespace Containers {
 			const std::size_t size = _small.size & ~SmallSizeMask;
 			// Allocate the output including a null terminator at the end, but don't include it in the size
 			out = Array<char>{Array<char>{NoInit, size + 1}.release(), size};
-			out[size] = '\0';
+			out.data()[size] = '\0';
 			std::memcpy(out.data(), _small.data, size);
 		} else {
 			out = Array<char>{_large.data, _large.size & ~LargeSizeMask, deleter()};

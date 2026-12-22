@@ -7,7 +7,6 @@
 namespace Jazz2::Actors::Enemies
 {
 	Skeleton::Skeleton()
-		: _stuck(false)
 	{
 	}
 
@@ -24,10 +23,11 @@ namespace Jazz2::Actors::Enemies
 		SetState(ActorState::CollideWithTilesetReduced, true);
 
 		async_await RequestMetadataAsync("Enemy/Skeleton"_s);
-		SetFacingLeft(Random().NextBool());
+		// It always sets off to the right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Walk);
 
-		_speed.X = (IsFacingLeft() ? -1 : 1) * DefaultSpeed;
+		_speed.X = DefaultSpeed;
 
 		PlaceOnGround();
 
@@ -43,25 +43,10 @@ namespace Jazz2::Actors::Enemies
 		}
 
 		if (GetState(ActorState::CanJump)) {
-			if (!CanMoveToPosition(_speed.X * 4, 0)) {
-				if (_stuck) {
-					MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-				} else {
-					SetFacingLeft(!IsFacingLeft());
-					_speed.X = (IsFacingLeft() ? -1 : 1) * DefaultSpeed;
-					_stuck = true;
-				}
-			} else {
-				_stuck = false;
+			if (TurnAroundIfBlocked(timeMult)) {
+				_speed.X = (IsFacingLeft() ? -1 : 1) * DefaultSpeed;
 			}
 		}
-	}
-
-	void Skeleton::OnPersistState(ActorStateArchive& ar)
-	{
-		EnemyBase::OnPersistState(ar);
-
-		ar.Bool(_stuck);
 	}
 
 	void Skeleton::OnUpdateHitbox()
@@ -88,7 +73,7 @@ namespace Jazz2::Actors::Enemies
 			CreateSpriteDebris((AnimState)2, 1); // Skull
 		}
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

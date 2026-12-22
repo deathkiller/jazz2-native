@@ -31,6 +31,8 @@ namespace Jazz2::Actors::Environment
 
 		/** @brief Leaves the owner */
 		void FlyAway();
+		/** @brief Returns the kind of the bird, 0 for the red Chuck and 1 for the yellow Birdy */
+		std::uint8_t GetKind() const;
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

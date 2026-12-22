@@ -3,12 +3,10 @@
 #include "../Player.h"
 #include "../Explosion.h"
 
-#include "../../../nCine/Base/Random.h"
-
 namespace Jazz2::Actors::Environment
 {
 	Bomb::Bomb()
-		: _timeLeft(Random().NextFloat(40.0f, 90.0f)), _theme(0)
+		: _timeLeft(FuseTime), _theme(0)
 	{
 	}
 
@@ -55,6 +53,19 @@ namespace Jazz2::Actors::Environment
 		}
 	}
 
+	bool Bomb::OnHandleCollision(ActorBase* other)
+	{
+		// A touch sets it off
+		if (auto* player = runtime_cast<Player>(other)) {
+			if (player->GetHealth() > 0 && _frozenTimeLeft <= 0.0f) {
+				DecreaseHealth(INT32_MAX, player);
+				return true;
+			}
+		}
+
+		return ActorBase::OnHandleCollision(other);
+	}
+
 	EventType Bomb::GetPersistentType() const
 	{
 		return EventType::EnemyShotBomb;
@@ -80,12 +91,11 @@ namespace Jazz2::Actors::Environment
 
 	bool Bomb::OnPerish(ActorBase* collider)
 	{
-		_levelHandler->FindCollisionActorsByRadius(_pos.X, _pos.Y, 40.0f, [this](ActorBase* actor) {
-			if (auto* player = runtime_cast<Player>(actor)) {
-				if (!player->HasSugarRush()) {
-					bool pushLeft = (_pos.X > player->GetPos().X);
-					player->TakeDamage(1, pushLeft ? -8.0f : 8.0f);
-				}
+		// It only throws players, it doesn't hurt them, as in the original
+		_levelHandler->FindCollisionActorsByRadius(_pos.X, _pos.Y, BlastReach, [this](ActorBase* actor) {
+			auto* player = runtime_cast<Player>(actor);
+			if (player != nullptr && player->ApplyBlastPush(_pos, BlastReach)) {
+				_levelHandler->HandlePlayerPushed(player);
 			}
 			return true;
 		});

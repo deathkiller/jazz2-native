@@ -33,10 +33,15 @@ namespace Jazz2::Actors::Bosses
 		}
 
 	protected:
+		/** @brief Measured in the original, the wait runs out twice as fast after him */
+		float GetDefeatSpeed() const override {
+			return 2.0f;
+		}
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
 		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
+		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
 
 	private:

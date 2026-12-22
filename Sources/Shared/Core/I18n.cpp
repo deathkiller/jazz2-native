@@ -741,8 +741,7 @@ namespace Death {
 	}
 
 	I18n::I18n() noexcept
-		: _data(nullptr), _stringCount(0), _hashSize(0), _origTable(nullptr), _transTable(nullptr), _hashTable(nullptr),
-			_pluralOpCount(0), _pluralCount(0)
+		: _data(nullptr), _stringCount(0), _hashSize(0), _origTable(nullptr), _transTable(nullptr), _hashTable(nullptr)
 	{
 	}
 
@@ -876,40 +875,11 @@ namespace Death {
 		catalog._hashTable = (header.HashTableSize != 0 ? reinterpret_cast<const std::uint32_t*>(data + header.HashTableOffset) : nullptr);
 		catalog._storage = Death::move(storage);
 
-		// Plural forms, `n != 1` with 2 forms if the catalog has none. The program is compiled here and then
-		// kept in its exact size.
-		PluralOp program[MaxPluralOps];
-		std::uint32_t programSize = 0;
-		catalog._pluralCount = 2;
+		// Plural forms, `n != 1` with 2 forms if the catalog has none or an unsupported one
 		StringView pluralForms = catalog.GetHeaderField("Plural-Forms"_s);
-		if (!pluralForms.empty()) {
-			if (StringView count = FindPluralSetting(pluralForms, "nplurals="_s)) {
-				std::uint32_t value = 0;
-				std::size_t i = 0;
-				while (i < count.size() && count[i] >= '0' && count[i] <= '9' && value < 1000) {
-					value = value * 10 + std::uint32_t(count[i] - '0');
-					i++;
-				}
-				if (value >= 1 && value < 1000) {
-					catalog._pluralCount = value;
-				}
-			}
-			if (StringView expression = FindPluralSetting(pluralForms, "plural="_s)) {
-				programSize = PluralCompiler(expression, program).Compile();
-			}
-			if (programSize == 0) {
-				LOGW("Translation \"{}\" has an unsupported plural rule, using n != 1", displayPath);
-			}
+		if (!pluralForms.empty() && !catalog._plural.TryParse(pluralForms)) {
+			LOGW("Translation \"{}\" has an unsupported plural rule, using n != 1", displayPath);
 		}
-		if (programSize == 0) {
-			program[0] = { 0, std::uint8_t(PluralOpType::N) };
-			program[1] = { 1, std::uint8_t(PluralOpType::Constant) };
-			program[2] = { 0, std::uint8_t(PluralOpType::NotEqual) };
-			programSize = 3;
-		}
-		catalog._pluralOps.reset(new PluralOp[programSize]);
-		std::memcpy(catalog._pluralOps.get(), program, programSize * sizeof(PluralOp));
-		catalog._pluralOpCount = programSize;
 
 		SwapWith(catalog);
 
@@ -930,9 +900,7 @@ namespace Death {
 		std::swap(_transTable, other._transTable);
 		std::swap(_hashTable, other._hashTable);
 		std::swap(_storage, other._storage);
-		std::swap(_pluralOps, other._pluralOps);
-		std::swap(_pluralOpCount, other._pluralOpCount);
-		std::swap(_pluralCount, other._pluralCount);
+		std::swap(_plural, other._plural);
 	}
 
 	std::int32_t I18n::FindString(std::uint32_t hashValue, ArrayView<const StringView> parts, std::size_t keyLength) const noexcept
@@ -1033,12 +1001,12 @@ namespace Death {
 
 	StringView I18n::LookupPlural(std::int32_t n, StringView translation) const noexcept
 	{
-		if (_pluralOpCount == 0 || translation.empty()) {
+		if (translation.empty()) {
 			return {};
 		}
 
-		std::uint32_t index = EvaluatePlural(n);
-		if (index >= _pluralCount) {
+		std::uint32_t index = _plural.Evaluate(n);
+		if (index >= _plural.GetFormCount()) {
 			return {};
 		}
 
@@ -1061,17 +1029,75 @@ namespace Death {
 		}
 	}
 
-	std::uint32_t I18n::EvaluatePlural(std::int32_t n) const noexcept
+	I18n::PluralRule::PluralRule() noexcept
+		: _opCount(0), _formCount(2)
 	{
+	}
+
+	I18n::PluralRule::~PluralRule() = default;
+
+	I18n::PluralRule::PluralRule(PluralRule&& other) noexcept
+		: _ops(Death::move(other._ops)), _opCount(other._opCount), _formCount(other._formCount)
+	{
+		other._opCount = 0;
+		other._formCount = 2;
+	}
+
+	I18n::PluralRule& I18n::PluralRule::operator=(PluralRule&& other) noexcept
+	{
+		std::swap(_ops, other._ops);
+		std::swap(_opCount, other._opCount);
+		std::swap(_formCount, other._formCount);
+		return *this;
+	}
+
+	bool I18n::PluralRule::TryParse(StringView pluralForms)
+	{
+		StringView count = FindPluralSetting(pluralForms, "nplurals="_s);
+		StringView expression = FindPluralSetting(pluralForms, "plural="_s);
+		if (count.empty() || expression.empty()) {
+			return false;
+		}
+
+		std::uint32_t formCount = 0;
+		std::size_t i = 0;
+		while (i < count.size() && count[i] >= '0' && count[i] <= '9' && formCount < 1000) {
+			formCount = formCount * 10 + std::uint32_t(count[i] - '0');
+			i++;
+		}
+		if (i == 0 || formCount < 1 || formCount >= 1000) {
+			return false;
+		}
+
+		// The program is compiled here and then kept in its exact size
+		PluralOp program[MaxPluralOps];
+		std::uint32_t programSize = PluralCompiler(expression, program).Compile();
+		if (programSize == 0) {
+			return false;
+		}
+
+		_ops.reset(new PluralOp[programSize]);
+		std::memcpy(_ops.get(), program, programSize * sizeof(PluralOp));
+		_opCount = programSize;
+		_formCount = formCount;
+		return true;
+	}
+
+	std::uint32_t I18n::PluralRule::Evaluate(std::int32_t n) const noexcept
+	{
+		const std::int64_t value = (n < 0 ? -std::int64_t(n) : std::int64_t(n));
+		if (_opCount == 0) {
+			return (value != 1 ? 1 : 0);
+		}
+
 		// Arithmetic wraps around in unsigned, comparisons are signed, a division by zero gives zero. The program
 		// was checked by PluralCompiler, so the stack can't overflow or underflow and the jumps go only forward.
 		std::int64_t stack[MaxPluralStack];
 		std::uint32_t top = 0;
-		const std::int64_t value = (n < 0 ? -std::int64_t(n) : std::int64_t(n));
 
 		std::uint32_t i = 0;
-		while (i < _pluralOpCount) {
-			const PluralOp& op = _pluralOps[i++];
+		while (i < _opCount) {
+			const PluralOp& op = _ops[i++];
 			switch (PluralOpType(op.Type)) {
 				case PluralOpType::N: stack[top++] = value; break;
 				case PluralOpType::Constant: stack[top++] = std::int64_t(op.Value); break;

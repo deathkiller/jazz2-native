@@ -38,11 +38,16 @@ namespace Jazz2::Actors::Bosses
 		/** @brief Returns `true` when the explosion sequence after its defeat is over */
 		bool IsDeathFinished() const;
 
+		float GetAttackProtectionTime(bool isSpecialMove) const override {
+			return 35.0f / TicksPerFrame;
+		}
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool RestartsAfterDeath() const override;
 		void OnPersistState(ActorStateArchive& ar) override;
 		void OnUpdate(float timeMult) override;
+		void OnUpdateHitbox() override;
 		void OnHealthChanged(ActorBase* collider) override;
 		bool OnPerish(ActorBase* collider) override;
 
@@ -94,6 +99,11 @@ namespace Jazz2::Actors::Bosses
 
 			/** @brief Sets the horizontal launch speed in pixels per original tick */
 			void SetLaunchSpeed(float speedPerTick) { _launchSpeed = speedPerTick; }
+
+			bool OnHandleCollision(ActorBase* other) override;
+			std::int32_t GetContactDamage() const override {
+				return (IsCooperative() ? 2 : 1);
+			}
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

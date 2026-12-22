@@ -5,13 +5,9 @@
 #include "../Player.h"
 #include "../Solid/PushableBox.h"
 
-#include "../../../nCine/Base/Random.h"
-
 namespace Jazz2::Actors::Enemies
 {
 	TurtleTough::TurtleTough()
-		:
-		_stuck(false)
 	{
 	}
 
@@ -28,10 +24,11 @@ namespace Jazz2::Actors::Enemies
 		SetState(ActorState::CollideWithTilesetReduced, true);
 
 		async_await RequestMetadataAsync("Enemy/TurtleTough"_s);
-		SetFacingLeft(nCine::Random().NextBool());
+		// It always sets off to the right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Walk);
 
-		_speed.X = (IsFacingLeft() ? -1 : 1) * DefaultSpeed;
+		_speed.X = DefaultSpeed;
 
 		PlaceOnGround();
 
@@ -47,25 +44,10 @@ namespace Jazz2::Actors::Enemies
 		}
 
 		if (GetState(ActorState::CanJump)) {
-			if (!CanMoveToPosition(_speed.X * 4.0f, 0)) {
-				if (_stuck) {
-					MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-				} else {
-					SetFacingLeft(!IsFacingLeft());
-					_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
-					_stuck = true;
-				}
-			} else {
-				_stuck = false;
+			if (TurnAroundIfBlocked(timeMult)) {
+				_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
 			}
 		}
-	}
-
-	void TurtleTough::OnPersistState(ActorStateArchive& ar)
-	{
-		EnemyBase::OnPersistState(ar);
-
-		ar.Bool(_stuck);
 	}
 
 	void TurtleTough::OnUpdateHitbox()
@@ -83,7 +65,7 @@ namespace Jazz2::Actors::Enemies
 			Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - 2), Explosion::Type::Large);
 		}
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

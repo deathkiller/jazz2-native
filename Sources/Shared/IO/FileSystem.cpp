@@ -71,7 +71,7 @@
 #endif
 
 #if defined(DEATH_TARGET_EMSCRIPTEN)
-EM_JS_DEPS(deathFileSystem, "$FS,$IDBFS");
+EM_JS_DEPS(deathFileSystem, "$FS");
 #endif
 
 #if defined(DEATH_TARGET_N64)
@@ -1506,6 +1506,7 @@ namespace Death { namespace IO {
 		std::size_t count = paths.size();
 		std::size_t resultSize = 0;
 		std::size_t startIdx = 0;
+		bool needsSeparator = false;
 		for (std::size_t i = 0; i < count; i++) {
 			std::size_t pathSize = paths[i].size();
 			if (pathSize == 0) {
@@ -1514,27 +1515,23 @@ namespace Death { namespace IO {
 			if (GetPathRootLength(paths[i]) > 0) {
 				resultSize = 0;
 				startIdx = i;
+				needsSeparator = false;
 			}
 
-			resultSize += pathSize;
-
-			if (i + 1 < count && paths[i][pathSize - 1] != '/' && paths[i][pathSize - 1] != '\\') {
-				resultSize++;
-			}
+			resultSize += (needsSeparator ? 1 : 0) + pathSize;
+			needsSeparator = (paths[i][pathSize - 1] != '/' && paths[i][pathSize - 1] != '\\');
 		}
 
 		String result{NoInit, resultSize};
 		resultSize = 0;
+		needsSeparator = false;
 		for (std::size_t i = startIdx; i < count; i++) {
 			std::size_t pathSize = paths[i].size();
 			if (pathSize == 0) {
 				continue;
 			}
 
-			std::memcpy(&result[resultSize], paths[i].data(), pathSize);
-			resultSize += pathSize;
-
-			if (i + 1 < count && paths[i][pathSize - 1] != '/' && paths[i][pathSize - 1] != '\\') {
+			if (needsSeparator) {
 #if defined(DEATH_TARGET_WINDOWS)
 				result[resultSize] = '\\';
 #else
@@ -1542,6 +1539,10 @@ namespace Death { namespace IO {
 #endif
 				resultSize++;
 			}
+
+			std::memcpy(&result[resultSize], paths[i].data(), pathSize);
+			resultSize += pathSize;
+			needsSeparator = (paths[i][pathSize - 1] != '/' && paths[i][pathSize - 1] != '\\');
 		}
 
 		return result;

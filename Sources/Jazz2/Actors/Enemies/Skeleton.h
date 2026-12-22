@@ -22,13 +22,16 @@ namespace Jazz2::Actors::Enemies
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
 
+		float GetAttackProtectionTime(bool isSpecialMove) const override {
+			return 70.0f / TicksPerFrame;
+		}
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		void OnHealthChanged(ActorBase* collider) override;
 		bool OnPerish(ActorBase* collider) override;
-		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		static constexpr float DefaultSpeed = TicksPerFrame;
@@ -36,7 +39,5 @@ namespace Jazz2::Actors::Enemies
 		static constexpr std::int32_t MinBoneCount = 31;
 		/** @brief Most bones it bursts into, besides the skull */
 		static constexpr std::int32_t MaxBoneCount = 46;
-
-		bool _stuck;
 	};
 }

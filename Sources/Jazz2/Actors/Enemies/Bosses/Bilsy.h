@@ -37,6 +37,9 @@ namespace Jazz2::Actors::Bosses
 		}
 
 	protected:
+		float GetDefeatSkipTicks() const override {
+			return 71.0f;
+		}
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
 		void OnPersistState(ActorStateArchive& ar) override;
@@ -89,6 +92,9 @@ namespace Jazz2::Actors::Bosses
 			void SetTarget(const std::shared_ptr<ActorBase>& target) { _target = target; }
 
 			bool OnHandleCollision(ActorBase* other) override;
+			std::int32_t GetContactDamage() const override {
+				return (IsCooperative() ? 2 : 1);
+			}
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

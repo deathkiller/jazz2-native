@@ -9,7 +9,7 @@ namespace Jazz2::Actors::Multiplayer
 {
 	RemotePlayerOnServer::RemotePlayerOnServer(std::shared_ptr<PeerDescriptor> peerDesc)
 		: Flags(PlayerFlags::None), PressedKeys(0),
-			PressedKeysLast(0), UpdatedFrame(0), _gravityFlipRequested(false)
+			PressedKeysLast(0), _gravityFlipRequested(false)
 	{
 		_peerDesc = Death::move(peerDesc);
 		_peerDesc->Player = this;

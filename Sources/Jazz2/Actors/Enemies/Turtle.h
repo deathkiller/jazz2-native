@@ -24,6 +24,9 @@ namespace Jazz2::Actors::Enemies
 		static void Preload(const ActorActivationDetails& details);
 
 		bool OnHandleCollision(ActorBase* other) override;
+		float GetAttackProtectionTime(bool isSpecialMove) const override {
+			return 70.0f / TicksPerFrame;
+		}
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

@@ -79,6 +79,14 @@ namespace Jazz2::Actors::Collectibles
 		/** @brief Throws the collectible out of a container at the specified speed, it faces the way it flies and can't be picked up for @ref ThrownPickupDelay */
 		void Throw(Vector2f speed);
 
+		/** @brief Gives the player a collectible that isn't in the level, as the pieces of a ring aren't, returns `false` if they don't take it */
+		bool CollectDetached(Player* player);
+
+		/** @brief Returns the graphics, `nullptr` if they aren't loaded */
+		const GraphicResource* GetGraphics() const {
+			return _currentAnimation;
+		}
+
 		/** @brief How long a collectible thrown out of a container can't be picked up, 17 ticks of the original */
 		static constexpr float ThrownPickupDelay = 17.0f * 6.0f / 7.0f;
 
@@ -110,6 +118,8 @@ namespace Jazz2::Actors::Collectibles
 		float _phase;
 		float _startingY;
 		float _pickupDelay;
+		// Not in the level, see CollectDetached()
+		bool _isDetached;
 		std::unique_ptr<IlluminateLights> _illuminateLights;
 
 	protected:

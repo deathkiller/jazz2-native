@@ -1,7 +1,6 @@
 ﻿#include "ShieldLightningShot.h"
 #include "../../ILevelHandler.h"
 #include "../../Effects/EffectSystem.h"
-#include "../../Events/EventMap.h"
 #include "../Player.h"
 #include "../Explosion.h"
 
@@ -15,6 +14,7 @@ namespace Jazz2::Actors::Weapons
 {
 	ShieldLightningShot::ShieldLightningShot()
 	{
+		_hitsWallsByCenter = true;
 	}
 
 	ShieldLightningShot::~ShieldLightningShot()
@@ -36,7 +36,7 @@ namespace Jazz2::Actors::Weapons
 
 		async_await RequestMetadataAsync("Weapon/ShieldLightning"_s);
 
-		_timeLeft = 46.0f * TicksToFrames;
+		_timeLeft = 47.0f * TicksToFrames;
 		_strength = 3;
 
 		SetAnimation(AnimState::Idle);
@@ -163,15 +163,12 @@ namespace Jazz2::Actors::Weapons
 
 	void ShieldLightningShot::OnHitWall(float timeMult)
 	{
-		// It isn't a flame as the shot of the fire shield, it ricochets as a blaster shot does, as in the original
-		if (auto* events = _levelHandler->EventMap()) {
-			std::uint8_t* eventParams;
-			if (events->GetEventByPosition(_pos.X + _speed.X, _pos.Y + _speed.Y, &eventParams) == EventType::ModifierRicochet) {
-				TriggerRicochet(nullptr);
-				return;
-			}
+		if (TryRicochetOffTile()) {
+			return;
 		}
 
+		// It's in the wall already, the explosion isn't a step ahead
+		_speed = Vector2f::Zero;
 		DecreaseHealth(INT32_MAX);
 	}
 

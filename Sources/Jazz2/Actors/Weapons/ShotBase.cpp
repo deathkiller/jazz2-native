@@ -18,8 +18,8 @@ namespace Jazz2::Actors::Weapons
 {
 	ShotBase::ShotBase()
 		: _lastRicochet(nullptr), _timeLeft(0), _carriedSpeedX(0.0f), _acceleration(0.0f), _accelerationDir(Vector2f::Zero),
-			_gunspotPos(Vector2f::Zero), _speedCap(0.0f), _timeRate(1.0f), _strength(0), _ricochetCount(0), _ricochetLimit(0), _upgrades(0),
-			_fired(0), _carriedDecays(false), _effect{}, _frozenDuration(0.0f)
+			_gunspotPos(Vector2f::Zero), _speedCap(0.0f), _lastStepX(0.0f), _timeRate(1.0f), _ricochetWait(0.0f), _strength(0), _ricochetCount(0),
+			_ricochetLimit(0), _upgrades(0), _fired(0), _carriedDecays(false), _hitsWallsByCenter(false), _effect{}, _frozenDuration(0.0f)
 	{
 	}
 
@@ -89,7 +89,7 @@ namespace Jazz2::Actors::Weapons
 		// The upgrades are in the parameters it's activated with
 		ar.Ref(_owner);
 		for (float* value : { &_timeLeft, &_carriedSpeedX, &_acceleration, &_accelerationDir.X, &_accelerationDir.Y, &_speedCap, &_timeRate,
-			&_frozenDuration, &_gunspotPos.X, &_gunspotPos.Y }) {
+			&_frozenDuration, &_ricochetWait, &_gunspotPos.X, &_gunspotPos.Y }) {
 			ar.ValueAsLE(*value);
 		}
 		ar.ValueAsLE(_strength);
@@ -146,32 +146,69 @@ namespace Jazz2::Actors::Weapons
 		}
 	}
 
-	void ShotBase::TriggerRicochet(ActorBase* other)
+	bool ShotBase::TriggerRicochet(ActorBase* other)
 	{
-		TimeStamp now = TimeStamp::Now();
-
 		if (other == nullptr) {
-			if ((_ricochetLimit <= 0 || _ricochetCount < _ricochetLimit) && (now - _lastRicochetTime).GetSeconds() > 1.0f) {
-				if (_ricochetCount < 255) {
-					_ricochetCount++;
-				}
-				_lastRicochet = nullptr;
-				_lastRicochetTime = now;
-				OnRicochet();
+			if (_ricochetWait > 0.0f || (_ricochetLimit > 0 && _ricochetCount >= _ricochetLimit)) {
+				return false;
 			}
+			if (_ricochetCount < 255) {
+				_ricochetCount++;
+			}
+			_ricochetWait = (_ricochetLimit > 0 ? LimitedRicochetWaitTicks : RicochetWaitTicks) * TicksToFrames;
+			_lastRicochet = nullptr;
+			OnRicochet();
+			return true;
+		}
+
+		TimeStamp now = TimeStamp::Now();
+		if (_lastRicochet != other) {
+			_lastRicochet = other;
+			_lastRicochetTime = now;
+			OnRicochet();
+		} else if ((now - _lastRicochetTime).GetSeconds() < 1.0f) {
+			DecreaseHealth(INT32_MAX);
+		}
+		return true;
+	}
+
+	void ShotBase::LimitTileRicochets()
+	{
+		_ricochetLimit = MaxTileRicochets;
+		_ricochetWait = LimitedRicochetWaitTicks * TicksToFrames;
+	}
+
+	bool ShotBase::TryRicochetOffTile()
+	{
+		auto* events = _levelHandler->EventMap();
+		if (events == nullptr) {
+			return false;
+		}
+
+		Vector2f pos;
+		if (_hitsWallsByCenter) {
+			// The middle of the shot is in the wall already
+			pos = Vector2f(_pos.X - 1.0f, _pos.Y - 1.0f);
 		} else {
-			if (_lastRicochet != other) {
-				_lastRicochet = other;
-				_lastRicochetTime = now;
-				OnRicochet();
-			} else if ((now - _lastRicochetTime).GetSeconds() < 1.0f) {
-				DecreaseHealth(INT32_MAX);
+			// Past the side of the box that met the wall
+			float speedX = _speed.X + _carriedSpeedX;
+			pos = Vector2f(_pos.X + speedX, _pos.Y + _speed.Y);
+			if (std::abs(speedX) >= std::abs(_speed.Y)) {
+				pos.X = (speedX < 0.0f ? AABBInner.L : AABBInner.R) + speedX;
+			} else {
+				pos.Y = (_speed.Y < 0.0f ? AABBInner.T : AABBInner.B) + _speed.Y;
 			}
 		}
+		std::uint8_t* eventParams;
+		return (events->GetEventByPosition(pos.X, pos.Y, &eventParams) == EventType::ModifierRicochet && TriggerRicochet(nullptr));
 	}
 
 	void ShotBase::OnUpdate(float timeMult)
 	{
+		if (_ricochetWait > 0.0f) {
+			_ricochetWait -= timeMult;
+		}
+
 		_timeLeft -= timeMult * _timeRate;
 		if (_timeLeft <= 0.0f) {
 			DecreaseHealth(INT32_MAX);
@@ -199,7 +236,8 @@ namespace Jazz2::Actors::Weapons
 
 	void ShotBase::OnRicochetExact()
 	{
-		MoveInstantly(Vector2f(-(_speed.X + _carriedSpeedX) * TicksToFrames, 0.0f), MoveType::Relative | MoveType::Force);
+		// Back out of the wall by the step that got it there
+		MoveInstantly(Vector2f(-_lastStepX, 0.0f), MoveType::Relative | MoveType::Force);
 
 		constexpr float maxSpeedY = 8.0f * TickSpeedScale;
 		_speed.X = -_speed.X;
@@ -279,7 +317,28 @@ namespace Jazz2::Actors::Weapons
 			_carriedSpeedX = (std::abs(_carriedSpeedX) > decay ? _carriedSpeedX - std::copysign(decay, _carriedSpeedX) : 0.0f);
 		}
 
-		if (!MoveInstantly(Vector2f(effectiveSpeedX, effectiveSpeedY), MoveType::Relative, params)) {
+		Vector2f move = Vector2f(effectiveSpeedX, effectiveSpeedY);
+		bool isFree;
+		if (_hitsWallsByCenter) {
+			// The box still breaks scenery and meets solid objects, but a wall only stops the middle of the shot, once inside of it
+			ActorBase* solidObject;
+			bool canBeSpent = (params.WeaponStrength > 0);
+			isFree = _levelHandler->IsPositionEmpty(this, AABBInner + move, params, &solidObject);
+			if (isFree || (solidObject == nullptr && !(canBeSpent && params.WeaponStrength <= 0))) {
+				if (!isFree) {
+					// An object is placed one pixel further than in the original
+					float x = std::floor(_pos.X + move.X - 1.0f);
+					float y = std::floor(_pos.Y + move.Y - 1.0f);
+					TileCollisionParams centerParams = { TileDestructType::None, params.Downwards };
+					isFree = _levelHandler->IsPositionEmpty(this, AABBf(x, y, x, y), centerParams);
+				}
+				MoveInstantly(move, MoveType::Relative | MoveType::Force);
+				_lastStepX = move.X;
+			}
+		} else {
+			isFree = MoveInstantly(move, MoveType::Relative, params);
+		}
+		if (!isFree) {
 			OnHitWall(timeMult);
 		}
 	}

@@ -27,11 +27,8 @@ namespace Jazz2::Actors::Enemies
 		void OnUpdate(float timeMult) override;
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
-		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
 		static constexpr float DefaultSpeed = TicksPerFrame;
-
-		bool _stuck;
 	};
 }

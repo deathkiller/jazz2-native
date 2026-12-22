@@ -59,9 +59,14 @@ namespace Jazz2::Editor::EventCatalogParts
 
 		static const EventParamField GemRingFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties
-			UIntField(_x("editor", "Length"), 0, 8, 0, 255, 8).WithDescription(_x("editor", "Number of red gems in the ring, 0 means 8")),
+			UIntField(_x("editor", "Length"), 0, 8, 0, 255, 8).WithDescription(_x("editor", "Number of pieces in the ring, 0 means 8")),
 			// TRANSLATORS: Parameter of an event in the event properties
 			UIntField(_x("editor", "Speed"), 1, 8, 0, 255, 8).WithDescription(_x("editor", "Speed of rotation, 0 means 8")),
+			// TRANSLATORS: Parameter of a gem ring event, the collectible the ring is made of
+			EventTypeField(_x("editor", "Content"), 2).WithDescription(_x("editor", "Collectible every piece of the ring is, red gems if it's not set")),
+			// TRANSLATORS: Parameter of a gem ring event, the parameters of the collectible the ring is made of
+			ContentsField(_x("editor", "Parameters of the content"), 4, 4, 2)
+				.WithDescription(_x("editor", "Parameters of the collectible the ring is made of")),
 		};
 
 		static const EventParamField CarrotFields[] = {
@@ -142,10 +147,27 @@ namespace Jazz2::Editor::EventCatalogParts
 			ContentsField(_x("editor", "Parameters of the content"), 3, 13, 0)
 				.WithDescription(_x("editor", "Parameters of the event spawned when it breaks")),
 		};
+		// A crate leaves another event too, see GenericContainer::AddExtraContent()
+		static const EventParamField CrateFields[] = {
+			// TRANSLATORS: Parameter of a crate or a barrel event, the event inside of it
+			EventTypeField(_x("editor", "Content"), 0).WithDescription(_x("editor", "Event spawned when it breaks, bytes 3 to 6 are passed to it as its parameters")),
+			// TRANSLATORS: Parameter of an event in the event properties
+			UIntField(_x("editor", "Count"), 2, 8, 0, 255, 1),
+			// TRANSLATORS: Parameter of a crate or a barrel event, the parameters of the event inside of it
+			ContentsField(_x("editor", "Parameters of the content"), 3, 4, 0)
+				.WithDescription(_x("editor", "Parameters of the event spawned when it breaks")),
+			// TRANSLATORS: Parameter of a crate event, another event spawned besides the content of the crate
+			EventTypeField(_x("editor", "Extra content"), 7).WithDescription(_x("editor", "Another event spawned when it breaks, bytes 10 to 12 are passed to it as its parameters")),
+			// TRANSLATORS: Parameter of a crate event, number of the events spawned besides the content of the crate
+			UIntField(_x("editor", "Extra count"), 9, 8, 0, 255),
+			// TRANSLATORS: Parameter of a crate event, the parameters of the event spawned besides the content of the crate
+			ContentsField(_x("editor", "Parameters of the extra content"), 10, 3, 3)
+				.WithDescription(_x("editor", "Parameters of the event spawned when it breaks")),
+		};
 
 		static const EventParamField AmmoContainerFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties
-			EnumField(_("Weapon"), 0, 8, AmmoContainerTypes).WithDescription(_x("editor", "Releases 5 ammo of the weapon, Random releases 4 to 6 ammo of the weapons the players have")).AsWeapon(),
+			EnumField(_("Weapon"), 0, 8, AmmoContainerTypes).WithDescription(_x("editor", "Releases 5 ammo of the weapon, Random releases 4 to 7 ammo of the weapons the player has")).AsWeapon(),
 		};
 		// AmmoCrate::OnActivatedAsync(), by WeaponType, Blaster and Thunderbolt use the generic crate
 		constexpr std::uint32_t CrateAnimation = std::uint32_t(AnimState::Idle);
@@ -219,7 +241,7 @@ namespace Jazz2::Editor::EventCatalogParts
 			DescribeEvent(EventType::GemGiant, "GemGiant", _x("editor", "Giant Gem"), EventCategory::Collectible, _x("editor", "Breaks into 5 to 12 red gems when it's shot or attacked"),
 				"Object/GemGiant", std::uint32_t(AnimState::Default), EventTraits::Object),
 			// TRANSLATORS: Name of an event, a rotating ring of gems
-			DescribeEvent(EventType::GemRing, "GemRing", _x("editor", "Gem Ring"), EventCategory::Collectible, _x("editor", "Rotating ring of red gems collected all at once"),
+			DescribeEvent(EventType::GemRing, "GemRing", _x("editor", "Gem Ring"), EventCategory::Collectible, _x("editor", "Rotating ring of gems or other collectibles collected all at once"),
 				GemRingFields, "Collectible/Gems", std::uint32_t(AnimState::Default), EventTraits::Object),
 			// TRANSLATORS: Name of an event, a tile that releases gems when a player buttstomps onto it
 			DescribeEvent(EventType::GemStomp, "GemStomp", _x("editor", "Gem Stomp"), EventCategory::Collectible, _x("editor", "Releases 8 red gems when a player buttstomps onto this tile, only once"),
@@ -255,7 +277,7 @@ namespace Jazz2::Editor::EventCatalogParts
 
 			// TRANSLATORS: Name of an event, a breakable wooden crate
 			DescribeEvent(EventType::Crate, "Crate", _x("editor", "Crate"), EventCategory::Container, _x("editor", "Wooden crate that releases another event when it's broken"),
-				ContainerFields, "Object/Crate/Generic", std::uint32_t(AnimState::Idle), EventTraits::Object),
+				CrateFields, "Object/Crate/Generic", std::uint32_t(AnimState::Idle), EventTraits::Object),
 			// TRANSLATORS: Name of an event, a breakable barrel
 			DescribeEvent(EventType::Barrel, "Barrel", _x("editor", "Barrel"), EventCategory::Container, _x("editor", "Barrel that releases another event when it's broken"),
 				ContainerFields, "Object/BarrelContainer", std::uint32_t(AnimState::Idle), EventTraits::Object),

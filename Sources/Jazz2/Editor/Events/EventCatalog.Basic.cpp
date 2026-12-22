@@ -86,7 +86,10 @@ namespace Jazz2::Editor::EventCatalogParts
 		static const EventParamField SceneryDestructSpeedFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties
 			UIntField(_x("editor", "Speed"), 0, 8, 0, 255, 8)
-				.WithDescription(_x("editor", "Lowest speed of the player that breaks the tile, in pixels per frame"))
+				.WithDescription(_x("editor", "Lowest speed of the player that breaks the tile, in pixels per frame")),
+			// TRANSLATORS: Parameter of an event in the event properties
+			FlagsField(_x("editor", "Weapons"), 1, 16, WeaponOptions, 0x180)
+				.WithDescription(_x("editor", "Weapons that break the tile too"))
 		};
 
 		static const EventParamField SceneryCollapseFields[] = {

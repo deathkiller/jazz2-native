@@ -11,7 +11,7 @@ namespace Jazz2::Actors::Multiplayer
 {
 	PlayerOnServer::PlayerOnServer()
 		: _lastAttackerTimeout(0.0f), _canTakeDamage(true), _justWarped(false), _bumpCooldown(0.0f), _bumpInitialized(false),
-			_sugarRushLastSent(false), _gemsLostOnHit(3)
+			_sugarRushLastSent(false), _gemsLostOnHit(3), _respawnHealth(0)
 	{
 	}
 
@@ -40,6 +40,11 @@ namespace Jazz2::Actors::Multiplayer
 			}
 		}
 
+		if (_respawnHealth > 0 && _health > 0) {
+			_health = _respawnHealth;
+			_respawnHealth = 0;
+		}
+
 		// Food is collected server-side, so the owning client would never learn that its player entered sugar rush -
 		// it wouldn't turn white, play the music, spawn the star trail or predict breaking objects - and the other
 		// peers, which see only the white renderer in the actor updates, wouldn't spawn the star trail either. Push
@@ -55,7 +60,7 @@ namespace Jazz2::Actors::Multiplayer
 
 	bool PlayerOnServer::OnHandleCollision(ActorBase* other)
 	{
-		// Players physically bump each other (team-independent). Attacking players deal damage instead
+		// Players physically bump each other, see MpLevelHandler::CanPlayersPush(). Attacking players deal damage instead
 		// (handled below), so they don't bump. Separation runs every overlapping frame so players can't
 		// pass through each other; only the network resync is throttled (see _bumpCooldown).
 		auto* mpHandler = static_cast<Jazz2::Multiplayer::MpLevelHandler*>(_levelHandler);
@@ -95,6 +100,10 @@ namespace Jazz2::Actors::Multiplayer
 					}
 					otherIsPlayer = true;
 				}
+				// A blinking player (protected or just hurt) neither hurts others nor is hit, shots fly through
+				if (IsBlinking() || otherPlayerOnServer->IsBlinking()) {
+					return true;
+				}
 
 				_lastAttacker = otherPlayerOnServer->shared_from_this();
 				_lastAttackerTimeout = 300.0f;
@@ -111,27 +120,40 @@ namespace Jazz2::Actors::Multiplayer
 				}
 
 				auto* shot = runtime_cast<Weapons::ShotBase>(other);
-				// Decrease remaining shield time by 5 secs
-				if (_activeShieldTime > (5.0f * FrameTimer::FramesPerSecond)) {
-					DecreaseShieldTime(5.0f * FrameTimer::FramesPerSecond);
-				} else if (shot != nullptr && shot->GetFrozenDuration() > 0.0f) {
+				bool breaksOther = !otherIsPlayer;
+				// As measured in JJ2+, a shield doesn't stop the ice, any other hit is taken by it (see Player::TakeDamage())
+				if (shot != nullptr && shot->GetFrozenDuration() > 0.0f) {
 					Freeze(3.0f * FrameTimer::FramesPerSecond);
 				} else {
 					if (shot != nullptr) {
 						const WeaponOptions& options = _levelHandler->GetWeaponDefinition(shot->GetSourceWeapon()).Options;
 						_gemsLostOnHit = (shot->IsUpgraded() ? options.GemsLostPowerup : options.GemsLost);
+						// The blast of a rocket throws the player before the hit protects it, unless a shield takes the hit, as in the original
+						if (_activeShieldTime <= 0.0f || _spawnedBird != nullptr) {
+							shot->DecreaseHealth(INT32_MAX);
+							breaksOther = false;
+						}
 					}
-					// The beam of the laser shield hurts by 2, as JJ2+ has it
-					std::int32_t damage = mpHandler->GetPlayerDamage(this, otherPlayerOnServer, runtime_cast<Weapons::ShieldLaserShot>(shot) != nullptr ? 2 : 1);
+					// As measured in JJ2+, a powered-up shot and a direct attack hurt by 2, ramming a frozen player doesn't
+					bool isStrong = (shot != nullptr ? shot->IsUpgraded() : (otherIsPlayer && !rammedFrozen));
+					std::int32_t damage = ((isStrong && mpHandler->GetGameMode() != MpGameMode::Cooperation) || runtime_cast<Weapons::ShieldLaserShot>(shot) != nullptr ? 2 : 1);
+					damage = mpHandler->GetPlayerDamage(this, otherPlayerOnServer, damage);
 					if (TakeDamage(damage, 4.0f * (_pos.X > other->GetPos().X ? 1.0f : -1.0f))) {
 						mpHandler->HandlePlayerHitByPlayer(this, otherPlayerOnServer);
 					}
 					_gemsLostOnHit = 3;
 				}
-				if (!otherIsPlayer) {
+				if (breaksOther) {
 					other->DecreaseHealth(INT32_MAX);
 				}
 				return true;
+			}
+		}
+
+		// The base class would bump them apart in a local session whatever the mode says
+		if (auto* anotherPlayer = runtime_cast<PlayerOnServer>(other)) {
+			if (!mpHandler->CanPlayersPush(this, anotherPlayer)) {
+				return false;
 			}
 		}
 
@@ -256,13 +278,15 @@ namespace Jazz2::Actors::Multiplayer
 		}
 	}
 
+	std::int32_t PlayerOnServer::GetHealthLimit() const
+	{
+		return std::max<std::int32_t>(_maxHealth, static_cast<Jazz2::Multiplayer::MpLevelHandler*>(_levelHandler)->GetDefaultPlayerHealth());
+	}
+
 	bool PlayerOnServer::IsAttacking() const
 	{
-		if (IsButtstompStarting() && _sugarRushLeft <= 0.0f) {
-			return false;
-		}
-
-		return (_currentSpecialMove != SpecialMoveType::None || _sugarRushLeft > 0.0f);
+		// The same moves break objects, none of them in its wind-up
+		return CanBreakSolidObjects();
 	}
 }
 

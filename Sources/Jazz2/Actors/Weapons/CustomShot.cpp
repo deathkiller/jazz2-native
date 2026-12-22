@@ -312,6 +312,10 @@ namespace Jazz2::Actors::Weapons
 			FollowNearestEnemy(timeMult);
 		}
 
+		if (_ricochetWait > 0.0f) {
+			_ricochetWait -= timeMult;
+		}
+
 		std::int32_t n = GetMovementSubstepCount(timeMult);
 		WeaponType blocksAs = (_options.DestroysBlocksAs != WeaponType::Unknown ? _options.DestroysBlocksAs : _slot);
 		TileDestructType destructType = TileDestructType::Weapon;
@@ -586,13 +590,8 @@ namespace Jazz2::Actors::Weapons
 
 	void CustomShot::OnHitWall(float timeMult)
 	{
-		auto events = _levelHandler->EventMap();
-		if (events != nullptr) {
-			std::uint8_t* eventParams;
-			if (events->GetEventByPosition(_pos.X + _speed.X, _pos.Y + _speed.Y, &eventParams) == EventType::ModifierRicochet) {
-				TriggerRicochet(nullptr);
-				return;
-			}
+		if (TryRicochetOffTile()) {
+			return;
 		}
 
 		if (_options.Trigger == ShotTrigger::Contact) {

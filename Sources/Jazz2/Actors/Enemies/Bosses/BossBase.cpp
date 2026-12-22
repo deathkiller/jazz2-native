@@ -5,9 +5,36 @@
 
 namespace Jazz2::Actors::Bosses
 {
-	BossBase::BossBase()
-		: _baseHealth(0)
+	namespace
 	{
+		// Measured in the original, a shot of a player is remembered for a while and skips to the end of the wait
+		constexpr float DefeatSkipToTicks = 455.0f;
+		constexpr float RecentFireTicks = 71.0f;
+	}
+
+	BossBase::BossBase()
+		: _baseHealth(0), _defeatTicks(0.0f), _ticksSinceFire(RecentFireTicks)
+	{
+	}
+
+	bool BossBase::AdvanceDefeat(float& ticks, float timeMult)
+	{
+		float before = ticks;
+		ticks += timeMult * TicksPerFrame * GetDefeatSpeed();
+
+		_ticksSinceFire += timeMult * TicksPerFrame;
+		for (auto* player : _levelHandler->GetPlayers()) {
+			if (_levelHandler->PlayerActionPressed(player, PlayerAction::Fire)) {
+				_ticksSinceFire = 0.0f;
+				break;
+			}
+		}
+
+		float skipTicks = GetDefeatSkipTicks();
+		if (skipTicks >= 0.0f && ticks >= skipTicks && ticks < DefeatSkipToTicks && _ticksSinceFire < RecentFireTicks) {
+			ticks = DefeatSkipToTicks;
+		}
+		return (before <= DefeatEndTicks && ticks > DefeatEndTicks);
 	}
 
 	bool BossBase::OnPlayerDied()

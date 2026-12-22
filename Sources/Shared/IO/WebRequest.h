@@ -154,7 +154,7 @@ namespace Death { namespace IO {
 	{
 	public:
 		/** @brief Request state */
-		enum class State {
+		enum class State : std::uint8_t {
 			Idle,			/**< The request has just been created and @ref WebRequestAsync::Run() has not been called */
 			Unauthorized,	/**< The request is currently unauthorized */
 			Active,			/**< The request is about to start */
@@ -164,7 +164,7 @@ namespace Death { namespace IO {
 		};
 
 		/** @brief Storage for response data */
-		enum class Storage {
+		enum class Storage : std::uint8_t {
 			Memory,			/**< Response is collected in memory until the request is complete */
 			File,			/**< Response is written to a file on disk as it is received */
 			None			/**< Response is not stored by the request */
@@ -276,6 +276,16 @@ namespace Death { namespace IO {
 		bool IsPeerVerifyDisabled() const {
 			return (GetSecurityFlags() & Ignore::Certificate) != Ignore::None;
 		}
+
+		/**
+		 * @brief Allows the request to use HTTP/3 where the backend supports it, off by default
+		 *
+		 * Only for servers known to answer it - WinHTTP tries HTTP/3 first and falls back to an earlier version
+		 * only after the connection timed out, on every request.
+		 */
+		void AllowHttp3(bool allow = true);
+		/** @brief Returns `true` if the request may use HTTP/3, see @ref AllowHttp3() */
+		bool IsHttp3Allowed() const;
 
 	protected:
 #ifndef DOXYGEN_GENERATING_OUTPUT

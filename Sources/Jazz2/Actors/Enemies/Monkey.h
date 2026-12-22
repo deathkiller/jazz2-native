@@ -38,6 +38,9 @@ namespace Jazz2::Actors::Enemies
 		{
 			DEATH_RUNTIME_OBJECT(EnemyBase);
 
+		public:
+			bool OnHandleCollision(ActorBase* other) override;
+
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 			EventType GetPersistentType() const override;
@@ -66,7 +69,6 @@ namespace Jazz2::Actors::Enemies
 		// Walk time, stand time left or throw wait, they're never in use together
 		float _time;
 		bool _isWalking;
-		bool _stuck;
 		bool _standing;
 		bool _hasStood;
 

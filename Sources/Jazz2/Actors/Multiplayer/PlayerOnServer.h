@@ -54,8 +54,11 @@ namespace Jazz2::Actors::Multiplayer
 		bool _sugarRushLastSent;
 		/** @brief Gems the next hit takes in Treasure Hunt, as the weapon of the shot says (see @ref WeaponOptions::GemsLost) */
 		std::int32_t _gemsLostOnHit;
+		/** @brief Health the player gets when it's back from the current death, 0 for all of it */
+		std::int32_t _respawnHealth;
 
 		void OnUpdate(float timeMult) override;
+		std::int32_t GetHealthLimit() const override;
 
 		/** @brief Returns `true` if the player is currently performing a damaging move */
 		bool IsAttacking() const;

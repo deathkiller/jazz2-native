@@ -853,7 +853,7 @@ namespace Death { namespace Containers {
 #ifdef DOXYGEN_GENERATING_OUTPUT
 		BasicStringView<T> exceptPrefix(char prefix) const = delete;
 #else
-		template<typename std::enable_if<std::is_same<typename std::decay<T>::type, char>::value, int>::type = 0> BasicStringView<T> exceptPrefix(T&& prefix) const = delete;
+		template<class U, typename std::enable_if<std::is_same<typename std::decay<U>::type, char>::value, int>::type = 0> BasicStringView<T> exceptPrefix(U&& prefix) const = delete;
 #endif
 
 		/**
@@ -878,7 +878,7 @@ namespace Death { namespace Containers {
 #ifdef DOXYGEN_GENERATING_OUTPUT
 		BasicStringView<T> exceptSuffix(char suffix) const = delete;
 #else
-		template<typename std::enable_if<std::is_same<typename std::decay<T>::type, char>::value, int>::type = 0> BasicStringView<T> exceptSuffix(T&& suffix) const = delete;
+		template<class U, typename std::enable_if<std::is_same<typename std::decay<U>::type, char>::value, int>::type = 0> BasicStringView<T> exceptSuffix(U&& suffix) const = delete;
 #endif
 
 		/**

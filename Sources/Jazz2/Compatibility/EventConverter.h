@@ -115,6 +115,10 @@ namespace Jazz2::Compatibility
 		HashMap<JJ2Event, ConversionFunction> _converters;
 
 		void AddDefaultConverters();
+		// Adds what a crate of the original leaves besides its own content
+		void AddExtraContent(JJ2Level* level, std::uint32_t eventParams, ConversionResult& crate);
+		// Adds what the pieces of a gem ring of the original are
+		void AddRingContent(JJ2Level* level, std::uint32_t eventParams, ConversionResult& ring);
 
 		static ConversionFunction GetSpringConverter(std::uint8_t type, bool horizontal, bool frozen);
 		static ConversionFunction GetPlatformConverter(std::uint8_t type);

@@ -26,6 +26,10 @@ namespace Jazz2::Actors::Bosses
 		bool CountsDownDeath() const override {
 			return true;
 		}
+		/** @brief No move of a player ever harms it, the open one hurts the player instead */
+		bool HurtsAttackingPlayer() const override {
+			return _touchable;
+		}
 
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
@@ -50,11 +54,6 @@ namespace Jazz2::Actors::Bosses
 		static constexpr std::int32_t StateActive = 1;
 		static constexpr std::int32_t StateDying = 2;
 
-		/** @brief Ticks it dies for before the level ends */
-		static constexpr float DeathEndTick = 490.0f;
-		/** @brief Ticks of its death a shot of a player skips, from the first one to the second one */
-		static constexpr float DeathSkipStartTick = 281.0f;
-		static constexpr float DeathSkipEndTick = 455.0f;
 		/** @brief Gravity of the dying body in pixels per frame squared (0.125 per original tick squared) */
 		static constexpr float DeathGravity = 0.125f * TicksPerFrame * TicksPerFrame;
 
@@ -109,6 +108,12 @@ namespace Jazz2::Actors::Bosses
 			Uterus* Owner;
 
 			bool OnHandleCollision(ActorBase* other) override;
+			float GetAttackProtectionTime(bool isSpecialMove) const override {
+				return 35.0f / TicksPerFrame;
+			}
+			bool HurtsAttackingPlayer() const override {
+				return false;
+			}
 
 			void Recover(float phase);
 

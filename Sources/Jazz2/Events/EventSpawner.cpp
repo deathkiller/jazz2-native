@@ -62,6 +62,7 @@
 #include "../Actors/Environment/Bomb.h"
 #include "../Actors/Environment/BonusWarp.h"
 #include "../Actors/Environment/Checkpoint.h"
+#include "../Actors/Environment/Cheshire.h"
 #include "../Actors/Environment/Copter.h"
 #include "../Actors/Environment/EndOfLevel.h"
 #include "../Actors/Environment/Eva.h"
@@ -142,6 +143,7 @@ namespace Jazz2::Events
 		RegisterSpawnable<Environment::Copter>(EventType::Copter);
 		RegisterSpawnable<Environment::RollingRock>(EventType::RollingRock);
 		RegisterSpawnable<Environment::SwingingVine>(EventType::SwingingVine);
+		RegisterSpawnable<Environment::Cheshire>(EventType::Cheshire);
 
 		// Enemies
 		RegisterSpawnable<Enemies::Turtle>(EventType::EnemyTurtle);

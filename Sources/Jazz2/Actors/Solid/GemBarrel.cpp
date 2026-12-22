@@ -77,6 +77,8 @@ namespace Jazz2::Actors::Solid
 
 	bool GemBarrel::OnPerish(ActorBase* collider)
 	{
+		GiveScore(collider, ContainerScore);
+
 		PlaySfx("Break"_s);
 
 		CreateParticleDebrisOnPerish(ParticleDebrisEffect::Standard, Vector2f::Zero);

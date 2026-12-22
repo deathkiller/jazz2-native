@@ -3,8 +3,8 @@
 #include "String.h"
 #include "../CommonWindows.h"
 #include "../Asserts.h"
+#include "../Base/Format.h"
 
-#include <cstdio>
 #include <cstring>
 #include <sys/types.h>
 
@@ -67,6 +67,15 @@ namespace Death { namespace Containers {
 		static std::int32_t GetNumberOfDaysInMonth(std::int32_t month, std::int32_t year) noexcept
 		{
 			return DaysInMonth[IsLeapYear(year)][month];
+		}
+
+		static std::int32_t GetDayOfYear(std::int32_t day, std::int32_t month, std::int32_t year) noexcept
+		{
+			std::int32_t dayOfYear = day - 1;
+			for (std::int32_t m = 0; m < month; m++) {
+				dayOfYear += GetNumberOfDaysInMonth(m, year);
+			}
+			return dayOfYear;
 		}
 
 		static std::int32_t GetTruncatedJDN(std::int32_t day, std::int32_t mon, std::int32_t year) noexcept
@@ -715,7 +724,7 @@ namespace Death { namespace Containers {
 						break;
 					}
 					case 'w': {		// Weekday as a number (0-6), Sunday = 0
-						if (!GetNumericToken(input, inputLength, j, width, &num) || wday > 6) {
+						if (!GetNumericToken(input, inputLength, j, width, &num) || num > 6) {
 							return false;
 						}
 
@@ -1067,6 +1076,8 @@ namespace Death { namespace Containers {
 		}
 
 		Month += monDiff;
+		DayOfYear = Implementation::GetDayOfYear(Day, Month, Year);
+		_dayOfWeek = -1;
 	}
 
 	void DateTime::Tm::AddDays(std::int32_t dayDiff) noexcept
@@ -1082,6 +1093,9 @@ namespace Death { namespace Containers {
 			Day -= Implementation::GetNumberOfDaysInMonth(Month, Year);
 			AddMonths(1);
 		}
+
+		DayOfYear = Implementation::GetDayOfYear(Day, Month, Year);
+		_dayOfWeek = -1;
 	}
 
 	void DateTime::Tm::ComputeWeekDay() noexcept
@@ -1112,6 +1126,7 @@ namespace Death { namespace Containers {
 
 #if defined(DEATH_TARGET_WINDOWS)
 	DateTime::DateTime(const struct _SYSTEMTIME& st) noexcept
+		: _time(INT64_MIN)
 	{
 		Set(st.wYear, st.wMonth - 1, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
 	}
@@ -1283,10 +1298,7 @@ namespace Death { namespace Containers {
 		tm.Month = month - 1;
 		tm.Day = day;
 		// The day counted above is one of a year that starts in March
-		tm.DayOfYear = day - 1;
-		for (std::int32_t m = 0; m < tm.Month; m++) {
-			tm.DayOfYear += Implementation::GetNumberOfDaysInMonth(m, year);
-		}
+		tm.DayOfYear = Implementation::GetDayOfYear(day, tm.Month, year);
 		tm.Millisecond = timeOnly % 1000;
 		timeOnly -= tm.Millisecond;
 		timeOnly /= 1000;
@@ -1366,8 +1378,12 @@ namespace Death { namespace Containers {
 	DateTime& DateTime::SetMillisecond(std::int32_t millisecond) noexcept
 	{
 		if (IsValid()) {
-			_time -= _time % 1000;
-			_time += millisecond;
+			// The remainder is negative before 1970
+			std::int64_t current = _time % 1000;
+			if (current < 0) {
+				current += 1000;
+			}
+			_time += millisecond - current;
 		}
 		return *this;
 	}
@@ -1418,7 +1434,7 @@ namespace Death { namespace Containers {
 		st.wMonth = (WORD)(tm.Month + 1);
 		st.wDay = (WORD)tm.Day;
 
-		st.wDayOfWeek = 0;
+		st.wDayOfWeek = (WORD)tm.GetWeekDay();
 		st.wHour = (WORD)tm.Hour;
 		st.wMinute = (WORD)tm.Minute;
 		st.wSecond = (WORD)tm.Second;
@@ -1456,15 +1472,12 @@ namespace Death { namespace Containers {
 	String DateTime::ToString() const noexcept
 	{
 		auto p = Partitioned();
-
-		char result[64];
-		std::int32_t length = snprintf(result, sizeof(result), "%04d/%02d/%02d %02d:%02d:%02d.%03d", p.Year, p.Month + 1, p.Day, p.Hour, p.Minute, p.Second, p.Millisecond);
-		return String(result, length);
+		return format("{:.4}/{:.2}/{:.2} {:.2}:{:.2}:{:.2}.{:.3}", p.Year, p.Month + 1, p.Day, p.Hour, p.Minute, p.Second, p.Millisecond);
 	}
 
 	String TimeSpan::ToString() const noexcept
 	{
-		std::int64_t v = _value;
+		std::uint64_t v = (_value < 0 ? 0 - std::uint64_t(_value) : std::uint64_t(_value));
 		std::int32_t milliseconds = (std::int32_t)(v % 1000);
 		v /= 1000;
 		std::int32_t seconds = (std::int32_t)(v % 60);
@@ -1472,9 +1485,7 @@ namespace Death { namespace Containers {
 		std::int32_t minutes = (std::int32_t)(v % 60);
 		v /= 60;
 
-		char result[64];
-		std::int32_t length = snprintf(result, sizeof(result), "%d:%02d:%02d.%03d", std::int32_t(v), minutes, seconds, milliseconds);
-		return String(result, length);
+		return format("{}{}:{:.2}:{:.2}.{:.3}", (_value < 0 ? "-" : ""), v, minutes, seconds, milliseconds);
 	}
 
 }}

@@ -2,15 +2,13 @@
 #include "../../ILevelHandler.h"
 #include "../../Tiles/TileMap.h"
 
-#include "../../../nCine/Base/Random.h"
-
 #include <algorithm>
 #include <cmath>
 
 namespace Jazz2::Actors::Enemies
 {
 	Sucker::Sucker()
-		: _cycle(0), _cycleTimer(0.0f), _stuck(false), _fallStage(FallStage::None)
+		: _cycle(0), _cycleTimer(0.0f), _fallStage(FallStage::None)
 	{
 	}
 
@@ -81,16 +79,8 @@ namespace Jazz2::Actors::Enemies
 		}
 
 		if (_currentTransition == nullptr && std::abs(_speed.X) > 0 && GetState(ActorState::CanJump)) {
-			if (!CanMoveToPosition(_speed.X * 4, 0)) {
-				if (_stuck) {
-					MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-				} else {
-					SetFacingLeft(!IsFacingLeft());
-					_speed.X *= -1;
-					_stuck = true;
-				}
-			} else {
-				_stuck = false;
+			if (TurnAroundIfBlocked(timeMult)) {
+				_speed.X *= -1;
 			}
 		}
 
@@ -133,7 +123,6 @@ namespace Jazz2::Actors::Enemies
 
 		ar.VariableInt32(_cycle);
 		ar.ValueAsLE(_cycleTimer);
-		ar.Bool(_stuck);
 		ar.Value<std::uint8_t>(_fallStage);
 
 		if (!ar.IsLoading()) {
@@ -185,7 +174,7 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

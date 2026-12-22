@@ -55,13 +55,27 @@ inline void __DEATH_TRACE(TraceLevel level, const char* functionName, const char
 	DEATH_TRACE(level, functionName, format, std::uint32_t(std::strlen(format)));
 }
 
+inline void __DEATH_TRACE_FORMATTED(TraceLevel level, const char* functionName, const char* format, Death::Implementation::BufferFormatter* formatters, std::size_t formatterCount)
+{
+	char formattedMessage[8192];
+	std::size_t length = Death::Implementation::formatFormatters(formattedMessage, sizeof(formattedMessage), format, formatters, formatterCount, true);
+	if DEATH_LIKELY(length <= sizeof(formattedMessage)) {
+		DEATH_TRACE(level, functionName, formattedMessage, std::uint32_t(length));
+	} else {
+		// The message is too long for the stack, so format it again
+		char* longMessage = new char[length];
+		Death::Implementation::formatFormatters(longMessage, length, format, formatters, formatterCount);
+		DEATH_TRACE(level, functionName, longMessage, std::uint32_t(length));
+		delete[] longMessage;
+	}
+}
+
 template<class ...Args>
 inline typename std::enable_if<(sizeof...(Args) > 0), void>::type 
 	__DEATH_TRACE(TraceLevel level, const char* functionName, const char* format, const Args&... args)
 {
-	char formattedMessage[8192];
-	std::size_t length = Death::formatInto(formattedMessage, format, args...);
-	DEATH_TRACE(level, functionName, formattedMessage, std::uint32_t(length));
+	Death::Implementation::BufferFormatter formatters[] { Death::Implementation::BufferFormatter{args}... };
+	__DEATH_TRACE_FORMATTED(level, functionName, format, formatters, sizeof...(Args));
 }
 
 #	if defined(DEATH_TARGET_GCC) || defined(DEATH_TARGET_CLANG)

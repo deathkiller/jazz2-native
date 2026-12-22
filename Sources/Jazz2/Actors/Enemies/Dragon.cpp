@@ -28,7 +28,7 @@ namespace Jazz2::Actors::Enemies
 		_scoreValue = 200;
 
 		async_await RequestMetadataAsync("Enemy/Dragon"_s);
-		SetFacingLeft(Random().NextBool());
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Idle);
 
 		async_return true;
@@ -142,7 +142,7 @@ namespace Jazz2::Actors::Enemies
 
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - 2), Explosion::Type::Tiny);
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}
@@ -193,6 +193,16 @@ namespace Jazz2::Actors::Enemies
 		} else {
 			_timeLeft -= timeMult;
 		}
+	}
+
+	bool Dragon::Fire::OnHandleCollision(ActorBase* other)
+	{
+		// It's gone also after it touches a player it doesn't hurt, as measured in JJ2+
+		if (runtime_cast<Player>(other)) {
+			DecreaseHealth(INT32_MAX);
+		}
+
+		return EnemyBase::OnHandleCollision(other);
 	}
 
 	void Dragon::Fire::OnEmitLights(SmallVectorImpl<LightEmitter>& lights)

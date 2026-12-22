@@ -38,6 +38,9 @@ namespace Jazz2::Actors::Solid
 		};
 #endif
 
+		// Radians a frame for a unit of the speed parameter of the event, 1/1024 of a turn a tick as in JJ2 (measured)
+		static constexpr float SpeedUnit = 6.28318531f / 1024.0f * 70.0f / 60.0f;
+
 		bool _shade;
 		float _speed;
 		bool _isSwing;

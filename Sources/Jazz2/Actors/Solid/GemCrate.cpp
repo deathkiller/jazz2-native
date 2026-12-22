@@ -73,6 +73,8 @@ namespace Jazz2::Actors::Solid
 
 	bool GemCrate::OnPerish(ActorBase* collider)
 	{
+		GiveScore(collider, ContainerScore);
+
 		SetState(ActorState::CollideWithTileset | ActorState::CollideWithOtherActors | ActorState::ApplyGravitation, false);
 
 		CreateParticleDebrisOnPerish(ParticleDebrisEffect::Standard, Vector2f::Zero);

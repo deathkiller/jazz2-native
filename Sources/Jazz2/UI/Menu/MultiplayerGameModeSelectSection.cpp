@@ -97,7 +97,7 @@ namespace Jazz2::UI::Menu
 		add(MpGameMode::Jailbreak, _("Jailbreak"));
 		// TRANSLATORS: Menu item in Select Game Mode section (Capture The Flag where roasts also score points)
 		add(MpGameMode::DeathCaptureTheFlag, _("Death Capture The Flag"));
-		// TRANSLATORS: Menu item in Select Game Mode section (a single flag has to be carried to the enemy base)
+		// TRANSLATORS: Menu item in Select Game Mode section (a single flag has to be carried to the own base)
 		add(MpGameMode::FlagRun, _("Flag Run"));
 		// TRANSLATORS: Menu item in Select Game Mode section (teams score by holding control points)
 		add(MpGameMode::Domination, _("Domination"));
@@ -184,7 +184,7 @@ namespace Jazz2::UI::Menu
 			// TRANSLATORS: Description of Death Capture The Flag game mode in Select Game Mode section
 			case MpGameMode::DeathCaptureTheFlag: return _("Capture The Flag where every roast scores too. After a capture, everybody starts over.");
 			// TRANSLATORS: Description of Flag Run game mode in Select Game Mode section
-			case MpGameMode::FlagRun: return _("Pick up the flag at a capture point and carry it into an enemy base before the time runs out.");
+			case MpGameMode::FlagRun: return _("Pick up the flag at a capture point and bring it to your own base before the time runs out.");
 			// TRANSLATORS: Description of Domination game mode in Select Game Mode section
 			case MpGameMode::Domination: return _("Touch control points to capture them. Every point your team holds keeps scoring.");
 			// TRANSLATORS: Description of Head Hunters game mode in Select Game Mode section

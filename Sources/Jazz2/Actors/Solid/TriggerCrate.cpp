@@ -62,6 +62,7 @@ namespace Jazz2::Actors::Solid
 			return true;
 		} else if (auto* player = runtime_cast<Player>(other)) {
 			if (player->CanBreakSolidObjects()) {
+				player->BounceOffBrokenObject(true);
 				DecreaseHealth(INT32_MAX, player);
 				return true;
 			}
@@ -88,6 +89,7 @@ namespace Jazz2::Actors::Solid
 
 	bool TriggerCrate::OnPerish(ActorBase* collider)
 	{
+		GiveScore(collider, 250);
 		SwitchTrigger();
 
 		PlaySfx("Break"_s);

@@ -116,6 +116,10 @@ namespace Jazz2::Actors::Solid
 		float duration = (byShot ? ShotShieldDuration : StompShieldDuration) * _levelHandler->GetShieldDurationScale();
 		if (player->SetShield(_shieldType, duration)) {
 			PlaySfx("Break"_s);
+			// Measured in the original: a stomp gives no points
+			if (byShot) {
+				GiveScore(player, 1000);
+			}
 			DecreaseHealth(INT32_MAX, player);
 		}
 	}

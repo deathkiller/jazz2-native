@@ -42,8 +42,6 @@ namespace Jazz2::Actors::Multiplayer
 		std::uint64_t PressedKeys;
 		/** @brief Previously pressed keys */
 		std::uint64_t PressedKeysLast;
-		/** @brief Last frame when pressed keys were updated */
-		std::uint32_t UpdatedFrame;
 
 		DEATH_PRIVATE_ENUM_FLAGS(PlayerFlags);
 

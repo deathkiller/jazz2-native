@@ -1,7 +1,6 @@
 #include "Doggy.h"
 #include "../../ILevelHandler.h"
 #include "../../Tiles/TileMap.h"
-#include "../../Events/EventMap.h"
 #include "../Weapons/ShotBase.h"
 #include "../Weapons/FreezerShot.h"
 #include "../Player.h"
@@ -25,7 +24,7 @@ namespace Jazz2::Actors::Enemies
 	}
 
 	Doggy::Doggy()
-		: _attackTime(0.0f), _noiseCooldown(0.0f), _stuck(false)
+		: _attackTime(0.0f), _noiseCooldown(0.0f)
 	{
 	}
 
@@ -129,16 +128,8 @@ namespace Jazz2::Actors::Enemies
 		UpdateSpeed();
 
 		if (!IsAttacking() && GetState(ActorState::CanJump)) {
-			if (!CanMoveToPosition(_speed.X * 4.0f, 0.0f)) {
-				if (_stuck) {
-					MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-				} else {
-					SetFacingLeft(!IsFacingLeft());
-					UpdateSpeed();
-					_stuck = true;
-				}
-			} else {
-				_stuck = false;
+			if (TurnAroundIfBlocked(timeMult)) {
+				UpdateSpeed();
 			}
 		}
 	}
@@ -168,9 +159,10 @@ namespace Jazz2::Actors::Enemies
 	{
 		// Single pixels at its front edge, a wall at about its middle and the floor 9 px below its feet
 		float frontX = _pos.X + (IsFacingLeft() ? -AttackFrontEdge : AttackFrontEdge);
-		auto events = _levelHandler->EventMap();
-		std::uint8_t* eventParams;
-		if (events != nullptr && events->GetEventByPosition(frontX, _pos.Y + AttackWallProbeY, &eventParams) == EventType::AreaStopEnemy) {
+		bool isStop = false;
+		ReadStopEnemy(frontX, _pos.Y + AttackFloorProbeY, isStop);
+		ReadStopEnemy(frontX, _pos.Y + AttackWallProbeY, isStop);
+		if (isStop) {
 			return false;
 		}
 
@@ -208,7 +200,6 @@ namespace Jazz2::Actors::Enemies
 		EnemyBase::OnPersistState(ar);
 
 		ar.ValueAsLE(_attackTime);
-		ar.Flags8(_stuck);
 
 		if (ar.IsLoading()) {
 			SetState(ActorState::ApplyGravitation, !IsAttacking());
@@ -223,7 +214,11 @@ namespace Jazz2::Actors::Enemies
 	bool Doggy::OnHandleCollision(ActorBase* other)
 	{
 		if (auto* shotBase = runtime_cast<Weapons::ShotBase>(other)) {
-			DecreaseHealth(shotBase->GetStrength(), shotBase);
+			if (shotBase->GetFrozenDuration() > 0.0f) {
+				DecreaseHealth(shotBase->GetStrength(), shotBase);
+			} else if (shotBase->GetStrength() > 0) {
+				TakeHit(shotBase->GetStrength(), shotBase);
+			}
 
 			if (_health <= 0.0f) {
 				return true;
@@ -251,7 +246,7 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

@@ -2,6 +2,7 @@
 #include "../../../ILevelHandler.h"
 #include "../../Player.h"
 #include "../../Explosion.h"
+#include "../../Weapons/ShotBase.h"
 
 #include "../../../../nCine/Base/Random.h"
 
@@ -30,8 +31,6 @@ namespace Jazz2::Actors::Bosses
 
 		async_await RequestMetadataAsync("Boss/Robot"_s);
 		SetAnimation(AnimState::Idle);
-
-		SetFacingLeft(true);
 
 		_renderer.SetDrawEnabled(false);
 		// It waits in place until the fight starts
@@ -97,6 +96,8 @@ namespace Jazz2::Actors::Bosses
 		_state = StateCopter;
 		_counter = 0;
 		_tickAcc = 0.0f;
+		// It always starts to the right like other walking enemies, as measured in JJ2+
+		SetFacingLeft(false);
 
 		// It descends at a constant speed without gravity
 		SetState(ActorState::ApplyGravitation, false);
@@ -152,9 +153,7 @@ namespace Jazz2::Actors::Bosses
 			}
 			case StateRunning: {
 				_gaitPhase = std::fmod(_gaitPhase + ticks, 16.0f);
-				if (!CanMoveToPosition(_speed.X, 0)) {
-					SetFacingLeft(!IsFacingLeft());
-				}
+				TurnAroundIfBlocked(timeMult);
 				float speed = (std::sin(fPi * std::floor(_gaitPhase) / 16.0f) + _gaitBase) * TicksPerFrame;
 				_speed.X = (IsFacingLeft() ? -speed : speed);
 			}
@@ -173,9 +172,22 @@ namespace Jazz2::Actors::Bosses
 		}
 	}
 
+	void Robot::OnUpdateHitbox()
+	{
+		// As wide as its running legs, only that part of it stops at walls (shots and players hit the whole sprite)
+		if (_metadata != nullptr) {
+			UpdateHitbox(28, _metadata->BoundingBox.Y);
+		}
+	}
+
 	void Robot::OnHealthChanged(ActorBase* collider)
 	{
 		EnemyBase::OnHealthChanged(collider);
+
+		// Measured in the original: it turns against each shot that hits it, whatever it does
+		if (runtime_cast<Weapons::ShotBase>(collider)) {
+			SetFacingLeft(!collider->IsFacingLeft());
+		}
 
 		std::int32_t n;
 		if (_health < 10) {
@@ -371,7 +383,7 @@ namespace Jazz2::Actors::Bosses
 		spikeBall->SetLaunchSpeed(_ballSpeed);
 		spikeBall->OnActivated(ActorActivationDetails(
 			_levelHandler,
-			Vector3i((std::int32_t)_pos.X + (IsFacingLeft() ? -16 : 16), (std::int32_t)_pos.Y - 27, _renderer.GetLayer() + 2),
+			Vector3i((std::int32_t)_pos.X + (IsFacingLeft() ? -55 : 55), (std::int32_t)_pos.Y - 20, _renderer.GetLayer() + 2),
 			spikeBallParams
 		));
 		_levelHandler->AddActor(spikeBall);
@@ -511,6 +523,15 @@ namespace Jazz2::Actors::Bosses
 		light.Brightness = 0.8f;
 		light.RadiusNear = 0.0f;
 		light.RadiusFar = 22.0f;
+	}
+
+	bool Robot::SpikeBall::OnHandleCollision(ActorBase* other)
+	{
+		if (runtime_cast<Player>(other)) {
+			DecreaseHealth(INT32_MAX);
+		}
+
+		return EnemyBase::OnHandleCollision(other);
 	}
 
 	bool Robot::SpikeBall::OnPerish(ActorBase* collider)

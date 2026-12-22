@@ -10,8 +10,6 @@
 #include "../Weapons/Thunderbolt.h"
 #include "../Weapons/ToasterShot.h"
 
-#include "../../../nCine/Base/Random.h"
-
 using namespace Jazz2::Tiles;
 
 namespace Jazz2::Actors::Enemies
@@ -59,10 +57,11 @@ namespace Jazz2::Actors::Enemies
 				async_await RequestMetadataAsync("Enemy/TurtleXmas"_s);
 				break;
 		}
-		SetFacingLeft(nCine::Random().NextBool());
+		// It always sets off to the right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Walk);
 
-		_speed.X = (IsFacingLeft() ? -1 : 1) * DefaultSpeed;
+		_speed.X = DefaultSpeed;
 
 		PlaceOnGround();
 
@@ -114,7 +113,7 @@ namespace Jazz2::Actors::Enemies
 				}
 			}
 
-			if (std::abs(_speed.X) > 0.0f && !CanMoveToPosition(_speed.X * 4, 0)) {
+			if (std::abs(_speed.X) > 0.0f && !CanWalkOn(_speed.X * 4.0f, false)) {
 				_isTurning = true;
 				_canHurtPlayer = false;
 				_speed.X = 0;
@@ -198,8 +197,6 @@ namespace Jazz2::Actors::Enemies
 
 			// Add score also for turtle shell
 			_scoreValue += 100;
-
-			TryGenerateRandomDrop();
 		} else {
 			float shellSpeedY = (_pos.Y > _levelHandler->GetWaterLevel() ? -0.65f : -0.98f);
 
@@ -216,11 +213,14 @@ namespace Jazz2::Actors::Enemies
 			);
 			// The shell is a regular event object, so it can be spawned again from a level state snapshot
 			details.Type = EventType::TurtleShell;
+			shell->InheritRandomDrop(*this);
 			shell->OnActivated(details);
 			_levelHandler->AddActor(shell);
 
 			Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - 2), Explosion::Type::SmokeGray);
 		}
+
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

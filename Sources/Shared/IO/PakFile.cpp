@@ -935,8 +935,9 @@ namespace Death { namespace IO {
 			_useRelativeOffsets(useRelativeOffsets)
 	{
 		// Only an existing file that is appended to stays untouched, otherwise the file is truncated or created here
-		_removeIfEmpty = (!append || !FileSystem::FileExists(path));
-		if (append) {
+		const bool appendToExisting = (append && FileSystem::FileExists(path));
+		_removeIfEmpty = !appendToExisting;
+		if (appendToExisting) {
 			_outputStream = std::make_unique<FileStream>(path, FileAccess::ReadWrite);
 
 			if (_outputStream->GetSize() >= FooterSize) {

@@ -13,11 +13,11 @@ namespace Jazz2::Multiplayer::GameModes
 		@brief Flag Run game mode (team-based)
 
 		While nobody carries the flag, it can be captured at any capture point (an event marked as easy-only or hard-only,
-		otherwise a spawn point). The carrier has 45 seconds to take it into an enemy base, or self-destructs and the flag
-		goes back. A delivery scores 3 points with more than 30 seconds left, 2 with more than 15 and 1 otherwise, plus
-		one for every roast of the carrier (at most 3). Roasting a carrier with 15 seconds or less left steals the flag
-		with 30 seconds on the clock and one bonus point, otherwise the flag goes back. The first team to reach the
-		score wins.
+		otherwise a spawn point nearer to an enemy base than to the own one). The carrier has 45 seconds to take it to the
+		own base, or self-destructs and the flag goes back. A delivery scores 3 points with more than 30 seconds left,
+		2 with more than 15 and 1 otherwise, plus one for every roast of the carrier (at most 3). Roasting a carrier with
+		15 seconds or less left steals the flag with 30 seconds on the clock and one bonus point, otherwise the flag goes
+		back. The first team to reach the score wins.
 	*/
 	class FlagRunMode : public CustomGameModeBase
 	{
@@ -46,7 +46,7 @@ namespace Jazz2::Multiplayer::GameModes
 		static constexpr float StealWindowSecs = 16.0f;
 		static constexpr std::uint32_t MaxExtraPoints = 3;
 
-		SmallVector<Vector2f, 0> _capturePoints;
+		SmallVector<Pair<Vector2f, std::uint8_t>, 0> _capturePoints;	// With the team that can't take the flag there
 		Vector2f _basePos[MaxTeamCount];
 		std::uint32_t _carrierIndex;
 		float _timeLeft;

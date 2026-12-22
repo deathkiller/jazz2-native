@@ -85,12 +85,26 @@ namespace Jazz2::Multiplayer
 		std::uint32_t ExtraDroppedGems;
 		/** @brief Whether dropped gems go straight to the attacker (Head Hunters) */
 		bool TransferDroppedGems;
-		/** @brief Whether dying by own fault (a pit, spikes) costs a point */
+		/** @brief Whether every death by own fault costs a point (a pit always costs an own roast) */
 		bool PunishSelfDeaths;
 		/** @brief Whether a death by own fault costs the own team a point, otherwise the other teams gain one */
 		bool SelfDeathCostsTeamPoint;
 		/** @brief Whether roasting a teammate costs the own team a point, otherwise the other teams gain one */
 		bool FriendlyFireCostsTeamPoint;
+		/**
+		 * @brief Whether players bump into each other; if disabled, they all pass through each other
+		 *
+		 * Only meaningful together with @ref PlayerCollisionSet - left unconfigured, the game mode decides.
+		 */
+		bool PlayerCollision;
+		/**
+		 * @brief Whether @ref PlayerCollision was given explicitly
+		 *
+		 * Unset, players collide in every mode, but teammates pass through each other in team modes without friendly fire,
+		 * and players who can't hurt each other in a running round of Roast Tag, Pestilence and Jailbreak. Set, the
+		 * configured value wins outright in every mode. Nobody bumps into a blinking player either way.
+		 */
+		bool PlayerCollisionSet;
 		/**
 		 * @brief Whether players can stand on top of each other; if disabled, they bump apart on every axis
 		 *
@@ -102,7 +116,7 @@ namespace Jazz2::Multiplayer
 		 *
 		 * Unset, stacking is enabled for @ref MpGameMode::Cooperation and for nothing else: standing on a
 		 * team-mate helps them reach somewhere, while in a mode where the others are opponents it is a way of
-		 * pinning them. Set, the configured value wins outright in every mode.
+		 * pinning them. Set, the configured value wins outright in every mode. Unset, it's off with @ref PlayerCollision disabled.
 		 */
 		bool PlayerStackingSet;
 		/**
@@ -248,7 +262,7 @@ namespace Jazz2::Multiplayer
 		-   @cpp "AutoBalanceTeams" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether teams are automatically rebalanced when they become uneven (default is **true**)
 		-   @cpp "MaxTeamSizeDiff" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Allowed player-count difference between the largest and smallest team before rebalancing (default is **1**)
 		-   @cpp "AllowTeamSelection" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players may pick/change their own team (default is **true**)
-		-   @cpp "FriendlyFire" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players on the same team can damage each other (default is **false**)
+		-   @cpp "FriendlyFire" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players on the same team can damage each other, otherwise they also pass through each other by default (default is **false**)
 		-   @cpp "AllowMinimap" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the minimap is available to players
 			-   In race modes it shows the track, in other modes the way from the start to the level exit (or the boss) --- a level whose exit can't be reached has no minimap there
 			-   Omit it and the game mode decides: the minimap is on for @cpp "Race" @ce, @cpp "TeamRace" @ce and @cpp "Cooperation" @ce and off everywhere else
@@ -265,7 +279,8 @@ namespace Jazz2::Multiplayer
 			-   Elimination can be combined with any game mode
 		-   @cpp "InitialPlayerHealth" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Initial health of players
 			-   If the property is not specified or is less than 1, the player's health is automatically assigned depending on the game mode
-			-   Default value for Race and Treasure Hunt is **unlimited**, in all other game modes it's **5**
+			-   Default value for Race and Treasure Hunt is **unlimited**, in other team modes it's **3**, in all other game modes it's **5**
+			-   Carrots don't heal above this value, or above the default of the game mode if it's higher
 		-   @cpp "MaxGameTimeSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Maximum allowed game time in seconds per level (default is **unlimited**)
 		-   @cpp "PreGameSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Pre-game duration in seconds (default is **30** seconds)
 			-   Pre-game is skipped in Cooperation
@@ -292,12 +307,17 @@ namespace Jazz2::Multiplayer
 		-   @cpp "FlagPickupCooldownSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Time after (re)spawning in which a player can't pick up a flag, in seconds (default is **5** seconds)
 		-   @cpp "ExtraDroppedGems" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Number of gems a roasted player drops on top of the carried ones, 1-10 (default is **1**, Head Hunters)
 		-   @cpp "TransferDroppedGems" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the dropped gems go straight to the attacker (default is **false**, Head Hunters)
-		-   @cpp "PunishSelfDeaths" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether dying by own fault, such as in a pit or on spikes, costs a point (default is **false**)
+		-   @cpp "PunishSelfDeaths" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether every death by own fault costs a point, also on spikes or by an enemy, and in team modes a point of the team (default is **false**)
+			-   Regardless of it, a pit costs an own roast in every mode but Cooperation and the ones with lives, a player without any comes back with 1 health in Battle, Roast Tag and Pestilence, as does one whose team has no points in Team Battle
 		-   @cpp "SelfDeathCostsTeamPoint" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether such a death costs the own team a point, otherwise the other teams gain one (default is **true**)
 		-   @cpp "FriendlyFireCostsTeamPoint" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether roasting a teammate with @cpp "FriendlyFire" @ce costs the own team a point, otherwise the other teams gain one (default is **false**)
 		-   @cpp "EnableSpectate" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether spectate mode is enabled (default is **true**)
+		-   @cpp "PlayerCollision" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players bump into each other; if disabled, they all pass through each other
+			-   Omit it and the game mode decides: everybody collides, but teammates pass through each other in team modes without @cpp "FriendlyFire" @ce, as do players who can't hurt each other in a running round of Roast Tag, Pestilence and Jailbreak
+			-   Give it explicitly and that value wins in every mode
+			-   Nobody bumps into a blinking player either way, and it doesn't change who can hurt whom
 		-   @cpp "PlayerStacking" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players can stand on top of each other (and jump off); if disabled, they bump apart on every axis as before
-			-   Omit it and the game mode decides: stacking is on for @cpp "Cooperation" @ce and off everywhere else
+			-   Omit it and the game mode decides: stacking is on for @cpp "Cooperation" @ce and off everywhere else, and also with @cpp "PlayerCollision" @ce disabled
 			-   Give it explicitly and that value wins in every mode
 		-   @cpp "EnableFreeCamera" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether free camera is enabled in spectate mode (default is **true**)
 		-   @cpp "AllowJoinDuringRound" @ce : @m_span{m-label m-default m-flat} bool @m_endspan  Whether players can join in the middle of a round (default is **true**)
@@ -326,6 +346,7 @@ namespace Jazz2::Multiplayer
 				@cpp "ResetAllTeams" @ce, @cpp "AmplifyDamage" @ce, @cpp "AllowPassing" @ce, @cpp "FlagPickupCooldownSecs" @ce,
 				@cpp "ExtraDroppedGems" @ce, @cpp "TransferDroppedGems" @ce, @cpp "PunishSelfDeaths" @ce, @cpp "SelfDeathCostsTeamPoint" @ce
 				and @cpp "FriendlyFireCostsTeamPoint" @ce : The same as above, for this round
+			-   @cpp "PlayerCollision" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players bump into each other in this round (default is decided by the game mode)
 			-   @cpp "PlayerStacking" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players can stand on top of each other in this round (default is decided by the game mode)
 			-   @cpp "AllowMinimap" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the minimap is available to players in this round (default is decided by the game mode)
 			-   @cpp "AllowExtendedView" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players are shown more of the level in this round (default is decided by the game mode)
@@ -513,7 +534,7 @@ namespace Jazz2::Multiplayer
 		std::uint32_t ExtraDroppedGems;
 		/** @brief Whether dropped gems go straight to the attacker (Head Hunters) */
 		bool TransferDroppedGems;
-		/** @brief Whether dying by own fault (a pit, spikes) costs a point */
+		/** @brief Whether every death by own fault costs a point (a pit always costs an own roast) */
 		bool PunishSelfDeaths;
 		/** @brief Whether a death by own fault costs the own team a point, otherwise the other teams gain one */
 		bool SelfDeathCostsTeamPoint;
@@ -522,6 +543,20 @@ namespace Jazz2::Multiplayer
 
 		/** @brief Whether spectate mode is enabled */
 		bool EnableSpectate;
+		/**
+		 * @brief Whether players bump into each other; if disabled, they all pass through each other
+		 *
+		 * Only meaningful together with @ref PlayerCollisionSet - left unconfigured, the game mode decides.
+		 */
+		bool PlayerCollision;
+		/**
+		 * @brief Whether @ref PlayerCollision was given explicitly
+		 *
+		 * Unset, players collide in every mode, but teammates pass through each other in team modes without friendly fire,
+		 * and players who can't hurt each other in a running round of Roast Tag, Pestilence and Jailbreak. Set, the
+		 * configured value wins outright in every mode. Nobody bumps into a blinking player either way.
+		 */
+		bool PlayerCollisionSet;
 		/**
 		 * @brief Whether players can stand on top of each other; if disabled, they bump apart on every axis
 		 *
@@ -533,7 +568,7 @@ namespace Jazz2::Multiplayer
 		 *
 		 * Unset, stacking is enabled for @ref MpGameMode::Cooperation and for nothing else: standing on a
 		 * team-mate helps them reach somewhere, while in a mode where the others are opponents it is a way of
-		 * pinning them. Set, the configured value wins outright in every mode.
+		 * pinning them. Set, the configured value wins outright in every mode. Unset, it's off with @ref PlayerCollision disabled.
 		 */
 		bool PlayerStackingSet;
 		/** @brief Whether free camera is enabled in spectate mode */

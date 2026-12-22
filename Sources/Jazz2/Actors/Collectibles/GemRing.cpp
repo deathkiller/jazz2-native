@@ -1,6 +1,7 @@
 ﻿#include "GemRing.h"
 #include "../../ContentResolver.h"
 #include "../../ILevelHandler.h"
+#include "../../Events/EventSpawner.h"
 #include "../../Tiles/TileMap.h"
 #include "../Player.h"
 
@@ -9,7 +10,7 @@
 namespace Jazz2::Actors::Collectibles
 {
 	GemRing::GemRing()
-		: _phase(0.0f), _collected(false), _gemCount(8), _collectedPhase(0.0f)
+		: _speed(0.0f), _phase(0.0f), _collected(false), _isGem(true), _gemType(0), _count(0), _collectedPhase(0.0f)
 	{
 	}
 
@@ -22,10 +23,27 @@ namespace Jazz2::Actors::Collectibles
 	{
 		async_await CollectibleBase::OnActivatedAsync(details);
 
-		std::int32_t length = (details.Params[0] > 0 ? details.Params[0] : 8);
-		_gemCount = length;
-		_speed = (details.Params[1] > 0 ? details.Params[1] : 8) * 0.00625f;
+		EventParamsReader params(details);
+		_count = params.GetUint8(0);
+		if (_count == 0) {
+			_count = 8;
+		}
+		std::int32_t speed = params.GetUint8(1);
+		_speed = (speed > 0 ? speed : 8) * SpeedUnit;
 		_untouched = false;
+
+		// Red gems if there's no content set
+		EventType contentType = (EventType)params.GetUint16(2);
+		_isGem = true;
+		if (contentType == EventType::Gem) {
+			_gemType = params.GetUint8(4) & 0x03;
+		} else if (contentType != EventType::Empty && contentType != details.Type) {
+			std::uint8_t contentParams[SpawnParamsSize] = {};
+			std::memcpy(contentParams, &details.Params[4], SpawnParamsSize - 4);
+			_content = _levelHandler->EventSpawner()->SpawnEvent(contentType, contentParams, GetState() & ActorState::GivesNoScore,
+				Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer()));
+			_isGem = (runtime_cast<CollectibleBase>(_content.get()) == nullptr);
+		}
 
 		SetState(ActorState::SkipPerPixelCollisions, true);
 
@@ -33,7 +51,7 @@ namespace Jazz2::Actors::Collectibles
 
 		auto& resolver = ContentResolver::Get();
 		if (!resolver.IsHeadless()) {
-			for (std::int32_t i = 0; i < length; i++) {
+			for (std::int32_t i = 0; i < _count; i++) {
 				ChainPiece& piece = _pieces.emplace_back();
 				piece.Scale = 0.8f;
 				piece.Command = std::make_unique<RenderCommand>(RenderCommand::Type::Sprite);
@@ -75,7 +93,7 @@ namespace Jazz2::Actors::Collectibles
 		} else {
 			for (int i = 0; i < _pieces.size(); i++) {
 				float angle = _phase + (i * fTwoPi / _pieces.size());
-				float distance = 8 * (4 + sinApprox(_phase * 1.1f));
+				float distance = 8 * (4 + sinApprox(_phase * PulseSpeed / _speed));
 				float sinAngle, cosAngle;
 				sincosApprox(angle, sinAngle, cosAngle);
 				_pieces[i].Pos = Vector2f(_pos.X + cosAngle * distance, _pos.Y + sinAngle * distance);
@@ -88,12 +106,8 @@ namespace Jazz2::Actors::Collectibles
 
 	void GemRing::OnUpdateHitbox()
 	{
-		AABBInner = AABBf(
-			_pos.X - 20.0f,
-			_pos.Y - 20.0f,
-			_pos.X + 20.0f,
-			_pos.Y + 20.0f
-		);
+		// Everything the player can collect it from, see OnCollect()
+		AABBInner = AABBf(_pos.X - Reach, _pos.Y - Reach, _pos.X + Reach, _pos.Y + Reach);
 	}
 
 	void GemRing::OnPersistState(ActorStateArchive& ar)
@@ -115,8 +129,10 @@ namespace Jazz2::Actors::Collectibles
 	bool GemRing::OnDraw(RenderQueue& renderQueue)
 	{
 		if (!_pieces.empty()) {
-			auto* res = _metadata->FindAnimation(AnimState::Default); // GemRed
-			if (res != nullptr && res->Base->TextureDiffuse != nullptr) {
+			const GraphicResource* res = (_isGem ? _metadata->FindAnimation((AnimState)_gemType) : static_cast<CollectibleBase*>(_content.get())->GetGraphics());
+			if (res != nullptr && res->Base != nullptr && res->Base->TextureDiffuse != nullptr) {
+				// All pieces of the other content show the same frame, 4 ticks of the original each
+				std::int32_t sharedFrame = (std::int32_t)(_levelHandler->GetElapsedFrames() * (70.0f / 60.0f / 4.0f));
 				Vector2i texSize = res->Base->TextureDiffuse->GetSize();
 				auto& resolver = ContentResolver::Get();
 				bool indexed = ((res->Base->Flags & GenericGraphicResourceFlags::Indexed) == GenericGraphicResourceFlags::Indexed);
@@ -125,7 +141,7 @@ namespace Jazz2::Actors::Collectibles
 					auto command = _pieces[i].Command.get();
 					resolver.ConfigureSpriteShader(*command, indexed);
 
-					std::int32_t curAnimFrame = res->FrameOffset + (i % res->FrameCount);
+					std::int32_t curAnimFrame = res->FrameOffset + ((_isGem ? i : sharedFrame) % res->FrameCount);
 					Recti frameRect = res->Base->GetFrameRect(curAnimFrame);
 					float texScaleX = (float(frameRect.W) / float(texSize.X));
 					float texBiasX = (float(frameRect.X) / float(texSize.X));
@@ -135,7 +151,7 @@ namespace Jazz2::Actors::Collectibles
 					auto instanceBlock = command->GetInstanceBlock();
 					instanceBlock->GetUniform(Material::TexRectUniformName)->SetFloatValue(texScaleX, texBiasX, texScaleY, texBiasY);
 					instanceBlock->GetUniform(Material::SpriteSizeUniformName)->SetFloatValue(frameRect.W * _pieces[i].Scale, frameRect.H * _pieces[i].Scale);
-					instanceBlock->GetUniform(Material::ColorUniformName)->SetFloatVector(Colorf(1.0f, 1.0f, 1.0f, 0.7f).Data());
+					instanceBlock->GetUniform(Material::ColorUniformName)->SetFloatVector(Colorf(1.0f, 1.0f, 1.0f, _isGem ? 0.7f : 1.0f).Data());
 
 					auto& pos = _pieces[i].Pos;
 					command->SetTransformation(Matrix4x4f::Translation(pos.X, pos.Y, 0.0f).RotateZ(_pieces[i].Angle));
@@ -152,13 +168,25 @@ namespace Jazz2::Actors::Collectibles
 
 	void GemRing::OnCollect(Player* player)
 	{
-		if (!_collected) {
-			_collected = true;
-			SetState(ActorState::CollideWithOtherActors, false);
-
-			// A gem for every piece of the ring, each worth a red gem
-			player->AddGems(0, _gemCount);
-			player->AddScore(_gemCount * 100);
+		if (_collected || (player->GetPos() - _pos).SqrLength() >= Reach * Reach) {
+			return;
 		}
+
+		if (_isGem) {
+			player->AddGems(_gemType, _count);
+			GiveScore(player, _count * 100 * (_gemType == 1 ? 5 : (_gemType == 2 ? 10 : 1)));
+		} else {
+			// The ring stays if the player takes none of the pieces
+			bool isTaken = false;
+			for (std::int32_t i = 0; i < _count; i++) {
+				isTaken |= static_cast<CollectibleBase*>(_content.get())->CollectDetached(player);
+			}
+			if (!isTaken) {
+				return;
+			}
+		}
+
+		_collected = true;
+		SetState(ActorState::CollideWithOtherActors, false);
 	}
 }

@@ -152,23 +152,41 @@ namespace Death { namespace IO {
 		virtual WebRequestHandle GetNativeHandle() const = 0;
 
 		void MakeInsecure(WebRequestBase::Ignore flags) {
-			_securityFlags = flags;
+			_flags = (_flags & ~Flags::IgnoreMask) | Flags(flags);
 		}
 
 		WebRequestBase::Ignore GetSecurityFlags() const {
-			return _securityFlags;
+			return WebRequestBase::Ignore(_flags & Flags::IgnoreMask);
+		}
+
+		void AllowHttp3(bool allow) {
+			_flags = (allow ? (_flags | Flags::AllowHttp3) : (_flags & ~Flags::AllowHttp3));
+		}
+
+		bool IsHttp3Allowed() const {
+			return (_flags & Flags::AllowHttp3) == Flags::AllowHttp3;
 		}
 
 		void SetState(WebRequest::State state, StringView failMessage = {});
 		void ReportDataReceived(std::size_t sizeReceived);
 
 	protected:
-		WebRequest::Storage _storage;
-		WebRequestBase::Ignore _securityFlags;
+		// The options of the request, the low bits are the ones of WebRequestBase::Ignore
+		enum class Flags : std::uint8_t {
+			None = 0,
+			IgnoreMask = std::uint8_t(WebRequestBase::Ignore::All),
+			AllowHttp3 = 0x04
+		};
+
+		DEATH_PRIVATE_ENUM_FLAGS(Flags);
+
 		String _method;
 		WebRequestHeaderMap _headers;
 		std::int64_t _dataSize;
 		std::unique_ptr<Stream> _dataStream;
+		// The small members of this and the private part share one 8-byte slot, keep them together
+		WebRequest::Storage _storage;
+		Flags _flags;
 
 		WebRequestImpl(WebSessionAsync& session, WebSessionImpl& sessionImpl, Function<void(WebRequestEvent&)>&& callback, std::int32_t id);
 
@@ -199,15 +217,15 @@ namespace Death { namespace IO {
 		}
 
 	private:
+		// Written on whichever thread drives the transfer, read from any thread polling the request
+		std::atomic<WebRequest::State> _state;
+		std::atomic<bool> _cancelled;
+		const std::int32_t _id;
 		WebSessionImplPtr _sessionImpl;
 		WebSessionAsync* const _session;
 		Function<void(WebRequestEvent&)> _callback;
-		const std::int32_t _id;
-		// Written on whichever thread drives the transfer, read from any thread polling the request
-		std::atomic<WebRequest::State> _state;
 		std::atomic<std::int64_t> _bytesReceived;
 		String _dataText;
-		std::atomic<bool> _cancelled;
 
 		virtual void DoCancel() = 0;
 
@@ -367,16 +385,16 @@ namespace Death { namespace IO {
 	}
 
 	WebRequestImpl::WebRequestImpl(WebSessionAsync& session, WebSessionImpl& sessionImpl, Function<void(WebRequestEvent&)>&& callback, std::int32_t id)
-		: _storage(WebRequest::Storage::Memory), _headers(sessionImpl.GetHeaders()), _dataSize(0), _securityFlags(WebRequestBase::Ignore::None),
-			_sessionImpl(FromOwned(sessionImpl)), _session(&session), _callback(Death::move(callback)), _id(id), _state(WebRequest::State::Idle),
-			_bytesReceived(0), _cancelled(false)
+		: _headers(sessionImpl.GetHeaders()), _dataSize(0), _storage(WebRequest::Storage::Memory), _flags(Flags::None),
+			_state(WebRequest::State::Idle), _cancelled(false), _id(id), _sessionImpl(FromOwned(sessionImpl)), _session(&session),
+			_callback(Death::move(callback)), _bytesReceived(0)
 	{
 	}
 
 	WebRequestImpl::WebRequestImpl(WebSessionImpl& sessionImpl)
-		: _storage(WebRequest::Storage::Memory), _headers(sessionImpl.GetHeaders()), _dataSize(0), _securityFlags(WebRequestBase::Ignore::None),
-			_sessionImpl(FromOwned(sessionImpl)), _session(nullptr), _id(-1), _state(WebRequest::State::Idle),
-			_bytesReceived(0), _cancelled(false)
+		: _headers(sessionImpl.GetHeaders()), _dataSize(0), _storage(WebRequest::Storage::Memory), _flags(Flags::None),
+			_state(WebRequest::State::Idle), _cancelled(false), _id(-1), _sessionImpl(FromOwned(sessionImpl)), _session(nullptr),
+			_bytesReceived(0)
 	{
 	}
 
@@ -428,8 +446,14 @@ namespace Death { namespace IO {
 		if (status == 401 || status == 407) {
 			return Result::Unauthorized(resp->GetStatusText());
 		} else if (status >= 400) {
-			char errorMessage[64];
-			std::size_t length = formatInto(errorMessage, "Error {} ({})", status, resp->GetStatusText());
+			// The text comes from the server, so it can be of any length, the rest of the message takes up to 20 characters
+			char errorMessage[128];
+			String statusText = resp->GetStatusText();
+			// HTTP/2 and newer have no status text
+			std::size_t length = (statusText.empty()
+				? formatInto(errorMessage, "Error {}", status)
+				: formatInto(errorMessage, "Error {} ({})", status,
+					statusText.prefix(Utf8::FitPrefix(statusText, sizeof(errorMessage) - 20))));
 			return Result::Error({ errorMessage, length });
 		} else {
 			return Result::Ok(WebRequest::State::Completed);
@@ -788,6 +812,16 @@ namespace Death { namespace IO {
 	WebRequestBase::Ignore WebRequestBase::GetSecurityFlags() const
 	{
 		return _impl->GetSecurityFlags();
+	}
+
+	void WebRequestBase::AllowHttp3(bool allow)
+	{
+		_impl->AllowHttp3(allow);
+	}
+
+	bool WebRequestBase::IsHttp3Allowed() const
+	{
+		return _impl->IsHttp3Allowed();
 	}
 
 	WebResponseImpl::WebResponseImpl(WebRequestImpl& request)
@@ -1162,7 +1196,6 @@ namespace Death { namespace IO {
 		}
 
 	private:
-		WebSessionWinHTTP& _sessionImpl;
 		String _url;
 		HINTERNET _connect;
 		// Cleared by DoCancel() from an arbitrary thread while callback threads may be reading it
@@ -1174,6 +1207,9 @@ namespace Death { namespace IO {
 		WebCredentials _credentialsFromURL;
 		bool _tryCredentialsFromURL;
 		bool _tryProxyCredentials;
+
+		/** @brief Returns the session the request was created with, the base keeps it */
+		WebSessionWinHTTP& GetSessionWinHTTP() const;
 
 		void DoCancel() override;
 
@@ -1347,9 +1383,6 @@ namespace Death { namespace IO {
 		int CURLOnSeek(curl_off_t offset, int origin);
 
 	private:
-		// This is only used for async requests
-		WebSessionAsyncCURL* const _sessionCURL;
-
 		// Always owned by this object, so requests running in parallel never share libcurl state
 		CURL* const _handle;
 		char _errorBuffer[CURL_ERROR_SIZE];
@@ -1360,6 +1393,9 @@ namespace Death { namespace IO {
 		ComPtr<WebAuthChallengeCURL> _authChallenge;
 		// Written by the transfer thread in the read callback, read from any thread polling progress
 		std::atomic<std::int64_t> _bytesSent;
+
+		/** @brief Returns the session of an async request, the base keeps it */
+		WebSessionAsyncCURL& GetSessionCURL() const;
 
 		void DoStartPrepare(StringView url);
 		WebRequest::Result DoFinishPrepare();
@@ -1893,14 +1929,14 @@ namespace Death { namespace IO {
 	}
 
 	WebRequestWinHTTP::WebRequestWinHTTP(WebSessionAsync& session, WebSessionWinHTTP& sessionImpl, StringView url, Function<void(WebRequestEvent&)>&& callback, std::int32_t id)
-		: WebRequestImpl(session, sessionImpl, Death::move(callback), id), _sessionImpl(sessionImpl), _url(url),
+		: WebRequestImpl(session, sessionImpl, Death::move(callback), id), _url(url),
 			_connect(NULL), _request(NULL), _dataWritten(0), _tryCredentialsFromURL(false),
 			_tryProxyCredentials(sessionImpl.HasProxyCredentials())
 	{
 	}
 
 	WebRequestWinHTTP::WebRequestWinHTTP(WebSessionWinHTTP& sessionImpl, StringView url)
-		: WebRequestImpl(sessionImpl), _sessionImpl(sessionImpl), _url(url), _connect(NULL), _request(NULL),
+		: WebRequestImpl(sessionImpl), _url(url), _connect(NULL), _request(NULL),
 			_dataWritten(0), _tryCredentialsFromURL(false), _tryProxyCredentials(sessionImpl.HasProxyCredentials())
 	{
 	}
@@ -1966,7 +2002,7 @@ namespace Death { namespace IO {
 							if (_tryProxyCredentials) {
 								_tryProxyCredentials = false;
 
-								_authChallenge->SetCredentials(_sessionImpl.GetProxyCredentials());
+								_authChallenge->SetCredentials(GetSessionWinHTTP().GetProxyCredentials());
 								return;
 							}
 							break;
@@ -1976,7 +2012,7 @@ namespace Death { namespace IO {
 								_tryCredentialsFromURL = false;
 
 								// If the request is redirected, the authentication can be required again
-								if (_sessionImpl.HasProxyCredentials()) {
+								if (GetSessionWinHTTP().HasProxyCredentials()) {
 									_tryProxyCredentials = true;
 								}
 
@@ -2120,7 +2156,7 @@ namespace Death { namespace IO {
 
 					_tryProxyCredentials = false;
 
-					result = _authChallenge->DoSetCredentials(_sessionImpl.GetProxyCredentials());
+					result = _authChallenge->DoSetCredentials(GetSessionWinHTTP().GetProxyCredentials());
 					if (!result) {
 						return result;
 					}
@@ -2138,7 +2174,7 @@ namespace Death { namespace IO {
 						return result;
 					}
 
-					if (_sessionImpl.HasProxyCredentials()) {
+					if (GetSessionWinHTTP().HasProxyCredentials()) {
 						_tryProxyCredentials = true;
 					}
 
@@ -2188,7 +2224,7 @@ namespace Death { namespace IO {
 		std::memcpy(hostNameW.data(), urlComps.lpszHostName, urlComps.dwHostNameLength * sizeof(wchar_t));
 		hostNameW[urlComps.dwHostNameLength] = L'\0';
 
-		_connect = WinHTTP::WinHttpConnect(_sessionImpl.GetHandle(), hostNameW, urlComps.nPort, NULL);
+		_connect = WinHTTP::WinHttpConnect(GetSessionWinHTTP().GetHandle(), hostNameW, urlComps.nPort, NULL);
 		if (_connect == NULL) {
 			return FailWithLastError("Connecting"_s);
 		}
@@ -2223,6 +2259,12 @@ namespace Death { namespace IO {
 			}
 
 			WinHTTPSetOption(_request, WINHTTP_OPTION_SECURITY_FLAGS, optValue);
+		}
+
+		if (IsHttp3Allowed()) {
+			// The session enables HTTP/2 alone (see WebSessionWinHTTP::Open()), it stays allowed here as well. Windows
+			// without HTTP/3 rejects the option and the request goes on as before
+			WinHTTPSetOption(_request, WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL, WINHTTP_PROTOCOL_FLAG_HTTP2 | WINHTTP_PROTOCOL_FLAG_HTTP3);
 		}
 
 		return Result::Ok();
@@ -2266,6 +2308,11 @@ namespace Death { namespace IO {
 		}
 
 		return Result::Ok();
+	}
+
+	WebSessionWinHTTP& WebRequestWinHTTP::GetSessionWinHTTP() const
+	{
+		return static_cast<WebSessionWinHTTP&>(GetSessionImpl());
 	}
 
 	void WebRequestWinHTTP::DoCancel()
@@ -2437,13 +2484,10 @@ namespace Death { namespace IO {
 			return false;
 		}
 
-		// Enable HTTP/2 (available since Windows 10 1607) and HTTP/3 (available since Windows 11) -
-		// the option is rejected as a whole on systems that don't know all the flags, so retry with
-		// HTTP/2 alone when the combination fails
-		DWORD protocols = WINHTTP_PROTOCOL_FLAG_HTTP2 | WINHTTP_PROTOCOL_FLAG_HTTP3;
-		if (!WinHTTP::WinHttpSetOption(handle, WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL, &protocols, sizeof(protocols))) {
-			WinHTTPSetOption(handle, WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL, WINHTTP_PROTOCOL_FLAG_HTTP2);
-		}
+		// Enable HTTP/2 (available since Windows 10 1607). HTTP/3 only for a request that allows it (see AllowHttp3()),
+		// WinHTTP tries QUIC first and falls back only after the whole connect timeout (30 s) on servers that don't
+		// answer it, every request
+		WinHTTPSetOption(handle, WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL, WINHTTP_PROTOCOL_FLAG_HTTP2);
 
 		// Enable GZIP and DEFLATE (available since Windows 8.1)
 		WinHTTPSetOption(handle, WINHTTP_OPTION_DECOMPRESSION,
@@ -2713,8 +2757,8 @@ namespace Death { namespace IO {
 
 		if (hdr.hasPrefix("HTTP/"_s)) {
 			// First line of the headers contains status text after version and status
-			hdr = hdr.suffix(hdr.find(' ').begin());
-			_statusText = hdr.suffix(hdr.find(' ').begin());
+			hdr = hdr.suffix(hdr.find(' ').end());
+			_statusText = hdr.suffix(hdr.find(' ').end());
 			_headers.clear();
 		} else if (!hdr.empty()) {
 			if (StringView sep = hdr.find(':')) {
@@ -2804,15 +2848,21 @@ namespace Death { namespace IO {
 	}
 
 	WebRequestCURL::WebRequestCURL(WebSessionCURL& sessionImpl, StringView url)
-		: WebRequestImpl(sessionImpl), _sessionCURL(nullptr), _handle(curl_easy_init()), _bytesSent(0)
+		: WebRequestImpl(sessionImpl), _handle(curl_easy_init()), _bytesSent(0)
 	{
 		DoStartPrepare(url);
 	}
 
 	WebRequestCURL::WebRequestCURL(WebSessionAsync& session, WebSessionAsyncCURL& sessionImpl, StringView url, Function<void(WebRequestEvent&)>&& callback, std::int32_t id)
-		: WebRequestImpl(session, sessionImpl, Death::move(callback), id), _sessionCURL(&sessionImpl), _handle(curl_easy_init()), _bytesSent(0)
+		: WebRequestImpl(session, sessionImpl, Death::move(callback), id), _handle(curl_easy_init()), _bytesSent(0)
 	{
 		DoStartPrepare(url);
+	}
+
+	WebSessionAsyncCURL& WebRequestCURL::GetSessionCURL() const
+	{
+		DEATH_DEBUG_ASSERT(IsAsync(), "Only an async request has an async session");
+		return static_cast<WebSessionAsyncCURL&>(GetSessionImpl());
 	}
 
 	void WebRequestCURL::DoStartPrepare(StringView url)
@@ -2893,7 +2943,7 @@ namespace Death { namespace IO {
 		}
 
 		if (IsAsync()) {
-			_sessionCURL->RequestHasTerminated(this);
+			GetSessionCURL().RequestHasTerminated(this);
 		}
 
 		// Synchronous requests own their handle as well, so it's always released here
@@ -2944,6 +2994,12 @@ namespace Death { namespace IO {
 		if ((securityFlags & WebRequest::Ignore::Host) == WebRequest::Ignore::Host) {
 			CURLSetOpt(_handle, CURLOPT_SSL_VERIFYHOST, 0);
 		}
+#	if CURL_AT_LEAST_VERSION(7, 66, 0)
+		// Tried first, libcurl falls back to an earlier version by itself - only where it was built with HTTP/3
+		if (IsHttp3Allowed() && (curl_version_info(CURLVERSION_NOW)->features & CURL_VERSION_HTTP3) != 0) {
+			CURLSetOpt(_handle, CURLOPT_HTTP_VERSION, (long)CURL_HTTP_VERSION_3);
+		}
+#	endif
 		return Result::Ok();
 	}
 
@@ -2999,7 +3055,7 @@ namespace Death { namespace IO {
 			_dataStream->Seek(0, SeekOrigin::Begin);
 		}
 
-		if (!_sessionCURL->StartRequest(*this)) {
+		if (!GetSessionCURL().StartRequest(*this)) {
 			SetState(WebRequest::State::Failed);
 			return false;
 		}
@@ -3009,7 +3065,7 @@ namespace Death { namespace IO {
 
 	void WebRequestCURL::DoCancel()
 	{
-		_sessionCURL->CancelRequest(this);
+		GetSessionCURL().CancelRequest(this);
 	}
 
 	WebRequest::Result WebRequestCURL::DoHandleCompletion()

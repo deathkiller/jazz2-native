@@ -12,7 +12,7 @@
 namespace Jazz2::Actors::Enemies
 {
 	Monkey::Monkey()
-		: _time(0.0f), _isWalking(false), _stuck(false), _standing(false), _hasStood(false)
+		: _time(0.0f), _isWalking(false), _standing(false), _hasStood(false)
 	{
 	}
 
@@ -55,10 +55,11 @@ namespace Jazz2::Actors::Enemies
 		async_await RequestMetadataAsync("Enemy/Monkey"_s);
 
 		if (_isWalking) {
-			SetFacingLeft(Random().NextBool());
+			// It always sets off to the right
+			SetFacingLeft(false);
 			SetAnimation(AnimState::Walk);
 
-			_speed.X = (IsFacingLeft() ? -1 : 1) * GetWalkSpeed();
+			_speed.X = GetWalkSpeed();
 
 			PlaceOnGround();
 		} else {
@@ -138,16 +139,8 @@ namespace Jazz2::Actors::Enemies
 		}
 
 		if (GetState(ActorState::CanJump) && std::abs(_speed.X) > 0) {
-			if (!CanMoveToPosition(_speed.X * 4, 0)) {
-				if (_stuck) {
-					MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-				} else {
-					SetFacingLeft(!IsFacingLeft());
-					_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * GetWalkSpeed();
-					_stuck = true;
-				}
-			} else {
-				_stuck = false;
+			if (TurnAroundIfBlocked(timeMult, false)) {
+				_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * GetWalkSpeed();
 			}
 		}
 	}
@@ -157,7 +150,7 @@ namespace Jazz2::Actors::Enemies
 		EnemyBase::OnPersistState(ar);
 
 		bool throwing = (_currentTransition != nullptr);
-		ar.Flags8(_stuck, throwing);
+		ar.Bool(throwing);
 
 		if (ar.IsLoading() && _isWalking && throwing) {
 			// Throwing was interrupted, continue walking as the last transition callback would
@@ -268,14 +261,19 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}
 
 	Task<bool> Monkey::Banana::OnActivatedAsync(const ActorActivationDetails& details)
 	{
-		_health = 2;
+		// It can't be shot down
+		SetState(ActorState::IsInvulnerable, true);
+		SetState(ActorState::CanBeFrozen, false);
+		CanCollideWithShots = false;
+
+		_health = INT32_MAX;
 		SetFacingLeft(details.Params[0] != 0);
 
 		std::uint32_t distance = details.Params[1] | (details.Params[2] << 8);
@@ -306,6 +304,16 @@ namespace Jazz2::Actors::Enemies
 	void Monkey::Banana::OnUpdateHitbox()
 	{
 		UpdateHitbox(4, 4);
+	}
+
+	bool Monkey::Banana::OnHandleCollision(ActorBase* other)
+	{
+		// It splats also on a player it doesn't hurt, as measured in JJ2+
+		if (runtime_cast<Player>(other)) {
+			DecreaseHealth(INT32_MAX);
+		}
+
+		return EnemyBase::OnHandleCollision(other);
 	}
 
 	bool Monkey::Banana::OnPerish(ActorBase* collider)

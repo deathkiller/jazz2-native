@@ -1,7 +1,6 @@
 ﻿#include "FreezerShot.h"
 #include "../../ILevelHandler.h"
 #include "../../Tiles/TileMap.h"
-#include "../../Events/EventMap.h"
 #include "../Player.h"
 #include "../Explosion.h"
 #include "../Solid/TriggerCrate.h"
@@ -17,6 +16,7 @@ namespace Jazz2::Actors::Weapons
 	FreezerShot::FreezerShot()
 		: _particlesTime(1.0f), _wavePhase(0.0f), _waves(false)
 	{
+		_hitsWallsByCenter = true;
 	}
 
 	Task<bool> FreezerShot::OnActivatedAsync(const ActorActivationDetails& details)
@@ -25,7 +25,6 @@ namespace Jazz2::Actors::Weapons
 
 		_upgrades = details.Params[0];
 		SetFrozenDuration(((_upgrades & 0x1) != 0 ? 254.0f : 200.0f) * TicksToFrames);
-		_ricochetLimit = MaxTileRicochets;
 
 		SetState(ActorState::SkipPerPixelCollisions, true);
 		SetState(ActorState::ApplyGravitation, false);
@@ -35,14 +34,15 @@ namespace Jazz2::Actors::Weapons
 
 		AnimState state = AnimState::Idle;
 		if ((_upgrades & 0x01) != 0) {
-			_timeLeft = 30.0f * TicksToFrames;
+			_timeLeft = 32.0f * TicksToFrames;
+			LimitTileRicochets();
 			state |= (AnimState)1;
 			PlayFireSfx("FireUpgraded"_s);
 
 			// TODO: Add better upgraded effect
 			_renderer.SetScale(1.2f);
 		} else {
-			_timeLeft = 35.0f * TicksToFrames;
+			_timeLeft = 37.0f * TicksToFrames;
 			PlayFireSfx("Fire"_s);
 		}
 
@@ -193,15 +193,12 @@ namespace Jazz2::Actors::Weapons
 
 	void FreezerShot::OnHitWall(float timeMult)
 	{
-		auto events = _levelHandler->EventMap();
-		if (events != nullptr) {
-			std::uint8_t* eventParams;
-			if (events->GetEventByPosition(_pos.X + _speed.X, _pos.Y + _speed.Y, &eventParams) == EventType::ModifierRicochet) {
-				TriggerRicochet(nullptr);
-				return;
-			}
+		if (TryRicochetOffTile()) {
+			return;
 		}
 
+		// It's in the wall already, the explosion isn't a step ahead
+		_speed = Vector2f::Zero;
 		DecreaseHealth(INT32_MAX);
 
 		PlaySfx("WallPoof"_s);

@@ -5,8 +5,6 @@
 #include "../Weapons/ShieldLaserShot.h"
 #include "../Weapons/TNT.h"
 
-#include "../../../nCine/Base/Random.h"
-
 namespace Jazz2::Actors::Solid
 {
 	AmmoBarrel::AmmoBarrel()
@@ -70,32 +68,10 @@ namespace Jazz2::Actors::Solid
 
 	bool AmmoBarrel::OnPerish(ActorBase* collider)
 	{
+		GiveScore(collider, ContainerScore);
+
 		if (_content.empty()) {
-			// Random Ammo create
-			SmallVector<WeaponType, (std::int32_t)WeaponType::Count> weaponTypes;
-			auto players = _levelHandler->GetPlayers();
-			for (auto* player : players) {
-				if (player->GetHealth() <= 0) {
-					continue;
-				}
-
-				const auto playerAmmo = player->GetWeaponAmmo();
-				for (std::int32_t i = 1; i < (std::int32_t)WeaponType::Count; i++) {
-					if (playerAmmo[i] > 0 && _levelHandler->GetWeaponDefinition(WeaponType(i)).Options.ComesFromGunCrates) {
-						weaponTypes.push_back((WeaponType)i);
-					}
-				}
-			}
-
-			if (weaponTypes.empty()) {
-				weaponTypes.push_back(WeaponType::Bouncer);
-			}
-
-			std::int32_t n = Random().Next(4, 8);
-			for (std::int32_t i = 0; i < n; i++) {
-				std::uint8_t weaponType = (std::uint8_t)weaponTypes[Random().Next(0, (std::uint32_t)weaponTypes.size())];
-				AddContent(EventType::Ammo, 1, &weaponType, sizeof(weaponType));
-			}
+			AddRandomAmmo(collider);
 		}
 
 		PlaySfx("Break"_s);

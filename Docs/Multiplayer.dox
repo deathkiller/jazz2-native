@@ -20,7 +20,8 @@ Multiplayer comes in two flavors, both optional at build time:
 @m_class{m-noindent}
 
 Events a level marks as multiplayer-only are present in every multiplayer session, local splitscreen included, and
-in no single-player game.
+in no single-player game. Enemies, bosses, moving platforms and everything else a level has are present online in
+every mode.
 
 @m_class{m-noindent}
 
@@ -38,6 +39,24 @@ The mode is set by @cpp "GameMode" @ce or `/set mode`, using the name or the sho
 mode says otherwise, the round is won by reaching the target score (@cpp "TotalKills" @ce). If the time runs
 out first (@cpp "MaxGameTimeSecs" @ce), the best score wins. In team modes the players are split into 2 to 4
 teams and play for a shared team score.
+
+@m_class{m-noindent}
+
+Players have 5 hearts, 3 in team modes, and any number of them in races and treasure hunts. A powered-up shot and a
+direct attack, such as a buttstomp, take 2 of them, anything else 1. After a hit, a player is safe for almost 4
+seconds and blinks for the last 3 of them. While a player blinks after a respawn or a hit, shots fly through and the
+player can't hurt anybody either. Falling into a pit costs one of your own roasts, unless somebody hit you just
+before. With none to lose, you come back with 1 heart in Battle, Roast Tag and Pestilence, and with no team points
+in Team Battle too.
+
+Players who run into each other are thrown apart. Teammates pass through each other instead, unless
+@cpp "FriendlyFire" @ce lets them hurt each other, and nobody runs into a player who blinks. The
+@cpp "PlayerCollision" @ce property turns it on or off for everybody instead.
+
+@m_class{m-noindent}
+
+Outside Cooperation, players start and respawn at a random start of the level, those of Jazz, Spaz and multiplayer
+alike. In team modes the multiplayer starts belong to their teams, but only if every team has at least one.
 
 @subsection multiplayer-modes-ffa Every player for themselves
 
@@ -72,12 +91,13 @@ teams and play for a shared team score.
 -   <b>Team Treasure Hunt</b> @m_span{m-text m-dim} (`teamtreasurehunt`, `tth`) @m_endspan --- Treasure Hunt in
     teams.
 -   <b>Capture The Flag</b> @m_span{m-text m-dim} (`capturetheflag`, `ctf`) @m_endspan --- Steal the enemy flag
-    and bring it to your own base.
+    and bring it to your own base while your own flag is there. A flag never lies around: when its carrier is
+    roasted, leaves or changes the team, it's back at its base at once.
 -   <b>Death Capture The Flag</b> @m_span{m-text m-dim} (`deathcapturetheflag`, `dctf`) @m_endspan --- Capture The
     Flag where every roast scores too. A capture is worth 1 point plus 1 for every enemy player, then everybody
     dies and starts over.
 -   <b>Flag Run</b> @m_span{m-text m-dim} (`flagrun`, `fr`) @m_endspan --- One flag, which can be picked up at
-    any capture point. Carry it into an enemy base within 45 seconds, or you blow up. A quick delivery scores 3
+    any capture point. Carry it to your own base within 45 seconds, or you blow up. A quick delivery scores 3
     points, a slower one 2 or 1, plus a bonus for roasts on the way. Roasting a carrier with under 16 seconds left
     steals the flag.
 -   <b>Jailbreak</b> @m_span{m-text m-dim} (`jailbreak`, `jb`) @m_endspan --- Roasted players go to their team's
@@ -112,10 +132,11 @@ Property | Effect
 @cpp "LateJoinersCanPlay" @ce | Lets players who join a running round play. Otherwise they're out (Last Rabbit Standing modes) or zombies (Pestilence)
 @cpp "AmplifyDamage" @ce | Every shot does 1 more heart of damage. Some modes turn it on in overtime by themselves
 @cpp "ResetAllTeams" @ce | After a capture in Death Capture The Flag or a point in Jailbreak, all teams start over, not just the losing ones
+@cpp "PlayerCollision" @ce | Whether players bump into each other. Left out, the game mode decides, and it's off for teammates in team modes without @cpp "FriendlyFire" @ce. Nobody ever bumps into a player who blinks
 @cpp "AllowPassing" @ce | An injured player hands the flag or the gems to a nearby teammate with full health
 @cpp "FlagPickupCooldownSecs" @ce | How long after spawning a player can't pick up a flag, 5 seconds by default
 @cpp "ExtraDroppedGems" @ce, @cpp "TransferDroppedGems" @ce | How many extra gems a roasted player drops, and whether they go straight to the killer, in Head Hunters
-@cpp "PunishSelfDeaths" @ce, @cpp "SelfDeathCostsTeamPoint" @ce, @cpp "FriendlyFireCostsTeamPoint" @ce | How the score changes when you die by your own fault (a pit, spikes) or roast a teammate
+@cpp "PunishSelfDeaths" @ce, @cpp "SelfDeathCostsTeamPoint" @ce, @cpp "FriendlyFireCostsTeamPoint" @ce | How the score changes with every death by your own fault (spikes too) or when you roast a teammate
 
 @m_class{m-noindent}
 
@@ -214,7 +235,7 @@ Group | Properties
 ----- | ----------
 Identity and reachability | @cpp "ServerName" @ce, @cpp "ServerPort" @ce, @cpp "ServerAddressOverride" @ce, @cpp "IsPrivate" @ce, WebSocket: @cpp "WsPort" @ce, @cpp "WsCertPath" @ce, @cpp "WsKeyPath" @ce
 Access control | @cpp "ServerPassword" @ce, @cpp "MaxPlayerCount" @ce, @cpp "AllowedPlayerTypes" @ce, @cpp "RequiresDiscordAuth" @ce, player ID lists (see @ref multiplayer-config-access)
-Round rules | @cpp "GameMode" @ce, @cpp "InitialPlayerHealth" @ce, @cpp "TotalKills" @ce, @cpp "TotalLaps" @ce, @cpp "TotalTreasureCollected" @ce, @cpp "MaxGameTimeSecs" @ce, @cpp "Elimination" @ce, game mode options (see @ref multiplayer-modes-options), team properties, gameplay switches such as @cpp "ReforgedGameplay" @ce, @cpp "AllowLedgeClimb" @ce, @cpp "PlayerStacking" @ce
+Round rules | @cpp "GameMode" @ce, @cpp "InitialPlayerHealth" @ce, @cpp "TotalKills" @ce, @cpp "TotalLaps" @ce, @cpp "TotalTreasureCollected" @ce, @cpp "MaxGameTimeSecs" @ce, @cpp "Elimination" @ce, game mode options (see @ref multiplayer-modes-options), team properties, gameplay switches such as @cpp "ReforgedGameplay" @ce, @cpp "AllowLedgeClimb" @ce, @cpp "PlayerCollision" @ce, @cpp "PlayerStacking" @ce
 Session flow | @cpp "MinPlayerCount" @ce and @cpp "PreGameSecs" @ce (when a round starts), @cpp "TotalPlayerPoints" @ce (championship length), @cpp "AllowJoinDuringRound" @ce, @cpp "JoinCooldownSecs" @ce, @cpp "ReconnectWindowSecs" @ce, @cpp "IdleSpectateTimeSecs" @ce, @cpp "IdleKickTimeSecs" @ce
 Operations | @cpp "AllowAssetStreaming" @ce (clients download missing levels from the server), @cpp "WebhookUrl" @ce and @cpp "WebhookEvents" @ce (post selected events to a <b>Discord</b> channel)
 

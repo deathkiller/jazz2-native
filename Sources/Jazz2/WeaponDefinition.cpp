@@ -11,11 +11,11 @@ namespace Jazz2
 {
 	WeaponOptions WeaponOptions::MakeDefault(WeaponType weaponType)
 	{
-		// As JJ2+ starts a level, but gun crates and gems lost as the game always had them
+		// As JJ2+ starts a level, but gems lost as the game always had them
 		WeaponOptions options = {};
 		options.Infinite = (weaponType == WeaponType::Blaster);
 		options.ReplacedByShield = (weaponType == WeaponType::Blaster);
-		options.ComesFromGunCrates = (weaponType >= WeaponType::Bouncer && weaponType < WeaponType::Count);
+		options.ComesFromGunCrates = (weaponType >= WeaponType::Bouncer && weaponType <= WeaponType::Toaster);
 		options.Multiplier = 1;
 		options.Maximum = -1;
 		options.GemsLost = 3;
@@ -30,7 +30,7 @@ namespace Jazz2
 			case WeaponType::Seeker: options.Style = WeaponStyle::Missile; break;
 			case WeaponType::RF: options.Style = WeaponStyle::Missile; options.Spread = WeaponSpread::DoubleOrTriple; break;
 			case WeaponType::Toaster: options.Style = WeaponStyle::Popcorn; options.Spread = WeaponSpread::Toaster; break;
-			case WeaponType::TNT: options.Style = WeaponStyle::Capped; break;
+			case WeaponType::TNT: options.Style = WeaponStyle::Missile; break;
 			case WeaponType::Pepper: options.Spread = WeaponSpread::NormalOrPepper; break;
 			default: break;
 		}
@@ -252,7 +252,7 @@ namespace Jazz2
 				fire.Cooldown = 60.0f;
 				fire.FastFireStep = 0.0f;
 				fire.Flare = false;
-				definition.Options.Style = WeaponStyle::Capped;
+				definition.Options.Style = WeaponStyle::Missile;
 				powered = shot;
 				break;
 			case WeaponType::Pepper:

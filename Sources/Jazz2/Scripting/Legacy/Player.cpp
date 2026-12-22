@@ -828,11 +828,12 @@ namespace Jazz2::Scripting
 			return value;
 		}
 		std::int32_t jjPLAYER::get_lives() const {
-			return (_player != nullptr ? _player->_lives : 0);
+			return (_player != nullptr ? _player->GetShownLives() : 0);
 		}
 		std::int32_t jjPLAYER::set_lives(std::int32_t value) {
-			if (_player != nullptr && _player->_lives != value) {
-				_player->_lives = value;
+			if (_player != nullptr && _player->GetShownLives() != value) {
+				bool countsCurrent = (value == PlayerCarryOver::InfiniteLives || _levelScriptLoader->GetLevelHandler()->IsReforged());
+				_player->_lives = (countsCurrent ? value : value + 1);
 				ForwardState(ForwardedState::Lives);
 			}
 			return value;

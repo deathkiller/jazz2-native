@@ -3,12 +3,10 @@
 #include "../../Tiles/TileMap.h"
 #include "../Player.h"
 
-#include "../../../nCine/Base/Random.h"
-
 namespace Jazz2::Actors::Enemies
 {
 	Demon::Demon()
-		: _attackTime(IdleTicks / TicksPerFrame), _walkTime(0.0f), _lastIdleFrame(-1), _attacking(false), _stuck(false)
+		: _attackTime(IdleTicks / TicksPerFrame), _walkTime(0.0f), _lastIdleFrame(-1), _attacking(false)
 	{
 	}
 
@@ -25,7 +23,7 @@ namespace Jazz2::Actors::Enemies
 		SetState(ActorState::CollideWithTilesetReduced, true);
 
 		async_await RequestMetadataAsync("Enemy/Demon"_s);
-		SetFacingLeft(Random().NextBool());
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Idle);
 
 		PlaceOnGround();
@@ -57,19 +55,9 @@ namespace Jazz2::Actors::Enemies
 		if (_attacking) {
 			_speed.X = (IsFacingLeft() ? -WalkSpeed : WalkSpeed) * TicksPerFrame;
 
-			if (GetState(ActorState::CanJump)) {
-				if (!CanMoveToPosition(_speed.X * 4.0f, 0.0f)) {
-					if (_stuck) {
-						MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-					} else {
-						SetFacingLeft(!IsFacingLeft());
-						_speed.X = (IsFacingLeft() ? -WalkSpeed : WalkSpeed) * TicksPerFrame;
-						_walkTime = 0.0f;
-						_stuck = true;
-					}
-				} else {
-					_stuck = false;
-				}
+			if (GetState(ActorState::CanJump) && TurnAroundIfBlocked(timeMult)) {
+				_speed.X = (IsFacingLeft() ? -WalkSpeed : WalkSpeed) * TicksPerFrame;
+				_walkTime = 0.0f;
 			}
 
 			// Measured in JJ2+: after a while of walking it stops as soon as nobody is near
@@ -118,7 +106,7 @@ namespace Jazz2::Actors::Enemies
 
 		ar.ValueAsLE(_attackTime);
 		ar.ValueAsLE(_walkTime);
-		ar.Flags8(_attacking, _stuck);
+		ar.Bool(_attacking);
 	}
 
 	void Demon::OnUpdateHitbox()
@@ -131,7 +119,7 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

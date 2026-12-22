@@ -380,8 +380,9 @@ going.
 @par Pressing jump during a rise restores the held rise gravity
 The original reads the key every tick, with no latch: the two ticks after `cp_kill52`'s tap step by 0.375
 instead of 0.875, raising its apex <b>7.4 px</b> (`cp_kill58`: 1.4 px). Limited to rises a <b>jump</b> owns
-(@cpp _riseOwnedByJump @ce): a spring holds the light rate with nothing pressed, an enemy bounce and an RF
-blast hold the heavy one with jump held, and a pole depends on how it was reached.
+(@cpp _riseOwnedByJump @ce): a spring holds the light rate with nothing pressed, an RF blast holds the heavy one
+with jump held, a bounce off an enemy reads the key (@ref movement-accuracy-special-stompbounce), and a pole
+depends on how it was reached.
 
 
 @subsection movement-accuracy-air-turn Air turn-around
@@ -422,6 +423,12 @@ settled at 2.0723 and 2.1270 (4.0717 and 4.2722 with Run), 0.5–0.9% fast. The 
 Horizontal acceleration is <b>the same with Run</b>, vertical <b>doubles</b>: `wt_swim_right` and
 `wt_swim_right_run` share one 0.0625 ladder for 32 ticks until the slower stops at 2, while `wt_swim_up` and
 `wt_swim_up_run` diverge on the second tick.
+
+A speed brought into the water is treated differently on the two axes. The horizontal one is <b>clamped at once</b>
+to 4 px/tick (16 with Run) and then coasts by 1/32 of itself a tick with nothing held, with no speed below which it
+stops early: 12 px/tick carries the player 125 px, ours 129. That holds for a carry too, so a horizontal spring under
+water ends after 61 px (ours 60). The upward one is <b>kept</b>: a rise at 16 px/tick moves by the ordinary 8 px/tick
+cap until it has faded.
 
 @subsection movement-accuracy-water-gravity The pull is always there, and the stroke is added to it
 
@@ -511,7 +518,7 @@ stands where a rabbit does --- every bird sprite's coldspot is 20 px under its h
 Bird | Fire does | Measured on
 ---- | --------- | -----------
 `BIRD` | <b>No shot</b>, no round spent. Held while flying faster than 2 px/tick, the beak charge (below). Held at all, it keeps the bird from perching. JJ2+'s `canHurt` defaults to false for birds, so the beak does no damage. Ours hurts in Reforged only. | `bd_fire*`, `bd_perch_fire`, `bd_ch_*`
-`BIRD2` | <b>Two shots of the current weapon per press</b>, none while held: straight and 0.2 rad below (1.957 / 0.398 for a Seeker), with the bird's horizontal speed added, <b>one round</b> for the pair. A press wakes a perched bird, holding does not keep it awake. | `b2_fire*`, `b2_perch_fire`, `b2_fire_turtle`
+`BIRD2` | <b>Twice the shots of the current weapon</b>, as often as on foot while Fire is held (a Seeker, RF and TNT once per press): straight and 0.201 rad below (1.957 / 0.398 for a Seeker), with the bird's horizontal speed added, <b>one round</b> for all. RF has twice the rockets, one from a standstill and the lowest at 0.402 rad, a powered-up Freezer lowers one of its four shots, TNT is placed twice, a shield fires its shots in pairs too. A shot wakes a perched bird, holding the key between shots does not. | `b2_fire*`, `b2_perch_fire`, `b2_fire_turtle`
 
 @m_class{m-noindent}
 
@@ -664,9 +671,14 @@ Crossing | 16 | <b>4 px/tick</b> | 10 px/tick | 4.08 px/tick
 @m_class{m-noindent}
 
 On `fu_col_butt` the original moves exactly 4.00 px every tick. The 176 px column takes 44 ticks against ours
-43. Entry speeds 6, 12 and 16 all give 4, so the lift is not simply subtracted. The cap applies to the
-buttstomp only. An ordinary fall touches it for one tick that the rise assignment overwrites anyway. A
-<b>double jump</b> needs no change: 261.1 px against 257.2 in a column.
+43. Entry speeds 6, 12 and 16 all give 4, so the lift is not simply subtracted. The cap applies to every
+descent, not only to the buttstomp. A <b>double jump</b> needs no change: 261.1 px against 257.2 in a column.
+
+A <b>fall has to be turned round first</b>, only a rise or a player at rest gets the −8 at once. While falling, the
+difference between the speed and the rise speed doubles every tick, once for each float-up tile the player touches
+(the tile of the centre, the one to its right and the two below them), so a slow fall turns within a few ticks and a
+fast one goes through a small field at 4 px/tick: a fall at 11 px/tick passes a single row in both games. Measured on
+where the turned fall peaks: with the ears 209.4 px above the field (ours 209.6), with a flying carrot 166.8 (166.9).
 
 <b>No gravity on a tick inside the field.</b> The original travels exactly the 8.0 it assigns. Ours travelled
 7.79 because the velocity-Verlet half-step is folded in before the rise cap clamps it. Other launches are
@@ -734,7 +746,7 @@ Still rising, <b>Jump</b> held | brakes at <b>0.25</b> | ---
 Still rising, nothing held | brakes at <b>0.75</b>, clamped at zero | ---
 Then falling | accelerates 0.0625 to a terminal of 12 | hovers, no gravity whatever
 Climb actually travelled | <b>8 px/tick</b>, the ordinary applied cap | ---
-<b>Down</b> held | a fixed <b>1.0625 px/tick</b>, assigned outright | fixed 3.429 px/tick
+<b>Down</b> held | a fixed <b>1.0625 px/tick</b>, assigned outright, 2.0625 with Run | fixed 3.429 px/tick
 Horizontally | ordinary ground movement --- 4 walking, 16 with Run | 4
 Duration | until a Fly Off area or a death | <b>ten seconds</b>
 
@@ -749,6 +761,8 @@ The brake ending a climb is not the fall rate (from the 32 cap: 44 ticks vs 512)
     8.035 vs 8.000. Steps are clean: 934 ticks of exactly −0.25, 1243 of +0.0625.
 -   A jump into the carrot decays at the ordinary 0.375 for the six ticks it is still a jump, then 0.25 once the
     flight animation takes over. Jumping while flying launches at −10.
+-   <b>Up</b> assigns too: a fall at 5.1 px/tick reads −0.94 on the next tick, and only what comes on top of it
+    builds up by 0.25 a tick. Ours used to brake the fall first and sank 50 px more.
 -   <b>Down</b> <em>assigns</em> 1.0625 (from a 3.3125 fall, held 734 ticks). Releasing resumes normal fall
     acceleration from that speed. Not @ref Jazz2::Actors::Player::LegacyCopterDescentSpeed (1.0078).
 
@@ -764,6 +778,26 @@ is logged.
 @par The event that was supposed to end it did not
 @ref Jazz2::EventType::AreaFlyOff used to cancel only @cpp Modifier::Airboard @ce. With the ten-second timer
 gone it must end the carrot too, or the flight never ends.
+
+@subsection movement-accuracy-objects-airboard The airboard is pushed, not steered
+
+The keys of the airboard add to the speed on both axes, and it turns round slowly. All of it in px per tick, only
+with Reforged off:
+
+Quantity | Original
+-------- | --------
+Direction held | accelerates 0.125 px/tick^2, up to 4 (16 with Run)
+Nothing held | keeps 31/32 of the speed each tick
+Turning round | 14 ticks, the player faces the old way meanwhile
+No vertical key | sinks by 1/64 px/tick^2, up to 1. A rise is slowed by 17/64
+<b>Up</b> held | accelerates 0.375 px/tick^2 up to 2 (0.625 up to 4 with Run)
+<b>Down</b> held | accelerates 0.625 px/tick^2 up to 2 (0.875 up to 4 with Run)
+<b>Up</b> without Jump or Run | climbs at a steady <b>1.0625 px/tick</b>
+
+@m_class{m-noindent}
+
+The last row is the brake of a jump: a rise without Jump held is slowed as after a released jump, and there the brake
+and the push of the board balance. The speed ends one step past each limit, as it does in water.
 
 @subsection movement-accuracy-objects-slide The slide tile swaps the brake
 
@@ -795,6 +829,9 @@ Strength | Original | Ours | Before
 Travel after letting go. The ~1.2% residual is ordinary deceleration discretisation. See
 @ref Jazz2::Actors::Player::LegacySlideWalkDecel.
 
+Holding the <b>opposite</b> direction doesn't stop the slide any sooner: at strength 3 a dash goes on to 448 px in
+both games (402 px while ours still braked at the rate of plain ground).
+
 @subsection movement-accuracy-objects-hforce Wind and belts move the player, the accelerating belt drives them
 
 Wind and belts move the player <b>by position</b> (the original's @cpp xs @ce stays 0.0000), while the accelerating
@@ -805,9 +842,9 @@ Quantity | 3.8.0 | Original (70 Hz) | Now (60 Hz) | How far 3.8.0 was off | How 
 Wind, per unit of strength | 0.7 px/tick | <b>0.5</b> | 0.5833 | <b>+20%</b> | 0.2%
 Belt, per unit | 0.7 px/tick | <b>1.0</b> | 1.1667 | <b>−30%</b> | 0.1%
 Belt strength, no parameter | 3 | <b>2</b> | 2 | +50% | exact
-Accelerating belt, per unit | @cpp xs += 0.1 @ce, uncapped | <b>1.5 px/tick, held</b> | 1.75 | wrong shape | exact
-Acc. belt step, per unit | @cpp 0.1 @ce/frame, unscaled | <b>0.5 px/tick^2</b> | 0.6806 | frame-rate dependent | exact
-Acc. belt strength, no parameter | 3 | <b>4</b> | 4 | −25% | exact
+Accelerating belt, held speed | @cpp xs += 0.1 @ce, uncapped | <b>4 px/tick (16 with Run) + 1 per unit</b> | 4.6667 (18.6667) + 1.1667 | wrong shape | exact
+Acc. belt step, per unit | @cpp 0.1 @ce/frame, unscaled | <b>1 px/tick^2</b> | 1.3611 | frame-rate dependent | exact
+Acc. belt strength, no parameter | 3 | <b>2</b> | 2 | +50% | exact
 
 @m_class{m-noindent}
 
@@ -823,12 +860,15 @@ original, as this engine's converter reads it. `wd_stand_l`/`wd_stand_r` verify 
 @m_class{m-block m-info}
 
 @par The accelerating belt
-It drives @cpp xs @ce to @cpp 1.5 x strength @ce over three ticks and holds it:
--   Reforged adds a per-frame step, unscaled by @cpp timeMult @ce and with <b>no ceiling</b>.
--   At strength 8 the target (12) exceeds the applied horizontal cap of 8
-    (@ref movement-accuracy-ground-applied), so it needs the sucker tube's exemption.
+Each tick it adds its strength to an @cpp xs @ce held to the walk cap, so without a parameter (2) it holds 6 and with
+1, 8 and 10 it holds 5, 12 and 14:
+-   The parameter is signed (252 is −4), a negative one drives the player the other way.
+-   A direction key changes nothing about the held speed, not even the one against the belt.
+-   Reforged adds a step in proportion to the held speed, with <b>no ceiling</b>.
+-   The strength is added after the applied horizontal cap of 8 too
+    (@ref movement-accuracy-ground-applied), so at strength 8 all 12 are travelled.
 -   The step comes <b>after</b> the brake: the original's ramp reads 2.0, 3.878, 5.756, then exactly 6.000
-    (half the strength minus one 0.122 friction step). Applied before, it settles at 5.862.
+    (the strength minus one 0.122 friction step). Applied before, it settles at 5.862.
 -   Leaving <b>clamps to the walk cap</b>, as a tube does (unclamped: 560 px of coasting vs the original's 80).
 
 Steady speed and cap are exact at both strengths. Travel is within 1.4-3.7%, the rest being the first two or
@@ -837,8 +877,8 @@ three ramp ticks, where ours runs a third of a tick ahead.
 @m_class{m-block m-info}
 
 @par Run raises the belt's target
-With Run the target is 18 px/tick at strength 4 and 24 at 8 (vs 6 and 12): eight more strength,
-@ref Jazz2::Actors::Player::LegacyAccBeltRunBonus (`bl_acc_right_p8_run` pins it). The ramp step is
+With Run the strength comes on top of the dash cap, 18 px/tick at strength 2 and 24 at 8 (vs 6 and 12), see
+@ref Jazz2::Actors::Player::LegacyAccBeltFactor (`bl_acc_right_p8_run` pins it). The ramp step is
 unchanged. Only the brake becomes the dash brake (1.573 instead of 1.878).
 
 The <b>exit clamp has two targets</b>: with Run, 18 and 24 snap to exactly <b>16</b> and decay at the dash
@@ -919,6 +959,10 @@ Blue spring → 1 pole | <b>804.5 px</b> @m_span{m-text m-dim} (25.1 tiles) @m_e
 
 Grab to launch takes ~140 ticks, so the probe gives pole scenarios a longer window.
 
+A pole can be grabbed <b>from the floor</b> too, by walking into it: the launch rises 117 px (ours 119). After any
+vertical launch the direction keys do nothing for <b>35 ticks</b>
+(@ref Jazz2::Actors::Player::LegacyPoleSteerLockTime). Ours used to steer at once.
+
 @m_class{m-block m-danger}
 
 @par The horizontal pole at zero entry speed
@@ -977,7 +1021,7 @@ five-pole residual is grab timing (below), and 951.4 px is the clean reference, 
 @m_class{m-block m-info}
 
 @par Decay rate is per launch source --- read it off the trace
-RF blast and stomp bounce: released rate. <b>Spring</b>: holds two ticks, then 0.375 (held). A pole: 0.875 if
+RF blast: released rate. Stomp bounce: 0.375 while Jump is held, the released rate otherwise. <b>Spring</b>: holds two ticks, then 0.375 (held). A pole: 0.875 if
 reached by jumping, 0.375 if reached off a spring. There is no rule to infer, so read the decay tick by tick
 (exact multiples of 0.125, visible at once, while height takes ~20 ticks to diverge).
 
@@ -1090,7 +1134,7 @@ Pushed object's own rate | 0.4286 @m_span{m-text m-dim} (a per-frame 0.5) @m_end
 RF blast throw speed | *(one-off force 4)* | **8.0** | 9.3333 | wrong mechanism | exact
 RF blast hold before friction | *(none)* | 30 ticks | 25.7 frames | *(absent)* | exact
 RF blast upward kick, airborne | *(none)* | 12.0 | 14.0 | *(absent)* | exact
-RF blast reach | ~52 px | blasts at 36, not at 48 | 32 px | too generous | fitted
+RF blast reach | ~52 px | 50 px from the blast | 50 px | too generous | exact
 RF blast travel @m_span{m-text m-dim} (end to end) @m_endspan | *(a few px)* | ~302 px | 304.9 px | **−99%** | +1.0%
 
 @m_class{m-block m-warning}
@@ -1338,6 +1382,9 @@ Ending the move snaps him to the walk cap @m_span{m-text m-dim} (Lori zeroes ins
 tiles too far) @m_endspan on the tick the countdown runs out. Total <b>503.2 px against 504.5</b>, coasting 4.17 →
 3.34 → 2.84 → 1.67 → 0.84 → 0 as in the original.
 
+The kick also <b>lifts</b> him: he rises 7 px over the first ten ticks, is back on the ground on the twelfth and
+goes on along it. Ours rises 6.9 px and is back on the thirteenth.
+
 With <b>Run held</b> (`sp_side_run`) he leaves at 15.88 and decays at the dash brake 0.4273, 664 px against 456.
 With a direction too, he keeps dashing at 16. The snap's second target, 16, only matters for the accelerating belt
 (carry 18 and 24). All three sites clamp to @ref Jazz2::Actors::Player::LegacyCarryExitRunSpeed, kick unmoved at
@@ -1388,6 +1435,39 @@ walking, near the wall | 761.8 | 764.1 | falls short | same
 
 The 5-tile case lands within 2 px of the original on the platform's edge. Walking off it is a knife edge.
 
+@subsection movement-accuracy-special-hit A hit throws the player back, but doesn't end a special move
+
+A hit throws the player at 4 px/tick <b>away from where they face</b>, whatever hit them, with a hop of 4 px/tick
+unless they are already rising, and the keys do nothing until the hurt pose is over, 46 ticks for Jazz and 56 for Spaz
+and Lori. Only then the 210 ticks of blinking start. The rise slows like that of a held jump, also after a released one. It is the same under water and with a flying carrot, which isn't lost:
+
+Hit | Original | Now
+--- | -------- | ---
+In a rise, Jump released before | 64 px back, peak at 91 px | 64 px, 92 px
+Under water | 116 px back, 276 px up | 116 px, 274 px
+With a flying carrot | 64 px back, 20 px up | 66 px, 25 px
+
+@m_class{m-noindent}
+
+Several states change what a hit does:
+
+-   <b>Uppercut</b>: the rise goes on untouched, only the 4 px/tick backwards is added.
+-   <b>Sidekick</b>: goes on over its whole distance.
+-   <b>Buttstomp</b>: a hit ends the fall, but the hover before it can't be hit at all.
+-   <b>Bird, then shield, then health</b>: a bird takes the whole hit and is lost, whatever the damage. Without one
+    the shield pays with five seconds, and only then a heart is lost.
+
+@m_class{m-block m-info}
+
+@par Some enemies throw the player instead
+The belly of a Fat Chick hits for 10 ticks and throws at <b>16 px/tick</b> the way it faces and 8 px/tick up. The speed
+is travelled in full, not held to the applied cap of 8, and stays the same for <b>30 ticks</b> after the last push. Then
+it snaps to the walk cap, as it does after a horizontal pole. The rise slows as after a released jump, whatever the
+keys do, so the player peaks at 99 px and is 662 px away 40 ticks after the last push (ours 98 px, 662 px).
+@par
+The keys aren't dead meanwhile: <b>Left and Right only turn the player</b>, <b>Fire</b> works, <b>Down</b> starts a
+buttstomp that stops the player at once, and <b>Jump</b> does nothing. See @ref Jazz2::Actors::Player::ThrowAway().
+
 @subsection movement-accuracy-special-uppercut Jazz's uppercut is nearly weightless
 
 An impulse under very low gravity (@cpp ys @ce never reads below −7.5, yet it climbs 228 px):
@@ -1419,7 +1499,8 @@ and decays at exactly <b>0.875</b>/tick with travel capped at 8 px.
 Quantity | 3.8.0 | Original (70 Hz) | Now (60 Hz) | How far 3.8.0 was off | How far Now is off
 -------- | ----- | ---------------- | ----------- | --------------------- | ------------------
 Bounce speed | @cpp -0.6 * impact @ce | **13.0** flat | 15.1667 | wrong mechanism | exact
-Bounce decay | *(held rate)* | 0.875 @m_span{m-text m-dim} (released) @m_endspan | 1.19097 | wrong rate | exact
+Bounce decay, Jump up | *(held rate)* | 0.875 @m_span{m-text m-dim} (released) @m_endspan | 1.19097 | wrong rate | exact
+Bounce decay, Jump held | *(held rate)* | 0.375 | 0.51042 | exact | exact
 Rise after the bounce | ~48 px | 78.4 px | 82.2 px | −39% | +4.8%
 
 @m_class{m-noindent}
@@ -1429,8 +1510,9 @@ analytic 82.3 px, while the original's stepping loses ~4 px.
 
 -   <b>Use an enemy the level contains.</b> One spawned with @cpp jjAddObject @ce is inert in the original. Both
     probes find the level's own object by scanning the event map at prime (as for pushables).
--   <b>The ascent decays at the released rate</b>, like a pole launch and unlike a spring, so @cpp _jumpReleased @ce
-    is set. See @ref movement-accuracy-objects-poleascent.
+-   <b>The ascent reads the Jump key on every tick</b>, like the rise out of a float-up area: nothing held it is
+    the rise above, with Jump held it goes about 180 px up. The hop a deep buttstomp ends with does the same. The
+    first measurements never held the key, so this page once said that it always decays at the released rate.
 
 @m_class{m-block m-info}
 
@@ -1443,12 +1525,19 @@ treat @cpp en_butt_turtle_low @ce as engine-only.
 An RF fired into a nearby wall snaps the horizontal speed to exactly <b>8.0</b> (the applied cap) and <b>holds it
 30 ticks with friction and direction keys suppressed</b>, even on the ground. Then it snaps to the walk cap and
 decelerates at the walking rate like the sidekick, ~302 px in all. Airborne it also assigns @cpp ys @ce = −12, and
-the rise decays at the released rate even with jump held. See @ref Jazz2::Actors::Player::LegacyRFBlastSpeed and
-@ref Jazz2::Actors::Player::ApplyBlastKnockback(). Ours: 304.9 px against ~302 (3.8.0: a force of 4, a few px).
+the rise decays at the released rate even with jump held. Ours: 304.9 px against ~302 (3.8.0: a force of 4, a few px).
 
--   <b>Direction comes from the shot's travel, not positions</b>: point blank it can rest behind the player.
--   <b>Reach is one tile</b>: thrown at 24 and 36 px, not at 48 or 64. The engine's box search reached ~52 px, so the
-    distance is re-tested against @ref Jazz2::Actors::Player::LegacyRFBlastReach.
+-   <b>Every blast throws by one rule</b> (RF, TNT, the bomb of an enemy): half the distance from the blast to the
+    player on each axis, at most 8 px/tick sideways and 12 px/tick up or down. See
+    @ref Jazz2::Actors::Player::ApplyBlastPush(). Right on top of the blast nothing happens.
+-   <b>Only the reach differs</b>: 50 px for RF, 96 px for TNT, 100 px for the bomb, which does no damage. The RF blast
+    is where the middle of the rocket meets the wall, a little inside of it.
+-   <b>Each blast replaces the push of the one before</b>, but of the rockets that blow up in the same tick, the
+    lowest one throws. A wall both meet at once always throws up, an uneven one can throw down if the upper rocket
+    is late. The tick is of 1/70 s, whatever the frame rate.
+-   <b>Left and Right only turn the player</b> during the 30 ticks and <b>Jump does nothing</b>. Held to the end, it
+    starts a jump that still counts the speed of the blast, so it peaks at 175 px (ours 177), 20 px above one that
+    starts at the walk cap.
 -   <b>Measure from a standstill</b>: a dashing shot inherits the speed and detonates at a different distance.
 
 @m_class{m-block m-success}
@@ -1476,44 +1565,24 @@ flight time in @cpp RFShot @ce, not knockback.
 
 @par Shot flight time
 Scenario names count from the wall <em>tile</em>: `wb_rf_r12` sits 0.6 px from contact. True gaps (from
-`wb_wallfind`) are 0.6, 11.7, 20.6, 23.7 and 35.7 px, and the original's flight time is <b>9 ticks plus one per
-3 px</b>: 9, 13, 16, 17, then out of reach. Both constants are implemented (ours flew 6 px/frame, twice as fast).
-Point blank now agrees, 9 against 9, and the airborne rise went from 104.2 px to <b>127.9</b>. The 9 is treated as a
-fuse.
-@par
-<b>Not fixed:</b> flight at range. Ours takes 12 ticks at all three longer gaps (original 13, 16, 17), since our
-shot is hidden two frames and then teleported to the gunspot, at or past the wall under ~24 px. The original's
-starts at the player's <b>front edge</b>. Fixing it needs the shot's position logged. Hence `wb_rf_r48` still
-throws the player 306 px (original 0.9): the shot dies ~12 px short and
-@ref Jazz2::Actors::Player::ApplyBlastKnockback() sees ~35 px instead of 47, inside a reach of 40.
-@ref Jazz2::Actors::Player::LegacyRFBlastReach is not at fault, but its "(36, 48]" bracket came from scenario
-<em>names</em> (true gaps 23.7 and 35.7 px). Re-derive it once the muzzle is right.
+`wb_wallfind`) are 0.6, 11.7, 20.6, 23.7 and 35.7 px, and the original's flight time is 9, 13, 16 and 17 ticks, then
+out of reach. No fuse is behind it: the rocket starts in the <b>middle of the player</b> at 1 px/tick (1.5 powered up),
+speeds up by <b>0.1875 px/tick²</b>, and blows up a tick after <b>its own middle</b> is in the wall, 12 px behind the
+contact. Its size doesn't matter, for a wall as for a ricochet tile.
+
+@m_class{m-block m-success}
+
+@par The ground lift comes from the same rule
+On the floor the original throws up by −0.75 at 0.6 px, −2.75 at 11.7, −4.25 at 20.6 and −4.75 at 23.7, none at 35.7.
+The lower of the two rockets sinks a pixel a tick, so the farther it flies, the lower it blows up. Jammed against the
+wall it throws at 6.3125 rather than 8.0, which is half of the 12.6 px to the blast.
 
 @m_class{m-block m-info}
 
-@par The ground lift is a genuine gap, still deliberately left alone
-On the floor the original assigns @cpp ys @ce = <b>−4.2488</b> a tile out (about <b>10 px</b> of lift). Ours
-applies −12 only when airborne. By true gap: −0.75 at 0.6 px, −2.75 at 11.7, −4.25 at 20.6, −4.75 at 23.7, none at
-35.7, about −0.17 per pixel, while the horizontal part saturates at 8.0 from 11.7 px. Not a fixed-strength radial
-push: no single constant fits.
-@par
-A shot that <b>falls as it flies</b> would explain it, but nothing measures its gravity and
-@ref Jazz2::Actors::Player::ApplyBlastKnockback() takes only a distance and a side. Not fitted.
-
-@m_class{m-block m-danger}
-
-@par The Seeker and TNT do not do this at all, and one of ours does
-The original's <b>Seeker</b> (one to three tiles) and <b>TNT</b> (any distance) move the player by exactly nothing,
-with ammo going 50 → 49 on both sides. Ours: @ref Jazz2::Actors::Player::ApplyBlastKnockback() for RF, an
-unmeasured @cpp AddExternalForce(±8, 0) @ce in @cpp SeekerShot @ce (right only because it does not reach a tile),
-nothing for TNT. <b>The Seeker's force is an invention and should go</b> for non-Reforged.
-
-@m_class{m-block m-info}
-
-@par One case that is deliberately not reproduced
-Jammed <em>against</em> the wall the original throws at 6.3125 rather than 8.0 (226.6 px), and from 12 px it does
-nothing while spending ammo (the muzzle is inside the wall). No minimum range is imposed: the original itself blasts
-from against the wall, and that is the point of the move.
+@par TNT throws its owner, the Seeker throws nobody
+The original's <b>Seeker</b> (one to three tiles) moves the player by exactly nothing, so our force in
+@cpp SeekerShot @ce is Reforged-only. <b>TNT</b> looked the same at first because it was measured with the player
+standing on it. At 40 to 90 px it throws by the rule above. A blast of a player who blinks does nothing.
 
 @subsection movement-accuracy-special-invented Features the original does not have must not read the legacy constants
 
@@ -2061,7 +2130,7 @@ Scenarios within 25 px/s: 286 / 328
 
 @m_class{m-noindent}
 
-@m_span{m-text m-dim} (The latest sweep, 2026-12-11, all 599 scenarios at 60 FPS: median 0.1 px/s, 552 of 599
+@m_span{m-text m-dim} (The latest sweep, 2026-12-22, all 599 scenarios at 60 FPS: median 0.1 px/s, 559 of 599
 within 25 px/s. The breakdown below is from the 328-scenario run. The probe runs no level script, so the rules in
 @ref movement-accuracy-objects-scripted are checked only by the JJ2+ comparisons described there.) @m_endspan
 
@@ -2118,8 +2187,8 @@ A monitor above the player rests on their head | A monitor at rest sits 6 px hig
 Animation structure across the two games | The @cpp CompareTraces.ps1 @ce animation pass finds <b>71 of 355</b> scenarios passing through a materially different number of poses. The largest are `fu_col_none` and `fu_col_rel` (46 against 75), `tb_gap5` (22/7), `tb_up` (42/29) and `sp_side_run` (8/25). All of them match on travel. | Read which poses differ by hand, one family at a time, as was done for the stop chain. Two comparison rules apply. Fold the playing transition into our `anim` before comparing it with the original's `curAnim` (`g_dash_rel` reads 4 against 7 without this, 7/7 with it). Drop poses shorter than 4 ticks, because the two traces have different row counts. With both rules, plain scenarios agree exactly (`g_walk` 1/1, `g_dash` 3/3, `a_jump` 7/7).
 Sidekick stalls after breaking a row of monitors | Reported from play as about 3 s in the sidekick pose at zero speed. <b>Not reproduced.</b> `pu_side_chain` (Spaz kicking right through all six monitors, Down only, no Run, a second kick to finish the row) agrees to about a pixel. The original's @cpp sm @ce runs from t = 201 to 399 over x 528.9 → 1470.6, and ours from t = 202 to 403 over 529.3 → 1471.5. From on top of the first monitor: 68 against 71 ticks, 508.5 against 504.1 px. | The candidate mechanism is in @ref Jazz2::Actors::Player::CheckEndOfSpecialMoves(), which bills the kick against distance <b>actually travelled</b>. Anything that holds the player at zero speed without setting @cpp _kickPushedThisFrame @ce freezes the budget. Scenario traps: the monitors are events on row <b>59</b> and fall to row 61, so delay the kick (to tick 200) or it passes under them. Log their positions with @cpp objx @ce. The column walks 528, 624, 720, 848, 976, 1136 and then −1. An internal freeze is also ruled out: the probe clock runs off @cpp timeMult @ce, and the worst @cpp ms @ce frame is 24.5 ms against a 16.7 ms median.
 No pose for riding a tube or a pole | `tb_down` holds animation <b>58</b> (the original's curled ball) for all 800 ticks, while ours shows @cpp 7 @ce (Walk, Run and Jump together) for all 1641 rows. `tb_right` runs 66/37/36 against our 0/7, `ob_vpole` 82/58/16 against 8/4/0, and `tb_row` 36. | Judged acceptable in play, so nothing is planned unless it is reported. Implementing it would need an @ref Jazz2::AnimState, metadata for all three characters, and a measured rule for which pose each tube gets. The id readings are in the harness `README.md`. The pinball paddle should hold the same ball.
-What the bird scenarios did not reach | The second bird was measured with a Seeker only, and nothing pressed Up and Down together or reversed below the cap. The beak charge is measured (`bd_ch_*`, see @ref movement-accuracy-bird-charge) except for its hitbox and what it does with `canHurt` turned on. | Assumed rather than measured: weapons other than the five bullet ones fire a pair of blaster shots, Up wins over Down when both are held (in a charge as in ordinary flight), and a reversal below the cap carries on accelerating the old way until the eased acceleration turns over (what `xAcc` predicts). The perched poses' odds are fitted to the loop counts. See @ref movement-accuracy-bird.
-Boosting a player standing on you | Cannot be measured here, because both probes drive a single player. | Changed from a report. Reforged bumps the lower player sideways. Non-Reforged hands the rise upward at @ref Jazz2::Actors::Player::LegacyJumpSpeed, with the rise gravity stated explicitly (see @ref movement-accuracy-objects-poleascent). Stacking is Cooperation-only and unaffected.
+What the bird scenarios did not reach | Nothing pressed Up and Down together or reversed below the cap. The beak charge is measured (`bd_ch_*`, see @ref movement-accuracy-bird-charge) except for its hitbox and what it does with `canHurt` turned on. | Assumed rather than measured: a custom weapon and the Thunderbolt fire a pair of blaster shots, Up wins over Down when both are held (in a charge as in ordinary flight), and a reversal below the cap carries on accelerating the old way until the eased acceleration turns over (what `xAcc` predicts). The perched poses' odds are fitted to the loop counts. See @ref movement-accuracy-bird.
+Boosting a player standing on you | The original side cannot be measured, because the probes drive a single player. Ours is checked with two local players against what the original's rules give. | The upper player leaves at 16 px/tick and rises 256 px, the lower one dips for 8 ticks and then hops at 6. Running into a standing player throws both apart at 4 and up at 4 (8 and 8 if both run), and a stomp on a player bounces at 13. Nobody loses health. The upper player rests 1 px higher than expected (24 px over the other one). Reforged bumps the lower player sideways. Stacking is Cooperation-only.
 Reaching the level exit | The original stops the player dead at the exit: every tick it faces right, zeroes the horizontal speed and both accelerations, lets the player fall but not rise, and drops a hanging player. The ending pose plays once grounded, and the fade starts about 132 ticks in whatever happens. Ours keeps the speed (a dash slides well past the sign) and waits up to 300 frames for the player to slow down. | Known, left as it is for now. See @ref Jazz2::Actors::Player::OnLevelChanging().
 Pressed against a wall in the air | At the end of the same run the original keeps reporting −16 px/tick against the wall and rests <b>10 px</b> closer to it than ours (x −1712 against −1701.9), which reports 0. The reported speed is invisible; the 10 px is not. | Unmeasured. On the ground `wb_wallfind` stops within 0.2 px, so this is airborne-only.
 Scripted loop route: two small residuals | Every input variant takes the same path as JJ2+ (see @ref movement-accuracy-objects-scripted), but in one of them JJ2+ stops against a rock wall at x 3613 and ours does not, and ours reaches the route's last blue spring about 8 px earlier and peaks about 14 px higher. | Unmeasured beyond that. Both look like a few pixels of contact geometry.
@@ -2169,10 +2238,10 @@ A float-up area was sampled once a frame | It was tested only at the frame's end
 Pole ascent after a spring | The decay rate depends on how the player reached the pole: `ob_vpole` (jumped onto) decays at 0.875, `ob_spring_vpole` (sprung onto, no key pressed) at 0.375. @cpp NextPoleStage() @ce now derives @cpp _jumpReleased @ce from @cpp !_poleEnteredOnSpring @ce, captured at the grab. @cpp _isSpring @ce clears during the ~140-tick hold, so it cannot be used. Was 535 px against 804, while the speed-distribution check scored 0.0.
 Pole launch is clamped a tick later | The original assigns −40.125 and reads −32.00 on the next tick, so its vertical limit is 32 original units. That is @ref Jazz2::Actors::Player::LegacyVerticalSpeedLimit, 37.33 here, exactly a blue spring's launch: springs pass untouched while poles are clamped. (32 engine units truncated springs, while 64 never clamped poles.)
 Spring heights | An internal speed limit sat below the launch it had to carry. The "green below red" figures came from a contaminated probe run. See @ref movement-accuracy-objects-springs.
-Seeker knockback is invented | The original's Seeker moves the player by nothing at one, two or three tiles (the ammo count proves the shot was fired), and TNT does nothing at any range. @cpp SeekerShot @ce's @cpp AddExternalForce(±8, 0) @ce is now Reforged-only. See @ref movement-accuracy-special-rf.
-RF shot flight time | The shot starts at the player's <b>leading edge minus half its own width</b>, because it detonates when its box meets the wall. In @cpp RFShot @ce, @cpp LegacyBlastDelay @ce is the fixed 9-tick fuse and @cpp LegacyFlightSpeed @ce is 3 px/tick, half the engine's 6 px/frame. True-gap readings (taken from `wb_wallfind`, not from the scenario names): 0.6 px → 9 ticks, 11.7 → 13, 20.6 → 16, 23.7 → 17, nothing at 35.7. Flight is now 9, 10, 13, 17 and 18 ticks against the original's 9, 9, 13, 16 and 17. `wb_rf_r48` moves the player 1.2 px against 0.9 (it was 306). @ref Jazz2::Actors::Player::LegacyRFBlastReach was lowered from 40 to 32. At the intermediate stage `wb_rf_j0` rose 104.2 → 127.9 px against the original's 168.6.
-RF ground lift | Fitted, because the mechanism is not in evidence (likely the shot falling as it flies). Original lift by true gap: −0.75 at 0.6 px, −2.75 at 11.7, −4.25 at 20.6, −4.75 at 23.7, nothing at 35.7. The lift grows with range while the horizontal component saturates at 8. @cpp -(0.646 + 0.1732 * range) @ce fits all four to within 0.08 (@ref Jazz2::Actors::Player::LegacyRFBlastLiftSlope), and LegacyRFBlastReach cuts off the fifth. @ref Jazz2::Actors::Player::ApplyBlastKnockback() gets only a distance and a side. Rises: `wb_rf_r36` 10.6 against 12.6, `wb_rf_r24` 2.8 against 4.1, `wb_rf_r48` and `wb_rf_r64` nothing against nothing (each was 0.1). Point blank is about a pixel generous.
-Buttstomp bounce off an enemy | A flat −13, not a fraction of the impact, and the ascent decays at the released rate. The launch is exact, but the rise is 4.8% long from discretisation. See @ref movement-accuracy-special-stompbounce.
+Seeker knockback is invented | The original's Seeker moves the player by nothing at one, two or three tiles (the ammo count proves the shot was fired), unlike a TNT, which throws its owner. @cpp SeekerShot @ce's @cpp AddExternalForce(±8, 0) @ce is now Reforged-only. See @ref movement-accuracy-special-rf.
+RF shot flight time | The rocket starts in the middle of the player, speeds up from 1 px/tick by 0.1875 px/tick² and blows up a tick after its own middle is in the wall. That alone gives the true-gap readings (taken from `wb_wallfind`, not from the scenario names): 0.6 px → 9 ticks, 11.7 → 13, 20.6 → 16, 23.7 → 17, nothing at 35.7. It used to be a 9-tick fuse and a constant 3 px/tick, then a rocket that met the wall with its box and started half its width back.
+RF ground lift | Half the height between the player and the blast, as every blast throws (@ref Jazz2::Actors::Player::ApplyBlastPush()). It grows with range because the lower rocket sinks a pixel a tick: −0.75 at 0.6 px, −2.75 at 11.7, −4.25 at 20.6, −4.75 at 23.7, nothing at 35.7, where the blast is more than 50 px away. It used to be a line fitted to these four. See @ref movement-accuracy-special-rf.
+Buttstomp bounce off an enemy | A flat −13, not a fraction of the impact, and the ascent decays at the released rate unless Jump is held. The launch is exact, but the rise is 4.8% long from discretisation. See @ref movement-accuracy-special-stompbounce.
 Double jump pressed within a frame of the apex | The check reads @cpp _frameStartSpeedY @ce (the speed before gravity), as the original does: `sp_spaz_dj_hold` went from 166.8 → 128.4 against 132.1. There is no fall-speed cap. The window closes on a <b>30-tick timer started by releasing jump</b>, and the original fires at 4.0 and 4.6 px/tick (`sp_dj_r85_d20`, `sp_dj_r85_d25`). The old @cpp (0, 3.75) @ce band was an artefact of every scenario releasing on the same tick. Nine spurious double jumps are gone. See @ref movement-accuracy-special-doublejump.
 Double jump kept its horizontal speed | The original discards it. `sp_dj_a_dash` reads @cpp xs @ce 16.0000 → 0.3662 (one dash acceleration step). Walking cases drop to 0.1831. Keeping the speed was worth 1925 px on `sp_dj_a_dashflip`.
 Rise deceleration overshoots the apex | From the `ap_r01`..`ap_r30` sweep: the released rate is 0.875 above 1 px/tick and 0.625 below, and the rise ends at zero. All thirty peaks match to 0.01 px and score exactly 0.0 px/s. Removing up to +0.94 of spurious apex fall speed moved `sp_dj_r50_d25` from −11.2 to +1.1 px and `sp_dj_r50_d29` from −6.4 to +1.9, and every `fu_col_*` improved. See @ref movement-accuracy-air-rise. The standing jump's 3% is separate (open table).
@@ -2190,7 +2259,7 @@ Float-up: which rise gravity the exit decays at | On exit the original decays at
 Swimming had no model of its own | Both axes follow the vine rule: half the walk cap alone, the walk cap with Run. The caps are one acceleration step past round figures, because the cap is tested before the add: 2.0625 and 4.0625 horizontally, 2.1094 and 4.2344 vertically. Land clamps at exactly the cap (`g_walk` 4.0000, `g_dash` 16.0000), so the overshoot belongs to water only. Horizontal acceleration is 1/16 and does not change with Run, while vertical is 1/8 and doubles with it. `wt_swim_right` now travels 1622.6 against 1614.9 and `wt_swim_right_run` 3122.9 against 3115.9. Before, an unpressed swim ran at twice the original's speed (3155.2 against 1614.9). See @ref movement-accuracy-water.
 Holding nothing in water hung motionless | The original sinks at @ref Jazz2::Actors::Player::LegacyWaterGravity indefinitely. The same term makes the vertical caps differ (2.109375 climbing against 2.140625 sinking), so it is folded into the acceleration before the cap. It is applied in @ref Jazz2::Actors::Player::HandleWaterAndModifierMovement() because @ref Jazz2::Actors::Player::OnHandleWater() clears @cpp ApplyGravitation @ce for a swimmer. `wt_swim_down` and `wt_swim_down_run` score exactly 0.0 px/s.
 Float-up areas did nothing useful under water | In water the original crosses a field at the same flat −8.0 px/tick as in air, overriding every input, in all four `wt_float_up*` scenarios. The legacy assignment is no longer gated on @cpp ApplyGravitation @ce. It is excluded from the water model and from the generic branch's @cpp Deceleration @ce, which shaved it to 7.811. Ours used to stall 76 px short of the surface, which the original reaches in 53 ticks. `wt_float_up_u` and `wt_float_up_d` now track within a few px.
-Bolly's chain cannot be shot | Implemented from a report, because bosses are out of the harness's reach. @ref Jazz2::Actors::Bosses::Bolly::ChainBallHealth is 1. Only balls take shots, and the pieces between them let shots pass. Only the ball at the <b>free end</b> can be hit, so the chain shortens but is never cut. A ball takes its two pieces with it (the layout is `[piece, piece, ball]` repeating). Destroyed parts explode and shred in @cpp BollyPart::OnPerish() @ce and are killed rather than dropped. @ref Jazz2::Actors::EnemyBase::OnPerish() only adds a score.
+Bolly's chain cannot be shot | Implemented from a report, because bosses are out of the harness's reach. @ref Jazz2::Actors::Bosses::Bolly::ChainBallHealth is 3. Only balls take shots, and the pieces between them let shots pass. Only the ball at the <b>free end</b> can be hit, so the chain shortens but is never cut. A ball takes its two pieces with it (the layout is `[piece, piece, ball]` repeating). Destroyed parts explode and shred in @cpp BollyPart::OnPerish() @ce and are killed rather than dropped. @ref Jazz2::Actors::EnemyBase::OnPerish() only adds a score.
 The run-in-place is not synchronised in online multiplayer | The remote side receives only the pose. The charge (@cpp _revUp.ChargeTime / RevUpFullChargeTime @ce) is a pure function of how long the pose has been up, so @ref Jazz2::Actors::Multiplayer::RemoteActor counts the frames the pose has been drawn and drives speed and sparks from that, with no protocol change. It is guarded on the metadata having the spark animation. Not measured against the original: the evidence is an argument, not a trace.
 Shooting from a pinball paddle | The original refuses the shot: on `pb_pad_fire` the ammo stays 50 and the pose stays 58 (the curled ball) for the whole ride. Ours fired six shots and showed Dash + Jump + Shoot. The shot is now blocked, non-Reforged only. The riding pose is still a stand-in (see <em>No pose for riding a tube or a pole</em>).
 Spaz freezes in the air at the end of a sidekick | A float-precision floor. The kick is billed for distance travelled, a difference of float coordinates whose resolution near x ~ 4000 is ~0.0005 px. A remainder below that never pays down, so the player hangs until `_controllableTimeout` (2 s). It happens in the air because gravity is off, and only over a gap, because the ground path moves more than the resolution. @ref Jazz2::Actors::Player::SidekickDistanceEpsilon is 1/64 px (1/28000 of the kick). A deterministic probe cannot hit the coin flip. The fix is neutral on the whole sidekick family.
@@ -2199,7 +2268,7 @@ The spring launch animation is too slow | The pose follows @cpp 12 - speed @ce o
 The falling animation is 22% too slow | The original holds each of the three fall frames for a flat <b>9 ticks</b> at every speed from 0.125 to 7.875 px/tick (ours used 11.67). Fixed in the metadata, so it applies to both modes. See @ref movement-accuracy-stopanim-fallrate.
 Lori's kick cannot change direction | Her facing follows the direction key during the kick, and the drive is re-derived from the facing every live tick (@cpp canWalk @ce no longer blocks @cpp SetFacingLeft() @ce). The `sp_lori_turn*` scenarios press Left at ticks 44, 60 and 74 of a 35-tick cycle that starts at 41. Mid-kick: −177 against −178 px by tick 60. The next kick turns: −62 against −59 by tick 120.
 The copter is denied after any early press | There is no one-attempt-per-airtime rule (this page had invented it). The refusal is the ordinary jump cooldown, re-armed while the key is <em>down</em>, so a tap every 6 ticks holds it shut. `cp_kill52` and `cp_kill58` press once during the rise and copter at tick 81. Ten of twelve scenarios match engagement tick for tick. See @ref movement-accuracy-air-copterdeny.
-The rise gravity is latched at the release | The original checks whether jump is down on <em>this</em> tick, so pressing again mid-rise restores the held 0.375 (`cp_kill52`'s apex is 7.4 px higher). This applies only to rises a jump owns. A spring holds the light rate with nothing pressed, an enemy bounce and an RF blast hold the heavy rate with jump held, and a pole depends on how it was reached.
+The rise gravity is latched at the release | The original checks whether jump is down on <em>this</em> tick, so pressing again mid-rise restores the held 0.375 (`cp_kill52`'s apex is 7.4 px higher). This applies only to rises a jump owns. A spring holds the light rate with nothing pressed, an RF blast holds the heavy rate with jump held, an enemy bounce reads the key, and a pole depends on how it was reached.
 Horizontal spring moved the player | @cpp OnHitSpring() @ce no longer pulls the player halfway to the spring's centre. This matters only when falling onto one (10 px). On the Diamondus 3 spring chain it was the difference between escaping and looping forever: 204.5 px/s before, 0 after. See @ref movement-accuracy-objects-springs.
 Horizontal pole entered at zero speed | The launch is floored at 8 and goes <em>left</em> at zero entry speed. Without that, a player dropping onto the pole re-grabs it every 70 ticks forever. See @ref movement-accuracy-objects-poles.
 Above the top of the level | Only the <b>position</b> is bounded. On `sp_pole_loop` the original sits at y = 0 for 69 ticks while @cpp ys @ce keeps decaying at the ordinary rise gravity (−26.00, −25.625, −25.25), then falls once it turns positive. Do not zero the speed. The clamp is applied after the move, next to @ref Jazz2::Actors::Player::TryLegacyOneWayRejump(). The bounds block in @ref Jazz2::Actors::Player::OnUpdatePhysics() runs before the step, which left a 9.3 px overshoot. `sp_pole_loop`, `pb_pad_x1`, `pb_bump_left`, `pb_lpad_d40`, `pb_pad_d24` and `pb_pad_below` now read exactly 0.0 (they were −13 to −469), and `sp_pole_loop`'s error went from 12.8 to 0 px/s.
@@ -2224,15 +2293,15 @@ Flying carrot was essentially unimplemented | Measured from a hand-played record
 Camera kept its lead against a wall | The lead needs actual travel, not just a held key. Against a wall the original returns it to zero at its 0.997 px/tick step, while ours held +119.4. It is keyed on travel because ours reads a phantom 0.4989 px/tick against a wall. See @ref movement-accuracy-camera-shape.
 One-way floors | Collision already matched: rising through, landing on, and refusing to drop through with Down held. `ow_hop` agrees frame for frame. The <b>jump</b> test differed. The platform's mask counts as ground, so holding jump climbs a ladder of platforms. The test level's ladder is seven 3-tile platforms at tiles 27..29 on rows 33, 31, 29, 26, 23, 19 and 15, located with @cpp ScanTileEvent() @ce. `ow_hold` now reaches 336.6 against 334.5 (ours used to stop at row 29). The relaunch reads @ref Jazz2::Actors::Player::IsOnLegacyOneWayFloor(), not @ref Jazz2::Actors::ActorState::CanJump. See @ref movement-accuracy-objects-oneway.
 Does the walk-cap snap belong to Run everywhere? | The snap has two targets: the walk cap with nothing held, <b>16 px/tick</b> with Run. All three sites now apply @ref Jazz2::Actors::Player::LegacyCarryExitRunSpeed. On the accelerating belt, 18 and 24 px/tick snap to 16 and decay at @ref Jazz2::Actors::Player::LegacyDashDecel, while 6 and 12 snap to 4 and decay at @ref Jazz2::Actors::Player::LegacyWalkDecel. The sidekick (15.88) and the tube (8) are below 16, so the snap is inert there. The RF blast is excluded because its own launch already differs. Travel: the tube −25.4% → −1.3%, the strength-4 belt −12.6% → +1.2%, the strength-8 belt +2.8%. The plain belt and both sidekick scenarios did not move.
-An accelerating belt is faster while Run is held | With Run, the belt's <em>target</em> is 18 px/tick at strength 4 and 24 at strength 8 (6 and 12 without): 1.5 per unit of strength plus a flat 12. Two strengths were needed to fit this. The ramp step is unchanged, but the brake becomes the dash brake (step 1.573 instead of 1.878). See @ref Jazz2::Actors::Player::LegacyAccBeltRunBonus.
-Applied movement on an accelerating belt | A cap of <b>the belt's strength plus the walk cap</b>, excluding the Run bonus. 6 and 12 travel in full, while 18 and 24 are held to 10 and 16. On `bl_acc_right_run` travel tracks `xs` up the ramp (5.145, 6.719, 8.291, 9.863) and then flattens at 10, so it is a cap, not a subtraction. Ours was exempt.
+An accelerating belt is faster while Run is held | With Run, the belt's <em>target</em> is 18 px/tick without a parameter and 24 at strength 8 (6 and 12 without Run): the strength on top of the dash cap instead of the walk cap. The ramp step is unchanged, but the brake becomes the dash brake (step 1.573 instead of 1.878). See @ref Jazz2::Actors::Player::LegacyAccBeltFactor.
+Applied movement on an accelerating belt | The strength is added after the cap of 8, <b>10 and 16</b> without a parameter and at strength 8. 6 and 12 travel in full, while 18 and 24 are held to 10 and 16. On `bl_acc_right_run` travel tracks `xs` up the ramp (5.145, 6.719, 8.291, 9.863) and then flattens at 10, so it is a cap, not a subtraction. Ours was exempt.
 Copter engaged from a held jump | The "falling" test reads the start-of-frame vertical speed, as the double jump's does. A press exactly at the apex reads 0.0000 and is refused. On `sp_jazz_dj` the fall is 128.3 px against 132. Ours had coptered at 1.0 px/tick for 80 ticks. The tapped copter is unaffected.
 Sidekick ending with Run held | The walk-cap snap belongs to releasing Run. With Run held, the original leaves the kick at 15.88 and decays at a flat <b>0.4273</b> (the dash brake), covering 664 px (the snap gave 456). With a direction held as well, it carries on as a dash at 16 indefinitely. `sp_side_run` 660 against 664, `sp_side_run_dir` 3636.8 against 3636.5.
 Down and Jump pressed on the same tick | It is a gate. `sp_upper_jh08`, `sp_upper_jh16` and `sp_upper_jh24` give 8.0 px each, the same as a tap: the move never fires and the player just jumps. The earlier 8 against 132 was a tapped jump against a held one. @ref Jazz2::Actors::Player::IsSpecialMoveCrouchReady() reads the crouch from before @ref Jazz2::Actors::Player::HandleLookupAndCrouch(), which runs just before @ref Jazz2::Actors::Player::HandleJump(). A refused move must still jump: gating the branches alone gave 0 px. Now 9.3 against 8.0 for all four taps, and 128.3 against 132.0 held. Moves that should fire are untouched: `sp_upper_downhold` 207.6, `sp_jazz_upper` 228.2, and sidekicks within 4 px. This replaces the reading that the shooting pose refuses the move (see @ref movement-accuracy-stopanim-shootmove).
 Spinning feet took twice too long | `dash_start` is a speed band between 4 and 8 px/tick, not a transition. The dash pose now arrives after 23 ticks, matching the original (it took 47). See @ref movement-accuracy-stopanim-start.
 The double-jump pose held a third of the way down | The original shows it only for the rise: 11 ticks, ending when the vertical speed turns positive. Ours ran 34. See @ref movement-accuracy-stopanim-doublejump.
 Sliding to a halt showed no animation | Three faults. The chain had two poses where the original has three. The assets were chosen by name, not by what the original plays (`walk_stop` is the skid, not the last pose). And an unconditional @cpp _inIdleTransition @ce cancel cut whatever was playing to one tick. See @ref movement-accuracy-stopanim.
-The lizard copter hovered instead of flying | JJ2's `COPTER` (0xE2) at (236,26). <b>Vertical:</b> holding Up adds exactly 0.25 px/tick and holding nothing falls by exactly 0.0625 (75 and 154 samples). These are @ref Jazz2::Actors::Player::LegacyFlyRiseAccel and @ref Jazz2::Actors::Player::LegacyFlyFallAccel, the flying carrot's constants. The branch in @ref Jazz2::Actors::Player::HandleWaterAndModifierMovement() was gated on @cpp Modifier::Copter @ce alone, so `cp_mod_right` hovered at y 832.000 and `cp_mod_get` hung for 1199 ticks. Both now share the branch. <b>Horizontal:</b> 4.0 and 16.0 with Run (4.6667 and 18.6667 here). Read per-tick speeds, not displacement totals. <b>Duration:</b> 279 ticks from a freshly spawned copter, in all eight scenarios whatever is held (ours was 210). See @ref Jazz2::Actors::Player::LegacyLizardCopterDuration. <b>Animation:</b> the original loops seven frames (1368–1374) at 8 ticks each, which is `vine_idle_flavor` (`FrameRate` 6.25). Ours froze on @ref Jazz2::AnimState::Hook's one-frame `vine_idle`. @ref Jazz2::Actors::Player::UpdateHookIdleAnimation() now loops it. <b>Shooting</b> uses three animations: the hang loop (105), a single frame while firing (107, frame 1378) and a three-frame return (106, 1375–1377). Three fixes: the four <em>ShootTo</em> return transitions are now in @ref Jazz2::Actors::Player::ShouldCancelTransitionOnFire(), the flourish stands aside on `_fireFramesLeft`, and both flight branches carry @ref Jazz2::AnimState::Shoot, because they assign their state instead of compositing it. `cp_mod_fire` now matches `an_vine_shoot` step for step, and `Modifier::Copter` (`CopterShoot`, `TransitionCopterShootToCopter`) is fixed too. <b>Probe:</b> time from the tick the player is actually on the copter, not from a schedule. Stop Jump immediately, because pressing it lets go. Detect the ride with the object's @cpp STATE::EXTRA @ce (it drops to @cpp STATE::DONE @ce at the end). @cpp jjPLAYER.helicopter @ce does not work (it is the copter ears and reads 0), and neither does position.
+The lizard copter hovered instead of flying | JJ2's `COPTER` (0xE2) at (236,26). <b>Vertical:</b> holding Up adds exactly 0.25 px/tick and holding nothing falls by exactly 0.0625 (75 and 154 samples). These are @ref Jazz2::Actors::Player::LegacyFlyRiseAccel and @ref Jazz2::Actors::Player::LegacyFlyFallAccel, the flying carrot's constants. The branch in @ref Jazz2::Actors::Player::HandleWaterAndModifierMovement() was gated on @cpp Modifier::Copter @ce alone, so `cp_mod_right` hovered at y 832.000 and `cp_mod_get` hung for 1199 ticks. Both now share the branch. <b>Horizontal:</b> 4.0 and 16.0 with Run (4.6667 and 18.6667 here). Read per-tick speeds, not displacement totals. <b>Duration:</b> 279 ticks from a freshly spawned copter, in all eight scenarios whatever is held (ours was 210). That copter comes from a generator. The time runs since the copter appeared, so one taken after 150 ticks carries only 130 more, and one nobody takes is gone after 280. A copter placed directly in the level rides its parameter in seconds instead (351 ticks for 5). See @ref Jazz2::Actors::Environment::Copter::GetRideTimeLeft(). <b>Animation:</b> the original loops seven frames (1368–1374) at 8 ticks each, which is `vine_idle_flavor` (`FrameRate` 6.25). Ours froze on @ref Jazz2::AnimState::Hook's one-frame `vine_idle`. @ref Jazz2::Actors::Player::UpdateHookIdleAnimation() now loops it. <b>Shooting</b> uses three animations: the hang loop (105), a single frame while firing (107, frame 1378) and a three-frame return (106, 1375–1377). Three fixes: the four <em>ShootTo</em> return transitions are now in @ref Jazz2::Actors::Player::ShouldCancelTransitionOnFire(), the flourish stands aside on `_fireFramesLeft`, and both flight branches carry @ref Jazz2::AnimState::Shoot, because they assign their state instead of compositing it. `cp_mod_fire` now matches `an_vine_shoot` step for step, and `Modifier::Copter` (`CopterShoot`, `TransitionCopterShootToCopter`) is fixed too. <b>Probe:</b> time from the tick the player is actually on the copter, not from a schedule. Stop Jump immediately, because pressing it lets go. Detect the ride with the object's @cpp STATE::EXTRA @ce (it drops to @cpp STATE::DONE @ce at the end). @cpp jjPLAYER.helicopter @ce does not work (it is the copter ears and reads 0), and neither does position.
 The sidekick's ending pose was never seen | @ref Jazz2::Actors::Player::EndDamagingMove() clears the move before the ending is issued. The stop chain therefore started on the same frame and replaced it (`sp_spaz_side_rel`: @ref Jazz2::AnimState::TransitionUppercutEnd and @ref Jazz2::AnimState::TransitionWalkToIdle both at tick 113). @ref Jazz2::Actors::Player::IsSlidingToHalt() now yields to it. The original holds the ending 12 ticks, and ours now plays both frames over ticks 113–118. Do not make it cancellable: @ref Jazz2::Actors::ActorBase::SetAnimation() drops a cancellable transition on the next base-state change. A jump force-cancels it in @ref Jazz2::Actors::Player::BeginStandardJump() (`sp_spaz_side_jump`: 3 ticks against our 5).
 The stop was shorter the slower you were going | The skid lasts exactly 12 ticks at release speeds of 16, 4, 4 on a slide tile, and 1.8 px/tick. The first link is timed, and only the second boundary depends on speed. See @ref movement-accuracy-stopanim.
 Jumping into a 45-degree slope | The airborne up-slope climb in @ref Jazz2::Actors::ActorBase::TryMoveSubstep() required @cpp abs(stepX) > abs(stepY) @ce. A dashing jump into a 45-degree face has exactly equal steps, so the condition is now @cpp >= @ce. On `sl_up45_jhold` the original holds 16.0 px/tick. Ours dropped to 0.9977 and now holds 18.6667 (16.0 converted). Live in Reforged too. See @ref movement-accuracy-ground-slopejump.

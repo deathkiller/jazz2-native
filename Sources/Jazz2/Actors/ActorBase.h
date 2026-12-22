@@ -203,8 +203,11 @@ namespace Jazz2::Actors
 		/** @brief Actor should be created asynchronously, not to block main thread */
 		Async = 0x08,
 
+		/** @brief Actor gives no points, only the first one of a generator does */
+		GivesNoScore = 0x10,
+
 		/** @brief Mask of all instantiation flags that can be used in @ref ActorActivationDetails */
-		InstantiationFlags = IsCreatedFromEventMap | IsFromGenerator | Illuminated | Async,
+		InstantiationFlags = IsCreatedFromEventMap | IsFromGenerator | Illuminated | Async | GivesNoScore,
 
 		/** @brief This flag is set automatically after call to @ref ActorBase::OnActivatedAsync() */
 		Initialized = 0x0100,
@@ -872,6 +875,10 @@ namespace Jazz2::Actors
 		virtual void OnHealthChanged(ActorBase* collider);
 		/** @brief Called when the object has no health left and should perish */
 		virtual bool OnPerish(ActorBase* collider);
+		/** @brief Returns the player who hit the object, or the owner of the shot that did, `nullptr` if it was nobody */
+		static Player* GetPlayerOfCollider(ActorBase* collider);
+		/** @brief Gives points to the player who hit the object, see @ref GetPlayerOfCollider() */
+		void GiveScore(ActorBase* collider, std::int32_t amount);
 
 		/** @brief Called every frame to update the object state */
 		virtual void OnUpdate(float timeMult);

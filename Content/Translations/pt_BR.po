@@ -16965,8 +16965,8 @@ msgstr "PCs:"
 #. TRANSLATORS: Status shown in the HUD in Flag Run to the flag carrier, {} is number of seconds left
 #: Sources/Jazz2/Multiplayer/GameModes/FlagRunMode.cpp:197
 #, c++-format
-msgid "Take the flag to an enemy base! {}"
-msgstr "Leve a bandeira para uma base inimiga! {}"
+msgid "Take the flag to your base! {}"
+msgstr "Leve a bandeira para a sua base! {}"
 
 #. TRANSLATORS: Column header in the multiplayer scoreboard (points in modes that score other than by kills), keep it short
 #: Sources/Jazz2/Multiplayer/GameModes/FlagRunMode.cpp:204
@@ -18616,11 +18616,11 @@ msgstr ""
 #. TRANSLATORS: Description of Flag Run game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:187
 msgid ""
-"Pick up the flag at a capture point and carry it into an enemy base before "
-"the time runs out."
+"Pick up the flag at a capture point and bring it to your own base before the "
+"time runs out."
 msgstr ""
-"Pegue a bandeira em um ponto de captura e carregue até a base inimiga antes "
-"que o tempo acabe."
+"Pegue a bandeira em um ponto de captura e leve até a sua base antes que o "
+"tempo acabe."
 
 #. TRANSLATORS: Description of Domination game mode in Select Game Mode section
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:189

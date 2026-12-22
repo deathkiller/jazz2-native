@@ -29,6 +29,12 @@ namespace Jazz2::Actors::Bosses
 		static void Preload(const ActorActivationDetails& details);
 
 	protected:
+		float GetDefeatSkipTicks() const override {
+			return 71.0f;
+		}
+		std::int32_t GetFrozenHitDamage(std::int32_t damage) const override {
+			return EnemyBase::GetFrozenHitDamage(damage);
+		}
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
 		void OnPersistState(ActorStateArchive& ar) override;
@@ -133,6 +139,8 @@ namespace Jazz2::Actors::Bosses
 		public:
 			Bullet();
 
+			bool OnHandleCollision(ActorBase* other) override;
+
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 			EventType GetPersistentType() const override;
@@ -154,6 +162,8 @@ namespace Jazz2::Actors::Bosses
 		{
 		public:
 			Fireball();
+
+			bool OnHandleCollision(ActorBase* other) override;
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

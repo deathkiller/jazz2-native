@@ -86,9 +86,9 @@ namespace Jazz2::Actors::Environment
 	{
 		ActorBase::OnStateRestored();
 
-		// The player keeps its bird to lose it on a hit, one that already has another lets this one go
+		// The player keeps its bird to lose it on a hit, one that already has another doesn't get a second one
 		if (_owner != nullptr && !_owner->RestoreBird(std::static_pointer_cast<Bird>(shared_from_this()))) {
-			FlyAway();
+			DecreaseHealth(INT32_MAX);
 		}
 	}
 
@@ -158,7 +158,7 @@ namespace Jazz2::Actors::Environment
 	{
 		if (_attackTime > 0.0f && !other->IsInvulnerable()) {
 			if (auto* enemy = runtime_cast<Enemies::EnemyBase>(other)) {
-				enemy->DecreaseHealth(1, this);
+				enemy->DecreaseHealth(4, this);
 
 				SetAnimation(AnimState::Idle);
 				_attackTime = 0.0f;
@@ -182,6 +182,11 @@ namespace Jazz2::Actors::Environment
 			SetState(ActorState::CollideWithOtherActors, false);
 			_renderer.SetRotation(0.0f);
 		}
+	}
+
+	std::uint8_t Bird::GetKind() const
+	{
+		return _type;
 	}
 
 	void Bird::TryFire()

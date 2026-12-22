@@ -9,7 +9,7 @@
 namespace Jazz2::Actors::Enemies
 {
 	Crab::Crab()
-		: _noiseCooldown(80.0f), _stepCooldown(8.0f), _canJumpPrev(false), _stuck(false)
+		: _noiseCooldown(80.0f), _stepCooldown(8.0f), _canJumpPrev(false)
 	{
 	}
 
@@ -24,10 +24,11 @@ namespace Jazz2::Actors::Enemies
 		_scoreValue = 300;
 
 		async_await RequestMetadataAsync("Enemy/Crab"_s);
-		SetFacingLeft(Random().NextBool());
+		// It always sets off to the right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Walk);
 
-		_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
+		_speed.X = DefaultSpeed;
 		_canJumpPrev = GetState(ActorState::CanJump);
 		_verticalSpeedLimit = FallSpeedLimit;
 
@@ -60,16 +61,8 @@ namespace Jazz2::Actors::Enemies
 				}
 			}
 
-			if (std::abs(_speed.X) > 0.0f && !CanMoveToPosition(_speed.X * 4, 0)) {
-				if (_stuck) {
-					MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-				} else {
-					SetFacingLeft(!IsFacingLeft());
-					_speed.X = (IsFacingLeft() ? -1 : 1) * DefaultSpeed;
-					_stuck = true;
-				}
-			} else {
-				_stuck = false;
+			if (std::abs(_speed.X) > 0.0f && TurnAroundIfBlocked(timeMult)) {
+				_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
 			}
 
 			if (_noiseCooldown <= 0.0f) {
@@ -109,7 +102,7 @@ namespace Jazz2::Actors::Enemies
 	{
 		EnemyBase::OnPersistState(ar);
 
-		ar.Flags8(_canJumpPrev, _stuck);
+		ar.Bool(_canJumpPrev);
 		ar.ValueAsLE(_noiseCooldown);
 		ar.ValueAsLE(_stepCooldown);
 		// A landing in progress is not restored, so it walks on right away
@@ -130,7 +123,7 @@ namespace Jazz2::Actors::Enemies
 
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - 2), Explosion::Type::Large);
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

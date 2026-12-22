@@ -41,7 +41,7 @@ namespace Jazz2::Actors::Bosses
 		SetState(ActorState::CollideWithTileset | ActorState::ApplyGravitation, false);
 		SetState(ActorState::IsInvulnerable, true);
 		CanCollideWithShots = false;
-		// It's not an enemy to the player in the original, touching it does nothing
+		// It hurts only once it's activated
 		_canHurtPlayer = false;
 		_scoreValue = 2000;
 		// The original starts with its target in the top left corner of the level, until it finds a waypoint
@@ -61,6 +61,7 @@ namespace Jazz2::Actors::Bosses
 		SetHealthByDifficulty(100);
 		SetState(ActorState::IsInvulnerable, false);
 		CanCollideWithShots = true;
+		_canHurtPlayer = true;
 		_renderer.SetDrawEnabled(true);
 		_counter = 0;
 		_ticks = 0.0f;

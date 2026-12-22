@@ -5,12 +5,9 @@
 #include "../Solid/CrateContainer.h"
 #include "../Solid/GemCrate.h"
 #include "../Weapons/ShotBase.h"
-#include "../Weapons/FreezerShot.h"
-#include "../Weapons/ShieldFireShot.h"
 #include "../Weapons/Thunderbolt.h"
-#include "../Weapons/ToasterShot.h"
 
-#include "../../../nCine/Base/Random.h"
+#include <cmath>
 
 using namespace Jazz2::Tiles;
 
@@ -68,9 +65,9 @@ namespace Jazz2::Actors::Enemies
 		SetAnimation(AnimState::Default);
 
 		_canHurtPlayer = false;
-		_friction = _levelHandler->GetGravity() * 0.04f;
 		_elasticity = 0.5f;
-		_health = 8;
+		_stepUpReach = MaxStepHeight;
+		_health = 2;
 
 		if (std::abs(_speed.X) > 0.0f || std::abs(_externalForce.Y) > 0.0f) {
 			PlaySfx("Fly"_s);
@@ -82,20 +79,33 @@ namespace Jazz2::Actors::Enemies
 
 	void TurtleShell::OnUpdate(float timeMult)
 	{
-		_speed.X = lerpByTime(_speed.X, 0.0f, _friction, timeMult);
+		bool isFrozen = IsFrozen();
+		if (!isFrozen) {
+			// Measured in JJ2+: it slides far, water brakes it hard on both axes
+			bool inWater = (_pos.Y > _levelHandler->GetWaterLevel());
+			float speedKept = std::pow(inWater ? WaterSpeedKeptPerTick : SpeedKeptPerTick, timeMult * TicksPerFrame);
+			_speed.X *= speedKept;
+			if (inWater) {
+				_speed.Y *= speedKept;
+			}
+		}
 
-		double posYBefore = _pos.Y;
+		float speedX = _speed.X;
+		float posXBefore = _pos.X;
 
 		TileCollisionParams params = { TileDestructType::Weapon | TileDestructType::Special, _speed.Y >= 0.0f, WeaponType::Blaster, 1 };
 		TryStandardMovement(timeMult, params);
+
+		// A wall turns it back without any loss of speed, whether or not the movement above noticed it
+		if (!isFrozen && std::abs(speedX) > MinBounceSpeed &&
+			(speedX * _speed.X < 0.0f || std::abs(_pos.X - posXBefore) < 0.3f * std::abs(speedX) * timeMult)) {
+			_speed.X = -speedX;
+		}
+
 		OnUpdateHitbox();
 		UpdateFrozenState(timeMult);
 
 		HandleBlinking(timeMult);
-
-		if (posYBefore - _pos.Y > 0.5 && std::abs(_speed.Y) < 1) {
-			_speed.X = std::max(std::abs(_speed.X) - 10.0f * _friction, 0.0f) * (_speed.X < 0.0f ? -1.0f : 1.0f);
-		}
 
 		if (_levelHandler->IsReforged()) {
 			// Enable tilting only if Reforged
@@ -132,42 +142,32 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}
 
 	bool TurtleShell::OnHandleCollision(ActorBase* other)
 	{
+		auto* shotBase = runtime_cast<Weapons::ShotBase>(other);
+		if (shotBase != nullptr && shotBase->GetStrength() > 0 && shotBase->GetFrozenDuration() <= 0.0f &&
+			shotBase->GetKillEffect() != ParticleDebrisEffect::Fire) {
+			// Measured in JJ2+: only fire wears it down, any other shot sends it off at the speed of the shot and mends it
+			if (runtime_cast<Weapons::Thunderbolt>(shotBase)) {
+				_speed.X = (_pos.X < shotBase->GetPos().X ? -8.0f : 8.0f);
+			} else {
+				_speed.X = shotBase->GetSpeed().X;
+			}
+			ThawOnNextUpdate();
+			_health = MendedHealth;
+			StartBlinking();
+			PlaySfx("Fly"_s);
+			return false;
+		}
+
 		EnemyBase::OnHandleCollision(other);
 
-		if (auto* shotBase = runtime_cast<Weapons::ShotBase>(other)) {
-			if (shotBase->GetStrength() > 0) {
-				if (shotBase->GetFrozenDuration() > 0.0f) {
-					return false;
-				}
-
-				if (auto* toasterShot = runtime_cast<Weapons::ToasterShot>(shotBase)) {
-					DecreaseHealth(INT32_MAX, toasterShot);
-					return true;
-				}
-				if (auto* shieldFireShot = runtime_cast<Weapons::ShieldFireShot>(shotBase)) {
-					DecreaseHealth(INT32_MAX, shieldFireShot);
-					return true;
-				}
-
-				float shotSpeed;
-				if (runtime_cast<Weapons::Thunderbolt>(shotBase)) {
-					shotSpeed = (_pos.X < shotBase->GetPos().X ? -8.0f : 8.0f);
-				} else {
-					shotSpeed = shotBase->GetSpeed().X;
-				}
-
-				_speed.X = std::max(4.0f, std::abs(shotSpeed)) * (shotSpeed < 0.0f ? -0.6f : 0.6f);
-
-				PlaySfx("Fly"_s);
-			}
-		} else if (auto* shell = runtime_cast<TurtleShell>(other)) {
+		if (auto* shell = runtime_cast<TurtleShell>(other)) {
 			auto otherSpeed = shell->GetSpeed();
 			if (std::abs(otherSpeed.Y - _speed.Y) > 1.0f && otherSpeed.Y > 0.0f) {
 				DecreaseHealth(10, this);

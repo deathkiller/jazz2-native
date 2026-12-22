@@ -52,6 +52,9 @@ namespace Jazz2::Actors::Bosses
 		}
 
 	protected:
+		float GetDefeatSkipTicks() const override {
+			return 71.0f;
+		}
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		bool OnActivatedBoss() override;
 		void OnPersistState(ActorStateArchive& ar) override;
@@ -126,6 +129,10 @@ namespace Jazz2::Actors::Bosses
 
 		public:
 			float Size;
+
+			bool HurtsAttackingPlayer() const override {
+				return false;
+			}
 
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

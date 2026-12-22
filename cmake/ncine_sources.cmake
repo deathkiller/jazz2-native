@@ -422,6 +422,7 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Bomb.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/BonusWarp.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Checkpoint.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Cheshire.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Copter.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/EndOfLevel.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Actors/Environment/Eva.cpp

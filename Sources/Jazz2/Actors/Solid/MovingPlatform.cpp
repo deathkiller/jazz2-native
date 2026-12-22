@@ -46,8 +46,8 @@ namespace Jazz2::Actors::Solid
 		_speed = params.GetInt8(2) * SpeedUnit;
 		std::uint8_t sync = params.GetUint8(1);
 		_isSwing = params.GetBool(4);
-		// The angle of JJ2 is speed * ticks, its zero hangs straight down (measured, swinging ones not)
-		_phase = (sync + (_isSwing ? 0 : 1)) * fPiOver2 - _speed * _levelHandler->GetElapsedFrames();
+		// Measured in JJ2+: the angle is speed * ticks + sync quarter turns, its zero hangs straight down
+		_phase = ((_isSwing ? 0 : 1) - (std::int32_t)sync) * fPiOver2 - _speed * _levelHandler->GetElapsedFrames();
 
 		_originPos = _pos;
 		_lastPos = _originPos;

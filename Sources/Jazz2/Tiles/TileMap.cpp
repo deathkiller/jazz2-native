@@ -902,6 +902,13 @@ namespace Jazz2::Tiles
 			std::abs(params.SpeedColumnX - (float)(tx * TileSet::DefaultTileSize + TileSet::DefaultTileSize / 2)) < 16.0f);
 	}
 
+	// Speed tiles have weapons that break them too, Pepper Spray and Electroblaster if the event names none
+	static bool IsSpeedTileBrokenByWeapon(const LayerTile& tile, const TileCollisionParams& params)
+	{
+		return (tile.DestructType == TileDestructType::Speed && (params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon &&
+			(tile.TileParams & (1 << (std::uint16_t)params.UsedWeaponType)) != 0);
+	}
+
 	static bool IsAboveCollapsingTile(const TileCollisionParams& params, std::int32_t ty)
 	{
 		// The original starts the collapse only for a player whose centre is above the tile's top and 7 px more
@@ -945,7 +952,8 @@ namespace Jazz2::Tiles
 			RecheckTile:
 				LayerTile& tile = sprLayerLayout[y * layoutSize.X + x];
 
-				if (tile.DestructType == TileDestructType::Weapon && (params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon) {
+				if ((tile.DestructType == TileDestructType::Weapon && (params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon) ||
+					IsSpeedTileBrokenByWeapon(tile, params)) {
 					if ((tile.TileParams & (1 << (std::uint16_t)params.UsedWeaponType)) != 0 || params.UsedWeaponType == WeaponType::TNT) {
 						if (AdvanceDestructibleTileAnimation(tile, x, y, params.WeaponStrength, "SceneryDestruct"_s)) {
 							params.TilesDestroyed++;
@@ -1090,7 +1098,8 @@ namespace Jazz2::Tiles
 			for (std::int32_t x = hx1t; x <= hx2t; x++) {
 				LayerTile& tile = sprLayerLayout[y * layoutSize.X + x];
 
-				if ((tile.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon && (params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon) {
+				if (((tile.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon && (params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon) ||
+					IsSpeedTileBrokenByWeapon(tile, params)) {
 					if (tile.DestructFrameIndex < GetTileDestructibleFrameCount(tile) &&
 						((tile.TileParams & (1 << (std::uint16_t)params.UsedWeaponType)) != 0 || params.UsedWeaponType == WeaponType::Freezer || params.UsedWeaponType == WeaponType::TNT)) {
 						return true;
@@ -4460,7 +4469,8 @@ namespace Jazz2::Tiles
 				SetTileDestructibleEventParams(tile, TileDestructType::Trigger, tileParams[0]);
 				break;
 			case EventType::SceneryDestructSpeed:
-				SetTileDestructibleEventParams(tile, TileDestructType::Speed, tileParams[0]);
+				// The speed itself doesn't matter, only the weapons are kept
+				SetTileDestructibleEventParams(tile, TileDestructType::Speed, std::uint16_t(tileParams[1] | (tileParams[2] << 8)));
 				break;
 			case EventType::SceneryCollapse: {
 				// The delay takes 16 bits, a wait of the original longer than 10 would wrap around in one byte

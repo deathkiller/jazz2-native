@@ -4,12 +4,10 @@
 #include "../Explosion.h"
 #include "../Player.h"
 
-#include "../../../nCine/Base/Random.h"
-
 namespace Jazz2::Actors::Enemies
 {
 	FatChick::FatChick()
-		: _isAttacking(false), _stuck(false), _attackCooldown(AttackWaitTicks / TicksPerFrame)
+		: _isAttacking(false), _attackCooldown(AttackWaitTicks / TicksPerFrame), _attackTicks(0.0f)
 	{
 	}
 
@@ -24,10 +22,11 @@ namespace Jazz2::Actors::Enemies
 		_scoreValue = 200;
 
 		async_await RequestMetadataAsync("Enemy/FatChick"_s);
-		SetFacingLeft(Random().NextBool());
+		// It always sets off to the right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Walk);
 
-		_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
+		_speed.X = DefaultSpeed;
 
 		PlaceOnGround();
 
@@ -50,25 +49,28 @@ namespace Jazz2::Actors::Enemies
 			_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
 		}
 
-		if (GetState(ActorState::CanJump)) {
-			if (!CanMoveToPosition(_speed.X * 4, 0)) {
-				if (_stuck) {
-					MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-				} else {
-					SetFacingLeft(!IsFacingLeft());
-					_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
-					_stuck = true;
-				}
-			} else {
-				_stuck = false;
-			}
+		if (!_isAttacking && GetState(ActorState::CanJump) && TurnAroundIfBlocked(timeMult)) {
+			_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
 		}
 
-		if (!_isAttacking) {
+		if (_isAttacking) {
+			// Measured in JJ2+: its belly hits the player it attacks also without a touch
+			_attackTicks += timeMult * TicksPerFrame;
+			if (_attackTicks >= BumpStartTicks && _attackTicks < BumpEndTicks) {
+				auto* player = runtime_cast<Player>(_attackTarget.lock().get());
+				if (player != nullptr && (player->GetPos().X < _pos.X) == IsFacingLeft() &&
+					(player->TakeDamage(1) || player->IsBlinking()) && player->GetHealth() > 0) {
+					player->ThrowAway(Vector2f(IsFacingLeft() ? -BumpSpeedX : BumpSpeedX, -BumpSpeedY), BumpControlLossTime);
+				}
+			}
+		} else {
 			if (_attackCooldown > 0.0f) {
 				_attackCooldown -= timeMult;
-			} else if (FindNearestPlayer(AttackDistance, targetPos) && IsFacingLeft() == (targetPos.X < _pos.X)) {
-				Attack();
+			} else {
+				Player* target = EnemyBase::FindNearestPlayer(AttackDistance * AttackDistance);
+				if (target != nullptr && IsFacingLeft() == (target->GetPos().X < _pos.X)) {
+					Attack(target);
+				}
 			}
 		}
 	}
@@ -86,7 +88,7 @@ namespace Jazz2::Actors::Enemies
 	{
 		EnemyBase::OnPersistState(ar);
 
-		ar.Flags8(_isAttacking, _stuck);
+		ar.Bool(_isAttacking);
 
 		if (ar.IsLoading() && _isAttacking) {
 			// The attack transition was interrupted, finish it as its callback would
@@ -105,15 +107,14 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}
 
-	void FatChick::Attack()
+	void FatChick::Attack(Player* target)
 	{
 		// TODO: Play sound in the middle of transition
-		// TODO: Apply force in the middle of transition
 		PlaySfx("Attack"_s, 0.8f, 0.6f);
 
 		SetTransition(AnimState::TransitionAttack, false, [this]() {
@@ -121,7 +122,10 @@ namespace Jazz2::Actors::Enemies
 			_isAttacking = false;
 			_attackCooldown = AttackWaitTicks / TicksPerFrame;
 		});
+		SetAnimationTicks(AttackTicks);
 		_speed.X = 0.0f;
 		_isAttacking = true;
+		_attackTicks = 0.0f;
+		_attackTarget = target->shared_from_this();
 	}
 }

@@ -306,25 +306,25 @@ namespace Death { namespace Containers {
 		return (left.get() < right);
 	}
 
-	template <typename TLeft, typename ErrLeft, typename TRight>
+	template <typename TLeft, typename TRight>
 	bool operator!=(const ComPtr<TLeft>& left, TRight* right) noexcept
 	{
 		return (!(left == right));
 	}
 
-	template <typename TLeft, typename ErrLeft, typename TRight>
+	template <typename TLeft, typename TRight>
 	bool operator>=(const ComPtr<TLeft>& left, TRight* right) noexcept
 	{
 		return (!(left < right));
 	}
 
-	template <typename TLeft, typename ErrLeft, typename TRight>
+	template <typename TLeft, typename TRight>
 	bool operator>(const ComPtr<TLeft>& left, TRight* right) noexcept
 	{
 		return (right < left);
 	}
 
-	template <typename TLeft, typename ErrLeft, typename TRight>
+	template <typename TLeft, typename TRight>
 	bool operator<=(const ComPtr<TLeft>& left, TRight* right) noexcept
 	{
 		return (!(right < left));

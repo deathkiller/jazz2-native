@@ -74,6 +74,9 @@ namespace Jazz2::Actors::Weapons
 		std::int32_t fastFire = 0;
 		if (auto* player = runtime_cast<Player>(owner.get())) {
 			fastFire = (player->GetWeaponUpgrades()[(std::int32_t)WeaponType::Blaster] >> 1);
+			if ((_upgrades & 0x01) != 0) {
+				_strength = (_levelHandler->IsLocalSession() ? player->GetNextToasterStrength() : 2);
+			}
 		}
 		float fireInterval = std::max(Player::FireMinHoldTicks, Player::FireBaseHoldTicks - float(fastFire) * Player::FireFastFireStepTicks);
 		float baseSpeed = (99.0f - fireInterval) / 32.0f * TickSpeedScale;

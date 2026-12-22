@@ -361,6 +361,8 @@ namespace Jazz2::Multiplayer
 
 		serverConfig.EnableSpectate = true;
 		// Left unset on purpose: the game mode decides until a configuration says otherwise
+		serverConfig.PlayerCollision = true;
+		serverConfig.PlayerCollisionSet = false;
 		serverConfig.PlayerStacking = true;
 		serverConfig.PlayerStackingSet = false;
 		serverConfig.AllowMinimap = true;
@@ -407,6 +409,8 @@ namespace Jazz2::Multiplayer
 		serverConfig.TotalLaps = playlistEntry.TotalLaps;
 		serverConfig.TotalTreasureCollected = playlistEntry.TotalTreasureCollected;
 		serverConfig.OvertimeSecs = playlistEntry.OvertimeSecs;
+		serverConfig.PlayerCollision = playlistEntry.PlayerCollision;
+		serverConfig.PlayerCollisionSet = playlistEntry.PlayerCollisionSet;
 		serverConfig.PlayerStacking = playlistEntry.PlayerStacking;
 		serverConfig.PlayerStackingSet = playlistEntry.PlayerStackingSet;
 		serverConfig.AllowMinimap = playlistEntry.AllowMinimap;
@@ -722,6 +726,12 @@ namespace Jazz2::Multiplayer
 					serverConfig.Elimination = elimination;
 				}
 
+				bool playerCollision;
+				if (doc["PlayerCollision"].get(playerCollision) == Json::SUCCESS) {
+					serverConfig.PlayerCollision = playerCollision;
+					serverConfig.PlayerCollisionSet = true;
+				}
+
 				bool playerStacking;
 				if (doc["PlayerStacking"].get(playerStacking) == Json::SUCCESS) {
 					serverConfig.PlayerStacking = playerStacking;
@@ -846,6 +856,8 @@ namespace Jazz2::Multiplayer
 						playlistEntry.TotalLaps = serverConfig.TotalLaps;
 						playlistEntry.TotalTreasureCollected = serverConfig.TotalTreasureCollected;
 						playlistEntry.OvertimeSecs = serverConfig.OvertimeSecs;
+						playlistEntry.PlayerCollision = serverConfig.PlayerCollision;
+						playlistEntry.PlayerCollisionSet = serverConfig.PlayerCollisionSet;
 						playlistEntry.PlayerStacking = serverConfig.PlayerStacking;
 						playlistEntry.PlayerStackingSet = serverConfig.PlayerStackingSet;
 						playlistEntry.AllowMinimap = serverConfig.AllowMinimap;
@@ -892,6 +904,12 @@ namespace Jazz2::Multiplayer
 						bool elimination;
 						if (entry["Elimination"].get(elimination) == Json::SUCCESS) {
 							playlistEntry.Elimination = elimination;
+						}
+
+						bool entryPlayerCollision;
+						if (entry["PlayerCollision"].get(entryPlayerCollision) == Json::SUCCESS) {
+							playlistEntry.PlayerCollision = entryPlayerCollision;
+							playlistEntry.PlayerCollisionSet = true;
 						}
 
 						bool entryPlayerStacking;

@@ -992,7 +992,7 @@ namespace Death { namespace Containers {
 		array type being inferred.
 	*/
 	template<template<class> class Allocator, class T, class ...Args> T& arrayInsert(Array<T>& array, std::size_t index, InPlaceInitT, Args&&... args) {
-		return arrayInsert<T, Allocator<T>>(array, index, Death::forward<Args>(args)...);
+		return arrayInsert<T, Allocator<T>>(array, index, InPlaceInit, Death::forward<Args>(args)...);
 	}
 #endif
 

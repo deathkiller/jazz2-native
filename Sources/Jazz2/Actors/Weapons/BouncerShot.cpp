@@ -12,15 +12,8 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	BouncerShot::BouncerShot()
-		: _bounces(0)
+		: _bounceWait(0.0f), _bounces(0)
 	{
-		// It bounces back off a slope like the original, it doesn't ride up it
-		_climbsSlopesInAir = false;
-	}
-
-	float BouncerShot::GetGravityModifier(float baseGravity, bool isRising) const
-	{
-		return Gravity * TickAccelScale * (_pos.Y > _levelHandler->GetWaterLevel() ? 0.25f : 1.0f);
 	}
 
 	Task<bool> BouncerShot::OnActivatedAsync(const ActorActivationDetails& details)
@@ -29,19 +22,20 @@ namespace Jazz2::Actors::Weapons
 
 		_upgrades = details.Params[0];
 
+		// It moves and falls on its own, see OnUpdate()
+		SetState(ActorState::ApplyGravitation, false);
+
 		async_await RequestMetadataAsync("Weapon/Bouncer"_s);
 
 		AnimState state = AnimState::Idle;
-		_timeLeft = 105.0f * TicksToFrames;
+		_timeLeft = 107.0f * TicksToFrames;
 		if ((_upgrades & 0x1) != 0) {
 			_strength = 2;
 			state |= (AnimState)1;
-			_elasticity = 9.0f / 8.0f;
 			_horizontalSpeedLimit = _verticalSpeedLimit = 6.0f * TickSpeedScale;
 			PlayFireSfx("FireUpgraded"_s, 1.0f, 0.5f);
 		} else {
 			_strength = 1;
-			_elasticity = 7.0f / 8.0f;
 			_horizontalSpeedLimit = 8.0f * TickSpeedScale;
 			_verticalSpeedLimit = 4.0f * TickSpeedScale;
 			PlayFireSfx("Fire"_s, 1.0f, 0.5f);
@@ -83,26 +77,27 @@ namespace Jazz2::Actors::Weapons
 
 		_acceleration = Acceleration * TickAccelScale;
 		_accelerationDir = Vector2f(isFacingLeft ? -cosAngle : cosAngle, sinAngle);
-		_internalForceY = ConstantFall * TickAccelScale;
 
 		_renderer.SetDrawEnabled(false);
 	}
 
 	void BouncerShot::OnUpdate(float timeMult)
 	{
-		TileCollisionParams params = { TileDestructType::Weapon, _speed.Y >= 0.0f, WeaponType::Bouncer, _strength };
-		_speed += _accelerationDir * (_acceleration * timeMult);
-		float carriedDistance = AdvanceCarriedSpeed(timeMult);
-		if (carriedDistance != 0.0f) {
-			MoveInstantly(Vector2f(carriedDistance, 0.0f), MoveType::Relative, params);
+		if (_bounceWait > 0.0f) {
+			_bounceWait -= timeMult;
 		}
-		TryStandardMovement(timeMult, params);
+
+		std::int32_t n = GetMovementSubstepCount(timeMult);
+		TileCollisionParams params = { TileDestructType::Weapon, false, WeaponType::Bouncer, _strength };
+		for (std::int32_t i = 0; i < n && params.WeaponStrength > 0; i++) {
+			MoveAndBounce(timeMult / n, params);
+		}
 		if (params.TilesDestroyed > 0) {
 			if (auto* player = runtime_cast<Player>(_owner.get())) {
 				player->AddScore(params.TilesDestroyed * 50);
 			}
 		}
-		if (params.WeaponStrength <= 0) {
+		if (params.WeaponStrength <= 0 || _bounces > ((_upgrades & 0x1) != 0 ? MaxBouncesPoweredUp : MaxBounces)) {
 			DecreaseHealth(INT32_MAX);
 			return;
 		}
@@ -136,40 +131,64 @@ namespace Jazz2::Actors::Weapons
 		return ShotBase::OnPerish(collider);
 	}
 
-	void BouncerShot::OnBounce()
+	void BouncerShot::MoveAndBounce(float timeMult, TileCollisionParams& params)
 	{
-		if (_bounces < 255) {
-			_bounces++;
+		const bool isPoweredUp = ((_upgrades & 0x1) != 0);
+
+		// Only gravity is weaker under water, the bounces are the same
+		Vector2f acceleration = _accelerationDir * _acceleration;
+		acceleration.Y += (ConstantFall * std::abs(_accelerationDir.X) + Gravity * (_pos.Y > _levelHandler->GetWaterLevel() ? 0.25f : 1.0f)) * TickAccelScale;
+
+		// The original moves by the speed before each tick's acceleration
+		Vector2f move = _speed * timeMult + acceleration * (0.5f * timeMult * (timeMult - TicksToFrames));
+		move.X += AdvanceCarriedSpeed(timeMult);
+		MoveInstantly(move, MoveType::Relative | MoveType::Force);
+
+		_speed.X = std::clamp(_speed.X + acceleration.X * timeMult, -_horizontalSpeedLimit, _horizontalSpeedLimit);
+		_speed.Y = std::clamp(_speed.Y + acceleration.Y * timeMult, -_verticalSpeedLimit, _verticalSpeedLimit);
+		params.Downwards = (_speed.Y >= 0.0f);
+
+		std::int32_t bounces = 0;
+		if (_speed.Y != 0.0f && IsWallAt(Vector2f(0.0f, std::copysign(ProbeDistanceY, _speed.Y)), params)) {
+			float damping = (isPoweredUp ? 9.0f / 8.0f : 7.0f / 8.0f);
+			if (_speed.Y > 0.0f) {
+				if (!isPoweredUp) {
+					MoveInstantly(Vector2f(0.0f, -move.Y), MoveType::Relative | MoveType::Force);
+				}
+			} else if (isPoweredUp) {
+				// It leaves a ceiling up to twice as fast
+				damping += float(Random().Next() % 8) / 8.0f;
+			}
+			_speed.Y *= -damping;
+			bounces++;
 		}
-		if (_bounces > ((_upgrades & 0x1) != 0 ? MaxBouncesPoweredUp : MaxBounces)) {
-			DecreaseHealth(INT32_MAX);
-			return;
+		if (_speed.X != 0.0f && params.WeaponStrength > 0 && IsWallAt(Vector2f(std::copysign(ProbeDistanceX, _speed.X), 0.0f), params)) {
+			// The speed of the player doesn't push it on into the wall
+			if (_carriedSpeedX * _speed.X > 0.0f) {
+				_carriedSpeedX = 0.0f;
+			}
+			_speed.X *= (isPoweredUp ? -9.0f / 8.0f : -7.0f / 8.0f);
+			// A wall always flips the push, of a powered-up shot only one time in four
+			if (!isPoweredUp || Random().Next() % 4 == 0) {
+				_accelerationDir.X = -_accelerationDir.X;
+			}
+			bounces++;
 		}
 
-		PlaySfx("Bounce"_s, 0.5f);
+		// A shot that comes to rest bounces every other tick at most
+		if (bounces > 0 && _bounceWait <= 0.0f && params.WeaponStrength > 0) {
+			_bounceWait = BounceWaitTicks * TicksToFrames;
+			_bounces = std::uint8_t(std::min<std::int32_t>(_bounces + bounces, UINT8_MAX));
+			PlaySfx("Bounce"_s, 0.5f);
+		}
 	}
 
-	void BouncerShot::OnHitWall(float timeMult)
+	bool BouncerShot::IsWallAt(Vector2f offset, TileCollisionParams& params)
 	{
-		// The original always flips the push after a wall, a powered-up shot only one time in four
-		if ((_upgrades & 0x1) == 0 || Random().Next() % 4 == 0) {
-			_accelerationDir.X = -_accelerationDir.X;
-		}
-		OnBounce();
-	}
-
-	void BouncerShot::OnHitFloor(float timeMult)
-	{
-		OnBounce();
-	}
-
-	void BouncerShot::OnHitCeiling(float timeMult)
-	{
-		// A powered-up shot leaves a ceiling up to twice as fast
-		if ((_upgrades & 0x1) != 0) {
-			_speed.Y *= (9.0f + float(Random().Next() % 8)) / 9.0f;
-		}
-		OnBounce();
+		// Only a single pixel is tested, an object is placed one pixel further than in the original
+		float x = std::floor(_pos.X + offset.X - 1.0f);
+		float y = std::floor(_pos.Y + offset.Y - 1.0f);
+		return !_levelHandler->IsPositionEmpty(this, AABBf(x, y, x, y), params);
 	}
 
 	void BouncerShot::OnRicochet()

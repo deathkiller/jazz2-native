@@ -46,6 +46,8 @@ namespace Jazz2::Actors::Bosses
 	bool TurtleBoss::OnActivatedBoss()
 	{
 		SetHealthByDifficulty(100);
+		// It starts to the right like other walking enemies, unless a player is close enough to turn to
+		SetFacingLeft(false);
 		StartWalking();
 		return true;
 	}
@@ -106,6 +108,14 @@ namespace Jazz2::Actors::Bosses
 		}
 	}
 
+	void TurtleBoss::OnUpdateHitbox()
+	{
+		// As wide as its narrowest frame, only that part of it stops at walls (shots and players hit the whole sprite)
+		if (_metadata != nullptr) {
+			UpdateHitbox(40, _metadata->BoundingBox.Y);
+		}
+	}
+
 	bool TurtleBoss::OnPerish(ActorBase* collider)
 	{
 		float shellSpeedY = (_pos.Y > _levelHandler->GetWaterLevel() ? -0.65f : -0.98f);
@@ -138,7 +148,8 @@ namespace Jazz2::Actors::Bosses
 	{
 		_state = StateWalking;
 		_walkTicks = 0.0f;
-		_turnAcc = 0.0f;
+		// It looks for a player at once
+		_turnAcc = TurnPeriodTicks;
 		_attackAcc = 0.0f;
 		_speed.X = (IsFacingLeft() ? -WalkSpeed : WalkSpeed);
 		SetAnimation(AnimState::Walk);
@@ -148,9 +159,8 @@ namespace Jazz2::Actors::Bosses
 	{
 		float ticks = timeMult * TicksPerFrame;
 
-		if (!CanMoveToPosition(_speed.X, 0)) {
-			SetFacingLeft(!IsFacingLeft());
-			_speed.X = -_speed.X;
+		if (TurnAroundIfBlocked(timeMult)) {
+			_speed.X = (IsFacingLeft() ? -WalkSpeed : WalkSpeed);
 		}
 
 		_walkTicks += ticks;

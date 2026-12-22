@@ -9,9 +9,10 @@ namespace Jazz2::Multiplayer::GameModes
 	/**
 		@brief Capture The Flag game mode
 
-		Teams steal each other's flags and return them to their base to score. This mode owns its HUD (each team's
-		flag status --- home / taken / dropped --- shown under the team-score header) through @ref OnDrawHUD. Its
-		round logic --- flag bases, carrying/dropping/capturing and the capture win condition --- is still handled
+		Teams steal each other's flags and return them to their base to score. A flag whose carrier is roasted,
+		leaves or changes the team is back at its base at once. This mode owns its HUD (each team's flag status
+		--- home / taken --- shown under the team-score header) through @ref OnDrawHUD. Its round logic ---
+		flag bases, carrying/returning/capturing and the capture win condition --- is still handled
 		by the host for now, so @ref OwnsRoundLogic returns `false` and the gameplay hooks below are not yet invoked.
 	*/
 	class CaptureTheFlagMode : public GameModeBase

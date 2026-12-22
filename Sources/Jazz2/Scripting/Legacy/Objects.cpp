@@ -1870,7 +1870,7 @@ namespace Jazz2::Scripting
 				std::int32_t damage = 1 + std::int32_t((float(maxDistance) - distanceSqr) * 8.0f / float(maxDistance));
 				if (auto* enemy = runtime_cast<Actors::Enemies::EnemyBase>(actor)) {
 					if (!enemy->GetState(Actors::ActorState::IsInvulnerable)) {
-						enemy->DecreaseHealth(enemy->TakesSingleBlastDamage() ? 1 : damage, attacker);
+						enemy->TakeHit(enemy->TakesSingleBlastDamage() ? 1 : damage, attacker);
 					}
 				} else if (view != nullptr && view->_wrapper != nullptr && view->_playerHandlingSet && view->_playerHandling == 0 &&
 					view->state != sKILL) {

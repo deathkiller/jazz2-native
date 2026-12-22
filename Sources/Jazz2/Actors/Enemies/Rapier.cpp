@@ -236,7 +236,7 @@ namespace Jazz2::Actors::Enemies
 	{
 		CreateParticleDebrisOnPerish(ParticleDebrisEffect::Dissolve, Vector2f::Zero);
 		PlaySfx("Die"_s);
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

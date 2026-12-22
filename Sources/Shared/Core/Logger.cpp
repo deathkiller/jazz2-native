@@ -2,10 +2,10 @@
 
 #if defined(DEATH_TRACE)
 
+#include "../Base/Format.h"
 #include "../Containers/GrowableArray.h"
 
 #include <stdarg.h>
-#include <cstdio>
 
 #if defined(DEATH_TRACE_ASYNC)
 #	include <algorithm>
@@ -928,8 +928,8 @@ namespace Death { namespace Trace {
 		char buffer[16];
 		if (threadId.empty()) {
 			if (std::uint32_t tid = GetNativeThreadId()) {
-				std::int32_t length = snprintf(buffer, sizeof(buffer), "%u", tid);
-				threadId = StringView{buffer, static_cast<std::size_t>(length)};
+				std::size_t length = formatInto(buffer, "{}", tid);
+				threadId = StringView{buffer, length};
 			}
 		}
 
@@ -983,8 +983,8 @@ namespace Death { namespace Trace {
 			StringView threadId;
 			char buffer[16];
 			if (std::uint32_t tid = GetNativeThreadId()) {
-				std::int32_t length = snprintf(buffer, sizeof(buffer), "%u", tid);
-				threadId = StringView{buffer, static_cast<std::size_t>(length)};
+				std::size_t length = formatInto(buffer, "{}", tid);
+				threadId = StringView{buffer, length};
 			}
 
 			TransitEvent transitEvent;

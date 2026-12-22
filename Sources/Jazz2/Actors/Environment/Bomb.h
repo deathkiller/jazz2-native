@@ -7,9 +7,8 @@ namespace Jazz2::Actors::Environment
 	/**
 		@brief Bomb
 		
-		Hazard that sits in the level for a short time before detonating on its own. When it
-		explodes it damages and knocks back any nearby player, so the rabbit must keep clear of
-		it.
+		Hazard that sits in the level for a short time before detonating on its own, or at once when
+		a player touches it. The blast throws any nearby player away, but it doesn't hurt.
 	*/
 	class Bomb : public ActorBase
 	{
@@ -18,6 +17,8 @@ namespace Jazz2::Actors::Environment
 	public:
 		/** @brief Creates a new instance */
 		Bomb();
+
+		bool OnHandleCollision(ActorBase* other) override;
 
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);
@@ -32,6 +33,11 @@ namespace Jazz2::Actors::Environment
 		void OnPersistState(ActorStateArchive& ar) override;
 
 	private:
+		/** @brief Frames until it goes off on its own */
+		static constexpr float FuseTime = 106.0f * 60.0f / 70.0f;
+		/** @brief Distance in px the blast throws players within */
+		static constexpr float BlastReach = 100.0f;
+
 		float _timeLeft;
 		std::uint8_t _theme;
 	};

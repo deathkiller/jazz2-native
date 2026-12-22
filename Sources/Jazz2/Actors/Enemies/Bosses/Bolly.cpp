@@ -360,7 +360,8 @@ namespace Jazz2::Actors::Bosses
 
 	void Bolly::FireRocket()
 	{
-		Vector2f gunPos = Vector2f(_pos.X + (IsFacingLeft() ? 10.0f : -10.0f), _pos.Y + 10.0f);
+		// Measured in the original
+		Vector2f gunPos = Vector2f(_pos.X + (IsFacingLeft() ? -33.0f : 33.0f), _pos.Y + 13.0f);
 		Vector2f diff = (_aimPos - gunPos).Normalized();
 
 		std::shared_ptr<Rocket> rocket = std::make_shared<Rocket>();

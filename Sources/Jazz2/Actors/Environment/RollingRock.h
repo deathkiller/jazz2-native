@@ -9,7 +9,7 @@ namespace Jazz2::Actors::Environment
 		
 		Large boulder hazard that shakes when triggered, then rolls and bounces through the level
 		under gravity until it slows down. While rolling fast it hurts the player on contact. The player
-		can stand on its round top and push it from the side, and it pushes other rocks apart.
+		can stand on its round top and push it from the side or by shooting, and it pushes other rocks apart.
 	*/
 	class RollingRock : public Enemies::EnemyBase
 	{
@@ -19,6 +19,8 @@ namespace Jazz2::Actors::Environment
 		/** @brief Creates a new instance */
 		RollingRock();
 		~RollingRock();
+
+		bool OnHandleCollision(ActorBase* other) override;
 
 		/** @brief Preloads all assets required by this actor */
 		static void Preload(const ActorActivationDetails& details);

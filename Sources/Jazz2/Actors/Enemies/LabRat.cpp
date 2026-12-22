@@ -24,10 +24,11 @@ namespace Jazz2::Actors::Enemies
 		SetState(ActorState::CollideWithTilesetReduced, true);
 
 		async_await RequestMetadataAsync("Enemy/LabRat"_s);
-		SetFacingLeft(Random().NextBool());
+		// It always sets off to the right
+		SetFacingLeft(false);
 		SetAnimation(AnimState::Walk);
 
-		_speed.X = (IsFacingLeft() ? -1 : 1) * DefaultSpeed;
+		_speed.X = DefaultSpeed;
 
 		_attackTime = Random().NextFloat(300.0f, 400.0f);
 
@@ -112,7 +113,7 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}
@@ -122,9 +123,9 @@ namespace Jazz2::Actors::Enemies
 		if (!_isAttacking && GetState(ActorState::CanJump)) {
 			// Measured in JJ2+: it turns at every edge and never stops to idle
 			float step = (IsFacingLeft() ? -4.0f : 4.0f) * DefaultSpeed;
-			if (!CanMoveToPosition(step, 0.0f)) {
+			if (!CanWalkOn(step)) {
 				// Blocked both ways it stops instead of turning back and forth, the original also stops against a wall
-				if (CanMoveToPosition(-step, 0.0f)) {
+				if (CanWalkOn(-step)) {
 					SetFacingLeft(!IsFacingLeft());
 					_speed.X = -step / 4.0f;
 					SetWaiting(false);

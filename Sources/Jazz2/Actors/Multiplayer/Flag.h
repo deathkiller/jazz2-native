@@ -10,9 +10,8 @@ namespace Jazz2::Actors::Multiplayer
 		@brief Capture The Flag flag/base marker
 
 		Purely visual actor used in @ref Jazz2::Multiplayer::MpGameMode::CaptureTheFlag to represent a team's
-		flag. It is spawned and positioned by the server (sitting at the home base, following its carrier, or
-		lying where it was dropped) and remoted to clients like any other actor; all capture logic lives in
-		@ref Jazz2::Multiplayer::MpLevelHandler.
+		flag. The host and every client create and position their own from the synchronized state (sitting at the
+		home base, or following its carrier); all capture logic lives in @ref Jazz2::Multiplayer::MpLevelHandler.
 	*/
 	class Flag : public ActorBase
 	{

@@ -47,6 +47,7 @@ namespace Jazz2::Actors::Collectibles
 			return true;
 		} else if (auto* player = runtime_cast<Player>(other)) {
 			if (player->CanBreakSolidObjects()) {
+				player->BounceOffBrokenObject(true);
 				DecreaseHealth(INT32_MAX, player);
 				return true;
 			}

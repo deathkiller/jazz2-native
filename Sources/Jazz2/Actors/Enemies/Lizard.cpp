@@ -13,7 +13,6 @@ namespace Jazz2::Actors::Enemies
 	Lizard::Lizard()
 		:
 		_theme(0),
-		_stuck(false),
 		_isFalling(false)
 	{
 	}
@@ -36,7 +35,8 @@ namespace Jazz2::Actors::Enemies
 	{
 		_theme = details.Params[0];
 		_isFalling = (details.Params[1] != 0);
-		bool isFacingLeft = (_isFalling ? details.Params[2] != 0 : Random().NextBool());
+		// One the level placed always sets off to the right
+		bool isFacingLeft = (_isFalling && details.Params[2] != 0);
 
 		SetHealthByDifficulty(_isFalling ? FallingHealth : 1);
 		_scoreValue = 100;
@@ -92,18 +92,8 @@ namespace Jazz2::Actors::Enemies
 			return;
 		}
 
-		if (GetState(ActorState::CanJump)) {
-			if (!CanMoveToPosition(_speed.X * 4.0f, 0)) {
-				if (_stuck) {
-					MoveInstantly(Vector2f(0.0f, -2.0f), MoveType::Relative | MoveType::Force);
-				} else {
-					SetFacingLeft(!IsFacingLeft());
-					_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
-					_stuck = true;
-				}
-			} else {
-				_stuck = false;
-			}
+		if (GetState(ActorState::CanJump) && TurnAroundIfBlocked(timeMult)) {
+			_speed.X = (IsFacingLeft() ? -1.0f : 1.0f) * DefaultSpeed;
 		}
 
 		if (Random().NextFloat() < 0.002f * timeMult) {
@@ -129,7 +119,7 @@ namespace Jazz2::Actors::Enemies
 		EnemyBase::OnPersistState(ar);
 
 		// A lizard that fell from a copter is spawned falling again, it may have landed since
-		ar.Flags8(_stuck, _isFalling);
+		ar.Bool(_isFalling);
 	}
 
 	void Lizard::OnUpdateHitbox()
@@ -164,7 +154,7 @@ namespace Jazz2::Actors::Enemies
 		CreateParticleDebrisOnPerish(collider);
 		_levelHandler->PlayCommonSfx("Splat"_s, Vector3f(_pos.X, _pos.Y, 0.0f));
 
-		TryGenerateRandomDrop();
+		TryGenerateRandomDrop(collider);
 
 		return EnemyBase::OnPerish(collider);
 	}

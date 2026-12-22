@@ -5,8 +5,6 @@
 #include "../Weapons/ShotBase.h"
 #include "../Weapons/TNT.h"
 
-#include "../../../nCine/Base/Random.h"
-
 namespace Jazz2::Actors::Solid
 {
 	AmmoCrate::AmmoCrate()
@@ -40,6 +38,7 @@ namespace Jazz2::Actors::Solid
 		if (_isWeaponCrate) {
 			AddContent(EventType::Ammo, 5, &details.Params[0], 1);
 		}
+		AddExtraContent(EventParamsReader(details));
 
 		switch (weaponType) {
 			case WeaponType::Bouncer: async_await RequestMetadataAsync("Object/Crate/AmmoBouncer"_s); break;
@@ -91,38 +90,16 @@ namespace Jazz2::Actors::Solid
 
 	bool AmmoCrate::OnPerish(ActorBase* collider)
 	{
+		GiveScore(collider, _isWeaponCrate ? 300 : ContainerScore);
+
 		SetState(ActorState::CollideWithTileset | ActorState::CollideWithOtherActors | ActorState::ApplyGravitation, false);
 
 		CreateParticleDebrisOnPerish(ParticleDebrisEffect::Standard, Vector2f::Zero);
 
 		PlaySfx("Break"_s);
 
-		if (_content.empty()) {
-			// Random Ammo create
-			SmallVector<WeaponType, (std::int32_t)WeaponType::Count> weaponTypes;
-			auto players = _levelHandler->GetPlayers();
-			for (auto* player : players) {
-				if (player->GetHealth() <= 0) {
-					continue;
-				}
-
-				const auto playerAmmo = player->GetWeaponAmmo();
-				for (std::int32_t i = 1; i < (std::int32_t)WeaponType::Count; i++) {
-					if (playerAmmo[i] > 0 && _levelHandler->GetWeaponDefinition(WeaponType(i)).Options.ComesFromGunCrates) {
-						weaponTypes.push_back((WeaponType)i);
-					}
-				}
-			}
-
-			if (weaponTypes.empty()) {
-				weaponTypes.push_back(WeaponType::Bouncer);
-			}
-
-			std::int32_t n = Random().Next(4, 8);
-			for (std::int32_t i = 0; i < n; i++) {
-				std::uint8_t weaponType = (std::uint8_t)weaponTypes[Random().Next(0, (std::uint32_t)weaponTypes.size())];
-				AddContent(EventType::Ammo, 1, &weaponType, sizeof(weaponType));
-			}
+		if (!_isWeaponCrate) {
+			AddRandomAmmo(collider);
 
 			CreateSpriteDebris((AnimState)1, 3);
 			CreateSpriteDebris((AnimState)2, 2);

@@ -42,6 +42,7 @@ namespace Jazz2::Actors
 	namespace Environment
 	{
 		class Bird;
+		class Cheshire;
 		class RollingRock;
 		class SwingingVine;
 		class SteamNote;
@@ -80,6 +81,7 @@ namespace Jazz2::Actors
 #if defined(WITH_MULTIPLAYER)
 		friend class Jazz2::Multiplayer::MpLevelHandler;
 #endif
+		friend class Environment::Cheshire;
 		friend class Environment::RollingRock;
 		friend class Environment::SwingingVine;
 		friend class Environment::SteamNote;
@@ -368,6 +370,8 @@ namespace Jazz2::Actors
 		virtual bool AddHealth(std::int32_t amount);
 		/** @brief Returns lives */
 		std::int32_t GetLives() const;
+		/** @brief Returns the number of lives as the HUD shows it, outside of Reforged without the current one, as in the original */
+		std::int32_t GetShownLives() const;
 		/** @brief Adds lives */
 		virtual bool AddLives(std::int32_t count);
 		/** @brief Returns coins */
@@ -421,15 +425,31 @@ namespace Jazz2::Actors
 		/** @brief Sets duration of dizziness */
 		virtual bool SetDizzy(float timeLeft);
 		/**
-		 * @brief Throws the player away from an RF blast
+		 * @brief Throws the player away from a blast (of an RF rocket, a TNT or a bomb)
 		 *
-		 * Non-Reforged only, measured in the original.
+		 * The speed is half of the way from the blast to the player per tick, up to a limit on each axis, so the player
+		 * isn't moved by a blast right at its place. Measured in the original.
 		 *
-		 * @param pushLeft      Whether the player is thrown left
-		 * @param distanceSqr   Squared distance from the blast
+		 * @param blastPos      Center of the blast
+		 * @param reach         Distance the blast reaches to
 		 * @return              `false` if the blast was too far away
 		 */
-		bool ApplyBlastKnockback(bool pushLeft, float distanceSqr);
+		bool ApplyBlastPush(Vector2f blastPos, float reach);
+		/** @brief Holds the current horizontal speed for the specified time (in frames) as after a blast, see @ref ApplyBlastPush() */
+		void HoldBlastSpeed(float timeLeft);
+		/**
+		 * @brief Throws the player away as the hits of some enemies do
+		 *
+		 * Outside of Reforged, the player can still turn, shoot and stomp on the way. Measured in the original.
+		 *
+		 * @param speed             Speed the player is thrown at
+		 * @param controlLossTime   Frames the speed is held for and the player can't steer or jump
+		 */
+		void ThrowAway(Vector2f speed, float controlLossTime);
+		/** @brief Returns `true` if the player blinks, being protected after a respawn or a hit */
+		bool IsBlinking() const;
+		/** @brief Returns strength of the next flame of the powered-up Toaster, 2 and 1 take turns as in the original */
+		std::int32_t GetNextToasterStrength();
 
 		/** @brief Returns active shield */
 		ShieldType GetActiveShield() const {
@@ -756,6 +776,14 @@ namespace Jazz2::Actors
 		 */
 		static constexpr float LegacyFlyRiseAccel = 0.25f * LegacyFrameRateScaleSqr;
 		/**
+		 * @brief Speed Up and Down give the flight at once, doubled with Run
+		 *
+		 * Up builds up @ref LegacyFlyRiseAccel on top of it, Down stays at it. Measured in the original.
+		 */
+		static constexpr float LegacyFlyKeySpeed = 1.0f * LegacyFrameRateScale;
+		/** @brief How much slower than @ref LegacyFlyKeySpeed a climb starts, gravity included */
+		static constexpr float LegacyFlyClimbDelay = 0.3125f * LegacyFrameRateScale;
+		/**
 		 * @brief Deceleration of a climb once Up is released, until it reaches zero
 		 *
 		 * Different from @ref LegacyRiseGravityReleased. Measured in the original.
@@ -763,32 +791,23 @@ namespace Jazz2::Actors
 		static constexpr float LegacyFlyRiseBrake = 0.75f * LegacyFrameRateScaleSqr;
 		/** @brief Deceleration of a climb while Jump is held */
 		static constexpr float LegacyFlyRiseBrakeHeld = 0.25f * LegacyFrameRateScaleSqr;
-		/**
-		 * @brief Descent speed while Down is held
-		 *
-		 * Assigned outright, not accelerated towards.
-		 */
-		static constexpr float LegacyFlyDescentSpeed = 1.0625f * LegacyFrameRateScale;
+
 		/** @brief Downward acceleration once the flight is actually falling, to @ref LegacyFlyTerminalSpeed */
 		static constexpr float LegacyFlyFallAccel = 0.0625f * LegacyFrameRateScaleSqr;
 		/** @brief Terminal speed of the flight's unpowered descent */
 		static constexpr float LegacyFlyTerminalSpeed = 12.0f * LegacyFrameRateScale;
-		/**
-		 * @brief How long a ride on the lizard copter lasts outside Reforged
-		 *
-		 * A plain timer. The rest of the ride shares the flying carrot's model.
-		 */
-		static constexpr float LegacyLizardCopterDuration = 279.0f / LegacyFrameRateScale;
 		/** @brief How long the sugar rush lasts, 1400 ticks of the original */
 		static constexpr float SugarRushDuration = 1400.0f / LegacyFrameRateScale;
 		/** @brief How long the invincibility carrot protects, 1050 ticks of the original */
 		static constexpr float InvincibleCarrotDuration = 1050.0f / LegacyFrameRateScale;
 		/** @brief How long the energy carrot protects, 70 ticks of the original */
 		static constexpr float EnergyCarrotInvulnerability = 70.0f / LegacyFrameRateScale;
+		/** @brief How often the Seeker and the RF fire while Fire is held, only in Reforged, in frames */
+		static constexpr float RocketHoldInterval = 120.0f;
+		/** @brief The same for the TNT */
+		static constexpr float TNTHoldInterval = 60.0f;
 		/** @brief Speed above which the player breaks a speed tile, 8 px per tick of the original */
 		static constexpr float SpeedTileThreshold = 8.0f * LegacyFrameRateScale;
-		/** @brief Number of gems of the total that give a life */
-		static constexpr std::int32_t GemsPerLife = 100;
 		/**
 		 * @brief How long the flight lasts, practically until it is cancelled
 		 *
@@ -950,30 +969,16 @@ namespace Jazz2::Actors
 		/** @brief How long a non-Reforged uppercut drives before ordinary gravity resumes */
 		static constexpr float LegacyUppercutTicks = 30.0f / LegacyFrameRateScale;
 		/**
-		 * @brief Speed a non-Reforged RF blast throws the player at
+		 * @brief Most horizontal speed a blast throws the player at, in px per tick
 		 *
-		 * Held for @ref LegacyRFBlastHoldTicks with friction and direction keys suppressed, then it decelerates
+		 * Held for @ref BlastPushHoldTime with friction and direction keys suppressed, then it decelerates
 		 * like after a sidekick. Measured in the original.
 		 */
-		static constexpr float LegacyRFBlastSpeed = 8.0f * LegacyFrameRateScale;
-		/** @brief Upward kick a non-Reforged RF blast gives a player who is off the ground */
-		static constexpr float LegacyRFBlastRiseSpeed = 12.0f * LegacyFrameRateScale;
-		/**
-		 * @brief Upward kick the same blast gives a player standing on the floor, at zero range
-		 *
-		 * Grows with the range, a linear fit of the measurement in the original.
-		 */
-		static constexpr float LegacyRFBlastLiftBase = 0.646f * LegacyFrameRateScale;
-		/** @brief How much @ref LegacyRFBlastLiftBase grows per pixel of range */
-		static constexpr float LegacyRFBlastLiftSlope = 0.1732f * LegacyFrameRateScale;
-		/** @brief How long a non-Reforged RF blast holds the thrown speed before friction resumes */
-		static constexpr float LegacyRFBlastHoldTicks = 30.0f / LegacyFrameRateScale;
-		/**
-		 * @brief How close to a non-Reforged RF blast the player has to be to be thrown by it
-		 *
-		 * Distance from the shot, not from the wall. No lower bound.
-		 */
-		static constexpr float LegacyRFBlastReach = 32.0f;
+		static constexpr float BlastPushMaxSpeedX = 8.0f;
+		/** @brief Most vertical speed a blast throws the player at, in px per tick */
+		static constexpr float BlastPushMaxSpeedY = 12.0f;
+		/** @brief How long a blast holds the thrown speed before friction resumes */
+		static constexpr float BlastPushHoldTime = 30.0f / LegacyFrameRateScale;
 		/** @brief Ticks of held fire between two shots without fast fire pickups, less one */
 		static constexpr float FireBaseHoldTicks = 35.0f;
 		/** @brief Ticks one fast fire pickup takes off the held fire interval */
@@ -990,9 +995,15 @@ namespace Jazz2::Actors
 		static constexpr std::uint16_t ToasterTicksPerAmmo = 32;
 		/** @brief Frames between two shots of a shield */
 		static constexpr float ShieldFireInterval = 9.0f / LegacyFrameRateScale;
-		/** @brief Distance in px from the player's centre to a wall an RF rocket's start is measured at */
-		static constexpr float RFStartHalfWidth = 9.0f;
-		/** @brief Pixels above the player's origin an upward shot starts */
+		/**
+		 * @brief Where the original has the player's centre against the player's origin here
+		 *
+		 * Everything the original places at the player or at its gun starts moved by it, measured in the original.
+		 */
+		static constexpr float LegacyOriginOffsetX = 1.0f;
+		/** @copydoc LegacyOriginOffsetX */
+		static constexpr float LegacyOriginOffsetY = 3.0f;
+		/** @brief Pixels above the player's centre an upward shot starts */
 		static constexpr float UpShotSpawnOffsetY = 8.0f;
 		/** @brief Non-Reforged sidekick launch speed for Spaz */
 		static constexpr float LegacySpazSidekickSpeed = 16.0f * LegacyFrameRateScale;
@@ -1002,6 +1013,14 @@ namespace Jazz2::Actors
 		 * Afterwards the speed snaps to the walk cap and the ordinary deceleration stops him.
 		 */
 		static constexpr float LegacySpazSidekickDistance = 440.0f;
+		/** @brief How long Spaz's non-Reforged sidekick lifts him, in original ticks */
+		static constexpr float LegacySpazKickLiftTicks = 10.5f;
+		/** @brief Rise the lift of Spaz's non-Reforged sidekick starts at, in pixels per original tick */
+		static constexpr float LegacySpazKickLiftSpeed = 1.3125f;
+		/** @brief How fast the lift of Spaz's non-Reforged sidekick fades */
+		static constexpr float LegacySpazKickLiftDecay = 0.0625f;
+		/** @brief How far down Spaz looks for the ground once the lift of a non-Reforged sidekick ends */
+		static constexpr std::int32_t LegacySpazKickLiftHeight = 9;
 		/**
 		 * @brief Remainder of a sidekick's distance that counts as none left
 		 *
@@ -1075,6 +1094,8 @@ namespace Jazz2::Actors
 		static constexpr float HPoleKeepRunningTime = 60.0f;
 		/** @brief How long a pole's launch takes control away from the player */
 		static constexpr float PoleLaunchControlTimeout = 4.0f;
+		/** @brief How long the direction keys do nothing after a non-Reforged vertical pole's launch, measured in the original */
+		static constexpr float LegacyPoleSteerLockTime = 35.0f / LegacyFrameRateScale;
 		/**
 		 * @brief How long the non-Reforged horizontal pole refuses the crouch after its launch
 		 *
@@ -1090,7 +1111,7 @@ namespace Jazz2::Actors
 		/**
 		 * @brief Fastest a non-Reforged player descends while inside a float-up area
 		 *
-		 * Caps the movement, not the speed, so it also slows a buttstomp. Measured in the original.
+		 * Caps the movement, not the speed, so it also slows a buttstomp or a fast fall. Measured in the original.
 		 */
 		static constexpr float LegacyFloatUpFallCap = 4.0f * LegacyFrameRateScale;
 		/**
@@ -1109,8 +1130,8 @@ namespace Jazz2::Actors
 		 * Applied until the speed is below @ref LegacyWaterCoastStop. Measured in JJ2+.
 		 */
 		static constexpr float LegacyWaterCoast = 31.0f / 32.0f;
-		/** @brief Horizontal speed under water below which the coasting stops at once */
-		static constexpr float LegacyWaterCoastStop = 0.75f * LegacyFrameRateScale;
+		/** @brief Horizontal speed under water that counts as stopped */
+		static constexpr float LegacyWaterCoastStop = (1.0f / 64.0f) * LegacyFrameRateScale;
 		/**
 		 * @brief Pixels each wind tile around a non-Reforged player moves it per unit of its strength
 		 *
@@ -1124,23 +1145,12 @@ namespace Jazz2::Actors
 		 */
 		static constexpr float LegacyBeltFactor = 1.0f * LegacyFrameRateScale;
 		/**
-		 * @brief Speed a non-Reforged accelerating belt drives the player to, per unit of strength
+		 * @brief Speed a non-Reforged accelerating belt adds every tick, per unit of its strength
 		 *
-		 * Unlike the other belts, it ramps the speed up and then holds it.
+		 * Unlike the other belts, it works on the speed, which it holds this much above the walk or dash cap.
+		 * Measured in the original.
 		 */
-		static constexpr float LegacyAccBeltSpeed = 1.5f * LegacyFrameRateScale;
-		/**
-		 * @brief How much an accelerating belt adds per tick, per unit of strength
-		 *
-		 * Applied after the brake, otherwise the steady state falls one friction step short.
-		 */
-		static constexpr float LegacyAccBeltStep = 0.5f * LegacyFrameRateScaleSqr;
-		/**
-		 * @brief Strength a non-Reforged accelerating belt gains while Run is held
-		 *
-		 * Raises only the target speed, by a flat amount. Measured in the original.
-		 */
-		static constexpr std::int32_t LegacyAccBeltRunBonus = 8;
+		static constexpr float LegacyAccBeltFactor = 1.0f * LegacyFrameRateScale;
 		/**
 		 * @brief Speed a non-Reforged carry clamps to when it ends with Run held
 		 *
@@ -1327,6 +1337,12 @@ namespace Jazz2::Actors
 		float _copterAirTime = 0.0f;
 		// Ticks Jump has been up as the original counts them for the copter, see LegacyCopterHeldJumpTicks
 		float _copterJumpTicks;
+		// Speed the held Up has built up on top of LegacyFlyKeySpeed
+		float _flyClimbSpeed;
+		// What is left of LegacyLiftJumpTicks, in original ticks
+		float _liftJumpLeft;
+		// Bird brought from the previous level that isn't spawned yet, see PlayerCarryOver::Bird
+		std::uint8_t _carriedBird;
 		// Ticks until Lori's kick repeats, 0 when none is pending
 		float _loriKickRepeatLeft = 0.0f;
 		float _checkpointLight = 1.0f;
@@ -1335,7 +1351,6 @@ namespace Jazz2::Actors
 		float _sugarRushLeft = 0.0f, _sugarRushStarsTime = 0.0f;
 		float _shieldSpawnTime = ShieldDisabled;
 		float _gemsTimer = 0.0f;
-		std::int32_t _gemLifeMilestone = -1;
 		float _bonusWarpTimer = 0.0f;
 		float _suspendTime = 0.0f;
 		float _invulnerableTime = 0.0f;
@@ -1350,8 +1365,10 @@ namespace Jazz2::Actors
 		float _sidekickDistanceLeft = 0.0f;
 		/** @brief Time in the current non-Reforged sidekick, for Lori's ramp */
 		float _sidekickTime = 0.0f;
-		/** @brief Remaining RF blast hold of the horizontal speed, friction and input ignored */
+		/** @brief Remaining hold of the horizontal speed after a blast, friction and input ignored */
 		float _rfBlastLeft = 0.0f;
+		/** @brief Tick of the last blast that threw the player */
+		std::int32_t _blastTick;
 		/** @brief Remaining non-Reforged uppercut drive, gravity almost off */
 		float _uppercutTimeLeft = 0.0f;
 		float _lastPoleTime = 0.0f;
@@ -1368,7 +1385,9 @@ namespace Jazz2::Actors
 		float _activeShieldTime = 0.0f;
 		float _weaponFlareTime = 0.0f;
 		float _weaponCooldown = 0.0f;
-		std::int32_t _pepperAim = 0;
+		/** @brief Frames since the last shot, a switch to another weapon counts its interval from it */
+		float _timeSinceFire;
+		std::int32_t _pepperAim = 512;
 		// Bird steering acceleration, wound up by a held direction and zeroed on release
 		float _birdAccelX = 0.0f;
 		// Time a bird has sat still on the floor (perches it), and time left of the current perched pose
@@ -1391,6 +1410,8 @@ namespace Jazz2::Actors
 		SuspendType _suspendType = SuspendType::None;
 		ShieldType _activeShield = ShieldType::None;
 		WeaponType _currentWeapon = WeaponType::Blaster;
+		// Weapon `_weaponCooldown` is of
+		WeaponType _cooldownWeapon;
 		// Continuous weapon whose looping sound is playing, or WeaponType::Unknown; a dedicated server has no `_weaponSound`
 		WeaponType _weaponSoundType = WeaponType::Unknown;
 		WeaponWheelState _weaponWheelState = WeaponWheelState::Hidden;
@@ -1398,6 +1419,8 @@ namespace Jazz2::Actors
 		StopPhase _stopPhase = StopPhase::None;
 		// Gem pickup pitch step, resets after a while without gems
 		std::uint8_t _gemsPitch = 0;
+		// Strength of the last flame of the powered-up Toaster, 1 or 2
+		std::uint8_t _toasterStrength;
 		// Perched pose on screen (0-8), 0 for none yet
 		std::int8_t _birdPose : 5;
 		// Vertical direction of the beak charge (-1 up, 1 down, 0 level), applied next frame
@@ -1447,6 +1470,8 @@ namespace Jazz2::Actors
 		 * Such a launch isn't held to @ref LegacyAppliedSpeedCap, unlike a spring's.
 		 */
 		bool _hPoleCarry : 1;
+		/** @brief Whether the carry of @ref _hPoleCarry came from an enemy instead, the facing doesn't follow it then, see @ref ThrowAway() */
+		bool _thrownCarry : 1;
 		/**
 		 * @brief Whether the carry @ref _keepRunningTime is counting down came out of a spring
 		 *
@@ -1464,7 +1489,7 @@ namespace Jazz2::Actors
 		/** @brief Whether the held pole was reached off a spring, which picks its launch's rise gravity */
 		bool _poleEnteredOnSpring : 1;
 		/**
-		 * @brief Whether the current non-Reforged ascent came out of a float-up area
+		 * @brief Whether the current non-Reforged ascent isn't a jump's, e.g., out of a float-up area or off an enemy
 		 *
 		 * Its rise gravity follows the live jump key rather than @ref _jumpReleased.
 		 */
@@ -1479,6 +1504,8 @@ namespace Jazz2::Actors
 		bool _inGravityFlipArea : 1;
 		bool _inGravityFlipAreaPrev : 1;
 		bool _weaponAllowed : 1;
+		// A missile was already fired by the current press of Fire
+		bool _missileFired : 1;
 		// Bird is perched, and stands on the taller perch box (refused under a low ceiling)
 		bool _birdPerched : 1;
 		bool _birdStanding : 1;
@@ -1535,6 +1562,8 @@ namespace Jazz2::Actors
 
 		/** @brief Reduces remaining shield time when a hit is absorbed (only if more than @p time remains) */
 		virtual void DecreaseShieldTime(float time);
+		/** @brief Returns the health carrots fill the player up to, they're refused at it */
+		virtual std::int32_t GetHealthLimit() const;
 
 		/**
 		 * @brief Called each frame while the player is in @ref PlayerType::Spectate mode
@@ -1567,6 +1596,14 @@ namespace Jazz2::Actors
 		static float GetFireIntervalFrames(std::int32_t fastFire);
 		/** @brief Returns the interval of a held fire of the player in frames, by its fast fires or the delay a script set */
 		float GetFastFireIntervalFrames() const;
+		/** @brief Returns the interval of a held fire of a custom weapon in frames */
+		float GetCustomFireIntervalFrames(const WeaponDefinition& definition) const;
+		/** @brief Returns `true` if a weapon that fires once per press may fire, a switch to it with Fire held counts as a press, in Reforged also every @p holdInterval frames of holding it (0 for never) */
+		bool CanFireMissile(float holdInterval);
+		/** @brief Spends the press of Fire for a weapon that fires once per press, returns `false` if it's spent already */
+		bool TryUseMissilePress(float holdInterval = 0.0f);
+		/** @brief Remembers that a weapon was just fired, for the cooldown of the weapon the player switches to */
+		void OnWeaponFired(WeaponType weaponType);
 		/** @brief Emits weapon flare after firing */
 		virtual void EmitWeaponFlare();
 		/** @brief Sets current weapon */
@@ -1579,6 +1616,20 @@ namespace Jazz2::Actors
 		static constexpr float PlayerBumpMaxSeparationPerFrame = 4.0f;
 		static constexpr float PlayerBumpRestitution = 0.5f;
 		static constexpr float PlayerBumpMinSeparationSpeed = 5.0f;
+		/** @brief Horizontal distance two non-Reforged players bump at and are parted to */
+		static constexpr float LegacyPlayerBumpDistanceX = 16.0f;
+		/** @brief Vertical distance below which two non-Reforged players bump */
+		static constexpr float LegacyPlayerBumpDistanceY = 24.0f;
+		/** @brief Launch speed of a non-Reforged player thrown up by the one it stands on */
+		static constexpr float LegacyPlayerBoostSpeed = 16.0f * LegacyFrameRateScale;
+		/** @brief How far a non-Reforged player thrown up by another one is lifted at once */
+		static constexpr float LegacyPlayerBoostLift = 4.0f;
+		/** @brief How long Jump does nothing else for a non-Reforged player who threw another one up, in original ticks */
+		static constexpr float LegacyLiftJumpTicks = 40.0f;
+		/** @brief How long a non-Reforged player dips after throwing another one up, in original ticks */
+		static constexpr float LegacyLiftDipTicks = 8.0f;
+		/** @brief Launch speed of the hop that follows the dip */
+		static constexpr float LegacyLiftHopSpeed = 6.0f * LegacyFrameRateScale;
 		// How far the upper player sinks into the one below, so a stack looks connected
 		static constexpr float PlayerStackSinkDepth = 4.0f;
 
@@ -1776,8 +1827,14 @@ namespace Jazz2::Actors
 		static constexpr float LegacyHurtHopSpeed = 4.0f * LegacyFrameRateScale;
 		/** @brief Longest the hurt pose keeps the player unhittable and out of control (original 69 ticks) */
 		static constexpr float LegacyHurtPoseTime = 69.0f / LegacyFrameRateScale;
+		/** @brief How long the hurt pose of Jazz lasts, the blinking starts after it (original 46 ticks) */
+		static constexpr float LegacyJazzHurtPoseTime = 46.0f / LegacyFrameRateScale;
+		/** @brief The same for Spaz and Lori (original 56 ticks) */
+		static constexpr float LegacySpazHurtPoseTime = 56.0f / LegacyFrameRateScale;
 		/** @brief Blinking protection after a death respawn (original 350 ticks) */
 		static constexpr float LegacyRespawnProtectTime = 350.0f / LegacyFrameRateScale;
+		/** @brief How long the player is protected at the start of a level, measured in the original */
+		static constexpr float LegacyLevelStartProtectTime = 210.0f / LegacyFrameRateScale;
 		/** @brief Speed cap of a dizzy player (original 2 px/tick) */
 		static constexpr float LegacyDizzySpeed = 2.0f * LegacyFrameRateScale;
 		/** @brief How long a frog cannot walk after its tongue (original 69 ticks) */
@@ -1800,6 +1857,8 @@ namespace Jazz2::Actors
 		static constexpr float LegacyAirboardDive = 0.625f * LegacyFrameRateScaleSqr;
 		/** @brief Extra acceleration Run adds to the airboard's vertical keys (original 0.25 px/tick^2) */
 		static constexpr float LegacyAirboardRunBonus = 0.25f * LegacyFrameRateScaleSqr;
+		/** @brief Climbing speed of the airboard with Up but neither Jump nor Run held (original 1.0625 px/tick) */
+		static constexpr float LegacyAirboardClimbSpeed = 1.0625f * LegacyFrameRateScale;
 		/**
 		 * @brief Ticks of pressing on a wall before the non-Reforged push pose shows
 		 *
@@ -1848,8 +1907,8 @@ namespace Jazz2::Actors
 		static constexpr float BirdStandingDrop = 8.0f;
 		// How far the bird's body reaches either side of its centre
 		static constexpr float BirdHalfWidth = 10.0f;
-		// Angle below the first shot of the second bird's pair, in radians
-		static constexpr float BirdShotSpread = 0.2f;
+		// Angle below the ordinary shot the second bird fires the other one at, in radians
+		static constexpr float BirdShotSpread = 0.201f;
 
 		void UpdateAnimation(float timeMult);
 		// Which of the three sliding-to-a-halt poses the current speed calls for, 0 for none
@@ -1884,10 +1943,6 @@ namespace Jazz2::Actors
 		void LeaveBirdPerch();
 		// Plays the perched poses one after another
 		void UpdateBirdPerchPose(float timeMult);
-		// Fires the second bird's pair of shots for one round of ammo, only from FireCurrentWeapon()
-		void FireBirdShots();
-		template<typename T, WeaponType weaponType>
-		void FireBirdShotPair(float spread);
 		// Sets up or removes bird flight after a morph
 		void ApplyBirdMorph(PlayerType playerTypePrevious);
 		// Returns the metadata for the given type, or nullptr; doesn't change the player
@@ -1924,7 +1979,7 @@ namespace Jazz2::Actors
 		// Drives the horizontal speed of a copter flight with CharacterProfile::CopterSpeedX
 		void ApplyCopterPush(float timeMult);
 		// An ordinary jump from the ground, shared with the one-way relaunch
-		void BeginStandardJump(float timeMult);
+		void BeginStandardJump(float timeMult, bool isOffVine = false);
 		// Whether the player is rising through a one-way platform, still ground for the original's jump test (non-Reforged)
 		bool IsOnLegacyOneWayFloor();
 		// Whether solid or one-way ground is directly under the feet, asked of the tileset where `ActorState::CanJump` was cleared
@@ -1941,6 +1996,8 @@ namespace Jazz2::Actors
 		// Switches to a shooting pose that has a muzzle, so the shot doesn't start at a pose's hotspot
 		bool SetShootingAnimation();
 		bool GetGunspotOffset(Vector2i& offset) const;
+		// Angle the second bird fires the other shot of a pair lower by, the way it faces
+		float GetBirdShotTilt() const;
 
 	public:
 		/** @brief Clears all run-in-place rev-up state */
@@ -1972,10 +2029,18 @@ namespace Jazz2::Actors
 		std::int32_t GetSlideStrength() const;
 		// Signed strength of the accelerating belt below the player (negative pulls left), 0 for none
 		std::int32_t GetAccBeltStrength() const;
+		// Applies the non-Reforged accelerating belt, after the brake or the acceleration of the frame
+		void ApplyAccBelt(float timeMult);
 		// Advances the dash grace and snaps back to the walk cap when it lapses
 		void UpdateDashState(float timeMult);
 		// Clears non-Reforged movement state that outlives a frame, on respawn or warp
 		void ResetLegacyMovementState();
+		// Makes the rise of a launch other than a jump slow as after a released jump
+		void OnThrown();
+		// Returns true while a horizontal pole, a blast or an enemy carries the player, who can't jump then outside of Reforged
+		bool IsThrown() const;
+		// Turns a carried player by the direction held
+		void TurnByKeys();
 		/**
 		 * @brief Whether a crouch-launched special move may start this frame
 		 *
@@ -1984,6 +2049,8 @@ namespace Jazz2::Actors
 		bool IsSpecialMoveCrouchReady() const;
 		void HandleSpecialJump(float timeMult);
 		void HandleWeaponFire(bool areaWeaponAllowed);
+		// Counts the cooldown of a weapon just switched to from the last shot, as in the original
+		void CarryWeaponCooldown();
 		void OnHandleWater();
 		void OnHandleAreaEvents(float timeMult, bool& areaWeaponAllowed, std::int32_t& areaWaterBlock);
 		// The original hurts by any overlap of the body with the solid part of a hurt tile, not only when landing or bumping
@@ -2012,8 +2079,8 @@ namespace Jazz2::Actors
 		void SwitchToNextWeapon();
 		// Picks the nearest lower weapon with ammo after one ran out
 		void SwitchToLowerWeapon();
-		// Moves the start of a shot to where the original starts it
-		void ApplyShotSpawnPoint(Vector3i& initialPos, Vector2f gunspotPos) const;
+		// Moves the start of a shot and the muzzle to where the original has them
+		void ApplyShotSpawnPoint(Vector3i& initialPos, Vector2f& gunspotPos) const;
 		template<typename T, WeaponType weaponType>
 		void FireWeapon(float cooldownBase, float cooldownUpgrade, bool emitFlare = false);
 		void FireWeaponFreezer();

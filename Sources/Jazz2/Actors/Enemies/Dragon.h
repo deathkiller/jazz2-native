@@ -35,6 +35,9 @@ namespace Jazz2::Actors::Enemies
 		{
 			DEATH_RUNTIME_OBJECT(EnemyBase);
 
+		public:
+			bool OnHandleCollision(ActorBase* other) override;
+
 		protected:
 			Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 			EventType GetPersistentType() const override;

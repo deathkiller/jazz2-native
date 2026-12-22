@@ -146,6 +146,8 @@ namespace Jazz2
 		 * health synchronized from the server instead of reading the local boss actor.
 		 */
 		virtual bool GetActiveBossHealth(std::int32_t& health, std::int32_t& maxHealth) const = 0;
+		/** @brief Returns `true` from the moment a boss was activated until its fight is over, not known on a client of an online session */
+		virtual bool IsBossActive() const = 0;
 
 		/** @brief Returns list of actors (objects) */
 		virtual ArrayView<const std::shared_ptr<Actors::ActorBase>> GetActors() const = 0;
@@ -255,8 +257,11 @@ namespace Jazz2
 		 * @brief Called after a server-side force/knockback is applied to a player
 		 *
 		 * Allows the change to be synchronized to the owning client in a non-local session.
+		 *
+		 * @param player            Player that was pushed
+		 * @param controlLossTime   Frames the player can't steer for, see @ref Actors::Player::ThrowAway()
 		 */
-		virtual void HandlePlayerPushed(Actors::Player* player) = 0;
+		virtual void HandlePlayerPushed(Actors::Player* player, float controlLossTime = 0.0f) = 0;
 		/** @brief Called when a player fires a weapon, returns `true` if its shots were fired by something else (a level script) */
 		virtual bool HandlePlayerFire(Actors::Player* player, WeaponType weaponType) = 0;
 		/** @brief Returns what the level makes of a weapon (see @ref Formats::WeaponsChunk) */

@@ -23,6 +23,9 @@ namespace Jazz2::Actors::Enemies
 		static void Preload(const ActorActivationDetails& details);
 
 		bool OnHandleCollision(ActorBase* other) override;
+		float GetAttackProtectionTime(bool isSpecialMove) const override {
+			return 70.0f / TicksPerFrame;
+		}
 
 		/** @brief Returns `true` while it runs after a player that touched or shot it */
 		bool IsAttacking() const {
@@ -32,9 +35,6 @@ namespace Jazz2::Actors::Enemies
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
-		float GetTurnLookAhead() const override {
-			return 34.0f;
-		}
 		void OnUpdateHitbox() override;
 		bool OnPerish(ActorBase* collider) override;
 		void OnPersistState(ActorStateArchive& ar) override;
@@ -43,7 +43,6 @@ namespace Jazz2::Actors::Enemies
 		float _attackTime;
 		float _noiseCooldown;
 		std::weak_ptr<ActorBase> _attackTarget;
-		bool _stuck;
 
 		void StartAttack(Player* player);
 		void EndAttack();
