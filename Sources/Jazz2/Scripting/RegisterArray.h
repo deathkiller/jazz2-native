@@ -97,6 +97,8 @@ namespace Jazz2::Scripting
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		mutable int refCount;
 		mutable bool gcFlag;
+		// The elements are being compared by the script, which must not take them away
+		bool isSorting;
 		asITypeInfo* objType;
 		SArrayBuffer* buffer;
 		std::int32_t elementSize;
@@ -117,6 +119,7 @@ namespace Jazz2::Scripting
 		void  Swap(void* a, void* b);
 		void  Precache();
 		bool  CheckMaxSize(std::uint32_t numElements);
+		bool  CheckNotSorting();
 		void  Resize(std::int32_t delta, std::uint32_t at);
 		void  CreateBuffer(SArrayBuffer** buf, std::uint32_t numElements);
 		void  DeleteBuffer(SArrayBuffer* buf);

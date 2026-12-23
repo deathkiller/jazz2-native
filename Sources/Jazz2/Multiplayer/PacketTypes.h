@@ -24,33 +24,48 @@ namespace Jazz2::Multiplayer
 		
 		Identifies the kind of message sent in the client-to-server direction, covering connection setup
 		(ping, authentication), level and chat handshakes, and periodic player state and input updates.
+
+		Types that belong together share a block of numbers, the same one as in @ref ServerPacketType. A new type
+		goes to a free number of its block. Only one byte is sent, so the highest number is 255.
 	*/
 	enum class ClientPacketType
 	{
-		Null,						/**< Empty packet */
-		Ping,						/**< Ping request to measure round trip time */
+		Null,							/**< Empty packet */
 
-		Rpc = 3,					/**< Remote procedure call forwarded to a scripted actor */
+		// Basics
+		Ping = 1,						/**< Ping request to measure round trip time */
+		Secure,							/**< Another packet that is encrypted, see @ref SecureChannel */
+		Rpc,							/**< Event of an actor, only servers send it now, see @ref ServerPacketType::Rpc */
 
-		Auth = 10,					/**< Authentication request */
-		LevelReady,					/**< Notifies the server that the level finished loading */
-		ChatMessage,				/**< Chat message sent to the server */
-		ValidateAssetsResponse,		/**< Response to a server request to validate required assets */
+		// Connection
+		Hello = 10,						/**< First message of a client with its version and a one-time key, see @ref ConnectionHandshake. Its number can never change, incompatible versions are recognized by it */
+		Auth,							/**< Authentication request, always encrypted, see @ref AuthRequest */
 
-		ForceResyncActors = 20,		/**< Requests the server to resynchronize all actors */
+		// Administration and messages
+		AdminRequest = 20,				/**< Request of an admin, always encrypted, see @ref AdminRequestType */
+		ChatMessage,					/**< Chat message sent to the server */
 
-		PlayerReady = 30,			/**< Notifies the server that the player is ready to spawn */
-		PlayerUpdate,				/**< Periodic update of the local player state */
-		PlayerKeyPress,				/**< Player input state */
-		PlayerChangeWeaponRequest,	/**< Requests a weapon change */
-		PlayerSpectateRequest,		/**< Requests to enable or disable spectate mode */
-		PlayerAckWarped,			/**< Acknowledges that the player has been warped */
-		PlayerChangeCharacter,		/**< Requests to change the player character */
-		PlayerChangeTeamRequest,	/**< Requests to change the player team */
-		PlayerScriptedFire,			/**< The player fired the bullets of a weapon a level script controls, see @ref Scripting::ScriptedFire */
-		PlayerScriptedHit,			/**< A bullet of a weapon a level script controls hit an object as the client saw it */
+		// Loading of a level
+		ValidateAssetsResponse = 30,	/**< Response to a server request to validate required assets */
+		LevelReady,						/**< Notifies the server that the level finished loading */
 
-		ScriptPacket = 50			/**< Data a level script sends to the server (`jjSendPacket()`) */
+		// Actors
+		ForceResyncActors = 80,			/**< Requests the server to resynchronize all actors */
+
+		// Players
+		PlayerReady = 100,				/**< Notifies the server that the player is ready to spawn */
+		PlayerUpdate,					/**< Periodic update of the local player state */
+		PlayerKeyPress,					/**< Player input state */
+		PlayerAckWarped,				/**< Acknowledges that the player has been warped */
+		PlayerChangeWeaponRequest,		/**< Requests a weapon change */
+		PlayerChangeCharacter,			/**< Requests to change the player character */
+		PlayerChangeTeamRequest,		/**< Requests to change the player team */
+		PlayerSpectateRequest,			/**< Requests to enable or disable spectate mode */
+
+		// Level scripts
+		ScriptPacket = 130,				/**< Data a level script sends to the server (`jjSendPacket()`) */
+		PlayerScriptedFire,				/**< The player fired the bullets of a weapon a level script controls, see @ref Scripting::ScriptedFire */
+		PlayerScriptedHit				/**< A bullet of a weapon a level script controls hit an object as the client saw it */
 	};
 
 	/**
@@ -59,64 +74,83 @@ namespace Jazz2::Multiplayer
 		Identifies the kind of message sent in the server-to-client direction, covering authentication and
 		asset handshakes, level loading and synchronization, actor creation and updates, and player state
 		changes pushed by the server.
+
+		The numbers are divided into blocks, see @ref ClientPacketType.
 	*/
 	enum class ServerPacketType
 	{
 		Null,							/**< Empty packet */
-		Pong,							/**< Response to a ping request */
 
-		Rpc = 3,						/**< Remote procedure call forwarded to a scripted actor */
+		// Basics
+		Pong = 1,						/**< Response to a ping request */
+		Secure,							/**< Another packet that is encrypted, see @ref SecureChannel */
+		Rpc,							/**< Event of an actor for its counterparts on the clients, see @ref Actors::ActorBase::SendPacket() */
 
-		AuthResponse = 70,				/**< Response to an authentication request */
+		// Connection
+		HelloResponse = 10,				/**< Answer to the first message of a client with a one-time key and the identity of the server, see @ref ConnectionHandshake */
 		PeerSetProperty,				/**< Sets a property of a peer */
-		ValidateAssets,					/**< Requests the client to validate its required assets */
-		StreamAsset,					/**< Streams a missing asset to the client */
 
-		LoadLevel = 80,					/**< Requests the client to load a level */
-		LevelSetProperty,				/**< Sets a property of the current level */
+		// Administration and messages
+		AdminResponse = 20,				/**< Answer to an admin, always encrypted, see @ref AdminResponseType */
+		ChatMessage,					/**< Chat message of a player or of the server console, see @ref ServerMessage for the rest */
+		ServerMessage,					/**< Alert or console line of the server, formatted by the client in its own language, see @ref ServerMessageType */
+
+		// Loading of a level
+		ValidateAssets = 30,			/**< Requests the client to validate its required assets */
+		StreamAsset,					/**< Streams a missing asset to the client */
+		LoadLevel,						/**< Requests the client to load a level */
 		ShowInGameLobby,				/**< Requests the client to show the in-game lobby */
 		FadeOut,						/**< Requests the client to fade out the screen */
-		PlaySfx,						/**< Plays a sound effect attached to an actor */
-		PlayCommonSfx,					/**< Plays a common sound effect at a position */
-		ChatMessage,					/**< Chat message of a player or of the server console, see @ref ServerMessage for the rest */
-		SyncTileMap,					/**< Synchronizes the state of the tile map */
-		SetTrigger,						/**< Sets the state of a trigger */
-		AdvanceTileAnimation,			/**< Advances a destructible tile animation */
-		CreateDebris,					/**< Creates particle or sprite debris */
-		StopSfx,						/**< Stops a sound effect attached to an actor, started with @ref SfxFlags::Exclusive */
-		ServerMessage,					/**< Alert or console line of the server, formatted by the client in its own language, see @ref ServerMessageType */
-		ScriptPacket,					/**< Data the level script of the server sends to the client (`jjSendPacket()`) */
-		CreateEffect,					/**< Creates a one-shot procedural effect, see @ref Effects::EffectEvent */
-		PlayScriptEffect,				/**< A sample a level script of the server played or a frame it burst, for an object only the server has */
 
-		CreateControllablePlayer = 110,	/**< Creates a player controllable by the client */
+		// State of the level
+		LevelSetProperty = 40,			/**< Sets a property of the current level */
+		SetTrigger,						/**< Sets the state of a trigger */
+		SyncTileMap,					/**< Synchronizes the state of the tile map */
+		AdvanceTileAnimation,			/**< Advances a destructible tile animation */
+
+		// Sounds and effects
+		PlaySfx = 50,					/**< Plays a sound effect attached to an actor */
+		PlayCommonSfx,					/**< Plays a common sound effect at a position */
+		StopSfx,						/**< Stops a sound effect attached to an actor, started with @ref SfxFlags::Exclusive */
+		CreateDebris,					/**< Creates particle or sprite debris */
+		CreateEffect,					/**< Creates a one-shot procedural effect, see @ref Effects::EffectEvent */
+
+		// State of the round
+		UpdatePositionsInRound = 60,	/**< Updates player positions in the current round */
+		SyncScoreboard,					/**< Sends per-player scoreboard rows (name, kills, deaths, points, ping) */
+		SyncTeamScores,					/**< Sends the per-team aggregate scores for the HUD */
+		SyncRoundResults,				/**< Sends the final round standings shown while the round is ending */
+		SyncGameModeObjects,			/**< Sends the objects of the game mode (control points, jails, heads, ...) */
+		SyncMinimapTrack,				/**< Sends the ordered track checkpoint polyline and start markers for the minimap */
+
+		// Actors
+		CreateControllablePlayer = 80,	/**< Creates a player controllable by the client */
 		CreateRemoteActor,				/**< Creates a remote actor on the client */
 		CreateMirroredActor,			/**< Creates a mirrored actor on the client */
 		DestroyRemoteActor,				/**< Destroys a remote actor on the client */
 		UpdateAllActors,				/**< Periodic update of the remote actors relevant to the peer */
 		ChangeRemoteActorMetadata,		/**< Changes metadata of a remote actor */
 		MarkRemoteActorAsPlayer,		/**< Marks a remote actor as another player */
-		UpdatePositionsInRound,			/**< Updates player positions in the current round */
-		SyncMinimapTrack,				/**< Sends the ordered track checkpoint polyline and start markers for the minimap */
-		SyncTeamScores,					/**< Sends the per-team aggregate scores for the HUD */
-		SyncScoreboard,					/**< Sends per-player scoreboard rows (name, kills, deaths, points, ping) */
-		SyncRoundResults,				/**< Sends the final round standings shown while the round is ending */
-		SyncGameModeObjects,			/**< Sends the objects of the game mode (control points, jails, heads, ...) */
-		UpdateObjectDraws,				/**< What the level script drew for the remote actors relevant to the peer, see @ref Scripting::ObjectDraw */
 
-		PlayerSetProperty = 130,		/**< Sets a property of a player */
+		// Players
+		PlayerSetProperty = 100,		/**< Sets a property of a player */
 		PlayerResetProperties,			/**< Resets all properties of a player */
 		PlayerRespawn,					/**< Respawns a player */
+		PlayerWarpIn,					/**< Warps a player into the level */
 		PlayerMoveInstantly,			/**< Moves a player instantly to a position */
-		PlayerEmitWeaponFlare,			/**< Emits a weapon flare from a player */
-		PlayerChangeWeapon,				/**< Changes the current weapon of a player */
-		PlayerTakeDamage,				/**< Applies damage to a player */
 		PlayerPush,						/**< Pushes a player */
 		PlayerActivateSpring,			/**< Activates a spring under a player */
-		PlayerWarpIn,					/**< Warps a player into the level */
-		PlayerApplyScriptChanges,		/**< Changes a level script of the server made to the player of the client, see @ref Scripting::ScriptPlayerChange */
+		PlayerTakeDamage,				/**< Applies damage to a player */
+		PlayerChangeWeapon,				/**< Changes the current weapon of a player */
+		PlayerEmitWeaponFlare,			/**< Emits a weapon flare from a player */
+
+		// Level scripts
+		ScriptPacket = 130,				/**< Data the level script of the server sends to the client (`jjSendPacket()`) */
 		PlayerScriptedFire,				/**< A player fired the bullets of a weapon a level script controls, see @ref Scripting::ScriptedFire */
-		PlayerStopScriptedBullet		/**< A bullet of a weapon a level script controls hit a player on the server, the clients end their copies of it there */
+		PlayerStopScriptedBullet,		/**< A bullet of a weapon a level script controls hit a player on the server, the clients end their copies of it there */
+		PlayerApplyScriptChanges,		/**< Changes a level script of the server made to the player of the client, see @ref Scripting::ScriptPlayerChange */
+		PlayScriptEffect,				/**< A sample a level script of the server played or a frame it burst, for an object only the server has */
+		UpdateObjectDraws				/**< What the level script drew for the remote actors relevant to the peer, see @ref Scripting::ObjectDraw */
 	};
 
 	/**
@@ -132,9 +166,44 @@ namespace Jazz2::Multiplayer
 		Connected,		/**< Peer connected */
 		Disconnected,	/**< Peer disconnected */
 		Roasted,		/**< Peer was roasted (killed) */
-		ClientID,		/**< Number the server gave the receiving peer (see @ref PeerDescriptor::ClientID) and whether it's an admin */
+		ClientID,		/**< Number the server gave the receiving peer, see @ref PeerDescriptor::ClientID */
 
 		Count			/**< Count of supported property types */
+	};
+
+	/** @brief Request type from @ref ClientPacketType::AdminRequest */
+	enum class AdminRequestType : std::uint8_t
+	{
+		Unknown,		/**< Unknown */
+
+		Login,			/**< The player wants to be an admin, by the password of a group, or by its ID if there's no password */
+		Logout,			/**< The player doesn't want to be an admin anymore */
+		OpenPage,		/**< The admin opened another page of the panel, see @ref AdminPage */
+		Execute,		/**< The admin does something from the panel, see @ref AdminAction */
+		Upload			/**< The admin sends an archive with a level pack, see @ref AdminUpload */
+	};
+
+	/** @brief Response type from @ref ServerPacketType::AdminResponse */
+	enum class AdminResponseType : std::uint8_t
+	{
+		Unknown,		/**< Unknown */
+
+		Status,			/**< What the player is allowed to do now and why it changed, see @ref AdminLoginResult */
+		Snapshot,		/**< Data of the page of the panel that is open, see @ref AdminSnapshot */
+		ActionResult,	/**< How an action of the admin ended, see @ref AdminActionResult */
+		UploadStatus	/**< How much of an upload the server has, see @ref AdminUploadStatus */
+	};
+
+	/** @brief Why the server tells a player what it's allowed to do, from @ref AdminResponseType::Status */
+	enum class AdminLoginResult : std::uint8_t
+	{
+		Unknown,			/**< The player joined, or its rights were changed on the server */
+
+		LoggedIn,			/**< The player logged in */
+		LoggedOut,			/**< The player logged out */
+		NotAdmin,			/**< The ID of the player isn't listed as an admin, a password is needed */
+		InvalidPassword,	/**< There's no group with the password */
+		TooManyAttempts		/**< There were too many attempts lately */
 	};
 
 	/**
@@ -191,6 +260,7 @@ namespace Jazz2::Multiplayer
 		FlyCheat,			/**< Whether fly-cheat behavior is active (unlimited copter flight) */
 		ModeState,			/**< Role, score, carried amount and lives defined by the game mode */
 		GravityFlipped,		/**< Whether gravity pulls the player up */
+		HeldAt,				/**< Position the player is held at without control, and for how long */
 
 		WeaponAmmo = 30,	/**< Ammo of a weapon */
 		WeaponUpgrades,		/**< Upgrades of a weapon */

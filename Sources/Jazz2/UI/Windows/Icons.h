@@ -25,8 +25,19 @@ namespace Jazz2::UI::Windows
 		Up,
 		Plus,
 		Minus,
+		ZoomIn,
+		ZoomOut,
+		/** Smaller ones for the title of a window */
+		ZoomInSmall,
+		ZoomOutSmall,
 		Folder,
 		File,
+		/** A page with hills, a level file */
+		LevelFile,
+		/** A level file with a badge of a prompt, a level with a script next to it */
+		ScriptedLevelFile,
+		/** A level file with a badge of a flag, the level an episode begins with */
+		FirstLevelFile,
 		Delete,
 		Search,
 		Info,

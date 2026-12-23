@@ -4,15 +4,6 @@
 
 namespace Jazz2::Editor
 {
-	namespace
-	{
-		// Sizes of the interface offered, in steps of 25% as the system offers its own, sizes between whole ones make the
-		// text a bit soft
-		constexpr float UiScaleStep = 0.25f;
-		constexpr float MinUiScale = 1.0f;
-		constexpr float MaxUiScale = 6.0f;
-	}
-
 	EditorSession::EditorSession(IRootController* root)
 		: _root(root), _shell(nullptr), _showPlayPath(true), _playReforged(PreferencesCache::EnableReforgedGameplay),
 			_playLedgeClimb(PreferencesCache::EnableLedgeClimb), _currentLayer(0), _showGrid(true), _maskMode(0), _showEvents(true),
@@ -567,7 +558,7 @@ namespace Jazz2::Editor
 		}
 
 		// The same view origin as the viewport uses, see PlayerViewport::UpdateCamera()
-		EditorCamera& camera = _editHandler->GetCamera();
+		Rendering::FreeCamera& camera = _editHandler->GetCamera();
 		Vector2i viewSize = camera.GetViewSize();
 		Vector2f half(viewSize.X * 0.5f, viewSize.Y * 0.5f);
 		float scale = camera.GetScale();
@@ -650,7 +641,7 @@ namespace Jazz2::Editor
 		return (_editHandler != nullptr ? _editHandler->TileMap() : nullptr);
 	}
 
-	EditorCamera* EditorSession::GetCamera()
+	Rendering::FreeCamera* EditorSession::GetCamera()
 	{
 		return (_editHandler != nullptr ? &_editHandler->GetCamera() : nullptr);
 	}
@@ -829,31 +820,14 @@ namespace Jazz2::Editor
 
 	float EditorSession::GetAutoUiScale()
 	{
-		IGfxDevice& gfxDevice = theApplication().GetGfxDevice();
-		float width = float(gfxDevice.GetDrawableWidth()), height = float(gfxDevice.GetDrawableHeight());
-
-		// By how large the system shows its own interface (its DPI), not by the size of the window, so a large screen
-		// shows more of the level instead of larger panels, while a small screen with many pixels still gets a larger
-		// interface; one pixel a unit at 100%, and only as large as still leaves room for the smallest layout of the panels
-		float systemScale = gfxDevice.GetWindowScalingFactor();
-		if (!(systemScale > 0.0f && systemScale < 16.0f)) {
-			systemScale = 1.0f;
-		}
 #if defined(DEATH_TARGET_ANDROID) || defined(DEATH_TARGET_IOS)
 		// A phone is held close, the panels may get as few units as the compact layout needs
 		constexpr float MinWidthUnits = 480.0f, MinHeightUnits = 270.0f;
 #else
 		constexpr float MinWidthUnits = 640.0f, MinHeightUnits = 360.0f;
 #endif
-		// The size of the system to the nearest step, as a density of 420 dpi would be 263%; the room for the panels is a
-		// limit, so it's rounded down
-		float fit = std::floor(std::min(width / MinWidthUnits, height / MinHeightUnits) / UiScaleStep) * UiScaleStep;
-		return std::clamp(std::min(RoundUiScale(systemScale), fit), MinUiScale, MaxUiScale);
-	}
-
-	float EditorSession::RoundUiScale(float scale)
-	{
-		return std::clamp(std::round(scale / UiScaleStep) * UiScaleStep, MinUiScale, MaxUiScale);
+		// Only as large as still leaves room for the smallest layout of the panels
+		return InterfaceScale::GetAutomatic(Vector2f(MinWidthUnits, MinHeightUnits));
 	}
 
 	void EditorSession::OnSuspend()
@@ -941,7 +915,7 @@ namespace Jazz2::Editor
 	}
 
 #if defined(WITH_MULTIPLAYER)
-	void EditorSession::ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password)
+	void EditorSession::ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password, const Uuid* expectedServerId)
 	{
 	}
 
@@ -989,7 +963,7 @@ namespace Jazz2::Editor
 		}
 		// From far away, the layers are drawn as images instead of tiles, by how many tiles are in view, which the zoom
 		// relative to how large the game shows the level tells, and how large they are on the screen
-		const EditorCamera& camera = _editHandler->GetCamera();
+		const Rendering::FreeCamera& camera = _editHandler->GetCamera();
 		float scale = camera.GetScale();
 		float zoom = (camera.GetGameplayScale() > 0.0f ? scale / camera.GetGameplayScale() : scale);
 		bool useLod = _tileLod->UpdateActive(zoom, scale * 32.0f);
@@ -1032,7 +1006,7 @@ namespace Jazz2::Editor
 			CancelInteractions(false);
 		}
 		_tools->GetActive()->Cancel();
-		EditorCamera& camera = _editHandler->GetCamera();
+		Rendering::FreeCamera& camera = _editHandler->GetCamera();
 		Vector2f center = camera.GetCenter();
 		float scale = camera.GetTargetScale();
 		Tiles::TileMapViewOptions viewOptions = _editHandler->TileMap()->GetViewOptions();
@@ -1166,9 +1140,7 @@ namespace Jazz2::Editor
 		if (direction == 0) {
 			_settings.UiScale = 0.0f;
 		} else {
-			// From the nearest step, a size set by hand in the settings may be between them
-			float current = RoundUiScale(_surface->GetScale());
-			_settings.UiScale = RoundUiScale(current + (direction > 0 ? UiScaleStep : -UiScaleStep));
+			_settings.UiScale = InterfaceScale::GetNext(_surface->GetScale(), direction);
 		}
 		_settings.Save();
 		// Only the interface, the level keeps its render targets

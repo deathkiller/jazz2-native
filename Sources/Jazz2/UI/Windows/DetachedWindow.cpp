@@ -48,13 +48,14 @@ namespace Jazz2::UI::Windows
 	}
 
 	std::unique_ptr<DetachedWindow> DetachedWindow::Create(Element* element, const Rectf& bounds, Vector2i desktopPosition, float toDesktop,
-		bool popup, bool passThrough, DrawFunc&& draw)
+		bool popup, bool passThrough, DetachedWindow* owner, DrawFunc&& draw)
 	{
 		AuxiliaryWindowDesc desc;
 		desc.Bounds = Recti(desktopPosition.X, desktopPosition.Y, std::max<std::int32_t>(std::int32_t(std::round(bounds.W * toDesktop)), 1),
 			std::max<std::int32_t>(std::int32_t(std::round(bounds.H * toDesktop)), 1));
 		desc.Popup = popup;
 		desc.PassThrough = passThrough;
+		desc.Owner = (owner != nullptr ? owner->_window.get() : nullptr);
 		std::unique_ptr<AuxiliaryWindow> window = theApplication().GetGfxDevice().CreateAuxiliaryWindow(desc);
 		if (window == nullptr) {
 			return nullptr;
@@ -110,13 +111,24 @@ namespace Jazz2::UI::Windows
 		_bounds = Rectf(bounds.X, bounds.Y, float(width), float(height));
 		_desktopPosition = desktopPosition;
 
-		// Units of the desktop a pixel of the window takes, as the system has it now, they may be scaled by the display
+		// Units of the desktop a pixel of the window takes, as the system has it now, they may be scaled by the display. Both
+		// sizes are whole numbers, so every size tells the same scale a bit differently, and the window would never settle
 		Recti current = _window->GetBounds();
 		Vector2i pixels = _window->GetPixelSize();
-		_unitsPerPixel = (current.W > 0 && pixels.X > 0 ? float(current.W) / float(pixels.X) : toDesktop / raster);
+		if (current.W <= 0 || pixels.X <= 0) {
+			_unitsPerPixel = toDesktop / raster;
+		} else {
+			float measured = float(current.W) / float(pixels.X);
+			auto isSame = [&pixels](float a, float b) { return (std::abs(a - b) * float(pixels.X) <= 1.0f); };
+			if (!isSame(measured, _unitsPerPixel)) {
+				float rounded = 1.0f / RoundContentScale(1.0f / measured);
+				_unitsPerPixel = (isSame(measured, rounded) ? rounded : measured);
+			}
+		}
 		_window->SetInputScale(toDesktop / (_unitsPerPixel * raster));
-		_window->SetBounds(Recti(desktopPosition.X, desktopPosition.Y, std::max<std::int32_t>(std::int32_t(std::round(float(target.X) * _unitsPerPixel)), 1),
-			std::max<std::int32_t>(std::int32_t(std::round(float(target.Y) * _unitsPerPixel)), 1)));
+		// Rather a pixel more than one less, which would leave out a column or a row of what's drawn
+		_window->SetBounds(Recti(desktopPosition.X, desktopPosition.Y, std::max<std::int32_t>(std::int32_t(std::ceil(float(target.X) * _unitsPerPixel - 0.01f)), 1),
+			std::max<std::int32_t>(std::int32_t(std::ceil(float(target.Y) * _unitsPerPixel - 0.01f)), 1)));
 
 		// Drawn in positions relative to the main window, as everything else of the interface
 		_camera.SetOrthoProjection(_bounds.X, _bounds.X + _bounds.W, _bounds.Y, _bounds.Y + _bounds.H);
@@ -164,6 +176,11 @@ namespace Jazz2::UI::Windows
 	bool DetachedWindow::IsShown() const
 	{
 		return _window->IsShown();
+	}
+
+	bool DetachedWindow::IsFocused() const
+	{
+		return _window->IsFocused();
 	}
 
 	void DetachedWindow::Raise()

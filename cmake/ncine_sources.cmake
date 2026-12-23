@@ -81,6 +81,7 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/nCine/Base/HashFunctions.cpp
 	${NCINE_SOURCE_DIR}/nCine/Base/Object.cpp
 	${NCINE_SOURCE_DIR}/nCine/Base/Random.cpp
+	${NCINE_SOURCE_DIR}/nCine/Base/SecureRandom.cpp
 	${NCINE_SOURCE_DIR}/nCine/Base/Timer.cpp
 	${NCINE_SOURCE_DIR}/nCine/Base/TimeStamp.cpp
 	${NCINE_SOURCE_DIR}/nCine/Graphics/AnimatedSprite.cpp
@@ -482,6 +483,7 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/BlurRenderPass.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/CombineRenderer.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/LightingRenderer.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Rendering/FreeCamera.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/PlayerViewport.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/PolylineRenderer.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/UpscaleRenderPass.cpp
@@ -566,6 +568,7 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/WidgetSection.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/AtomicFile.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonFile.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonTextUpdater.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipArchive.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipFormat.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipWriter.cpp

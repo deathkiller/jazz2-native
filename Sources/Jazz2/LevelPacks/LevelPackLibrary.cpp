@@ -323,11 +323,11 @@ namespace Jazz2::LevelPacks
 		LevelPackManifest manifest;
 		manifest.Id = (!info.Id.empty() ? SanitizeId(info.Id) : String("local-"_s + archiveSha256.prefix(8)));
 		manifest.Source = (!info.Source.empty() ? info.Source : (info.Id.empty() ? String("local"_s) : String("digiex"_s)));
-		manifest.Title = (!info.Title.empty() ? info.Title : String(fs::GetFileNameWithoutExtension(archivePath)));
+		manifest.ArchiveName = (!info.ArchiveName.empty() ? info.ArchiveName : String(fs::GetFileName(archivePath)));
+		manifest.Title = (!info.Title.empty() ? info.Title : String(fs::GetFileNameWithoutExtension(manifest.ArchiveName)));
 		manifest.Authors = info.Authors;
 		manifest.Description = info.Description;
 		manifest.Version = info.Version;
-		manifest.ArchiveName = fs::GetFileName(archivePath);
 		manifest.ArchiveSha256 = archiveSha256;
 		manifest.InstalledAt = DateTime::UtcNow().ToUnixMilliseconds() / 1000;
 		if (manifest.Id.empty()) {
@@ -513,6 +513,7 @@ namespace Jazz2::LevelPacks
 
 		AssetConverter::LevelPackConversion conversion;
 		conversion.EpisodePrefix = manifest.GetEpisodePrefix();
+		conversion.OriginalSourcePath = ContentResolver::Get().GetSourcePath();
 		conversion.TileSetPath = [&tileSetPaths](StringView name) -> String {
 			auto it = tileSetPaths.find(String::nullTerminatedView(name));
 			return (it != tileSetPaths.end() ? it->second : String(name));
@@ -526,6 +527,7 @@ namespace Jazz2::LevelPacks
 #else
 		conversion.CopyScripts = false;
 #endif
+		conversion.IsCancelled = cancel;
 
 		AssetConverter::ConvertLevelPack(stagingPath, convertedPath, conversion, progress.Narrow(0.0f, 0.6f));
 		if (IsCancelled(cancel)) {

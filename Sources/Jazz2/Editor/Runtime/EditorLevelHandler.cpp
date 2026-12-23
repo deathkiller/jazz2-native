@@ -8,6 +8,8 @@
 #include "../../Rendering/PlayerViewport.h"
 #include "../../Tiles/TileMap.h"
 #include "../../Events/EventMap.h"
+#include "../../UI/Windows/Theme.h"
+#include "../UI/EditorUi.h"
 
 #include "../../../nCine/Application.h"
 #include "../../../nCine/ServiceLocator.h"
@@ -188,6 +190,7 @@ namespace Jazz2::Editor
 		}
 #endif
 
+		_camera.SetReducedMotion(Theme::ReducedMotion);
 		_camera.Update(timeMult);
 		ApplyCamera();
 	}

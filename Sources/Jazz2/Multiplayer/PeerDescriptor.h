@@ -2,12 +2,18 @@
 
 #if defined(WITH_MULTIPLAYER) || defined(DOXYGEN_GENERATING_OUTPUT)
 
+#include "AdminProtocol.h"
+#include "AdminRights.h"
 #include "Peer.h"
+#include "SecureChannel.h"
 #include "GameModes/MpPlayerState.h"
 #include "../LevelInitialization.h"
 #include "../PlayerType.h"
 #include "../PreferencesCache.h"
 #include "../../nCine/Base/TimeStamp.h"
+
+#include <atomic>
+#include <memory>
 
 #include <Containers/String.h>
 
@@ -129,15 +135,40 @@ namespace Jazz2::Multiplayer
 	{
 		/** @brief Remote peer if the peer is connected remotely */
 		Peer RemotePeer;
+		/** @brief Address the peer is connected from */
+		String RemoteAddress;
+
+		/** @brief Encrypts packets sent to the peer and decrypts the received ones, set before the peer is authenticated */
+		std::shared_ptr<SecureChannel> Channel;
 
 		/** @brief Unique Player ID if the peer is connected remotely */
 		Uuid UniquePlayerID;
-		/** @brief Whether the peer is already successfully authenticated */
-		bool IsAuthenticated;
+		/** @brief Whether the peer is already successfully authenticated, set by the network thread after everything else */
+		std::atomic<bool> IsAuthenticated;
+		/** @brief Whether the other peers were told that this one connected */
+		bool JoinAnnounced;
 		/** @brief Time when the peer connected, a peer that doesn't authenticate in time is kicked */
 		TimeStamp ConnectedSince;
-		/** @brief Whether the peer has admin privileges, a client learns its own with @ref PeerPropertyType::ClientID */
-		bool IsAdmin;
+		/** @brief What the peer is allowed to do as an admin, a client learns its own by @ref ServerPacketType::AdminResponse */
+		AdminRights Rights;
+		/** @brief Whether the player doesn't want the rights its ID gives it, because it logged out */
+		bool RefusesAdmin;
+		/** @brief Whether the peer logged in with a password of an admin group */
+		bool HasAdminKey;
+		/** @brief Public key derived from the password, only with @ref HasAdminKey */
+		IdentityPublicKey AdminKey;
+		/** @brief Time in milliseconds when the peer last tried to log in as an admin with a password */
+		std::uint64_t AdminLoginMs;
+		/** @brief Page of the administration panel the peer has open, its data is sent to it */
+		AdminPage OpenAdminPage;
+		/** @brief Whether data of @ref AdminPage::Players are sent to the peer also while it has another page open, or none */
+		bool WantsAdminPlayers;
+		/** @brief Time in milliseconds when the data of the page was last sent, 0 to send it right away */
+		std::uint64_t AdminSnapshotMs;
+		/** @brief Version of the configuration the peer already has, see @ref AdminSnapshot::ConfigRevision */
+		std::uint64_t AdminConfigRevision;
+		/** @brief Time in milliseconds until the server made up for the time spent on actions of the peer as an admin */
+		std::uint64_t AdminNextActionMs;
 		/** @brief Whether ledge climbing is enabled by client */
 		bool EnableLedgeClimb;
 		/** @brief Whether the client doesn't run level scripts, it only spectates a level with a script then */
@@ -161,10 +192,24 @@ namespace Jazz2::Multiplayer
 		/** @brief Last update of the player from client */
 		std::uint64_t LastUpdated;
 
+		/** @brief Time in milliseconds when the last packet came from the peer, set by the network thread, starts over every 49 days */
+		std::atomic<std::uint32_t> LastReceivedMs;
 		/** @brief Start of the current inbound packet-rate window in milliseconds (server-side flood mitigation) */
 		std::uint64_t PacketRateWindowStart = 0;
 		/** @brief Number of packets received from this peer within the current rate window */
 		std::uint32_t PacketRateCount = 0;
+		/** @brief Number of bytes received from this peer within the current rate window */
+		std::uint32_t PacketRateBytes;
+		/** @brief Whether the peer could send more in the current window, because it was uploading a level pack */
+		bool PacketRateHasUpload;
+		/** @brief Whether the server lets the peer upload a level pack right now, set by the main thread */
+		std::atomic<bool> IsUploading;
+		/** @brief How many rate windows in a row the peer exceeded the limit in, it's kicked after several of them */
+		std::uint32_t FloodedSeconds;
+		/** @brief Number of chat messages and commands the peer can send right now, refilled over time */
+		float ChatTokens;
+		/** @brief Server time in milliseconds when @ref ChatTokens was last refilled, @cpp 0 @ce to refill it completely */
+		std::uint64_t ChatUpdatedMs;
 
 		/** @brief Anti-cheat state (server only) */
 		AntiCheatState AntiCheat;
@@ -173,6 +218,8 @@ namespace Jazz2::Multiplayer
 		float IdleElapsedFrames;
 		/** @brief Time remaining for join cooldown */
 		float JoinCooldownFrames;
+		/** @brief Remaining frames before the player may change the character or join from spectate mode again in a round */
+		float RespawnCooldownFrames;
 
 		/** @brief Whether the player is in spectate mode */
 		SpectateMode IsSpectating;
@@ -186,6 +233,11 @@ namespace Jazz2::Multiplayer
 
 		/** @brief Creates a new instance */
 		PeerDescriptor();
+
+		/** @brief Returns `true` if the peer has any rights of an admin */
+		bool IsAdmin() const {
+			return (Rights != AdminRights::None);
+		}
 	};
 }
 

@@ -97,7 +97,7 @@ namespace Jazz2::Editor
 		DocumentViewState state;
 		if (_editHandler != nullptr) {
 			// While the level is played, where the editor was left
-			EditorCamera& camera = _editHandler->GetCamera();
+			Rendering::FreeCamera& camera = _editHandler->GetCamera();
 			bool editing = (_playTest->IsEditing());
 			float scale = (editing ? camera.GetTargetScale() : _playTest->GetEditCameraScale());
 			if (camera.GetGameplayScale() > 0.0f && scale > 0.0f) {

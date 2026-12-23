@@ -187,7 +187,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>TILEMAP_USE_SINGLE_DRAW=1;_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_LEVEL_PACKS;DEATH_DEBUG;WITH_PHYSICS_PROBE;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;__WITH_GLFW;WITH_SDL2;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>TILEMAP_USE_SINGLE_DRAW=1;_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_ADMIN_PANEL;WITH_LEVEL_PACKS;DEATH_DEBUG;WITH_PHYSICS_PROBE;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;__WITH_GLFW;WITH_SDL2;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -209,7 +209,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_LEVEL_PACKS;DEATH_DEBUG;WITH_PHYSICS_PROBE;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;WITH_GLFW;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_ADMIN_PANEL;WITH_LEVEL_PACKS;DEATH_DEBUG;WITH_PHYSICS_PROBE;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;WITH_GLFW;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -232,7 +232,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>TILEMAP_USE_SINGLE_DRAW=1;_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_LEVEL_PACKS;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;_WITH_GLFW;WITH_SDL2;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;__WITH_ANGELSCRIPT;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;NDEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>TILEMAP_USE_SINGLE_DRAW=1;_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_ADMIN_PANEL;WITH_LEVEL_PACKS;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;_WITH_GLFW;WITH_SDL2;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;__WITH_ANGELSCRIPT;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;NDEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -258,7 +258,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_LEVEL_PACKS;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;WITH_GLFW;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;__WITH_ANGELSCRIPT;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;NDEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_ADMIN_PANEL;WITH_LEVEL_PACKS;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;WITH_GLFW;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;__WITH_ANGELSCRIPT;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;NDEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -343,6 +343,7 @@
     <ClInclude Include="Dependencies\jsoncpp\value.h" />
     <ClInclude Include="Dependencies\jsoncpp\version.h" />
     <ClInclude Include="Dependencies\jsoncpp\writer.h" />
+    <ClInclude Include="Dependencies\monocypher\monocypher.h" />
     <ClInclude Include="Dependencies\parallel_hashmap\phmap.h" />
     <ClInclude Include="Dependencies\parallel_hashmap\phmap_base.h" />
     <ClInclude Include="Dependencies\parallel_hashmap\phmap_bits.h" />
@@ -358,6 +359,25 @@
     <ClInclude Include="Jazz2\Input\RumbleDescription.h" />
     <ClInclude Include="Jazz2\Input\RumbleProcessor.h" />
     <ClInclude Include="Jazz2\Multiplayer\NetworkManagerBase.h" />
+    <ClInclude Include="Jazz2\Multiplayer\AddressRange.h" />
+    <ClInclude Include="Jazz2\Multiplayer\AdminRights.h" />
+    <ClInclude Include="Jazz2\Multiplayer\KnownServers.h" />
+    <ClInclude Include="Jazz2\Multiplayer\ConnectionHandshake.h" />
+    <ClInclude Include="Jazz2\Multiplayer\IdentityKey.h" />
+    <ClInclude Include="Jazz2\Multiplayer\SecureChannel.h" />
+    <ClInclude Include="Jazz2\Multiplayer\LevelPackTasks.h" />
+    <ClInclude Include="Jazz2\Multiplayer\SpectatorCamera.h" />
+    <ClInclude Include="Jazz2\Multiplayer\LevelCatalog.h" />
+    <ClInclude Include="Jazz2\Multiplayer\PlaylistPresets.h" />
+    <ClInclude Include="Jazz2\Multiplayer\ServerConfigDraft.h" />
+    <ClInclude Include="Jazz2\Multiplayer\ServerOptions.h" />
+    <ClInclude Include="Jazz2\Multiplayer\AdminClient.h" />
+    <ClInclude Include="Jazz2\Multiplayer\AdminProtocol.h" />
+    <ClInclude Include="Jazz2\Multiplayer\AdminCommands.h" />
+    <ClInclude Include="Jazz2\Multiplayer\Announcement.h" />
+    <ClInclude Include="Jazz2\Multiplayer\AccessEntry.h" />
+    <ClInclude Include="Jazz2\Multiplayer\ServerAdministration.h" />
+    <ClInclude Include="Jazz2\Multiplayer\ServerConfigStore.h" />
     <ClInclude Include="Jazz2\Multiplayer\PeerDescriptor.h" />
     <ClInclude Include="Jazz2\Multiplayer\ServerInitialization.h" />
     <ClInclude Include="Jazz2\Rendering\BlurRenderPass.h" />
@@ -453,6 +473,7 @@
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemotablePlayer.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteActor.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteElectroShot.h" />
+    <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteExplosion.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteLaserBeam.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteThunderbolt.h" />
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteTracedShot.h" />
@@ -544,7 +565,7 @@
     <ClInclude Include="Jazz2\Editor\Input\ActionIds.h" />
     <ClInclude Include="Jazz2\Editor\Input\ActionRegistry.h" />
     <ClInclude Include="Jazz2\Editor\Input\TouchGestures.h" />
-    <ClInclude Include="Jazz2\Editor\Runtime\EditorCamera.h" />
+    <ClInclude Include="Jazz2\Rendering\FreeCamera.h" />
     <ClInclude Include="Jazz2\Editor\Runtime\EditorLevelHandler.h" />
     <ClInclude Include="Jazz2\Editor\Runtime\MaskOverlay.h" />
     <ClInclude Include="Jazz2\Editor\Runtime\PlayTest.h" />
@@ -600,6 +621,7 @@
     <ClInclude Include="Jazz2\Editor\UI\EditorIcons.h" />
     <ClInclude Include="Jazz2\Editor\UI\EditorUi.h" />
     <ClInclude Include="Jazz2\UI\Windows\Icons.h" />
+    <ClInclude Include="Jazz2\UI\Windows\InterfaceScale.h" />
     <ClInclude Include="Jazz2\UI\Windows\DetachedWindow.h" />
     <ClInclude Include="Jazz2\UI\Windows\VectorArt.h" />
     <ClInclude Include="Jazz2\UI\Windows\Colors.h" />
@@ -612,7 +634,11 @@
     <ClInclude Include="Jazz2\UI\Windows\RadialMenu.h" />
     <ClInclude Include="Jazz2\UI\Windows\ReadableFont.h" />
     <ClInclude Include="Jazz2\UI\Windows\Skin.h" />
+    <ClInclude Include="Jazz2\UI\Administration\AdminPanel.h" />
+    <ClInclude Include="Jazz2\UI\Administration\IPanelPage.h" />
+    <ClInclude Include="Jazz2\UI\Administration\OptionForm.h" />
     <ClInclude Include="Jazz2\UI\Windows\Surface.h" />
+    <ClInclude Include="Jazz2\UI\Windows\SurfaceInput.h" />
     <ClInclude Include="Jazz2\UI\Windows\Theme.h" />
     <ClInclude Include="Jazz2\UI\Windows\Widgets.h" />
     <ClInclude Include="Jazz2\LightEmitter.h" />
@@ -789,6 +815,7 @@
     <ClInclude Include="nCine\Base\Object.h" />
     <ClInclude Include="nCine\Base\Random.h" />
     <ClInclude Include="nCine\Base\ReverseIterator.h" />
+    <ClInclude Include="nCine\Base\SecureRandom.h" />
     <ClInclude Include="nCine\Base\StaticHashMap.h" />
     <ClInclude Include="nCine\Base\StaticHashMapIterator.h" />
     <ClInclude Include="nCine\Base\Task.h" />
@@ -951,6 +978,7 @@
     <ClInclude Include="Jazz2\Editor\Files\EpisodeFile.h" />
     <ClInclude Include="Jazz2\Utils\JsonAccess.h" />
     <ClInclude Include="Jazz2\Utils\JsonFile.h" />
+    <ClInclude Include="Jazz2\Utils\JsonTextUpdater.h" />
     <ClInclude Include="Jazz2\Editor\Files\PoFile.h" />
     <ClInclude Include="Jazz2\Editor\Files\TileSetDataCache.h" />
     <ClInclude Include="Jazz2\LevelPacks\LevelPackLibrary.h" />
@@ -1047,6 +1075,7 @@
     <ClCompile Include="Dependencies\jsoncpp\reader.cpp" />
     <ClCompile Include="Dependencies\jsoncpp\value.cpp" />
     <ClCompile Include="Dependencies\jsoncpp\writer.cpp" />
+    <ClCompile Include="Dependencies\monocypher\monocypher.c" />
     <ClCompile Include="Jazz2\Actors\ActorBase.cpp" />
     <ClCompile Include="Jazz2\Actors\ActorStateArchive.cpp" />
     <ClCompile Include="Jazz2\Actors\PersistentActors.cpp" />
@@ -1126,6 +1155,7 @@
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemotablePlayer.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteActor.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteElectroShot.cpp" />
+    <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteExplosion.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteLaserBeam.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteThunderbolt.cpp" />
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteTracedShot.cpp" />
@@ -1200,6 +1230,25 @@
     <ClCompile Include="Jazz2\Multiplayer\NetworkManagerBase.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\Peer.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\RaceRouteGenerator.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\AddressRange.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\AdminRights.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\KnownServers.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\ConnectionHandshake.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\IdentityKey.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\SecureChannel.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\LevelPackTasks.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\SpectatorCamera.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\LevelCatalog.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\PlaylistPresets.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\ServerConfigDraft.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\ServerOptions.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\AdminClient.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\AdminProtocol.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\AdminCommands.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\Announcement.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\AccessEntry.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\ServerAdministration.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\ServerConfigStore.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\ServerDiscovery.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\WebhookClient.cpp" />
     <ClCompile Include="Jazz2\PreferencesCache.cpp" />
@@ -1329,6 +1378,7 @@
     <ClCompile Include="nCine\Base\HashFunctions.cpp" />
     <ClCompile Include="nCine\Base\Object.cpp" />
     <ClCompile Include="nCine\Base\Random.cpp" />
+    <ClCompile Include="nCine\Base\SecureRandom.cpp" />
     <ClCompile Include="nCine\Base\Timer.cpp" />
     <ClCompile Include="nCine\Base\TimeStamp.cpp" />
     <ClCompile Include="nCine\Graphics\AnimatedSprite.cpp" />
@@ -1494,6 +1544,7 @@
     <ClCompile Include="Jazz2\Editor\Files\EditorSettings.cpp" />
     <ClCompile Include="Jazz2\Editor\Files\EpisodeFile.cpp" />
     <ClCompile Include="Jazz2\Utils\JsonFile.cpp" />
+    <ClCompile Include="Jazz2\Utils\JsonTextUpdater.cpp" />
     <ClCompile Include="Jazz2\Editor\Files\PoFile.cpp" />
     <ClCompile Include="Jazz2\Editor\Files\TileSetDataCache.cpp" />
     <ClCompile Include="Jazz2\Editor\Files\WebFileBridge.cpp" />
@@ -1511,7 +1562,7 @@
     <ClCompile Include="Jazz2\Editor\Imaging\TileImages.cpp" />
     <ClCompile Include="Jazz2\Editor\Input\ActionRegistry.cpp" />
     <ClCompile Include="Jazz2\Editor\Input\TouchGestures.cpp" />
-    <ClCompile Include="Jazz2\Editor\Runtime\EditorCamera.cpp" />
+    <ClCompile Include="Jazz2\Rendering\FreeCamera.cpp" />
     <ClCompile Include="Jazz2\Editor\Runtime\EditorLevelHandler.cpp" />
     <ClCompile Include="Jazz2\Editor\Runtime\MaskOverlay.cpp" />
     <ClCompile Include="Jazz2\Editor\Runtime\PlayPathHistory.cpp" />
@@ -1586,6 +1637,7 @@
     <ClCompile Include="Jazz2\Editor\Tools\ToolActions.cpp" />
     <ClCompile Include="Jazz2\Editor\UI\EditorIcons.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\Icons.cpp" />
+    <ClCompile Include="Jazz2\UI\Windows\InterfaceScale.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\DetachedWindow.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\VectorArt.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\Colors.cpp" />
@@ -1598,7 +1650,22 @@
     <ClCompile Include="Jazz2\UI\Windows\RadialMenu.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\ReadableFont.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\Skin.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\AdminPanel.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\AdminsPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\BansPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\PacksPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\RoundPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\PlaylistPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\OptionsPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\OptionForm.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\LevelPicker.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\AnnouncementsPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\LogPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\OverviewPage.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\PanelParts.cpp" />
+    <ClCompile Include="Jazz2\UI\Administration\PlayersPage.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\Surface.cpp" />
+    <ClCompile Include="Jazz2\UI\Windows\SurfaceInput.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\Theme.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\VirtualList.cpp" />
     <ClCompile Include="Jazz2\UI\Windows\Widgets.cpp" />

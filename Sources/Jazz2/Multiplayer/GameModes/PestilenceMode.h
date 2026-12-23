@@ -51,7 +51,7 @@ namespace Jazz2::Multiplayer::GameModes
 		static constexpr float NoInfectionLimitSecs = 120.0f;
 		static constexpr std::uint8_t FirstZombieFlag = 0x01;
 
-		SmallVector<std::uint32_t, 0> _participants;
+		std::int32_t _participantCount;
 		float _noInfectionFrames;
 		std::uint32_t _lastZombieKillerIndex;
 		bool _allInfected;

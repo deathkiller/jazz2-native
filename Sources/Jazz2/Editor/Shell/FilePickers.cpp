@@ -35,9 +35,6 @@ namespace Jazz2::Editor
 {
 	namespace
 	{
-		// Close to the white of the other icons, only tinted
-		const Colorf ScriptedLevelColor(0.72f, 0.83f, 0.98f, 1.0f);
-
 		enum class FileType : std::uint8_t
 		{
 			Level = 1,
@@ -172,7 +169,7 @@ namespace Jazz2::Editor
 				return kind;
 			}
 			kind.Icon = (scripted ? EditorIcon::ScriptedLevelFile : EditorIcon::LevelFile);
-			kind.Color = (scripted ? ScriptedLevelColor : Theme::IconColor);
+			kind.Color = (scripted ? Theme::IconScripted : Theme::IconColor);
 			if (status == FileStatus::PlayOnly) {
 				// TRANSLATORS: Tooltips of a file in the list of the file dialog picking a level
 				kind.Description = (scripted ? _x("editor", "Level with a script, exported only to be played") : _x("editor", "Level exported only to be played"));

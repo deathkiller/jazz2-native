@@ -852,6 +852,10 @@ namespace Jazz2::Scripting
 		StringView GetScriptPath() const {
 			return _scriptPath;
 		}
+		/** @brief Returns `true` if the script fires shots of a player by itself */
+		bool IsFiringBullets() const {
+			return _scriptFiresBullets;
+		}
 		/** @brief Returns `true` if the script is read from a text given in place of its file (an unsaved script of the editor) */
 		bool IsScriptTextOverridden() const {
 			return !_scriptText.empty();
@@ -955,6 +959,7 @@ namespace Jazz2::Scripting
 		void OnProcessPragma(StringView content, ScriptContextType& contextType) override;
 		bool OnReadScript(StringView absolutePath, String& content) override;
 		void OnScriptSectionAdded(StringView content) override;
+		void OnScriptStopped() override;
 		void OnAddGameSections(ScriptBuildInput& input) override;
 #if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
 		String OnFindOriginalFile(StringView absolutePath) override;
@@ -1276,6 +1281,8 @@ namespace Jazz2::Scripting
 		std::uint8_t _sceneryObjectsMask = 0;
 		// The script deals with scenery objects (looks them up, kills them), all scenery gets one then (see OnScriptSectionAdded())
 		bool _scriptUsesScenery = false;
+		// The script calls jjPLAYER::fireBullet(), only then the shots of a client can come from it (see OnScriptSectionAdded())
+		bool _scriptFiresBullets = false;
 		// A boss came into the level while the script had the boss active, it's activated in the next update
 		bool _pendingBossActivation = false;
 		// Objects of the game to be made the objects of other events, by their object IDs (see SwapActor()), and the one being
@@ -1383,9 +1390,6 @@ namespace Jazz2::Scripting
 		// map, read from the file on first use (Data stays null if it can't be)
 		struct ScriptTileSetPixels {
 			std::unique_ptr<Formats::TileSetData> Data;
-			// The colors the 8-bit tiles of a part added as true color tiles are in (see AddTrueColorTilesFromTileSet()),
-			// they're made true color tiles of `Data` once it's read
-			std::unique_ptr<std::uint32_t[]> TrueColorPalette;
 			bool Loaded = false;
 		};
 		SmallVector<ScriptTileSetPixels, 0> _tileSetPixels;
@@ -1538,7 +1542,8 @@ namespace Jazz2::Scripting
 		LevelScriptLoader(const LevelScriptLoader&) = delete;
 		LevelScriptLoader& operator=(const LevelScriptLoader&) = delete;
 
-		Actors::ActorBase* CreateActorInstance(StringView typeName);
+		// Makes an actor of a class derived from ActorBase, returns nullptr for other classes and if its constructor failed
+		std::shared_ptr<Actors::ActorBase> CreateActorInstance(asITypeInfo* typeInfo);
 
 		static void RegisterBuiltInFunctions(asIScriptEngine* engine);
 		void RegisterLegacyFunctions(asIScriptEngine* engine);

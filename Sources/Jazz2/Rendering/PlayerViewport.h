@@ -118,6 +118,8 @@ namespace Jazz2::Rendering
 		Rectf _hudBounds;
 		// Whether the camera stays where it's put (see SetFreeCamera()) instead of following the target actor
 		bool _freeCamera;
+		// Whether the free camera belongs to somebody who only watches, see GetGameViewSize()
+		bool _isObserverCamera;
 		// Whether a script fixed the camera on each axis, see _cameraFixedPos
 		bool _cameraFixedX, _cameraFixedY;
 #endif
@@ -216,9 +218,10 @@ namespace Jazz2::Rendering
 		 *
 		 * The camera then stays where it's put, not limited by the level bounds, and doesn't need a target actor.
 		 * A scale above 1 zooms in, one view pixel is `1 / scale` world pixels. The level editor moves its camera
-		 * this way.
+		 * this way. With @p isObserver, how much of the level is shown doesn't change what happens in it, see
+		 * @ref GetGameViewSize().
 		 */
-		void SetFreeCamera(Vector2f center, float scale);
+		void SetFreeCamera(Vector2f center, float scale, bool isObserver = false);
 		/** @brief Makes the camera follow the target actor again, at the scale of the game */
 		void SetFollowCamera();
 		/**
@@ -248,6 +251,8 @@ namespace Jazz2::Rendering
 		}
 		/** @brief Returns the size of the part of the level the view shows */
 		Vector2f GetWorldViewSize() const;
+		/** @brief Returns the size of the part of the level that has to be alive because of the view, it doesn't depend on the zoom of somebody who only watches */
+		Vector2f GetGameViewSize() const;
 		/** @brief Converts a position in the level to a position in the view, in pixels from its top left corner */
 		Vector2f WorldToView(Vector2f worldPos) const;
 		/** @brief Converts a position in the view, in pixels from its top left corner, to a position in the level */

@@ -209,18 +209,18 @@ namespace Jazz2::Editor
 	void EditorDebugConsole::AddViewCommands(SmallVectorImpl<Command>& commands)
 	{
 		commands.push_back({ "/zoom"_s, 0, "/zoom [scale]"_s, [this](const Args& args) {
-			EditorCamera& camera = _session.GetEditHandler()->GetCamera();
+			Rendering::FreeCamera& camera = _session.GetEditHandler()->GetCamera();
 			Vector2f viewCenter = Vector2f(float(camera.GetViewSize().X), float(camera.GetViewSize().Y)) * 0.5f;
 			camera.ZoomTo(viewCenter, args.Float(1, camera.GetGameplayScale()));
 			return DebugResult::Done;
 		} });
 		commands.push_back({ "/jump"_s, 0, "/jump <x> <y> [scale]"_s, [this](const Args& args) {
-			EditorCamera& camera = _session.GetEditHandler()->GetCamera();
+			Rendering::FreeCamera& camera = _session.GetEditHandler()->GetCamera();
 			camera.JumpTo(Vector2f(args.Float(1, 0.0f), args.Float(2, 0.0f)), args.Float(3, camera.GetScale()));
 			return DebugResult::Done;
 		} });
 		commands.push_back({ "/fly"_s, 0, "/fly <x> <y> [scale]"_s, [this](const Args& args) {
-			EditorCamera& camera = _session.GetEditHandler()->GetCamera();
+			Rendering::FreeCamera& camera = _session.GetEditHandler()->GetCamera();
 			camera.FlyTo(Vector2f(args.Float(1, 0.0f), args.Float(2, 0.0f)), args.Float(3, camera.GetScale()));
 			return DebugResult::Done;
 		} });
@@ -233,7 +233,7 @@ namespace Jazz2::Editor
 		commands.push_back({ "/view"_s, 3, "/view <x|c> <y|c> <percent>"_s, [this](const Args& args) {
 			// The zoom as the status bar shows it, relative to how large the game shows the level, `c c` for the middle of the level
 			EditorLevelHandler* editHandler = _session.GetEditHandler();
-			EditorCamera& camera = editHandler->GetCamera();
+			Rendering::FreeCamera& camera = editHandler->GetCamera();
 			Vector2f center(args.Float(1, 0.0f), args.Float(2, 0.0f));
 			if (args[1] == "c"_s) {
 				Vector2i levelBounds = editHandler->TileMap()->GetLevelBounds();
@@ -1446,7 +1446,7 @@ namespace Jazz2::Editor
 		if ((_drift.X != 0.0f || _drift.Y != 0.0f || _driftZoom != 1.0f) && editHandler != nullptr) {
 			// Back every so many frames, so it stays around where it was
 			float direction = ((_driftFrame++ / _driftPeriod) % 2 == 0 ? 1.0f : -1.0f);
-			EditorCamera& camera = editHandler->GetCamera();
+			Rendering::FreeCamera& camera = editHandler->GetCamera();
 			camera.PanBy(_drift * direction);
 			if (_driftZoom != 1.0f) {
 				camera.JumpTo(camera.GetCenter(), camera.GetScale() / std::pow(_driftZoom, direction));

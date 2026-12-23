@@ -26,8 +26,12 @@ namespace Jazz2::Editor
 		Up = std::uint16_t(UI::Windows::StockIcon::Up),
 		Plus = std::uint16_t(UI::Windows::StockIcon::Plus),
 		Minus = std::uint16_t(UI::Windows::StockIcon::Minus),
+		ZoomIn = std::uint16_t(UI::Windows::StockIcon::ZoomIn),
+		ZoomOut = std::uint16_t(UI::Windows::StockIcon::ZoomOut),
 		Folder = std::uint16_t(UI::Windows::StockIcon::Folder),
 		File = std::uint16_t(UI::Windows::StockIcon::File),
+		LevelFile = std::uint16_t(UI::Windows::StockIcon::LevelFile),
+		ScriptedLevelFile = std::uint16_t(UI::Windows::StockIcon::ScriptedLevelFile),
 		Delete = std::uint16_t(UI::Windows::StockIcon::Delete),
 		Search = std::uint16_t(UI::Windows::StockIcon::Search),
 		Info = std::uint16_t(UI::Windows::StockIcon::Info),
@@ -60,8 +64,6 @@ namespace Jazz2::Editor
 		New,
 		Play,
 		Stop,
-		ZoomIn,
-		ZoomOut,
 		Fit,
 		FlipX,
 		FlipY,
@@ -130,10 +132,6 @@ namespace Jazz2::Editor
 		Weapon,
 		// A pencil, a value changed from what it was
 		Pencil,
-		// A page with hills, a level file
-		LevelFile,
-		// A level file with a badge of a prompt, a level with a script next to it
-		ScriptedLevelFile,
 		// A page with a badge of a cross, a file that couldn't be read
 		BrokenFile,
 		// A page with tiles, a tile set file

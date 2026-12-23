@@ -914,13 +914,13 @@ namespace Jazz2::UI
 			while (i + 1 < text.size() && text[i] == '\f' && text[i + 1] == '[') {
 				i += 2;
 
-				while (text[i] != L']' && text[i] != L'\0') {
+				while (i < text.size() && text[i] != L']' && text[i] != L'\0') {
 					i++;
 				}
 				i++;
 			}
 
-			if (text[i] != L'\0') {
+			if (i < text.size() && text[i] != L'\0') {
 				tempBuffer.push_back(text[i]);
 			}
 		}

@@ -45,8 +45,10 @@ namespace Jazz2::Scripting
 
 	ScriptActorWrapper::~ScriptActorWrapper()
 	{
-		// This had to be added to release the object properly
-		_obj->Release();
+		// If the script side is being destroyed, it released this one
+		if (!_isDead->Get()) {
+			_obj->Release();
+		}
 
 		_isDead->Release();
 	}
@@ -579,21 +581,28 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 
 	void ScriptActorWrapper::asDecreaseHealth(std::int32_t amount)
 	{
+		// The constructor of the script class runs before the actor is in a level, also for the methods below
+		if (_levelHandler == nullptr) {
+			return;
+		}
 		DecreaseHealth(amount);
 	}
 
 	bool ScriptActorWrapper::asMoveTo(float x, float y, bool force)
 	{
-		return MoveInstantly(Vector2f(x, y), (force ? MoveType::Absolute | MoveType::Force : MoveType::Absolute));
+		return (_levelHandler != nullptr && MoveInstantly(Vector2f(x, y), (force ? MoveType::Absolute | MoveType::Force : MoveType::Absolute)));
 	}
 
 	bool ScriptActorWrapper::asMoveBy(float x, float y, bool force)
 	{
-		return MoveInstantly(Vector2f(x, y), (force ? MoveType::Relative | MoveType::Force : MoveType::Relative));
+		return (_levelHandler != nullptr && MoveInstantly(Vector2f(x, y), (force ? MoveType::Relative | MoveType::Force : MoveType::Relative)));
 	}
 
 	void ScriptActorWrapper::asTryStandardMovement(float timeMult)
 	{
+		if (_levelHandler == nullptr) {
+			return;
+		}
 		TileCollisionParams params = { TileDestructType::None, _speed.Y >= 0.0f };
 		TryStandardMovement(timeMult, params);
 	}
@@ -605,6 +614,9 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 
 	void ScriptActorWrapper::asPlaySfx(const String& identifier, float gain, float pitch)
 	{
+		if (_levelHandler == nullptr) {
+			return;
+		}
 		PlaySfx(identifier, gain, pitch);
 	}
 

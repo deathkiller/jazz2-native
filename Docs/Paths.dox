@@ -18,6 +18,10 @@ User @cpp "Content/" @ce | Your own or modded content, see @ref paths-user-conte
 @cpp "Cache/" @ce | @cpp "Source/" @ce files converted on the first start, the shader cache and assets downloaded from multiplayer servers. Safe to delete, it's rebuilt on the next start | Yes
 @cpp "Jazz2.config" @ce | Settings and episode progress | Yes
 @cpp "Jazz2.resume" @ce | Saved state for continuing an interrupted level, next to @cpp "Jazz2.config" @ce | Yes
+@cpp "Jazz2.Servers.json" @ce | Identities of multiplayer servers you connected to by address, and saved logins of their admins. Nobody else should have the file | Yes
+@cpp "Jazz2.Admin.json" @ce | Size and position of the window for administration of multiplayer servers | Yes
+@cpp "Jazz2.Server.Admin.log" @ce | What admins did on a multiplayer server. Once it has 1 MB, it's renamed to @cpp "Jazz2.Server.Admin.old.log" @ce, which replaces the older one | Yes
+@cpp "Playlists/" @ce | Saved playlists of a multiplayer server, see @ref multiplayer-config-playlist | Yes
 @cpp "Jazz2.log" @ce | Log of the current session, earlier sessions are kept in @cpp "Jazz2.log.gz" @ce next to it | Yes
 
 @m_class{m-noindent}

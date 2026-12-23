@@ -3,6 +3,7 @@
 #if defined(WITH_MULTIPLAYER)
 
 #include "RemoteElectroShot.h"
+#include "RemoteExplosion.h"
 #include "RemoteLaserBeam.h"
 #include "RemoteThunderbolt.h"
 #include "RemoteTracedShot.h"
@@ -48,7 +49,7 @@ namespace Jazz2::Actors::Multiplayer
 	}
 
 	RemoteActor::RemoteActor()
-		: _lastAnim(AnimState::Idle), _isAttachedLocally(false), _alwaysInterpolate(false), _furColor(0),
+		: _lastAnim(AnimState::Idle), _lastAnimStarts(-1), _isTransitionShown(false), _isAttachedLocally(false), _alwaysInterpolate(false), _furColor(0),
 			_paletteOffset(-1), _blendingPreset(DrawableNode::BlendingPreset::Alpha),
 			_activeShield(ShieldType::None), _activeShieldTime(0.0f), _sugarRushLeft(0.0f), _sugarRushStarsTime(0.0f),
 			_revUpTime(0.0f), _revUpSparkCooldown(0.0f)
@@ -79,6 +80,9 @@ namespace Jazz2::Actors::Multiplayer
 		}
 		if (metadataPath == "Weapon/ShieldLaser"_s) {
 			return std::make_shared<RemoteLaserBeam>();
+		}
+		if (metadataPath == "Common/Explosions"_s) {
+			return std::make_shared<RemoteExplosion>();
 		}
 
 		return std::make_shared<RemoteActor>();
@@ -246,7 +250,13 @@ namespace Jazz2::Actors::Multiplayer
 		if (!path.empty()) {
 			// Load indexed sprites when this remote player has a custom color, so they can be recolored at draw time
 			RequestMetadata(path, IsRecolored(GetPlayerTypeFromMetadataPath(path), _furColor));
-			SetAnimation(anim);
+			if (_metadata != nullptr) {
+				SetAnimation(anim);
+			}
+			if (fs::GetFileName(path).hasPrefix("Player"_s)) {
+				// A player blinks when it can't be hurt, and every warp of it is announced
+				_alwaysInterpolate = true;
+			}
 		} else {
 			// An object only a level script has, what the script drew is drawn by it instead
 			_alwaysInterpolate = true;
@@ -313,26 +323,66 @@ namespace Jazz2::Actors::Multiplayer
 		RefreshColorPalette();
 	}
 
-	void RemoteActor::SyncPositionWithServer(Vector2f pos)
+	void RemoteActor::SyncPositionWithServer(Vector2f pos, std::int64_t sentTime)
 	{
 		// A permanently hidden sprite must not collapse the buffer when the actor's visuals are replayed by
 		// a subclass, otherwise its position would freeze between received packets. A teleport always does.
 		bool interpolate = ((_alwaysInterpolate || _renderer.IsDrawEnabled()) && !_stateBuffer.IsTeleport(pos));
-		_stateBuffer.Push(pos, StateInterpolationBuffer::Now(), interpolate);
+		_stateBuffer.Push(pos, sentTime, interpolate);
 	}
 
-	void RemoteActor::SyncAnimationWithServer(AnimState anim, float rotation, float scaleX, float scaleY, Actors::ActorRendererType rendererType)
+	void RemoteActor::WarpPositionWithServer(Vector2f pos, std::int64_t sentTime)
 	{
-		if (_lastAnim != anim) {
-			_lastAnim = anim;
-			if (_metadata != nullptr) {
-				SetAnimation(anim);
+		_stateBuffer.PushTeleport(pos, sentTime);
+	}
+
+	void RemoteActor::SyncAnimationWithServer(const RemotedAnimation& animation, bool isPaused)
+	{
+		bool isStarted = (_lastAnim != animation.State || _lastAnimStarts != std::int32_t(animation.Starts));
+		_lastAnim = animation.State;
+		_lastAnimStarts = animation.Starts;
+
+		// Tried again if the metadata with the animation came only after it
+		if (_metadata != nullptr && (_currentAnimation == nullptr || _currentAnimation->State != animation.State) && SetAnimation(animation.State)) {
+			isStarted = true;
+			_isTransitionShown = false;
+		}
+
+		if (_currentAnimation != nullptr && _currentAnimation->State == animation.State) {
+			// The server says when it ends, it would start again here if that came a bit later
+			if (_isTransitionShown != animation.IsTransition) {
+				_isTransitionShown = animation.IsTransition;
+				if (_currentAnimation->LoopMode == AnimationLoopMode::Loop && _renderer.LoopMode != AnimationLoopMode::FixedSingle) {
+					_renderer.LoopMode = (animation.IsTransition ? AnimationLoopMode::Once : AnimationLoopMode::Loop);
+				}
+			}
+
+			// The run-in-place is sped up here, see OnUpdate()
+			bool isRevUp = ((animation.State & AnimState::RevUp) == AnimState::RevUp);
+			float duration = (animation.DurationMs != 0 ? animation.DurationMs * 0.001f : _currentAnimation->AnimDuration);
+			if (duration > 0.0f && duration != _renderer.AnimDuration && !isRevUp) {
+				// It stays as far through the animation as it was
+				if (_renderer.AnimDuration > 0.0f) {
+					_renderer.AnimTime *= duration / _renderer.AnimDuration;
+				}
+				_renderer.AnimDuration = duration;
+			}
+
+			std::int32_t frame = (std::int32_t)std::min<std::uint32_t>(animation.Frame, INT32_MAX);
+			if (isPaused && _renderer.LoopMode != AnimationLoopMode::FixedSingle) {
+				SetAnimationFrame(frame);
+			} else if (isPaused || isStarted) {
+				ContinueAnimationFrom(frame);
 			}
 		}
 
-		_renderer.SetRotation(rotation);
-		_renderer.SetScale(scaleX, scaleY);
-		_renderer.Initialize(rendererType);
+		_renderer.SetRotation(animation.Rotation);
+		_renderer.SetScale(animation.ScaleX, animation.ScaleY);
+		_renderer.Initialize(animation.RendererType);
+		if (animation.RendererType != ActorRendererType::Outline && animation.RendererType != ActorRendererType::FrozenMask) {
+			// These two use it for their own transition
+			_renderer.SetAlphaF(animation.Alpha);
+		}
 
 		ApplyBlendingPreset();
 	}

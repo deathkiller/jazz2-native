@@ -63,6 +63,8 @@ namespace Jazz2::UI::Windows
 		static inline Colorf Danger = Colorf(0.85f, 0.30f, 0.28f, 1.0f);
 		static inline Colorf IconColor = Colorf(0.86f, 0.84f, 0.92f, 1.0f);
 		static inline Colorf IconDisabled = Colorf(0.86f, 0.84f, 0.92f, 0.3f);
+		/** @brief Icon of a level with a script, close to the white of the other icons, only tinted */
+		static inline Colorf IconScripted = Colorf(0.72f, 0.83f, 0.98f, 1.0f);
 
 		static inline Colorf GridLine = Colorf(1.0f, 1.0f, 1.0f, 0.13f);
 		static inline Colorf GridLineStrong = Colorf(1.0f, 1.0f, 1.0f, 0.24f);

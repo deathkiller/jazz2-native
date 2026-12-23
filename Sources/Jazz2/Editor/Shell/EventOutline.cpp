@@ -10,7 +10,7 @@
 #include "../Document/DocumentChanges.h"
 #include "../Events/EventCatalog.h"
 #include "../Events/EventPreviews.h"
-#include "../Runtime/EditorCamera.h"
+#include "../../Rendering/FreeCamera.h"
 #include "../Runtime/EditorLevelHandler.h"
 #include "../../UI/Windows/Dialogs.h"
 #include "../../UI/Windows/Surface.h"
@@ -165,7 +165,7 @@ namespace Jazz2::Editor
 			if (EditorLevelHandler* editHandler = session.GetEditHandler()) {
 				Vector2f target = (item.OffGrid >= 0 ? Vector2f(float(item.Position.X), float(item.Position.Y))
 					: Vector2f(item.Position.X * 32.0f + 16.0f, item.Position.Y * 32.0f + 16.0f));
-				EditorCamera& camera = editHandler->GetCamera();
+				Rendering::FreeCamera& camera = editHandler->GetCamera();
 				camera.FlyTo(target, camera.GetScale());
 			}
 		}

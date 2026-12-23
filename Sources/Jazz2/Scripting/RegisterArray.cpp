@@ -515,6 +515,7 @@ namespace Jazz2::Scripting
 
 		refCount = 1;
 		gcFlag = false;
+		isSorting = false;
 		objType = ti;
 		objType->AddRef();
 		buffer = 0;
@@ -604,6 +605,7 @@ namespace Jazz2::Scripting
 
 		refCount = 1;
 		gcFlag = false;
+		isSorting = false;
 		objType = ti;
 		objType->AddRef();
 		buffer = 0;
@@ -635,6 +637,7 @@ namespace Jazz2::Scripting
 	{
 		refCount = 1;
 		gcFlag = false;
+		isSorting = false;
 		objType = other.objType;
 		objType->AddRef();
 		buffer = 0;
@@ -660,6 +663,7 @@ namespace Jazz2::Scripting
 
 		refCount = 1;
 		gcFlag = false;
+		isSorting = false;
 		objType = ti;
 		objType->AddRef();
 		buffer = 0;
@@ -773,7 +777,7 @@ namespace Jazz2::Scripting
 		if (maxElements <= buffer->maxElements)
 			return;
 
-		if (!CheckMaxSize(maxElements))
+		if (!CheckMaxSize(maxElements) || !CheckNotSorting())
 			return;
 
 		// Allocate memory for the buffer
@@ -823,8 +827,12 @@ namespace Jazz2::Scripting
 			return;
 		}
 
+		if (!CheckNotSorting()) {
+			return;
+		}
+
 		// Cap count to the end of the array
-		if (start + count > buffer->numElements) {
+		if (count > buffer->numElements - start) {
 			count = buffer->numElements - start;
 		}
 
@@ -858,7 +866,7 @@ namespace Jazz2::Scripting
 			}
 		}
 
-		if (delta == 0) return;
+		if (delta == 0 || !CheckNotSorting()) return;
 
 		if (buffer->maxElements < buffer->numElements + delta) {
 			// Allocate memory for the buffer
@@ -921,6 +929,19 @@ namespace Jazz2::Scripting
 			return false;
 		}
 
+		return true;
+	}
+
+	// Internal
+	bool CScriptArray::CheckNotSorting()
+	{
+		if (isSorting) {
+			asIScriptContext* ctx = asGetActiveContext();
+			if (ctx != nullptr) {
+				ctx->SetException("Array cannot be resized while it is being sorted");
+			}
+			return false;
+		}
 		return true;
 	}
 
@@ -1206,10 +1227,7 @@ namespace Jazz2::Scripting
 				}
 			}
 			if (cmpContext == nullptr) {
-				// TODO: Ideally this context would be retrieved from a pool, so we don't have to
-				//       create a new one everytime. We could keep a context with the array object
-				//       but that would consume a lot of resources as each context is quite heavy.
-				cmpContext = objType->GetEngine()->CreateContext();
+				cmpContext = objType->GetEngine()->RequestContext();
 			}
 		}
 
@@ -1230,7 +1248,7 @@ namespace Jazz2::Scripting
 					cmpContext->Abort();
 				}
 			} else {
-				cmpContext->Release();
+				objType->GetEngine()->ReturnContext(cmpContext);
 			}
 		}
 
@@ -1395,10 +1413,7 @@ namespace Jazz2::Scripting
 				}
 			}
 			if (cmpContext == nullptr) {
-				// TODO: Ideally this context would be retrieved from a pool, so we don't have to
-				//       create a new one everytime. We could keep a context with the array object
-				//       but that would consume a lot of resources as each context is quite heavy.
-				cmpContext = objType->GetEngine()->CreateContext();
+				cmpContext = objType->GetEngine()->RequestContext();
 			}
 		}
 
@@ -1422,7 +1437,7 @@ namespace Jazz2::Scripting
 					cmpContext->Abort();
 				}
 			} else {
-				cmpContext->Release();
+				objType->GetEngine()->ReturnContext(cmpContext);
 			}
 		}
 
@@ -1536,11 +1551,8 @@ namespace Jazz2::Scripting
 			return;
 		}
 
-		std::int32_t start = startAt;
-		std::int32_t end = startAt + count;
-
 		// Check if we could access invalid item while sorting
-		if (start >= (std::int32_t)buffer->numElements || end > (std::int32_t)buffer->numElements) {
+		if (startAt >= buffer->numElements || count > buffer->numElements - startAt || !CheckNotSorting()) {
 			asIScriptContext* ctx = asGetActiveContext();
 
 			// Throw an exception
@@ -1550,6 +1562,9 @@ namespace Jazz2::Scripting
 
 			return;
 		}
+
+		std::int32_t start = startAt;
+		std::int32_t end = startAt + count;
 
 		if (subTypeId & ~asTYPEID_MASK_SEQNBR) {
 			asIScriptContext* cmpContext = 0;
@@ -1604,7 +1619,9 @@ namespace Jazz2::Scripting
 				}
 			} customLess = { asc, cmpContext, cache ? cache->cmpFunc : 0 };
 
+			isSorting = true;
 			nCine::sort((void**)GetArrayItemPointer(start), (void**)GetArrayItemPointer(end), customLess);
+			isSorting = false;
 
 			// Clean up
 			if (cmpContext != nullptr) {
@@ -1661,6 +1678,9 @@ namespace Jazz2::Scripting
 			}
 			return;
 		}
+		if (!CheckNotSorting()) {
+			return;
+		}
 
 		asIScriptContext* cmpContext = 0;
 		bool isNested = false;
@@ -1678,9 +1698,8 @@ namespace Jazz2::Scripting
 			cmpContext = objType->GetEngine()->RequestContext();
 		}
 
-		// TODO: Security issue: If the array is accessed from the callback while the sort is going on the result may be unpredictable
-		//       For example, the callback resizes the array in the middle of the sort
-		//       Possible solution: set a lock flag on the array, and prohibit modifications while the lock flag is set
+		// The callback can still write the elements, but not resize the array
+		isSorting = true;
 
 		// Bubble sort
 		// TODO: optimize: Use an efficient sort algorithm
@@ -1705,6 +1724,8 @@ namespace Jazz2::Scripting
 				Swap(GetArrayItemPointer(i), GetArrayItemPointer(best));
 			}
 		}
+
+		isSorting = false;
 
 		if (cmpContext != nullptr) {
 			if (isNested) {

@@ -409,6 +409,18 @@
     <Filter Include="Header Files\Dependencies\jsoncpp">
       <UniqueIdentifier>{a03646cd-077d-46ce-84d2-8d0023de9b50}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source Files\Dependencies\monocypher">
+      <UniqueIdentifier>{26393de7-2077-4f07-8cec-e66a1f813f18}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\Dependencies\monocypher">
+      <UniqueIdentifier>{bbefd299-61e5-4440-be01-5e52b7ff8d7d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Jazz2\UI\Administration">
+      <UniqueIdentifier>{bdab131f-7773-4ff3-a393-6393712a899e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\Jazz2\UI\Administration">
+      <UniqueIdentifier>{c458c776-9e92-419b-989a-ad5688c4c3ed}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Header Files\Dependencies\pdqsort">
       <UniqueIdentifier>{2f3734f4-9a09-4f5c-93d3-c7f81fcf5e2e}</UniqueIdentifier>
     </Filter>
@@ -1770,6 +1782,78 @@
     <ClInclude Include="Jazz2\Multiplayer\ServerDiscovery.h">
       <Filter>Header Files\Jazz2\Multiplayer</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\AddressRange.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\IdentityKey.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\SecureChannel.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="nCine\Base\SecureRandom.h">
+      <Filter>Header Files\nCine\Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Dependencies\monocypher\monocypher.h">
+      <Filter>Header Files\Dependencies\monocypher</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Utils\JsonTextUpdater.h">
+      <Filter>Header Files\Jazz2\Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\UI\Windows\InterfaceScale.h">
+      <Filter>Header Files\Jazz2\UI\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\ConnectionHandshake.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\KnownServers.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\AdminRights.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\ServerConfigStore.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\ServerAdministration.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\AccessEntry.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\Announcement.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\AdminCommands.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\AdminProtocol.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\AdminClient.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\ServerOptions.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\ServerConfigDraft.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\PlaylistPresets.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\LevelCatalog.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\UI\Administration\OptionForm.h">
+      <Filter>Header Files\Jazz2\UI\Administration</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\SpectatorCamera.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\LevelPackTasks.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Multiplayer\WebhookClient.h">
       <Filter>Header Files\Jazz2\Multiplayer</Filter>
     </ClInclude>
@@ -1798,6 +1882,9 @@
       <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteTracedShot.h">
+      <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteExplosion.h">
       <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Actors\Multiplayer\RemoteLaserBeam.h">
@@ -2037,8 +2124,8 @@
     <ClInclude Include="Jazz2\Editor\Input\TouchGestures.h">
       <Filter>Header Files\Jazz2\Editor\Input</Filter>
     </ClInclude>
-    <ClInclude Include="Jazz2\Editor\Runtime\EditorCamera.h">
-      <Filter>Header Files\Jazz2\Editor\Runtime</Filter>
+    <ClInclude Include="Jazz2\Rendering\FreeCamera.h">
+      <Filter>Header Files\Jazz2\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Runtime\EditorLevelHandler.h">
       <Filter>Header Files\Jazz2\Editor\Runtime</Filter>
@@ -2753,8 +2840,8 @@
     <ClCompile Include="Jazz2\Editor\Input\TouchGestures.cpp">
       <Filter>Source Files\Jazz2\Editor\Input</Filter>
     </ClCompile>
-    <ClCompile Include="Jazz2\Editor\Runtime\EditorCamera.cpp">
-      <Filter>Source Files\Jazz2\Editor\Runtime</Filter>
+    <ClCompile Include="Jazz2\Rendering\FreeCamera.cpp">
+      <Filter>Source Files\Jazz2\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Runtime\EditorLevelHandler.cpp">
       <Filter>Source Files\Jazz2\Editor\Runtime</Filter>
@@ -3962,6 +4049,129 @@
     <ClCompile Include="Jazz2\Multiplayer\ServerDiscovery.cpp">
       <Filter>Source Files\Jazz2\Multiplayer</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\AddressRange.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\IdentityKey.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\SecureChannel.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="nCine\Base\SecureRandom.cpp">
+      <Filter>Source Files\nCine\Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\monocypher\monocypher.c">
+      <Filter>Source Files\Dependencies\monocypher</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Utils\JsonTextUpdater.cpp">
+      <Filter>Source Files\Jazz2\Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Windows\InterfaceScale.cpp">
+      <Filter>Source Files\Jazz2\UI\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\ConnectionHandshake.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\KnownServers.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\AdminRights.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\ServerConfigStore.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\ServerAdministration.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\AccessEntry.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\Announcement.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\AdminCommands.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\AdminProtocol.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\AdminClient.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClInclude Include="Jazz2\UI\Windows\SurfaceInput.h">
+      <Filter>Header Files\Jazz2\UI\Windows</Filter>
+    </ClInclude>
+    <ClCompile Include="Jazz2\UI\Windows\SurfaceInput.cpp">
+      <Filter>Source Files\Jazz2\UI\Windows</Filter>
+    </ClCompile>
+    <ClInclude Include="Jazz2\UI\Administration\AdminPanel.h">
+      <Filter>Header Files\Jazz2\UI\Administration</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\UI\Administration\IPanelPage.h">
+      <Filter>Header Files\Jazz2\UI\Administration</Filter>
+    </ClInclude>
+    <ClCompile Include="Jazz2\UI\Administration\AdminPanel.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\AdminsPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\BansPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\LogPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\OverviewPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\PanelParts.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\PlayersPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\ServerOptions.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\ServerConfigDraft.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\PlaylistPresets.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\LevelCatalog.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\AnnouncementsPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\LevelPicker.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\OptionForm.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\OptionsPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\PlaylistPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\RoundPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\SpectatorCamera.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\LevelPackTasks.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Administration\PacksPage.cpp">
+      <Filter>Source Files\Jazz2\UI\Administration</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Multiplayer\WebhookClient.cpp">
       <Filter>Source Files\Jazz2\Multiplayer</Filter>
     </ClCompile>
@@ -3987,6 +4197,9 @@
       <Filter>Source Files\Jazz2\Actors\Multiplayer</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteTracedShot.cpp">
+      <Filter>Source Files\Jazz2\Actors\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteExplosion.cpp">
       <Filter>Source Files\Jazz2\Actors\Multiplayer</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Actors\Multiplayer\RemoteLaserBeam.cpp">

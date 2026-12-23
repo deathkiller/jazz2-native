@@ -761,8 +761,11 @@ namespace Jazz2::UI::Menu
 	{
 		// Called on the discovery thread, while the main thread may be drawing or navigating the list, so the
 		// server only waits here to be merged into it by ProcessPendingServers()
+		constexpr std::size_t MaxPendingServers = 1024;
 		std::unique_lock<Death::Threading::Spinlock> lock(_pendingServersLock);
-		_pendingServers.push_back(Death::move(desc));
+		if (_pendingServers.size() < MaxPendingServers) {
+			_pendingServers.push_back(Death::move(desc));
+		}
 	}
 
 	bool ServerSelectSection::IsServerCompatible(const Jazz2::Multiplayer::ServerDescription& desc)
@@ -807,6 +810,10 @@ namespace Jazz2::UI::Menu
 
 	void ServerSelectSection::AddOrUpdateServer(Jazz2::Multiplayer::ServerDescription&& desc)
 	{
+		// Anything on the local network can claim to be any number of servers
+		constexpr std::size_t MaxServers = 1024;
+		constexpr std::size_t MaxEndpointsLength = 1024;
+
 		desc.IsCompatible = IsServerCompatible(desc);
 
 		for (std::int32_t i = 0; i < (std::int32_t)_items.size(); i++) {
@@ -823,7 +830,9 @@ namespace Jazz2::UI::Menu
 			// client already knows how to walk through in order, instead of becoming two entries
 			String endpoints = (sameEndpoint
 				? Death::move(desc.EndpointString)
-				: AppendEndpoint(item.Desc.EndpointString, desc.EndpointString));
+				: (item.Desc.EndpointString.size() < MaxEndpointsLength
+					? AppendEndpoint(item.Desc.EndpointString, desc.EndpointString)
+					: Death::move(item.Desc.EndpointString)));
 
 			item.Desc = Death::move(desc);
 			item.Desc.EndpointString = Death::move(endpoints);
@@ -832,6 +841,10 @@ namespace Jazz2::UI::Menu
 			if (item.Desc.IsCompatible != wasCompatible) {
 				MoveItemToGroup(i);
 			}
+			return;
+		}
+
+		if (_items.size() >= MaxServers) {
 			return;
 		}
 
@@ -985,13 +998,23 @@ namespace Jazz2::UI::Menu
 		// PSP, whose thread-stack pool cannot hold it and the multiplayer client thread at the same time (the
 		// client thread then failed to start and the connection hung on a black screen, see ServerDiscovery::Stop())
 		_discovery->Stop();
-		_root->ConnectToServer(wsUrl, 0);
+		_root->ConnectToServer(wsUrl, 0, GetSelectedServerId());
 #else
 		// See above - the discovery thread has to be gone before the client thread starts
 		_discovery->Stop();
 		// Endpoints of manually entered addresses often don't contain any port, so the default one is used instead
-		_root->ConnectToServer(_selectedServer.EndpointString, Jazz2::Multiplayer::NetworkManagerBase::DefaultPort);
+		_root->ConnectToServer(_selectedServer.EndpointString, Jazz2::Multiplayer::NetworkManagerBase::DefaultPort, GetSelectedServerId());
 #endif
+	}
+
+	const Uuid* ServerSelectSection::GetSelectedServerId() const
+	{
+		for (std::uint8_t b : _selectedServer.UniqueServerID) {
+			if (b != 0) {
+				return &_selectedServer.UniqueServerID;
+			}
+		}
+		return nullptr;
 	}
 
 	void ServerSelectSection::EnsureVisibleSelected(std::int32_t offset)

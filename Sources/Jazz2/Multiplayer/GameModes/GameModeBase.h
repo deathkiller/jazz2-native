@@ -19,6 +19,8 @@ namespace Jazz2::Multiplayer::GameModes
 		bool OwnsRoundLogic() const override {
 			return true;
 		}
+		void OnPlayerLeft(IGameModeContext& ctx) override {
+		}
 		void OnPlayerTeamChanged(IGameModeContext& ctx, Actors::Player* player) override {
 		}
 		bool CanDamagePlayer(IGameModeContext& ctx, Actors::Player* victim, Actors::Player* attacker) override {

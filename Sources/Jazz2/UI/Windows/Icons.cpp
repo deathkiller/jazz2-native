@@ -23,6 +23,14 @@ namespace Jazz2::UI::Windows
 				case StockIcon::Up: return "fill #: M11 2.5 L15 6.5 H12 V12 H3 V10 H10 V6.5 H7 Z";
 				case StockIcon::Plus: return "stroke # 3: M8 3 V13 M3 8 H13";
 				case StockIcon::Minus: return "stroke # 3: M3 8 H13";
+				case StockIcon::ZoomIn:
+					return "stroke # 1.5: circle 7 6.5 5; stroke # 2 round: M11.2 10.7 L14.5 14; "
+						"stroke # 1.5 round: M7 4.3 V8.7 M4.8 6.5 H9.2";
+				case StockIcon::ZoomOut: return "stroke # 1.5: circle 7 6.5 5; stroke # 2 round: M11.2 10.7 L14.5 14; stroke # 1.5 round: M4.8 6.5 H9.2";
+				case StockIcon::ZoomInSmall:
+					return "stroke # 1.3: circle 7.2 6.9 3.8; stroke # 1.8 round: M10.5 10.2 L12.8 12.5; "
+						"stroke # 1.2 round: M7.2 5.3 V8.5 M5.6 6.9 H8.8";
+				case StockIcon::ZoomOutSmall: return "stroke # 1.3: circle 7.2 6.9 3.8; stroke # 1.8 round: M10.5 10.2 L12.8 12.5; stroke # 1.2 round: M5.6 6.9 H8.8";
 				case StockIcon::Folder:
 					return "stroke # 1 miter: M3.5 13.5 V2.5 H10.5 L11.5 3.5 V7.5 L12.5 8.5 V12.5 L11.5 13.5 H7; fill # 0.62: "
 						"rect 4 3 2 4; fill # 0.5: rect 4 7 2 4; fill # 0.38: rect 4 11 2 2; fill # 0.65: rect 4 13 3 1; fill "
@@ -32,6 +40,25 @@ namespace Jazz2::UI::Windows
 						"fill # 0.25: rect 11 12 1 1; fill # 0.4: rect 3 14 2 1; fill # 0.72: rect 5 14 3 1";
 				case StockIcon::File: return "stroke # 1 miter: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z M9.5 1.5 V4.5 H12.5; "
 					"stroke # 1: M5 6.5 H11 M5 8.5 H11 M5 10.5 H11 M5 12.5 H9";
+				case StockIcon::LevelFile:
+					return "fill # 0.12: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z; "
+						"stroke # 1 miter: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z M9.5 1.5 V4.5 H12.5; fill #: M9.5 1.5 L12.5 4.5 H9.5 Z; "
+						"fill #: circle 6.3 5.8 1.3; "
+						"fill #: M3.5 10.4 Q5.4 8.4 7.4 10 Q8.6 10.9 9.8 10.2 Q11.2 9.4 12.5 9.8 V14.5 H3.5 Z";
+				case StockIcon::ScriptedLevelFile:
+					return "fill # 0.12: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z; "
+						"stroke # 1 miter: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z M9.5 1.5 V4.5 H12.5; fill #: M9.5 1.5 L12.5 4.5 H9.5 Z; "
+						"fill #: circle 6.3 5.8 1.3; "
+						"fill #: M3.5 10.4 Q5.4 8.4 7.4 10 Q8.6 10.9 9.8 10.2 Q11.2 9.4 12.5 9.8 V14.5 H3.5 Z; "
+						"clear: rect 6.9 6.9 10 10 2.4; fill #: rect 8 7.9 8 8.1 1.8; "
+						"clear: M9 10.4 L9.85 9.55 L12.3 12 L9.85 14.45 L9 13.6 L10.6 12 Z; clear: rect 12.4 13.4 2.2 1.1";
+				case StockIcon::FirstLevelFile:
+					return "fill # 0.12: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z; "
+						"stroke # 1 miter: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z M9.5 1.5 V4.5 H12.5; fill #: M9.5 1.5 L12.5 4.5 H9.5 Z; "
+						"fill #: circle 6.3 5.8 1.3; "
+						"fill #: M3.5 10.4 Q5.4 8.4 7.4 10 Q8.6 10.9 9.8 10.2 Q11.2 9.4 12.5 9.8 V14.5 H3.5 Z; "
+						"clear: rect 6.9 6.9 10 10 2.4; fill #: rect 8 7.9 8 8.1 1.8; "
+						"clear: M10 9.4 H11.1 V14.6 H10 Z M11.1 9.4 L14.6 11.2 L11.1 13 Z";
 				case StockIcon::Delete: return "fill #: rect 2 3 12 1.6 0.6; stroke # 1.2 round: M6 3 V1.8 H10 V3; "
 					"stroke # 1.2 round-join: M3.5 6 H12.5 L11.5 14.5 H4.5 Z; stroke # 1.2 round: M6.5 8 V12.5 M9.5 8 V12.5";
 				case StockIcon::Search: return "stroke # 1.5: circle 8 6 4.25; stroke # 2 round: M11 9.5 L14 12.5";

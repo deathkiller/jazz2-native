@@ -28,6 +28,9 @@ namespace Jazz2::UI::Menu
 			Spectate,
 			ChangeCharacter,
 #endif
+#if defined(WITH_ADMIN_PANEL) || defined(DOXYGEN_GENERATING_OUTPUT)
+			Administration,
+#endif
 			Options,
 #if defined(WITH_EDITOR) || defined(DOXYGEN_GENERATING_OUTPUT)
 			BackToEditor,

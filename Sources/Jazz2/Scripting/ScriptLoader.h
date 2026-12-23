@@ -8,6 +8,9 @@
 
 #include <angelscript.h>
 
+#include <atomic>
+#include <memory>
+
 #include <Containers/SmallVector.h>
 #include <Containers/String.h>
 #include <Containers/StringView.h>
@@ -252,6 +255,28 @@ namespace Jazz2::Scripting
 		/** @brief Creates a relative path */
 		static String MakeRelativePath(StringView path, StringView relativeToFile);
 
+		/**
+		 * @brief Sets how long one call of the script can take, in seconds
+		 *
+		 * A script that takes longer (an endless loop) is stopped for good, all its functions end at their start then,
+		 * and @ref OnScriptStopped() is called. The running script isn't slowed down, a thread only looks at it once
+		 * a second. Not measured while the script is debugged. Does nothing without `WITH_THREADS`.
+		 */
+		void SetTimeLimit(std::uint32_t seconds);
+		/** @brief Measures the time limit from the beginning again, for more calls of the script made with one context */
+		void RestartTimeLimit()
+		{
+#if defined(WITH_THREADS)
+			if (_contextDepth == 1) {
+				_callSerial.store(_callSerial.load(std::memory_order_relaxed) + 2, std::memory_order_relaxed);
+			}
+#endif
+		}
+		/** @brief Ends all functions of the script at their start from now on, also destructors of its objects */
+		void StopScript();
+		/** @brief Called once the script was stopped, because it exceeded the limit set by @ref SetTimeLimit() */
+		virtual void OnScriptStopped() {}
+
 		/** @brief Collects the messages of the compiler into @p sink too, `nullptr` stops it */
 		void SetMessageSink(SmallVectorImpl<ScriptMessage>* sink);
 
@@ -316,6 +341,17 @@ namespace Jazz2::Scripting
 		asIScriptModule* _module;
 		ScriptContextType _scriptContextType;
 		SmallVector<asIScriptContext*, 4> _contextPool;
+#if defined(WITH_THREADS)
+		struct Watchdog;
+		// Stops the script when it runs for too long, see SetTimeLimit()
+		std::unique_ptr<Watchdog> _watchdog;
+		// Changes with every outermost call of the script, odd while it runs
+		std::atomic<std::uint32_t> _callSerial;
+		// Nesting of the requested contexts
+		std::uint32_t _contextDepth;
+		std::atomic<bool> _timeLimitExceeded;
+		bool _stopReported;
+#endif
 		// Nesting of the contexts being timed for the performance overlay, only the outermost one is measured
 		std::uint32_t _timedContextDepth;
 		TimeStamp _timedContextStart;
@@ -359,6 +395,8 @@ namespace Jazz2::Scripting
 #if defined(WITH_ANGELSCRIPT_HOT_RELOAD) && defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
 		void CloseWatchNotifications();
 #endif
+		// Returns the class and the length of the token at a position, nothing at the end of the script
+		asETokenClass ParseToken(StringView scriptContent, std::int32_t pos, asUINT& len) const;
 		std::int32_t ExcludeCode(String& scriptContent, std::int32_t pos);
 		std::int32_t SkipStatement(String& scriptContent, std::int32_t pos);
 		std::int32_t ExtractMetadata(MutableStringView scriptContent, std::int32_t pos, SmallVectorImpl<String>& metadata);
@@ -366,6 +404,9 @@ namespace Jazz2::Scripting
 
 		static asIScriptContext* RequestContextCallback(asIScriptEngine* engine, void* param);
 		static void ReturnContextCallback(asIScriptEngine* engine, asIScriptContext* ctx, void* param);
+#if defined(WITH_THREADS)
+		void ReportStopped(asIScriptContext* ctx);
+#endif
 
 		void Message(const asSMessageInfo& msg);
 	};

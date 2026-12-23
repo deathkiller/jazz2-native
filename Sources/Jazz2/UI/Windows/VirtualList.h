@@ -44,6 +44,8 @@ namespace Jazz2::UI::Windows
 		Function<void(std::int32_t)> OnActivated;
 		/** @brief Called when a row is pressed, with the position in it relative to its top left corner, optional */
 		Function<void(std::int32_t, Vector2f, const PointerEvent&)> OnRowPressed;
+		/** @brief Called when a row is pressed with the right button of a mouse, with the position of the pointer, it's picked before, optional */
+		Function<void(std::int32_t, Vector2f)> OnContextMenu;
 		/** @brief Whether a row can be picked, a list only to be read takes neither the pointer nor the keys, the widgets of its rows still do */
 		bool Selectable;
 		/** @brief Text shown in place of the rows while there are none, optional */

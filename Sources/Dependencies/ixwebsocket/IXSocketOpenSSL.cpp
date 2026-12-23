@@ -12,6 +12,7 @@
 #include "IXSocketConnect.h"
 #include "IXUniquePtr.h"
 #include <cassert>
+#include <chrono>
 #include <errno.h>
 #include <vector>
 #if OPENSSL_VERSION_NUMBER < 0x10100000L
@@ -467,6 +468,9 @@ namespace ix
 
     bool SocketOpenSSL::openSSLServerHandshake(std::string& errMsg)
     {
+        // The socket is not blocking, and a client can stop in the middle of the handshake
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+
         while (true)
         {
             if (_ssl_connection == nullptr || _ssl_context == nullptr)
@@ -485,6 +489,13 @@ namespace ix
             bool rc = false;
             if (reason == SSL_ERROR_WANT_READ || reason == SSL_ERROR_WANT_WRITE)
             {
+                if (std::chrono::steady_clock::now() > deadline)
+                {
+                    errMsg = "Timeout";
+                    return false;
+                }
+                bool readyToRead = (reason == SSL_ERROR_WANT_READ);
+                Socket::poll(readyToRead, 100, _sockfd, nullptr);
                 rc = true;
             }
             else

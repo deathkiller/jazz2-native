@@ -1,19 +1,17 @@
 ﻿#pragma once
 
-#if defined(WITH_EDITOR) || defined(DOXYGEN_GENERATING_OUTPUT)
-
-#include "../../../Main.h"
-#include "../../../nCine/Primitives/Rect.h"
-#include "../../../nCine/Primitives/Vector2.h"
+#include "../../Main.h"
+#include "../../nCine/Primitives/Rect.h"
+#include "../../nCine/Primitives/Vector2.h"
 
 using namespace nCine;
 
-namespace Jazz2::Editor
+namespace Jazz2::Rendering
 {
 	/**
-		@brief Camera of the level editor
+		@brief Camera that moves freely over the level
 
-		Moves freely over the level at any scale --- how many pixels of the view one pixel of the level takes.
+		Used by the level editor and by admins who spectate. It shows the level at any scale --- how many pixels of the view one pixel of the level takes.
 		Zooming goes through steps of round percentages of how large the game shows the level (see
 		@ref GetGameplayScale()), and is animated, keeping still the point it zooms at.
 		A dragged view keeps moving for a while after it's let go, and @ref FlyTo() zooms out and back in on
@@ -21,15 +19,28 @@ namespace Jazz2::Editor
 
 		A position in the view is in pixels from its top left corner.
 	*/
-	class EditorCamera
+	class FreeCamera
 	{
 	public:
-		EditorCamera();
+		FreeCamera();
 
 		/** @brief Sets the size of the view and the scale at which it shows as much of the level as the game does */
 		void SetView(Vector2i viewSize, float gameplayScale);
 		/** @brief Sets the bounds of the level, the center of the view stays inside of them */
 		void SetLevelBounds(const Rectf& bounds);
+
+		/**
+		 * @brief Sets the smallest and the largest scale
+		 *
+		 * @param minScale		Smallest scale, a larger one is used for a level that would be smaller than the view then
+		 * @param maxScale		Largest scale, zero for eight times closer than in the game
+		 * @param levelFraction	Part of the view the whole level takes at the smallest scale
+		 */
+		void SetScaleLimits(float minScale, float maxScale, float levelFraction);
+		/** @brief Sets whether the camera is moved at once instead of being animated */
+		void SetReducedMotion(bool value);
+		/** @brief Moves the center of the view at once, an animated zoom goes on around it */
+		void SetCenter(Vector2f center);
 
 		/** @brief Returns the size of the view */
 		Vector2i GetViewSize() const {
@@ -91,6 +102,14 @@ namespace Jazz2::Editor
 		void Stop();
 		/** @brief Returns `true` if the camera is moving by itself */
 		bool IsMoving() const;
+		/** @brief Returns `true` if the scale is changing by itself */
+		bool IsZooming() const {
+			return _zooming;
+		}
+		/** @brief Returns `true` if the camera is on its way to a place, see @ref FlyTo() */
+		bool IsFlying() const {
+			return _flying;
+		}
 
 		/** @brief Advances the movement */
 		void Update(float timeMult);
@@ -101,6 +120,10 @@ namespace Jazz2::Editor
 	private:
 		Vector2i _viewSize;
 		float _gameplayScale;
+		float _minScale;
+		float _maxScale;
+		float _levelFraction;
+		bool _reducedMotion;
 		Rectf _levelBounds;
 
 		Vector2f _center;
@@ -138,5 +161,3 @@ namespace Jazz2::Editor
 		float GetFlyDistance(float s) const;
 	};
 }
-
-#endif

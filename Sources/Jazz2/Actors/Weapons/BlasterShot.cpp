@@ -108,11 +108,11 @@ namespace Jazz2::Actors::Weapons
 				if (!effects->IsAttached(_effect)) {
 					// The tail starts at the muzzle, unless the effects were switched on while the shot flew
 					bool powered = IsUpgraded();
-					Vector2f start = ((_pos - _gunspotPos).SqrLength() < 60.0f * 60.0f ? _gunspotPos : _pos);
+					Vector2f start = ((_pos - _gunspotPos).SqrLength() < 60.0f * 60.0f ? _gunspotPos + (GetDrawnPos() - _pos) : GetDrawnPos());
 					_effect = effects->CreateTracer(start, powered ? Effects::EffectLook::FireUpgraded : Effects::EffectLook::Fire,
 						powered ? 12.0f : 10.0f, powered ? 0.6f : 0.5f, _renderer.GetLayer());
 				}
-				effects->UpdateAttached(_effect, _pos);
+				effects->UpdateAttached(_effect, GetDrawnPos());
 			}
 		}
 	}

@@ -533,6 +533,7 @@ public:
 		// Death™
 		bool   allowMixinFunctions;
 		bool   usingKeyword;
+		bool   abortExecution;
 	} ep;
 
 	// Callbacks

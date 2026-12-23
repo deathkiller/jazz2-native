@@ -107,6 +107,12 @@ namespace Jazz2::Actors::Multiplayer
 		return std::min(_spectateJoinHold / SpectateJoinHoldTime, 1.0f);
 	}
 
+	void MpPlayer::MoveSpectator(Vector2f pos)
+	{
+		_pos = pos;
+		ResetPathTracking();
+	}
+
 	bool MpPlayer::IsSpectateJoinPending() const
 	{
 		return (_spectateJoinCooldown > 0.0f);

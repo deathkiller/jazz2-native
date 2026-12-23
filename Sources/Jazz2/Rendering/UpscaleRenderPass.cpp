@@ -19,8 +19,9 @@
 
 namespace Jazz2::Rendering
 {
-	// Layer assigned to an overlay layer's composite command so it is drawn on top of the scene composite (layer 0)
-	static constexpr std::uint16_t OverlayCompositeLayer = 60000;
+	// Layer assigned to an overlay layer's composite command so it is drawn on top of the scene composite (layer 0), but
+	// below windows shown over the game (see UI::Windows::Painter::BaseDepth)
+	static constexpr std::uint16_t OverlayCompositeLayer = 50000;
 
 	Vector2i UpscaleRenderPass::CalculateViewSize(std::int32_t targetWidth, std::int32_t targetHeight, std::int32_t defaultWidth, std::int32_t defaultHeight)
 	{

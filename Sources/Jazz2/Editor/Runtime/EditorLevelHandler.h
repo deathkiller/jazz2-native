@@ -5,7 +5,7 @@
 #include "../../LevelHandler.h"
 #include "../../UI/Canvas.h"
 #include "../Document/LevelDocument.h"
-#include "EditorCamera.h"
+#include "../../Rendering/FreeCamera.h"
 
 namespace Jazz2::Rendering
 {
@@ -34,7 +34,7 @@ namespace Jazz2::Editor
 
 		A level handler without players, scripts or a HUD, which only draws the level. It's loaded from the
 		document by the same loader as any level, rendered at the size of the window, and looked at through
-		the free @ref EditorCamera. The level music plays muffled, as under the pause menu.
+		the free @ref Rendering::FreeCamera. The level music plays muffled, as under the pause menu.
 	*/
 	class EditorLevelHandler : public LevelHandler
 	{
@@ -58,7 +58,7 @@ namespace Jazz2::Editor
 		bool Initialize(const LevelDocument& document, StringView levelName, StringView fullPath);
 
 		/** @brief Returns the camera */
-		EditorCamera& GetCamera() {
+		Rendering::FreeCamera& GetCamera() {
 			return _camera;
 		}
 		/** @brief Returns the viewport, or `nullptr` before the viewports are initialized */
@@ -149,7 +149,7 @@ namespace Jazz2::Editor
 		void SpawnPlayers(const LevelInitialization& levelInit) override;
 
 	private:
-		EditorCamera _camera;
+		Rendering::FreeCamera _camera;
 		SmallVector<std::uint8_t, 0> _levelData;
 		String _fullPath;
 		// What the level was loaded with that can't change without loading it again

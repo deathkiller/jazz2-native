@@ -3,6 +3,8 @@
 #if defined(WITH_MULTIPLAYER)
 
 #include "../Weapons/ShotBase.h"
+#include "../../PreferencesCache.h"
+#include "../../Tiles/TileMap.h"
 #include "../../Multiplayer/MpLevelHandler.h"
 
 namespace Jazz2::Actors::Multiplayer
@@ -29,8 +31,7 @@ namespace Jazz2::Actors::Multiplayer
 
 	void RemotePlayerOnServer::OnUpdate(float timeMult)
 	{
-		std::int64_t renderTime = StateInterpolationBuffer::Now() - StateInterpolationBuffer::ServerDelay;
-		_stateBuffer.Sample(renderTime, _displayPos);
+		_displayPos = GetDisplayPosAt(StateInterpolationBuffer::Now());
 
 		// Ground this server-side shadow on the player it stands on (if any) so it doesn't apply gravity and play a
 		// falling animation - its position comes from the owning client, so don't reposition it (snap = false).
@@ -50,6 +51,17 @@ namespace Jazz2::Actors::Multiplayer
 		if (_beingStoodOn != _beingStoodOnLastSent) {
 			_beingStoodOnLastSent = _beingStoodOn;
 			static_cast<Jazz2::Multiplayer::MpLevelHandler*>(_levelHandler)->HandlePlayerSetBeingStoodOn(this, _beingStoodOn);
+		}
+	}
+
+	void RemotePlayerOnServer::OnEmitLights(SmallVectorImpl<LightEmitter>& lights)
+	{
+		std::size_t first = lights.size();
+		PlayerOnServer::OnEmitLights(lights);
+		// Around where the player is drawn
+		Vector2f offset = GetDrawnPosOffset();
+		for (std::size_t i = first; i < lights.size(); i++) {
+			lights[i].Pos += offset;
 		}
 	}
 
@@ -101,14 +113,38 @@ namespace Jazz2::Actors::Multiplayer
 		// This player is simulated at the position its client reports, but drawn at the interpolated one, so
 		// the generic implementation (which uses the simulated position) must not run for it - it would undo
 		// the smoothing, both here and when the level re-applies every actor's position at the end of a frame
-		_renderer.SetPosition(_displayPos);
+		Vector2f pos = _displayPos;
+		if (!PreferencesCache::UnalignedViewport) {
+			// As the view that can follow it, it would shake by a pixel otherwise
+			pos = Vector2f(floorFast(pos.X), floorFast(pos.Y));
+		}
+		_renderer.SetPosition(pos);
 	}
 
-	void RemotePlayerOnServer::SyncWithServer(Vector2f pos, Vector2f speed, PlayerFlags flags)
+	Vector2f RemotePlayerOnServer::GetDisplayPosAt(std::int64_t now) const
 	{
+		Vector2f pos;
+		_stateBuffer.Sample(now - StateInterpolationBuffer::ServerDelay, pos);
+		return pos;
+	}
+
+	void RemotePlayerOnServer::ResetDisplayPos()
+	{
+		_stateBuffer.Reset(_pos, StateInterpolationBuffer::Now());
+		_displayPos = _pos;
+	}
+
+	void RemotePlayerOnServer::SyncWithServer(Vector2f pos, Vector2f speed, PlayerFlags flags, std::int64_t clientTime)
+	{
+		std::int64_t sentTime = _clientClock.ToLocal(clientTime, StateInterpolationBuffer::Now());
 		if (_health <= 0) {
 			// Don't sync dead players to avoid cheating
 			return;
+		}
+		if (_holdTimeLeft > 0.0f) {
+			// The client may not know that it's held yet
+			pos = _holdPos;
+			speed = Vector2f::Zero;
 		}
 
 		Flags = flags;
@@ -121,25 +157,54 @@ namespace Jazz2::Actors::Multiplayer
 			PlayerOnServer::SetGravityFlipped(gravityFlipped);
 		}
 
-		bool wasVisible = _renderer.IsDrawEnabled();
 		// Visibility is not synced from the client, because it should be already almost in sync on the server
 		//_renderer.setDrawEnabled((flags & PlayerFlags::IsVisible) == PlayerFlags::IsVisible);
 		SetFacingLeft((flags & PlayerFlags::IsFacingLeft) == PlayerFlags::IsFacingLeft);
 		_isActivelyPushing = (flags & PlayerFlags::IsActivelyPushing) == PlayerFlags::IsActivelyPushing;
 
-		_stateBuffer.Push(pos, StateInterpolationBuffer::Now(), wasVisible && !_stateBuffer.IsTeleport(pos));
+		// Also while it's hidden, it blinks when it can't be hurt, and warps are handled by ForceResyncWithServer()
+		_stateBuffer.Push(pos, sentTime, !_stateBuffer.IsTeleport(pos));
 
 		// TODO: Set actual pos and speed to the newest value
 		_pos = pos;
 		_speed = speed;
+		RestoreRoundedFooting();
 		// The position comes from the owning client, it's not a path this player walked here on the server
 		ResetPathTracking();
+	}
+
+	void RemotePlayerOnServer::RestoreRoundedFooting()
+	{
+		// Positions are sent rounded to 1/512 px, a player who stands at the edge of a row of pixels would lose the ground by that
+		constexpr float MaxRounding = 1.0f / 256.0f;
+
+		if (_speed.Y != 0.0f || !GetState(ActorState::ApplyGravitation)) {
+			return;
+		}
+		OnUpdateHitbox();
+		auto isStanding = [this](float reach) {
+			AABBf feet = AABBInner;
+			if (IsGravityFlipped()) {
+				feet.B = feet.T;
+				feet.T -= CollisionCheckStep + reach;
+			} else {
+				feet.T = feet.B;
+				feet.B += CollisionCheckStep + reach;
+			}
+			Tiles::TileCollisionParams params = { Tiles::TileDestructType::None, true };
+			return !_levelHandler->IsPositionEmpty(this, feet, params);
+		};
+		if (!isStanding(0.0f) && isStanding(MaxRounding)) {
+			_pos.Y += (IsGravityFlipped() ? -MaxRounding : MaxRounding);
+			OnUpdateHitbox();
+		}
 	}
 
 	void RemotePlayerOnServer::ForceResyncWithServer(Vector2f pos, Vector2f speed)
 	{
 		_pos = pos;
 		_speed = speed;
+		RestoreRoundedFooting();
 		ResetPathTracking();
 
 		_stateBuffer.Reset(pos, StateInterpolationBuffer::Now());
@@ -186,6 +251,18 @@ namespace Jazz2::Actors::Multiplayer
 		}
 
 		static_cast<Jazz2::Multiplayer::MpLevelHandler*>(_levelHandler)->HandlePlayerFreeze(this, timeLeft);
+
+		return true;
+	}
+
+	bool RemotePlayerOnServer::HoldAt(Vector2f pos, float time)
+	{
+		if (!PlayerOnServer::HoldAt(pos, time)) {
+			return false;
+		}
+
+		// The owning client simulates its own movement, so it would go on moving
+		static_cast<Jazz2::Multiplayer::MpLevelHandler*>(_levelHandler)->HandlePlayerHold(this, pos, time);
 
 		return true;
 	}

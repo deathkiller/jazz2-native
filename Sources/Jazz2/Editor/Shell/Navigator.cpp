@@ -13,7 +13,7 @@
 #include "../Document/Annotations.h"
 #include "../Document/Commands.h"
 #include "../Imaging/LevelThumbnail.h"
-#include "../Runtime/EditorCamera.h"
+#include "../../Rendering/FreeCamera.h"
 #include "../Runtime/EditorLevelHandler.h"
 #include "../../UI/Windows/Dialogs.h"
 #include "../../UI/Windows/Surface.h"
@@ -268,7 +268,7 @@ namespace Jazz2::Editor
 				if (editHandler == nullptr || _size.X <= 0) {
 					return;
 				}
-				EditorCamera& camera = editHandler->GetCamera();
+				Rendering::FreeCamera& camera = editHandler->GetCamera();
 				Vector2f half = Vector2f(float(camera.GetViewSize().X), float(camera.GetViewSize().Y)) * (0.5f / camera.GetScale());
 				Vector2f topLeft = WorldToMap(rect, camera.GetCenter() - half);
 				Vector2f bottomRight = WorldToMap(rect, camera.GetCenter() + half);
@@ -536,7 +536,7 @@ namespace Jazz2::Editor
 				}
 				Rectf rect = GetMapRect();
 				Vector2f world((screen.X - rect.X) / rect.W * _size.X * 32.0f, (screen.Y - rect.Y) / rect.H * _size.Y * 32.0f);
-				EditorCamera& camera = editHandler->GetCamera();
+				Rendering::FreeCamera& camera = editHandler->GetCamera();
 				camera.JumpTo(world, camera.GetScale());
 			}
 
@@ -744,7 +744,7 @@ namespace Jazz2::Editor
 		EditorLevelHandler* editHandler = session.GetEditHandler();
 		for (const Annotation& annotation : annotations) {
 			if (annotation.Slot == slot && editHandler != nullptr) {
-				EditorCamera& camera = editHandler->GetCamera();
+				Rendering::FreeCamera& camera = editHandler->GetCamera();
 				camera.FlyTo(Vector2f(float(annotation.X), float(annotation.Y)), camera.GetScale());
 				return true;
 			}
@@ -922,7 +922,7 @@ namespace Jazz2::Editor
 				// TRANSLATORS: Button in the Navigator dialog, moves the view to the note, keep it short
 				row->Add<Button>(_x("editor", "Go"), EditorIcon::None, [s, pos]() {
 					if (EditorLevelHandler* editHandler = s->GetEditHandler()) {
-						EditorCamera& camera = editHandler->GetCamera();
+						Rendering::FreeCamera& camera = editHandler->GetCamera();
 						camera.FlyTo(pos, camera.GetScale());
 					}
 				})->Style = ButtonStyle::Flat;

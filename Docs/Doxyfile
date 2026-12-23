@@ -893,6 +893,7 @@ RECURSIVE              = YES
 EXCLUDE                = CodingStyle/ \
                          Snippets/ \
                          ../Sources/Dependencies/ \
+                         ../Sources/Jazz2/Multiplayer/Tests/ \
                          ../Sources/nCine/Backends/Android/Bridge/
 
 # The EXCLUDE_SYMLINKS tag can be used to select whether or not files or

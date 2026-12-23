@@ -54,7 +54,7 @@ namespace Jazz2::Rendering
 			_legacyCameraDrop(0.0f), _legacyCameraDirection(0), _legacyLookOffset(0.0f), _legacyQuakeTicks(0.0f),
 			_legacyQuakeOffset(Vector2f::Zero), _legacyQuakeShown(Vector2f::Zero), _legacyQuakeAccum(1.0f), _centerOnTargetProgress(0.0f),
 			_shakeDuration(0.0f), _cameraEaseProgress(1.0f), _cameraScale(1.0f), _zoomFrom(1.0f), _zoomProgress(1.0f), _zoomHeld(false),
-			_freeCamera(false), _cameraFixedX(false), _cameraFixedY(false)
+			_freeCamera(false), _isObserverCamera(false), _cameraFixedX(false), _cameraFixedY(false)
 	{
 		_ambientLight = levelHandler->_defaultAmbientLight;
 		_ambientLightTarget = _ambientLight.W;
@@ -609,7 +609,8 @@ namespace Jazz2::Rendering
 		if (_freeCamera) {
 			// Stays where it's put, at its own scale - screen = (world - center) * scale + half of the view
 			Vector2f viewOrigin = _cameraPos * _cameraScale - GetViewportSize().As<float>() * 0.5f;
-			if (!PreferencesCache::UnalignedViewport) {
+			// Of a scaled view, the pixels of the level aren't pixels of the view, and what an observer follows would shake by one
+			if (!PreferencesCache::UnalignedViewport && !(_isObserverCamera && _cameraScale != 1.0f)) {
 				viewOrigin = Vector2f(floorFast(viewOrigin.X), floorFast(viewOrigin.Y));
 			}
 			_camera->SetView(viewOrigin, 0.0f, _cameraScale);
@@ -968,9 +969,10 @@ namespace Jazz2::Rendering
 		_cameraDistanceFactor = Vector2f(leads ? _lookAheadDirectionX * (GetViewportSize().X / 2) * SmallViewIdleLeadFraction : 0.0f, 0.0f);
 	}
 
-	void PlayerViewport::SetFreeCamera(Vector2f center, float scale)
+	void PlayerViewport::SetFreeCamera(Vector2f center, float scale, bool isObserver)
 	{
 		_freeCamera = true;
+		_isObserverCamera = isObserver;
 		_cameraPos = center;
 		_cameraLastPos = center;
 		_cameraScale = (scale > 0.0f ? scale : 1.0f);
@@ -983,6 +985,7 @@ namespace Jazz2::Rendering
 	void PlayerViewport::SetFollowCamera()
 	{
 		_freeCamera = false;
+		_isObserverCamera = false;
 		_cameraScale = 1.0f;
 		_zoomProgress = 1.0f;
 		_zoomHeld = false;
@@ -992,6 +995,11 @@ namespace Jazz2::Rendering
 	Vector2f PlayerViewport::GetWorldViewSize() const
 	{
 		return GetViewportSize().As<float>() / _cameraScale;
+	}
+
+	Vector2f PlayerViewport::GetGameViewSize() const
+	{
+		return (_isObserverCamera ? GetViewportSize().As<float>() : GetWorldViewSize());
 	}
 
 	Vector2f PlayerViewport::WorldToView(Vector2f worldPos) const

@@ -121,6 +121,11 @@ namespace Jazz2::Compatibility
 		/** @brief Opens and parses the specified level file */
 		bool Open(StringView path, bool strictParser);
 
+		/** @brief Returns 	rue if the level has the layer with events, it can't be converted without it */
+		bool HasSpriteLayer() const {
+			return (_layers.size() > 3 && _layers[3].Width > 0 && _layers[3].Height > 0);
+		}
+
 		/** @brief Reads only the names of the levels the specified level leads to, without parsing the rest of it */
 		static bool ReadExits(StringView path, String& nextLevel, String& secretLevel, String& bonusLevel);
 

@@ -9,7 +9,7 @@
 #include "../EditorSession.h"
 #include "../Document/Annotations.h"
 #include "../Document/DocumentChanges.h"
-#include "../Runtime/EditorCamera.h"
+#include "../../Rendering/FreeCamera.h"
 #include "../Runtime/EditorLevelHandler.h"
 #include "../Runtime/MaskOverlay.h"
 #include "../Runtime/PlayTransition.h"

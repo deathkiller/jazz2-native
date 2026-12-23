@@ -6,6 +6,8 @@
 
 #include "../../nCine/Input/InputEvents.h"
 
+#include <Containers/Function.h>
+
 namespace Jazz2::UI
 {
 	/**
@@ -66,6 +68,13 @@ namespace Jazz2::UI
 		void Hide();
 		/** @brief Writes a line to the console history */
 		void WriteLine(MessageLevel level, String line);
+		/**
+		 * @brief Asks for a password, the next line is passed to the callback instead of being a command
+		 *
+		 * Only stars are shown while it's typed, and it goes neither to the history nor to the log. An empty line or hiding the
+		 * console cancels it.
+		 */
+		void AskPassword(Function<void(StringView)>&& callback);
 		/** @brief Shows or hides the on-screen keyboard for the current input line */
 		void ToggleScreenKeyboard();
 
@@ -82,6 +91,7 @@ namespace Jazz2::UI
 		Font* _smallFont;
 		char _currentLine[MaxLineLength];
 		std::size_t _textCursor;
+		Function<void(StringView)> _passwordCallback;
 		float _carretAnim;
 		std::int32_t _historyIndex;
 		std::int32_t _scrollPos;
@@ -94,6 +104,7 @@ namespace Jazz2::UI
 #endif
 
 		void ProcessCurrentLine();
+		void ClearCurrentLine();
 		void PruneLogHistory();
 		void GetPreviousCommandFromHistory();
 		void GetNextCommandFromHistory();

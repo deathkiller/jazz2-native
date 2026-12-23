@@ -49,7 +49,9 @@ namespace Jazz2::Multiplayer::GameModes
 				// A late joiner, out unless late joiners are allowed and nobody placed 4th or 3rd yet
 				std::int32_t standingCount;
 				FindLastStanding(ctx, standingCount);
-				if (config.LateJoinersCanPlay && standingCount > 3) {
+				// Nobody could win a round of a single player, so it takes in whoever comes next
+				if (_participantCount < 2 || (config.LateJoinersCanPlay && standingCount > 3)) {
+					_participantCount++;
 					state.ModeLives = (std::int32_t)config.PlayerLives;
 					state.ModeTimer = 0.0f;
 					ctx.SyncPlayerModeState(player);

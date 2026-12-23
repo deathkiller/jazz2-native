@@ -1897,7 +1897,7 @@ namespace Jazz2::Scripting
 				return 0;
 			}
 			if (depleteAmmo && !infinite) {
-				ammo = std::uint16_t(ammo - 256);
+				ammo = std::uint16_t(ammo >= 256 ? ammo - 256 : 0);
 				ForwardState(ForwardedState::WeaponAmmo, index);
 			}
 			// The weapon waits for the next shot as after one the player fired (see Player::FireCurrentWeapon())
@@ -2001,7 +2001,7 @@ namespace Jazz2::Scripting
 			// The host of a server is one, a client once the server made it one
 #if defined(WITH_MULTIPLAYER)
 			if (auto peer = GetPlayerPeer(_player)) {
-				if (peer->IsAdmin) {
+				if (peer->IsAdmin()) {
 					return true;
 				}
 				auto* mpHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler());
@@ -2790,16 +2790,32 @@ namespace Jazz2::Scripting
 
 	bool LevelScriptLoader::ApplyRemotePlayerChanges(Stream& src)
 	{
+		constexpr std::uint32_t MaxChanges = 256;
+
 		jjPLAYER* p = GetLocalPlayerBackingStore(0);
+		if (p == nullptr) {
+			return false;
+		}
+		// A number that isn't one would stay in the position of the player for good
+		auto readFloat = [&src]() {
+			std::uint32_t bits = src.ReadValueAsLE<std::uint32_t>();
+			if ((bits & 0x7F800000u) == 0x7F800000u) {
+				bits = 0;
+			}
+			float value;
+			std::memcpy(&value, &bits, sizeof(value));
+			return value;
+		};
+
 		bool moved = false;
-		std::uint32_t count = src.ReadVariableUint32();
-		for (std::uint32_t i = 0; i < count; i++) {
+		std::uint32_t count = std::min(src.ReadVariableUint32(), MaxChanges);
+		for (std::uint32_t i = 0; i < count && src.GetPosition() < src.GetSize(); i++) {
 			ScriptPlayerChange change = ScriptPlayerChange(src.ReadValue<std::uint8_t>());
 			switch (change) {
-				case ScriptPlayerChange::XPos: p->set_xPos(src.ReadValueAsLE<float>()); moved = true; break;
-				case ScriptPlayerChange::YPos: p->set_yPos(src.ReadValueAsLE<float>()); moved = true; break;
-				case ScriptPlayerChange::XSpeed: p->set_xSpeed(src.ReadValueAsLE<float>()); break;
-				case ScriptPlayerChange::YSpeed: p->set_ySpeed(src.ReadValueAsLE<float>()); break;
+				case ScriptPlayerChange::XPos: p->set_xPos(readFloat()); moved = true; break;
+				case ScriptPlayerChange::YPos: p->set_yPos(readFloat()); moved = true; break;
+				case ScriptPlayerChange::XSpeed: p->set_xSpeed(readFloat()); break;
+				case ScriptPlayerChange::YSpeed: p->set_ySpeed(readFloat()); break;
 				case ScriptPlayerChange::Direction: p->set_direction(std::int8_t(src.ReadVariableInt32())); break;
 				case ScriptPlayerChange::DoubleJumped: p->set_alreadyDoubleJumped(src.ReadVariableInt32() != 0); break;
 				case ScriptPlayerChange::Helicopter: p->set_helicopter(src.ReadVariableInt32()); break;

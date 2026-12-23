@@ -243,11 +243,13 @@ namespace Death {
 	}
 
 	template<class ...Args, class MutableStringView> std::size_t formatInto(MutableStringView buffer, const char* format, const Args&... args) {
-		return Implementation::formatArgs(buffer.data(), buffer.size(), format, args...);
+		const std::size_t length = Implementation::formatArgs(buffer.data(), buffer.size(), format, args...);
+		return (length < buffer.size() ? length : buffer.size());
 	}
 
 	template<class ...Args, std::size_t size> std::size_t formatInto(char(&buffer)[size], const char* format, const Args&... args) {
-		return Implementation::formatArgs(buffer, size, format, args...);
+		const std::size_t length = Implementation::formatArgs(buffer, size, format, args...);
+		return (length < size ? length : size);
 	}
 #endif
 

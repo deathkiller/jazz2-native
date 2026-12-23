@@ -9,7 +9,8 @@ namespace Jazz2::Actors
 		
 		A transient visual effect actor spawned when something is destroyed, such as a projectile impact,
 		an enemy death or a smoke/debris puff. It plays a single animation and then disappears. Covers
-		several explosion and smoke variants (see @ref Type).
+		several explosion and smoke variants (see @ref Type). Most of them are drawn as procedural effects instead of
+		the animation if those are enabled, see @ref CreateEffect().
 	*/
 	class Explosion : public ActorBase
 	{
@@ -52,10 +53,18 @@ namespace Jazz2::Actors
 			of what it comes from.
 		*/
 		static void Create(ILevelHandler* levelHandler, const Vector3i& pos, Type type, float scale = 1.0f, Vector2f speed = Vector2f::Zero);
+		/**
+			@brief Spawns the procedural effect of an explosion of a given type, without the explosion itself
+			
+			Returns `false` if the type has none or the effects are not drawn (see @ref ILevelHandler::GetEffects()), the
+			sprite has to be drawn then.
+		*/
+		static bool CreateEffect(ILevelHandler* levelHandler, const Vector3i& pos, Type type, float scale);
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
+		bool OnDraw(RenderQueue& renderQueue) override;
 		void OnUpdateHitbox() override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 		void OnAnimationFinished() override;
@@ -68,5 +77,7 @@ namespace Jazz2::Actors
 		float _lightRadiusFar;
 		float _scale;
 		float _time;
+		// Procedural effects were spawned instead of the sprite
+		bool _isEffectDrawn;
 	};
 }

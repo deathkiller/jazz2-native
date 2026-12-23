@@ -3056,6 +3056,11 @@ namespace Jazz2
 
 	bool ContentResolver::LevelExists(StringView levelName)
 	{
+		// The name can come from an admin of the server, a network path would contact another computer
+		if (!Formats::LevelFile::IsSafeTileSetPath(levelName)) {
+			return false;
+		}
+
 		// Try user "Content" directory first, then "Content" directory and "Cache" directory
 		auto pathNormalized = fs::ToNativeSeparators(levelName);
 		return !FindContentFile(fs::CombinePath("Episodes"_s, String(pathNormalized + ".j2l"_s))).empty();
@@ -3217,15 +3222,27 @@ namespace Jazz2
 			}
 		}
 		for (const Formats::ExtraTileSetRecord& tileSet : extraTileSets) {
-			// TODO: A true color tile set remapped to an additional palette is used as it is, only an 8-bit one is remapped
-			bool isRemapped = ((tileSet.Flags & Formats::ExtraTileSetRecord::Remapped) != 0 &&
-				(tileSet.Flags & Formats::ExtraTileSetRecord::TrueColor) == 0);
+			const bool isTrueColor = ((tileSet.Flags & Formats::ExtraTileSetRecord::TrueColor) != 0);
+			const bool isRemapped = ((tileSet.Flags & Formats::ExtraTileSetRecord::Remapped) != 0 && !isTrueColor);
 			if ((tileSet.Flags & Formats::ExtraTileSetRecord::Embedded) != 0) {
 				// Tiles of the level itself, not in any tile set file
 				Death::IO::MemoryStream ms(tileSet.Data.data(), std::int64_t(tileSet.Data.size()));
 				descriptor.TileMap->AddTileSet(ms, tileSet.Name, tileSet.Offset, tileSet.Count, isRemapped ? tileSet.Remapping : nullptr);
 			} else {
-				descriptor.TileMap->AddTileSet(tileSet.Name, tileSet.Offset, tileSet.Count, isRemapped ? tileSet.Remapping : nullptr);
+				// The 8-bit tiles of a true color one are in the colors of an additional palette, or of the tile set itself, not of the level
+				std::uint32_t ownPalette[ColorsPerPalette];
+				const std::uint32_t* trueColorPalette = nullptr;
+				if (isTrueColor && (tileSet.Flags & Formats::ExtraTileSetRecord::Remapped) != 0) {
+					if (tileSet.AlternatePalette < additionalPalettes.size()) {
+						trueColorPalette = additionalPalettes[tileSet.AlternatePalette].Colors;
+					}
+				} else if (isTrueColor) {
+					auto s = OpenTileSetFile(tileSet.Name);
+					if (s != nullptr && Formats::TileSetFile::ReadPalette(*s, ownPalette)) {
+						trueColorPalette = ownPalette;
+					}
+				}
+				descriptor.TileMap->AddTileSet(tileSet.Name, tileSet.Offset, tileSet.Count, isRemapped ? tileSet.Remapping : nullptr, trueColorPalette);
 			}
 		}
 
@@ -3269,6 +3286,12 @@ namespace Jazz2
 		if (descriptor.TileMap->HasLoadFailed()) {
 			// Out of memory for a layer: the level cannot be played, and the caller shows why
 			LOGE("Cannot load level \"{}\": Out of memory for its layers", fullPath);
+			return false;
+		}
+		Vector2i levelSize = descriptor.TileMap->GetSize();
+		if (levelSize.X <= 0 || levelSize.Y <= 0) {
+			// Everything counts with it
+			LOGE("Cannot load level \"{}\": The sprite layer is missing", fullPath);
 			return false;
 		}
 
@@ -3433,6 +3456,10 @@ namespace Jazz2
 
 	std::optional<Episode> ContentResolver::GetEpisode(StringView name, bool withImages)
 	{
+		if (!Formats::LevelFile::IsSafeTileSetPath(name)) {
+			return {};
+		}
+
 		String fullPath = FindContentFile(fs::CombinePath("Episodes"_s, String(name + ".j2e"_s)));
 		if (fullPath.empty()) {
 			return std::nullopt;

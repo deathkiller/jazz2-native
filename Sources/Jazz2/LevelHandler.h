@@ -297,7 +297,7 @@ namespace Jazz2
 		void HandleCreateParticleDebrisOnPerish(const Actors::ActorBase* self, Actors::ParticleDebrisEffect effect, Vector2f speed) override;
 		bool IsEventSpawnSuppressed(EventType type, const std::uint8_t* params) override;
 		void HandleCreateEffect(const Effects::EffectEvent& e) override;
-		void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity) override;
+		void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity, bool vanishAtRest) override;
 		void ShowLevelText(StringView text, Actors::ActorBase* initiator = nullptr) override;
 		StringView GetLevelText(std::uint32_t textId, std::int32_t index = -1, std::uint32_t delimiter = 0) override;
 		void OverrideLevelText(std::uint32_t textId, StringView value) override;
@@ -616,6 +616,10 @@ namespace Jazz2
 		BitArray _pressedKeys;
 		std::uint32_t _overrideActions;
 		Vector2f _overrideMovement;
+#if defined(WITH_ADMIN_PANEL)
+		// The administration of the server took all of the input in the last frame, see IRootController::IsInputTakenByAdministration()
+		bool _wasInputTaken;
+#endif
 		PlayerInput _playerInputs[ControlScheme::MaxSupportedPlayers];
 
 #if defined(NCINE_HAS_GAMEPAD_RUMBLE)

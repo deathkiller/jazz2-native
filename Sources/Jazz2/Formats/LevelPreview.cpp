@@ -507,15 +507,23 @@ namespace Jazz2::Formats
 		rgba.clear();
 		size = Vector2i();
 
+		LevelProperties properties;
+		SmallVector<std::uint8_t, 0> data;
+		return (ReadData(path, properties, data) && !data.empty() && Decode(data, rgba, size));
+	}
+
+	bool LevelPreview::ReadData(StringView path, LevelProperties& properties, SmallVectorImpl<std::uint8_t>& data)
+	{
+		data.clear();
+
 		auto s = fs::Open(path, FileAccess::Read);
 		LevelHeader header;
 		if (!s->IsValid() || !LevelFile::ReadHeader(*s, header)) {
 			return false;
 		}
 		LevelReader reader(*s, header);
-		LevelProperties properties;
 		reader.ReadProperties(properties);
-		if (!reader.SkipToChunks()) {
+		if (!reader.IsValid() || !reader.SkipToChunks()) {
 			return false;
 		}
 		SmallVector<ChunkRecord, 0> chunks;
@@ -524,9 +532,10 @@ namespace Jazz2::Formats
 		});
 		for (const ChunkRecord& chunk : chunks) {
 			if (chunk.Tag == LevelFile::PreviewChunk) {
-				return Decode(chunk.Data, rgba, size);
+				data.assign(chunk.Data.begin(), chunk.Data.end());
+				break;
 			}
 		}
-		return false;
+		return true;
 	}
 }

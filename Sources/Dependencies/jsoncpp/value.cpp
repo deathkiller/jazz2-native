@@ -1024,10 +1024,8 @@ namespace Json {
 	}
 
 	Value& Value::operator[](ArrayIndex index) {
-		JSON_ASSERT_MESSAGE(
-			type() == nullValue || type() == arrayValue,
-			"in Json::Value::operator[](ArrayIndex): requires arrayValue");
-		if (type() == nullValue)
+		// The document can come from anywhere, a value of another type is replaced instead of aborting
+		if (type() != arrayValue)
 			*this = Value(arrayValue);
 		CZString key(index);
 		auto it = value_.map_->lower_bound(key);
@@ -1047,10 +1045,7 @@ namespace Json {
 	}
 
 	const Value& Value::operator[](ArrayIndex index) const {
-		JSON_ASSERT_MESSAGE(
-			type() == nullValue || type() == arrayValue,
-			"in Json::Value::operator[](ArrayIndex)const: requires arrayValue");
-		if (type() == nullValue)
+		if (type() != arrayValue)
 			return nullSingleton();
 		CZString key(index);
 		ObjectValues::const_iterator it = value_.map_->find(key);
@@ -1133,13 +1128,10 @@ namespace Json {
 	}
 
 	// Access an object value by name, create a null member if it does not exist.
-	// @pre Type of '*this' is object or null.
+	// A value of another type is replaced by an object.
 	// @param key is null-terminated.
 	Value& Value::resolveReference(const char* key) {
-		JSON_ASSERT_MESSAGE(
-			type() == nullValue || type() == objectValue,
-			"in Json::Value::resolveReference(): requires objectValue");
-		if (type() == nullValue)
+		if (type() != objectValue)
 			*this = Value(objectValue);
 		CZString actualKey(key, static_cast<unsigned>(strlen(key)),
 						   CZString::noDuplication); // NOTE!
@@ -1155,10 +1147,7 @@ namespace Json {
 
 	// @param key is not null-terminated.
 	Value& Value::resolveReference(char const* key, char const* end) {
-		JSON_ASSERT_MESSAGE(
-			type() == nullValue || type() == objectValue,
-			"in Json::Value::resolveReference(key, end): requires objectValue");
-		if (type() == nullValue)
+		if (type() != objectValue)
 			*this = Value(objectValue);
 		CZString actualKey(key, static_cast<unsigned>(end - key), CZString::duplicateOnCopy);
 		auto it = value_.map_->lower_bound(actualKey);
@@ -1181,9 +1170,7 @@ namespace Json {
 	}
 
 	Value const* Value::find(char const* begin, char const* end) const {
-		JSON_ASSERT_MESSAGE(type() == nullValue || type() == objectValue,
-							"in Json::Value::find(begin, end): requires objectValue or nullValue");
-		if (type() == nullValue)
+		if (type() != objectValue)
 			return nullptr;
 		CZString actualKey(begin, static_cast<unsigned>(end - begin), CZString::noDuplication);
 		ObjectValues::const_iterator it = value_.map_->find(actualKey);
@@ -1279,8 +1266,7 @@ namespace Json {
 	}
 
 	Value& Value::append(Value&& value) {
-		JSON_ASSERT_MESSAGE(type() == nullValue || type() == arrayValue, "in Json::Value::append: requires arrayValue");
-		if (type() == nullValue) {
+		if (type() != arrayValue) {
 			*this = Value(arrayValue);
 		}
 		return this->value_.map_->emplace(size(), std::move(value)).first->second;
@@ -1349,8 +1335,7 @@ namespace Json {
 
 #ifdef JSONCPP_HAS_STRING_VIEW
 	void Value::removeMember(std::string_view key) {
-		JSON_ASSERT_MESSAGE(type() == nullValue || type() == objectValue, "in Json::Value::removeMember(): requires objectValue");
-		if (type() == nullValue)
+		if (type() != objectValue)
 			return;
 
 		CZString actualKey(key.data(), unsigned(key.length()), CZString::noDuplication);
@@ -1358,8 +1343,7 @@ namespace Json {
 	}
 #else
 	void Value::removeMember(const char* key) {
-		JSON_ASSERT_MESSAGE(type() == nullValue || type() == objectValue, "in Json::Value::removeMember(): requires objectValue");
-		if (type() == nullValue)
+		if (type() != objectValue)
 			return;
 
 		CZString actualKey(key, unsigned(strlen(key)), CZString::noDuplication);
@@ -1412,10 +1396,7 @@ namespace Json {
 #endif
 
 	Value::Members Value::getMemberNames() const {
-		JSON_ASSERT_MESSAGE(
-			type() == nullValue || type() == objectValue,
-			"in Json::Value::getMemberNames(), value must be objectValue");
-		if (type() == nullValue)
+		if (type() != objectValue)
 			return Value::Members();
 		Members members;
 		members.reserve(value_.map_->size());
@@ -1428,11 +1409,7 @@ namespace Json {
 	}
 
 	size_t Value::getMemberCount() const {
-		JSON_ASSERT_MESSAGE(
-			type() == nullValue || type() == objectValue,
-			"in Json::Value::getMemberNames(), value must be objectValue");
-
-		return (type() == nullValue ? 0 : value_.map_->size());
+		return (type() != objectValue ? 0 : value_.map_->size());
 	}
 
 	static bool IsIntegral(double d) {

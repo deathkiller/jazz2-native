@@ -212,6 +212,8 @@ enum asEEngineProp
 	asEP_ALLOW_MIXIN_FUNCTIONS              = 42,
 	// Death™: `using` is a keyword (`using namespace`), not before 2.38 - older scripts name variables so
 	asEP_USING_KEYWORD                      = 43,
+	// Death™: every script function is aborted at its start, can be set from another thread as Abort() can be called
+	asEP_ABORT_EXECUTION                    = 44,
 
 	asEP_LAST_PROPERTY
 };

@@ -228,6 +228,11 @@ namespace Jazz2::UI::Windows
 	bool VirtualList::OnPointerDown(const PointerEvent& event)
 	{
 		std::int32_t index = GetRowAt(event.Pos);
+		if (index >= 0 && event.Button == MouseButton::Right && OnContextMenu) {
+			Select(index);
+			OnContextMenu(index, event.Pos);
+			return true;
+		}
 		if (index < 0 || event.Button != MouseButton::Left) {
 			return false;
 		}

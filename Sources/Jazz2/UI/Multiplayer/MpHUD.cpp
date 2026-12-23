@@ -6,6 +6,8 @@
 #include "../Menu/Tweening.h"
 #include "../../Actors/Multiplayer/PlayerOnServer.h"
 #include "../../Actors/Multiplayer/StateInterpolationBuffer.h"
+#include "../../Multiplayer/AdminClient.h"
+#include "../../Multiplayer/SpectatorCamera.h"
 #include "../../Multiplayer/MpLevelHandler.h"
 #include "../../ContentResolver.h"
 #include "../../PreferencesCache.h"
@@ -474,6 +476,7 @@ namespace Jazz2::UI::Multiplayer
 		// players' HUD is (see OnDrawScore()), so they don't take over a small splitscreen viewport
 		_hudScale = GetHudScale(view);
 
+		DrawPlayerTags(view);
 		// The controls are needed before the round starts too, a spectator can join during the pre-game
 		DrawSpectateControls(view, adjustedView, player);
 
@@ -485,6 +488,101 @@ namespace Jazz2::UI::Multiplayer
 		// rather than through the game mode, whose part of the HUD describes a player that isn't in the round.
 		DrawMinimap(view, player);
 		DrawPositionInRound(view, player);
+	}
+
+	void MpHUD::DrawPlayerTags(const Rectf& view)
+	{
+		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
+		const auto* spectatorCamera = mpLevelHandler->GetSpectatorCamera();
+		if (spectatorCamera == nullptr || mpLevelHandler->_assignedViewports.empty()) {
+			return;
+		}
+		bool showsTags = spectatorCamera->ShowsPlayerTags();
+		std::uint32_t markedActorId = spectatorCamera->GetMarkedActorId();
+		if (!showsTags && markedActorId == MpLevelHandler::SpectateFreeCamera) {
+			return;
+		}
+
+		const auto& viewport = *mpLevelHandler->_assignedViewports[0];
+		const float s = _hudScale;
+		const float toHud = view.W / std::max(float(viewport.GetViewportSize().X), 1.0f);
+		// Smaller in a larger view, but still readable
+		const float ts = s * std::clamp(0.4f + 0.6f * viewport.GetCameraScale(), 0.6f, 1.25f);
+		auto* gameMode = mpLevelHandler->GetActiveGameMode();
+		bool teamMode = IsTeamGameMode(mpLevelHandler->_networkManager->GetServerConfiguration().GameMode);
+		auto client = mpLevelHandler->_networkManager->GetAdminClient();
+
+		SmallVector<std::uint32_t, 0> candidates;
+		mpLevelHandler->CollectSpectateFollowCandidates(candidates);
+		for (std::uint32_t actorId : candidates) {
+			Vector2f worldPos;
+			if (!mpLevelHandler->TryGetSpectatablePlayerPos(actorId, worldPos)) {
+				continue;
+			}
+			// In whole pixels as the player is drawn
+			worldPos = Vector2f(std::floor(worldPos.X), std::floor(worldPos.Y));
+			Vector2f pos = viewport.WorldToView(worldPos) * toHud + Vector2f(view.X, view.Y);
+			if (pos.X < view.X || pos.Y < view.Y || pos.X > view.X + view.W || pos.Y > view.Y + view.H) {
+				continue;
+			}
+
+			// How large the player is in the view, but never too small to be seen
+			float half = std::max(20.0f * viewport.GetCameraScale() * toHud, 6.0f * s);
+			if (actorId == markedActorId) {
+				Colorf frameColor(1.0f, 0.86f, 0.5f, 0.9f);
+				float left = std::round(pos.X - half), top = std::round(pos.Y - half), size = std::round(half * 2.0f), thickness = std::max(1.0f, std::round(s));
+				DrawSolid(Vector2f(left, top), 160, Vector2f(size, thickness), frameColor);
+				DrawSolid(Vector2f(left, top + size - thickness), 160, Vector2f(size, thickness), frameColor);
+				DrawSolid(Vector2f(left, top), 160, Vector2f(thickness, size), frameColor);
+				DrawSolid(Vector2f(left + size - thickness, top), 160, Vector2f(thickness, size), frameColor);
+			}
+			if (!showsTags) {
+				continue;
+			}
+
+			StringView name = mpLevelHandler->GetSpectatablePlayerName(actorId);
+			const AdminPlayer* info = nullptr;
+			for (const AdminPlayer& item : client->GetPlayers()) {
+				if (item.PlayerIndex == actorId && (item.Flags & AdminPlayer::LeftFlag) == 0) {
+					info = &item;
+					break;
+				}
+			}
+
+			float x = std::round(pos.X), y = std::round(pos.Y - half - 8.0f * ts);
+			if (info != nullptr && info->MaxHealth > 0 && info->MaxHealth < 1000) {
+				// A race has no health to show
+				float width = std::round(30.0f * ts), height = std::max(1.0f, std::round(2.0f * ts)), left = std::round(x - width * 0.5f);
+				float part = std::clamp(float(info->Health) / float(info->MaxHealth), 0.0f, 1.0f);
+				DrawSolid(Vector2f(left - 1.0f, y - 1.0f), 150, Vector2f(width + 2.0f, height + 2.0f), Colorf(0.0f, 0.0f, 0.0f, 0.6f));
+				DrawSolid(Vector2f(left, y), 155, Vector2f(std::round(width * part), height), part > 0.35f ? Colorf(0.45f, 0.8f, 0.4f, 0.9f) : Colorf(0.9f, 0.35f, 0.3f, 0.9f));
+			}
+
+			String text = (info != nullptr && (info->Flags & AdminPlayer::LocalFlag) == 0 ? format("{}  {} ms", name, info->PingMs) : String(name));
+			std::int32_t charOffset = 0, charOffsetShadow = 0;
+			Colorf color = (teamMode ? GetTeamColor(mpLevelHandler->GetSpectatablePlayerTeam(actorId)) : Font::DefaultColor);
+			bool isBusy;
+			std::uint8_t modeFlags;
+			mpLevelHandler->GetSpectatablePlayerState(actorId, isBusy, modeFlags);
+			if (isBusy) {
+				// The same colors as of the names in the level
+				color = Colorf(0.6f, 0.42f, 0.42f);
+			} else if (info != nullptr && info->IdleSecs > 60) {
+				color = Colorf(0.42f, 0.48f, 0.54f);
+			}
+			float textY = std::round(y - 7.0f * ts);
+			_smallFont->DrawString(this, text, charOffsetShadow, x, textY + 1.0f, 158, Alignment::Center, Colorf(0.0f, 0.0f, 0.0f, 0.5f), 0.7f * ts, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f);
+			_smallFont->DrawString(this, text, charOffset, x, textY, 160, Alignment::Center, color, 0.7f * ts, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f);
+			if (gameMode != nullptr && modeFlags != 0) {
+				StringView role = gameMode->GetRoleLabel(modeFlags);
+				if (!role.empty()) {
+					std::int32_t roleOffset = 0, roleOffsetShadow = 0;
+					float roleY = std::round(textY - 10.0f * ts);
+					_smallFont->DrawString(this, role, roleOffsetShadow, x, roleY + 1.0f, 158, Alignment::Center, Colorf(0.0f, 0.0f, 0.0f, 0.5f), 0.7f * ts, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f);
+					_smallFont->DrawString(this, role, roleOffset, x, roleY, 160, Alignment::Center, Colorf(0.62f, 0.56f, 0.34f), 0.7f * ts, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f);
+				}
+			}
+		}
 	}
 
 	void MpHUD::DrawSpectateControls(const Rectf& view, const Rectf& adjustedView, Actors::Player* player)
@@ -595,6 +693,12 @@ namespace Jazz2::UI::Multiplayer
 			}
 			// TRANSLATORS: Spectator control hint in multiplayer, locks the camera onto a player
 			addChip({ PlayerAction::Jump }, _("Follow player"), candidates.empty() ? DisabledColor : LabelColor, false, false);
+		}
+		if (const auto* spectatorCamera = mpLevelHandler->GetSpectatorCamera()) {
+			if (spectatorCamera->IsAvailable() && device != Input::InputDeviceType::Touch) {
+				// TRANSLATORS: Spectator control hints in multiplayer for admins, the view can be zoomed
+				addChip({}, device == Input::InputDeviceType::Gamepad ? _("Right stick: Zoom") : _("Wheel: Zoom"), LabelColor, false, true);
+			}
 		}
 
 		StringView joinLabel;
@@ -1017,8 +1121,7 @@ namespace Jazz2::UI::Multiplayer
 		std::uint32_t maxPosition = (isSpectating ? 6 : 3);
 
 		if (mpLevelHandler->_isServer) {
-			auto peers = mpLevelHandler->_networkManager->GetPeers();
-			for (const auto& [peer, peerDesc] : *peers) {
+			for (const auto& [peer, peerDesc] : mpLevelHandler->_networkManager->GetPeers()) {
 				bool isLocal = !peerDesc->RemotePeer;
 				bool isFollowed = (isFollowing && peerDesc->Player != nullptr && peerDesc->Player->GetPlayerIndex() == (std::int32_t)followedActorId);
 				bool isReference = (isFollowing ? isFollowed : isLocal);
@@ -1478,8 +1581,7 @@ namespace Jazz2::UI::Multiplayer
 		};
 
 		if (mpLevelHandler->_isServer) {
-			auto peers = mpLevelHandler->_networkManager->GetPeers();
-			for (auto& [peer, peerDesc] : *peers) {
+			for (auto& [peer, peerDesc] : mpLevelHandler->_networkManager->GetPeers()) {
 				// A spectator's position is just its camera (and a race finisher's is wherever they crossed the
 				// line), so they are not on the track anymore and don't belong on the minimap
 				if (peerDesc->Player == nullptr || peerDesc->IsSpectating != SpectateMode::None) {

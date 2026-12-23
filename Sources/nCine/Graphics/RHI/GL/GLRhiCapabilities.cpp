@@ -129,6 +129,12 @@ namespace nCine::RHI::GL
 		// Program binary formats and extension availability, both of which only this backend has. A zero
 		// format count is worth logging rather than hiding, because it is why BinaryShaderCache stays off.
 		LOGI("Program binary formats: {}", _intValues[(std::int32_t)IntValues::NumProgramBinaryFormats]);
+#	if defined(RHI_GL_PROFILE_ES2) && !defined(DEATH_TARGET_VITA)
+		// `highp` is optional in ES 2.0 fragment shaders, zero precision means it's not supported (vitaGL lacks this query)
+		GLint highpRange[2] = {}, highpPrecision = 0;
+		glGetShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, highpRange, &highpPrecision);
+		LOGI("GL_FRAGMENT_PRECISION_HIGH: {}", highpPrecision != 0);
+#	endif
 		LOGI("GL_KHR_debug: {}", _extensions[(std::int32_t)Extensions::KhrDebug]);
 		LOGI("GL_ARB_texture_storage: {}", _extensions[(std::int32_t)Extensions::ArbTextureStorage]);
 		LOGI("GL_ARB_buffer_storage: {}", _extensions[(std::int32_t)Extensions::ArbBufferStorage]);

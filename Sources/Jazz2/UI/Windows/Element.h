@@ -337,6 +337,29 @@ namespace Jazz2::UI::Windows
 		SmallVector<float, 16> _childSizes;
 	};
 
+	/**
+		@brief Places its children in a row, those that don't fit continue in another row below
+
+		For rows of buttons. The children keep their own size, @ref Element::Flex isn't used.
+	*/
+	class WrapStack : public Stack
+	{
+		DEATH_RUNTIME_OBJECT(Stack);
+
+	public:
+		/** @brief Creates a new instance */
+		explicit WrapStack(float spacing = 0.0f);
+
+		Vector2f Measure(const Context& context, Vector2f available) override;
+		bool MeasureDependsOnAvailable() const override;
+		void Arrange(const Context& context, const Rectf& bounds) override;
+
+	private:
+		// Goes through the children with where they belong in the width, returns the size they take together
+		template<class Func>
+		Vector2f Flow(const Context& context, float width, Func&& place);
+	};
+
 	/** @brief How a panel is drawn */
 	enum class PanelStyle : std::uint8_t
 	{

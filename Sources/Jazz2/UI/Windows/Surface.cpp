@@ -68,6 +68,10 @@ namespace Jazz2::UI::Windows
 
 	Surface::~Surface()
 	{
+		// Dialogs first, a window of the system takes those shown from it along
+		for (std::size_t i = _overlays.size(); i > 0; i--) {
+			_overlays[i - 1].Detached.Window = nullptr;
+		}
 		// The elements are destroyed while the surface is still known, so they don't reach a dangling one
 		_overlays.clear();
 		_root = nullptr;
@@ -180,6 +184,11 @@ namespace Jazz2::UI::Windows
 		if (_focus != nullptr && GetOverlayIndexOf(_focus) != GetOverlayIndexOf(element)) {
 			SetFocus(nullptr);
 		}
+		for (const Overlay& overlay : _overlays) {
+			if (overlay.Element.get() == element && overlay.Detached.Window != nullptr) {
+				overlay.Detached.Window->Raise();
+			}
+		}
 		return true;
 	}
 
@@ -193,10 +202,55 @@ namespace Jazz2::UI::Windows
 		}
 	}
 
+	bool Surface::HasPopups() const
+	{
+		for (const Overlay& overlay : _overlays) {
+			if (overlay.Options.IsPopup() && IsActive(overlay)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	bool Surface::HasModal() const
 	{
 		for (const Overlay& overlay : _overlays) {
 			if (overlay.Options.Modal && !overlay.Closing) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool Surface::HasModalInMainWindow() const
+	{
+		for (const Overlay& overlay : _overlays) {
+			if (overlay.Options.Modal && !overlay.Closing && overlay.Detached.Window == nullptr) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool Surface::HasOverlaysInMainWindow() const
+	{
+		for (const Overlay& overlay : _overlays) {
+			if (IsActive(overlay) && overlay.Detached.Window == nullptr) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool Surface::IsDetachedFocused() const
+	{
+		for (const Overlay& overlay : _overlays) {
+			if (overlay.Detached.Window != nullptr && overlay.Detached.Window->IsFocused()) {
+				return true;
+			}
+		}
+		for (const DetachableElement& detachable : _detachables) {
+			if (detachable.Detached.Window != nullptr && detachable.Detached.Window->IsFocused()) {
 				return true;
 			}
 		}
@@ -271,17 +325,18 @@ namespace Jazz2::UI::Windows
 		return (gfxDevice.GetDrawableWidth() > 0 ? float(gfxDevice.GetWidth()) / float(gfxDevice.GetDrawableWidth()) : 1.0f);
 	}
 
-	Rectf Surface::GetWantedBounds(const Overlay& overlay)
+	Rectf Surface::GetWantedBounds(const Overlay& overlay, bool detached)
 	{
 		Rectf safe = GetSafeBounds();
 		Vector2f size(overlay.Element->Bounds.W, overlay.Element->Bounds.H);
 		if (size.X <= 0.0f || size.Y <= 0.0f) {
 			// Not laid out yet, as a menu just shown, it's measured now, so it's shown where it belongs from the first frame
+			Vector2f limit = (detached ? GetDetachedLimit(overlay.Element.get()) : Vector2f(safe.W, safe.H));
 			Element::BeginLayout();
-			size = overlay.Element->MeasureCached(GetContext(), Vector2f(safe.W, safe.H));
+			size = overlay.Element->MeasureCached(GetContext(), limit);
 			Element::EndLayout();
-			size.X = std::min(size.X, safe.W);
-			size.Y = std::min(size.Y, safe.H);
+			size.X = std::min(size.X, limit.X);
+			size.Y = std::min(size.Y, limit.Y);
 		}
 		if (overlay.Options.Centered) {
 			return Rectf(std::round(safe.X + (safe.W - size.X) * 0.5f), std::round(safe.Y + (safe.H - size.Y) * 0.4f), std::round(size.X), std::round(size.Y));
@@ -315,8 +370,47 @@ namespace Jazz2::UI::Windows
 		return false;
 	}
 
-	Rectf Surface::UpdateDetachment(Detachment& detachment, Element* element, Rectf wanted, bool moving, bool popup, bool overlay, bool force, bool restore)
+	DetachedWindow* Surface::GetModalOwner(std::size_t index) const
 	{
+		if (!_overlays[index].Options.Modal || PrimaryWindow == nullptr || !IsDetached(PrimaryWindow)) {
+			return nullptr;
+		}
+		// The one shown right before it, another dialog or the window itself
+		for (std::size_t i = index; i > 0; i--) {
+			const Overlay& overlay = _overlays[i - 1];
+			if (IsActive(overlay) && !overlay.Options.IsPopup() && overlay.Detached.Window != nullptr) {
+				return overlay.Detached.Window.get();
+			}
+		}
+		return nullptr;
+	}
+
+	Vector2f Surface::GetDetachedLimit(const Element* element) const
+	{
+		Vector2f limit = GetScreenSize();
+		Context context = GetContext();
+		if (element->Width > 0.0f) {
+			limit.X = std::max(limit.X, context.Px(element->Width));
+		}
+		if (element->Height > 0.0f) {
+			limit.Y = std::max(limit.Y, context.Px(element->Height));
+		}
+		if (PrimaryWindow != nullptr && PrimaryWindow != element && IsDetached(PrimaryWindow)) {
+			// A dialog has the room of the window it's shown over
+			limit.X = std::max(limit.X, PrimaryWindow->Bounds.W);
+			limit.Y = std::max(limit.Y, PrimaryWindow->Bounds.H);
+		}
+		return limit;
+	}
+
+	Rectf Surface::UpdateDetachment(Detachment& detachment, Element* element, Rectf wanted, bool moving, bool popup, bool overlay, bool force, bool restore, DetachedWindow* owner, bool centered)
+	{
+		// In the middle of the window it's shown over, a bit higher as in the main window
+		auto centerOver = [owner](Vector2i size) {
+			Vector2i ownerPos = owner->GetDesktopPosition(), ownerSize = owner->GetDesktopSize();
+			return Vector2i(ownerPos.X + (ownerSize.X - size.X) / 2, ownerPos.Y + (ownerSize.Y - size.Y) * 2 / 5);
+		};
+
 		Vector2f screen = GetScreenSize();
 		bool outside = (force || wanted.X < 0.0f || wanted.Y < 0.0f || wanted.X + wanted.W > screen.X || wanted.Y + wanted.H > screen.Y);
 		IGfxDevice& gfxDevice = theApplication().GetGfxDevice();
@@ -334,10 +428,13 @@ namespace Jazz2::UI::Windows
 			// display, the displays may have changed since.
 			Vector2i desktopPos = ToDesktop(Vector2f(wanted.X, wanted.Y));
 			Vector2i desktopSize(std::int32_t(std::round(wanted.W * toDesktop)), std::int32_t(std::round(wanted.H * toDesktop)));
-			desktopPos = KeepOnDesktop(desktopPos, desktopSize, popup || restore);
+			if (owner != nullptr && centered) {
+				desktopPos = centerOver(desktopSize);
+			}
+			desktopPos = KeepOnDesktop(desktopPos, desktopSize, popup || restore || owner != nullptr);
 			Rectf created(std::round(float(desktopPos.X - mainPos.X) / toDesktop), std::round(float(desktopPos.Y - mainPos.Y) / toDesktop), wanted.W, wanted.H);
 			bool layout = overlay;
-			detachment.Window = DetachedWindow::Create(element, created, desktopPos, toDesktop, popup, false, [this, layout](UI::Canvas& canvas, DetachedWindow& window) {
+			detachment.Window = DetachedWindow::Create(element, created, desktopPos, toDesktop, popup, false, owner, [this, layout](UI::Canvas& canvas, DetachedWindow& window) {
 				DrawDetached(canvas, window, layout);
 			});
 			detachment.LastWanted = wanted;
@@ -346,8 +443,9 @@ namespace Jazz2::UI::Windows
 			}
 			detachment.Window->SetTitle(element->GetTitle());
 			element->_detached = !overlay;
-			// A window dragged out stays in front, the focus stays where it is until it's clicked
-			detachment.Window->Show(false);
+			// A window dragged out stays in front, the focus stays where it is until it's clicked. A dialog always takes it,
+			// it can be opened from a menu, which never has it.
+			detachment.Window->Show(owner != nullptr);
 			detachment.LastWanted = created;
 			return created;
 		}
@@ -364,7 +462,10 @@ namespace Jazz2::UI::Windows
 
 		Vector2i desktopPos;
 		Rectf bounds;
-		if (moved) {
+		if (owner != nullptr && centered) {
+			desktopPos = KeepOnDesktop(centerOver(window.GetDesktopSize()), window.GetDesktopSize(), true);
+			bounds = Rectf(std::round(float(desktopPos.X - mainPos.X) / toDesktop), std::round(float(desktopPos.Y - mainPos.Y) / toDesktop), wanted.W, wanted.H);
+		} else if (moved) {
 			desktopPos = Vector2i(mainPos.X + std::int32_t(std::round(wanted.X * toDesktop)), mainPos.Y + std::int32_t(std::round(wanted.Y * toDesktop)));
 			bounds = wanted;
 		} else {
@@ -525,11 +626,19 @@ namespace Jazz2::UI::Windows
 	void Surface::UpdateDetached()
 	{
 		bool canDetach = CanDetach();
+		// Dialogs go first, a window of the system takes those shown from it along
+		for (std::size_t i = _overlays.size(); i > 0; i--) {
+			Overlay& overlay = _overlays[i - 1];
+			if (overlay.Options.Modal && (!canDetach || overlay.Closing || GetModalOwner(i - 1) == nullptr)) {
+				overlay.Detached.Window = nullptr;
+			}
+		}
 		for (std::size_t i = 0; i < _overlays.size(); i++) {
 			Overlay& overlay = _overlays[i];
 			bool moving = overlay.MovedNow;
 			overlay.MovedNow = false;
-			if (!canDetach || !overlay.Options.Detachable || overlay.Options.Modal || overlay.Closing) {
+			DetachedWindow* owner = (canDetach ? GetModalOwner(i) : nullptr);
+			if (!canDetach || !overlay.Options.Detachable || (overlay.Options.Modal && owner == nullptr) || overlay.Closing) {
 				if (overlay.Detached.Window != nullptr && !overlay.Options.Centered) {
 					// Back in the main window, as when it switched to fullscreen, it's put where it's seen all
 					Rectf safe = GetSafeBounds();
@@ -548,11 +657,14 @@ namespace Jazz2::UI::Windows
 				continue;
 			}
 
-			Rectf wanted = GetWantedBounds(overlay);
+			Rectf wanted = GetWantedBounds(overlay, owner != nullptr || overlay.Options.RestoreDetached);
 			bool popup = overlay.Options.IsPopup();
 			// A popup over a window of its own would be covered by it in the main window
 			bool overDetached = (popup && OverlapsDetached(wanted, i));
-			Rectf bounds = UpdateDetachment(overlay.Detached, overlay.Element.get(), wanted, moving || overlay.MovedByUser, popup, true, overDetached);
+			Rectf bounds = UpdateDetachment(overlay.Detached, overlay.Element.get(), wanted, moving || overlay.MovedByUser || owner != nullptr, popup, true,
+				overDetached || owner != nullptr, overlay.Options.RestoreDetached, owner, overlay.Options.Centered);
+			// Only the first time, from then on it's where it was put
+			overlay.Options.RestoreDetached = false;
 			if (overlay.Detached.Window != nullptr && !overlay.Options.Centered) {
 				// Where it is now, also after the main window moved
 				overlay.Options.Position = Vector2f(bounds.X, bounds.Y);
@@ -596,17 +708,21 @@ namespace Jazz2::UI::Windows
 
 		if (layout) {
 			Context context = GetContext();
-			Vector2f size = element->MeasureCached(context, GetScreenSize());
+			Vector2f size = element->MeasureCached(context, GetDetachedLimit(element));
 			element->Arrange(context, Rectf(bounds.X, bounds.Y, size.X, size.Y));
 		}
 		painter.SetSlot(FirstOverlaySlot);
 		element->Draw(painter);
 
 		std::int32_t slot = FirstOverlaySlot + 1;
-		if (HasModal()) {
-			// A window waiting for an answer in the main window takes everything, this one too
+		if (!AcceptsInput(element)) {
+			// A window shown after it waits for an answer
 			painter.SetSlot(slot++);
 			painter.FillRect(bounds, Colorf(0.0f, 0.0f, 0.0f, 0.45f), PaintLayer::Back);
+		}
+		if (element == PrimaryWindow) {
+			painter.SetSlot(slot++);
+			DrawToasts(painter, bounds);
 		}
 		if (_pointerWindow == window.GetId()) {
 			// What the pointer shows is in the window the pointer is over
@@ -738,6 +854,10 @@ namespace Jazz2::UI::Windows
 				break;
 			}
 			if (overlay.Options.Modal) {
+				if (overlay.Detached.Window != nullptr && _pointerWindow != 0) {
+					// The system has just brought the window under it to the front
+					overlay.Detached.Window->Raise();
+				}
 				break;
 			}
 		}
@@ -1028,7 +1148,7 @@ namespace Jazz2::UI::Windows
 			if (focus != nullptr && _focus != focus) {
 				// Typing was cancelled by it, which is all it does, unless the box is in a dialog, which is cancelled by the
 				// same key --- an edit shown over a dialog closed itself, the dialog stays
-				if (focusOverlay < 0 || focusOverlay >= std::int32_t(_overlays.size()) || !IsActive(_overlays[focusOverlay])) {
+				if (focusOverlay < 0 || focusOverlay >= std::int32_t(_overlays.size()) || !IsActive(_overlays[focusOverlay]) || !_overlays[focusOverlay].Options.CloseWhileTyping) {
 					return true;
 				}
 			}
@@ -1198,6 +1318,56 @@ namespace Jazz2::UI::Windows
 			}
 			EnsureVisible(element);
 		}
+		return true;
+	}
+
+	bool Surface::MoveFocusTo(Vector2i direction)
+	{
+		// How much farther a control may be if it's straight in the direction, not aside
+		constexpr float SidePenalty = 3.0f;
+
+		Element* scope = GetFocusScope();
+		if (scope == nullptr) {
+			return false;
+		}
+		Vector2f screenSize = GetScreenSize();
+		SmallVector<Element*, 32> stops;
+		CollectTabStops(scope, Rectf(0.0f, 0.0f, screenSize.X, screenSize.Y), false, stops);
+		if (std::find(stops.begin(), stops.end(), _focus) == stops.end()) {
+			// Nothing is focused yet, it starts at the first control
+			return MoveFocus(false);
+		}
+
+		const Rectf from = _focus->Bounds;
+		Element* nearest = nullptr;
+		float nearestDistance = 0.0f;
+		for (Element* element : stops) {
+			const Rectf& to = element->Bounds;
+			if (element == _focus) {
+				continue;
+			}
+			float ahead, aside;
+			if (direction.X != 0) {
+				ahead = (direction.X > 0 ? (to.X + to.W * 0.5f) - (from.X + from.W * 0.5f) : (from.X + from.W * 0.5f) - (to.X + to.W * 0.5f));
+				aside = std::max(std::max(to.Y - (from.Y + from.H), from.Y - (to.Y + to.H)), 0.0f);
+			} else {
+				ahead = (direction.Y > 0 ? (to.Y + to.H * 0.5f) - (from.Y + from.H * 0.5f) : (from.Y + from.H * 0.5f) - (to.Y + to.H * 0.5f));
+				aside = std::max(std::max(to.X - (from.X + from.W), from.X - (to.X + to.W)), 0.0f);
+			}
+			if (ahead < 1.0f) {
+				continue;
+			}
+			float distance = ahead + aside * SidePenalty;
+			if (nearest == nullptr || distance < nearestDistance) {
+				nearest = element;
+				nearestDistance = distance;
+			}
+		}
+		if (nearest == nullptr) {
+			return false;
+		}
+		SetFocus(nearest);
+		EnsureVisible(nearest);
 		return true;
 	}
 
@@ -1703,7 +1873,9 @@ namespace Jazz2::UI::Windows
 		}
 
 		painter.SetSlot(slot);
-		DrawToasts(painter);
+		if (PrimaryWindow == nullptr || !IsDetached(PrimaryWindow)) {
+			DrawToasts(painter, safe);
+		}
 		// Over a window out of the main window, it was drawn in that window already
 		if (_pointerWindow == 0) {
 			DrawTooltip(painter, GetTooltipText());
@@ -1745,6 +1917,7 @@ namespace Jazz2::UI::Windows
 	Element* Surface::HitTestAll(Vector2f pos, bool& blocked)
 	{
 		blocked = false;
+		bool isUnderModal = false;
 		for (std::size_t i = _overlays.size(); i > 0; i--) {
 			Overlay& overlay = _overlays[i - 1];
 			if (!IsActive(overlay)) {
@@ -1752,17 +1925,22 @@ namespace Jazz2::UI::Windows
 			}
 			// Only what is in the window the pointer is over, a modal element blocks them all
 			if (IsInPointerWindow(overlay)) {
-				if (Element* hit = overlay.Element->HitTest(pos)) {
+				Element* hit = overlay.Element->HitTest(pos);
+				if (hit != nullptr && !isUnderModal) {
 					return hit;
 				}
-				if (overlay.Element->GetHitBounds().Contains(pos)) {
+				if (hit != nullptr || overlay.Element->GetHitBounds().Contains(pos)) {
 					blocked = true;
 					return nullptr;
 				}
 			}
 			if (overlay.Options.Modal) {
-				blocked = true;
-				return nullptr;
+				if (overlay.Detached.Window == nullptr || _pointerWindow != 0) {
+					blocked = true;
+					return nullptr;
+				}
+				// In a window of its own, it blocks only the interface in the main window, not what the interface is over
+				isUnderModal = true;
 			}
 		}
 		if (_pointerWindow != 0) {
@@ -1779,7 +1957,12 @@ namespace Jazz2::UI::Windows
 			blocked = true;
 			return nullptr;
 		}
-		return (_root != nullptr ? _root->HitTest(pos) : nullptr);
+		Element* hit = (_root != nullptr ? _root->HitTest(pos) : nullptr);
+		if (hit != nullptr && isUnderModal) {
+			blocked = true;
+			return nullptr;
+		}
+		return hit;
 	}
 
 	void Surface::SetHover(Element* element)
@@ -1802,6 +1985,12 @@ namespace Jazz2::UI::Windows
 	{
 		// Taken out of the list first, and destroyed only then, so whatever their destruction does sees a list that's whole
 		SmallVector<std::unique_ptr<Element>, 4> closed;
+		for (std::size_t i = _overlays.size(); i > 0; i--) {
+			if (_overlays[i - 1].Closing) {
+				// Dialogs first, a window of the system takes those shown from it along
+				_overlays[i - 1].Detached.Window = nullptr;
+			}
+		}
 		for (std::size_t i = 0; i < _overlays.size(); ) {
 			if (_overlays[i].Closing) {
 				closed.push_back(Death::move(_overlays[i].Element));
@@ -1826,6 +2015,9 @@ namespace Jazz2::UI::Windows
 		}
 		if (_focus == element) {
 			_focus = nullptr;
+		}
+		if (PrimaryWindow == element) {
+			PrimaryWindow = nullptr;
 		}
 		if (_touchScroll == element) {
 			_touchScroll = nullptr;
@@ -2037,7 +2229,7 @@ namespace Jazz2::UI::Windows
 		Rectf bounds(std::round(float(desktopPos.X - mainPos.X) / toDesktop), std::round(float(desktopPos.Y - mainPos.Y) / toDesktop), rect.W, rect.H);
 		if (_tooltipWindow == nullptr) {
 			// The pointer goes through it, it's never pointed at
-			_tooltipWindow = DetachedWindow::Create(nullptr, bounds, desktopPos, toDesktop, true, true, [this](UI::Canvas& canvas, DetachedWindow& window) {
+			_tooltipWindow = DetachedWindow::Create(nullptr, bounds, desktopPos, toDesktop, true, true, nullptr, [this](UI::Canvas& canvas, DetachedWindow& window) {
 				DrawTooltipWindow(canvas, window);
 			});
 			if (_tooltipWindow == nullptr) {
@@ -2067,12 +2259,11 @@ namespace Jazz2::UI::Windows
 		DrawTooltipBox(painter, window.GetBounds(), _tooltipWindowText);
 	}
 
-	void Surface::DrawToasts(Painter& painter)
+	void Surface::DrawToasts(Painter& painter, const Rectf& area)
 	{
-		Rectf safe = GetSafeBounds();
 		float padding = painter.Px(Theme::Padding * 1.5f);
 		float iconSize = painter.Px(Theme::IconSize);
-		float y = safe.Y + safe.H - painter.Px(Theme::StatusBarHeight + 8.0f);
+		float y = area.Y + area.H - painter.Px(Theme::StatusBarHeight + 8.0f);
 
 		for (std::size_t i = _toasts.size(); i > 0; i--) {
 			const Toast& toast = _toasts[i - 1];
@@ -2081,7 +2272,7 @@ namespace Jazz2::UI::Windows
 			float slide = (Theme::ReducedMotion ? 0.0f : std::max(0.0f, 1.0f - age / ToastFadeTime));
 
 			Vector2f size(padding * 3.0f + iconSize + painter.MeasureText(toast.Text), std::max(iconSize, painter.Px(Theme::RowHeight)) + padding * 2.0f);
-			Rectf rect(std::round(safe.X + (safe.W - size.X) * 0.5f), std::round(y - size.Y + slide * painter.Px(12.0f)), std::round(size.X), std::round(size.Y));
+			Rectf rect(std::round(area.X + (area.W - size.X) * 0.5f), std::round(y - size.Y + slide * painter.Px(12.0f)), std::round(size.X), std::round(size.Y));
 
 			painter.PushOpacity(alpha);
 			painter.Panel(rect, true, Theme::PanelHeader, Theme::PanelBorder);

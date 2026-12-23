@@ -27,6 +27,7 @@
 
 #if !defined(DEATH_TARGET_EMSCRIPTEN)
 struct _ENetHost;
+struct _ENetPeer;
 #endif
 
 using namespace Death::Containers;
@@ -177,10 +178,19 @@ namespace Jazz2::Multiplayer
 		 * runs over TCP, which neither loses packets nor has the jitter measured, so only the round trip time is there.
 		 */
 		bool GetConnectionStatistics(ConnectionStatistics& stats) const;
+		/** @brief Returns how much a server received and sent since it was created, without what went over WebSocket */
+		void GetTraffic(std::uint64_t& receivedBytes, std::uint64_t& sentBytes) const;
 		/** @brief Returns all IPv4 and IPv6 addresses along with ports of the server */
 		Array<String> GetServerEndpoints() const;
 		/** @brief Returns port of the server */
 		std::uint16_t GetServerPort() const;
+
+		/**
+		 * @brief Returns how many bytes sent reliably to a given peer still wait for being delivered
+		 *
+		 * Meant to pace anything large (assets), everything sent is kept in memory until the peer confirms it.
+		 */
+		std::size_t GetUndeliveredBytes(const Peer& peer) const;
 
 		/** @brief Sends a packet to a given peer */
 		void SendTo(const Peer& peer, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
@@ -267,11 +277,14 @@ namespace Jazz2::Multiplayer
 		};
 
 		_ENetHost* _host;
+		std::uint64_t _receivedBytes;	// See GetTraffic()
+		std::uint64_t _sentBytes;
 #	if defined(WITH_THREADS)
 		Thread _thread;
 #	endif
 		SmallVector<Peer, 1> _connectedPeers;
 		SmallVector<KickedPeer, 0> _kickedPeers;	/**< Guarded by `_lock` */
+		std::uint32_t _hostFailures;	/**< How many times in a row the host of the server failed, see ServiceServer() */
 #	if defined(WITH_ONLINE_MULTIPLAYER)
 		SmallVector<ENetAddress, 0> _desiredEndpoints;
 		// Client connection in progress, see ServiceClient()
@@ -298,12 +311,13 @@ namespace Jazz2::Multiplayer
 
 		/** @brief Per-peer info stored by the WebSocket transport */
 		struct WsPeerInfo {
+			std::shared_ptr<ix::WebSocket> socket;	/**< Keeps the socket alive while something is sent to it */
 			String address;			/**< Remote address string */
 			std::uint32_t rtt = 0;	/**< Last reported round trip time in milliseconds */
 		};
 
 		std::unique_ptr<ix::WebSocketServer> _wsServer;
-		std::unique_ptr<ix::WebSocket> _wsClient;
+		std::shared_ptr<ix::WebSocket> _wsClient;
 		HashMap<ix::WebSocket*, WsPeerInfo> _wsPeers;	/**< Maps ix::WebSocket* → peer info; also acts as lifetime guard */
 		SmallVector<WsQueuedEvent, 0> _wsPendingEvents;
 		std::uint64_t _wsPingLastTime = 0;		/**< Timestamp (ms) of the last outgoing Ping on the client thread */
@@ -312,6 +326,15 @@ namespace Jazz2::Multiplayer
 
 		void ProcessWsQueue(INetworkHandler* handler);
 		bool SendToWsPeer(ix::WebSocket* ws, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+		/**
+		 * @brief Returns the socket of a peer, or `nullptr` if it's already gone
+		 *
+		 * Nothing of the socket may be called while `_wsLock` is held --- a failed send closes it, which calls back
+		 * and takes the lock again.
+		 */
+		std::shared_ptr<ix::WebSocket> FindWsPeer(ix::WebSocket* ws) const;
+		/** @brief Sends data to a socket, one that doesn't read them is closed */
+		static void SendToWs(ix::WebSocket& ws, const std::string& packet);
 #elif defined(WITH_WEBSOCKET) && defined(DEATH_TARGET_EMSCRIPTEN)
 		/** @brief Emscripten WebSocket handle (0 = not connected) */
 		EMSCRIPTEN_WEBSOCKET_T _emWsSocket{0};
@@ -351,10 +374,20 @@ namespace Jazz2::Multiplayer
 		String _adhocGroup;
 
 #if !defined(DEATH_TARGET_EMSCRIPTEN)
+#	if defined(WITH_ONLINE_MULTIPLAYER)
+		/** @brief Whether the peer is a slot of the current host, any other can point to freed memory, call it with `_lock` held */
+		bool IsPeerOfHost(const Peer& peer) const;
+		/** @brief Applies the limits of what clients can send to a newly created host of a server */
+		static void ConfigureServerHost(_ENetHost* host);
+		/** @brief Disconnects the peer and frees its slot soon even if it doesn't respond, call it with `_lock` held */
+		static void DisconnectPeer(_ENetPeer* peer, Reason reason);
+#	endif
 		/** @brief Returns the reason a disconnected peer was kicked for and forgets it, or `reason` if it wasn't kicked */
 		Reason TakeKickReason(const Peer& peer, Reason reason);
 		/** @brief Forgets a kick of a peer whose handle is being reused by a new connection */
 		void ForgetKickReason(const Peer& peer);
+		/** @brief Whether the peer was kicked and isn't gone yet, nothing it still sends counts */
+		bool IsKicked(const Peer& peer) const;
 
 #	if defined(WITH_ONLINE_MULTIPLAYER)
 		// Each returns `false` once the connection is over, the caller then calls the matching Finish*()

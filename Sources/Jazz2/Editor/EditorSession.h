@@ -294,7 +294,7 @@ namespace Jazz2::Editor
 		void PreviewTile(std::int32_t layer, std::int32_t x, std::int32_t y, const TileRef& tile) override;
 		void RevertPreview(std::int32_t layer, const Recti& area) override;
 		Tiles::TileMap* GetTileMap() override;
-		EditorCamera* GetCamera() override;
+		Rendering::FreeCamera* GetCamera() override;
 		void ShowMessage(StringView text) override;
 		EventStamp& GetEventBrush() override;
 		EventSelection& GetEventSelection() override;
@@ -329,7 +329,7 @@ namespace Jazz2::Editor
 		bool SaveCurrentStateIfAny() override;
 		void ApplyCursorPolicy() override;
 #if defined(WITH_MULTIPLAYER)
-		void ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password = {}) override;
+		void ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password = {}, const Uuid* expectedServerId = nullptr) override;
 		bool CreateServer(Multiplayer::ServerInitialization&& serverInit) override;
 #endif
 		void OpenEditor(EditorInitialization&& editorInit) override;
@@ -535,8 +535,6 @@ namespace Jazz2::Editor
 		void UpdateUiScale();
 		// Returns the size of the interface chosen by how large the system shows its own interface, as long as the panels fit
 		static float GetAutoUiScale();
-		// Returns the size offered nearest to a size, in steps of 25%
-		static float RoundUiScale(float scale);
 		/**
 		 * @brief Draws the layer being edited so it can be painted on
 		 *

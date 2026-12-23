@@ -2101,7 +2101,6 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Input/ActionIds.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Input/ActionRegistry.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Input/TouchGestures.h
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/EditorCamera.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/EditorLevelHandler.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/MaskOverlay.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayPathHistory.h
@@ -2231,7 +2230,6 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Imaging/TileImages.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Input/ActionRegistry.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Input/TouchGestures.cpp
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/EditorCamera.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/EditorLevelHandler.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/MaskOverlay.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayPathHistory.cpp
@@ -2308,8 +2306,36 @@ if(WITH_EDITOR)
 	)
 endif()
 
-# The toolkit of windows and controls, it's used by the level editor
-if(WITH_EDITOR)
+if(WITH_ADMIN_PANEL)
+	message(STATUS "Building the game with administration of online servers")
+	target_compile_definitions(${NCINE_APP} PUBLIC "WITH_ADMIN_PANEL")
+
+	list(APPEND HEADERS
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/AdminPanel.h
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/IPanelPage.h
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/OptionForm.h
+	)
+
+	list(APPEND SOURCES
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/AdminPanel.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/AdminsPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/BansPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/PacksPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/RoundPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/PlaylistPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/OptionsPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/OptionForm.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/LevelPicker.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/AnnouncementsPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/LogPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/OverviewPage.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/PanelParts.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Administration/PlayersPage.cpp
+	)
+endif()
+
+# The toolkit of windows and controls, it's used by the level editor and by the administration of servers
+if(WITH_EDITOR OR WITH_ADMIN_PANEL)
 	target_compile_definitions(${NCINE_APP} PUBLIC "WITH_UI_WINDOWS")
 
 	list(APPEND HEADERS
@@ -2319,6 +2345,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Dock.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Element.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Icons.h
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/InterfaceScale.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Keyboard.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Menu.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Painter.h
@@ -2326,6 +2353,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/ReadableFont.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Skin.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Surface.h
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/SurfaceInput.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Theme.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/VectorArt.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/VirtualList.h
@@ -2340,6 +2368,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Dock.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Element.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Icons.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/InterfaceScale.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Keyboard.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Menu.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Painter.cpp
@@ -2347,6 +2376,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/ReadableFont.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Skin.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Surface.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/SurfaceInput.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/Theme.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/VectorArt.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Windows/VirtualList.cpp
@@ -2370,13 +2400,19 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemotablePlayer.h
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteActor.h
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteElectroShot.h
+		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteExplosion.h
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteLaserBeam.h
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteThunderbolt.h
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteTracedShot.h
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemotePlayerOnServer.h
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/StateInterpolationBuffer.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AddressRange.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminRights.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionHandshake.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionResult.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/IdentityKey.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/INetworkHandler.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/KnownServers.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MpGameMode.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MpLevelHandler.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/NetworkManager.h
@@ -2386,6 +2422,20 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/PeerDescriptor.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/RaceRouteGenerator.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/Reason.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/SecureChannel.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/LevelPackTasks.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/SpectatorCamera.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/LevelCatalog.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/PlaylistPresets.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerConfigDraft.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerOptions.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminClient.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminProtocol.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminCommands.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/Announcement.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AccessEntry.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerAdministration.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerConfigStore.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerDiscovery.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerInitialization.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerMessage.h
@@ -2422,6 +2472,7 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Multiplayer/MpHUD.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Multiplayer/MpInGameCanvasLayer.h
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Multiplayer/MpInGameLobby.h
+		${NCINE_SOURCE_DIR}/Dependencies/monocypher/monocypher.h
 	)
 
 	list(APPEND SOURCES
@@ -2434,11 +2485,17 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemotablePlayer.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteActor.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteElectroShot.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteExplosion.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteLaserBeam.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteThunderbolt.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemoteTracedShot.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Actors/Multiplayer/RemotePlayerOnServer.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AddressRange.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminRights.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionHandshake.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionResult.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/IdentityKey.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/KnownServers.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MpLevelHandler.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/GameModes/GameModeFactory.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/GameModes/CooperationMode.cpp
@@ -2461,6 +2518,20 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/NetworkManagerBase.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/Peer.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/RaceRouteGenerator.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/SecureChannel.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/LevelPackTasks.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/SpectatorCamera.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/LevelCatalog.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/PlaylistPresets.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerConfigDraft.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerOptions.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminClient.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminProtocol.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminCommands.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/Announcement.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AccessEntry.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerAdministration.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerConfigStore.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerDiscovery.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/WebhookClient.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp
@@ -2472,6 +2543,7 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Multiplayer/MpHUD.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Multiplayer/MpInGameCanvasLayer.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/UI/Multiplayer/MpInGameLobby.cpp
+		${NCINE_SOURCE_DIR}/Dependencies/monocypher/monocypher.c
 	)
 	
 	if(WITH_ONLINE_MULTIPLAYER)

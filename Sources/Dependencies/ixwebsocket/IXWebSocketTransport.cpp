@@ -183,8 +183,11 @@ namespace ix
 
 		// Server should not mask the data it sends to the client
 		_useMask = false;
-		_blockingSend = true;
+		// The thread of the connection flushes what cannot be sent right away, a client that stopped
+		// reading must not block whoever sends to it
+		_blockingSend = false;
 		_sendTimeoutSecs = sendTimeoutSecs;
+		_maxMessageSize = kMaxServerMessageSize;
 
 		_socket = std::move(socket);
 		_perMessageDeflate = ix::make_unique<WebSocketPerMessageDeflate>();
@@ -545,10 +548,18 @@ namespace ix
 				ws.masking_key[3] = 0;
 			}
 
-			// Prevent integer overflow in the next conditional
-			const uint64_t maxFrameSize(1ULL << 63);
-			if (ws.N > maxFrameSize)
+			// The length is chosen by the remote side and the whole message is buffered, so it has to be limited
+			// (it also prevents integer overflow in the next conditional)
+			if (ws.N > _maxMessageSize || _chunksSize + ws.N > _maxMessageSize)
 			{
+				_rxbuf.clear();
+				_rxbufWanted = 0;
+				_chunks.clear();
+				_chunksSize = 0;
+				closeSocketAndSwitchToClosedState(WebSocketCloseConstants::kMessageTooBigCode,
+												  WebSocketCloseConstants::kMessageTooBigMessage,
+												  0,
+												  false);
 				return;
 			}
 
@@ -623,6 +634,7 @@ namespace ix
 					// receive buffer fill out.
 					//
 					_chunks.emplace_back(frameData);
+					_chunksSize += frameData.size() + 64;
 
 					if (ws.fin)
 					{
@@ -632,6 +644,7 @@ namespace ix
 									onMessageCallback);
 
 						_chunks.clear();
+						_chunksSize = 0;
 						_receivedMessageCompressed = false;
 					}
 					else
@@ -651,7 +664,8 @@ namespace ix
 					return;
 				}
 
-				if (_enablePong)
+				// Not while the remote side does not even read what is already waiting for it
+				if (_enablePong && bufferedAmount() < kChunkSize)
 				{
 					// Reply back right away
 					bool compress = false;

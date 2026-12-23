@@ -64,6 +64,15 @@ namespace Jazz2::UI::Menu
 				// TRANSLATORS: Menu item in pause menu
 				_items.emplace_back(Item::ChangeCharacter, _("Change Character"));
 			}
+
+#	if defined(WITH_ADMIN_PANEL)
+			// Only for those who can use it, nobody else should know about it
+			auto adminMenu = runtime_cast<InGameMenu>(_root);
+			if (adminMenu != nullptr && adminMenu->CanOpenAdministration()) {
+				// TRANSLATORS: Menu item in pause menu, only for admins of a multiplayer server
+				_items.emplace_back(Item::Administration, _("Server Administration"));
+			}
+#	endif
 		}
 #endif
 
@@ -252,6 +261,15 @@ namespace Jazz2::UI::Menu
 				_root->PlaySfx("MenuSelect"_s, 0.6f);
 				if (auto inGameMenu = runtime_cast<InGameMenu>(_root)) {
 					inGameMenu->ShowCharacterSelect();
+				}
+				break;
+			}
+#endif
+#if defined(WITH_ADMIN_PANEL)
+			case Item::Administration: {
+				_root->PlaySfx("MenuSelect"_s, 0.6f);
+				if (auto inGameMenu = runtime_cast<InGameMenu>(_root)) {
+					inGameMenu->OpenAdministration();
 				}
 				break;
 			}

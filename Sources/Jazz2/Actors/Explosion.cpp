@@ -1,13 +1,15 @@
 ﻿#include "Explosion.h"
 #include "../ILevelHandler.h"
 #include "../PreferencesCache.h"
+#include "../Effects/EffectSystem.h"
 
 #include "../../nCine/Base/Random.h"
 
 namespace Jazz2::Actors
 {
 	Explosion::Explosion()
-		: _lightBrightness(0.0f), _lightIntensity(0.0f), _lightRadiusNear(0.0f), _lightRadiusFar(0.0f), _scale(1.0f), _time(0.0f)
+		: _lightBrightness(0.0f), _lightIntensity(0.0f), _lightRadiusNear(0.0f), _lightRadiusFar(0.0f), _scale(1.0f), _time(0.0f),
+			_isEffectDrawn(false)
 	{
 	}
 
@@ -43,6 +45,44 @@ namespace Jazz2::Actors
 			explosion->_speed += speed;
 		}
 		levelHandler->AddActor(explosion);
+	}
+
+	bool Explosion::CreateEffect(ILevelHandler* levelHandler, const Vector3i& pos, Type type, float scale)
+	{
+		// The effects have no particles then, the sprite has to stay
+		auto* effects = levelHandler->GetEffects();
+		if (effects == nullptr || PreferencesCache::Particles == ParticleQuality::Off) {
+			return false;
+		}
+
+		Effects::EffectEvent e;
+		switch (type) {
+			case Type::Tiny: e.Kind = Effects::EffectKind::Pop; e.Look = Effects::EffectLook::Dust; break;
+			// Left behind by RF missiles, gray to match the smoke of their trail
+			case Type::TinyBlue: e.Kind = Effects::EffectKind::SmokePuff; e.Look = Effects::EffectLook::Smoke; scale *= 0.55f; break;
+			case Type::TinyDark: e.Kind = Effects::EffectKind::SmokePuff; e.Look = Effects::EffectLook::Charcoal; scale *= 0.55f; break;
+			case Type::Small: e.Kind = Effects::EffectKind::HitPuff; e.Look = Effects::EffectLook::Steel; break;
+			case Type::SmallDark: e.Kind = Effects::EffectKind::HitPuff; e.Look = Effects::EffectLook::Smoke; break;
+			case Type::Large: e.Kind = Effects::EffectKind::FireBurst; e.Look = Effects::EffectLook::Fire; break;
+			case Type::SmokeBrown: e.Kind = Effects::EffectKind::SmokePuff; e.Look = Effects::EffectLook::Dust; break;
+			case Type::SmokeGray: e.Kind = Effects::EffectKind::SmokePuff; e.Look = Effects::EffectLook::Smoke; break;
+			// Left by ice and freezer shots
+			case Type::SmokeWhite: e.Kind = Effects::EffectKind::SmokePuff; e.Look = Effects::EffectLook::Frost; break;
+			case Type::SmokePoof: e.Kind = Effects::EffectKind::SmokePoof; e.Look = Effects::EffectLook::Dust; break;
+			case Type::WaterSplash: e.Kind = Effects::EffectKind::Splash; e.Look = Effects::EffectLook::Steel; break;
+			case Type::Pepper: e.Kind = Effects::EffectKind::Flare; e.Look = Effects::EffectLook::FireUpgraded; break;
+			case Type::RF:
+			case Type::RFUpgraded: e.Kind = Effects::EffectKind::Fireball; e.Look = Effects::EffectLook::Crimson; break;
+			default: return false;
+		}
+		e.Depth = (std::uint16_t)pos.Z;
+		e.Pos = Vector2f((float)pos.X, (float)pos.Y);
+		e.AngleIn = 0.0f;
+		e.AngleOut = 0.0f;
+		e.Scale = scale;
+		e.Anchor = nullptr;
+		effects->Spawn(e);
+		return true;
 	}
 
 	Task<bool> Explosion::OnActivatedAsync(const ActorActivationDetails& details)
@@ -114,6 +154,8 @@ namespace Jazz2::Actors
 
 		_renderer.SetScale(_scale);
 
+		_isEffectDrawn = CreateEffect(_levelHandler, details.Pos, _type, _scale);
+
 		async_return true;
 	}
 
@@ -160,6 +202,12 @@ namespace Jazz2::Actors
 				break;
 			}
 		}
+	}
+
+	bool Explosion::OnDraw(RenderQueue& renderQueue)
+	{
+		// The sprite is back if the effects were switched off in the meantime
+		return (_isEffectDrawn && _levelHandler->GetEffects() != nullptr);
 	}
 
 	void Explosion::OnUpdateHitbox()

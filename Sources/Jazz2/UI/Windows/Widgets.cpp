@@ -382,17 +382,22 @@ namespace Jazz2::UI::Windows
 		bool checked = (Getter && Getter());
 		float box = painter.Px(10.0f);
 		Rectf boxRect(Bounds.X, std::round(Bounds.Y + (Bounds.H - box) * 0.5f), box, box);
-		painter.RoundRect(boxRect, LerpColor(Theme::InputFill, Theme::ButtonHover, usable ? _hoverAmount : 0.0f));
-		painter.RoundRectBorder(boxRect, checked ? Theme::Accent : Theme::InputBorder);
-		if (checked) {
-			float inset = std::max(2.0f, std::round(box * 0.25f));
-			painter.RoundRect(Rectf(boxRect.X + inset, boxRect.Y + inset, boxRect.W - inset * 2.0f, boxRect.H - inset * 2.0f),
-				usable ? Theme::Accent : Theme::AccentDim, PaintLayer::Content);
-		}
+		DrawBox(painter, boxRect, checked, usable, _hoverAmount);
 		float x = boxRect.X + box + painter.Px(Theme::Spacing * 2.0f);
 		painter.TextInRect(Text, Rectf(x, Bounds.Y, Bounds.X + Bounds.W - x, Bounds.H), usable ? Theme::Text : Theme::TextDisabled);
 		if (_focused) {
 			painter.FocusRing(boxRect);
+		}
+	}
+
+	void CheckBox::DrawBox(Painter& painter, const Rectf& box, bool checked, bool usable, float hover)
+	{
+		painter.RoundRect(box, LerpColor(Theme::InputFill, Theme::ButtonHover, usable ? hover : 0.0f));
+		painter.RoundRectBorder(box, checked ? Theme::Accent : Theme::InputBorder);
+		if (checked) {
+			float inset = std::max(2.0f, std::round(box.W * 0.25f));
+			painter.RoundRect(Rectf(box.X + inset, box.Y + inset, box.W - inset * 2.0f, box.H - inset * 2.0f),
+				usable ? Theme::Accent : Theme::AccentDim, PaintLayer::Content);
 		}
 	}
 
@@ -835,7 +840,7 @@ namespace Jazz2::UI::Windows
 	}
 
 	Form::Form(float spacing, Thickness padding)
-		: Stack(Orientation::Vertical, spacing, padding), MaxLabelWidth(120.0f), MaxLabelFraction(0.5f), MinLabelWidth(0.0f), _labelColumn(0.0f),
+		: Stack(Orientation::Vertical, spacing, padding), MaxLabelWidth(120.0f), MaxLabelFraction(0.5f), MinLabelWidth(0.0f), LabelGap(Theme::Spacing), MinRowHeight(0.0f), _labelColumn(0.0f),
 			_maxLabelColumn(0.0f)
 	{
 	}
@@ -907,12 +912,12 @@ namespace Jazz2::UI::Windows
 		if (IsStacked(context)) {
 			// The label above what it's about
 			Vector2f contentSize = _content->MeasureCached(context, available);
-			return Vector2f(std::max(labelSize.X, contentSize.X), labelSize.Y + contentSize.Y);
+			return Vector2f(std::max(labelSize.X, contentSize.X), labelSize.Y + std::max(contentSize.Y, context.Px(_form.MinRowHeight)));
 		}
 		float column = _form.GetLabelColumn();
-		float spacing = context.Px(Theme::Spacing);
+		float spacing = context.Px(_form.LabelGap);
 		Vector2f contentSize = _content->MeasureCached(context, Vector2f(std::max(available.X - column - spacing, 0.0f), available.Y));
-		return Vector2f(column + spacing + contentSize.X, std::max(labelSize.Y, contentSize.Y));
+		return Vector2f(column + spacing + contentSize.X, std::max({ labelSize.Y, contentSize.Y, context.Px(_form.MinRowHeight) }));
 	}
 
 	void FormRow::Arrange(const Context& context, const Rectf& bounds)
@@ -925,13 +930,13 @@ namespace Jazz2::UI::Windows
 			return;
 		}
 		float column = _form.GetLabelColumn();
-		float spacing = context.Px(Theme::Spacing);
+		float spacing = context.Px(_form.LabelGap);
 		_label->Arrange(context, Rectf(bounds.X, bounds.Y, column, bounds.H));
 		_content->Arrange(context, Rectf(bounds.X + column + spacing, bounds.Y, std::max(bounds.W - column - spacing, 0.0f), bounds.H));
 	}
 
 	TextBox::TextBox(StringView text)
-		: Text(text), MaxLength(255), Multiline(false), _caret(0), _selectionStart(0), _scrollX(0.0f), _blinkTime(0.0f), _cancelled(false),
+		: Text(text), MaxLength(255), Multiline(false), Masked(false), _caret(0), _selectionStart(0), _scrollX(0.0f), _blinkTime(0.0f), _cancelled(false),
 			_lastContext{ 1.0f }
 	{
 	}
@@ -1078,6 +1083,18 @@ namespace Jazz2::UI::Windows
 		return _shownText;
 	}
 
+	StringView TextBox::GetVisibleText(StringView text) const
+	{
+		if (!Masked) {
+			return text;
+		}
+		// One for each byte, so the caret is at the same position in both
+		if (_maskedText.size() != text.size()) {
+			_maskedText = String(DirectInit, text.size(), '*');
+		}
+		return _maskedText;
+	}
+
 	void TextBox::ClampCaret()
 	{
 		std::int32_t length = std::int32_t(Text.size());
@@ -1097,7 +1114,7 @@ namespace Jazz2::UI::Windows
 		float padding = painter.Px(Theme::Padding);
 		Rectf inner(Bounds.X + padding, Bounds.Y, Bounds.W - padding * 2.0f, Bounds.H);
 		// The text being edited is shown as it is, a copy is made only of a text from the function
-		StringView shown = GetShownText();
+		StringView shown = GetVisibleText(GetShownText());
 
 		SmallVector<std::int32_t, 8> starts;
 		GetLineStarts(shown, starts);
@@ -1345,7 +1362,7 @@ namespace Jazz2::UI::Windows
 				break;
 			case Keys::C:
 			case Keys::X:
-				if (ctrl && _selectionStart != _caret) {
+				if (ctrl && !Masked && _selectionStart != _caret) {
 					std::int32_t from = std::min(_selectionStart, _caret), to = std::max(_selectionStart, _caret);
 					theApplication().GetInputManager().SetClipboardText(Text.slice(std::size_t(from), std::size_t(to)));
 					if (event.Sym == Keys::X) {
@@ -1457,6 +1474,10 @@ namespace Jazz2::UI::Windows
 			return 2;
 		};
 		std::int32_t length = std::int32_t(Text.size());
+		if (Masked) {
+			// Where its words are isn't given away
+			return (forward ? length : 0);
+		}
 		std::int32_t i = std::clamp<std::int32_t>(offset, 0, length);
 		if (forward) {
 			if (i < length) {
@@ -1548,9 +1569,10 @@ namespace Jazz2::UI::Windows
 		std::int32_t best = start;
 		float bestDistance = std::abs(x);
 		std::size_t offset = std::size_t(start);
+		StringView visible = GetVisibleText(Text);
 		while (offset < std::size_t(end)) {
 			offset = Utf8::NextChar(Text, offset).second();
-			float width = _lastContext.MeasureText(Text.slice(std::size_t(start), offset));
+			float width = _lastContext.MeasureText(visible.slice(std::size_t(start), offset));
 			float distance = std::abs(x - width);
 			if (distance < bestDistance) {
 				bestDistance = distance;

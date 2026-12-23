@@ -5,6 +5,8 @@
 #include "RegisterArray.h"
 #include "../ILevelHandler.h"
 
+#include <algorithm>
+
 using namespace Jazz2::Actors;
 
 #define AsClassName "Player"
@@ -87,156 +89,163 @@ namespace Jazz2::Scripting
 		}
 	}
 
+	bool ScriptPlayerWrapper::HasPlayer() const
+	{
+		// The player may have left since the script got it
+		auto players = _levelScripts->GetPlayers();
+		return (_player != nullptr && std::find(players.begin(), players.end(), _player) != players.end());
+	}
+
 	bool ScriptPlayerWrapper::asIsInGame() const
 	{
-		return (_player != nullptr);
+		return (HasPlayer());
 	}
 
 	std::int32_t ScriptPlayerWrapper::asGetIndex() const
 	{
-		return (_player != nullptr ? _player->_playerIndex : -1);
+		return (HasPlayer() ? _player->_playerIndex : -1);
 	}
 
 	std::int32_t ScriptPlayerWrapper::asGetPlayerType() const
 	{
-		return (_player != nullptr ? (std::int32_t)_player->_playerType : -1);
+		return (HasPlayer() ? (std::int32_t)_player->_playerType : -1);
 	}
 
 	float ScriptPlayerWrapper::asGetX() const
 	{
-		return (_player != nullptr ? _player->_pos.X : -1);
+		return (HasPlayer() ? _player->_pos.X : -1);
 	}
 
 	float ScriptPlayerWrapper::asGetY() const
 	{
-		return (_player != nullptr ? _player->_pos.Y : -1);
+		return (HasPlayer() ? _player->_pos.Y : -1);
 	}
 
 	float ScriptPlayerWrapper::asGetSpeedX() const
 	{
-		return (_player != nullptr ? _player->_speed.X : -1);
+		return (HasPlayer() ? _player->_speed.X : -1);
 	}
 
 	float ScriptPlayerWrapper::asGetSpeedY() const
 	{
-		return (_player != nullptr ? _player->_speed.Y : -1);
+		return (HasPlayer() ? _player->_speed.Y : -1);
 	}
 
 	std::int32_t ScriptPlayerWrapper::asGetHealth() const
 	{
-		return (_player != nullptr ? _player->_health : -1);
+		return (HasPlayer() ? _player->_health : -1);
 	}
 
 	std::int32_t ScriptPlayerWrapper::asGetLives() const
 	{
-		return (_player != nullptr ? _player->_lives : -1);
+		return (HasPlayer() ? _player->_lives : -1);
 	}
 
 	std::int32_t ScriptPlayerWrapper::asGetFoodEaten() const
 	{
-		return (_player != nullptr ? _player->_inventory.FoodEaten : -1);
+		return (HasPlayer() ? _player->_inventory.FoodEaten : -1);
 	}
 
 	std::int32_t ScriptPlayerWrapper::asGetScore() const
 	{
-		return (_player != nullptr ? _player->_score : -1);
+		return (HasPlayer() ? _player->_score : -1);
 	}
 
 	void ScriptPlayerWrapper::asSetScore(std::int32_t value)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->_score = value;
 		}
 	}
 
 	std::uint16_t ScriptPlayerWrapper::asGetLayer() const
 	{
-		return (_player != nullptr ? _player->_renderer.GetLayer() : 0);
+		return (HasPlayer() ? _player->_renderer.GetLayer() : 0);
 	}
 
 	void ScriptPlayerWrapper::asSetLayer(std::uint16_t value)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->_renderer.SetLayer(value);
 		}
 	}
 
 	bool ScriptPlayerWrapper::asGetWeaponAllowed() const
 	{
-		return (_player != nullptr && _player->_weaponAllowed);
+		return (HasPlayer() && _player->_weaponAllowed);
 	}
 
 	void ScriptPlayerWrapper::asSetWeaponAllowed(bool value)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->_weaponAllowed = value;
 		}
 	}
 
 	std::int32_t ScriptPlayerWrapper::asGetWeaponAmmo(std::int32_t weaponType) const
 	{
-		return (_player != nullptr && weaponType >= 0 && weaponType < (std::int32_t)WeaponType::Count ? _player->_inventory.WeaponAmmo[weaponType] : -1);
+		return (HasPlayer() && weaponType >= 0 && weaponType < (std::int32_t)WeaponType::Count ? _player->_inventory.WeaponAmmo[weaponType] : -1);
 	}
 
 	void ScriptPlayerWrapper::asSetWeaponAmmo(std::int32_t weaponType, std::int32_t value)
 	{
-		if (_player != nullptr && weaponType >= 0 && weaponType < (std::int32_t)WeaponType::Count) {
+		if (HasPlayer() && weaponType >= 0 && weaponType < (std::int32_t)WeaponType::Count) {
 			_player->_inventory.WeaponAmmo[weaponType] = value;
 		}
 	}
 
 	void ScriptPlayerWrapper::asDecreaseHealth(std::int32_t amount)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->DecreaseHealth(amount);
 		}
 	}
 
 	void ScriptPlayerWrapper::asMoveTo(float x, float y)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->WarpToPosition(Vector2f(x, y), WarpFlags::Fast);
 		}
 	}
 
 	void ScriptPlayerWrapper::asWarpTo(float x, float y)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->WarpToPosition(Vector2f(x, y), WarpFlags::Default);
 		}
 	}
 
 	void ScriptPlayerWrapper::asMoveBy(float x, float y)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->WarpToPosition(Vector2f(_player->_pos.X + x, _player->_pos.Y + y), WarpFlags::Fast);
 		}
 	}
 
 	void ScriptPlayerWrapper::asPlaySfx(const String& identifier, float gain, float pitch)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->PlayPlayerSfx(identifier, gain, pitch);
 		}
 	}
 
 	void ScriptPlayerWrapper::asSetAnimationState(std::int32_t state)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->SetAnimation((AnimState)state);
 		}
 	}
 
 	void ScriptPlayerWrapper::asMorphTo(std::int32_t playerType)
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->MorphTo((PlayerType)playerType);
 		}
 	}
 
 	void ScriptPlayerWrapper::asMorphRevert()
 	{
-		if (_player != nullptr) {
+		if (HasPlayer()) {
 			_player->MorphRevert();
 		}
 	}

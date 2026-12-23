@@ -67,7 +67,7 @@ namespace Death { namespace IO {
 
 		/** @brief Returns a pointer to the current position, which is then incremented by a given number of bytes */
 		DEATH_ALWAYS_INLINE const std::uint8_t* GetCurrentPointer(std::int64_t bytes) {
-			if (_pos + bytes > _size) {
+			if (bytes < 0 || bytes > _size - _pos) {
 				return nullptr;
 			}
 			const std::uint8_t* ptr = _data.data() + _pos;

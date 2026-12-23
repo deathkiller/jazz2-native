@@ -182,5 +182,11 @@ namespace Jazz2::Formats
 		 * Returns `false` if the level has none, or one too large to be one of them.
 		 */
 		static bool Read(StringView path, SmallVectorImpl<std::uint8_t>& rgba, nCine::Vector2i& size);
+		/**
+		 * @brief Reads the properties and the preview of a level file, the preview as it's stored, see @ref Decode()
+		 *
+		 * Returns `false` if it's not a level. @p data is left empty if the level has no preview.
+		 */
+		static bool ReadData(StringView path, LevelProperties& properties, SmallVectorImpl<std::uint8_t>& data);
 	};
 }

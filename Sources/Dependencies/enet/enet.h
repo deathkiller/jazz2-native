@@ -869,6 +869,7 @@ extern "C" {
 		enet_uint32  fragmentOffset;
 		enet_uint16  fragmentLength;
 		enet_uint16  sendAttempts;
+		enet_uint32  firstSentTime;
 		ENetProtocol command;
 		ENetPacket * packet;
 	} ENetOutgoingCommand;
@@ -1082,6 +1083,7 @@ extern "C" {
 		size_t                bandwidthLimitedPeers;
 		size_t                duplicatePeers;     /**< optional number of allowed peers from duplicate IPs, defaults to ENET_PROTOCOL_MAXIMUM_PEER_ID */
 		size_t                maximumPacketSize;  /**< the maximum allowable packet size that may be sent or received on a peer */
+		size_t                maximumIncomingPacketSize; /**< the maximum allowable size of a received packet, the whole packet is allocated for its first fragment */
 		size_t                maximumWaitingData; /**< the maximum aggregate amount of buffer space a peer may use waiting for packets to be delivered */
 	} ENetHost;
 
@@ -2125,6 +2127,11 @@ extern "C" {
 		ENetPeer* currentPeer, *peer = NULL;
 		ENetProtocol verifyCommand;
 
+		if (host->receivedAddress.port == 0) {
+			/* Nothing can be sent there, so it is certainly forged */
+			return NULL;
+		}
+
 		channelCount = ENET_NET_TO_HOST_32(command->connect.channelCount);
 
 		if (channelCount < ENET_PROTOCOL_MINIMUM_CHANNEL_COUNT || channelCount > ENET_PROTOCOL_MAXIMUM_CHANNEL_COUNT) {
@@ -2355,7 +2362,7 @@ extern "C" {
 
 		fragmentLength = ENET_NET_TO_HOST_16(command->sendFragment.dataLength);
 		*currentData  += fragmentLength;
-		if (fragmentLength > host->maximumPacketSize || *currentData < host->receivedData || *currentData > &host->receivedData[host->receivedDataLength]) {
+		if (fragmentLength <= 0 || fragmentLength > host->maximumPacketSize || *currentData < host->receivedData || *currentData > &host->receivedData[host->receivedDataLength]) {
 			return -1;
 		}
 
@@ -2379,7 +2386,8 @@ extern "C" {
 
 		if (fragmentCount > ENET_PROTOCOL_MAXIMUM_FRAGMENT_COUNT ||
 			fragmentNumber >= fragmentCount ||
-			totalLength > host->maximumPacketSize ||
+			totalLength > host->maximumIncomingPacketSize ||
+			totalLength < fragmentCount ||
 			fragmentOffset >= totalLength ||
 			fragmentLength > totalLength - fragmentOffset
 		) {
@@ -2488,7 +2496,7 @@ extern "C" {
 
 		if (fragmentCount > ENET_PROTOCOL_MAXIMUM_FRAGMENT_COUNT ||
 			fragmentNumber >= fragmentCount ||
-			totalLength > host->maximumPacketSize ||
+			totalLength > host->maximumIncomingPacketSize ||
 			totalLength < fragmentCount ||
 			fragmentOffset >= totalLength ||
 			fragmentLength > totalLength - fragmentOffset
@@ -3096,7 +3104,8 @@ extern "C" {
 			}
 		}
 
-		return -1;
+		/* More datagrams are waiting, they are received the next time, a flood of them is not an error of the socket */
+		return 0;
 	} /* enet_protocol_receive_incoming_commands */
 
 	static void enet_protocol_send_acknowledgements(ENetHost* host, ENetPeer* peer) {
@@ -3260,8 +3269,12 @@ extern "C" {
 				peer->earliestTimeout = outgoingCommand->sentTime;
 			}
 
+			/* An address that never answers the handshake must not hold its slot for long, and neither must a peer that */
+			/* acknowledges only some commands (that resets earliestTimeout) keep all the others waiting in memory */
 			if (peer->earliestTimeout != 0 &&
-				(ENET_TIME_DIFFERENCE(host->serviceTime, peer->earliestTimeout) >= peer->timeoutMaximum ||
+				(ENET_TIME_DIFFERENCE(host->serviceTime, peer->earliestTimeout) >=
+					(peer->state == ENET_PEER_STATE_ACKNOWLEDGING_CONNECT ? ENET_MIN(peer->timeoutMinimum, peer->timeoutMaximum) : peer->timeoutMaximum) ||
+				ENET_TIME_DIFFERENCE(host->serviceTime, outgoingCommand->firstSentTime) >= peer->timeoutMaximum * 2 ||
 				(outgoingCommand->roundTripTimeout >= outgoingCommand->roundTripTimeoutLimit &&
 				ENET_TIME_DIFFERENCE(host->serviceTime, peer->earliestTimeout) >= peer->timeoutMinimum))
 			) {
@@ -3362,7 +3375,12 @@ extern "C" {
 				++channel->reliableWindows[reliableWindow];
 			}
 
-			++outgoingCommand->sendAttempts;
+			if (outgoingCommand->sendAttempts < 1) {
+				outgoingCommand->firstSentTime = host->serviceTime;
+			}
+			if (outgoingCommand->sendAttempts < 0xFFFF) {
+				++outgoingCommand->sendAttempts;
+			}
 
 			if (outgoingCommand->roundTripTimeout == 0) {
 				outgoingCommand->roundTripTimeout      = peer->roundTripTime + 4 * peer->roundTripTimeVariance;
@@ -3538,7 +3556,12 @@ extern "C" {
 					// The local 'headerData' array (to which 'data' is assigned) goes out
 					// of scope on return from this function, so ensure we no longer point to it.
 					host->buffers[0].data = NULL;
-					return -1;
+					if (host->peerCount <= 1) {
+						return -1;
+					}
+					/* A single unreachable address must not fail a server for all the other peers, its commands are */
+					/* sent again or time out as lost ones, a failure of the socket itself is found when receiving */
+					sentLength = 0;
 				}
 
 				host->totalSentData += sentLength;
@@ -4833,6 +4856,7 @@ extern "C" {
 		host->bandwidthLimitedPeers         = 0;
 		host->duplicatePeers                = ENET_PROTOCOL_MAXIMUM_PEER_ID;
 		host->maximumPacketSize             = ENET_HOST_DEFAULT_MAXIMUM_PACKET_SIZE;
+		host->maximumIncomingPacketSize     = ENET_HOST_DEFAULT_MAXIMUM_PACKET_SIZE;
 		host->maximumWaitingData            = ENET_HOST_DEFAULT_MAXIMUM_WAITING_DATA;
 		host->compressor.context            = NULL;
 		host->compressor.compress           = NULL;
@@ -6658,14 +6682,18 @@ extern "C" {
 			if (errno == EWOULDBLOCK) {
 				return 0;
 			}
+			if (errno == EINTR || errno == EMSGSIZE || errno == ECONNREFUSED || errno == ECONNRESET) {
+				return -2;
+			}
 			#ifdef ENET_DEBUG
 			LOGW("enet_socket_receive() failed with error {}", errno);
 			#endif
 			return -1;
 		}
 
-		if (msgHdr.msg_flags & MSG_TRUNC) {
-			return -1;
+		/* An empty datagram would be taken for an empty queue */
+		if (recvLength == 0 || (msgHdr.msg_flags & MSG_TRUNC)) {
+			return -2;
 		}
 
 		if (address != NULL) {
@@ -6769,6 +6797,11 @@ extern "C" {
 		if (msgHdr.msg_flags & MSG_TRUNC)
 			return -2;
 	#endif
+
+		/* An empty datagram would be taken for an empty queue */
+		if (recvLength == 0) {
+			return -2;
+		}
 
 		if (address != NULL) {
 			address->host = (enet_uint32)sin.sin_addr.s_addr;
@@ -7392,8 +7425,12 @@ extern "C" {
 			int error = WSAGetLastError();
 			switch (error) {
 				case WSAEWOULDBLOCK:
-				case WSAECONNRESET:
 					return 0;
+				case WSAEINTR:
+				case WSAEMSGSIZE:
+				case WSAECONNRESET:
+				case WSAENETRESET:
+					return -2;
 			}
 			#ifdef ENET_DEBUG
 			LOGW("enet_socket_receive() failed with error {}", error);
@@ -7401,8 +7438,9 @@ extern "C" {
 			return -1;
 		}
 
-		if (flags & MSG_PARTIAL) {
-			return -1;
+		/* An empty datagram would be taken for an empty queue */
+		if (recvLength == 0 || (flags & MSG_PARTIAL)) {
+			return -2;
 		}
 
 		if (address != NULL) {
@@ -7430,10 +7468,11 @@ extern "C" {
 			int error = WSAGetLastError();
 			switch (error) {
 				case WSAEWOULDBLOCK:
-				case WSAECONNRESET:
 					return 0;
 				case WSAEINTR:
 				case WSAEMSGSIZE:
+				case WSAECONNRESET:
+				case WSAENETRESET:
 					return -2;
 			}
 			#ifdef ENET_DEBUG
@@ -7442,7 +7481,8 @@ extern "C" {
 			return -1;
 		}
 
-		if (flags & MSG_PARTIAL) {
+		/* An empty datagram would be taken for an empty queue */
+		if (recvLength == 0 || (flags & MSG_PARTIAL)) {
 			return -2;
 		}
 

@@ -2,6 +2,7 @@
 #include "ContentResolver.h"
 #include "LevelHandler.h"
 #include "Input/ControlScheme.h"
+#include "Multiplayer/IdentityKey.h"
 #include "UI/DiscordRpcClient.h"
 
 #include "../nCine/Application.h"
@@ -97,7 +98,7 @@ namespace Jazz2
 	DitheringScope PreferencesCache::Dithering = DitheringScope::Layers;
 #endif
 	bool PreferencesCache::BlurEffects = true;
-	bool PreferencesCache::VolumetricEffects = true;
+	bool PreferencesCache::VolumetricEffects = false;
 #if defined(DEATH_TARGET_VITA)
 	// Half-resolution lighting is a quarter of the cost and barely visible
 	std::uint8_t PreferencesCache::LightingResolutionPercent = 50;
@@ -186,6 +187,8 @@ namespace Jazz2
 	std::uint16_t PreferencesCache::SafeArea[(std::size_t)SafeAreaEdge::Count] = {};
 	Uuid PreferencesCache::UniquePlayerID;
 	Uuid PreferencesCache::UniqueServerID;
+	StaticArray<32, std::uint8_t> PreferencesCache::PlayerIdentitySeed;
+	StaticArray<32, std::uint8_t> PreferencesCache::ServerIdentitySeed;
 	String PreferencesCache::PlayerName;
 	std::uint32_t PreferencesCache::PlayerFurColor = 0;
 	PlayerColorMode PreferencesCache::PlayerColors = PlayerColorMode::AllLocalPlayers;
@@ -1413,6 +1416,12 @@ namespace
 							? (ScreenResolutionPreset)screenResolution : ScreenResolutionPreset::Unknown);
 					}
 
+					// Identities (v21+), the unique IDs are derived from them
+					if (version >= 21) {
+						uc.Read(PlayerIdentitySeed.data(), PlayerIdentitySeed.size());
+						uc.Read(ServerIdentitySeed.data(), ServerIdentitySeed.size());
+					}
+
 #if defined(NCINE_HAS_LOG_FILE)
 					EnableLogFile = ((boolOptions & BoolOptions::EnableLogFile) == BoolOptions::EnableLogFile);
 #endif
@@ -1537,6 +1546,13 @@ namespace
 			}
 #endif
 		}
+
+#if defined(WITH_MULTIPLAYER)
+		if (UpdateIdentities() && !resetConfig) {
+			// Saved right away, otherwise the player would have another ID the next time
+			Save();
+		}
+#endif
 
 #if !defined(DEATH_TARGET_ANDROID) && !defined(DEATH_TARGET_IOS) && !defined(DEATH_TARGET_SWITCH) && \
 		!defined(DEATH_TARGET_N64) && !defined(DEATH_TARGET_WII) && !defined(DEATH_TARGET_WIIU) && !defined(DEATH_TARGET_GAMECUBE) && \
@@ -1816,6 +1832,10 @@ namespace
 		}
 		co.WriteValue<std::uint8_t>((std::uint8_t)ScreenResolutionOverride);
 
+		// Identities (v21+)
+		co.Write(PlayerIdentitySeed.data(), PlayerIdentitySeed.size());
+		co.Write(ServerIdentitySeed.data(), ServerIdentitySeed.size());
+
 		co.Dispose();
 		so->Dispose();
 
@@ -1823,6 +1843,28 @@ namespace
 		fs::SyncToPersistent();
 #endif
 	}
+
+#if defined(WITH_MULTIPLAYER)
+	bool PreferencesCache::UpdateIdentities()
+	{
+		using Jazz2::Multiplayer::IdentityKey;
+
+		bool created = false;
+		const auto update = [&created](StaticArray<32, std::uint8_t>& seed, Uuid& id) {
+			if (!IdentityKey::IsSeedValid(seed)) {
+				if (!IdentityKey::CreateSeed(seed)) {
+					// Without an identity, no server can be joined or created
+					return;
+				}
+				created = true;
+			}
+			id = IdentityKey::GetId(IdentityKey(seed).GetPublicKey());
+		};
+		update(PlayerIdentitySeed, UniquePlayerID);
+		update(ServerIdentitySeed, UniqueServerID);
+		return created;
+	}
+#endif
 
 	void PreferencesCache::ApplyRenderingResolution()
 	{

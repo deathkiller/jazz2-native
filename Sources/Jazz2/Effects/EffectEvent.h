@@ -31,7 +31,17 @@ namespace Jazz2::Effects
 	{
 		Ricochet,			/**< Shot glancing off a wall or an object */
 		MuzzleFlash,		/**< Flash, sparks and smoke of a fired weapon */
-		MuzzleSmoke			/**< Smoke of a fired weapon whose flash is a sprite */
+		MuzzleSmoke,		/**< Smoke of a fired weapon whose flash is a sprite */
+
+		// Explosions, never sent - every peer makes them of the explosion itself (see Actors::Explosion::CreateEffect())
+		Pop,				/**< Tiny star of dust */
+		SmokePuff,			/**< Puff of smoke that curls apart */
+		SmokePoof,			/**< Billowing cloud that breaks up */
+		HitPuff,			/**< Flash of fire that leaves a small rising cloud */
+		FireBurst,			/**< Burst of flames and sparks that leaves smoke */
+		Fireball,			/**< Ball of fire that swells and tears apart */
+		Flare,				/**< Small flare that curls away */
+		Splash				/**< Crown of water and ripples on the surface */
 	};
 
 	/**

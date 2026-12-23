@@ -112,10 +112,21 @@ namespace Jazz2::Actors::Weapons
 		bool _hitsWallsByCenter;
 		/** @brief Procedural effect drawn instead of the sprite, see @ref ILevelHandler::GetEffects() */
 		Effects::EffectHandle _effect;
+		/** @brief How far from its position the shot is drawn, it fades, see @ref GetDrawnPos() */
+		Vector2f _drawnOffset;
+		bool _hasDrawnOffset;
 #endif
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
+		void UpdateRendererPosition() override;
+		/**
+		 * @brief Returns where the shot is drawn
+		 *
+		 * A player of a client is drawn a bit behind its position on the server (see @ref Player::GetDrawnPosOffset()), so its
+		 * shot also leaves the weapon there, and gets to its real position within a few frames.
+		 */
+		Vector2f GetDrawnPos();
 		/** @brief Activates a restored shot with its upgrades (`Params[0]`), as when it was fired */
 		void GetPersistentParams(std::uint8_t (&params)[SpawnParamsSize]) const override;
 		/** @brief Stores the owner and the flight of the shot, a derived shot stores its own state after it */

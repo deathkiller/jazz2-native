@@ -299,9 +299,9 @@ namespace Jazz2::UI::Menu
 	}
 
 #if defined(WITH_MULTIPLAYER)
-	void InGameMenu::ConnectToServer(StringView endpoint, std::uint16_t defaultPort)
+	void InGameMenu::ConnectToServer(StringView endpoint, std::uint16_t defaultPort, const Uuid* expectedServerId)
 	{
-		_root->_root->ConnectToServer(endpoint, defaultPort);
+		_root->_root->ConnectToServer(endpoint, defaultPort, {}, expectedServerId);
 	}
 
 	bool InGameMenu::CreateServer(Jazz2::Multiplayer::ServerInitialization&& serverInit)
@@ -424,6 +424,23 @@ namespace Jazz2::UI::Menu
 
 		_root->ResumeGame();
 	}
+
+#if defined(WITH_ADMIN_PANEL)
+	bool InGameMenu::CanOpenAdministration()
+	{
+		auto* mpLevelHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_root);
+		return (mpLevelHandler != nullptr && mpLevelHandler->CanOpenAdministration());
+	}
+
+	void InGameMenu::OpenAdministration()
+	{
+		if (auto* mpLevelHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_root)) {
+			mpLevelHandler->OpenAdministration();
+		}
+
+		_root->ResumeGame();
+	}
+#endif
 
 	void InGameMenu::ShowCharacterSelect()
 	{

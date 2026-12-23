@@ -296,8 +296,9 @@ namespace Jazz2::Compatibility
 		class PreviewTilesetCache
 		{
 		public:
-			explicit PreviewTilesetCache(StringView sourcePath)
-				: _sourcePath(sourcePath)
+			/** @brief Creates a new instance, what isn't in @p sourcePath is looked for in @p originalPath too, it can be empty */
+			explicit PreviewTilesetCache(StringView sourcePath, StringView originalPath = {})
+				: _sourcePath(sourcePath), _originalPath(originalPath)
 			{
 			}
 
@@ -308,8 +309,8 @@ namespace Jazz2::Compatibility
 			std::shared_ptr<const Formats::TileSetData> Get(StringView name, ArrayView<const std::int32_t> tiles, std::int32_t& tileCount)
 			{
 #if defined(DEATH_TARGET_CONSTRAINED_MEMORY)
-				auto adjustedPath = fs::FindPathCaseInsensitive(fs::CombinePath(_sourcePath, String(name + ".j2t"_s)));
-				if (!fs::IsReadableFile(adjustedPath)) {
+				String adjustedPath = FindTileSet(name);
+				if (adjustedPath.empty()) {
 					return nullptr;
 				}
 				auto data = std::make_shared<Formats::TileSetData>();
@@ -366,8 +367,8 @@ namespace Jazz2::Compatibility
 				}
 
 				std::shared_ptr<Formats::TileSetData> data;
-				auto adjustedPath = fs::FindPathCaseInsensitive(fs::CombinePath(_sourcePath, String(name + ".j2t"_s)));
-				if (fs::IsReadableFile(adjustedPath)) {
+				String adjustedPath = FindTileSet(name);
+				if (!adjustedPath.empty()) {
 					JJ2Tileset tileset;
 					if (tileset.Open(adjustedPath, false)) {
 						data = std::make_shared<Formats::TileSetData>();
@@ -406,6 +407,20 @@ namespace Jazz2::Compatibility
 #endif
 
 			String _sourcePath;
+			String _originalPath;
+
+			String FindTileSet(StringView name) const
+			{
+				for (StringView path : { StringView(_sourcePath), StringView(_originalPath) }) {
+					if (!path.empty()) {
+						String adjustedPath = fs::FindPathCaseInsensitive(fs::CombinePath(path, String(name + ".j2t"_s)));
+						if (fs::IsReadableFile(adjustedPath)) {
+							return adjustedPath;
+						}
+					}
+				}
+				return {};
+			}
 		};
 
 		/**
@@ -655,7 +670,7 @@ namespace Jazz2::Compatibility
 		}
 
 		HashMap<String, bool> usedTilesets, usedMusic;
-		PreviewTilesetCache previewTilesets(sourcePath);
+		PreviewTilesetCache previewTilesets(sourcePath, pack != nullptr ? StringView(pack->OriginalSourcePath) : StringView());
 		PlusTextureCache plusTextures(sourcePath);
 		auto textureLookup = [&plusTextures](std::int32_t index, std::uint8_t* pixels) {
 			return plusTextures.Get(index, pixels);
@@ -786,9 +801,13 @@ namespace Jazz2::Compatibility
 			return textureLookup(index, pixels);
 		};
 		ForEachParallel(std::int32_t(pendingLevels.size()), [&](std::int32_t index) {
+			if (pack != nullptr && pack->IsCancelled != nullptr && pack->IsCancelled->load(std::memory_order_relaxed)) {
+				return;
+			}
+
 			StringView item = pendingLevels[index];
 			Compatibility::JJ2Level level;
-			if (level.Open(item, false)) {
+			if (level.Open(item, false) && level.HasSpriteLayer()) {
 				StringView episodeName = GetLevelEpisode(level.LevelName);
 				String fullPath = fs::CombinePath({ episodesPath, episodeName, String(level.LevelName + ".j2l"_s) });
 

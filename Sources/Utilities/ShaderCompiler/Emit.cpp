@@ -408,21 +408,28 @@ namespace ShaderCompiler
 		}
 
 		/**
-			Gives the loose uniforms of a vertex stage that it never reads the float precision of the fragment stage
-			@p fragmentSource. TrimUnusedUniforms() keeps a uniform that neither stage reads in both, so that it still
-			reflects (one used only by a `fixed_function` block, like `uCameraPos` of the combine shaders) - on ES the
-			vertex declaration is then `highp` by default and the fragment one `mediump` under `precision mediump float`,
-			and a strict linker (Mesa) rejects the program ("declarations for uniform ... have mismatching precision
-			qualifiers"), while ANGLE lets it through. Matching a declaration the vertex stage never reads changes no
-			result, and desktop GLSL 3.30 accepts and ignores the qualifier. Fragment stages with `precision highp`
-			(which falls back to `mediump` only without GL_FRAGMENT_PRECISION_HIGH) are left as they are.
+			Gives the loose uniforms a vertex stage shares with the fragment stage @p fragmentSource the float precision they
+			have there. On ES the vertex declaration is `highp` by default, and a strict linker (Mesa) rejects the program if
+			the fragment one differs ("declarations for uniform ... have mismatching precision qualifiers"), while ANGLE lets
+			it through. Desktop GLSL 3.30 accepts and ignores the qualifier.
+
+			Under `precision mediump float` only the uniforms the vertex stage never reads are matched, which changes no
+			result. TrimUnusedUniforms() keeps a uniform that neither stage reads in both, so that it still reflects (one
+			used only by a `fixed_function` block, like `uCameraPos` of the combine shaders).
+
+			`precision highp` falls back to `mediump` on ES 2.0 devices with no `highp` in the fragment stage, so every shared
+			uniform of an @p es2 source gets SHARED_PRECISION, which falls back along with it - GLSL ES 1.00 defines
+			GL_FRAGMENT_PRECISION_HIGH in both stages or in neither. The rest of the vertex stage stays `highp`.
 		*/
-		String MatchUnreadUniformPrecision(StringView vertexSource, StringView fragmentSource)
+		String MatchSharedUniformPrecision(StringView vertexSource, StringView fragmentSource, bool es2)
 		{
-			if (fragmentSource.contains("precision highp float;"_s) || !fragmentSource.contains("precision mediump float;"_s)) {
+			// Only the prologue of `precision highp` has the fallback, see AppendFragmentPrecisionPrologue()
+			const bool hasFallback = fragmentSource.contains("#ifdef GL_FRAGMENT_PRECISION_HIGH"_s);
+			if (hasFallback ? !es2 : (fragmentSource.contains("precision highp float;"_s) || !fragmentSource.contains("precision mediump float;"_s))) {
 				return vertexSource;
 			}
 
+			bool usesSharedPrecision = false;
 			String result;
 			StringView source = vertexSource;
 			while (!source.empty()) {
@@ -430,16 +437,20 @@ namespace ShaderCompiler
 				StringView line = source.prefix(end < source.size() ? end + 1 : end);
 				source = source.exceptPrefix(line.size());
 
-				// Only a plain single declaration, "uniform <type> <name>;", is considered
 				StringView trimmed = line.trimmed();
-				if (trimmed.hasPrefix("uniform "_s) && trimmed.hasSuffix(';') && !trimmed.contains(',') && !trimmed.contains('[')) {
+				if (trimmed.hasPrefix("uniform "_s) && trimmed.hasSuffix(';')) {
 					StringView declaration = trimmed.exceptPrefix("uniform "_s.size());
-					StringView name = declaration.exceptSuffix(1).trimmed();
-					std::size_t space = FindLastOf(name, " \t");
-					if (space != Npos) {
-						name = name.exceptPrefix(space + 1);
+					bool matched = hasFallback;
+					// Whether it is read is only checked for a plain single declaration, "uniform <type> <name>;"
+					if (!matched && !trimmed.contains(',') && !trimmed.contains('[')) {
+						StringView name = declaration.exceptSuffix(1).trimmed();
+						std::size_t space = FindLastOf(name, " \t");
+						if (space != Npos) {
+							name = name.exceptPrefix(space + 1);
+						}
+						matched = (!name.empty() && !NamesIdentifier(vertexSource, name, line.begin()));
 					}
-					if (TakesPrecision(declaration) && !name.empty() && !NamesIdentifier(vertexSource, name, line.begin())) {
+					if (matched && TakesPrecision(declaration)) {
 						bool declaredInFragment = false;
 						for (StringView fragmentLine : fragmentSource.splitWithoutEmptyParts('\n')) {
 							if (fragmentLine.trimmed() == trimmed) {
@@ -450,13 +461,18 @@ namespace ShaderCompiler
 						if (declaredInFragment) {
 							std::size_t indent = trimmed.begin() - line.begin();
 							result += line.prefix(indent);
-							result += "uniform mediump "_s;
+							result += (hasFallback ? "uniform SHARED_PRECISION "_s : "uniform mediump "_s);
 							result += line.exceptPrefix(indent + "uniform "_s.size());
+							usesSharedPrecision |= hasFallback;
 							continue;
 						}
 					}
 				}
 				result += line;
+			}
+			if (usesSharedPrecision) {
+				// MSVC ignores raw strings in a skipped `#if` block, so `#ifdef` has to start a line, or its `#else` ends the block
+				result = "\n#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define SHARED_PRECISION highp\n#else\n#define SHARED_PRECISION mediump\n#endif\n"_s + result;
 			}
 			return result;
 		}
@@ -518,7 +534,7 @@ namespace ShaderCompiler
 				MslSymbols msl;
 
 				// Both stages are built before anything is emitted - the GL vertex texts are matched against the fragment
-				// ones (see MatchUnreadUniformPrecision())
+				// ones (see MatchSharedUniformPrecision())
 				String sources[2];
 				String es2sources[2];
 				for (std::int32_t stage = 0; stage < 2; stage++) {
@@ -562,7 +578,7 @@ namespace ShaderCompiler
 					output += "\tinline constexpr char " + prefix + (vertexStage ? "_Vs" : "_Fs") + "[] =\n";
 					output += "R\"__SHDR__(";
 					// Only the GL text, the other backends below take the uniform blocks from the same `source`
-					output += (vertexStage ? MatchUnreadUniformPrecision(source, sources[1]) : AddBlockMemberPrecision(source));
+					output += (vertexStage ? MatchSharedUniformPrecision(source, sources[1], false) : AddBlockMemberPrecision(source));
 					output += ")__SHDR__\";\n";
 					output += "#endif\n";
 					output += "\n";
@@ -572,7 +588,7 @@ namespace ShaderCompiler
 					output += "#if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)\n";
 					output += "\tinline constexpr char " + prefix + (vertexStage ? "_Vs100" : "_Fs100") + "[] =\n";
 					output += "R\"__SHDR__(";
-					output += (vertexStage ? MatchUnreadUniformPrecision(es2sources[0], es2sources[1]) : es2sources[1]);
+					output += (vertexStage ? MatchSharedUniformPrecision(es2sources[0], es2sources[1], true) : es2sources[1]);
 					output += ")__SHDR__\";\n";
 					output += "#endif\n";
 					output += "\n";

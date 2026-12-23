@@ -6,7 +6,7 @@
 #include "../Document/LevelDocument.h"
 #include "../Input/ActionIds.h"
 #include "../Input/ActionRegistry.h"
-#include "../Runtime/EditorCamera.h"
+#include "../../Rendering/FreeCamera.h"
 #include "../Runtime/EditorLevelHandler.h"
 #include "../Runtime/PlayTestController.h"
 #include "../Shell/ShellCommon.h"
@@ -38,8 +38,6 @@ namespace Jazz2::Editor
 		constexpr float GamepadCursorSpeed = 8.0f;
 		constexpr float GamepadPanSpeed = 12.0f;
 		constexpr float GamepadMaxBoost = 2.0f;
-		// Steps of the wheel a frame the right stick scrolls a list by, pushed all the way
-		constexpr float GamepadScrollSpeed = 0.15f;
 		constexpr float GamepadBoostFrames = 60.0f;
 		// How much the zoom changes a frame with a trigger pulled all the way, as a logarithm, about 3× a second
 		constexpr float GamepadZoomRate = 0.02f;
@@ -47,10 +45,6 @@ namespace Jazz2::Editor
 		// so they take about as long to cross a small screen as a large one
 		constexpr float GamepadSpeedReferenceHeight = 540.0f;
 		constexpr float GamepadMinSpeedFactor = 0.5f;
-		// Units from the top or the bottom edge of a list that scrolls where the cursor scrolls it, and the units a frame
-		// it scrolls by with the cursor at the very edge
-		constexpr float GamepadEdgeScrollZone = 12.0f;
-		constexpr float GamepadEdgeScrollSpeed = 6.0f;
 	}
 
 	EditorInputRouter::EditorInputRouter(IEditorContext& context, IInputRouterHost& host, PlayTestController& playTest)
@@ -61,50 +55,9 @@ namespace Jazz2::Editor
 
 	void EditorInputRouter::Update(float timeMult)
 	{
-#if defined(NCINE_HAS_AUXILIARY_WINDOWS)
-		// Over the title bar of a window or outside of all of them, no move may be told while a button is held, what is
-		// dragged would stop there; the pointer is followed by where the system has it then
-		bool movedThisFrame = _movedThisFrame;
-		_movedThisFrame = false;
-		if (_heldButtons != 0 && !movedThisFrame && _context.GetEditHandler() != nullptr) {
-			IGfxDevice& gfxDevice = theApplication().GetGfxDevice();
-			Vector2i global;
-			if (gfxDevice.GetGlobalMousePosition(global)) {
-				Vector2i mainPos = gfxDevice.GetWindowPosition();
-				Vector2i units = global - mainPos;
-				if (AuxiliaryWindow* window = AuxiliaryWindow::FindById(_pointerWindow)) {
-					// As the backend makes positions over that window relative to the main window
-					Recti bounds = window->GetBounds();
-					float scale = window->GetInputScale();
-					units = Vector2i(std::int32_t(std::round(float(global.X - bounds.X) * scale)) + bounds.X - mainPos.X,
-						std::int32_t(std::round(float(global.Y - bounds.Y) * scale)) + bounds.Y - mainPos.Y);
-				}
-				Vector2f pos = ToDrawable(units.X, units.Y);
-				if ((pos - _mousePos).SqrLength() >= 1.0f) {
-					_mousePos = pos;
-					PointerMove(pos);
-				}
-			}
+		if (_context.GetEditHandler() != nullptr) {
+			_held.Update([this](Vector2f pos) { PointerMove(pos); }, [this](MouseButton button) { PointerUp(_pointerPos, button); });
 		}
-
-		// A release that went to a window just shown or moved under the pointer may not come, a drag would go on with no
-		// button held; told by the system, it's released then, a frame later, in case the event is only late
-		if (_heldButtons != 0) {
-			std::uint32_t buttons;
-			std::uint32_t missed = (theApplication().GetGfxDevice().GetGlobalMouseButtons(buttons) ? (_heldButtons & ~buttons) : 0);
-			if (missed == 0) {
-				_missedReleaseFrames = 0;
-			} else if (++_missedReleaseFrames >= 2) {
-				_missedReleaseFrames = 0;
-				_heldButtons &= ~missed;
-				for (MouseButton button : { MouseButton::Left, MouseButton::Right, MouseButton::Middle }) {
-					if ((missed & GetButtonBit(button)) != 0 && _context.GetEditHandler() != nullptr) {
-						PointerUp(_pointerPos, button);
-					}
-				}
-			}
-		}
-#endif
 
 		// A key released while the window didn't have the focus isn't told, it's held no more once it's up
 		if (!_heldKeys.empty()) {
@@ -122,31 +75,7 @@ namespace Jazz2::Editor
 			_touch.Update(timeMult);
 		}
 
-		// The keyboard of the system covers a part of the screen, it goes away once nothing is typed into, so it's asked
-		// for again by the next box tapped
-		if (_screenKeyboardShown) {
-			Surface* surface = _context.GetSurface();
-			Element* focus = (surface != nullptr ? surface->GetFocus() : nullptr);
-			if (focus == nullptr || runtime_cast<TextBox>(focus) == nullptr) {
-				_screenKeyboardShown = false;
-				theApplication().HideScreenKeyboard();
-			}
-		}
-		if (Surface* surface = _context.GetSurface()) {
-			surface->KeyboardInset = (_screenKeyboardShown ? float(theApplication().GetScreenKeyboardInset()) : 0.0f);
-		}
-	}
-
-	bool EditorInputRouter::ShowScreenKeyboard(TextBox& field)
-	{
-		if (!field.ShowScreenKeyboard()) {
-			return false;
-		}
-		// The keyboard of the editor closes by itself, only one of the system is hidden again, see Update()
-		if (theApplication().CanShowScreenKeyboard()) {
-			_screenKeyboardShown = true;
-		}
-		return true;
+		_screenKeyboard.Update(_context.GetSurface());
 	}
 
 	void EditorInputRouter::OnKeyPressed(const KeyboardEvent& event)
@@ -229,7 +158,7 @@ namespace Jazz2::Editor
 		}
 
 		if (noModifiers) {
-			EditorCamera& camera = editHandler->GetCamera();
+			Rendering::FreeCamera& camera = editHandler->GetCamera();
 			Rectf view = _host.GetViewRect();
 			switch (event.Sym) {
 				case Keys::Left: camera.PanBy(Vector2f(-view.W * KeyboardPanFraction, 0.0f)); return;
@@ -421,7 +350,7 @@ namespace Jazz2::Editor
 			// into (it takes the focus only by a tap without dragging), a tap into a box being typed into keeps its caret
 			Surface* surface = _context.GetSurface();
 			if (TextBox* field = (surface->GetFocus() != nullptr ? runtime_cast<TextBox>(surface->GetFocus()) : nullptr)) {
-				ShowScreenKeyboard(*field);
+				_screenKeyboard.Show(*field);
 			}
 		};
 		_touch.PointerCancel = [this]() {
@@ -429,7 +358,7 @@ namespace Jazz2::Editor
 			CancelInteractions(true);
 		};
 		_touch.PanZoom = [this](Vector2f center, Vector2f pan, float zoom) {
-			EditorCamera& camera = _context.GetEditHandler()->GetCamera();
+			Rendering::FreeCamera& camera = _context.GetEditHandler()->GetCamera();
 			// The level follows the fingers
 			camera.PanBy(Vector2f(-pan.X, -pan.Y));
 			if (zoom != 1.0f) {
@@ -481,19 +410,8 @@ namespace Jazz2::Editor
 			return;
 		}
 		SetInputModality(InputModality::KeyboardMouse);
-		_pointerWindow = event.WindowId;
-		_heldButtons |= GetButtonBit(event.Button);
-		PointerDown(ToDrawable(event.X, event.Y), event.Button);
-	}
-
-	std::uint32_t EditorInputRouter::GetButtonBit(MouseButton button)
-	{
-		switch (button) {
-			case MouseButton::Left: return 0x01;
-			case MouseButton::Right: return 0x02;
-			case MouseButton::Middle: return 0x04;
-			default: return 0;
-		}
+		_held.OnDown(event.Button, event.WindowId);
+		PointerDown(HeldPointer::ToDrawable(event.X, event.Y), event.Button);
 	}
 
 	void EditorInputRouter::SetInputModality(InputModality modality)
@@ -563,7 +481,7 @@ namespace Jazz2::Editor
 		Surface& surface = *_context.GetSurface();
 		ToolManager& tools = _context.GetTools();
 		float scale = surface.GetScale();
-		EditorCamera& camera = _context.GetEditHandler()->GetCamera();
+		Rendering::FreeCamera& camera = _context.GetEditHandler()->GetCamera();
 		Vector2f cursor = _gamepadCursor;
 		Vector2f screen = surface.GetScreenSize();
 		float speedFactor = std::clamp(screen.Y / (scale * GamepadSpeedReferenceHeight), GamepadMinSpeedFactor, 1.0f);
@@ -603,7 +521,7 @@ namespace Jazz2::Editor
 		NumberBox* numberField = (field != nullptr ? runtime_cast<NumberBox>(field) : nullptr);
 		bool fieldTakesY = false;
 		if (field != nullptr && field->IsUsable() && wasPressed(ButtonName::Y)) {
-			fieldTakesY = ShowScreenKeyboard(*field);
+			fieldTakesY = _screenKeyboard.Show(*field);
 		}
 		bool fieldTakesPad = (numberField != nullptr && numberField->IsUsable());
 		if (fieldTakesPad) {
@@ -673,50 +591,14 @@ namespace Jazz2::Editor
 
 		// A list that scrolls follows the cursor held near its top or bottom edge, faster the closer to it, as the cursor
 		// can't be pushed past the edge to the rows cut off there - a menu taller than the screen included
-		if (_radialMenu == nullptr) {
-			ScrollView* edgeView = nullptr;
-			for (Element* element = surface.GetHover(); element != nullptr && edgeView == nullptr; element = element->GetParent()) {
-				ScrollView* scrollView = runtime_cast<ScrollView>(element);
-				if (scrollView != nullptr && scrollView->IsScrollable()) {
-					edgeView = scrollView;
-				}
-			}
-			if (edgeView != nullptr) {
-				float zone = std::min(std::round(GamepadEdgeScrollZone * scale), edgeView->Bounds.H * 0.25f);
-				float fromTop = cursor.Y - edgeView->Bounds.Y;
-				float fromBottom = edgeView->Bounds.Y + edgeView->Bounds.H - 1.0f - cursor.Y;
-				float depth = 0.0f;
-				if (fromTop < zone) {
-					depth = -(1.0f - std::max(fromTop, 0.0f) / zone);
-				} else if (fromBottom < zone) {
-					depth = 1.0f - std::max(fromBottom, 0.0f) / zone;
-				}
-				if (depth != 0.0f) {
-					float scroll = edgeView->GetScroll();
-					edgeView->ScrollTo(scroll + depth * GamepadEdgeScrollSpeed * scale * timeMult, true);
-					if (edgeView->GetScroll() != scroll) {
-						// The row under the cursor changed
-						cursorMoved = true;
-					}
-				}
-			}
+		if (_radialMenu == nullptr && CursorScroll::AtEdge(surface, cursor, timeMult)) {
+			// The row under the cursor changed
+			cursorMoved = true;
 		}
 
 		// The right stick moves the view, the triggers zoom at the cursor
 		// Over a list that scrolls, the right stick scrolls it, it moves the view otherwise
-		bool scrolled = false;
-		if (std::abs(rightStick.Y) > 0.0f) {
-			ScrollView* scrollView = nullptr;
-			for (Element* element = surface.GetHover(); element != nullptr && scrollView == nullptr; element = element->GetParent()) {
-				scrollView = runtime_cast<ScrollView>(element);
-			}
-			if (scrollView != nullptr) {
-				PointerEvent wheel;
-				wheel.Pos = _gamepadCursor;
-				wheel.Wheel = Vector2f(0.0f, -rightStick.Y * std::abs(rightStick.Y) * GamepadScrollSpeed * timeMult);
-				scrolled = scrollView->OnWheel(wheel);
-			}
-		}
+		bool scrolled = CursorScroll::ByStick(surface, _gamepadCursor, rightStick.Y, timeMult);
 		if (rightStick.Length() > 0.0f && !scrolled) {
 			_gamepadPanHold = std::min(_gamepadPanHold + timeMult, GamepadBoostFrames);
 			float boost = 1.0f + (GamepadMaxBoost - 1.0f) * (_gamepadPanHold / GamepadBoostFrames);
@@ -855,7 +737,7 @@ namespace Jazz2::Editor
 		uiEvent.Pos = _pointerPos;
 		uiEvent.Button = button;
 		uiEvent.Modifiers = _modifiers;
-		uiEvent.WindowId = _pointerWindow;
+		uiEvent.WindowId = _held.GetWindowId();
 		// The panels are only seen while a ring grows over them, they don't take what is meant for the game. While the
 		// view flies into the level they don't take anything either, the level is played as it is then.
 		if (_playTest.IsEntering() || (!_playTest.IsEditing() && _playTest.GetTransition().IsActive())) {
@@ -923,9 +805,8 @@ namespace Jazz2::Editor
 		if (_context.GetEditHandler() == nullptr || Shortcut::GetMouseButtonKey(event.Button) != Keys::Unknown) {
 			return;
 		}
-		_pointerWindow = event.WindowId;
-		_heldButtons &= ~GetButtonBit(event.Button);
-		PointerUp(ToDrawable(event.X, event.Y), event.Button);
+		_held.OnUp(event.Button, event.WindowId);
+		PointerUp(HeldPointer::ToDrawable(event.X, event.Y), event.Button);
 	}
 
 	void EditorInputRouter::PointerUp(Vector2f pos, MouseButton button)
@@ -957,7 +838,7 @@ namespace Jazz2::Editor
 		uiEvent.Pos = _pointerPos;
 		uiEvent.Button = button;
 		uiEvent.Modifiers = _modifiers;
-		uiEvent.WindowId = _pointerWindow;
+		uiEvent.WindowId = _held.GetWindowId();
 		_context.GetSurface()->OnPointerUp(uiEvent);
 	}
 
@@ -966,11 +847,9 @@ namespace Jazz2::Editor
 		if (_context.GetEditHandler() == nullptr) {
 			return;
 		}
-		Vector2f pos = ToDrawable(state.X, state.Y);
-		bool moved = ((pos - _mousePos).Length() >= 4.0f);
-		_mousePos = pos;
-		_pointerWindow = state.WindowId;
-		_movedThisFrame = true;
+		Vector2f pos = HeldPointer::ToDrawable(state.X, state.Y);
+		bool moved = ((pos - _held.GetPosition()).Length() >= 4.0f);
+		_held.OnMove(pos, state.WindowId);
 		if (_inputModality == InputModality::Gamepad && !moved) {
 			// The mouse barely moved, the gamepad is still used
 			return;
@@ -1003,7 +882,7 @@ namespace Jazz2::Editor
 		PointerEvent uiEvent;
 		uiEvent.Pos = _pointerPos;
 		uiEvent.Modifiers = _modifiers;
-		uiEvent.WindowId = _pointerWindow;
+		uiEvent.WindowId = _held.GetWindowId();
 		if (!surface->OnPointerMove(uiEvent) && _playTest.IsEditing()) {
 			_toolCallbackDepth++;
 			_context.GetTools().GetActive()->OnPointerMove(MakeToolPointer(_pointerPos, _toolButton));
@@ -1018,12 +897,12 @@ namespace Jazz2::Editor
 			return;
 		}
 
-		_pointerWindow = event.WindowId;
+		_held.SetWindowId(event.WindowId);
 		PointerEvent uiEvent;
 		uiEvent.Pos = _pointerPos;
 		uiEvent.Wheel = Vector2f(event.X, event.Y);
 		uiEvent.Modifiers = _modifiers;
-		uiEvent.WindowId = _pointerWindow;
+		uiEvent.WindowId = _held.GetWindowId();
 		if (_context.GetSurface()->OnWheel(uiEvent) || !_playTest.IsEditing()) {
 			return;
 		}
@@ -1042,7 +921,7 @@ namespace Jazz2::Editor
 			return;
 		}
 
-		EditorCamera& camera = editHandler->GetCamera();
+		Rendering::FreeCamera& camera = editHandler->GetCamera();
 		Rectf view = _host.GetViewRect();
 		float step = std::round(std::min(view.W, view.H) * WheelPanFraction);
 		Vector2f pan(event.X, 0.0f);
@@ -1077,14 +956,6 @@ namespace Jazz2::Editor
 		pointer.World = view.ScreenToWorld(pos);
 		pointer.Cell = view.WorldToCell(pointer.World);
 		return pointer;
-	}
-
-	Vector2f EditorInputRouter::ToDrawable(std::int32_t x, std::int32_t y)
-	{
-		IGfxDevice& gfxDevice = theApplication().GetGfxDevice();
-		float scaleX = (gfxDevice.GetWidth() > 0 ? float(gfxDevice.GetDrawableWidth()) / float(gfxDevice.GetWidth()) : 1.0f);
-		float scaleY = (gfxDevice.GetHeight() > 0 ? float(gfxDevice.GetDrawableHeight()) / float(gfxDevice.GetHeight()) : 1.0f);
-		return Vector2f(x * scaleX, y * scaleY);
 	}
 }
 

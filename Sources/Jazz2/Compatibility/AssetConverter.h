@@ -3,6 +3,8 @@
 #include "ConversionProgress.h"
 #include "JJ2Version.h"
 
+#include <atomic>
+
 #include <Containers/Function.h>
 #include <Containers/SmallVector.h>
 #include <Containers/String.h>
@@ -111,8 +113,12 @@ namespace Jazz2::Compatibility
 			Function<String(StringView)> TileSetPath;
 			/** @brief Maps a music file name, lowercase with extension, to the name written into the levels */
 			Function<String(StringView)> MusicPath;
+			/** @brief Directory with the original game, levels can use its tile sets without the pack having them */
+			String OriginalSourcePath;
 			/** @brief Whether the scripts of the levels are copied next to them */
 			bool CopyScripts = true;
+			/** @brief Skips the remaining levels once set, can be `nullptr` */
+			const std::atomic<bool>* IsCancelled = nullptr;
 
 			/** @brief Levels that were converted */
 			SmallVector<Level, 0> Levels;

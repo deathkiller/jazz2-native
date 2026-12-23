@@ -6,13 +6,20 @@
 
 #if defined(WITH_MULTIPLAYER)
 
+#include "KnownServers.h"
 #include "Teams.h"
+#include "AdminClient.h"
 #include "PacketTypes.h"
+#include "ServerAdministration.h"
+#include "ServerConfigStore.h"
 #include "ServerDiscovery.h"
+#include "ServerOptions.h"
 #include "WebhookClient.h"
 #include "../ContentResolver.h"
 #include "../PreferencesCache.h"
+#include "../UI/Font.h"
 #include "../../nCine/Base/Algorithms.h"
+#include "../../nCine/Base/Random.h"
 
 #include <jsoncpp/json.h>
 
@@ -27,7 +34,11 @@
 #include <Core/I18n.h>
 #include <IO/FileSystem.h>
 #include <IO/MemoryStream.h>
+#include <Utf8.h>
 
+#if !defined(NCINE_PROTOCOL_VERSION_s)
+#	define NCINE_PROTOCOL_VERSION_s DEATH_PASTE(NCINE_PROTOCOL_VERSION, _s)
+#endif
 #if !defined(NCINE_PROTOCOL_VERSION_MIN_s)
 #	define NCINE_PROTOCOL_VERSION_MIN_s DEATH_PASTE(NCINE_PROTOCOL_VERSION_MIN, _s)
 #endif
@@ -42,17 +53,152 @@ using namespace std::string_view_literals;
 
 namespace Jazz2::Multiplayer
 {
+	namespace
+	{
+		void ReadAccessList(const Json::Value& source, HashMap<String, String>& list)
+		{
+			for (auto it = source.begin(); it != source.end(); ++it) {
+				std::string_view key = it.name();
+				if (key.empty()) {
+					continue;
+				}
+				if (it->isNull()) {
+					// Cancels an entry of an included file
+					list.erase(String(key));
+				} else {
+					std::string_view value;
+					it->get(value);
+					list[String(key)] = String(value);
+				}
+			}
+		}
+
+		void ReadAccessList(const Json::Value& source, HashMap<String, AccessEntry>& list)
+		{
+			for (auto it = source.begin(); it != source.end(); ++it) {
+				std::string_view key = it.name();
+				if (it->isNull()) {
+					list.erase(String(key));
+				} else if (!key.empty()) {
+					list[String(key)] = AccessEntry::Read(*it);
+				}
+			}
+		}
+
+		void ReadBannedAddresses(const Json::Value& source, SmallVector<BannedAddress, 0>& list)
+		{
+			for (auto it = source.begin(); it != source.end(); ++it) {
+				String key = StringView(std::string_view(it.name())).trimmed();
+				for (std::size_t i = 0; i < list.size(); i++) {
+					if (list[i].Key == key) {
+						list.erase(&list[i]);
+						break;
+					}
+				}
+				if (key.empty() || it->isNull()) {
+					continue;
+				}
+
+				BannedAddress address;
+				address.Key = key;
+				address.IsValid = AddressRange::TryParse(key, address.Range);
+				address.Entry = AccessEntry::Read(*it);
+				if (!address.IsValid) {
+					LOGW("Banned address \"{}\" is not an address nor a range of them, nobody is banned by it", key);
+				}
+				list.push_back(Death::move(address));
+			}
+		}
+
+		void ReadAnnouncements(const Json::Value& source, SmallVector<Announcement, 0>& list)
+		{
+			if (!source.isArray()) {
+				return;
+			}
+			list.clear();
+			for (std::uint32_t i = 0; i < source.size(); i++) {
+				Announcement announcement;
+				String error;
+				if (Announcement::TryRead(source[i], announcement, error)) {
+					list.push_back(Death::move(announcement));
+				} else {
+					LOGW("Announcement {} is ignored, because {}", i + 1, error);
+				}
+			}
+		}
+
+		void ReadAdminGroups(const Json::Value& source, SmallVector<AdminGroup, 0>& groups)
+		{
+			for (auto it = source.begin(); it != source.end(); ++it) {
+				String name = StringView(std::string_view(it.name())).trimmed();
+				if (name.empty() || name.size() > ServerAdministration::MaxGroupNameLength || IsAdminRightName(name)) {
+					LOGW("Admin group \"{}\" is ignored, because its name is not allowed", name);
+					continue;
+				}
+
+				// It replaces a group of an included file with the same name whole
+				for (std::size_t i = 0; i < groups.size(); i++) {
+					if (StringUtils::lowercase(groups[i].Name) == StringUtils::lowercase(name)) {
+						groups.erase(&groups[i]);
+						break;
+					}
+				}
+				if (!it->isObject()) {
+					continue;
+				}
+
+				AdminGroup group;
+				group.Name = name;
+				std::string_view value;
+				if ((*it)["Rights"].get(value) == Json::SUCCESS && !TryParseAdminRights(value, group.Rights)) {
+					LOGW("Admin group \"{}\" has unknown rights \"{}\"", name, StringView(value));
+				}
+				if ((*it)["Password"].get(value) == Json::SUCCESS && !value.empty()) {
+					if (value.size() >= IdentityKey::MinPasswordLength && value.size() <= IdentityKey::MaxPasswordLength) {
+						group.Password = value;
+					} else {
+						LOGW("Password of admin group \"{}\" is ignored, it has to have {} to {} characters", name,
+							std::uint32_t(IdentityKey::MinPasswordLength), std::uint32_t(IdentityKey::MaxPasswordLength));
+					}
+				} else if ((*it)["Key"].get(value) == Json::SUCCESS && !value.empty()) {
+					group.HasKey = IdentityKey::TryParseKey(value, group.Key);
+					if (!group.HasKey) {
+						LOGW("Key of admin group \"{}\" is not valid", name);
+					}
+				}
+				groups.push_back(Death::move(group));
+			}
+		}
+
+		// Deriving a key from a password is slow, so it's done only for a password that was changed
+		void KeepAdminGroupKeys(ArrayView<const AdminGroup> previousGroups, SmallVectorImpl<AdminGroup>& groups)
+		{
+			for (AdminGroup& group : groups) {
+				for (const AdminGroup& previousGroup : previousGroups) {
+					if (!group.Password.empty() && !group.HasKey && previousGroup.HasKey && previousGroup.Password == group.Password) {
+						group.Key = previousGroup.Key;
+						group.HasKey = true;
+						break;
+					}
+				}
+			}
+		}
+	}
+
 	PeerDescriptor::PeerDescriptor()
-		: IsAuthenticated(false), IsAdmin(false), EnableLedgeClimb(false), ScriptsDisabled(false), PreferredPlayerType(PlayerType::None),
-			FurColor(0), Points(0), ClientID(0), LevelState(PeerLevelState::Unknown), Player(nullptr),
-			LastUpdated(0), IdleElapsedFrames(0.0f), JoinCooldownFrames(0.0f), IsSpectating(SpectateMode::None),
+		: IsAuthenticated(false), JoinAnnounced(false), Rights(AdminRights::None), RefusesAdmin(false), HasAdminKey(false),
+			AdminKey{}, AdminLoginMs(0), OpenAdminPage(AdminPage::None), WantsAdminPlayers(false), AdminSnapshotMs(0), AdminConfigRevision(0), AdminNextActionMs(0), EnableLedgeClimb(false), ScriptsDisabled(false), VotedYes(false),
+			PreferredPlayerType(PlayerType::None), FurColor(0), Points(0), ClientID(0), LevelState(PeerLevelState::Unknown), Player(nullptr),
+			LastUpdated(0), LastReceivedMs(0), PacketRateBytes(0), PacketRateHasUpload(false), IsUploading(false), FloodedSeconds(0), ChatTokens(0.0f), ChatUpdatedMs(0),
+			IdleElapsedFrames(0.0f), JoinCooldownFrames(0.0f), RespawnCooldownFrames(0.0f), IsSpectating(SpectateMode::None),
 			CarryOver{}, HasCarryOver(false)
 	{
 		// The per-round game-mode statistics and team assignment are initialized by the MpPlayerState base constructor
 	}
 
 	NetworkManager::NetworkManager()
-		: _lastClientID(0), _levelScriptOffered(false)
+		: _expectedServerId{}, _hasExpectedServerId(false), _connectionNotices(ConnectionNotices::None), _serverPublicKey{}, _pendingAdminSeed{},
+			_hasPendingAdminSeed(false), _lastClientID(0), _levelScriptOffered(false)
 	{
 	}
 
@@ -68,6 +214,10 @@ namespace Jazz2::Multiplayer
 
 	NetworkManager::~NetworkManager()
 	{
+		if (_adminClient != nullptr) {
+			_adminClient->Detach();
+		}
+
 		auto& resolver = ContentResolver::Get();
 		resolver.OverridePathHandler(nullptr);
 	}
@@ -82,6 +232,7 @@ namespace Jazz2::Multiplayer
 			return OnOverrideContentPath(path);
 		});
 
+		_endpoint = endpoint;
 		NetworkManagerBase::CreateClient(handler, endpoint, defaultPort, clientData);
 	}
 
@@ -94,13 +245,19 @@ namespace Jazz2::Multiplayer
 		_peerDesc.emplace(Peer{}, std::make_shared<PeerDescriptor>());
 		_serverConfig = std::make_unique<ServerConfiguration>(Death::move(serverConfig));
 
-		// Server port is part of Unique Server ID, in the same byte order `ServerPacketType::AuthResponse` sends it
+		if (!IdentityKey::IsSeedValid(PreferencesCache::ServerIdentitySeed)) {
+			LOGE("Server cannot be created without an identity");
+			return false;
+		}
+
+		// Server port is part of Unique Server ID
 		std::uint16_t serverPort = _serverConfig->ServerPort;
-		std::uint16_t serverPortLE = Memory::AsLE(serverPort);
-		std::memcpy(&_serverConfig->UniqueServerID[0], &PreferencesCache::UniqueServerID[0], arraySize(_serverConfig->UniqueServerID) - sizeof(std::uint16_t));
-		std::memcpy(&_serverConfig->UniqueServerID[_serverConfig->UniqueServerID.size() - sizeof(std::uint16_t)], &serverPortLE, sizeof(std::uint16_t));
+		_serverKey = std::make_unique<IdentityKey>(PreferencesCache::ServerIdentitySeed);
+		_serverConfig->UniqueServerID = ConnectionHandshake::GetServerId(_serverKey->GetPublicKey(), serverPort);
 
 		_serverConfig->StartUnixTimestamp = DateTime::UtcNow().ToUnixMilliseconds() / 1000;
+		_administration = std::make_unique<ServerAdministration>(*this);
+		_administration->UpdateAnnouncements();
 
 #	if defined(DEATH_TARGET_PSP)
 		if (_serverConfig->AdhocMode) {
@@ -134,7 +291,7 @@ namespace Jazz2::Multiplayer
 				_discovery = std::make_unique<ServerDiscovery>(this);
 			}
 			if (!_serverConfig->WebhookUrl.empty()) {
-				_webhook = std::make_unique<WebhookClient>(this);
+				_webhook = std::make_shared<WebhookClient>(this);
 				_webhook->OnServerStarted();
 			}
 		}
@@ -156,6 +313,11 @@ namespace Jazz2::Multiplayer
 
 	void NetworkManager::Dispose()
 	{
+		if (_adminClient != nullptr) {
+			_adminClient->Detach();
+			_adminClient = nullptr;
+		}
+
 		_discovery = nullptr;
 
 		if (_webhook != nullptr) {
@@ -172,28 +334,89 @@ namespace Jazz2::Multiplayer
 		return *_serverConfig;
 	}
 
+	bool NetworkManager::CheckPacketRate(const Peer& peer, std::size_t size)
+	{
+		// Far above what any client sends (about 30 updates per second, more only with weapons of level scripts)
+		constexpr std::uint32_t MaxPacketsPerSecond = 500;
+		constexpr std::uint32_t MaxBytesPerSecond = 512 * 1024;
+		// Only an admin whose upload was accepted, the server decides how fast it goes, see LevelPackTasks::Update()
+		constexpr std::uint32_t MaxUploadBytesPerSecond = 4 * 1024 * 1024;
+		constexpr std::uint32_t MaxFloodedSeconds = 5;
+
+		auto peerDesc = GetPeerDescriptor(peer);
+		if DEATH_UNLIKELY(peerDesc == nullptr) {
+			// Rejected or already disconnected, its last packets can still be on the way
+			return false;
+		}
+
+		std::uint64_t nowMs = TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency();
+		peerDesc->LastReceivedMs = std::uint32_t(nowMs);
+
+		// The rest is accessed only by the network thread
+		bool isUploading = peerDesc->IsUploading.load(std::memory_order_relaxed);
+		std::uint32_t maxBytes = (peerDesc->PacketRateHasUpload ? MaxUploadBytesPerSecond : MaxBytesPerSecond);
+		if (nowMs - peerDesc->PacketRateWindowStart >= 1000) {
+			bool wasFlooded = (peerDesc->PacketRateCount > MaxPacketsPerSecond || peerDesc->PacketRateBytes > maxBytes);
+			peerDesc->FloodedSeconds = (wasFlooded ? peerDesc->FloodedSeconds + 1 : 0);
+			peerDesc->PacketRateWindowStart = nowMs;
+			peerDesc->PacketRateCount = 0;
+			peerDesc->PacketRateBytes = 0;
+			peerDesc->PacketRateHasUpload = false;
+			if (peerDesc->FloodedSeconds >= MaxFloodedSeconds) {
+				LOGW("Peer kicked \"{}\" ({}) [{}]: Too many packets", peerDesc->PlayerName, AddressToString(peer), peer);
+				Kick(peer, Reason::ProtocolViolation);
+				return false;
+			}
+		}
+
+		// What was sent before the upload ended still counts as a part of it
+		peerDesc->PacketRateHasUpload |= isUploading;
+		maxBytes = (peerDesc->PacketRateHasUpload ? MaxUploadBytesPerSecond : MaxBytesPerSecond);
+		bool wasAllowed = (peerDesc->PacketRateCount <= MaxPacketsPerSecond && peerDesc->PacketRateBytes <= maxBytes);
+		peerDesc->PacketRateCount++;
+		peerDesc->PacketRateBytes += (std::uint32_t)std::min<std::size_t>(size, MaxUploadBytesPerSecond + 1);
+		bool isAllowed = (peerDesc->PacketRateCount <= MaxPacketsPerSecond && peerDesc->PacketRateBytes <= maxBytes);
+		if (wasAllowed && !isAllowed) {
+			LOGW("Peer \"{}\" [{}] exceeded the packet rate limit, dropping further packets this second", peerDesc->PlayerName, peer);
+		}
+		return isAllowed;
+	}
+
 	std::uint32_t NetworkManager::GetPeerCount()
 	{
 		// The map is read under the lock too - this is called from the discovery thread while
 		// the network thread inserts/erases peers
 		std::unique_lock<Spinlock> l(_lock);
 
-		// Count valid (remote and local splitscreen) peers plus the local host if it has a player, instead
+		return CountPlayers();
+	}
+
+	std::uint32_t NetworkManager::CountPlayers() const
+	{
+		// Count remote and local splitscreen peers plus the local host if it has a player, instead
 		// of size() - 1, which assumes the local descriptor is always present and would underflow to
-		// UINT32_MAX if it ever went missing (the count is reported to the public server list as-is)
+		// UINT32_MAX if it ever went missing (the count is reported to the public server list as-is).
+		// Remote ones only once they authenticate, otherwise anybody could fill the server with idle connections.
 		std::uint32_t count = 0;
 		for (auto& [peer, peerDesc] : _peerDesc) {
-			if (peer.IsValid() || peerDesc->Player) {
+			// A lost connection its player came back from stays here until it's closed, only its address tells it from a local one
+			bool isRemote = (peerDesc->RemotePeer || !peerDesc->RemoteAddress.empty());
+			if (isRemote ? peerDesc->IsAuthenticated.load() : (peer.IsValid() || peerDesc->Player != nullptr)) {
 				count++;
 			}
 		}
-
 		return count;
 	}
 
-	LockedPtr<const HashMap<Peer, std::shared_ptr<PeerDescriptor>>, Spinlock> NetworkManager::GetPeers()
+	NetworkManager::PeerList NetworkManager::GetPeers()
 	{
-		return LockedPtr<const HashMap<Peer, std::shared_ptr<PeerDescriptor>>, Spinlock>(&_peerDesc, std::unique_lock<Spinlock>(_lock));
+		PeerList peers;
+		std::unique_lock<Spinlock> l(_lock);
+		peers.reserve(_peerDesc.size());
+		for (auto& [peer, peerDesc] : _peerDesc) {
+			peers.emplace_back(peer, peerDesc);
+		}
+		return peers;
 	}
 
 	std::shared_ptr<PeerDescriptor> NetworkManager::GetPeerDescriptor(LocalPeerT)
@@ -250,45 +473,272 @@ namespace Jazz2::Multiplayer
 		return (_peerDesc.size() > 1);
 	}
 
-	void NetworkManager::RefreshServerConfiguration()
+	bool NetworkManager::RefreshServerConfiguration()
+	{
+		auto saved = ReloadConfigurationFiles();
+		if (saved == nullptr) {
+			return false;
+		}
+		ApplySavedConfiguration(Death::move(saved), ReloadScope::Everything);
+		return true;
+	}
+
+	bool NetworkManager::ChangeAccess(Function<void(Json::Value&)>&& change)
+	{
+		// Nothing is written if it couldn't be used then
+		if (_serverConfig->FilePath.empty() || (fs::FileExists(fs::CombinePath(PreferencesCache::GetDirectory(), _serverConfig->FilePath)) && ReloadConfigurationFiles() == nullptr)) {
+			return false;
+		}
+		ServerConfigResult result = ServerConfigStore::Change(_serverConfig->FilePath, Death::move(change));
+		if (result != ServerConfigResult::Saved && result != ServerConfigResult::Unchanged) {
+			return false;
+		}
+		auto saved = ReloadConfigurationFiles();
+		if (saved == nullptr) {
+			return false;
+		}
+		ApplySavedConfiguration(Death::move(saved), ReloadScope::AccessLists);
+		return true;
+	}
+
+	ServerConfigResult NetworkManager::ChangeConfiguration(Function<void(Json::Value&)>&& change, bool& isRoundAffected)
+	{
+		isRoundAffected = false;
+		if (_serverConfig->FilePath.empty()) {
+			return ServerConfigResult::NotWritable;
+		}
+		if (fs::FileExists(fs::CombinePath(PreferencesCache::GetDirectory(), _serverConfig->FilePath)) && ReloadConfigurationFiles() == nullptr) {
+			return ServerConfigResult::Unreadable;
+		}
+		ServerConfigResult result = ServerConfigStore::Change(_serverConfig->FilePath, Death::move(change));
+		if (result != ServerConfigResult::Saved) {
+			return result;
+		}
+		auto saved = ReloadConfigurationFiles();
+		if (saved == nullptr) {
+			return ServerConfigResult::Unreadable;
+		}
+		isRoundAffected = ApplySavedConfiguration(Death::move(saved), ReloadScope::Changes);
+		return result;
+	}
+
+	std::shared_ptr<SavedConfiguration> NetworkManager::ReloadConfigurationFiles() const
 	{
 		if (_serverConfig->FilePath.empty()) {
-			return;
+			return nullptr;
 		}
 
-		HashMap<String, bool> includedFiles;
+		auto saved = std::make_shared<SavedConfiguration>();
+		if (!LoadSavedConfiguration(_serverConfig->FilePath, *saved, _serverConfig->AdminGroups) ||
+			(saved->Values.IsIncomplete && !_serverConfig->IsIncomplete)) {
+			// A typo in any of the files must not cancel all bans
+			LOGE("Server configuration cannot be reloaded, the current one stays");
+			return nullptr;
+		}
+		return saved;
+	}
 
-		FillServerConfigurationFromFile(_serverConfig->FilePath, *_serverConfig, includedFiles, 0);
-		VerifyServerConfiguration(*_serverConfig);
+	bool NetworkManager::ReplacePlaylist(const ServerConfiguration& previous, ServerConfiguration& serverConfig, const ServerConfiguration& reloaded)
+	{
+		SmallVector<PlaylistEntry, 0> playlist = Death::move(serverConfig.Playlist);
+		std::int32_t index = serverConfig.PlaylistIndex;
+		bool isUsed = (index >= 0 && index < std::int32_t(playlist.size()));
+		serverConfig.Playlist = reloaded.Playlist;
+
+		bool isSame = (playlist.size() == reloaded.Playlist.size() && previous.Playlist.size() == reloaded.Playlist.size());
+		for (std::size_t i = 0; i < reloaded.Playlist.size() && isSame; i++) {
+			isSame = (previous.Playlist[i].LevelName == reloaded.Playlist[i].LevelName && previous.Playlist[i].FileIndex == reloaded.Playlist[i].FileIndex);
+		}
+		if (isSame && reloaded.RandomizePlaylist) {
+			// Only the rules could change, the random order goes on
+			for (std::size_t i = 0; i < playlist.size(); i++) {
+				for (const PlaylistEntry& entry : reloaded.Playlist) {
+					if (entry.FileIndex == playlist[i].FileIndex) {
+						serverConfig.Playlist[i] = entry;
+						break;
+					}
+				}
+			}
+			return isUsed;
+		}
+		if (!isUsed || reloaded.Playlist.empty()) {
+			serverConfig.PlaylistIndex = -1;
+			return false;
+		}
+
+		// The nearest entry with the same level, and with the same game mode if there's any
+		const PlaylistEntry& running = playlist[index];
+		std::int32_t found = -1;
+		std::int64_t foundDistance = INT64_MAX;
+		for (std::int32_t i = 0; i < std::int32_t(reloaded.Playlist.size()); i++) {
+			const PlaylistEntry& entry = reloaded.Playlist[i];
+			if (entry.LevelName != running.LevelName) {
+				continue;
+			}
+			std::int64_t distance = std::abs(std::int64_t(entry.FileIndex) - std::int64_t(running.FileIndex)) + (entry.GameMode != running.GameMode ? INT32_MAX : 0);
+			if (distance < foundDistance) {
+				foundDistance = distance;
+				found = i;
+			}
+		}
+
+		std::int32_t last = std::int32_t(reloaded.Playlist.size()) - 1;
+		if (reloaded.RandomizePlaylist) {
+			Random().Shuffle<PlaylistEntry>(serverConfig.Playlist);
+			// Without the entry, the last one is considered played, so a new random order follows
+			serverConfig.PlaylistIndex = last;
+			for (std::size_t i = 0; i < serverConfig.Playlist.size() && found >= 0; i++) {
+				if (serverConfig.Playlist[i].FileIndex == reloaded.Playlist[found].FileIndex) {
+					std::swap(serverConfig.Playlist[0], serverConfig.Playlist[i]);
+					serverConfig.PlaylistIndex = 0;
+					break;
+				}
+			}
+		} else {
+			// Without the entry, the one that was after it comes next
+			serverConfig.PlaylistIndex = (found >= 0 ? found : running.FileIndex == 0 ? last : std::min(std::int32_t(running.FileIndex) - 1, last));
+		}
+		return (found >= 0);
+	}
+
+	bool NetworkManager::ApplySavedConfiguration(std::shared_ptr<SavedConfiguration>&& saved, ReloadScope scope)
+	{
+		// Changed aside and swapped in under the lock, because the network and discovery threads read it meanwhile
+		ServerConfiguration serverConfig = *_serverConfig;
+		const ServerConfiguration& reloaded = saved->Values;
+		// Only the files say who has access, so what was removed from them is really gone
+		serverConfig.AdminGroups = reloaded.AdminGroups;
+		serverConfig.AdminUniquePlayerIDs = reloaded.AdminUniquePlayerIDs;
+		serverConfig.WhitelistedUniquePlayerIDs = reloaded.WhitelistedUniquePlayerIDs;
+		serverConfig.BannedUniquePlayerIDs = reloaded.BannedUniquePlayerIDs;
+		serverConfig.BannedIPAddresses = reloaded.BannedIPAddresses;
+		serverConfig.MutedUniquePlayerIDs = reloaded.MutedUniquePlayerIDs;
+
+		bool isRoundAffected = false;
+		if (scope != ReloadScope::AccessLists) {
+			std::shared_ptr<const SavedConfiguration> previousSaved = serverConfig.Saved;
+			const ServerConfiguration& previous = (previousSaved != nullptr ? previousSaved->Values : *_serverConfig);
+			// What a local game changed in it doesn't come from the files, and it can't be told apart
+			bool usesEverything = (scope == ReloadScope::Everything && GetState() == NetworkState::Listening);
+			serverConfig.Announcements = reloaded.Announcements;
+			serverConfig.IsIncomplete = reloaded.IsIncomplete;
+
+			for (const ServerOption& option : ServerOption::GetAll()) {
+				if (!option.IsRound() && !option.HasFlag(ServerOptionFlags::Restart) && (usesEverything || !option.IsEqual(previous, reloaded))) {
+					option.Copy(reloaded, serverConfig);
+				}
+			}
+
+			bool wasPlaylistUsed = (serverConfig.PlaylistIndex >= 0 && serverConfig.PlaylistIndex < std::int32_t(serverConfig.Playlist.size()));
+			RoundOptions previousRound = (wasPlaylistUsed ? serverConfig.Playlist[serverConfig.PlaylistIndex] : static_cast<const RoundOptions&>(previous));
+			bool isPlaylistUsed = ReplacePlaylist(previous, serverConfig, reloaded);
+			const RoundOptions& reloadedRound = (isPlaylistUsed ? serverConfig.Playlist[serverConfig.PlaylistIndex] : wasPlaylistUsed ? previousRound : static_cast<const RoundOptions&>(reloaded));
+
+			// Rules of the running round don't change under the hands of the players, only when they were asked for
+			auto nextRound = std::make_unique<RoundOptions>(_nextRoundOptions != nullptr ? *_nextRoundOptions : static_cast<const RoundOptions&>(serverConfig));
+			for (const ServerOption& option : ServerOption::GetAll()) {
+				if (!option.IsRound()) {
+					continue;
+				}
+				// The game mode can be chosen in the menu, so the one in the file isn't the one that is wanted
+				if (!option.IsEqual(previousRound, reloadedRound) || (usesEverything && !wasPlaylistUsed && option.Type != ServerOptionType::GameMode)) {
+					option.Copy(reloadedRound, *nextRound);
+				}
+				isRoundAffected |= !option.IsEqual(*nextRound, serverConfig);
+			}
+			if (scope == ReloadScope::Everything) {
+				static_cast<RoundOptions&>(serverConfig) = *nextRound;
+				nextRound = nullptr;
+			}
+			_nextRoundOptions = (isRoundAffected ? Death::move(nextRound) : nullptr);
+			serverConfig.Saved = Death::move(saved);
+		}
+
+		{
+			std::unique_lock<Spinlock> l(_lock);
+			std::swap(*_serverConfig, serverConfig);
+		}
 
 		// Apply webhook-related changes
-		if (_webhook != nullptr) {
-			if (_serverConfig->WebhookUrl.empty()) {
-				_webhook = nullptr;
-			} else {
-				_webhook->UpdateConfiguration();
+		if (_webhook != nullptr && !_serverConfig->WebhookUrl.empty()) {
+			_webhook->UpdateConfiguration();
+		} else {
+			std::shared_ptr<WebhookClient> webhook;
+			if (!_serverConfig->WebhookUrl.empty() && GetState() == NetworkState::Listening) {
+				webhook = std::make_shared<WebhookClient>(this);
 			}
-		} else if (!_serverConfig->WebhookUrl.empty() && GetState() == NetworkState::Listening) {
-			_webhook = std::make_unique<WebhookClient>(this);
+			// The previous one is released after the lock, it waits for its thread
+			std::unique_lock<Spinlock> l(_lock);
+			std::swap(_webhook, webhook);
+			l.unlock();
 		}
 
+		KickBannedPeers();
+		if (_administration != nullptr) {
+			_administration->UpdateRights();
+			_administration->UpdateAnnouncements();
+		}
+		return isRoundAffected;
+	}
+
+	void NetworkManager::SetNextRoundOptions(const RoundOptions& round)
+	{
+		_nextRoundOptions = std::make_unique<RoundOptions>(round);
+	}
+
+	bool NetworkManager::ApplyNextRoundOptions()
+	{
+		if (_nextRoundOptions == nullptr) {
+			return false;
+		}
+		static_cast<RoundOptions&>(*_serverConfig) = *_nextRoundOptions;
+		_nextRoundOptions = nullptr;
+		return true;
+	}
+
+	void NetworkManager::DiscardNextRoundOptions()
+	{
+		_nextRoundOptions = nullptr;
+	}
+
+	const RoundOptions* NetworkManager::GetNextRoundOptions() const
+	{
+		return _nextRoundOptions.get();
+	}
+
+	ServerAdministration* NetworkManager::GetAdministration() const
+	{
+		return _administration.get();
+	}
+
+	std::shared_ptr<AdminClient> NetworkManager::GetAdminClient()
+	{
+		if (_adminClient == nullptr) {
+			_adminClient = std::make_shared<AdminClient>(*this);
+		}
+		return _adminClient;
+	}
+
+	void NetworkManager::KickBannedPeers()
+	{
 		// Check if any newly banned player should be kicked. The peers are collected under the lock, but kicked
 		// after releasing it - Kick() takes the base class lock, and holding this lock across it would invert
 		// the lock order against the send paths
 		SmallVector<Peer, 8> peersToKick;
+		DateTime now = DateTime::UtcNow();
 		{
 			std::unique_lock<Spinlock> l(_lock);
 			for (auto& pair : _peerDesc) {
 				if (pair.second->RemotePeer) {
-					auto address = NetworkManagerBase::AddressToString(pair.second->RemotePeer);
-					if (_serverConfig->BannedIPAddresses.contains(address)) {
+					StringView address = pair.second->RemoteAddress;
+					if (ServerAdministration::FindAddressBan(*_serverConfig, address, now) != nullptr) {
 						LOGW("Peer kicked \"{}\" [{}] ({}): Banned by IP address", pair.second->PlayerName, pair.second->RemotePeer, address);
 						peersToKick.push_back(pair.second->RemotePeer);
 						continue;
 					}
 
 					auto uniquePlayerId = UuidToString(pair.second->UniquePlayerID);
-					if (_serverConfig->BannedUniquePlayerIDs.contains(uniquePlayerId)) {
+					if (ServerAdministration::FindPlayerBan(*_serverConfig, uniquePlayerId, now) != nullptr) {
 						LOGW("Peer kicked \"{}\" [{}] ({}): Banned by unique player ID", pair.second->PlayerName, pair.second->RemotePeer, address);
 						peersToKick.push_back(pair.second->RemotePeer);
 						continue;
@@ -308,9 +758,50 @@ namespace Jazz2::Multiplayer
 		}
 	}
 
-	WebhookClient* NetworkManager::GetWebhook() const
+	std::shared_ptr<WebhookClient> NetworkManager::GetWebhook() const
 	{
-		return _webhook.get();
+		std::unique_lock<Spinlock> l(_lock);
+		return _webhook;
+	}
+
+	void NetworkManager::SetServerName(StringView value)
+	{
+		String serverName = value;
+		std::unique_lock<Spinlock> l(_lock);
+		_serverConfig->ServerName = Death::move(serverName);
+	}
+
+	void NetworkManager::SetWelcomeMessage(StringView value)
+	{
+		String welcomeMessage = value;
+		std::unique_lock<Spinlock> l(_lock);
+		_serverConfig->WelcomeMessage = Death::move(welcomeMessage);
+	}
+
+	PublicServerInfo NetworkManager::GetPublicServerInfo() const
+	{
+		PublicServerInfo info{};
+		std::unique_lock<Spinlock> l(_lock);
+		info.Name = _serverConfig->ServerName;
+		info.AddressOverrides = _serverConfig->ServerAddressOverrides;
+		info.UniqueServerID = _serverConfig->UniqueServerID;
+		info.StartUnixTimestamp = _serverConfig->StartUnixTimestamp;
+		info.MaxPlayerCount = _serverConfig->MaxPlayerCount;
+		if (!_serverConfig->ServerPassword.empty()) {
+			info.Flags |= 0x01;	// Password-protected
+		}
+		if (!_serverConfig->WhitelistedUniquePlayerIDs.empty()) {
+			info.Flags |= 0x02;	// Whitelisted
+		}
+		if (_serverConfig->ReforgedGameplay) {
+			info.Flags |= 0x04;	// Reforged gameplay
+		}
+		info.GameMode = _serverConfig->GameMode;
+#if defined(WITH_WEBSOCKET)
+		info.WsPort = _serverConfig->WsPort;
+		info.WsSecure = !_serverConfig->WsCertPath.empty();
+#endif
+		return info;
 	}
 
 	ServerConfiguration NetworkManager::CreateDefaultServerConfiguration()
@@ -320,149 +811,46 @@ namespace Jazz2::Multiplayer
 
 	ServerConfiguration NetworkManager::LoadServerConfigurationFromFile(StringView path)
 	{
-		HashMap<String, bool> includedFiles;
+		auto saved = std::make_shared<SavedConfiguration>();
+		LoadSavedConfiguration(path, *saved, {});
 
-		ServerConfiguration serverConfig{};
-		serverConfig.AllowAssetStreaming = true;
-		serverConfig.ColorizePlayersByTeam = true;
-		serverConfig.GameMode = MpGameMode::Cooperation;
-		serverConfig.AllowedPlayerTypes = 0x01 | 0x02 | 0x04;
-		serverConfig.IdleSpectateTimeSecs = 15 * 60;
-		serverConfig.IdleKickTimeSecs = -1;
-		serverConfig.ReconnectWindowSecs = 300;
-		serverConfig.AntiCheatKick = true;
-		serverConfig.MinPlayerCount = 1;
-		serverConfig.ReforgedGameplay = PreferencesCache::EnableReforgedGameplay;
-		serverConfig.AllowLedgeClimb = serverConfig.ReforgedGameplay;
-		serverConfig.PreGameSecs = 30;
-		serverConfig.SpawnInvulnerableSecs = 4;
-		serverConfig.PlaylistIndex = -1;
+		ServerConfiguration serverConfig = saved->Values;
+		serverConfig.Saved = Death::move(saved);
+		return serverConfig;
+	}
 
-		serverConfig.TotalPlayerPoints = 50;
-		serverConfig.InitialPlayerHealth = -1;
-		serverConfig.TotalKills = 10;
-		serverConfig.TotalLaps = 3;
-		serverConfig.TotalTreasureCollected = 0;
-		// Left unset on purpose: the game mode decides, see ServerConfiguration::GetOvertimeSecs()
-		serverConfig.OvertimeSecs = -1;
-		serverConfig.PlayerLives = 5;
-		serverConfig.TeamLives = 30;
-		serverConfig.MaxTeamPlayersWithLives = 16;
-		serverConfig.LateJoinersCanPlay = false;
-		serverConfig.ResetAllTeams = true;
-		serverConfig.AmplifyDamage = false;
-		serverConfig.AllowPassing = false;
-		serverConfig.FlagPickupCooldownSecs = 5;
-		serverConfig.ExtraDroppedGems = 1;
-		serverConfig.TransferDroppedGems = false;
-		serverConfig.PunishSelfDeaths = false;
-		serverConfig.SelfDeathCostsTeamPoint = true;
-		serverConfig.FriendlyFireCostsTeamPoint = false;
-
-		serverConfig.EnableSpectate = true;
-		// Left unset on purpose: the game mode decides until a configuration says otherwise
-		serverConfig.PlayerCollision = true;
-		serverConfig.PlayerCollisionSet = false;
-		serverConfig.PlayerStacking = true;
-		serverConfig.PlayerStackingSet = false;
-		serverConfig.AllowMinimap = true;
-		serverConfig.AllowMinimapSet = false;
-		serverConfig.AllowExtendedView = true;
-		serverConfig.AllowExtendedViewSet = false;
-		serverConfig.EnableFreeCamera = true;
-		serverConfig.AllowJoinDuringRound = true;
-		serverConfig.JoinCooldownSecs = 0;
-
-		serverConfig.TeamCount = 2;
-		serverConfig.AutoBalanceTeams = true;
-		serverConfig.MaxTeamSizeDiff = 1;
-		serverConfig.AllowTeamSelection = true;
-		serverConfig.FriendlyFire = false;
-
-		serverConfig.WebhookEvents = WebhookEventType::Default;
-
-		FillServerConfigurationFromFile(path, serverConfig, includedFiles, 0);
-
+	bool NetworkManager::LoadSavedConfiguration(StringView path, SavedConfiguration& saved, ArrayView<const AdminGroup> knownGroups)
+	{
+		ServerConfiguration& serverConfig = saved.Values;
+		ServerOption::SetDefaults(serverConfig, PreferencesCache::EnableReforgedGameplay);
 		serverConfig.FilePath = path;
 
-		VerifyServerConfiguration(serverConfig);
+		bool result = ServerConfigStore::Load(path, saved.Files, serverConfig.IsIncomplete);
+		for (const ConfigurationFile& file : saved.Files) {
+			LOGI("Loaded configuration from \"{}\"{}", file.Path, &file == &saved.Files.back() ? "" : " because of $include directive");
+			const Json::Value& content = file.Content;
+			ServerOption::ReadAll(content, serverConfig);
+			ReadAdminGroups(content["AdminGroups"], serverConfig.AdminGroups);
+			ReadAccessList(content["AdminUniquePlayerIDs"], serverConfig.AdminUniquePlayerIDs);
+			ReadAccessList(content["WhitelistedUniquePlayerIDs"], serverConfig.WhitelistedUniquePlayerIDs);
+			ReadAccessList(content["BannedUniquePlayerIDs"], serverConfig.BannedUniquePlayerIDs);
+			ReadBannedAddresses(content["BannedIPAddresses"], serverConfig.BannedIPAddresses);
+			ReadAccessList(content["MutedUniquePlayerIDs"], serverConfig.MutedUniquePlayerIDs);
+			ReadAnnouncements(content["Announcements"], serverConfig.Announcements);
+		}
+		// Only then, so it inherits the options of the root file also if it comes from an included one
+		for (const ConfigurationFile& file : saved.Files) {
+			ServerOption::ReadPlaylist(file.Content, serverConfig);
+		}
 
-		return serverConfig;
+		KeepAdminGroupKeys(knownGroups, serverConfig.AdminGroups);
+		VerifyServerConfiguration(serverConfig);
+		return result;
 	}
 
 	void NetworkManager::ApplyPlaylistEntry(ServerConfiguration& serverConfig, const PlaylistEntry& playlistEntry)
 	{
-		// Both the initial level and every playlist advance go through here, so an entry can't lose a property
-		// on one of the paths only. Keep it in sync with PlaylistEntry and with the inheritance when it's parsed.
-		serverConfig.ReforgedGameplay = playlistEntry.ReforgedGameplay;
-		serverConfig.AllowLedgeClimb = playlistEntry.AllowLedgeClimb;
-		serverConfig.TeamCount = playlistEntry.TeamCount;
-		serverConfig.AutoBalanceTeams = playlistEntry.AutoBalanceTeams;
-		serverConfig.AllowTeamSelection = playlistEntry.AllowTeamSelection;
-		serverConfig.FriendlyFire = playlistEntry.FriendlyFire;
-		serverConfig.Elimination = playlistEntry.Elimination;
-		serverConfig.InitialPlayerHealth = playlistEntry.InitialPlayerHealth;
-		serverConfig.MaxGameTimeSecs = playlistEntry.MaxGameTimeSecs;
-		serverConfig.PreGameSecs = playlistEntry.PreGameSecs;
-		serverConfig.SpawnInvulnerableSecs = playlistEntry.SpawnInvulnerableSecs;
-		serverConfig.TotalKills = playlistEntry.TotalKills;
-		serverConfig.TotalLaps = playlistEntry.TotalLaps;
-		serverConfig.TotalTreasureCollected = playlistEntry.TotalTreasureCollected;
-		serverConfig.OvertimeSecs = playlistEntry.OvertimeSecs;
-		serverConfig.PlayerCollision = playlistEntry.PlayerCollision;
-		serverConfig.PlayerCollisionSet = playlistEntry.PlayerCollisionSet;
-		serverConfig.PlayerStacking = playlistEntry.PlayerStacking;
-		serverConfig.PlayerStackingSet = playlistEntry.PlayerStackingSet;
-		serverConfig.AllowMinimap = playlistEntry.AllowMinimap;
-		serverConfig.AllowMinimapSet = playlistEntry.AllowMinimapSet;
-		serverConfig.AllowExtendedView = playlistEntry.AllowExtendedView;
-		serverConfig.AllowExtendedViewSet = playlistEntry.AllowExtendedViewSet;
-		serverConfig.ColorizePlayersByTeam = playlistEntry.ColorizePlayersByTeam;
-		serverConfig.PlayerLives = playlistEntry.PlayerLives;
-		serverConfig.TeamLives = playlistEntry.TeamLives;
-		serverConfig.MaxTeamPlayersWithLives = playlistEntry.MaxTeamPlayersWithLives;
-		serverConfig.LateJoinersCanPlay = playlistEntry.LateJoinersCanPlay;
-		serverConfig.ResetAllTeams = playlistEntry.ResetAllTeams;
-		serverConfig.AmplifyDamage = playlistEntry.AmplifyDamage;
-		serverConfig.AllowPassing = playlistEntry.AllowPassing;
-		serverConfig.FlagPickupCooldownSecs = playlistEntry.FlagPickupCooldownSecs;
-		serverConfig.ExtraDroppedGems = playlistEntry.ExtraDroppedGems;
-		serverConfig.TransferDroppedGems = playlistEntry.TransferDroppedGems;
-		serverConfig.PunishSelfDeaths = playlistEntry.PunishSelfDeaths;
-		serverConfig.SelfDeathCostsTeamPoint = playlistEntry.SelfDeathCostsTeamPoint;
-		serverConfig.FriendlyFireCostsTeamPoint = playlistEntry.FriendlyFireCostsTeamPoint;
-	}
-
-	template<class TJson, class TTarget>
-	static void ParseGameModeRules(TJson& json, TTarget& target)
-	{
-		// The same properties in the root and in a playlist entry
-		auto readUInt = [&json](const char* name, std::uint32_t& value, std::int64_t min, std::int64_t max) {
-			std::int64_t v;
-			if (json[name].get(v) == Json::SUCCESS && v >= min && v <= max) {
-				value = std::uint32_t(v);
-			}
-		};
-		auto readBool = [&json](const char* name, bool& value) {
-			bool v;
-			if (json[name].get(v) == Json::SUCCESS) {
-				value = v;
-			}
-		};
-
-		readUInt("PlayerLives", target.PlayerLives, 1, 100);
-		readUInt("TeamLives", target.TeamLives, 1, 100);
-		readUInt("MaxTeamPlayersWithLives", target.MaxTeamPlayersWithLives, 1, 32);
-		readBool("LateJoinersCanPlay", target.LateJoinersCanPlay);
-		readBool("ResetAllTeams", target.ResetAllTeams);
-		readBool("AmplifyDamage", target.AmplifyDamage);
-		readBool("AllowPassing", target.AllowPassing);
-		readUInt("FlagPickupCooldownSecs", target.FlagPickupCooldownSecs, 0, INT32_MAX);
-		readUInt("ExtraDroppedGems", target.ExtraDroppedGems, 1, 10);
-		readBool("TransferDroppedGems", target.TransferDroppedGems);
-		readBool("PunishSelfDeaths", target.PunishSelfDeaths);
-		readBool("SelfDeathCostsTeamPoint", target.SelfDeathCostsTeamPoint);
-		readBool("FriendlyFireCostsTeamPoint", target.FriendlyFireCostsTeamPoint);
+		static_cast<RoundOptions&>(serverConfig) = playlistEntry;
 	}
 
 	String NetworkManager::OnOverrideContentPath(StringView path)
@@ -476,573 +864,14 @@ namespace Jazz2::Multiplayer
 		return fullPath;
 	}
 
-	void NetworkManager::FillServerConfigurationFromFile(StringView path, ServerConfiguration& serverConfig, HashMap<String, bool>& includedFiles, std::int32_t level)
-	{
-		static constexpr std::int32_t MaxLapCount = 80;
-
-		auto configPath = fs::CombinePath(PreferencesCache::GetDirectory(), path);
-
-		// Skip already included files to avoid infinite loops
-		if (!includedFiles.emplace(configPath, true).second) {
-			LOGW("Skipping already included configuration file \"{}\"", configPath);
-			return;
-		}
-
-		auto s = fs::Open(configPath, FileAccess::Read);
-		auto fileSize = s->GetSize();
-		if (fileSize >= 4 && fileSize < 64 * 1024 * 1024) {
-			auto buffer = std::make_unique<char[]>(fileSize);
-			s->Read(buffer.get(), fileSize);
-
-			Json::CharReaderBuilder builder;
-			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-			Json::Value doc; std::string errors;
-			if (reader->parse(buffer.get(), buffer.get() + fileSize, &doc, &errors)) {
-				if (level == 0) {
-					LOGI("Loaded configuration from \"{}\"", configPath);
-				} else {
-					LOGI("Loaded configuration from \"{}\" because of $include directive", configPath);
-				}
-
-				std::string_view includeFile;
-				if (doc["$include"].get(includeFile) == Json::SUCCESS && !includeFile.empty()) {
-					FillServerConfigurationFromFile(includeFile, serverConfig, includedFiles, level + 1);
-				}
-
-				std::string_view serverName;
-				if (doc["ServerName"].get(serverName) == Json::SUCCESS) {
-					serverConfig.ServerName = serverName;
-				}
-
-				Json::Value& serverAddressOverride = doc["ServerAddressOverride"];
-				if (serverAddressOverride.isArray()) {
-					serverConfig.ServerAddressOverrides.clear();
-					for (auto& entry : serverAddressOverride) {
-						std::string_view addressOverride;
-						if (entry.get(addressOverride) == Json::SUCCESS) {
-							AddServerAddressOverride(serverConfig, addressOverride);
-						}
-					}
-				} else {
-					// A single address is still accepted, because that's what most servers need
-					std::string_view addressOverride;
-					if (serverAddressOverride.get(addressOverride) == Json::SUCCESS) {
-						serverConfig.ServerAddressOverrides.clear();
-						AddServerAddressOverride(serverConfig, addressOverride);
-					}
-				}
-
-				std::string_view serverPassword;
-				if (doc["ServerPassword"].get(serverPassword) == Json::SUCCESS) {
-					serverConfig.ServerPassword = serverPassword;
-				}
-
-				std::string_view welcomeMessage;
-				if (doc["WelcomeMessage"].get(welcomeMessage) == Json::SUCCESS) {
-					serverConfig.WelcomeMessage = welcomeMessage;
-				}
-
-				std::int64_t maxPlayerCount;
-				if (doc["MaxPlayerCount"].get(maxPlayerCount) == Json::SUCCESS && maxPlayerCount > 0 && maxPlayerCount <= UINT32_MAX) {
-					serverConfig.MaxPlayerCount = std::uint32_t(maxPlayerCount);
-				}
-
-				std::int64_t minPlayerCount;
-				if (doc["MinPlayerCount"].get(minPlayerCount) == Json::SUCCESS && minPlayerCount >= 1 && minPlayerCount <= UINT32_MAX) {
-					serverConfig.MinPlayerCount = std::uint32_t(minPlayerCount);
-				}
-
-				std::string_view gameMode;
-				if (doc["GameMode"].get(gameMode) == Json::SUCCESS) {
-					serverConfig.GameMode = StringToGameMode(gameMode);
-				}
-
-				std::int64_t serverPort;
-				if (doc["ServerPort"].get(serverPort) == Json::SUCCESS && serverPort > 0 && serverPort <= UINT16_MAX) {
-					serverConfig.ServerPort = std::uint16_t(serverPort);
-				}
-
-#if defined(WITH_WEBSOCKET)
-				std::int64_t wsPort;
-				if (doc["WsPort"].get(wsPort) == Json::SUCCESS && wsPort > 0 && wsPort <= UINT16_MAX) {
-					serverConfig.WsPort = std::uint16_t(wsPort);
-				}
-
-				std::string_view wsCertPath;
-				if (doc["WsCertPath"].get(wsCertPath) == Json::SUCCESS && !wsCertPath.empty()) {
-					serverConfig.WsCertPath = wsCertPath;
-				}
-
-				std::string_view wsKeyPath;
-				if (doc["WsKeyPath"].get(wsKeyPath) == Json::SUCCESS && !wsKeyPath.empty()) {
-					serverConfig.WsKeyPath = wsKeyPath;
-				}
-#endif
-
-				bool isPrivate;
-				if (doc["IsPrivate"].get(isPrivate) == Json::SUCCESS) {
-					serverConfig.IsPrivate = isPrivate;
-				}
-
-				bool allowAssetStreaming;
-				if (doc["AllowAssetStreaming"].get(allowAssetStreaming) == Json::SUCCESS) {
-					serverConfig.AllowAssetStreaming = allowAssetStreaming;
-				}
-
-				bool kickPlayersWithoutScripts;
-				if (doc["KickPlayersWithoutScripts"].get(kickPlayersWithoutScripts) == Json::SUCCESS) {
-					serverConfig.KickPlayersWithoutScripts = kickPlayersWithoutScripts;
-				}
-				
-				bool requiresDiscordAuth;
-				if (doc["RequiresDiscordAuth"].get(requiresDiscordAuth) == Json::SUCCESS) {
-					serverConfig.RequiresDiscordAuth = requiresDiscordAuth;
-				}
-
-				std::int64_t allowedPlayerTypes;
-				if (doc["AllowedPlayerTypes"].get(allowedPlayerTypes) == Json::SUCCESS && allowedPlayerTypes > 0 && allowedPlayerTypes <= UINT8_MAX) {
-					serverConfig.AllowedPlayerTypes = std::uint8_t(allowedPlayerTypes);
-				}
-
-				std::int64_t idleSpectateTimeSecs;
-				if (doc["IdleSpectateTimeSecs"].get(idleSpectateTimeSecs) == Json::SUCCESS && idleSpectateTimeSecs >= INT32_MIN && idleSpectateTimeSecs <= INT32_MAX) {
-					serverConfig.IdleSpectateTimeSecs = std::int32_t(idleSpectateTimeSecs);
-				}
-
-				std::int64_t idleKickTimeSecs;
-				if (doc["IdleKickTimeSecs"].get(idleKickTimeSecs) == Json::SUCCESS && idleKickTimeSecs >= INT32_MIN && idleKickTimeSecs <= INT32_MAX) {
-					serverConfig.IdleKickTimeSecs = std::int32_t(idleKickTimeSecs);
-				}
-
-				std::int64_t reconnectWindowSecs;
-				if (doc["ReconnectWindowSecs"].get(reconnectWindowSecs) == Json::SUCCESS && reconnectWindowSecs >= INT32_MIN && reconnectWindowSecs <= INT32_MAX) {
-					serverConfig.ReconnectWindowSecs = std::int32_t(reconnectWindowSecs);
-				}
-
-				bool allowCheats;
-				if (doc["AllowCheats"].get(allowCheats) == Json::SUCCESS) {
-					serverConfig.AllowCheats = allowCheats;
-				}
-
-				bool antiCheatKick;
-				if (doc["AntiCheatKick"].get(antiCheatKick) == Json::SUCCESS) {
-					serverConfig.AntiCheatKick = antiCheatKick;
-				}
-
-				Json::Value& adminUniquePlayerIDs = doc["AdminUniquePlayerIDs"];
-				for (auto it = adminUniquePlayerIDs.begin(); it != adminUniquePlayerIDs.end(); ++it) {
-					std::string_view key = it.name();
-					if (!key.empty()) {
-						std::string_view value;
-						it->get(value);
-						serverConfig.AdminUniquePlayerIDs.emplace(key, value);
-					}
-				}
-
-				Json::Value& whitelistedUniquePlayerIDs = doc["WhitelistedUniquePlayerIDs"];
-				for (auto it = whitelistedUniquePlayerIDs.begin(); it != whitelistedUniquePlayerIDs.end(); ++it) {
-					std::string_view key = it.name();
-					if (!key.empty()) {
-						std::string_view value;
-						it->get(value);
-						serverConfig.WhitelistedUniquePlayerIDs.emplace(key, value);
-					}
-				}
-
-				Json::Value& bannedUniquePlayerIDs = doc["BannedUniquePlayerIDs"];
-				for (auto it = bannedUniquePlayerIDs.begin(); it != bannedUniquePlayerIDs.end(); ++it) {
-					std::string_view key = it.name();
-					if (!key.empty()) {
-						std::string_view value;
-						it->get(value);
-						serverConfig.BannedUniquePlayerIDs.emplace(key, value);
-					}
-				}
-
-				Json::Value& bannedIPAddresses = doc["BannedIPAddresses"];
-				for (auto it = bannedIPAddresses.begin(); it != bannedIPAddresses.end(); ++it) {
-					std::string_view key = it.name();
-					if (!key.empty()) {
-						std::string_view value;
-						it->get(value);
-						serverConfig.BannedIPAddresses.emplace(key, value);
-					}
-				}
-
-				std::string_view webhookUrl;
-				if (doc["WebhookUrl"].get(webhookUrl) == Json::SUCCESS) {
-					serverConfig.WebhookUrl = StringView(webhookUrl).trimmed();
-				}
-
-				Json::Value& webhookEvents = doc["WebhookEvents"];
-				if (webhookEvents.isArray()) {
-					WebhookEventType events = WebhookEventType::None;
-					for (auto& entry : webhookEvents) {
-						std::string_view eventName;
-						if (entry.get(eventName) == Json::SUCCESS) {
-							events |= StringToWebhookEvent(eventName);
-						}
-					}
-					serverConfig.WebhookEvents = events;
-				}
-
-				// Game-specific settings
-				bool reforgedGameplay;
-				if (doc["ReforgedGameplay"].get(reforgedGameplay) == Json::SUCCESS) {
-					serverConfig.ReforgedGameplay = reforgedGameplay;
-					// Ledge climbing is a part of reforged gameplay, so it follows it unless it's specified explicitly
-					serverConfig.AllowLedgeClimb = reforgedGameplay;
-				}
-
-				bool allowLedgeClimb;
-				if (doc["AllowLedgeClimb"].get(allowLedgeClimb) == Json::SUCCESS) {
-					serverConfig.AllowLedgeClimb = allowLedgeClimb;
-				}
-
-				bool randomizePlaylist;
-				if (doc["RandomizePlaylist"].get(randomizePlaylist) == Json::SUCCESS) {
-					serverConfig.RandomizePlaylist = randomizePlaylist;
-				}
-
-				bool allowMinimap;
-				if (doc["AllowMinimap"].get(allowMinimap) == Json::SUCCESS) {
-					serverConfig.AllowMinimap = allowMinimap;
-					serverConfig.AllowMinimapSet = true;
-				}
-
-				bool allowExtendedView;
-				if (doc["AllowExtendedView"].get(allowExtendedView) == Json::SUCCESS) {
-					serverConfig.AllowExtendedView = allowExtendedView;
-					serverConfig.AllowExtendedViewSet = true;
-				}
-
-				bool colorizePlayersByTeam;
-				if (doc["ColorizePlayersByTeam"].get(colorizePlayersByTeam) == Json::SUCCESS) {
-					serverConfig.ColorizePlayersByTeam = colorizePlayersByTeam;
-				}
-
-				bool elimination;
-				if (doc["Elimination"].get(elimination) == Json::SUCCESS) {
-					serverConfig.Elimination = elimination;
-				}
-
-				bool playerCollision;
-				if (doc["PlayerCollision"].get(playerCollision) == Json::SUCCESS) {
-					serverConfig.PlayerCollision = playerCollision;
-					serverConfig.PlayerCollisionSet = true;
-				}
-
-				bool playerStacking;
-				if (doc["PlayerStacking"].get(playerStacking) == Json::SUCCESS) {
-					serverConfig.PlayerStacking = playerStacking;
-					serverConfig.PlayerStackingSet = true;
-				}
-
-				std::int64_t teamCount;
-				if (doc["TeamCount"].get(teamCount) == Json::SUCCESS && teamCount >= 2 && teamCount <= MaxTeamCount) {
-					serverConfig.TeamCount = std::uint8_t(teamCount);
-				}
-
-				bool autoBalanceTeams;
-				if (doc["AutoBalanceTeams"].get(autoBalanceTeams) == Json::SUCCESS) {
-					serverConfig.AutoBalanceTeams = autoBalanceTeams;
-				}
-
-				std::int64_t maxTeamSizeDiff;
-				if (doc["MaxTeamSizeDiff"].get(maxTeamSizeDiff) == Json::SUCCESS && maxTeamSizeDiff >= 1 && maxTeamSizeDiff <= INT8_MAX) {
-					serverConfig.MaxTeamSizeDiff = std::uint8_t(maxTeamSizeDiff);
-				}
-
-				bool allowTeamSelection;
-				if (doc["AllowTeamSelection"].get(allowTeamSelection) == Json::SUCCESS) {
-					serverConfig.AllowTeamSelection = allowTeamSelection;
-				}
-
-				bool friendlyFire;
-				if (doc["FriendlyFire"].get(friendlyFire) == Json::SUCCESS) {
-					serverConfig.FriendlyFire = friendlyFire;
-				}
-
-				std::int64_t totalPlayerPoints;
-				if (doc["TotalPlayerPoints"].get(totalPlayerPoints) == Json::SUCCESS && totalPlayerPoints >= 0 && totalPlayerPoints <= INT32_MAX) {
-					serverConfig.TotalPlayerPoints = std::uint32_t(totalPlayerPoints);
-				}
-
-				std::int64_t initialPlayerHealth;
-				if (doc["InitialPlayerHealth"].get(initialPlayerHealth) == Json::SUCCESS && initialPlayerHealth >= INT32_MIN && initialPlayerHealth <= INT32_MAX) {
-					serverConfig.InitialPlayerHealth = std::int32_t(initialPlayerHealth);
-				}
-
-				std::int64_t maxGameTimeSecs;
-				if (doc["MaxGameTimeSecs"].get(maxGameTimeSecs) == Json::SUCCESS && maxGameTimeSecs >= 0 && maxGameTimeSecs <= INT32_MAX) {
-					serverConfig.MaxGameTimeSecs = std::uint32_t(maxGameTimeSecs);
-				}
-
-				std::int64_t preGameSecs;
-				if (doc["PreGameSecs"].get(preGameSecs) == Json::SUCCESS && preGameSecs >= 0 && preGameSecs <= INT32_MAX) {
-					serverConfig.PreGameSecs = std::uint32_t(preGameSecs);
-				}
-
-				std::int64_t spawnInvulnerableSecs;
-				if (doc["SpawnInvulnerableSecs"].get(spawnInvulnerableSecs) == Json::SUCCESS && spawnInvulnerableSecs >= 0 && spawnInvulnerableSecs <= INT32_MAX) {
-					serverConfig.SpawnInvulnerableSecs = std::uint32_t(spawnInvulnerableSecs);
-				}
-
-				std::int64_t totalKills;
-				if (doc["TotalKills"].get(totalKills) == Json::SUCCESS && totalKills > 0 && totalKills <= INT32_MAX) {
-					serverConfig.TotalKills = std::uint32_t(totalKills);
-				}
-
-				std::int64_t totalLaps;
-				if (doc["TotalLaps"].get(totalLaps) == Json::SUCCESS && totalLaps > 0 && totalLaps <= INT32_MAX) {
-					serverConfig.TotalLaps = std::uint32_t(totalLaps);
-					if (serverConfig.TotalLaps > MaxLapCount) {
-						serverConfig.TotalLaps = MaxLapCount;
-					}
-				}
-
-				std::int64_t totalTreasureCollected;
-				if (doc["TotalTreasureCollected"].get(totalTreasureCollected) == Json::SUCCESS && totalTreasureCollected >= 0 && totalTreasureCollected <= INT32_MAX) {
-					serverConfig.TotalTreasureCollected = std::uint32_t(totalTreasureCollected);
-				}
-
-				std::int64_t overtimeSecs;
-				if (doc["OvertimeSecs"].get(overtimeSecs) == Json::SUCCESS && overtimeSecs <= INT32_MAX) {
-					serverConfig.OvertimeSecs = (overtimeSecs >= 0 ? std::int32_t(overtimeSecs) : -1);
-				}
-
-				ParseGameModeRules(doc, serverConfig);
-
-				bool enableSpectate;
-				if (doc["EnableSpectate"].get(enableSpectate) == Json::SUCCESS) {
-					serverConfig.EnableSpectate = enableSpectate;
-				}
-
-				bool enableFreeCamera;
-				if (doc["EnableFreeCamera"].get(enableFreeCamera) == Json::SUCCESS) {
-					serverConfig.EnableFreeCamera = enableFreeCamera;
-				}
-
-				bool allowJoinDuringRound;
-				if (doc["AllowJoinDuringRound"].get(allowJoinDuringRound) == Json::SUCCESS) {
-					serverConfig.AllowJoinDuringRound = allowJoinDuringRound;
-				}
-
-				std::int64_t joinCooldownSecs;
-				if (doc["JoinCooldownSecs"].get(joinCooldownSecs) == Json::SUCCESS && joinCooldownSecs >= 0 && joinCooldownSecs <= INT32_MAX) {
-					serverConfig.JoinCooldownSecs = std::uint32_t(joinCooldownSecs);
-				}
-
-				// Playlist
-				Json::Value& playlist = doc["Playlist"];
-				if (playlist.isArray()) {
-					serverConfig.Playlist.clear();
-					for (auto& entry : playlist) {
-						// Playlist entry inherits all properties from the main server configuration
-						PlaylistEntry playlistEntry{};
-						playlistEntry.GameMode = serverConfig.GameMode;
-						playlistEntry.ReforgedGameplay = serverConfig.ReforgedGameplay;
-						playlistEntry.AllowLedgeClimb = serverConfig.AllowLedgeClimb;
-						playlistEntry.TeamCount = serverConfig.TeamCount;
-						playlistEntry.AutoBalanceTeams = serverConfig.AutoBalanceTeams;
-						playlistEntry.AllowTeamSelection = serverConfig.AllowTeamSelection;
-						playlistEntry.FriendlyFire = serverConfig.FriendlyFire;
-						playlistEntry.Elimination = serverConfig.Elimination;
-						playlistEntry.InitialPlayerHealth = serverConfig.InitialPlayerHealth;
-						playlistEntry.MaxGameTimeSecs = serverConfig.MaxGameTimeSecs;
-						playlistEntry.PreGameSecs = serverConfig.PreGameSecs;
-						playlistEntry.SpawnInvulnerableSecs = serverConfig.SpawnInvulnerableSecs;
-						playlistEntry.TotalKills = serverConfig.TotalKills;
-						playlistEntry.TotalLaps = serverConfig.TotalLaps;
-						playlistEntry.TotalTreasureCollected = serverConfig.TotalTreasureCollected;
-						playlistEntry.OvertimeSecs = serverConfig.OvertimeSecs;
-						playlistEntry.PlayerCollision = serverConfig.PlayerCollision;
-						playlistEntry.PlayerCollisionSet = serverConfig.PlayerCollisionSet;
-						playlistEntry.PlayerStacking = serverConfig.PlayerStacking;
-						playlistEntry.PlayerStackingSet = serverConfig.PlayerStackingSet;
-						playlistEntry.AllowMinimap = serverConfig.AllowMinimap;
-						playlistEntry.AllowMinimapSet = serverConfig.AllowMinimapSet;
-						playlistEntry.AllowExtendedView = serverConfig.AllowExtendedView;
-						playlistEntry.AllowExtendedViewSet = serverConfig.AllowExtendedViewSet;
-						playlistEntry.ColorizePlayersByTeam = serverConfig.ColorizePlayersByTeam;
-						playlistEntry.PlayerLives = serverConfig.PlayerLives;
-						playlistEntry.TeamLives = serverConfig.TeamLives;
-						playlistEntry.MaxTeamPlayersWithLives = serverConfig.MaxTeamPlayersWithLives;
-						playlistEntry.LateJoinersCanPlay = serverConfig.LateJoinersCanPlay;
-						playlistEntry.ResetAllTeams = serverConfig.ResetAllTeams;
-						playlistEntry.AmplifyDamage = serverConfig.AmplifyDamage;
-						playlistEntry.AllowPassing = serverConfig.AllowPassing;
-						playlistEntry.FlagPickupCooldownSecs = serverConfig.FlagPickupCooldownSecs;
-						playlistEntry.ExtraDroppedGems = serverConfig.ExtraDroppedGems;
-						playlistEntry.TransferDroppedGems = serverConfig.TransferDroppedGems;
-						playlistEntry.PunishSelfDeaths = serverConfig.PunishSelfDeaths;
-						playlistEntry.SelfDeathCostsTeamPoint = serverConfig.SelfDeathCostsTeamPoint;
-						playlistEntry.FriendlyFireCostsTeamPoint = serverConfig.FriendlyFireCostsTeamPoint;
-
-						std::string_view levelName;
-						if (entry["LevelName"].get(levelName) == Json::SUCCESS) {
-							playlistEntry.LevelName = levelName;
-						}
-
-						std::string_view gameMode;
-						if (entry["GameMode"].get(gameMode) == Json::SUCCESS) {
-							playlistEntry.GameMode = StringToGameMode(gameMode);
-						}
-
-						bool reforgedGameplay;
-						if (entry["ReforgedGameplay"].get(reforgedGameplay) == Json::SUCCESS) {
-							playlistEntry.ReforgedGameplay = reforgedGameplay;
-							// Ledge climbing is a part of reforged gameplay, so it follows it unless it's specified explicitly
-							playlistEntry.AllowLedgeClimb = reforgedGameplay;
-						}
-
-						bool entryAllowLedgeClimb;
-						if (entry["AllowLedgeClimb"].get(entryAllowLedgeClimb) == Json::SUCCESS) {
-							playlistEntry.AllowLedgeClimb = entryAllowLedgeClimb;
-						}
-
-						bool elimination;
-						if (entry["Elimination"].get(elimination) == Json::SUCCESS) {
-							playlistEntry.Elimination = elimination;
-						}
-
-						bool entryPlayerCollision;
-						if (entry["PlayerCollision"].get(entryPlayerCollision) == Json::SUCCESS) {
-							playlistEntry.PlayerCollision = entryPlayerCollision;
-							playlistEntry.PlayerCollisionSet = true;
-						}
-
-						bool entryPlayerStacking;
-						if (entry["PlayerStacking"].get(entryPlayerStacking) == Json::SUCCESS) {
-							playlistEntry.PlayerStacking = entryPlayerStacking;
-							playlistEntry.PlayerStackingSet = true;
-						}
-
-						std::int64_t entryTeamCount;
-						if (entry["TeamCount"].get(entryTeamCount) == Json::SUCCESS && entryTeamCount >= 2 && entryTeamCount <= MaxTeamCount) {
-							playlistEntry.TeamCount = std::uint8_t(entryTeamCount);
-						}
-
-						bool entryAutoBalanceTeams;
-						if (entry["AutoBalanceTeams"].get(entryAutoBalanceTeams) == Json::SUCCESS) {
-							playlistEntry.AutoBalanceTeams = entryAutoBalanceTeams;
-						}
-
-						bool entryAllowTeamSelection;
-						if (entry["AllowTeamSelection"].get(entryAllowTeamSelection) == Json::SUCCESS) {
-							playlistEntry.AllowTeamSelection = entryAllowTeamSelection;
-						}
-
-						bool entryFriendlyFire;
-						if (entry["FriendlyFire"].get(entryFriendlyFire) == Json::SUCCESS) {
-							playlistEntry.FriendlyFire = entryFriendlyFire;
-						}
-
-						bool entryAllowMinimap;
-						if (entry["AllowMinimap"].get(entryAllowMinimap) == Json::SUCCESS) {
-							playlistEntry.AllowMinimap = entryAllowMinimap;
-							playlistEntry.AllowMinimapSet = true;
-						}
-
-						bool entryAllowExtendedView;
-						if (entry["AllowExtendedView"].get(entryAllowExtendedView) == Json::SUCCESS) {
-							playlistEntry.AllowExtendedView = entryAllowExtendedView;
-							playlistEntry.AllowExtendedViewSet = true;
-						}
-
-						bool entryColorizePlayersByTeam;
-						if (entry["ColorizePlayersByTeam"].get(entryColorizePlayersByTeam) == Json::SUCCESS) {
-							playlistEntry.ColorizePlayersByTeam = entryColorizePlayersByTeam;
-						}
-
-						std::int64_t initialPlayerHealth;
-						if (entry["InitialPlayerHealth"].get(initialPlayerHealth) == Json::SUCCESS && initialPlayerHealth >= INT32_MIN && initialPlayerHealth <= INT32_MAX) {
-							playlistEntry.InitialPlayerHealth = std::int32_t(initialPlayerHealth);
-						}
-
-						std::int64_t maxGameTimeSecs;
-						if (entry["MaxGameTimeSecs"].get(maxGameTimeSecs) == Json::SUCCESS && maxGameTimeSecs >= 0 && maxGameTimeSecs <= INT32_MAX) {
-							playlistEntry.MaxGameTimeSecs = std::uint32_t(maxGameTimeSecs);
-						}
-
-						std::int64_t preGameSecs;
-						if (entry["PreGameSecs"].get(preGameSecs) == Json::SUCCESS && preGameSecs >= 0 && preGameSecs <= INT32_MAX) {
-							playlistEntry.PreGameSecs = std::uint32_t(preGameSecs);
-						}
-
-						std::int64_t spawnInvulnerableSecs;
-						if (entry["SpawnInvulnerableSecs"].get(spawnInvulnerableSecs) == Json::SUCCESS && spawnInvulnerableSecs >= 0 && spawnInvulnerableSecs <= INT32_MAX) {
-							playlistEntry.SpawnInvulnerableSecs = std::uint32_t(spawnInvulnerableSecs);
-						}
-
-						std::int64_t totalKills;
-						if (entry["TotalKills"].get(totalKills) == Json::SUCCESS && totalKills > 0 && totalKills <= INT32_MAX) {
-							playlistEntry.TotalKills = std::uint32_t(totalKills);
-						}
-
-						std::int64_t totalLaps;
-						if (entry["TotalLaps"].get(totalLaps) == Json::SUCCESS && totalLaps > 0 && totalLaps <= INT32_MAX) {
-							playlistEntry.TotalLaps = std::uint32_t(totalLaps);
-							if (playlistEntry.TotalLaps > MaxLapCount) {
-								playlistEntry.TotalLaps = MaxLapCount;
-							}
-						}
-
-						std::int64_t totalTreasureCollected;
-						if (entry["TotalTreasureCollected"].get(totalTreasureCollected) == Json::SUCCESS && totalTreasureCollected >= 0 && totalTreasureCollected <= INT32_MAX) {
-							playlistEntry.TotalTreasureCollected = std::uint32_t(totalTreasureCollected);
-						}
-
-						std::int64_t overtimeSecs;
-						if (entry["OvertimeSecs"].get(overtimeSecs) == Json::SUCCESS && overtimeSecs <= INT32_MAX) {
-							playlistEntry.OvertimeSecs = (overtimeSecs >= 0 ? std::int32_t(overtimeSecs) : -1);
-						}
-
-						ParseGameModeRules(entry, playlistEntry);
-
-						if (!playlistEntry.LevelName.empty() && serverConfig.GameMode != MpGameMode::Unknown) {
-							serverConfig.Playlist.push_back(Death::move(playlistEntry));
-						}
-					}
-				}
-
-				std::int64_t playlistIndex;
-				if (doc["PlaylistIndex"].get(playlistIndex) == Json::SUCCESS && playlistIndex >= -1 && playlistIndex < (std::int64_t)serverConfig.Playlist.size()) {
-					serverConfig.PlaylistIndex = std::uint32_t(playlistIndex);
-				}
-			} else {
-				LOGE("Configuration from \"{}\" cannot be parsed: {}", configPath, errors.c_str());
-			}
-		} else {
-			LOGE("Configuration file \"{}\" cannot be opened", configPath);
-		}
-	}
-
-	void NetworkManager::AddServerAddressOverride(ServerConfiguration& serverConfig, StringView value)
-	{
-		StringView trimmed = value.trimmed();
-		if (trimmed.empty()) {
-			return;
-		}
-
-		StringView address; std::uint16_t port;
-		if (!TrySplitAddressAndPort(trimmed, address, port) || (!IsAddressValid(address) && !IsDomainValid(address))) {
-			LOGW("Specified server address override \"{}\" is invalid, ignoring", trimmed);
-			return;
-		}
-
-		LOGI("Using server address override \"{}\"", trimmed);
-		serverConfig.ServerAddressOverrides.emplace_back(trimmed);
-	}
-
 	void NetworkManager::VerifyServerConfiguration(ServerConfiguration& serverConfig)
 	{
 		// Set default values
 		if (serverConfig.ServerName.empty()) {
-			serverConfig.ServerName = "{PlayerName}'s Server"_s;
+			serverConfig.ServerName = ServerOption::DefaultServerName;
 		}
 		if (serverConfig.WelcomeMessage.empty()) {
-			serverConfig.WelcomeMessage = "Welcome to the {ServerName}!"_s;
+			serverConfig.WelcomeMessage = ServerOption::DefaultWelcomeMessage;
 		}
 		if (serverConfig.ServerPort == 0) {
 			serverConfig.ServerPort = DefaultPort;
@@ -1071,6 +900,23 @@ namespace Jazz2::Multiplayer
 		serverConfig.WelcomeMessage = StringUtils::replaceAll(serverConfig.WelcomeMessage, "{PlayerName}"_s, playerName);
 		serverConfig.WelcomeMessage = StringUtils::replaceAll(serverConfig.WelcomeMessage, "{ServerName}"_s, serverConfig.ServerName);
 		//serverConfig.WelcomeMessage = StringUtils::replaceAll(serverConfig.WelcomeMessage, "\\f"_s, "\f"_s);
+
+		for (AdminGroup& group : serverConfig.AdminGroups) {
+			if (!group.Password.empty() && !group.HasKey && IdentityKey::IsSeedValid(PreferencesCache::ServerIdentitySeed)) {
+				IdentitySeed seed;
+				if (IdentityKey::CreateSeedFromPassword(group.Password, IdentityKey(PreferencesCache::ServerIdentitySeed).GetPublicKey(), seed)) {
+					group.Key = IdentityKey(seed).GetPublicKey();
+					group.HasKey = true;
+				}
+			}
+		}
+		for (const auto& [adminId, adminRights] : serverConfig.AdminUniquePlayerIDs) {
+			AdminRights rights;
+			StringView value = StringView(adminRights).trimmed();
+			if (!value.empty() && ServerAdministration::FindGroup(serverConfig, value) == nullptr && !TryParseAdminRights(value, rights)) {
+				LOGW("Admin \"{}\" has unknown rights or group \"{}\"", adminId, value);
+			}
+		}
 
 #if defined(DEATH_DEBUG)
 		String uniquePlayerId = NetworkManager::UuidToString(PreferencesCache::UniquePlayerID);
@@ -1105,83 +951,25 @@ namespace Jazz2::Multiplayer
 
 	MpGameMode NetworkManager::StringToGameMode(StringView value)
 	{
-		auto gameModeString = StringUtils::lowercase(value);
-		if (gameModeString == "battle"sv || gameModeString == "b"sv) {
-			return MpGameMode::Battle;
-		} else if (gameModeString == "teambattle"_s || gameModeString == "tb"_s) {
-			return MpGameMode::TeamBattle;
-		} else if (gameModeString == "race"_s || gameModeString == "r"_s) {
-			return MpGameMode::Race;
-		} else if (gameModeString == "teamrace"_s || gameModeString == "tr"_s) {
-			return MpGameMode::TeamRace;
-		} else if (gameModeString == "treasurehunt"_s || gameModeString == "th"_s) {
-			return MpGameMode::TreasureHunt;
-		} else if (gameModeString == "teamtreasurehunt"_s || gameModeString == "tth"_s) {
-			return MpGameMode::TeamTreasureHunt;
-		} else if (gameModeString == "capturetheflag"_s || gameModeString == "ctf"_s) {
-			return MpGameMode::CaptureTheFlag;
-		} else if (gameModeString == "cooperation"_s || gameModeString == "coop"_s || gameModeString == "c"_s) {
-			return MpGameMode::Cooperation;
-		} else if (gameModeString == "roasttag"_s || gameModeString == "rt"_s) {
-			return MpGameMode::RoastTag;
-		} else if (gameModeString == "lastrabbitstanding"_s || gameModeString == "lrs"_s) {
-			return MpGameMode::LastRabbitStanding;
-		} else if (gameModeString == "extendedlastrabbitstanding"_s || gameModeString == "xlrs"_s) {
-			return MpGameMode::ExtendedLastRabbitStanding;
-		} else if (gameModeString == "pestilence"_s || gameModeString == "pest"_s) {
-			return MpGameMode::Pestilence;
-		} else if (gameModeString == "teamlastrabbitstanding"_s || gameModeString == "tlrs"_s) {
-			return MpGameMode::TeamLastRabbitStanding;
-		} else if (gameModeString == "jailbreak"_s || gameModeString == "jb"_s) {
-			return MpGameMode::Jailbreak;
-		} else if (gameModeString == "deathcapturetheflag"_s || gameModeString == "dctf"_s) {
-			return MpGameMode::DeathCaptureTheFlag;
-		} else if (gameModeString == "flagrun"_s || gameModeString == "fr"_s) {
-			return MpGameMode::FlagRun;
-		} else if (gameModeString == "domination"_s || gameModeString == "dom"_s) {
-			return MpGameMode::Domination;
-		} else if (gameModeString == "headhunters"_s || gameModeString == "head"_s) {
-			return MpGameMode::HeadHunters;
-		} else {
-			return MpGameMode::Unknown;
-		}
+		return ServerOption::NameToGameMode(value);
 	}
 
-	WebhookEventType NetworkManager::StringToWebhookEvent(StringView value)
+	String NetworkManager::SanitizeText(StringView text)
 	{
-		auto eventString = StringUtils::lowercase(value);
-		if (eventString == "serverlifecycle"_s) {
-			return WebhookEventType::ServerLifecycle;
-		} else if (eventString == "playerconnected"_s || eventString == "playerjoined"_s) {
-			return WebhookEventType::PlayerConnected;
-		} else if (eventString == "playerdisconnected"_s || eventString == "playerleft"_s) {
-			return WebhookEventType::PlayerDisconnected;
-		} else if (eventString == "playerkicked"_s) {
-			return WebhookEventType::PlayerKicked;
-		} else if (eventString == "levelchanged"_s) {
-			return WebhookEventType::LevelChanged;
-		} else if (eventString == "roundstarted"_s) {
-			return WebhookEventType::RoundStarted;
-		} else if (eventString == "roundended"_s) {
-			return WebhookEventType::RoundEnded;
-		} else if (eventString == "championshipended"_s || eventString == "championship"_s) {
-			return WebhookEventType::ChampionshipEnded;
-		} else if (eventString == "chatmessages"_s || eventString == "chat"_s) {
-			return WebhookEventType::ChatMessages;
-		} else if (eventString == "playerroasted"_s || eventString == "roasted"_s) {
-			return WebhookEventType::PlayerRoasted;
-		} else if (eventString == "playerlapfinished"_s || eventString == "lapfinished"_s) {
-			return WebhookEventType::PlayerLapFinished;
-		} else if (eventString == "flagcaptured"_s) {
-			return WebhookEventType::FlagCaptured;
-		} else if (eventString == "default"_s) {
-			return WebhookEventType::Default;
-		} else if (eventString == "all"_s) {
-			return WebhookEventType::All;
-		} else {
-			LOGW("Unknown webhook event \"{}\" in server configuration, ignoring", value);
-			return WebhookEventType::None;
+		String stripped = UI::Font::StripFormatting(text);
+		String result{NoInit, stripped.size()};
+		std::size_t length = 0;
+		for (std::size_t i = 0; i < stripped.size(); ) {
+			auto [character, next] = Utf8::NextChar(stripped, i);
+			if (character == U'\n' || character == U'\r' || character == U'\t') {
+				result[length++] = ' ';
+			} else if (character >= U' ' && character < U'\x00110000' && (character < U'\x0000007f' || character > U'\x0000009f')) {
+				std::memcpy(&result[length], &stripped[i], next - i);
+				length += next - i;
+			}
+			i = next;
 		}
+		return result.prefix(length).trimmed();
 	}
 
 	String NetworkManager::UuidToString(StaticArrayView<Uuid::Size, Uuid::Type> uuid)
@@ -1251,7 +1039,8 @@ namespace Jazz2::Multiplayer
 
 		const auto& serverConfig = GetServerConfiguration();
 		std::uint32_t peerCount = GetPeerCount();
-		if (peerCount >= serverConfig.MaxPlayerCount) {
+		if (peerCount >= serverConfig.MaxPlayerCount && !HasLostConnection()) {
+			// It could be a player back from a lost connection otherwise, HandleAuth() decides once it knows who it is.
 			// The connecting peer is not counted yet, so reject already when the count reaches the limit
 			LOGI("Peer kicked ({}) [{}]: Server is full ({}/{} players)", AddressToString(peer),
 				peer, peerCount, serverConfig.MaxPlayerCount);
@@ -1261,151 +1050,470 @@ namespace Jazz2::Multiplayer
 		return true;
 	}
 
-	bool NetworkManager::HandleServerPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
+	bool NetworkManager::HandleServerPacket(const Peer& peer, std::uint8_t& packetType, ArrayView<const std::uint8_t>& data, Array<std::uint8_t>& buffer)
 	{
+		if DEATH_UNLIKELY(!CheckPacketRate(peer, data.size())) {
+			return true;
+		}
+
+		if (packetType == (std::uint8_t)ClientPacketType::Secure || IsSecurePacket(false, packetType)) {
+			auto peerDesc = GetPeerDescriptor(peer);
+			if DEATH_UNLIKELY(peerDesc == nullptr || !DecryptPacket(false, peerDesc->Channel.get(), packetType, data, buffer)) {
+				LOGW("Peer kicked ({}) [{}]: Invalid encrypted packet", AddressToString(peer), peer);
+				Kick(peer, Reason::ProtocolViolation);
+				return true;
+			}
+		}
+
 		switch ((ClientPacketType)packetType) {
 			case ClientPacketType::Ping: {
 				SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::Pong, {});
 				return true;
 			}
+			case ClientPacketType::Hello: {
+				HandleHello(peer, data);
+				return true;
+			}
 			case ClientPacketType::Auth: {
-				MemoryStream packet(data);
-				char gameID[4];
-				packet.Read(gameID, 4);
-				std::uint64_t protocolVersion = packet.ReadVariableUint64();
-
-				constexpr std::uint64_t minVersion = parseVersion(NCINE_PROTOCOL_VERSION_MIN_s);
-				constexpr std::uint64_t maxVersion = parseVersion(NCINE_PROTOCOL_VERSION_MAX_s);
-
-				// Compared in full, patch included. `NCINE_PROTOCOL_VERSION` is a hand-maintained literal that
-				// moves only when the wire format does (it is never derived from the build or from Git), so any
-				// version outside the range the server was built to talk to is a genuine incompatibility.
-				// Masking the patch out meant a wire change could only be announced by moving the *minor*, which
-				// tied protocol versioning to release numbering and left no way to express "the protocol changed
-				// in a patch release".
-				if (std::strncmp("J2R ", gameID, sizeof("J2R ") - 1) != 0 || protocolVersion < minVersion || protocolVersion > maxVersion) {
-					LOGI("Peer kicked ({}) [{}]: Incompatible protocol version", AddressToString(peer), peer);
-					Kick(peer, Reason::IncompatibleVersion);
-					return true;
-				}
-
-				Uuid uuid;
-				packet.Read(uuid.data(), uuid.size());
-				String uniquePlayerId = UuidToString(uuid);
-
-				LOGD("[MP] ClientPacketType::Auth [{}] - gameID: \"{}\", protocolVersion: 0x{:x}, uuid: \"{}\"",
-					peer, StringView(gameID, 4), protocolVersion, uniquePlayerId);
-
-				// The length comes from a peer that isn't authenticated yet, so it's bounded before anything is allocated
-				constexpr std::uint32_t MaxPasswordLength = 256;
-				std::uint32_t passwordLength = packet.ReadVariableUint32();
-				if DEATH_UNLIKELY(passwordLength > MaxPasswordLength || std::int64_t(passwordLength) > packet.GetSize() - packet.GetPosition()) {
-					LOGI("Peer kicked ({}) [{}]: Invalid password", AddressToString(peer), peer);
-					Kick(peer, Reason::InvalidPassword);
-					return true;
-				}
-				String password{NoInit, passwordLength};
-				packet.Read(password.data(), passwordLength);
-
-				std::uint8_t playerNameLength = packet.ReadValue<std::uint8_t>();
-
-				// TODO: Sanitize (\n,\r,\t) and strip formatting (\f) from player name
-				if (playerNameLength == 0 || playerNameLength > MaxPlayerNameLength) {
-					LOGI("Peer kicked ({}) [{}]: Invalid player name", AddressToString(peer), peer);
-					Kick(peer, Reason::InvalidPlayerName);
-					return true;
-				}
-
-				String playerName{NoInit, playerNameLength};
-				packet.Read(playerName.data(), playerNameLength);
-
-				const auto& serverConfig = GetServerConfiguration();
-				if (serverConfig.BannedUniquePlayerIDs.contains(uniquePlayerId)) {
-					LOGI("Peer kicked \"{}\" ({}) [{}]: Banned by unique player ID", playerName, AddressToString(peer), peer);
-					Kick(peer, Reason::Banned);
-					return true;
-				}
-				if (!serverConfig.WhitelistedUniquePlayerIDs.empty() && !serverConfig.WhitelistedUniquePlayerIDs.contains(uniquePlayerId)) {
-					LOGI("Peer kicked \"{}\" ({}) [{}]: Not in whitelist", playerName, AddressToString(peer), peer);
-					Kick(peer, Reason::NotInWhitelist);
-					return true;
-				}
-
-				if (!serverConfig.ServerPassword.empty() && password != serverConfig.ServerPassword) {
-					LOGI("Peer kicked \"{}\" ({}) [{}]: Invalid password", playerName, AddressToString(peer), peer);
-					Kick(peer, Reason::InvalidPassword);
-					return true;
-				}
-
-				std::uint8_t deviceIdLength = packet.ReadValue<std::uint8_t>();
-				String deviceId{NoInit, deviceIdLength};
-				packet.Read(deviceId.data(), deviceIdLength);
-
-				std::uint64_t playerUserId = packet.ReadVariableUint64();
-				if (serverConfig.RequiresDiscordAuth && playerUserId == 0) {
-					LOGI("Peer kicked \"{}\" ({}) [{}]: Discord authentication is required", playerName, AddressToString(peer), peer);
-					Kick(peer, Reason::Requires3rdPartyAuthProvider);
-					return true;
-				}
-				// TODO: Check playerUserId for whitelist (Reason::NotInWhitelist)
-
-				std::uint32_t furColor = packet.ReadValueAsLE<std::uint32_t>();
-
-				if (auto peerDesc = GetPeerDescriptor(peer)) {
-					peerDesc->UniquePlayerID = Death::move(uuid);
-					peerDesc->PlayerName = Death::move(playerName);
-					peerDesc->FurColor = furColor;
-					peerDesc->IsAuthenticated = true;
-
-					if (serverConfig.AdminUniquePlayerIDs.contains(uniquePlayerId)) {
-						peerDesc->IsAdmin = true;
-					}
-
-					// Reconnect: if this player disconnected recently (and no new round invalidated it), restore
-					// their progression (weapons, lives, score, gems) and championship points so they resume
-					if (auto previous = ReclaimDisconnectedPeer(peerDesc->UniquePlayerID)) {
-						if (previous->HasCarryOver) {
-							peerDesc->CarryOver = previous->CarryOver;
-							peerDesc->HasCarryOver = true;
-							peerDesc->Points = previous->Points;
-							peerDesc->Team = previous->Team;
-							// A player who left while spectating carries the spectator actor's type in the snapshot,
-							// which is not a character: spawning it as one produced a player that looked like a
-							// spectator while neither side had it marked as one (the pause menu offered "Spectate"
-							// to someone already spectating). The character is the one chosen before spectating,
-							// and the spectate state itself is restored so the join spawns a spectator again.
-							if (previous->CarryOver.Type != PlayerType::Spectate) {
-								peerDesc->PreferredPlayerType = previous->CarryOver.Type;
-							} else if (previous->PreferredPlayerType != PlayerType::Spectate) {
-								peerDesc->PreferredPlayerType = previous->PreferredPlayerType;
-							}
-							peerDesc->IsSpectating = previous->IsSpectating;
-							LOGI("Peer \"{}\" [{}] reconnected, restoring progression{}", peerDesc->PlayerName, peer,
-								(peerDesc->IsSpectating & SpectateMode::Mask) != SpectateMode::None ? " (as spectator)" : "");
-						}
-					}
-
-					LOGI("Peer authenticated as \"{}\" ({}){} [{}]", peerDesc->PlayerName, AddressToString(peer),
-						peerDesc->IsAdmin ? " [Admin]" : "", peer);
-
-					MemoryStream response(37);
-					response.WriteValue<std::uint8_t>(0x01);	// Flags (0x01 = accepted protocol version range follows)
-					response.Write(PreferencesCache::UniqueServerID, PreferencesCache::UniqueServerID.size() - sizeof(std::uint16_t));
-					response.WriteValueAsLE<std::uint16_t>(GetServerPort());	// Server port is part of Unique Server ID
-					// Appended, so older clients that read only the fields above are not affected
-					response.WriteVariableUint64(minVersion);
-					response.WriteVariableUint64(maxVersion);
-					SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::AuthResponse, response);
-				} else {
-					DEATH_ASSERT_UNREACHABLE();
-				}
 				// The level handler is given the authentication too
-				return false;
+				return !HandleAuth(peer, data);
 			}
 			default: {
 				return false;
 			}
 		}
+	}
+
+	void NetworkManager::HandleHello(const Peer& peer, ArrayView<const std::uint8_t> data)
+	{
+		constexpr std::uint64_t minVersion = parseVersion(NCINE_PROTOCOL_VERSION_MIN_s);
+		constexpr std::uint64_t maxVersion = parseVersion(NCINE_PROTOCOL_VERSION_MAX_s);
+
+		auto peerDesc = GetPeerDescriptor(peer);
+		if DEATH_UNLIKELY(peerDesc == nullptr || peerDesc->Channel != nullptr) {
+			// Only the first one counts
+			LOGD("[MP] ClientPacketType::Hello [{}] - Unexpected packet", peer);
+			return;
+		}
+
+		// The version is compared in full, patch included. `NCINE_PROTOCOL_VERSION` is a hand-maintained literal that moves
+		// only when the wire format does, so any version outside the range the server was built to talk to is incompatible.
+		MemoryStream response(192);
+		auto channel = std::make_shared<SecureChannel>(SecureChannelRole::Server);
+		Reason result = ConnectionHandshake::ProcessHello(data, response, *channel, *_serverKey, GetServerPort(), minVersion, maxVersion);
+		if (result != Reason::Unknown) {
+			LOGI("Peer kicked ({}) [{}]: {}", AddressToString(peer), peer, ReasonToString(result));
+			Kick(peer, result);
+			return;
+		}
+
+		peerDesc->Channel = Death::move(channel);
+		SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::HelloResponse, response);
+	}
+
+	bool NetworkManager::HandleAuth(const Peer& peer, ArrayView<const std::uint8_t> data)
+	{
+		auto peerDesc = GetPeerDescriptor(peer);
+		if DEATH_UNLIKELY(peerDesc == nullptr || peerDesc->IsAuthenticated) {
+			// Only the first one counts, another one would start joining over and spawn a second player
+			LOGD("[MP] ClientPacketType::Auth [{}] - Unexpected packet", peer);
+			return false;
+		}
+
+		if DEATH_UNLIKELY(!CheckLoginAllowed(peerDesc->RemoteAddress)) {
+			LOGW("Peer kicked ({}) [{}]: Too many failed logins from the same address", AddressToString(peer), peer);
+			Kick(peer, Reason::ServerNotReady);
+			return false;
+		}
+
+		AuthRequest request;
+		Reason requestResult = (peerDesc->Channel != nullptr ? ConnectionHandshake::ProcessAuth(data, request, *peerDesc->Channel) : Reason::ProtocolViolation);
+		String playerName = (requestResult == Reason::Unknown ? SanitizeText(request.PlayerName) : String());
+		if (requestResult == Reason::Unknown && playerName.empty()) {
+			requestResult = Reason::InvalidPlayerName;
+		}
+		if (requestResult != Reason::Unknown) {
+			LOGI("Peer kicked ({}) [{}]: {}", AddressToString(peer), peer, ReasonToString(requestResult));
+			ReportFailedLogin(peerDesc->RemoteAddress);
+			Kick(peer, requestResult);
+			return false;
+		}
+
+		// The ID can't be somebody else's, the client proved that it owns the key the ID is derived from
+		Uuid uuid = IdentityKey::GetId(request.PlayerKey);
+		String uniquePlayerId = UuidToString(uuid);
+		LOGD("[MP] ClientPacketType::Auth [{}] - uuid: \"{}\"", peer, uniquePlayerId);
+
+		// The place of the lost connection is going to be free
+		bool isReturning = (FindLostConnection(peer, uuid) != nullptr);
+
+		Reason rejectReason = Reason::Unknown;
+		AdminRights rights = AdminRights::None;
+		bool isAdminKeyValid = true;
+		{
+			// The configuration belongs to the main thread, which changes it only under this lock
+			std::unique_lock<Spinlock> l(_lock);
+			if (ServerAdministration::FindPlayerBan(*_serverConfig, uniquePlayerId, DateTime::UtcNow()) != nullptr) {
+				rejectReason = Reason::Banned;
+			} else if (!_serverConfig->WhitelistedUniquePlayerIDs.empty() && !_serverConfig->WhitelistedUniquePlayerIDs.contains(uniquePlayerId) &&
+				// Nobody can lock admins out by the whitelist, also if they don't want to be admins right now
+				ServerAdministration::ResolveRights(*_serverConfig, uniquePlayerId, request.HasAdminKey ? &request.AdminKey : nullptr) == AdminRights::None) {
+				rejectReason = Reason::NotInWhitelist;
+			} else if (!_serverConfig->ServerPassword.empty() && request.ServerPassword != _serverConfig->ServerPassword) {
+				rejectReason = Reason::InvalidPassword;
+			} else if (_serverConfig->RequiresDiscordAuth && request.UserId == 0) {
+				// TODO: Check playerUserId for whitelist (Reason::NotInWhitelist)
+				rejectReason = Reason::Requires3rdPartyAuthProvider;
+			} else if (CountPlayers() >= std::uint64_t(_serverConfig->MaxPlayerCount) + (isReturning ? 1 : 0)) {
+				// The last free place could be taken since this peer connected
+				rejectReason = Reason::ServerIsFull;
+			}
+			isAdminKeyValid = (!request.HasAdminKey || ServerAdministration::FindGroupByKey(*_serverConfig, request.AdminKey) != nullptr);
+			rights = ServerAdministration::ResolveRights(*_serverConfig, request.RefusesAdmin ? StringView() : StringView(uniquePlayerId),
+				request.HasAdminKey ? &request.AdminKey : nullptr);
+		}
+		if (rejectReason != Reason::Unknown) {
+			if (rejectReason == Reason::InvalidPassword) {
+				ReportFailedLogin(peerDesc->RemoteAddress);
+			}
+			LOGI("Peer kicked \"{}\" ({}) [{}]: {}", playerName, AddressToString(peer), peer, ReasonToString(rejectReason));
+			Kick(peer, rejectReason);
+			return false;
+		}
+		if (!isAdminKeyValid) {
+			LOGW("Peer \"{}\" ({}) [{}] tried to log in as an admin with a wrong password", playerName, AddressToString(peer), peer);
+			ReportFailedLogin(peerDesc->RemoteAddress);
+		}
+
+		peerDesc->UniquePlayerID = Death::move(uuid);
+		// Checked again by the main thread when the player joins, see ServerAdministration::OnPeerJoined()
+		peerDesc->Rights = rights;
+		peerDesc->RefusesAdmin = request.RefusesAdmin;
+		peerDesc->HasAdminKey = request.HasAdminKey;
+		peerDesc->AdminKey = request.AdminKey;
+		peerDesc->PlayerName = Death::move(playerName);
+		peerDesc->FurColor = request.FurColor;
+
+		RestoreProgression(peer, *peerDesc);
+
+		LOGI("Peer authenticated as \"{}\" ({}){} [{}]", peerDesc->PlayerName, AddressToString(peer),
+			peerDesc->IsAdmin() ? " [Admin]" : "", peer);
+
+		// The main thread doesn't touch the peer until now
+		peerDesc->IsAuthenticated = true;
+		return true;
+	}
+
+	bool NetworkManager::CheckLoginAllowed(StringView address)
+	{
+		constexpr std::uint32_t MaxFailedLogins = 5;
+		constexpr std::uint64_t FailedLoginsWindowMs = 60 * 1000;
+
+		std::uint64_t nowMs = TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency();
+		std::unique_lock<Spinlock> l(_lock);
+		SmallVector<String, 0> expired;
+		for (auto& [failedAddress, failedLogins] : _failedLogins) {
+			if (nowMs - failedLogins.WindowStartMs >= FailedLoginsWindowMs) {
+				expired.push_back(failedAddress);
+			}
+		}
+		for (const String& failedAddress : expired) {
+			_failedLogins.erase(failedAddress);
+		}
+
+		auto it = _failedLogins.find(String::nullTerminatedView(address));
+		return (it == _failedLogins.end() || it->second.Count < MaxFailedLogins);
+	}
+
+	void NetworkManager::ReportFailedLogin(StringView address)
+	{
+		if (IsPrivateAddress(address)) {
+			// It can belong to all players, see IsPrivateAddress()
+			return;
+		}
+
+		std::uint64_t nowMs = TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency();
+		std::unique_lock<Spinlock> l(_lock);
+		auto [it, inserted] = _failedLogins.emplace(String(address), FailedLogins{ nowMs, 0 });
+		it->second.Count++;
+	}
+
+	bool NetworkManager::IsSecurePacket(bool fromServer, std::uint8_t packetType)
+	{
+		if (fromServer) {
+			switch ((ServerPacketType)packetType) {
+				case ServerPacketType::AdminResponse:
+				case ServerPacketType::ChatMessage:
+				case ServerPacketType::ServerMessage:
+					return true;
+				default:
+					return false;
+			}
+		} else {
+			switch ((ClientPacketType)packetType) {
+				case ClientPacketType::AdminRequest:
+				case ClientPacketType::Auth:
+				case ClientPacketType::ChatMessage:
+					return true;
+				default:
+					return false;
+			}
+		}
+	}
+
+	bool NetworkManager::SendSecure(const Peer& peer, const std::shared_ptr<SecureChannel>& channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
+	{
+		if DEATH_UNLIKELY(channel == nullptr) {
+			// The peer is gone or the handshake isn't finished, it's never sent as it is
+			return false;
+		}
+
+		constexpr std::uint8_t clientSecure = (std::uint8_t)ClientPacketType::Secure;
+		constexpr std::uint8_t serverSecure = (std::uint8_t)ServerPacketType::Secure;
+
+		Array<std::uint8_t> sealed;
+		std::unique_lock<Spinlock> l(_secureLock);
+		if DEATH_UNLIKELY(!channel->Seal(packetType, data, sealed)) {
+			return false;
+		}
+		if (GetState() == NetworkState::Listening) {
+			NetworkManagerBase::SendTo(peer, NetworkChannel::Main, serverSecure, sealed);
+		} else {
+			// The server is the only peer of a client
+			NetworkManagerBase::SendTo(AllPeers, NetworkChannel::Main, clientSecure, sealed);
+		}
+		return true;
+	}
+
+	void NetworkManager::SendTo(const Peer& peer, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
+	{
+		bool isServer = (GetState() == NetworkState::Listening);
+		if (!IsSecurePacket(isServer, packetType)) {
+			NetworkManagerBase::SendTo(peer, channel, packetType, data);
+			return;
+		}
+
+		if (isServer) {
+			if (auto peerDesc = GetPeerDescriptor(peer)) {
+				SendSecure(peer, peerDesc->Channel, packetType, data);
+			}
+		} else {
+			SendSecure(peer, _serverChannel, packetType, data);
+		}
+	}
+
+	void NetworkManager::SendTo(Function<bool(const Peer&)>&& predicate, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
+	{
+		if (!IsSecurePacket(GetState() == NetworkState::Listening, packetType)) {
+			NetworkManagerBase::SendTo(Death::move(predicate), channel, packetType, data);
+			return;
+		}
+
+		// Every peer has keys of its own
+		for (auto& [peer, peerDesc] : GetPeers()) {
+			if (peerDesc->RemotePeer && peerDesc->IsAuthenticated && predicate(peer)) {
+				SendSecure(peer, peerDesc->Channel, packetType, data);
+			}
+		}
+	}
+
+	void NetworkManager::SendTo(AllPeersT, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
+	{
+		bool isServer = (GetState() == NetworkState::Listening);
+		if (!IsSecurePacket(isServer, packetType)) {
+			NetworkManagerBase::SendTo(AllPeers, channel, packetType, data);
+		} else if (isServer) {
+			SendTo([](const Peer&) { return true; }, channel, packetType, data);
+		} else {
+			SendSecure({}, _serverChannel, packetType, data);
+		}
+	}
+
+	bool NetworkManager::DecryptPacket(bool fromServer, SecureChannel* channel, std::uint8_t& packetType, ArrayView<const std::uint8_t>& data, Array<std::uint8_t>& buffer)
+	{
+		std::uint8_t secureType = (fromServer ? (std::uint8_t)ServerPacketType::Secure : (std::uint8_t)ClientPacketType::Secure);
+		if (packetType != secureType) {
+			return !IsSecurePacket(fromServer, packetType);
+		}
+
+		std::uint8_t innerType;
+		if (channel == nullptr || !channel->Open(data, innerType, buffer) || !IsSecurePacket(fromServer, innerType)) {
+			return false;
+		}
+		packetType = innerType;
+		data = buffer;
+		return true;
+	}
+
+	void NetworkManager::SetExpectedServerId(const Uuid& serverId)
+	{
+		_expectedServerId = serverId;
+		_hasExpectedServerId = true;
+	}
+
+	bool NetworkManager::SendHello(const Peer& peer)
+	{
+		constexpr std::uint64_t currentVersion = parseVersion(NCINE_PROTOCOL_VERSION_s);
+
+		MemoryStream hello(64);
+		auto channel = std::make_shared<SecureChannel>(SecureChannelRole::Client);
+		if (!IdentityKey::IsSeedValid(PreferencesCache::PlayerIdentitySeed) || !ConnectionHandshake::WriteHello(hello, *channel, currentVersion)) {
+			LOGE("Cannot connect to the server without an identity of the player");
+			return false;
+		}
+
+		_serverChannel = Death::move(channel);
+		_hello = Array<std::uint8_t>{NoInit, std::size_t(hello.GetSize())};
+		std::memcpy(_hello.data(), hello.GetBuffer(), _hello.size());
+		SendTo(peer, NetworkChannel::Main, (std::uint8_t)ClientPacketType::Hello, hello);
+		return true;
+	}
+
+	Reason NetworkManager::HandleHelloResponse(const Peer& peer, ArrayView<const std::uint8_t> data, const AuthRequest& request)
+	{
+		constexpr std::uint64_t currentVersion = parseVersion(NCINE_PROTOCOL_VERSION_s);
+
+		if DEATH_UNLIKELY(_serverChannel == nullptr || _serverChannel->IsReady()) {
+			return Reason::ProtocolViolation;
+		}
+
+		IdentityPublicKey serverKey;
+		std::uint16_t serverPort;
+		Reason result = ConnectionHandshake::ProcessHelloResponse(data, _hello, *_serverChannel, currentVersion, serverKey, serverPort);
+		if (result != Reason::Unknown) {
+			LOGW("Leaving the server: {}", ReasonToString(result));
+			return result;
+		}
+
+		Uuid serverId = ConnectionHandshake::GetServerId(serverKey, serverPort);
+		if (_hasExpectedServerId && std::memcmp(serverId.data(), _expectedServerId.data(), serverId.size()) != 0) {
+			LOGW("Leaving the server: Its ID is \"{}\" instead of \"{}\"", UuidToString(serverId), UuidToString(_expectedServerId));
+			return Reason::ServerIdentityMismatch;
+		}
+		if (!_hasExpectedServerId && KnownServers::CheckIdentity(_endpoint, serverId) == ServerIdentityState::Changed) {
+			// Only a warning, a server that was installed again has another identity too
+			LOGW("Another server was at \"{}\" the last time, its ID is \"{}\" now", _endpoint, UuidToString(serverId));
+			std::unique_lock<Spinlock> l(_lock);
+			_connectionNotices |= ConnectionNotices::ServerIdentityChanged;
+		}
+		_serverConfig->UniqueServerID = serverId;
+		_serverPublicKey = serverKey;
+
+		// Whether the player wants to be an admin there is remembered from the last time
+		AuthRequest authRequest = request;
+		authRequest.RefusesAdmin = KnownServers::IsAdminRefused(serverId);
+		std::unique_ptr<IdentityKey> adminKey;
+		IdentitySeed adminSeed;
+		if (KnownServers::TryGetAdminKey(serverId, adminSeed)) {
+			adminKey = std::make_unique<IdentityKey>(adminSeed);
+		}
+
+		MemoryStream packet(512);
+		IdentityKey playerKey(PreferencesCache::PlayerIdentitySeed);
+		ConnectionHandshake::WriteAuth(packet, authRequest, *_serverChannel, playerKey, adminKey.get());
+		SendTo(peer, NetworkChannel::Main, (std::uint8_t)ClientPacketType::Auth, packet);
+		return Reason::Unknown;
+	}
+
+	ConnectionNotices NetworkManager::TakeConnectionNotices()
+	{
+		std::unique_lock<Spinlock> l(_lock);
+		ConnectionNotices notices = _connectionNotices;
+		_connectionNotices = ConnectionNotices::None;
+		return notices;
+	}
+
+	bool NetworkManager::LoginAsAdmin(StringView password)
+	{
+		if (_serverChannel == nullptr || !_serverChannel->IsReady()) {
+			return false;
+		}
+
+		MemoryStream packet(128);
+		packet.WriteValue<std::uint8_t>((std::uint8_t)AdminRequestType::Login);
+		_hasPendingAdminSeed = false;
+		if (!password.empty()) {
+			if (!IdentityKey::CreateSeedFromPassword(password, _serverPublicKey, _pendingAdminSeed)) {
+				return false;
+			}
+			_hasPendingAdminSeed = true;
+			ConnectionHandshake::WriteAdminLogin(packet, *_serverChannel, IdentityKey(_pendingAdminSeed));
+		}
+		SendTo(AllPeers, NetworkChannel::Main, (std::uint8_t)ClientPacketType::AdminRequest, packet);
+		return true;
+	}
+
+	void NetworkManager::LogoutAsAdmin()
+	{
+		MemoryStream packet(1);
+		packet.WriteValue<std::uint8_t>((std::uint8_t)AdminRequestType::Logout);
+		SendTo(AllPeers, NetworkChannel::Main, (std::uint8_t)ClientPacketType::AdminRequest, packet);
+	}
+
+	bool NetworkManager::HandleAdminResponse(ArrayView<const std::uint8_t> data, AdminLoginResult& result)
+	{
+		MemoryStream packet(data);
+		AdminResponseType type = (AdminResponseType)packet.ReadValue<std::uint8_t>();
+		if (type != AdminResponseType::Status) {
+			if (data.empty() || !GetAdminClient()->OnResponse(type, data.exceptPrefix(1))) {
+				LOGW("[MP] ServerPacketType::AdminResponse - Invalid data (type: {})", (std::uint32_t)type);
+			}
+			return false;
+		}
+
+		result = (AdminLoginResult)packet.ReadValue<std::uint8_t>();
+		AdminRights rights = AdminRights(packet.ReadVariableUint32()) & AdminRights::All;
+		if (auto peerDesc = GetPeerDescriptor(LocalPeer)) {
+			peerDesc->Rights = rights;
+		}
+
+		const Uuid& serverId = _serverConfig->UniqueServerID;
+		switch (result) {
+			case AdminLoginResult::LoggedIn: {
+				if (_hasPendingAdminSeed) {
+					KnownServers::SetAdminKey(serverId, _pendingAdminSeed);
+				} else {
+					KnownServers::SetAdminRefused(serverId, false);
+				}
+				_hasPendingAdminSeed = false;
+				break;
+			}
+			case AdminLoginResult::LoggedOut: {
+				KnownServers::SetAdminRefused(serverId, true);
+				break;
+			}
+			case AdminLoginResult::InvalidPassword: {
+				if (!_hasPendingAdminSeed) {
+					// Not the one typed by the player, but the one saved after a previous login
+					KnownServers::RemoveAdminKey(serverId);
+					std::unique_lock<Spinlock> l(_lock);
+					_connectionNotices |= ConnectionNotices::AdminLoginRefused;
+				}
+				_hasPendingAdminSeed = false;
+				break;
+			}
+			default: break;
+		}
+		return true;
+	}
+
+	bool NetworkManager::DecryptPacketFromServer(std::uint8_t& packetType, ArrayView<const std::uint8_t>& data, Array<std::uint8_t>& buffer)
+	{
+		return DecryptPacket(true, _serverChannel.get(), packetType, data, buffer);
+	}
+
+	bool NetworkManager::IsPrivateAddress(StringView address)
+	{
+		// Behind a proxy or in a container, all players can have the same one of these
+		if (address.hasPrefix("127."_s) || address.hasPrefix("10."_s) || address.hasPrefix("192.168."_s) || address.hasPrefix("169.254."_s)) {
+			return true;
+		}
+		if (address.hasPrefix("172."_s)) {
+			std::uint32_t second = stou32(address.data() + 4, address.exceptPrefix(4).partition('.')[0].size());
+			return (second >= 16 && second <= 31);
+		}
+		StringView address6 = (address.hasPrefix('[') ? address.exceptPrefix(1) : address);
+		return (address6.hasPrefix("::1"_s) || address6.hasPrefix("fe80:"_s) || address6.hasPrefix("fc"_s) || address6.hasPrefix("fd"_s));
 	}
 
 	bool NetworkManager::IsKickedOff(Reason reason)
@@ -1429,9 +1537,25 @@ namespace Jazz2::Multiplayer
 
 		if (isListening) {
 			auto address = AddressToString(peer);
-			if (_serverConfig->BannedIPAddresses.contains(address)) {
+			std::unique_lock<Spinlock> l(_lock);
+			bool isBanned = (ServerAdministration::FindAddressBan(*_serverConfig, address, DateTime::UtcNow()) != nullptr);
+			l.unlock();
+			if (isBanned) {
 				LOGI("Peer kicked \"<unknown>\" [{}] ({}): Banned by IP address", peer, address);
 				return Reason::Banned;
+			}
+
+			// Enough for everybody behind a shared address, but nobody can take all the places alone
+			constexpr std::uint32_t MaxPeersPerAddress = 16;
+			std::uint32_t sameAddressCount = 0;
+			for (auto& [otherPeer, otherPeerDesc] : GetPeers()) {
+				if (otherPeerDesc->RemotePeer && otherPeerDesc->RemoteAddress == address) {
+					sameAddressCount++;
+				}
+			}
+			if (sameAddressCount >= MaxPeersPerAddress && !IsPrivateAddress(address)) {
+				LOGW("Peer kicked \"<unknown>\" [{}] ({}): Too many connections from the same address", peer, address);
+				return Reason::ServerIsFull;
 			}
 		}
 
@@ -1441,6 +1565,7 @@ namespace Jazz2::Multiplayer
 			std::unique_lock<Spinlock> l(_lock);
 			auto [peerDesc, inserted] = _peerDesc.emplace(peer, std::make_shared<PeerDescriptor>());
 			peerDesc->second->RemotePeer = peer;
+			peerDesc->second->RemoteAddress = AddressToString(peer);
 			peerDesc->second->ConnectedSince = TimeStamp::Now();
 			if (inserted) {
 				// Never 0, that's the server
@@ -1460,58 +1585,64 @@ namespace Jazz2::Multiplayer
 		if (GetState() == NetworkState::Listening && peer) {
 			String playerName;
 			std::uint32_t playerCount = 0;
+			std::shared_ptr<PeerDescriptor> peerDesc;
+			std::shared_ptr<WebhookClient> webhook;
 
 			std::unique_lock<Spinlock> l(_lock);
 			auto it = _peerDesc.find(peer);
 			if (it != _peerDesc.end()) {
-				std::shared_ptr<PeerDescriptor> peerDesc = it->second;
-				peerDesc->RemotePeer = {};
+				peerDesc = it->second;
 				_peerDesc.erase(it);
 
 				// Only authenticated peers have a name and should be reported to the webhook
-				if (_webhook != nullptr) {
+				webhook = _webhook;
+				if (webhook != nullptr) {
 					playerName = peerDesc->PlayerName;
-					// Same counting rule as GetPeerCount(), which can't be called while the lock is held
-					for (auto& [otherPeer, otherPeerDesc] : _peerDesc) {
-						if (otherPeer.IsValid() || otherPeerDesc->Player) {
-							playerCount++;
-						}
-					}
+					playerCount = CountPlayers();
 				}
 
-				std::int32_t reconnectWindowSecs = (_serverConfig != nullptr ? _serverConfig->ReconnectWindowSecs : 0);
-
-				// Drop any retained descriptors that have outlived the reconnect window
-				SmallVector<String, 0> expired;
-				for (auto& [uuid, desc] : _disconnectedPeers) {
-					if (desc->DisconnectedSince.GetSecondsSince() > reconnectWindowSecs) {
-						expired.push_back(uuid);
-					}
-				}
-				for (auto& uuid : expired) {
-					_disconnectedPeers.erase(uuid);
-				}
-
-				// Retain this descriptor so the player can reconnect and resume within the window. HasCarryOver
-				// is set by the level handler only when the peer had an active player, so spectators aren't kept.
-				// A window of zero (or less) disables reconnect resume entirely.
-				if (peerDesc->HasCarryOver && reconnectWindowSecs > 0) {
-					if (IsKickedOff(reason)) {
-						// Removed from the game for what the player did, so a reconnect starts over instead of
-						// resuming where the kick left off
-						LOGI("Progression of \"{}\" [{}] discarded: {}", peerDesc->PlayerName, peer, ReasonToString(reason));
-					} else {
-						peerDesc->DisconnectedSince = TimeStamp::Now();
-						_disconnectedPeers[UuidToString(peerDesc->UniquePlayerID)] = Death::move(peerDesc);
-					}
-				}
 			}
 			l.unlock();
 
-			if (_webhook != nullptr && !playerName.empty()) {
-				_webhook->OnPlayerDisconnected(playerName, reason, playerCount, _serverConfig->MaxPlayerCount);
+			// Left before its player spawned, the level handler retains the others once it took their player out of the game
+			if (peerDesc != nullptr && peerDesc->HasCarryOver) {
+				RetainDisconnectedPeer(peerDesc, reason);
+			}
+
+			if (webhook != nullptr && !playerName.empty()) {
+				webhook->OnPlayerDisconnected(playerName, reason, playerCount, _serverConfig->MaxPlayerCount);
 			}
 		}
+	}
+
+	void NetworkManager::RetainDisconnectedPeer(const std::shared_ptr<PeerDescriptor>& peerDesc, Reason reason)
+	{
+		std::unique_lock<Spinlock> l(_lock);
+		std::int32_t reconnectWindowSecs = (_serverConfig != nullptr ? _serverConfig->ReconnectWindowSecs : 0);
+
+		// Drop any retained descriptors that have outlived the reconnect window
+		SmallVector<String, 0> expired;
+		for (auto& [uuid, desc] : _disconnectedPeers) {
+			if (desc->DisconnectedSince.GetSecondsSince() > reconnectWindowSecs) {
+				expired.push_back(uuid);
+			}
+		}
+		for (auto& uuid : expired) {
+			_disconnectedPeers.erase(uuid);
+		}
+
+		// A window of zero (or less) disables reconnect resume entirely
+		if (!peerDesc->HasCarryOver || reconnectWindowSecs <= 0) {
+			return;
+		}
+		if (IsKickedOff(reason)) {
+			// Removed from the game for what the player did, so a reconnect starts over instead of
+			// resuming where the kick left off
+			LOGI("Progression of \"{}\" discarded: {}", peerDesc->PlayerName, ReasonToString(reason));
+			return;
+		}
+		peerDesc->DisconnectedSince = TimeStamp::Now();
+		_disconnectedPeers[UuidToString(peerDesc->UniquePlayerID)] = peerDesc;
 	}
 
 	std::shared_ptr<PeerDescriptor> NetworkManager::ReclaimDisconnectedPeer(StaticArrayView<Uuid::Size, Uuid::Type> uuid)
@@ -1529,6 +1660,67 @@ namespace Jazz2::Multiplayer
 			return nullptr;
 		}
 		return peerDesc;
+	}
+
+	void NetworkManager::RestoreProgression(const Peer& peer, PeerDescriptor& peerDesc)
+	{
+		// Reconnect: if this player disconnected recently (and no new round invalidated it), restore
+		// their progression (weapons, lives, score, gems) and championship points so they resume
+		if (auto previous = ReclaimDisconnectedPeer(peerDesc.UniquePlayerID)) {
+			if (previous->HasCarryOver) {
+				peerDesc.CarryOver = previous->CarryOver;
+				peerDesc.HasCarryOver = true;
+				peerDesc.Points = previous->Points;
+				// It's still the same round (see ClearDisconnectedPeerStates()), so leaving it doesn't clear deaths, lives or roles
+				static_cast<MpPlayerState&>(peerDesc) = static_cast<const MpPlayerState&>(*previous);
+				// A player who left while spectating carries the spectator actor's type in the snapshot,
+				// which is not a character: spawning it as one produced a player that looked like a
+				// spectator while neither side had it marked as one (the pause menu offered "Spectate"
+				// to someone already spectating). The character is the one chosen before spectating,
+				// and the spectate state itself is restored so the join spawns a spectator again.
+				if (previous->CarryOver.Type != PlayerType::Spectate) {
+					peerDesc.PreferredPlayerType = previous->CarryOver.Type;
+				} else if (previous->PreferredPlayerType != PlayerType::Spectate) {
+					peerDesc.PreferredPlayerType = previous->PreferredPlayerType;
+				}
+				peerDesc.IsSpectating = previous->IsSpectating;
+				LOGI("Peer \"{}\" [{}] reconnected, restoring progression{}", peerDesc.PlayerName, peer,
+					(peerDesc.IsSpectating & SpectateMode::Mask) != SpectateMode::None ? " (as spectator)" : "");
+			}
+		}
+	}
+
+	std::shared_ptr<PeerDescriptor> NetworkManager::FindLostConnection(const Peer& peer, StaticArrayView<Uuid::Size, Uuid::Type> uuid) const
+	{
+		std::unique_lock<Spinlock> l(_lock);
+		for (auto& [otherPeer, otherPeerDesc] : _peerDesc) {
+			if (otherPeer != peer && IsConnectionLost(*otherPeerDesc) &&
+				std::memcmp(otherPeerDesc->UniquePlayerID.data(), uuid.data(), Uuid::Size) == 0) {
+				return otherPeerDesc;
+			}
+		}
+		return nullptr;
+	}
+
+	bool NetworkManager::HasLostConnection() const
+	{
+		std::unique_lock<Spinlock> l(_lock);
+		for (auto& [peer, peerDesc] : _peerDesc) {
+			if (IsConnectionLost(*peerDesc)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool NetworkManager::IsConnectionLost(const PeerDescriptor& peerDesc)
+	{
+		// A player sends about 30 updates per second
+		constexpr std::int32_t LostConnectionMs = 2000;
+
+		// The network thread can write a newer time in the meantime, the difference is negative then
+		std::uint32_t nowMs = std::uint32_t(TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency());
+		return (peerDesc.RemotePeer && peerDesc.IsAuthenticated && std::int32_t(nowMs - peerDesc.LastReceivedMs) >= LostConnectionMs);
 	}
 
 	void NetworkManager::ClearDisconnectedPeerStates()

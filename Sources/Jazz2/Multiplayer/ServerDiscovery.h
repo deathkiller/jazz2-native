@@ -46,6 +46,7 @@
 #include <Containers/SmallVector.h>
 #include <Containers/String.h>
 #include <Containers/StringView.h>
+#include <Threading/Spinlock.h>
 
 using namespace Death::Containers;
 #if defined(WITH_ONLINE_MULTIPLAYER) && !defined(DEATH_TARGET_EMSCRIPTEN)
@@ -159,6 +160,8 @@ namespace Jazz2::Multiplayer
 
 		/** @brief Sets status provider */
 		void SetStatusProvider(std::weak_ptr<IServerStatusProvider> statusProvider);
+		/** @brief Returns the status provider if it's still alive, can be called from any thread */
+		std::shared_ptr<IServerStatusProvider> GetStatusProvider();
 		/**
 		 * @brief Stops discovering and waits for the discovery thread to end
 		 *
@@ -200,7 +203,8 @@ namespace Jazz2::Multiplayer
 		bool _stopped = false;
 		// Set by the discovery thread as its last act, read by HasFinished() on another one
 		std::atomic<bool> _finished{true};
-		std::weak_ptr<IServerStatusProvider> _statusProvider;
+		std::weak_ptr<IServerStatusProvider> _statusProvider;	// Guarded by _statusProviderLock
+		Death::Threading::Spinlock _statusProviderLock;
 		TimeStamp _lastOnlineRequestTime;
 		bool _onlineSuccess;
 

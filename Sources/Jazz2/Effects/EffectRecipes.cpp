@@ -33,7 +33,22 @@ namespace Jazz2::Effects
 		switch (e.Kind) {
 			case EffectKind::Ricochet: SpawnRicochet(e); break;
 			case EffectKind::MuzzleFlash:
-			case EffectKind::MuzzleSmoke: SpawnMuzzleFlash(e); break;
+			case EffectKind::MuzzleSmoke: {
+				EffectEvent drawn = e;
+				if (e.Anchor != nullptr) {
+					drawn.Pos += GetDrawnOffset(e.Anchor);
+				}
+				SpawnMuzzleFlash(drawn);
+				break;
+			}
+			case EffectKind::Pop: SpawnPop(e); break;
+			case EffectKind::SmokePuff: SpawnSmokePuff(e); break;
+			case EffectKind::SmokePoof: SpawnSmokePoof(e); break;
+			case EffectKind::HitPuff: SpawnHitPuff(e); break;
+			case EffectKind::FireBurst: SpawnFireBurst(e); break;
+			case EffectKind::Fireball: SpawnFireball(e); break;
+			case EffectKind::Flare: SpawnFlare(e); break;
+			case EffectKind::Splash: SpawnSplash(e); break;
 		}
 	}
 
@@ -135,7 +150,7 @@ namespace Jazz2::Effects
 		const Vector2f blastPos = e.Pos + dir * 6.0f;
 		float crowd = 0.0f;
 		for (Particle& p : _particles) {
-			if (p.Kind != ParticleKind::Puff || p.Age < 0.0f) {
+			if (p.Kind != ParticleKind::Puff || p.Age < 0.0f || (p.Flags & FlagGlow) != 0) {
 				continue;
 			}
 			const float sqrDistance = (p.Pos - blastPos).SqrLength();
@@ -378,6 +393,267 @@ namespace Jazz2::Effects
 					}
 					lastBand = band;
 				}
+			}
+		}
+	}
+
+	EffectSystem::Particle* EffectSystem::AddPuff(Vector2f pos, Vector2f speed, float life, EffectLook look, std::uint16_t depth, float size, float sizeEnd,
+		float drag, float alpha, float delay)
+	{
+		Particle* p = AddParticle(ParticleKind::Puff, pos, speed, life, look, depth);
+		if (p != nullptr) {
+			p->Age = -delay;
+			p->Size = size;
+			p->SizeEnd = sizeEnd;
+			p->Drag = drag;
+			p->Alpha = alpha;
+			p->Flags = FlagBounce;
+		}
+		return p;
+	}
+
+	EffectSystem::Particle* EffectSystem::AddFire(Vector2f pos, Vector2f speed, float life, EffectLook look, std::uint16_t depth, float size, float sizeEnd,
+		float drag, std::uint8_t shade, float stretch, float delay)
+	{
+		Particle* p = AddPuff(pos, speed, life, look, depth, size, sizeEnd, drag, 1.0f, delay);
+		if (p != nullptr) {
+			p->Timer = stretch;
+			p->Shade = shade;
+			p->Flags = FlagGlow;
+		}
+		return p;
+	}
+
+	void EffectSystem::SpawnSmokeCloud(Vector2f pos, Vector2f speed, EffectLook look, std::uint16_t depth, Vector2f radius, float life, std::uint8_t shade, float alpha,
+		std::int32_t count, float delay, bool warm)
+	{
+		// The same smoke as at the muzzle, puffs that overlap so much that they read as one uneven cloud
+		constexpr float Drag = 0.08f;
+		const float size = 2.0f + 0.4f * std::sqrt(radius.X * radius.Y);
+		const float phase = _random.FastFloat(0.0f, fTwoPi);
+		const float bulge = _random.FastFloat(0.0f, fTwoPi);
+		const float side = (_random.NextBool() ? 1.0f : -1.0f);
+		const float turn = side * _random.FastFloat(0.015f, 0.035f);
+		const float rise = _random.FastFloat(8.0f, 16.0f) / 3600.0f;
+		auto addPuff = [&](Vector2f reach, float k, float puffSize, float puffLife, float curl, float puffDelay) {
+			// The middle rises ahead of the rim
+			if (Particle* p = AddPuff(pos, speed * (1.2f - 0.5f * k) + reach * Drag, puffLife, look, depth, puffSize * 0.35f, puffSize, Drag,
+					alpha * _random.FastFloat(0.8f, 1.0f), delay + puffDelay)) {
+				p->Curl = curl;
+				p->Gravity = -rise;
+				p->Shade = shade;
+				p->Flags |= (warm ? FlagWarm : 0);
+			}
+		};
+		const std::int32_t bodyCount = ScaleCount(count);
+		for (std::int32_t i = 0; i < bodyCount; i++) {
+			const float k = std::sqrt(((float)i + 0.3f) / (float)bodyCount);
+			const float angle = phase + (float)i * 2.4f + _random.FastFloat(-0.3f, 0.3f);
+			// It bulges to some sides, so no two clouds are the same
+			const float lobe = 0.8f + 0.25f * std::sin(2.0f * angle + bulge) + 0.15f * std::sin(3.0f * angle - bulge);
+			const Vector2f out = FromAngle(angle, k * lobe);
+			addPuff(Vector2f(out.X * radius.X, out.Y * radius.Y), k, size * (1.25f - 0.4f * k) * _random.FastFloat(0.85f, 1.15f),
+				life * _random.FastFloat(0.8f, 1.1f), turn, 2.0f * (1.0f - k));
+		}
+		// A wisp that leaves the cloud upwards and curls back over it, a larger cloud lets out a shorter one to the other side
+		const std::int32_t wisps = (count + 3) / 6;
+		const std::int32_t links = ScaleCount(5);
+		for (std::int32_t i = 0; i < wisps; i++) {
+			const bool main = ((i & 1) == 0);
+			const float wispSide = (main ? side : -side);
+			const Vector2f out = FromAngle(-fPiOver2 + wispSide * (main ? _random.FastFloat(0.1f, 0.7f) : _random.FastFloat(1.1f, 1.9f)),
+				main ? _random.FastFloat(0.9f, 1.35f) : _random.FastFloat(0.8f, 1.1f));
+			const float curl = -wispSide * _random.FastFloat(0.04f, 0.08f);
+			for (std::int32_t j = 0; j < links; j++) {
+				const float k = ((float)j + 1.0f) / (float)links;
+				addPuff(Vector2f(out.X * radius.X, out.Y * radius.Y) * (0.35f + 0.65f * k), k, size * (1.15f - 0.4f * k), life * (1.05f - 0.2f * k), curl, 4.0f * (1.0f - k));
+			}
+		}
+	}
+
+	void EffectSystem::SpawnBurst(Vector2f pos, EffectLook look, std::uint16_t depth, float minReach, float maxReach, std::int32_t tongues, float life, float size)
+	{
+		// A ball of burning gas with tongues licking out of it, they thin out to their tips, which burn out first
+		constexpr float Drag = 0.17f;
+		const float phase = _random.FastFloat(0.0f, fTwoPi);
+		const std::int32_t core = ScaleCount(9);
+		for (std::int32_t i = 0; i < core; i++) {
+			const float k = std::sqrt((float)i / (float)core);
+			AddFire(pos, FromAngle(phase + (float)i * 2.4f + _random.FastFloat(-0.4f, 0.4f), minReach * k * Drag), life * _random.FastFloat(0.9f, 1.15f), look, depth,
+				size * 0.9f, size * _random.FastFloat(0.5f, 0.8f), Drag, 1, 0.2f * k);
+		}
+		tongues = ScaleCount(tongues);
+		for (std::int32_t i = 0; i < tongues; i++) {
+			const float angle = phase + ((float)i + _random.FastFloat(-0.5f, 0.5f)) * (fTwoPi / (float)tongues);
+			const float reach = _random.FastFloat(minReach, maxReach);
+			const float curl = _random.FastFloat(-0.06f, 0.06f);
+			const float tongueLife = life * _random.FastFloat(0.7f, 1.05f);
+			for (std::int32_t j = 0; j < 4; j++) {
+				const float k = ((float)j + 1.0f) / 4.0f;
+				if (Particle* p = AddFire(pos, FromAngle(angle, reach * k * Drag), tongueLife * (1.0f - 0.35f * k), look, depth, size * (0.85f - 0.55f * k), size * (0.6f - 0.5f * k),
+						Drag, 1, 0.3f + 1.2f * k)) {
+					p->Curl = curl;
+				}
+			}
+		}
+	}
+
+	void EffectSystem::SpawnBurstSparks(Vector2f pos, EffectLook look, std::uint16_t depth, std::int32_t count, float minSpeed, float maxSpeed, float life)
+	{
+		// A few fly far, most of them slow down close by; they fall as they cool
+		count = ScaleCount(count);
+		const float phase = _random.FastFloat(0.0f, fTwoPi);
+		for (std::int32_t i = 0; i < count; i++) {
+			const float angle = phase + ((float)i + _random.FastFloat(-0.5f, 0.5f)) * (fTwoPi / (float)count);
+			const float fast = _random.FastFloat();
+			if (Particle* p = AddParticle(ParticleKind::Spark, pos, FromAngle(angle, minSpeed + (maxSpeed - minSpeed) * fast * fast), life * _random.FastFloat(0.45f, 1.0f), look, depth)) {
+				p->Drag = 0.1f;
+				p->Gravity = 0.4f * Gravity;
+				p->Flags = FlagBounce | FlagWarm;
+			}
+		}
+	}
+
+	void EffectSystem::SpawnBurstStar(Vector2f pos, EffectLook look, std::uint16_t depth, std::int32_t spikes, float minLength, float maxLength, float width, float scale, float alpha)
+	{
+		Star& star = _stars.emplace_back();
+		star.Pos = pos;
+		star.Angle = 0.0f;
+		star.Age = 0.0f;
+		star.Scale = scale;
+		star.Alpha = alpha;
+		star.Depth = depth;
+		star.Look = look;
+		star.SpikeCount = spikes;
+		const float phase = _random.FastFloat(0.0f, fTwoPi);
+		for (std::int32_t i = 0; i < spikes; i++) {
+			star.SpikeAngle[i] = phase + ((float)i + _random.FastFloat(-0.25f, 0.25f)) * (fTwoPi / (float)spikes);
+			star.SpikeLength[i] = _random.FastFloat(minLength, maxLength);
+			star.SpikeWidth[i] = width;
+		}
+	}
+
+	void EffectSystem::SpawnPop(const EffectEvent& e)
+	{
+		const float scale = e.Scale;
+		SpawnBurstStar(e.Pos, e.Look, e.Depth, 8, 4.5f * scale, 7.0f * scale, 1.4f, 0.5f * scale, 0.7f);
+		SpawnSmokeCloud(e.Pos, Vector2f::Zero, e.Look, e.Depth, Vector2f(8.0f, 7.0f) * scale, 32.0f, 1, 0.6f, 6);
+	}
+
+	void EffectSystem::SpawnSmokePuff(const EffectEvent& e)
+	{
+		const float radius = 17.0f * e.Scale;
+		const std::uint8_t shade = (e.Look == EffectLook::Charcoal ? 3 : (e.Look == EffectLook::Frost ? 0 : 1));
+		SpawnSmokeCloud(e.Pos, Vector2f(0.0f, -0.25f * e.Scale), e.Look, e.Depth, Vector2f(radius, radius), 54.0f * std::sqrt(std::min(e.Scale, 1.5f)), shade, 0.6f, e.Scale < 0.8f ? 7 : 12);
+	}
+
+	void EffectSystem::SpawnSmokePoof(const EffectEvent& e)
+	{
+		// Wider than tall, a thick cloud that thins out from its rim
+		const float scale = e.Scale;
+		SpawnSmokeCloud(e.Pos, Vector2f::Zero, e.Look, e.Depth, Vector2f(20.0f, 11.0f) * scale, 56.0f, 2, 0.62f, 14);
+		SpawnSmokeCloud(e.Pos, Vector2f(0.0f, -0.1f * scale), e.Look, e.Depth, Vector2f(11.0f, 7.0f) * scale, 46.0f, 1, 0.45f, 6, 2.0f);
+	}
+
+	void EffectSystem::SpawnHitPuff(const EffectEvent& e)
+	{
+		const float scale = e.Scale;
+		if (Particle* p = AddParticle(ParticleKind::Glow, e.Pos, Vector2f::Zero, 10.0f, EffectLook::FireUpgraded, e.Depth)) {
+			p->Size = 15.0f * scale;
+			p->Shade = 3;
+			p->Alpha = 0.5f;
+		}
+		SpawnBurstStar(e.Pos, EffectLook::FireUpgraded, e.Depth, 8, 6.0f * scale, 10.0f * scale, 2.0f, 0.8f * scale, 1.0f);
+		SpawnBurst(e.Pos, EffectLook::FireUpgraded, e.Depth, 5.0f * scale, 8.0f * scale, 6, 8.0f, 2.8f * scale);
+		// The smoke comes out of the flash and rises
+		SpawnSmokeCloud(e.Pos, Vector2f(0.0f, -0.65f * scale), e.Look, (std::uint16_t)(e.Depth - 1), Vector2f(12.0f, 10.0f) * scale, 42.0f, e.Look == EffectLook::Smoke ? 2 : 0, 0.6f, 9, 1.0f, true);
+	}
+
+	void EffectSystem::SpawnFireBurst(const EffectEvent& e)
+	{
+		const float scale = e.Scale;
+		if (Particle* p = AddParticle(ParticleKind::Glow, e.Pos, Vector2f::Zero, 14.0f, EffectLook::Fire, e.Depth)) {
+			p->Size = 42.0f * scale;
+			p->Shade = 3;
+			p->Alpha = 0.6f;
+		}
+		SpawnBurstStar(e.Pos, EffectLook::FireUpgraded, e.Depth, 9, 15.0f * scale, 26.0f * scale, 3.2f, 1.6f * scale, 1.0f);
+		SpawnBurst(e.Pos, e.Look, e.Depth, 11.0f * scale, 30.0f * scale, 20, 17.0f, 5.5f * scale);
+		SpawnBurstSparks(e.Pos, EffectLook::Fire, (std::uint16_t)(e.Depth + 1), 34, 1.8f * scale, 8.5f * scale, 34.0f);
+		SpawnSmokeCloud(e.Pos, Vector2f(0.0f, -0.2f * scale), EffectLook::Smoke, (std::uint16_t)(e.Depth - 1), Vector2f(22.0f, 19.0f) * scale, 48.0f, 2, 0.55f, 13, 4.0f, true);
+	}
+
+	void EffectSystem::SpawnFireball(const EffectEvent& e)
+	{
+		// The missile bursts with a white flash into a red ball of fire
+		const float scale = e.Scale;
+		SpawnBurstStar(e.Pos, EffectLook::Frost, e.Depth, 9, 9.0f * scale, 16.0f * scale, 2.6f, 1.2f * scale, 1.0f);
+		SpawnBurst(e.Pos, e.Look, e.Depth, 11.0f * scale, 22.0f * scale, 16, 24.0f, 5.6f * scale);
+		SpawnBurst(e.Pos, EffectLook::Fire, e.Depth, 5.0f * scale, 9.0f * scale, 6, 13.0f, 4.0f * scale);
+		SpawnBurstSparks(e.Pos, EffectLook::Fire, (std::uint16_t)(e.Depth + 1), 16, 1.5f * scale, 5.5f * scale, 30.0f);
+		SpawnSmokeCloud(e.Pos, Vector2f(0.0f, -0.2f * scale), EffectLook::Smoke, (std::uint16_t)(e.Depth - 1), Vector2f(18.0f, 16.0f) * scale, 46.0f, 2, 0.5f, 11, 7.0f, true);
+	}
+
+	void EffectSystem::SpawnFlare(const EffectEvent& e)
+	{
+		const float scale = e.Scale;
+		if (Particle* p = AddParticle(ParticleKind::Glow, e.Pos, Vector2f::Zero, 12.0f, e.Look, e.Depth)) {
+			p->Size = 13.0f * scale;
+			p->Shade = 3;
+			p->Alpha = 0.5f;
+		}
+		AddFire(e.Pos, Vector2f::Zero, 8.0f, e.Look, e.Depth, 5.0f * scale, 3.6f * scale, 0.0f, 0);
+
+		// What's left of it is a crescent that curls up
+		const std::int32_t count = ScaleCount(7);
+		const float side = (_random.NextBool() ? 1.0f : -1.0f);
+		const float phase = _random.FastFloat(0.0f, fTwoPi);
+		for (std::int32_t i = 0; i < count; i++) {
+			const float k = (float)i / (float)count;
+			const float angle = phase + side * k * 2.8f;
+			if (Particle* p = AddFire(e.Pos + FromAngle(angle, 4.0f * scale), FromAngle(angle + side * fPiOver2, 0.45f * scale), 13.0f + 9.0f * k, e.Look, e.Depth,
+					(1.6f + 0.8f * k) * scale, 0.9f * scale, 0.02f, 2, 0.8f, 1.0f)) {
+				p->Curl = side * 0.09f;
+			}
+		}
+	}
+
+	void EffectSystem::SpawnSplash(const EffectEvent& e)
+	{
+		constexpr float Fall = 0.12f;
+		const float scale = e.Scale;
+		// Jets thrown up in a fan, the ones in the middle the highest, each falls back to the surface; water is denser than smoke
+		const std::int32_t jets = ScaleCount(15);
+		for (std::int32_t i = 0; i < jets; i++) {
+			const float side = ((float)i + 0.5f) / (float)jets * 2.0f - 1.0f;
+			const float rise = (2.2f - 1.3f * std::abs(side)) * _random.FastFloat(0.75f, 1.1f);
+			const Vector2f from = e.Pos + Vector2f(side * 5.0f * scale, 0.0f);
+			const Vector2f speed = Vector2f(side * 1.35f + _random.FastFloat(-0.15f, 0.15f), -rise) * scale;
+			for (std::int32_t j = 0; j < 3; j++) {
+				const float k = 1.0f - _random.FastFloat(0.1f, 0.18f) * (float)j;
+				if (Particle* p = AddPuff(from, speed * k, 2.0f * rise * k / Fall + 3.0f, e.Look, e.Depth,
+						(1.8f + 0.6f * (float)j) * scale, (3.2f + 1.2f * (float)j) * scale, 0.0f, 1.4f)) {
+					p->Gravity = Fall * scale;
+				}
+			}
+			if (Particle* p = AddParticle(ParticleKind::Mote, from, speed * 1.12f, 2.24f * rise / Fall, e.Look, e.Depth)) {
+				p->Gravity = Fall * scale;
+				p->Alpha = 0.8f;
+			}
+		}
+
+		// Foam pushed aside and the ripples it leaves
+		const std::int32_t foam = ScaleCount(10);
+		for (std::int32_t i = 0; i < foam; i++) {
+			const float side = ((float)i + 0.5f) / (float)foam * 2.0f - 1.0f;
+			AddPuff(e.Pos + Vector2f(side * 6.0f * scale, 0.0f), Vector2f(side * 1.5f * scale, 0.0f), _random.FastFloat(28.0f, 38.0f), e.Look, e.Depth,
+				2.6f * scale, 4.0f * scale, 0.07f, 1.4f);
+		}
+		for (std::int32_t i = 0; i < 2; i++) {
+			if (Particle* p = AddParticle(ParticleKind::Ripple, e.Pos + Vector2f(0.0f, 1.0f), Vector2f::Zero, 46.0f - 6.0f * (float)i, e.Look, e.Depth)) {
+				p->Age = -4.0f - 9.0f * (float)i;
+				p->Size = 8.0f * scale;
+				p->SizeEnd = (34.0f - 10.0f * (float)i) * scale;
 			}
 		}
 	}

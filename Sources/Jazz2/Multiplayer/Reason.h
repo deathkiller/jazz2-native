@@ -40,6 +40,7 @@ namespace Jazz2::Multiplayer
 		AssetStreamingNotAllowed,				/**< Downloading of assets is not allowed, but some assets are missing */
 		Idle,									/**< Inactivity */
 		ScriptsNotAllowed,						/**< The level has a script, but the client doesn't run scripts */
+		ServerIdentityMismatch,					/**< The server isn't the one the client wanted to connect to */
 
 		Count									/**< Count of supported reasons */
 	};

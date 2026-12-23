@@ -65,6 +65,9 @@ namespace Jazz2::Scripting
 		}
 
 	protected:
+		/** @brief Returns `true` if the player is still in the level */
+		bool HasPlayer() const;
+
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		LevelScriptLoader* _levelScripts;
 		Actors::Player* _player;

@@ -445,7 +445,7 @@ namespace Json
 			if (c == '\r' || c == '\n') {
 				++newLineCount;
 				++current_;
-				if (*current_ == '\n') {
+				if (current_ != end_ && *current_ == '\n') {
 					++current_;
 				}
 			} else if (c == ' ' || c == '\t') {

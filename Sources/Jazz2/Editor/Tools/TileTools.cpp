@@ -13,7 +13,7 @@
 #include "../Common/ToolMath.h"
 #include "../Events/EventPreviews.h"
 #include "../Input/ActionIds.h"
-#include "../Runtime/EditorCamera.h"
+#include "../../Rendering/FreeCamera.h"
 #include "../Runtime/TileDrawing.h"
 #include "../../UI/Windows/Dialogs.h"
 #include "../../UI/Windows/Surface.h"
@@ -1438,7 +1438,7 @@ namespace Jazz2::Editor
 
 	void HandTool::OnPointerDown(const ToolPointer& pointer)
 	{
-		if (EditorCamera* camera = _host.GetCamera()) {
+		if (Rendering::FreeCamera* camera = _host.GetCamera()) {
 			_dragging = true;
 			camera->BeginDrag(pointer.Screen);
 		}
@@ -1447,7 +1447,7 @@ namespace Jazz2::Editor
 	void HandTool::OnPointerMove(const ToolPointer& pointer)
 	{
 		if (_dragging) {
-			if (EditorCamera* camera = _host.GetCamera()) {
+			if (Rendering::FreeCamera* camera = _host.GetCamera()) {
 				camera->DragTo(pointer.Screen);
 			}
 		}
@@ -1457,7 +1457,7 @@ namespace Jazz2::Editor
 	{
 		if (_dragging) {
 			_dragging = false;
-			if (EditorCamera* camera = _host.GetCamera()) {
+			if (Rendering::FreeCamera* camera = _host.GetCamera()) {
 				camera->EndDrag();
 			}
 		}
@@ -1467,7 +1467,7 @@ namespace Jazz2::Editor
 	{
 		if (_dragging) {
 			_dragging = false;
-			if (EditorCamera* camera = _host.GetCamera()) {
+			if (Rendering::FreeCamera* camera = _host.GetCamera()) {
 				camera->EndDrag();
 			}
 		}

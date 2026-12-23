@@ -296,6 +296,16 @@ namespace ix
 		std::list<std::string> _chunks;
 
 		/**
+		 * @brief Size of all message fragments received so far, including a small overhead of each of them
+		 */
+		size_t _chunksSize = 0;
+
+		/**
+		 * @brief Maximum size of a received message, the connection is closed by a larger one
+		 */
+		size_t _maxMessageSize = kMaxClientMessageSize;
+
+		/**
 		 * @brief Kind of fragmented message (text or binary)
 		 */
 		MessageKind _fragmentedMessageKind;
@@ -309,6 +319,12 @@ namespace ix
 		 * @brief Fragment size (32K)
 		 */
 		static constexpr size_t kChunkSize = 1 << 15;
+
+		/**
+		 * @brief Maximum size of a message received by a client (64M) and by a server (256K)
+		 */
+		static constexpr size_t kMaxClientMessageSize = 1 << 26;
+		static constexpr size_t kMaxServerMessageSize = 1 << 18;
 
 		/**
 		 * @brief Underlying TCP socket

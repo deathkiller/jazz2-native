@@ -175,10 +175,10 @@ namespace Jazz2::Actors::Weapons
 			if (_renderer.IsDrawEnabled()) {
 				if (!effects->IsAttached(_effect)) {
 					// The powered-up flame burns blue
-					_effect = effects->CreateFlame(_pos, (_upgrades & 0x01) != 0 ? Effects::EffectLook::Volt : Effects::EffectLook::FireUpgraded,
+					_effect = effects->CreateFlame(GetDrawnPos(), (_upgrades & 0x01) != 0 ? Effects::EffectLook::Volt : Effects::EffectLook::FireUpgraded,
 						_renderer.GetLayer());
 				}
-				effects->UpdateAttached(_effect, _pos);
+				effects->UpdateAttached(_effect, GetDrawnPos());
 				// Fewer drops as the flame dies down, none in its last moments
 				float progress = (_renderer.AnimDuration > 0.0f ? _renderer.AnimTime / _renderer.AnimDuration : 0.0f);
 				effects->SetAttachedIntensity(_effect, (0.65f - progress) / 0.25f);

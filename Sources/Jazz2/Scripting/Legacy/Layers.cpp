@@ -1773,12 +1773,6 @@ namespace Jazz2::Scripting
 		if (!tileMap->AppendTileSet(name, std::uint16_t(firstTileId), std::uint16_t(tileCount), nullptr, colors.get())) {
 			return false;
 		}
-		// What scripts read of the tiles is in the same colors (see ResolveTileSetPixels())
-		std::size_t partCount = tileMap->_tileSets.size();
-		if (_tileSetPixels.size() < partCount) {
-			_tileSetPixels.resize(partCount);
-		}
-		_tileSetPixels[partCount - 1].TrueColorPalette = Death::move(colors);
 		numberOfTiles = std::uint32_t(tileMap->GetLoadedTileCount());
 
 		std::uint8_t paletteColors[ContentResolver::ColorsPerPalette * 3];
@@ -2135,8 +2129,8 @@ namespace Jazz2::Scripting
 									}
 								}
 							}
-							if (pixels.TrueColorPalette != nullptr) {
-								MakeTrueColorTiles(*data, pixels.TrueColorPalette.get());
+							if (part.TrueColorPalette != nullptr) {
+								MakeTrueColorTiles(*data, part.TrueColorPalette.get());
 							}
 							// The images the level replaces (MLLE edited tiles) are what JJ2+ reads of the tiles
 							for (const Formats::TileDiffuseOverride& tile : _levelHandler->_tileDiffuseOverrides) {

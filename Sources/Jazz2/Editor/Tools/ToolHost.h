@@ -21,6 +21,11 @@ namespace Jazz2::UI::Windows
 	class Surface;
 }
 
+namespace Jazz2::Rendering
+{
+	class FreeCamera;
+}
+
 namespace Jazz2::Editor
 {
 #ifndef DOXYGEN_GENERATING_OUTPUT
@@ -29,7 +34,6 @@ namespace Jazz2::Editor
 #endif
 
 	class EditCommand;
-	class EditorCamera;
 	class EventPreviews;
 	class EventSelection;
 	class LevelDocument;
@@ -84,7 +88,7 @@ namespace Jazz2::Editor
 		/** @brief Returns the shown level, or `nullptr` */
 		virtual Tiles::TileMap* GetTileMap() = 0;
 		/** @brief Returns the camera, or `nullptr` */
-		virtual EditorCamera* GetCamera() = 0;
+		virtual Rendering::FreeCamera* GetCamera() = 0;
 		/** @brief Returns what draws events */
 		virtual EventPreviews& GetEventPreviews() = 0;
 		/** @brief Returns the time animations of the interface are at */

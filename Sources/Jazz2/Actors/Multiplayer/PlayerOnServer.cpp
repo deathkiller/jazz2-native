@@ -10,7 +10,7 @@
 namespace Jazz2::Actors::Multiplayer
 {
 	PlayerOnServer::PlayerOnServer()
-		: _lastAttackerTimeout(0.0f), _canTakeDamage(true), _justWarped(false), _bumpCooldown(0.0f), _bumpInitialized(false),
+		: _lastAttackerTimeout(0.0f), _canTakeDamage(true), _untouchableTime(0.0f), _justWarped(false), _bumpCooldown(0.0f), _bumpInitialized(false),
 			_sugarRushLastSent(false), _gemsLostOnHit(3), _respawnHealth(0)
 	{
 	}
@@ -37,6 +37,17 @@ namespace Jazz2::Actors::Multiplayer
 			_lastAttackerTimeout -= timeMult;
 			if (_lastAttackerTimeout <= 0.0f) {
 				_lastAttacker = nullptr;
+			}
+		}
+
+		// The owning client acknowledges a respawn once it finishes it too, but it can't stay untouchable by not doing so
+		constexpr float MaxUntouchableTime = 5.0f * FrameTimer::FramesPerSecond;
+		if DEATH_LIKELY(_canTakeDamage) {
+			_untouchableTime = 0.0f;
+		} else if (_health > 0) {
+			_untouchableTime += timeMult;
+			if (_untouchableTime >= MaxUntouchableTime) {
+				_canTakeDamage = true;
 			}
 		}
 

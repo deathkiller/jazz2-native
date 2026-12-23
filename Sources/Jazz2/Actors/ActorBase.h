@@ -626,6 +626,8 @@ namespace Jazz2::Actors
 			std::int32_t CurrentFrame;
 			/** @brief Whether the animation is paused */
 			bool AnimPaused;
+			/** @brief Counts the animations that were started, the only sign that the same one was started again */
+			std::uint8_t AnimStarts;
 
 			/** @brief Initializes the renderer to the specified renderer type */
 			void Initialize(ActorRendererType type);
@@ -975,8 +977,8 @@ namespace Jazz2::Actors
 		void CreateParticleDebrisOnPerish(ActorBase* collider);
 		/** @overload */
 		void CreateParticleDebrisOnPerish(ParticleDebrisEffect effect, Vector2f speed);
-		/** @brief Creates a sprite debris, its pieces keep @p elasticity of their speed on bounce */
-		void CreateSpriteDebris(AnimState state, std::int32_t count, float elasticity = 0.8f);
+		/** @brief Creates a sprite debris, its pieces keep @p elasticity of their speed on bounce and may vanish once they come to rest */
+		void CreateSpriteDebris(AnimState state, std::int32_t count, float elasticity = 0.8f, bool vanishAtRest = false);
 		/** @brief Returns scale of ice shrapnels */
 		virtual float GetIceShrapnelScale() const;
 
@@ -986,6 +988,8 @@ namespace Jazz2::Actors
 		bool SetAnimation(AnimState state, bool skipAnimation = false);
 		/** @brief Pauses the current animation on the specified frame, for objects that count their frames themselves */
 		void SetAnimationFrame(std::int32_t frame);
+		/** @brief Moves the current animation to the specified frame, unlike @ref SetAnimationFrame() it goes on from there */
+		void ContinueAnimationFrom(std::int32_t frame);
 		/** @brief Sets a transition animation of the object */
 		bool SetTransition(AnimState state, bool cancellable, Function<void()>&& callback = {});
 		/** @brief Cancels a cancellable transition */

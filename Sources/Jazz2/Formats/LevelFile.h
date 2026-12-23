@@ -238,7 +238,7 @@ namespace Jazz2::Formats
 	{
 		/** @brief The 8-bit tiles are remapped to the level palette, by @ref Remapping or @ref AlternatePalette */
 		static constexpr std::uint8_t Remapped = 0x01;
-		/** @brief The tile set has true color tiles */
+		/** @brief The tiles are in true color, the 8-bit ones of a tile set file in its own palette or, if @ref Remapped, in @ref AlternatePalette */
 		static constexpr std::uint8_t TrueColor = 0x02;
 		/** @brief The tile set is stored in the level itself, in @ref Data, its tiles aren't in any tile set file */
 		static constexpr std::uint8_t Embedded = 0x04;

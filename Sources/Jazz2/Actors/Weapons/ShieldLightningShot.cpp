@@ -118,9 +118,9 @@ namespace Jazz2::Actors::Weapons
 		if (auto* effects = _levelHandler->GetEffects()) {
 			if (_renderer.IsDrawEnabled()) {
 				if (!effects->IsAttached(_effect)) {
-					_effect = effects->CreatePlasma(_pos, PlasmaRadius, _renderer.GetLayer());
+					_effect = effects->CreatePlasma(GetDrawnPos(), PlasmaRadius, _renderer.GetLayer());
 				}
-				effects->UpdateAttached(_effect, _pos);
+				effects->UpdateAttached(_effect, GetDrawnPos());
 			}
 		}
 

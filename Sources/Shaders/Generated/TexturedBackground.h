@@ -48,7 +48,13 @@ void main()
 
 #if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
 	inline constexpr char TexturedBackground_Vs100[] =
-R"__SHDR__(attribute vec2 aQuadCorner;
+R"__SHDR__(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define SHARED_PRECISION highp
+#else
+#define SHARED_PRECISION mediump
+#endif
+attribute vec2 aQuadCorner;
 #line 1
 
 uniform mat4 uProjectionMatrix;
@@ -65,9 +71,9 @@ varying vec4 vColor;
 varying vec4 vWarpTerms;
 
 uniform vec2 uViewSize;
-uniform vec2 uCameraPos;
+uniform SHARED_PRECISION vec2 uCameraPos;
 
-uniform vec4 uHorizonOffset;
+uniform SHARED_PRECISION vec4 uHorizonOffset;
 
 #define PLUS_DEPTH 15360.0
 #define PLUS_SCALE 60.0
@@ -317,7 +323,13 @@ void main()
 
 #if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
 	inline constexpr char TexturedBackground_DITHER_Vs100[] =
-R"__SHDR__(attribute vec2 aQuadCorner;
+R"__SHDR__(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define SHARED_PRECISION highp
+#else
+#define SHARED_PRECISION mediump
+#endif
+attribute vec2 aQuadCorner;
 #line 1
 
 uniform mat4 uProjectionMatrix;
@@ -334,9 +346,9 @@ varying vec4 vColor;
 varying vec4 vWarpTerms;
 
 uniform vec2 uViewSize;
-uniform vec2 uCameraPos;
+uniform SHARED_PRECISION vec2 uCameraPos;
 
-uniform vec4 uHorizonOffset;
+uniform SHARED_PRECISION vec4 uHorizonOffset;
 
 #define PLUS_DEPTH 15360.0
 #define PLUS_SCALE 60.0
@@ -636,7 +648,13 @@ void main()
 
 #if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
 	inline constexpr char TexturedBackground_KEYED_Vs100[] =
-R"__SHDR__(attribute vec2 aQuadCorner;
+R"__SHDR__(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define SHARED_PRECISION highp
+#else
+#define SHARED_PRECISION mediump
+#endif
+attribute vec2 aQuadCorner;
 #line 1
 
 uniform mat4 uProjectionMatrix;
@@ -653,15 +671,15 @@ varying vec4 vColor;
 varying vec4 vWarpTerms;
 
 uniform vec2 uViewSize;
-uniform vec2 uCameraPos;
+uniform SHARED_PRECISION vec2 uCameraPos;
 
-uniform vec4 uHorizonOffset;
+uniform SHARED_PRECISION vec4 uHorizonOffset;
 
 uniform sampler2D uTextureBehind;
-uniform vec2 uTargetSizeInv;
-uniform vec4 uKeyColor;
-uniform float uOpacity;
-uniform float uBlendMode;
+uniform SHARED_PRECISION vec2 uTargetSizeInv;
+uniform SHARED_PRECISION vec4 uKeyColor;
+uniform SHARED_PRECISION float uOpacity;
+uniform SHARED_PRECISION float uBlendMode;
 
 #define PLUS_DEPTH 15360.0
 #define PLUS_SCALE 60.0
@@ -1124,7 +1142,13 @@ void main()
 
 #if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
 	inline constexpr char TexturedBackground_PLUS_Vs100[] =
-R"__SHDR__(attribute vec2 aQuadCorner;
+R"__SHDR__(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define SHARED_PRECISION highp
+#else
+#define SHARED_PRECISION mediump
+#endif
+attribute vec2 aQuadCorner;
 #line 1
 
 uniform mat4 uProjectionMatrix;
@@ -1141,9 +1165,9 @@ varying vec4 vColor;
 varying vec4 vWarpTerms;
 
 uniform vec2 uViewSize;
-uniform vec2 uCameraPos;
+uniform SHARED_PRECISION vec2 uCameraPos;
 
-uniform vec4 uHorizonOffset;
+uniform SHARED_PRECISION vec4 uHorizonOffset;
 
 #define PLUS_DEPTH 15360.0
 #define PLUS_SCALE 60.0
@@ -1385,7 +1409,13 @@ void main()
 
 #if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
 	inline constexpr char TexturedBackground_PLUS_DITHER_Vs100[] =
-R"__SHDR__(attribute vec2 aQuadCorner;
+R"__SHDR__(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define SHARED_PRECISION highp
+#else
+#define SHARED_PRECISION mediump
+#endif
+attribute vec2 aQuadCorner;
 #line 1
 
 uniform mat4 uProjectionMatrix;
@@ -1402,9 +1432,9 @@ varying vec4 vColor;
 varying vec4 vWarpTerms;
 
 uniform vec2 uViewSize;
-uniform vec2 uCameraPos;
+uniform SHARED_PRECISION vec2 uCameraPos;
 
-uniform vec4 uHorizonOffset;
+uniform SHARED_PRECISION vec4 uHorizonOffset;
 
 #define PLUS_DEPTH 15360.0
 #define PLUS_SCALE 60.0
@@ -1696,7 +1726,13 @@ void main()
 
 #if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
 	inline constexpr char TexturedBackground_PLUS_KEYED_Vs100[] =
-R"__SHDR__(attribute vec2 aQuadCorner;
+R"__SHDR__(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define SHARED_PRECISION highp
+#else
+#define SHARED_PRECISION mediump
+#endif
+attribute vec2 aQuadCorner;
 #line 1
 
 uniform mat4 uProjectionMatrix;
@@ -1713,15 +1749,15 @@ varying vec4 vColor;
 varying vec4 vWarpTerms;
 
 uniform vec2 uViewSize;
-uniform vec2 uCameraPos;
+uniform SHARED_PRECISION vec2 uCameraPos;
 
-uniform vec4 uHorizonOffset;
+uniform SHARED_PRECISION vec4 uHorizonOffset;
 
 uniform sampler2D uTextureBehind;
-uniform vec2 uTargetSizeInv;
-uniform vec4 uKeyColor;
-uniform float uOpacity;
-uniform float uBlendMode;
+uniform SHARED_PRECISION vec2 uTargetSizeInv;
+uniform SHARED_PRECISION vec4 uKeyColor;
+uniform SHARED_PRECISION float uOpacity;
+uniform SHARED_PRECISION float uBlendMode;
 
 #define PLUS_DEPTH 15360.0
 #define PLUS_SCALE 60.0

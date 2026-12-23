@@ -914,6 +914,7 @@ Transforms (vertex-vs-fragment aware, comment-aware, whole-identifier):
 | `texture(` / `textureLod(` | `texture2D(` / `texture2DLod(` |
 | `#ifdef GL_ES … #endif` | **unwrapped** — `GL_ES` is predefined under `#version 100`, so the fragment `precision <p> float;` prologue becomes unconditional |
 | `flat` interpolation qualifier | dropped (ES2 has none) |
+| `uniform T name;` (vertex, declared in a `precision highp;` fragment stage too) | `uniform SHARED_PRECISION T name;` — `highp`, or `mediump` where `GL_FRAGMENT_PRECISION_HIGH` is not defined and the fragment stage falls back to it; both declarations must have the same precision, or a strict ES2 linker rejects the program. Applied when a header is emitted, so `--essl100-check` doesn't show it |
 
 ### Batching and the ES2 rewrites
 

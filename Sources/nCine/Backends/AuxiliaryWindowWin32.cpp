@@ -83,7 +83,7 @@ namespace nCine::Backends
 		}
 	}
 
-	bool SetupAuxiliaryWindowWin32(void* hwnd, void* mainHwnd, bool popup, bool passThrough)
+	bool SetupAuxiliaryWindowWin32(void* hwnd, void* mainHwnd, bool popup, bool passThrough, void* ownerHwnd)
 	{
 		HWND window = static_cast<HWND>(hwnd);
 		if (window == nullptr) {
@@ -94,12 +94,14 @@ namespace nCine::Backends
 			::SetPropW(window, OriginalProcProperty, reinterpret_cast<HANDLE>(original));
 		}
 
-		// Owned by the main window, it stays in front of it; an owned window isn't on the taskbar unless it's asked for
-		if (mainHwnd != nullptr) {
-			::SetWindowLongPtrW(window, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(mainHwnd));
+		// Owned by the main window or the one it's shown from, it stays in front of it; an owned window isn't on the taskbar
+		// unless it's asked for
+		void* owner = (ownerHwnd != nullptr ? ownerHwnd : mainHwnd);
+		if (owner != nullptr) {
+			::SetWindowLongPtrW(window, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
 		}
 		LONG_PTR exStyle = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
-		if (popup) {
+		if (popup || ownerHwnd != nullptr) {
 			exStyle = (exStyle | WS_EX_TOOLWINDOW) & ~LONG_PTR(WS_EX_APPWINDOW);
 		} else {
 			exStyle = (exStyle | WS_EX_APPWINDOW) & ~LONG_PTR(WS_EX_TOOLWINDOW);

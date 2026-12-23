@@ -521,8 +521,8 @@ namespace Jazz2::Actors
 		bool SpawnBird(std::uint8_t type, Vector2f pos);
 		/** @brief Takes back a bird companion restored from a level state, `false` if the player already has one */
 		bool RestoreBird(const std::shared_ptr<Environment::Bird>& bird);
-		/** @brief Disables controls for specified time */
-		bool DisableControllable(float timeout);
+		/** @brief Moves the player to the position and holds it there without control for specified time */
+		virtual bool HoldAt(Vector2f pos, float time);
 		/** @brief Sets checkpoint */
 		void SetCheckpoint(Vector2f pos, float ambientLight);
 		/** @brief Returns the ambient light intensity currently applied to this player */
@@ -1312,6 +1312,9 @@ namespace Jazz2::Actors
 		float _tubeWaitLeft;
 		Vector2i _tubeWaitTile;
 		float _controllableTimeout = 0.0f;
+		// Frames for which something still holds the player in place, see HoldAt(), and where
+		float _holdTimeLeft = 0.0f;
+		Vector2f _holdPos;
 		// Outside RevUpState because it carries over between wind-ups
 		float _revUpSparkCooldown = 0.0f;
 		// Position in the vine's idle cycle
@@ -1585,6 +1588,8 @@ namespace Jazz2::Actors
 		bool SetPlayerTransition(AnimState state, bool cancellable, bool removeControl, SpecialMoveType specialMove, Function<void()>&& callback = {});
 		/** @brief Returns `true` if the player should freefall */
 		bool CanFreefall();
+		/** @brief Lets a player held by @ref HoldAt() go at once */
+		void EndHold();
 		/** @brief Ends active damaging move */
 		void EndDamagingMove();
 
@@ -2035,6 +2040,8 @@ namespace Jazz2::Actors
 		void UpdateDashState(float timeMult);
 		// Clears non-Reforged movement state that outlives a frame, on respawn or warp
 		void ResetLegacyMovementState();
+		// Keeps a held player where it is, or lets it go
+		void UpdateHold(float timeMult);
 		// Makes the rise of a launch other than a jump slow as after a released jump
 		void OnThrown();
 		// Returns true while a horizontal pole, a blast or an enemy carries the player, who can't jump then outside of Reforged

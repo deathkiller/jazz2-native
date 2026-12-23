@@ -163,6 +163,7 @@ namespace Jazz2::UI::Menu
 				// camera handles poorly, so it's enabled even with the legacy preset when the view is that small
 				PreferencesCache::EnableReforgedCamera = (reforged || IsSmallView(_root->GetViewSize()));
 				PreferencesCache::EnableReforgedHUD = reforged;
+				PreferencesCache::VolumetricEffects = reforged;
 				PreferencesCache::EnableLedgeClimb = reforged;
 				PreferencesCache::Save();
 				_root->LeaveSection();

@@ -1,4 +1,4 @@
-// Copyright © 2013-2024 Google Inc. All Rights Reserved.
+﻿// Copyright © 2013-2024 Google Inc. All Rights Reserved.
 // Copyright © 2024-2026 Dan R.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -3746,7 +3746,8 @@ namespace Death { namespace Backward {
 			sym.sym.SizeOfStruct = sizeof(SYMBOL_INFO);
 			sym.sym.MaxNameLen = MaxSymbolLength;
 
-			char name[256];
+			// With space for the parentheses, strcat_s() fails if they don't fit and long names of templates are common
+			char name[256 + 2];
 			if (::SymFromAddr(process, (ULONG64)t.Address, &displacement, &sym.sym)) {
 				::UnDecorateSymbolName(sym.sym.Name, (PSTR)name, 256, UNDNAME_COMPLETE);
 				strcat_s(name, "()");
@@ -5087,20 +5088,21 @@ namespace Death { namespace Backward {
 			return 0;
 		}
 
+		// The process is broken after a crash, so exit() with its destructors of static objects could crash or hang again
 		static inline void Terminator() {
 			GetSingleton()->CrashHandler(SignalSkipFrames);
-			::exit(ExceptionExitCode);
+			::_exit(ExceptionExitCode);
 		}
 
 		static inline void SignalHandler(int) {
 			GetSingleton()->CrashHandler(SignalSkipFrames);
-			::exit(ExceptionExitCode);
+			::_exit(ExceptionExitCode);
 		}
 
 #	if _MSC_VER >= 1400
 		static inline void __cdecl InvalidParameterHandler(const wchar_t* expression, const wchar_t* function, const wchar_t* file, std::uint32_t line, std::uintptr_t reserved) {
 			GetSingleton()->CrashHandler(SignalSkipFrames);
-			::exit(ExceptionExitCode);
+			::_exit(ExceptionExitCode);
 		}
 #	endif
 
@@ -5125,6 +5127,11 @@ namespace Death { namespace Backward {
 		DEATH_NEVER_INLINE void CrashHandler(std::int32_t skip, EXCEPTION_POINTERS* info = nullptr) {
 			auto* _this = GetSingleton();
 			auto& context = _this->_context;
+
+			if (::GetCurrentThreadId() == ::GetThreadId(_this->_reporterThread)) {
+				// Writing the report failed too, waiting until it finishes would never end
+				::TerminateProcess(::GetCurrentProcess(), ExceptionExitCode);
+			}
 
 			{
 				std::unique_lock<std::mutex> lk(_this->_lock);

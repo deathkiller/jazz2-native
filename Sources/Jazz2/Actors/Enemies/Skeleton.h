@@ -35,6 +35,8 @@ namespace Jazz2::Actors::Enemies
 
 	private:
 		static constexpr float DefaultSpeed = TicksPerFrame;
+		/** @brief Fraction of speed its bones keep when they bounce */
+		static constexpr float BoneElasticity = 0.5f;
 		/** @brief Fewest bones it bursts into, besides the skull */
 		static constexpr std::int32_t MinBoneCount = 31;
 		/** @brief Most bones it bursts into, besides the skull */

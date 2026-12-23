@@ -76,7 +76,7 @@ namespace Jazz2::UI::Menu
 				_isDirty = true;
 			})->ArrowSpacing = WideArrowSpacing;
 #if defined(RHI_CAP_SHADERS) && defined(RHI_CAP_FRAMEBUFFERS)
-		// Procedural weapon effects, drawn only by backends with programmable shaders (see Effects::EffectSystem)
+		// Procedural effects of weapons and explosions, drawn only by backends with programmable shaders (see Effects::EffectSystem)
 		// TRANSLATORS: Menu item in Options > Gameplay > Enhancements section
 		list->Add<ChoiceItem>(_("Volumetric Effects"),
 			// TRANSLATORS: Option for on/off items in Options > Gameplay > Enhancements section

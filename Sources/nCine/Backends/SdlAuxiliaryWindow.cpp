@@ -77,8 +77,8 @@ namespace nCine::Backends
 	{
 		Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | NCINE_SDL_HIGHDPI;
 #if !defined(DEATH_TARGET_WINDOWS)
-		// On Windows the window is given its place by SetupAuxiliaryWindowWin32(), elsewhere a popup stays off the taskbar this way
-		if (desc.Popup) {
+		// On Windows the window is given its place by SetupAuxiliaryWindowWin32(), elsewhere it stays off the taskbar this way
+		if (desc.Popup || desc.Owner != nullptr) {
 #	if defined(WITH_SDL3)
 			flags |= SDL_WINDOW_UTILITY;
 #	else
@@ -111,11 +111,15 @@ namespace nCine::Backends
 		WindowCount++;
 		UpdateFocusClickThrough();
 
+		SDL_Window* owner = (desc.Owner != nullptr ? static_cast<SdlAuxiliaryWindow*>(desc.Owner)->_window : nullptr);
 #if defined(DEATH_TARGET_WINDOWS)
-		_roundedCorners = SetupAuxiliaryWindowWin32(GetNativeWindow(_window), GetNativeWindow(SdlGfxDevice::GetWindowHandle()), desc.Popup, desc.PassThrough);
+		_roundedCorners = SetupAuxiliaryWindowWin32(GetNativeWindow(_window), GetNativeWindow(SdlGfxDevice::GetWindowHandle()), desc.Popup, desc.PassThrough,
+			owner != nullptr ? GetNativeWindow(owner) : nullptr);
 #elif defined(WITH_SDL3)
-		// In front of the main window
-		SDL_SetWindowParent(_window, SdlGfxDevice::GetWindowHandle());
+		// In front of the main window, or of the one it's shown from
+		SDL_SetWindowParent(_window, owner != nullptr ? owner : SdlGfxDevice::GetWindowHandle());
+#else
+		static_cast<void>(owner);
 #endif
 
 		RHI::AuxiliarySwapchainDesc native;

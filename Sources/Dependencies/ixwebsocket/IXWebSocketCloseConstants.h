@@ -23,9 +23,11 @@ namespace ix
 		static const uint16_t kAbnormalCloseCode;
 		static const uint16_t kProtocolErrorCode;
 		static const uint16_t kNoStatusCodeErrorCode;
+		static const uint16_t kMessageTooBigCode;
 		static const uint16_t kInvalidFramePayloadData;
 
 		static const std::string kNormalClosureMessage;
+		static const std::string kMessageTooBigMessage;
 		static const std::string kInternalErrorMessage;
 		static const std::string kAbnormalCloseMessage;
 		static const std::string kPingTimeoutMessage;

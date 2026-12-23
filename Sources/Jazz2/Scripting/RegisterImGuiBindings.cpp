@@ -128,14 +128,14 @@ namespace Jazz2::Scripting
 			ImGui::TextUnformatted(n.data()); }), asCALL_CDECL);
 		// TODO
 		engine->RegisterGlobalFunction("void TextColored(const Color&in, const string&in)", asFUNCTION(+[](const Colorf& c, const String& n) {
-			ImGui::TextColored(c, n.data()); }), asCALL_CDECL);
+			ImGui::TextColored(c, "%s", n.data()); }), asCALL_CDECL);
 		engine->RegisterGlobalFunction("void TextWrapped(const string&in)", asFUNCTION(+[](const String& n) {
-			ImGui::TextWrapped(n.data()); }), asCALL_CDECL);
+			ImGui::TextWrapped("%s", n.data()); }), asCALL_CDECL);
 		engine->RegisterGlobalFunction("void LabelText(const string&in, const string&in)", asFUNCTION(+[](const String& l, const String& n) { 
-			ImGui::LabelText(l.data(), n.data()); }), asCALL_CDECL);
+			ImGui::LabelText(l.data(), "%s", n.data()); }), asCALL_CDECL);
 		engine->RegisterGlobalFunction("void Bullet()", asFUNCTIONPR(ImGui::Bullet, (), void), asCALL_CDECL);
 		engine->RegisterGlobalFunction("void BulletText(const string&in)", asFUNCTION(+[](const String& n) { 
-			ImGui::BulletText(n.data()); }), asCALL_CDECL);
+			ImGui::BulletText("%s", n.data()); }), asCALL_CDECL);
 
 		// Widgets: Main
 		engine->RegisterGlobalFunction("bool Button(const string&in, const vec2&in = vec2(0,0))", asFUNCTION(+[](const String& n, const Vector2f& v) {
@@ -298,7 +298,7 @@ namespace Jazz2::Scripting
 		engine->RegisterGlobalFunction("bool BeginTooltip()", asFUNCTIONPR(ImGui::BeginTooltip, (), bool), asCALL_CDECL);
 		engine->RegisterGlobalFunction("void EndTooltip()", asFUNCTIONPR(ImGui::EndTooltip, (), void), asCALL_CDECL);
 		engine->RegisterGlobalFunction("void SetTooltip(const string&in)", asFUNCTION(+[](const String& t) {
-			ImGui::SetTooltip(t.data()); }), asCALL_CDECL);
+			ImGui::SetTooltip("%s", t.data()); }), asCALL_CDECL);
 
 		// Menus (disabled for now)
 		/*engine->RegisterGlobalFunction("bool BeginMainMenuBar()", asFUNCTIONPR(+[]() { return ImGui::BeginMainMenuBar(); }, (), bool), asCALL_CDECL);

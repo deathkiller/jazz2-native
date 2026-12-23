@@ -64,10 +64,6 @@ namespace Jazz2::Editor
 					return "outline 1; fill n: M3 2.6 Q3 1.4 4.1 2 L14.4 7.4 Q15.4 8 14.4 8.6 L4.1 14 Q3 14.6 3 13.4 Z; "
 						"stroke N 1.2 round: M5 13.2 L13.6 8.6; stroke m 1.2 round: M4.2 3.6 V9.5; fill w: circle 5 4.6 0.7";
 				case EditorIcon::Stop: return "fill #: rect 3 3 10 9 0.6";
-				case EditorIcon::ZoomIn:
-					return "stroke # 1.5: circle 7 6.5 5; stroke # 2 round: M11.2 10.7 L14.5 14; "
-						"stroke # 1.5 round: M7 4.3 V8.7 M4.8 6.5 H9.2";
-				case EditorIcon::ZoomOut: return "stroke # 1.5: circle 7 6.5 5; stroke # 2 round: M11.2 10.7 L14.5 14; stroke # 1.5 round: M4.8 6.5 H9.2";
 				case EditorIcon::Fit:
 					return "stroke # 1: M2.5 5.5 V2.5 H5.5 M10.5 2.5 H13.5 V5.5 M13.5 10.5 V13.5 H10.5 M5.5 13.5 H2.5 V10.5; "
 						"stroke # 1.1 round: M4 4 L5.6 5.6 M12 4 L10.4 5.6 M12 12 L10.4 10.4 M4 12 L5.6 10.4; "
@@ -215,18 +211,6 @@ namespace Jazz2::Editor
 				case EditorIcon::Pencil:
 					return "stroke # 2.2: M11.3 3 L10 4.3 M9.1 5.2 L4.4 9.9; stroke # 2.2 0.45: M10 4.3 L9.1 5.2; "
 						"fill #: M3.62 9.12 L5.18 10.68 L2.1 12.2 Z";
-				case EditorIcon::LevelFile:
-					return "fill # 0.12: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z; "
-						"stroke # 1 miter: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z M9.5 1.5 V4.5 H12.5; fill #: M9.5 1.5 L12.5 4.5 H9.5 Z; "
-						"fill #: circle 6.3 5.8 1.3; "
-						"fill #: M3.5 10.4 Q5.4 8.4 7.4 10 Q8.6 10.9 9.8 10.2 Q11.2 9.4 12.5 9.8 V14.5 H3.5 Z";
-				case EditorIcon::ScriptedLevelFile:
-					return "fill # 0.12: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z; "
-						"stroke # 1 miter: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z M9.5 1.5 V4.5 H12.5; fill #: M9.5 1.5 L12.5 4.5 H9.5 Z; "
-						"fill #: circle 6.3 5.8 1.3; "
-						"fill #: M3.5 10.4 Q5.4 8.4 7.4 10 Q8.6 10.9 9.8 10.2 Q11.2 9.4 12.5 9.8 V14.5 H3.5 Z; "
-						"clear: rect 6.9 6.9 10 10 2.4; fill #: rect 8 7.9 8 8.1 1.8; "
-						"clear: M9 10.4 L9.85 9.55 L12.3 12 L9.85 14.45 L9 13.6 L10.6 12 Z; clear: rect 12.4 13.4 2.2 1.1";
 				case EditorIcon::BrokenFile:
 					return "fill # 0.12: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z; "
 						"stroke # 1 miter: M3.5 1.5 H9.5 L12.5 4.5 V14.5 H3.5 Z M9.5 1.5 V4.5 H12.5; fill #: M9.5 1.5 L12.5 4.5 H9.5 Z; "

@@ -10,6 +10,38 @@
 namespace Jazz2::Actors::Multiplayer
 {
 	/**
+		@brief How the server shows an object, see @ref RemoteActor::SyncAnimationWithServer()
+
+		An object can stop its animation on a frame, change how long it lasts or start it again, so its state alone
+		isn't enough to show the same on the clients.
+	*/
+	struct RemotedAnimation {
+		/** @brief The longest an animation can last in milliseconds */
+		static constexpr std::uint32_t MaxDurationMs = 600000;
+
+		/** @brief State of the animation or the transition */
+		AnimState State;
+		/** @brief Frame that was shown when it was sent */
+		std::uint32_t Frame;
+		/** @brief How long the animation lasts in milliseconds, 0 if as long as its metadata say */
+		std::uint32_t DurationMs;
+		/** @brief Changes whenever an animation is started, see @ref ActorBase::ActorRenderer::AnimStarts */
+		std::uint8_t Starts;
+		/** @brief Whether it's shown only once */
+		bool IsTransition;
+		/** @brief Rotation in radians */
+		float Rotation;
+		/** @brief Horizontal scale */
+		float ScaleX;
+		/** @brief Vertical scale */
+		float ScaleY;
+		/** @brief Opacity */
+		float Alpha;
+		/** @brief Renderer type */
+		ActorRendererType RendererType;
+	};
+
+	/**
 		@brief Remote object in online session
 		
 		A generic actor whose transform, animation and miscellaneous state are synchronized from a remote authority
@@ -40,10 +72,12 @@ namespace Jazz2::Actors::Multiplayer
 		void SetPlayerColor(std::uint32_t furColor);
 		/** @brief Changes the metadata (e.g., on character change), keeping the current recolor applied */
 		void ChangeMetadata(StringView path);
-		/** @brief Synchronizes the position with the server */
-		void SyncPositionWithServer(Vector2f pos);
+		/** @brief Synchronizes the position with the server, @p sentTime is when the actor was there, see @ref StateInterpolationBuffer::Now() */
+		void SyncPositionWithServer(Vector2f pos, std::int64_t sentTime);
+		/** @brief The same, but the actor jumped there at the time, nothing is shown between both places */
+		void WarpPositionWithServer(Vector2f pos, std::int64_t sentTime);
 		/** @brief Synchronizes the animation and transform with the server, on the main thread only (it may switch the shader) */
-		void SyncAnimationWithServer(AnimState anim, float rotation, float scaleX, float scaleY, Actors::ActorRendererType rendererType);
+		void SyncAnimationWithServer(const RemotedAnimation& animation, bool isPaused);
 		/** @brief Synchronizes miscellaneous state flags with the server */
 		void SyncMiscWithServer(std::uint8_t flags);
 		/**
@@ -72,6 +106,9 @@ namespace Jazz2::Actors::Multiplayer
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		StateInterpolationBuffer _stateBuffer;
 		AnimState _lastAnim;
+		// Start of the animation shown last, -1 if the server hasn't sent any yet
+		std::int32_t _lastAnimStarts;
+		bool _isTransitionShown;
 		bool _isAttachedLocally;
 		// Set by subclasses that replay the actor's visuals themselves (the sprite stays draw-disabled): keeps
 		// position interpolation active, which is otherwise collapsed on every push while the renderer is hidden,

@@ -61,6 +61,7 @@ namespace Jazz2::Actors::Multiplayer
 		void WarpToPosition(Vector2f pos, WarpFlags flags) override;
 		void EnableFlyCheat(bool active) override;
 		bool Freeze(float timeLeft) override;
+		bool HoldAt(Vector2f pos, float time) override;
 		void SetInvulnerability(float timeLeft, InvulnerableType type) override;
 
 		void AddScore(std::int32_t amount) override;
@@ -74,8 +75,8 @@ namespace Jazz2::Actors::Multiplayer
 		void EmitWeaponFlare() override;
 		void SetCurrentWeapon(WeaponType weaponType, SetCurrentWeaponReason reason) override;
 
-		/** @brief Synchronizes the player with server */
-		void SyncWithServer(Vector2f pos, Vector2f speed, PlayerFlags flags);
+		/** @brief Synchronizes the player with server, @p clientTime is when the client sent it by its own clock, in microseconds */
+		void SyncWithServer(Vector2f pos, Vector2f speed, PlayerFlags flags, std::int64_t clientTime);
 
 		/** @brief Forcefully resynchronizes the player with server (e.g., after respawning or warping) */
 		void ForceResyncWithServer(Vector2f pos, Vector2f speed);
@@ -86,6 +87,10 @@ namespace Jazz2::Actors::Multiplayer
 		Vector2f GetDisplayPos() const {
 			return _displayPos;
 		}
+		/** @brief Returns the interpolated position the player is drawn at in the given time, see @ref StateInterpolationBuffer::Now() */
+		Vector2f GetDisplayPosAt(std::int64_t now) const;
+		/** @brief Draws the player where it is right now, after it was moved elsewhere */
+		void ResetDisplayPos();
 
 		Vector2f GetDrawnPosOffset() const override {
 			return _displayPos - _pos;
@@ -94,6 +99,7 @@ namespace Jazz2::Actors::Multiplayer
 	protected:
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		StateInterpolationBuffer _stateBuffer;
+		RemoteClock _clientClock;
 		Vector2f _displayPos;
 		/** @brief Last "being stood on" state sent to the owning client, to only resync on change */
 		bool _beingStoodOnLastSent = false;
@@ -103,7 +109,11 @@ namespace Jazz2::Actors::Multiplayer
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
+		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
 		void SetGravityFlipped(bool value) override;
+
+		// Moves the player back onto the ground it lost only because of how precisely its position was sent
+		void RestoreRoundedFooting();
 
 		void OnPushSolidObject(float timeMult, float pushSpeedX) override;
 		void OnHitSpring(Vector2f pos, Vector2f force, bool keepSpeedX, bool keepSpeedY, bool& removeSpecialMove) override;

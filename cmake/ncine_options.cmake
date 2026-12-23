@@ -599,6 +599,9 @@ cmake_dependent_option(SHAREWARE_DEMO_ALLOW_MULTIPLAYER "Enable multiplayer supp
 # unlocked episodes (web: once one is imported).
 cmake_dependent_option(WITH_EDITOR "Enable the built-in level editor" ON "NOT DEDICATED_SERVER;NOT PLATFORM_N64;NOT PLATFORM_DREAMCAST;NOT NINTENDO_GAMECUBE;NOT PLATFORM_PS2;NOT PLATFORM_DOS" OFF)
 
+# Administration of online servers inside of the game (see Docs/Multiplayer.dox), a dedicated server answers it without having it
+cmake_dependent_option(WITH_ADMIN_PANEL "Enable administration of online servers inside of the game" ON "WITH_ONLINE_MULTIPLAYER;NOT DEDICATED_SERVER;NOT PLATFORM_N64;NOT PLATFORM_DREAMCAST;NOT NINTENDO_GAMECUBE;NOT PLATFORM_PS2;NOT PLATFORM_DOS" OFF)
+
 # Level packs (see Docs/LevelPacks.dox), only with an HTTP backend and zlib, checked in ncine_extra_sources.cmake
 cmake_dependent_option(WITH_LEVEL_PACKS "Enable installing level packs" ON "NOT EMSCRIPTEN" OFF)
 

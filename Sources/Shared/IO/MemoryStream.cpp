@@ -98,7 +98,7 @@ namespace Death { namespace IO {
 		if (bytesToRead > 0 && _mode != AccessMode::None) {
 			DEATH_ASSERT(destination != nullptr, "destination is null", 0);
 
-			bytesRead = (_size < _pos + bytesToRead ? (_size - _pos) : bytesToRead);
+			bytesRead = (_size - _pos < bytesToRead ? (_size - _pos) : bytesToRead);
 			if (bytesRead > 0) {
 				std::memcpy(destination, &_data[_pos], bytesRead);
 				_pos += bytesRead;

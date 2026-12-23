@@ -5,6 +5,11 @@
 #include "VirtualList.h"
 #include "Widgets.h"
 
+namespace nCine
+{
+	class Texture;
+}
+
 namespace Jazz2::UI::Windows
 {
 	class Surface;
@@ -42,6 +47,8 @@ namespace Jazz2::UI::Windows
 		 * and the cross close it, and the row of buttons isn't shown.
 		 */
 		Button* AddButton(StringView text, Function<void()>&& onClick, bool accent = false);
+		/** @brief Adds a small button with an icon into the title, left of the cross */
+		Button* AddTitleButton(IconId icon, StringView tooltip, Function<void()>&& onClick);
 		/** @brief Closes the dialog */
 		void Close();
 		/** @brief Cancels the dialog as Escape does, by @ref OnCancel, by the last button, or closes it if it has none */
@@ -104,6 +111,7 @@ namespace Jazz2::UI::Windows
 
 	private:
 		Vector2f _dragOrigin;
+		std::size_t _titleButtonCount = 0;
 		float _scale = 1.0f;
 		// Edges being dragged, and those pointed at
 		std::uint8_t _resizeEdges = 0;
@@ -198,6 +206,43 @@ namespace Jazz2::UI::Windows
 		bool HasKind = false;
 		/** @brief How the file is shown in the list, with @ref HasKind */
 		FileKind Kind;
+	};
+
+	/**
+		@brief Picture and details of a file or anything else chosen in a list, shown next to it
+
+		The picture is at the top, the rows of labels and their values below it. A value that doesn't fit is cut off, it's
+		whole in the tooltip. It takes no room until something is shown in it.
+	*/
+	class FileDetails : public Element
+	{
+		DEATH_RUNTIME_OBJECT(Element);
+
+	public:
+		/** @brief Width in units */
+		static constexpr float ColumnWidth = 220.0f;
+
+		/** @brief Creates a new instance that shows nothing */
+		FileDetails();
+		~FileDetails() override;
+
+		/** @brief Shows a picture and details, hides itself if there are none */
+		void Show(FileInfo&& info);
+
+		Vector2f Measure(const Context& context, Vector2f available) override;
+		void Draw(Painter& painter) override;
+		bool AcceptsPointer() const override;
+		StringView GetTooltip(Vector2f pos) const override;
+
+	private:
+		std::unique_ptr<nCine::Texture> _image;
+		SmallVector<FileInfo::Row, 8> _rows;
+		// Where the rows were drawn, to find the one pointed at
+		float _rowsTop;
+		SmallVector<float, 8> _rowBottoms;
+
+		// Twice as large as it's stored at most, as wide as the column and not higher than the given height, with its border
+		Vector2f GetImageSize(float width, float maxHeight, float pixel) const;
 	};
 
 	/**
@@ -302,7 +347,6 @@ namespace Jazz2::UI::Windows
 		bool _navigationPending = false;
 		String _pendingTyped;
 		// The picture and details of the selected file, see InfoFunc, and the file it waits to show
-		class FileDetails;
 		FileDetails* _preview;
 		String _previewPath;
 		float _previewDelay = 0.0f;

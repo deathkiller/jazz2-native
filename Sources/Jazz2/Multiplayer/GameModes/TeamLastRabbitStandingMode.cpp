@@ -23,7 +23,6 @@ namespace Jazz2::Multiplayer::GameModes
 	{
 		const auto& config = ctx.GetServerConfiguration();
 		std::uint8_t teamCount = ctx.GetTeamCount();
-		_participants.clear();
 		_outCounter = 0;
 
 		for (std::uint8_t team = 0; team < MaxTeamCount; team++) {
@@ -55,7 +54,7 @@ namespace Jazz2::Multiplayer::GameModes
 			std::int32_t given = 0;
 			for (std::int32_t i = 0; i < (std::int32_t)members.size(); i++) {
 				auto& state = ctx.GetPlayerState(members[i]);
-				_participants.push_back((std::uint32_t)members[i]->GetPlayerIndex());
+				state.ModeParticipant = true;
 				if (i < holderCount) {
 					state.ModeLives = std::min(GetShare(teamLives, i, holderCount), (std::int32_t)config.PlayerLives);
 					given += state.ModeLives;
@@ -78,13 +77,23 @@ namespace Jazz2::Multiplayer::GameModes
 			if (ctx.IsSpectating(player)) {
 				continue;
 			}
-			std::uint32_t index = (std::uint32_t)player->GetPlayerIndex();
-			if (std::find(_participants.begin(), _participants.end(), index) != _participants.end()) {
+			auto& state = ctx.GetPlayerState(player);
+			if (state.ModeParticipant) {
 				continue;
 			}
 
-			_participants.push_back(index);
-			auto& state = ctx.GetPlayerState(player);
+			state.ModeParticipant = true;
+			if (state.Team < MaxTeamCount && !_teamPlaying[state.Team] && CountPlayingTeams(ctx) < 2) {
+				// Nobody could win a round of a single team, so the first one to play for another gets its lives
+				std::int32_t teamLives = (std::int32_t)ctx.GetServerConfiguration().TeamLives;
+				_teamPlaying[state.Team] = true;
+				state.ModeLives = std::min(teamLives, (std::int32_t)ctx.GetServerConfiguration().PlayerLives);
+				_reserve[state.Team] = teamLives - state.ModeLives;
+				ctx.SyncPlayerModeState(player);
+				ctx.SyncTeamScores();
+				continue;
+			}
+
 			state.ModeLives = 0;
 			TakeOut(ctx, player);
 			if (ctx.GetServerConfiguration().LateJoinersCanPlay && state.Team < MaxTeamCount && _teamPlaying[state.Team]) {
@@ -122,6 +131,18 @@ namespace Jazz2::Multiplayer::GameModes
 		ctx.SyncTeamScores();
 	}
 
+	void TeamLastRabbitStandingMode::OnPlayerLeft(IGameModeContext& ctx)
+	{
+		// The reserve goes to the teammates who are out, if the only one with lives is gone
+		std::uint8_t teamCount = ctx.GetTeamCount();
+		for (std::uint8_t team = 0; team < teamCount; team++) {
+			if (_teamPlaying[team]) {
+				DistributeReserve(ctx, team);
+			}
+		}
+		ctx.SyncTeamScores();
+	}
+
 	RespawnDecision TeamLastRabbitStandingMode::DecideRespawn(IGameModeContext& ctx, Actors::Player* player)
 	{
 		RespawnDecision decision = CustomGameModeBase::DecideRespawn(ctx, player);
@@ -131,21 +152,26 @@ namespace Jazz2::Multiplayer::GameModes
 
 	GameEndResult TeamLastRabbitStandingMode::CheckGameEnds(IGameModeContext& ctx)
 	{
+		// The lives of a team count only with somebody to play them
+		bool isAlive[MaxTeamCount] = {};
+		for (auto* player : ctx.GetPlayers()) {
+			auto& state = ctx.GetPlayerState(player);
+			if (state.Team < MaxTeamCount && state.ModeLives > 0 && !IsEliminated(ctx, player) && !ctx.IsSpectatingByChoice(player)) {
+				isAlive[state.Team] = true;
+			}
+		}
+
 		std::uint8_t teamCount = ctx.GetTeamCount();
-		std::int32_t playingTeams = 0, aliveTeams = 0;
+		std::int32_t aliveTeams = 0;
 		std::uint8_t lastAliveTeam = 0;
 		for (std::uint8_t team = 0; team < teamCount; team++) {
-			if (!_teamPlaying[team]) {
-				continue;
-			}
-			playingTeams++;
-			if (ctx.GetTeamScore(team) > 0) {
+			if (_teamPlaying[team] && isAlive[team]) {
 				aliveTeams++;
 				lastAliveTeam = team;
 			}
 		}
 
-		if (playingTeams < 2 || aliveTeams > 1) {
+		if (CountPlayingTeams(ctx) < 2 || aliveTeams > 1) {
 			return GameEndResult::None();
 		}
 		return (aliveTeams == 1 ? GameEndResult::TeamWins(lastAliveTeam) : GameEndResult::Draw());
@@ -220,7 +246,7 @@ namespace Jazz2::Multiplayer::GameModes
 		std::int32_t holders = 0;
 		for (auto* player : ctx.GetPlayers()) {
 			auto& state = ctx.GetPlayerState(player);
-			if (state.Team != team) {
+			if (state.Team != team || ctx.IsSpectatingByChoice(player)) {
 				continue;
 			}
 			if (IsEliminated(ctx, player)) {
@@ -255,6 +281,18 @@ namespace Jazz2::Multiplayer::GameModes
 			// Back in the game, if it was already watching
 			ctx.SetPlayerOut(player, false);
 		}
+	}
+
+	std::int32_t TeamLastRabbitStandingMode::CountPlayingTeams(IGameModeContext& ctx) const
+	{
+		std::int32_t count = 0;
+		std::uint8_t teamCount = ctx.GetTeamCount();
+		for (std::uint8_t team = 0; team < teamCount; team++) {
+			if (_teamPlaying[team]) {
+				count++;
+			}
+		}
+		return count;
 	}
 
 	std::int32_t TeamLastRabbitStandingMode::GetShare(std::int32_t lives, std::int32_t index, std::int32_t count)

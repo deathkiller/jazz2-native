@@ -14,8 +14,10 @@ namespace ix
 	const uint16_t WebSocketCloseConstants::kInvalidFramePayloadData(1007);
 	const uint16_t WebSocketCloseConstants::kProtocolErrorCode(1002);
 	const uint16_t WebSocketCloseConstants::kNoStatusCodeErrorCode(1005);
+	const uint16_t WebSocketCloseConstants::kMessageTooBigCode(1009);
 
 	const std::string WebSocketCloseConstants::kNormalClosureMessage("Normal closure");
+	const std::string WebSocketCloseConstants::kMessageTooBigMessage("Message too big");
 	const std::string WebSocketCloseConstants::kInternalErrorMessage("Internal error");
 	const std::string WebSocketCloseConstants::kAbnormalCloseMessage("Abnormal closure");
 	const std::string WebSocketCloseConstants::kPingTimeoutMessage("Ping timeout");

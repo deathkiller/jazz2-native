@@ -6,11 +6,16 @@
 #include "MpGameMode.h"
 #include "Teams.h"
 #include "NetworkManager.h"
+#include "ServerAdministration.h"
 #include "ServerMessage.h"
 #include "WebhookClient.h"
 #include "GameModes/GameModeFactory.h"
 #include "../Actors/Player.h"
+#include "../Actors/Multiplayer/RemoteActor.h"
+#include "../Actors/Multiplayer/StateInterpolationBuffer.h"
 #include "../UI/InGameConsole.h"
+
+#include <atomic>
 
 #include <Threading/Spinlock.h>
 
@@ -19,7 +24,6 @@ namespace Jazz2::Actors::Multiplayer
 	class MpPlayer;
 	class PlayerOnServer;
 	class RemotablePlayer;
-	class RemoteActor;
 	class RemotePlayerOnServer;
 }
 
@@ -71,6 +75,8 @@ namespace Jazz2::Multiplayer
 			: Pos(pos), Team(team) {}
 	};
 
+	class SpectatorCamera;
+
 	/**
 		@brief Level handler of a multiplayer game session (online or local splitscreen)
 		
@@ -83,7 +89,7 @@ namespace Jazz2::Multiplayer
 
 		@experimental
 	*/
-	class MpLevelHandler : public LevelHandler, public IServerStatusProvider, public GameModes::IGameModeContext
+	class MpLevelHandler : public LevelHandler, public IServerStatusProvider, public GameModes::IGameModeContext, public IAdministrationHost
 	{
 		DEATH_RUNTIME_OBJECT(LevelHandler, IServerStatusProvider);
 
@@ -98,6 +104,7 @@ namespace Jazz2::Multiplayer
 		friend class UI::Multiplayer::MpInGameCanvasLayer;
 		friend class UI::Multiplayer::MpInGameLobby;
 		friend class UI::Multiplayer::MpHUD;
+		friend class SpectatorCamera;
 
 	public:
 		/** @brief Level state */
@@ -154,12 +161,19 @@ namespace Jazz2::Multiplayer
 
 		void OnBeginFrame() override;
 		void OnEndFrame() override;
+		void OnReplacing() override;
 		void OnInitializeViewport(std::int32_t width, std::int32_t height) override;
 		bool OnConsoleCommand(StringView line) override;
 
 #if defined(NCINE_HAS_TOUCH_CONTROLS)
 		void OnTouchEvent(const TouchEvent& event) override;
 #endif
+		void OnMouseDown(const MouseEvent& event) override;
+		void OnMouseUp(const MouseEvent& event) override;
+		void OnMouseMove(const MouseState& state) override;
+		void OnMouseWheel(const ScrollEvent& event) override;
+		CursorPolicy GetCursorPolicy() const override;
+
 
 		void AddActor(std::shared_ptr<Actors::ActorBase> actor) override;
 
@@ -185,7 +199,7 @@ namespace Jazz2::Multiplayer
 		void RollbackToCheckpoint(Actors::Player* player) override;
 		void HandleActivateSugarRush(Actors::Player* player) override;
 		void HandleCreateParticleDebrisOnPerish(const Actors::ActorBase* self, Actors::ParticleDebrisEffect effect, Vector2f speed) override;
-		void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity) override;
+		void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity, bool vanishAtRest) override;
 		void HandleCreateEffect(const Effects::EffectEvent& e) override;
 		void ShowLevelText(StringView text, Actors::ActorBase* initiator = nullptr) override;
 		StringView GetLevelText(std::uint32_t textId, std::int32_t index = -1, std::uint32_t delimiter = 0) override;
@@ -222,6 +236,7 @@ namespace Jazz2::Multiplayer
 		ArrayView<Actors::Player* const> GetPlayers() const override;
 		MpPlayerState& GetPlayerState(Actors::Player* player) override;
 		bool IsSpectating(Actors::Player* player) const override;
+		bool IsSpectatingByChoice(Actors::Player* player) const override;
 		std::uint8_t GetCtfFlagStateCount() const override;
 		std::uint8_t GetCtfFlagState(std::uint8_t team) const override;
 		Vector2f GetSpawnPoint(Actors::Player* player) override;
@@ -335,11 +350,31 @@ namespace Jazz2::Multiplayer
 
 		// Server-only methods
 		/** @brief Processes the specified server command */
-		bool ProcessCommand(const Peer& peer, StringView line, bool isAdmin);
-#if defined(WITH_LEVEL_PACKS) && defined(WITH_THREADS)
-		/** @brief Lists, installs or removes level packs, the arguments of `/packs` */
-		void ProcessLevelPacksCommand(const Peer& peer, StringView args);
+		bool ProcessCommand(const Peer& peer, StringView line, AdminRights rights);
+		bool KillPlayer(PeerDescriptor& peerDesc) override;
+		bool MovePlayerToTeam(PeerDescriptor& peerDesc, std::uint8_t team) override;
+		bool FocusSpectatorsOn(const PeerDescriptor* peerDesc) override;
+		void SendAdminMessage(const Peer& peer, StringView adminName, StringView message) override;
+		void ShowAnnouncement(StringView message, bool isAlert) override;
+		void FillOverview(AdminOverview& overview) override;
+		void FillPlayer(const PeerDescriptor& peerDesc, AdminPlayer& player) override;
+		std::uint8_t GetTeamCountForAdmins() override;
+		void FillRound(AdminRound& round) override;
+		void UpdateRoundOptions(const RoundOptions& round) override;
+		bool RestartRound(StringView levelName) override;
+		bool StartNextRound() override;
+		bool SkipCountdown() override;
+		bool CancelPoll() override;
+		bool PlayPlaylistEntry(std::uint32_t fileIndex) override;
+		void OnConfigurationChanged() override;
+#if defined(WITH_ADMIN_PANEL) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/** @brief Returns `true` if the player can open the administration of the server */
+		bool CanOpenAdministration() const;
+		/** @brief Opens the administration of the server */
+		void OpenAdministration();
 #endif
+		/** @brief On a client, tells the player that its rights as an admin changed, or why they didn't */
+		void OnAdminStatusChanged(AdminLoginResult result);
 		/** @brief Sends the message to the specified peer */
 		void SendMessage(const Peer& peer, UI::MessageLevel level, StringView message);
 		/** @brief Sends the message to the specified peer, which shows it in its own language */
@@ -439,6 +474,12 @@ namespace Jazz2::Multiplayer
 		}
 		/** @brief Returns the name of the player the local spectator follows, or an empty view when free-flying */
 		StringView GetSpectateFollowPlayerName() const;
+		/** @brief Returns the name of a player who can be followed, empty if it's not there */
+		StringView GetSpectatablePlayerName(std::uint32_t actorId) const;
+		/** @brief Returns the team of a player who can be followed */
+		std::uint8_t GetSpectatablePlayerTeam(std::uint32_t actorId) const;
+		/** @brief Tells whether a player who can be followed has a menu or the console open, and its roles in the game mode, see @ref GameModes::PlayerModeFlags */
+		void GetSpectatablePlayerState(std::uint32_t actorId, bool& isBusy, std::uint8_t& modeFlags) const;
 		/** @brief Returns the team of the player the local spectator follows, or 0 when free-flying */
 		std::uint8_t GetSpectateFollowPlayerTeam() const;
 		/**
@@ -459,13 +500,21 @@ namespace Jazz2::Multiplayer
 		 * @param includeFreeCamera  Whether the free camera is a step of the cycle
 		 */
 		void CycleSpectateFollow(std::int32_t direction, bool includeFreeCamera);
+#if defined(WITH_ADMIN_PANEL) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/** @brief Starts following a player, and spectating before that if it's needed, returns `false` if it's not possible */
+		bool WatchPlayer(std::uint32_t actorId);
+#endif
+		/** @brief Returns the camera of an admin who spectates, or `nullptr` if nothing is shown */
+		const SpectatorCamera* GetSpectatorCamera() const {
+			return _spectatorCamera.get();
+		}
 		/** @brief Stops following and hands the camera back to the spectator */
 		void StopSpectateFollow();
 		/** @brief Shows the in-game lobby so the local player can (re)select a character, (re)joining the game on confirmation */
 		void ShowCharacterSelectLobby();
 
 		/** @brief Called when a peer disconnects from the server, see @ref INetworkHandler */
-		bool OnPeerDisconnected(const Peer& peer);
+		bool OnPeerDisconnected(const Peer& peer, Reason reason);
 		/** @brief Called when a packet is received, see @ref INetworkHandler */
 		bool OnPacketReceived(const Peer& peer, std::uint8_t channelId, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
 
@@ -529,6 +578,8 @@ namespace Jazz2::Multiplayer
 		void HandlePlayerSetGravityFlipped(Actors::Player* player, bool flipped);
 		/** @brief Called when a player freezes */
 		void HandlePlayerFreeze(Actors::Player* player, float timeLeft);
+		/** @brief Called when the server moved a player to the position and holds it there for some time, to sync it to the owning client */
+		void HandlePlayerHold(Actors::Player* player, Vector2f pos, float time);
 		/** @brief Called when a player sets invulnerability */
 		void HandlePlayerSetInvulnerability(Actors::Player* player, float timeLeft, Actors::Player::InvulnerableType type);
 		/** @brief Called when a player sets score */
@@ -617,6 +668,11 @@ namespace Jazz2::Multiplayer
 			std::uint16_t LastScaleX = 0;
 			std::uint16_t LastScaleY = 0;
 			std::uint8_t LastRendererType = 0;
+			std::uint8_t LastAlpha = 0;
+			std::uint8_t LastAnimStarts = 0;
+			bool LastIsTransition = false;
+			std::uint32_t LastAnimFrame = 0;	// Of a paused animation, a running one goes on by itself
+			std::uint32_t LastAnimDuration = 0;
 			bool DrawsSent = false;		// What the scripts drew for the actor, see SendActorUpdates()
 			std::uint32_t LastDrawsHash = 0;
 			SmallVector<std::uint8_t, 0> LastLights;
@@ -625,6 +681,7 @@ namespace Jazz2::Multiplayer
 		struct PeerReplication {
 			HashMap<std::uint32_t, ReplicatedActorState> Actors;
 			std::uint32_t LastUpdated = 0;	// Value of _lastUpdated the peer was last sent, a peer that's gone is dropped
+			std::uint32_t LastResync = 0;	// Value of _lastUpdated when the peer was last sent a full update
 		};
 
 		struct ReplicationPeer {
@@ -753,6 +810,10 @@ namespace Jazz2::Multiplayer
 		static constexpr float AntiCheatWarpTargetDistance = 96.0f;	// How far from a warp target a client may already be
 		static constexpr std::uint64_t AntiCheatClockWindowMs = 10000;
 		static constexpr std::int64_t AntiCheatClockDriftToleranceMs = 1000;	// Per window, i.e. a client clock 10% faster
+		// Timestamps of a client above this are refused, UINT64_MAX marks a player waiting for an acknowledgement of a warp
+		static constexpr std::uint64_t MaxClientTime = INT64_MAX;
+		// Most actors read from one update
+		static constexpr std::uint32_t MaxUpdatedActorCount = 65536;
 
 		// Half extents of the box around a peer's player that is relevant to it, well over the default view (720x405)
 		// to cover latency and the camera look-ahead, and left only through the larger one, so nothing flickers on the edge;
@@ -786,16 +847,32 @@ namespace Jazz2::Multiplayer
 			bool HasPosition;
 			bool HasAnimation;
 			Vector2f Pos;
-			AnimState Animation;
-			float Rotation;
-			float ScaleX;
-			float ScaleY;
-			Actors::ActorRendererType RendererType;
+			Actors::Multiplayer::RemotedAnimation Animation;
 		};
 		HashMap<std::uint32_t, PendingActorUpdate> _pendingActorUpdates;
+		// Client: what the server sent while the player spectates, it waits until the positions of players, which are older, catch up
+		struct DelayedPacket {
+			Peer Sender;
+			std::int64_t DueTime;
+			std::int64_t SentTime;	// Only of UpdateAllActors
+			Array<std::uint8_t> Data;
+			std::uint8_t Type;
+			bool IsDelayed;		// Otherwise it only waits for those before it
+		};
+		SmallVector<DelayedPacket, 0> _delayedPackets;
+		// Client: remote actors that appear or disappear while the player spectates, once their positions are shown too
+		struct DelayedActor {
+			std::int64_t DueTime;
+			std::shared_ptr<Actors::ActorBase> Actor;
+			bool IsDestroyed;
+		};
+		SmallVector<DelayedActor, 0> _delayedActors;
+		Threading::Spinlock _delayedPacketsLock;
+		bool _isHandlingDelayedPacket;		// Guarded by the lock too
+		std::atomic<bool> _delaysPackets;	// Set by the main thread, read by the network thread
 		HashMap<Actors::ActorBase*, RemotingActorInfo> _remotingActors; // Server: Local Actor created by server -> Info
 		HashMap<Peer, PeerReplication> _peerReplication;	// Server: per-peer relevance and the state last sent (main thread only)
-		SmallVector<Peer, 0> _forceResyncPeers;			// Server: peers that requested a full update (guarded by _lock)
+		SmallVector<Peer, 0> _forceResyncPeers;			// Server: peers that requested a full update
 		HashMap<std::uint32_t, PlayerName> _playerNames; // Client: Actor ID -> Player name (and flags)
 		// Server: bullets of a script each client may still fire, refilled over time (see HandleClientPacketPlayerScriptedFire())
 		struct ScriptedFireBudget {
@@ -854,14 +931,20 @@ namespace Jazz2::Multiplayer
 #endif
 		std::uint32_t _lastSpawnedActorId;	// Server: last assigned actor/player ID, Client: ID assigned by server
 		std::uint32_t _spectateFollowActorId;	// Local only: actor ID the local spectator follows, or SpectateFreeCamera
+#if defined(WITH_ADMIN_PANEL)
+		std::uint32_t _spectateWantedActorId;	// Local only: actor ID to follow once the player spectates, see WatchPlayer()
+#endif
+		std::unique_ptr<SpectatorCamera> _spectatorCamera;
 		std::uint32_t _spectateFocusActorId;	// Actor ID an admin locked all spectators onto (see /focus), or SpectateFreeCamera
 		std::int32_t _waitingForPlayerCount;	// Client: number of players needed to start the game
 		std::uint32_t _lastUpdated; // Server/Client: last update from the server
+		Actors::Multiplayer::RemoteClock _serverClock;	// Client: used only by the network thread
+		std::uint32_t _lastSpectatedUpdate;	// Client: last update whose positions of players were taken, used only by the network thread
 		std::uint32_t _lastObjectDrawsUpdate;	// Client: newest update of the script draws, older ones are dropped
 		std::uint64_t _lastSentPressedActions; // Client: input state last sent in PlayerKeyPress
 		Threading::Spinlock _lock;
 		bool _suppressRemoting; // Server: if true, actor will not be automatically remoted to other players
-		bool _ignorePackets;
+		std::atomic<bool> _ignorePackets;	// Also read by the network thread and by the threads that stream assets
 		bool _controllableExternal;
 		bool _autoWeightTreasure;
 		VoteType _activePoll;
@@ -925,12 +1008,46 @@ namespace Jazz2::Multiplayer
 		 * or a moment nobody can join in. If the player can't leave it, @p peer is told why.
 		 */
 		bool CanLeaveSpectateMode(const Peer& peer, const PeerDescriptor& peerDesc);
+		/** @brief Returns `true` while a round of any mode but Cooperation is running, when a free heal or respawn would matter */
+		bool IsCompetitiveRoundRunning() const;
+		/** @brief Starts the time in which the player can't ask for another respawn */
+		void StartRespawnCooldown(PeerDescriptor& peerDesc) const;
+		/** @brief Gives a player that is back in the same round the health it left with, if it was lower */
+		void ApplyCarriedHealth(Actors::Multiplayer::MpPlayer* player);
+		/** @brief Counts down the cooldowns of the peer, called every frame */
+		void UpdatePeerCooldowns(PeerDescriptor& peerDesc, float timeMult);
+		/** @brief Tells the others that the peer connected and lets it validate its assets, if it wasn't done yet */
+		void BeginPeerJoin(const Peer& peer, PeerDescriptor& peerDesc);
+		/** @brief Takes the player of a disconnected peer out of the game */
+		void RemovePeer(const Peer& peer, const std::shared_ptr<PeerDescriptor>& peerDesc, Reason reason, bool wasAuthenticated);
+		/** @brief Drops all treasure the player collected in Treasure Hunt modes */
+		void DropAllTreasure(PeerDescriptor& peerDesc, Vector2f pos);
 		/** @brief Moves an idle remote player to spectate mode and tells them how to rejoin, see @ref ServerConfiguration::IdleSpectateTimeSecs */
 		void MoveIdlePlayerToSpectate(const Peer& peer);
+		// Admins with the right for players can always look around, also if others can't
+		bool HasAdminFreeCamera(const PeerDescriptor& peerDesc) const;
+#if defined(WITH_ADMIN_PANEL)
+		// Follows the player chosen by WatchPlayer() once the local player spectates
+		void UpdateWantedSpectate();
+#endif
 		/** @brief Locks the camera of all spectators onto a player, or releases it with @ref SpectateFreeCamera, and tells the clients */
 		void SetSpectateFocus(std::uint32_t actorId);
 		/** @brief Handles the `/focus` command of an admin */
 		void ProcessSpectateFocusCommand(const Peer& peer, StringView arg);
+		// `/admin list` and `/admin group ...` on the server
+		void ProcessAdminCommand(const Peer& peer, StringView args);
+		// Handles /playlist list, /playlist save and /playlist load, the rest of the command is up to the caller
+		void ProcessPlaylistCommand(const Peer& peer, StringView args);
+		// `/admin` and `/admin logout` on a client, returns `false` if the command belongs to the server
+		bool ProcessLocalAdminCommand(StringView args);
+		// If the player is back before its lost connection timed out, it takes over from it
+		void ReplaceLostConnection(const Peer& peer, PeerDescriptor& peerDesc);
+		// Shows announcements of the server that should be shown now
+		void ShowDueAnnouncements();
+		// Shows what the player should be told about the connection, returns `false` if there's nothing
+		bool ShowConnectionNotices();
+		// Sends a message that must not get into any log
+		void SendPrivateMessage(const Peer& peer, StringView message);
 		// Shows the message on this machine if the peer is local, otherwise sends it to be formatted there
 		void SendServerMessage(const Peer& peer, ServerMessageDisplay display, UI::MessageLevel level, const ServerMessage& message);
 		// Sends the message to every peer the predicate accepts, which shows it in its own language
@@ -1034,6 +1151,8 @@ namespace Jazz2::Multiplayer
 		bool ApplyFromPlaylist();
 		void RestartPlaylist();
 		void SkipInPlaylist();
+		// Moves to the next entry of the playlist whose level exists, returns `false` if there's none
+		bool SelectNextInPlaylist();
 		void ResetPeerPoints();
 		void SetWelcomeMessage(StringView message);
 		void SetPlayerReady(PlayerType playerType, std::uint8_t team);
@@ -1089,9 +1208,8 @@ namespace Jazz2::Multiplayer
 		void InitializeLoadLevelPacket(MemoryStream& packet);
 		static void InitializeCreateRemoteActorPacket(MemoryStream& packet, std::uint32_t actorId, Actors::ActorBase* actor);
 
-		// Per-packet handlers dispatched from OnPacketReceived(); they run on the network thread,
-		// so all gameplay mutations inside go through InvokeAsync()
-		bool HandleClientPacketRpc(const Peer& peer, ArrayView<const std::uint8_t> data);
+		// Handlers of packets from clients, all of them run on the main thread and only for authenticated peers
+		bool HandleClientPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketAuth(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketLevelReady(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketChatMessage(const Peer& peer, ArrayView<const std::uint8_t> data);
@@ -1143,7 +1261,15 @@ namespace Jazz2::Multiplayer
 		bool HandleServerPacketCreateRemoteActor(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketCreateMirroredActor(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketDestroyRemoteActor(const Peer& peer, ArrayView<const std::uint8_t> data);
-		bool HandleServerPacketUpdateAllActors(const Peer& peer, ArrayView<const std::uint8_t> data);
+		bool HandleServerPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data, std::int64_t sentTime, bool isDelayed);
+		// Returns `false` if the packet should be handled right away
+		bool DelayServerPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+		void HandleDelayedPackets();
+		void HandleDelayedActors();
+		// Takes the positions of players of an update that is delayed otherwise, returns when it was sent
+		std::int64_t TakeSpectatedPositions(ArrayView<const std::uint8_t> data);
+		static bool ReadActorUpdate(Stream& packet, std::uint32_t& actorId, PendingActorUpdate& update, SmallVectorImpl<LightEmitter>& lights);
+		bool HandleServerPacketUpdateAllActors(const Peer& peer, ArrayView<const std::uint8_t> data, std::int64_t sentTime, bool isDelayed);
 		bool HandleServerPacketChangeRemoteActorMetadata(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketMarkRemoteActorAsPlayer(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleServerPacketUpdatePositionsInRound(const Peer& peer, ArrayView<const std::uint8_t> data);

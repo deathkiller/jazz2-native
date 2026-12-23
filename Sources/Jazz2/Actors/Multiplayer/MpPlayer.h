@@ -41,6 +41,8 @@ namespace Jazz2::Actors::Multiplayer
 		float GetSpectateJoinProgress() const;
 		/** @brief Returns `true` for a while after the spectator asked to join the game */
 		bool IsSpectateJoinPending() const;
+		/** @brief Moves a spectator, who isn't seen by anybody, to another place */
+		void MoveSpectator(Vector2f pos);
 
 	protected:
 		MpPlayer();

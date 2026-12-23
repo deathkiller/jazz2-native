@@ -801,6 +801,10 @@ int asCContext::Prepare(asIScriptFunction *func)
 	m_status = asEXECUTION_PREPARED;
 	m_regs.programPointer = 0;
 
+	// Death™: aborted before its first instruction
+	if( m_engine->ep.abortExecution )
+		Abort();
+
 	// Reserve space for the arguments and return value
 	m_regs.stackFramePointer = m_regs.stackPointer - m_argumentsSize - m_returnValueSize;
 	m_originalStackPointer   = m_regs.stackPointer;

@@ -115,6 +115,7 @@ namespace Jazz2::Actors::Multiplayer
 			return;
 		}
 
+		EndHold();
 		EndDamagingMove();
 		SetState(ActorState::IsInvulnerable, true);
 		SetState(ActorState::ApplyGravitation, false);
@@ -145,6 +146,12 @@ namespace Jazz2::Actors::Multiplayer
 
 	void RemotablePlayer::MoveRemotely(Vector2f pos, Vector2f speed, Vector2f externalForce)
 	{
+		// Somebody who bumps into a held player doesn't free it, only a move elsewhere does
+		constexpr float MaxBumpDistance = 32.0f;
+		if ((pos - _holdPos).Length() > MaxBumpDistance) {
+			EndHold();
+		}
+
 		Vector2f posPrev = _pos;
 		MoveInstantly(pos, MoveType::Absolute | MoveType::Force);
 		_speed = speed;

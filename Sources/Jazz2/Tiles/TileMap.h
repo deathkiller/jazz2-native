@@ -550,7 +550,8 @@ namespace Jazz2::Tiles
 			None = 0x00,				/**< None */
 			Disappear = 0x01,			/**< Debris disappears over time */
 			Bounce = 0x02,				/**< Debris bounces off solid tiles */
-			AdditiveBlending = 0x04		/**< Debris is rendered with additive blending */
+			AdditiveBlending = 0x04,	/**< Debris is rendered with additive blending */
+			VanishAtRest = 0x08			/**< Debris fades out once it bounces too weakly (with @ref DebrisFlags::Bounce) */
 		};
 
 		DEATH_PRIVATE_ENUM_FLAGS(DebrisFlags);
@@ -700,8 +701,14 @@ namespace Jazz2::Tiles
 		/** @brief Advances descructible animation of a given tile */
 		bool AdvanceDestructibleTileAnimation(std::int32_t tx, std::int32_t ty, std::int32_t amount);
 
-		/** @brief Adds an additional tile set as a continuation of the previous one */
-		void AddTileSet(StringView tileSetPath, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping = nullptr);
+		/**
+		 * @brief Adds an additional tile set as a continuation of the previous one
+		 *
+		 * With @p trueColorPalette, the 8-bit tiles are true color tiles in its 256 colors (see
+		 * @ref ContentResolver::RequestTileSet()).
+		 */
+		void AddTileSet(StringView tileSetPath, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping = nullptr,
+			const std::uint32_t* trueColorPalette = nullptr);
 		/** @brief Adds an additional tile set read from a stream, as one stored in the level, as a continuation of the previous one */
 		void AddTileSet(Stream& s, StringView name, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping = nullptr);
 		/**
@@ -893,9 +900,10 @@ namespace Jazz2::Tiles
 		 * @brief Creates a sprite debris
 		 *
 		 * The pieces keep @p elasticity of their speed when they bounce off a solid tile, see
-		 * @ref DestructibleDebris::Elasticity.
+		 * @ref DestructibleDebris::Elasticity. With @p vanishAtRest, they don't stay lying there, see
+		 * @ref DebrisFlags::VanishAtRest.
 		 */
-		void CreateSpriteDebris(const GraphicResource* res, Vector3f pos, std::int32_t count, float elasticity = 0.8f);
+		void CreateSpriteDebris(const GraphicResource* res, Vector3f pos, std::int32_t count, float elasticity = 0.8f, bool vanishAtRest = false);
 
 		/** @brief Returns state of a given trigger */
 		bool GetTrigger(std::uint8_t triggerId);
@@ -1122,6 +1130,8 @@ namespace Jazz2::Tiles
 			bool Embedded = false;
 			// The colors of the file in the palette of the level, 256 of them, `nullptr` if they're the same
 			std::unique_ptr<std::uint8_t[]> PaletteRemapping;
+			// The 256 colors its 8-bit tiles are drawn in as true color tiles, `nullptr` if they follow the palette of the level
+			std::unique_ptr<std::uint32_t[]> TrueColorPalette;
 		};
 
 		// One sprite-layer tile as it looked when the last checkpoint was taken. The checkpoint used to be a

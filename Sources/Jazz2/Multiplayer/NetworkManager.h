@@ -2,11 +2,16 @@
 
 #if defined(WITH_MULTIPLAYER) || defined(DOXYGEN_GENERATING_OUTPUT)
 
+#include "ConnectionHandshake.h"
 #include "NetworkManagerBase.h"
 #include "MpGameMode.h"
+#include "PacketTypes.h"
 #include "ServerInitialization.h"
 #include "PeerDescriptor.h"
-#include "../../nCine/Threading/LockedPtr.h"
+
+#include <utility>
+
+#include <jsoncpp/forwards.h>
 
 namespace Jazz2::Actors::Multiplayer
 {
@@ -15,7 +20,48 @@ namespace Jazz2::Actors::Multiplayer
 
 namespace Jazz2::Multiplayer
 {
+	enum class ServerConfigResult : std::uint8_t;
+	class AdminClient;
+	class ServerAdministration;
 	class WebhookClient;
+
+	/** @brief What a client should tell the player once it's in the game, see @ref NetworkManager::TakeConnectionNotices() */
+	enum class ConnectionNotices : std::uint8_t
+	{
+		None = 0,
+
+		ServerIdentityChanged = 0x01,	/**< Another server was at the typed address the last time */
+		AdminLoginRefused = 0x02		/**< The saved password of an admin group is no longer valid */
+	};
+
+	DEATH_ENUM_FLAGS(ConnectionNotices);
+
+	/**
+		@brief What a server tells about itself in the server list and on the local network
+
+		A copy of a part of @ref ServerConfiguration, which itself belongs to the main thread.
+	*/
+	struct PublicServerInfo
+	{
+		/** @brief Server name */
+		String Name;
+		/** @brief Server address overrides, see @ref ServerConfiguration::ServerAddressOverrides */
+		SmallVector<String, 0> AddressOverrides;
+		/** @brief Server unique identifier */
+		Uuid UniqueServerID;
+		/** @brief Start time of the server as Unix timestamp */
+		std::uint64_t StartUnixTimestamp;
+		/** @brief Maximum number of players allowed to join */
+		std::uint32_t MaxPlayerCount;
+		/** @brief Flags in the format of @ref ServerDescription::Flags */
+		std::uint32_t Flags;
+		/** @brief Game mode */
+		MpGameMode GameMode;
+		/** @brief WebSocket server port (0 = disabled) */
+		std::uint16_t WsPort;
+		/** @brief Whether the WebSocket server is secure */
+		bool WsSecure;
+	};
 
 	/**
 		@brief Manages game-specific network connections
@@ -30,6 +76,9 @@ namespace Jazz2::Multiplayer
 	class NetworkManager : public NetworkManagerBase
 	{
 	public:
+		/** @brief Connected peers with their descriptors at one moment, see @ref GetPeers() */
+		using PeerList = SmallVector<std::pair<Peer, std::shared_ptr<PeerDescriptor>>, 0>;
+
 		/** @brief Creates a new instance */
 		NetworkManager();
 		~NetworkManager();
@@ -52,14 +101,31 @@ namespace Jazz2::Multiplayer
 
 		void Dispose() override;
 
+		/**
+		 * @brief Sends a packet to a given peer
+		 *
+		 * Packets with anything private --- the authentication, chat, commands and messages of the server --- are encrypted,
+		 * see @ref IsSecurePacket().
+		 */
+		void SendTo(const Peer& peer, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+		/** @brief Sends a packet to all connected peers that match a given predicate, encrypted for each of them if it has to be */
+		void SendTo(Function<bool(const Peer&)>&& predicate, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+		/** @brief Sends a packet to all connected peers or the remote server peer, encrypted for each of them if it has to be */
+		void SendTo(AllPeersT, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+
 		/** @brief Returns server configuration */
 		ServerConfiguration& GetServerConfiguration() const;
 
 		/** @brief Returns connected peer count */
 		std::uint32_t GetPeerCount();
 
-		/** @brief Returns all connected peers */
-		LockedPtr<const HashMap<Peer, std::shared_ptr<PeerDescriptor>>, Spinlock> GetPeers();
+		/**
+		 * @brief Returns all connected peers
+		 *
+		 * It is a copy, because the network thread adds and removes peers at any time. No lock is held while it is
+		 * iterated, so anything can be called meanwhile.
+		 */
+		PeerList GetPeers();
 
 		/** @brief Returns session peer descriptor for the local peer */
 		std::shared_ptr<PeerDescriptor> GetPeerDescriptor(LocalPeerT);
@@ -91,20 +157,78 @@ namespace Jazz2::Multiplayer
 		 * if there is none within the reconnect window.
 		 */
 		std::shared_ptr<PeerDescriptor> ReclaimDisconnectedPeer(StaticArrayView<Uuid::Size, Uuid::Type> uuid);
+		/**
+		 * @brief Retains a descriptor of a disconnected peer, so the player can reconnect and resume within the window
+		 *
+		 * Does nothing if there is nothing to restore, or if the player was removed from the game for what it did.
+		 */
+		void RetainDisconnectedPeer(const std::shared_ptr<PeerDescriptor>& peerDesc, Reason reason);
+		/**
+		 * @brief Gives a player back the progression it had before it disconnected
+		 *
+		 * Does nothing if there's nothing to restore, or if it was too long ago.
+		 */
+		void RestoreProgression(const Peer& peer, PeerDescriptor& peerDesc);
+		/**
+		 * @brief Returns another connection of the same player that nothing came from lately
+		 *
+		 * If a connection is lost without a goodbye, it takes a while until it times out, the player is often back sooner. A
+		 * connection that still works isn't returned, the same player can be there twice.
+		 */
+		std::shared_ptr<PeerDescriptor> FindLostConnection(const Peer& peer, StaticArrayView<Uuid::Size, Uuid::Type> uuid) const;
+		/** @brief Returns `true` if nothing came from any of the players lately, see @ref FindLostConnection() */
+		bool HasLostConnection() const;
 		/** @brief Clears the restorable state of all retained disconnected peers (e.g., when a new round starts) */
 		void ClearDisconnectedPeerStates();
 
 		/** @brief Returns `true` if there are any inbound connections */
 		bool HasInboundConnections() const;
 
-		/** @brief Reloads server configuration from the source file */
-		void RefreshServerConfiguration();
+		/**
+		 * @brief Changes the configuration file and uses what was changed in it
+		 *
+		 * @param change			Changes the values, it's given what is in the file right now
+		 * @param isRoundAffected	Receives whether the rules of the running round would be different, they're used from the next one
+		 *
+		 * Everything else of the running configuration stays as it is, also what was changed in it without saving it.
+		 */
+		ServerConfigResult ChangeConfiguration(Function<void(Json::Value&)>&& change, bool& isRoundAffected);
+		/** @brief Sets rules of the next round, they're used once a level is loaded */
+		void SetNextRoundOptions(const RoundOptions& round);
+		/** @brief Uses the changed rules that wait for the next round, returns `false` if there are none */
+		bool ApplyNextRoundOptions();
+		/** @brief Forgets the changed rules that wait for the next round, because it has other ones */
+		void DiscardNextRoundOptions();
+		/** @brief Returns the rules the next round would have, or `nullptr` if they don't differ from the running one */
+		const RoundOptions* GetNextRoundOptions() const;
+		/** @brief Reloads server configuration from the source file, returns `false` if it can't be read and the current one stays */
+		bool RefreshServerConfiguration();
+		/**
+		 * @brief Changes admins, the whitelist or bans in the configuration file and applies them right away
+		 *
+		 * Nothing else of the running configuration changes. Returns `false` if the file can't be read or written.
+		 */
+		bool ChangeAccess(Function<void(Json::Value&)>&& change);
+		/** @brief Returns the administration of the server, or `nullptr` on a client */
+		ServerAdministration* GetAdministration() const;
+		/** @brief Returns what the administration panel talks to, on a server and on a client */
+		std::shared_ptr<AdminClient> GetAdminClient();
+		/** @brief Returns `false` if there were too many failed logins from an address lately */
+		bool CheckLoginAllowed(StringView address);
+		/** @brief Counts a failed login of an address, see @ref CheckLoginAllowed() */
+		void ReportFailedLogin(StringView address);
+		/** @brief Changes the server name, the other threads read it as well */
+		void SetServerName(StringView value);
+		/** @brief Changes the welcome message, the other threads read it as well */
+		void SetWelcomeMessage(StringView value);
+		/** @brief Returns what the server tells about itself, can be called from any thread */
+		PublicServerInfo GetPublicServerInfo() const;
 
 		/** @brief Sets status provider */
 		void SetStatusProvider(std::weak_ptr<IServerStatusProvider> statusProvider);
 
 		/** @brief Returns the webhook client, or `nullptr` if no webhook is configured */
-		WebhookClient* GetWebhook() const;
+		std::shared_ptr<WebhookClient> GetWebhook() const;
 
 		/** @brief On a client, returns `true` if the server offered a script for the level, a client runs no other one */
 		bool IsLevelScriptOffered() const;
@@ -129,8 +253,7 @@ namespace Jazz2::Multiplayer
 		/**
 		 * @brief Overrides the per-round rules of the configuration with the values of a playlist entry
 		 *
-		 * Every per-round property of @ref PlaylistEntry is copied except @ref PlaylistEntry::LevelName and
-		 * @ref PlaylistEntry::GameMode, which the caller applies together with the level change.
+		 * The level is up to the caller.
 		 */
 		static void ApplyPlaylistEntry(ServerConfiguration& serverConfig, const PlaylistEntry& playlistEntry);
 
@@ -138,6 +261,12 @@ namespace Jazz2::Multiplayer
 		static StringView GameModeToString(MpGameMode mode);
 		/** @brief Converts the non-localized string representation back to @ref MpGameMode */
 		static MpGameMode StringToGameMode(StringView value);
+		/**
+		 * @brief Removes text formatting, control characters and invalid sequences from a text of a remote peer
+		 *
+		 * Otherwise a player could imitate messages of the server or of other players.
+		 */
+		static String SanitizeText(StringView text);
 		/** @brief Converts UUID to the string representation */
 		static String UuidToString(StaticArrayView<Uuid::Size, Uuid::Type> uuid);
 		/** @brief Returns name of the directory that keeps the files of a server, see @ref GetDownloadedAssetPath() */
@@ -152,7 +281,7 @@ namespace Jazz2::Multiplayer
 		/** @brief Version of the transport a client connects with and a server lets in, see @ref AcceptServerPeer() */
 		static constexpr std::uint32_t TransportProtocolVersion = 1;
 		/** @brief Longest name of a player in bytes */
-		static constexpr std::uint32_t MaxPlayerNameLength = 32;
+		static constexpr std::uint32_t MaxPlayerNameLength = ConnectionHandshake::MaxPlayerNameLength;
 
 		/**
 		 * @brief Decides whether a peer that connects to the server is let in, as every server does
@@ -164,12 +293,47 @@ namespace Jazz2::Multiplayer
 		/**
 		 * @brief Handles what every server handles before its level handler, called from @ref INetworkHandler::OnPacketReceived()
 		 *
-		 * Answers a ping and authenticates a peer by its authentication packet --- the protocol version, the player
-		 * name, bans, the whitelist, the password and the 3rd party authentication --- and gives a player that
-		 * reconnects back what it had. Returns `true` if the packet was handled completely (answered, or the peer was
-		 * kicked), `false` if the level handler should have it too.
+		 * Decrypts the packet if it's encrypted, @p packetType and @p data are then replaced and @p buffer keeps the data.
+		 * Answers a ping and authenticates a peer --- the protocol version, the identity and the name of the player, bans,
+		 * the whitelist, the password and the 3rd party authentication --- and gives a player that reconnects back what it
+		 * had. Returns `true` if the packet was handled completely (answered, or the peer was kicked), `false` if the level
+		 * handler should have it too.
 		 */
-		bool HandleServerPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+		bool HandleServerPacket(const Peer& peer, std::uint8_t& packetType, ArrayView<const std::uint8_t>& data, Array<std::uint8_t>& buffer);
+
+		/** @brief On a client, sets the ID of the server to connect to, any other one is refused */
+		void SetExpectedServerId(const Uuid& serverId);
+		/** @brief On a client, starts the handshake with a server, returns `false` if there's no source of random data */
+		bool SendHello(const Peer& peer);
+		/**
+		 * @brief On a client, verifies the server by its answer and authenticates the player
+		 *
+		 * Returns @ref Reason::Unknown if the authentication was sent, otherwise why the client has to leave the server.
+		 */
+		Reason HandleHelloResponse(const Peer& peer, ArrayView<const std::uint8_t> data, const AuthRequest& request);
+		/**
+		 * @brief On a client, decrypts a packet of the server if it's encrypted
+		 *
+		 * The arguments are replaced as in @ref HandleServerPacket(). Returns `false` if the packet has to be dropped.
+		 */
+		bool DecryptPacketFromServer(std::uint8_t& packetType, ArrayView<const std::uint8_t>& data, Array<std::uint8_t>& buffer);
+		/** @brief On a client, returns what the player should be told about the connection, only for the first time */
+		ConnectionNotices TakeConnectionNotices();
+		/**
+		 * @brief On a client, asks the server for the rights of an admin
+		 *
+		 * With an empty password, the player gets the rights its ID gives it. The password never leaves the device. Returns
+		 * `false` if the request can't be sent.
+		 */
+		bool LoginAsAdmin(StringView password);
+		/** @brief On a client, gives up the rights of an admin, also for the next connections */
+		void LogoutAsAdmin();
+		/**
+		 * @brief On a client, handles @ref ServerPacketType::AdminResponse on the main thread
+		 *
+		 * Returns `true` if the rights of the player changed or should have, @p result is then why.
+		 */
+		bool HandleAdminResponse(ArrayView<const std::uint8_t> data, AdminLoginResult& result);
 
 	protected:
 #ifndef DOXYGEN_GENERATING_OUTPUT
@@ -180,25 +344,80 @@ namespace Jazz2::Multiplayer
 		void OnPeerDisconnected(const Peer& peer, Reason reason) override;
 
 	private:
+#ifndef DOXYGEN_GENERATING_OUTPUT
+		// Failed attempts to log in from one address
+		struct FailedLogins {
+			std::uint64_t WindowStartMs;
+			std::uint32_t Count;
+		};
+#endif
+
 		std::unique_ptr<ServerConfiguration> _serverConfig;
+		std::unique_ptr<RoundOptions> _nextRoundOptions;		// Server: see GetNextRoundOptions()
 		std::unique_ptr<ServerDiscovery> _discovery;
-		std::unique_ptr<WebhookClient> _webhook;
+		std::unique_ptr<ServerAdministration> _administration;	// Server: see GetAdministration()
+		std::shared_ptr<AdminClient> _adminClient;				// See GetAdminClient(), created when it's needed
+		std::shared_ptr<WebhookClient> _webhook;
 		HashMap<Peer, std::shared_ptr<PeerDescriptor>> _peerDesc;
 		HashMap<String, std::shared_ptr<PeerDescriptor>> _disconnectedPeers; // Retained for reconnect, keyed by unique player ID
 		mutable Spinlock _lock;
+		// Held while a packet is encrypted and queued, so packets go out in the order they were encrypted in; never taken with another lock held
+		Spinlock _secureLock;
+		std::unique_ptr<IdentityKey> _serverKey;		// Server: proves the identity of the server
+		std::shared_ptr<SecureChannel> _serverChannel;	// Client: to the server
+		Array<std::uint8_t> _hello;						// Client: what was sent to the server in the handshake
+		Uuid _expectedServerId;							// Client: see SetExpectedServerId()
+		bool _hasExpectedServerId;
+		ConnectionNotices _connectionNotices;			// Client: see TakeConnectionNotices()
+		IdentityPublicKey _serverPublicKey;				// Client: of the server it's connected to
+		IdentitySeed _pendingAdminSeed;					// Client: from the password the server didn't confirm yet
+		bool _hasPendingAdminSeed;
+		String _endpoint;								// Client: what the client connects to, as the player typed it
+		HashMap<String, FailedLogins> _failedLogins;	// Server: keyed by address
 		std::uint32_t _lastClientID;
 		bool _levelScriptOffered;	// Client: see IsLevelScriptOffered()
 
 		String OnOverrideContentPath(StringView path);
 
+		// Whether packets of the type have to be encrypted, they're refused if they come as they are
+		static bool IsSecurePacket(bool fromServer, std::uint8_t packetType);
+		bool SendSecure(const Peer& peer, const std::shared_ptr<SecureChannel>& channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+		static bool DecryptPacket(bool fromServer, SecureChannel* channel, std::uint8_t& packetType, ArrayView<const std::uint8_t>& data, Array<std::uint8_t>& buffer);
+		void HandleHello(const Peer& peer, ArrayView<const std::uint8_t> data);
+		// Returns `true` if the peer was authenticated
+		bool HandleAuth(const Peer& peer, ArrayView<const std::uint8_t> data);
+		// Kicks everybody the current configuration bans
+		void KickBannedPeers();
+
+		// Number of players the limit of the server applies to, call it with `_lock` held
+		std::uint32_t CountPlayers() const;
+		// Whether nothing came from the peer lately
+		static bool IsConnectionLost(const PeerDescriptor& peerDesc);
+		// Whether many players can share the address without anybody being behind it
+		static bool IsPrivateAddress(StringView address);
+		// Limits how much a single peer can send, returns `false` if the packet should be dropped
+		bool CheckPacketRate(const Peer& peer, std::size_t size);
+
 		// Whether a disconnect for this reason removed the player from the game, which drops the progression
 		// retained for a reconnect
 		static bool IsKickedOff(Reason reason);
 
-		static void FillServerConfigurationFromFile(StringView path, ServerConfiguration& serverConfig, HashMap<String, bool>& includedFiles, std::int32_t level);
-		static void AddServerAddressOverride(ServerConfiguration& serverConfig, StringView value);
+		// What of a reloaded configuration is used
+		enum class ReloadScope {
+			AccessLists,	// Only who has access and who doesn't
+			Changes,		// Also what the files say differently than the last time
+			Everything		// Also what was changed only in the running configuration
+		};
+
+		// Loads the files again, returns `nullptr` if anything of what the current configuration holds could be lost
+		std::shared_ptr<SavedConfiguration> ReloadConfigurationFiles() const;
+		// Changes the running configuration, returns whether the rules of the running round would be different
+		bool ApplySavedConfiguration(std::shared_ptr<SavedConfiguration>&& saved, ReloadScope scope);
+		// Loads the configuration, the default one if the files can't be read, returns `false` then
+		static bool LoadSavedConfiguration(StringView path, SavedConfiguration& saved, ArrayView<const AdminGroup> knownGroups);
+		// Puts a reloaded playlist into the running configuration, so that the running entry stays the running one if it's still there
+		static bool ReplacePlaylist(const ServerConfiguration& previous, ServerConfiguration& serverConfig, const ServerConfiguration& reloaded);
 		static void VerifyServerConfiguration(ServerConfiguration& serverConfig);
-		static WebhookEventType StringToWebhookEvent(StringView value);
 	};
 }
 

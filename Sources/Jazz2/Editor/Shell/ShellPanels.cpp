@@ -33,7 +33,7 @@
 #include "../Document/DocumentChanges.h"
 #include "../Runtime/TileDrawing.h"
 #include "../../UI/Windows/Dialogs.h"
-#include "../Runtime/EditorCamera.h"
+#include "../../Rendering/FreeCamera.h"
 #include "../../UI/Windows/Colors.h"
 #include "../../UI/Windows/Menu.h"
 #include "../../UI/Windows/Surface.h"
@@ -3345,8 +3345,8 @@ namespace Jazz2::Editor
 				}
 			}
 		}
-		if (EditorCamera* camera = _session.GetCamera()) {
-			// The steps of the zoom below 10 % aren't all whole percentages (see EditorCamera::SnapScale())
+		if (Rendering::FreeCamera* camera = _session.GetCamera()) {
+			// The steps of the zoom below 10 % aren't all whole percentages (see Rendering::FreeCamera::SnapScale())
 			float zoom = camera->GetScale() / camera->GetGameplayScale() * 100.0f;
 			char buffer[16];
 			std::int32_t length = (zoom < 9.95f && std::abs(zoom - std::round(zoom)) >= 0.05f

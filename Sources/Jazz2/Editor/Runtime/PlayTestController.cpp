@@ -335,7 +335,7 @@ namespace Jazz2::Editor
 		}
 
 		LevelDocument& document = _host.GetDocument();
-		EditorCamera& camera = editHandler->GetCamera();
+		Rendering::FreeCamera& camera = editHandler->GetCamera();
 		_editCameraCenter = camera.GetCenter();
 		_editCameraScale = camera.GetTargetScale();
 

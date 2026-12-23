@@ -1,16 +1,11 @@
-﻿#include "EditorCamera.h"
-
-#if defined(WITH_EDITOR)
-
-#include "../../UI/Windows/Theme.h"
-#include "../UI/EditorUi.h"
+﻿#include "FreeCamera.h"
 
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <iterator>
 
-namespace Jazz2::Editor
+namespace Jazz2::Rendering
 {
 	namespace
 	{
@@ -31,7 +26,7 @@ namespace Jazz2::Editor
 		};
 
 		// The farthest the view gets, a tile is a pixel there
-		constexpr float MinScale = 1.0f / 32.0f;
+		constexpr float DefaultMinScale = 1.0f / 32.0f;
 		// How much closer the view than in the game can get
 		constexpr float MaxZoomOfGameplay = 8.0f;
 		// The curvature of the flight, how much it rather zooms out than pans (rho of van Wijk and Nuij)
@@ -51,15 +46,15 @@ namespace Jazz2::Editor
 		}
 	}
 
-	EditorCamera::EditorCamera()
-		: _viewSize(1, 1), _gameplayScale(1.0f), _levelBounds(), _center(), _scale(1.0f),
+	FreeCamera::FreeCamera()
+		: _viewSize(1, 1), _gameplayScale(1.0f), _minScale(DefaultMinScale), _maxScale(0.0f), _levelFraction(0.5f), _reducedMotion(false), _levelBounds(), _center(), _scale(1.0f),
 			_zooming(false), _targetScale(1.0f), _zoomStepsLeft(0.0f), _dragging(false), _dragFrames(0.0f),
 			_flying(false), _flyTime(0.0f), _flyDuration(0.0f), _flyLength(0.0f), _flyDistance(0.0f),
 			_flyWidth0(1.0f), _flyWidth1(1.0f), _flyR0(0.0f)
 	{
 	}
 
-	void EditorCamera::SetView(Vector2i viewSize, float gameplayScale)
+	void FreeCamera::SetView(Vector2i viewSize, float gameplayScale)
 	{
 		_viewSize = Vector2i(std::max<std::int32_t>(viewSize.X, 1), std::max<std::int32_t>(viewSize.Y, 1));
 		_gameplayScale = (gameplayScale > 0.0f ? gameplayScale : 1.0f);
@@ -67,43 +62,68 @@ namespace Jazz2::Editor
 		_targetScale = std::clamp(_targetScale, GetMinScale(), GetMaxScale());
 	}
 
-	void EditorCamera::SetLevelBounds(const Rectf& bounds)
+	void FreeCamera::SetLevelBounds(const Rectf& bounds)
 	{
 		_levelBounds = bounds;
 		ClampCenter();
 	}
 
-	float EditorCamera::GetTargetScale() const
+	void FreeCamera::SetScaleLimits(float minScale, float maxScale, float levelFraction)
+	{
+		_minScale = minScale;
+		_maxScale = maxScale;
+		_levelFraction = levelFraction;
+	}
+
+	void FreeCamera::SetReducedMotion(bool value)
+	{
+		_reducedMotion = value;
+	}
+
+	void FreeCamera::SetCenter(Vector2f center)
+	{
+		_flying = false;
+		_dragging = false;
+		_velocity = Vector2f::Zero;
+		_center = center;
+		ClampCenter();
+		if (_zooming) {
+			_zoomAnchorView = Vector2f(float(_viewSize.X), float(_viewSize.Y)) * 0.5f;
+			_zoomAnchorWorld = _center;
+		}
+	}
+
+	float FreeCamera::GetTargetScale() const
 	{
 		return (_zooming ? _targetScale : _scale);
 	}
 
-	float EditorCamera::GetMinScale() const
+	float FreeCamera::GetMinScale() const
 	{
 		// From far away the layers are drawn as images (see TileLod), so the whole level fits however large it is
 		float fitScale = 1.0f;
 		if (_levelBounds.W > 0.0f && _levelBounds.H > 0.0f) {
-			fitScale = std::min(_viewSize.X / _levelBounds.W, _viewSize.Y / _levelBounds.H) * 0.5f;
+			fitScale = std::min(_viewSize.X / _levelBounds.W, _viewSize.Y / _levelBounds.H) * _levelFraction;
 		}
-		return std::max(MinScale, std::min(fitScale, 1.0f));
+		return std::max(_minScale, std::min(fitScale, 1.0f));
 	}
 
-	float EditorCamera::GetMaxScale() const
+	float FreeCamera::GetMaxScale() const
 	{
-		return std::max(_gameplayScale * MaxZoomOfGameplay, 4.0f);
+		return (_maxScale > 0.0f ? _maxScale : std::max(_gameplayScale * MaxZoomOfGameplay, 4.0f));
 	}
 
-	Vector2f EditorCamera::ViewToWorld(Vector2f viewPos) const
+	Vector2f FreeCamera::ViewToWorld(Vector2f viewPos) const
 	{
 		return (viewPos - Vector2f(float(_viewSize.X), float(_viewSize.Y)) * 0.5f) / _scale + _center;
 	}
 
-	Vector2f EditorCamera::WorldToView(Vector2f worldPos) const
+	Vector2f FreeCamera::WorldToView(Vector2f worldPos) const
 	{
 		return (worldPos - _center) * _scale + Vector2f(float(_viewSize.X), float(_viewSize.Y)) * 0.5f;
 	}
 
-	void EditorCamera::JumpTo(Vector2f center, float scale)
+	void FreeCamera::JumpTo(Vector2f center, float scale)
 	{
 		Stop();
 		_center = center;
@@ -112,7 +132,7 @@ namespace Jazz2::Editor
 		ClampCenter();
 	}
 
-	void EditorCamera::ZoomSteps(Vector2f viewPos, float steps)
+	void FreeCamera::ZoomSteps(Vector2f viewPos, float steps)
 	{
 		_zoomStepsLeft += steps;
 		float targetScale = GetTargetScale();
@@ -129,7 +149,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	void EditorCamera::ZoomTo(Vector2f viewPos, float scale)
+	void FreeCamera::ZoomTo(Vector2f viewPos, float scale)
 	{
 		_flying = false;
 		_targetScale = std::clamp(scale, GetMinScale(), GetMaxScale());
@@ -140,7 +160,7 @@ namespace Jazz2::Editor
 			// The dragged point stays under the pointer, it's the one zoomed at
 			_dragAnchorWorld = ViewToWorld(_dragLastView);
 		}
-		if (_zooming && Theme::ReducedMotion) {
+		if (_zooming && _reducedMotion) {
 			// With reduced motion, at once
 			_scale = _targetScale;
 			_zooming = false;
@@ -148,7 +168,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	void EditorCamera::ZoomBy(Vector2f viewPos, float factor)
+	void FreeCamera::ZoomBy(Vector2f viewPos, float factor)
 	{
 		_flying = false;
 		_zoomStepsLeft = 0.0f;
@@ -161,7 +181,7 @@ namespace Jazz2::Editor
 		ApplyZoomAnchor();
 	}
 
-	void EditorCamera::PanBy(Vector2f viewDelta)
+	void FreeCamera::PanBy(Vector2f viewDelta)
 	{
 		_flying = false;
 		_center += viewDelta / _scale;
@@ -171,7 +191,7 @@ namespace Jazz2::Editor
 		ClampCenter();
 	}
 
-	void EditorCamera::BeginDrag(Vector2f viewPos)
+	void FreeCamera::BeginDrag(Vector2f viewPos)
 	{
 		_flying = false;
 		_dragging = true;
@@ -181,7 +201,7 @@ namespace Jazz2::Editor
 		_dragFrames = 0.0f;
 	}
 
-	void EditorCamera::DragTo(Vector2f viewPos)
+	void FreeCamera::DragTo(Vector2f viewPos)
 	{
 		if (!_dragging) {
 			return;
@@ -202,22 +222,22 @@ namespace Jazz2::Editor
 		}
 	}
 
-	void EditorCamera::EndDrag()
+	void FreeCamera::EndDrag()
 	{
 		if (!_dragging) {
 			return;
 		}
 		_dragging = false;
 		// The pointer stood still before it was let go, so the view stays where it is, with reduced motion always
-		if (_dragFrames > 4.0f || Theme::ReducedMotion) {
+		if (_dragFrames > 4.0f || _reducedMotion) {
 			_velocity = Vector2f::Zero;
 		}
 	}
 
-	void EditorCamera::FlyTo(Vector2f center, float scale)
+	void FreeCamera::FlyTo(Vector2f center, float scale)
 	{
 		scale = std::clamp(scale, GetMinScale(), GetMaxScale());
-		if (Theme::ReducedMotion) {
+		if (_reducedMotion) {
 			// With reduced motion, the view is there at once
 			JumpTo(center, scale);
 			return;
@@ -263,7 +283,7 @@ namespace Jazz2::Editor
 		_targetScale = scale;
 	}
 
-	void EditorCamera::Fit(const Rectf& worldRect, bool animate)
+	void FreeCamera::Fit(const Rectf& worldRect, bool animate)
 	{
 		if (worldRect.W <= 0.0f || worldRect.H <= 0.0f) {
 			return;
@@ -283,7 +303,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	void EditorCamera::Stop()
+	void FreeCamera::Stop()
 	{
 		_zooming = false;
 		_flying = false;
@@ -293,12 +313,12 @@ namespace Jazz2::Editor
 		_targetScale = _scale;
 	}
 
-	bool EditorCamera::IsMoving() const
+	bool FreeCamera::IsMoving() const
 	{
 		return (_zooming || _flying || _velocity != Vector2f::Zero);
 	}
 
-	void EditorCamera::Update(float timeMult)
+	void FreeCamera::Update(float timeMult)
 	{
 		if (_flying) {
 			_flyTime += timeMult / 60.0f;
@@ -348,7 +368,7 @@ namespace Jazz2::Editor
 		ClampCenter();
 	}
 
-	float EditorCamera::SnapScale(float scale, std::int32_t direction) const
+	float FreeCamera::SnapScale(float scale, std::int32_t direction) const
 	{
 		float minScale = GetMinScale();
 		float maxScale = GetMaxScale();
@@ -387,7 +407,7 @@ namespace Jazz2::Editor
 		return std::clamp(result, minScale, maxScale);
 	}
 
-	void EditorCamera::ClampCenter()
+	void FreeCamera::ClampCenter()
 	{
 		if (_levelBounds.W > 0.0f && _levelBounds.H > 0.0f) {
 			// Half of the view can be outside of the level
@@ -396,7 +416,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	void EditorCamera::ApplyZoomAnchor()
+	void FreeCamera::ApplyZoomAnchor()
 	{
 		if (_dragging) {
 			_center = _dragAnchorWorld - (_dragLastView - Vector2f(float(_viewSize.X), float(_viewSize.Y)) * 0.5f) / _scale;
@@ -406,7 +426,7 @@ namespace Jazz2::Editor
 		ClampCenter();
 	}
 
-	float EditorCamera::GetFlyWidth(float s) const
+	float FreeCamera::GetFlyWidth(float s) const
 	{
 		constexpr float rho = FlyCurvature;
 		if (_flyDistance < 0.5f) {
@@ -416,7 +436,7 @@ namespace Jazz2::Editor
 		return _flyWidth0 * std::cosh(_flyR0) / std::cosh(rho * s + _flyR0);
 	}
 
-	float EditorCamera::GetFlyDistance(float s) const
+	float FreeCamera::GetFlyDistance(float s) const
 	{
 		constexpr float rho = FlyCurvature;
 		if (_flyDistance < 0.5f) {
@@ -425,5 +445,3 @@ namespace Jazz2::Editor
 		return _flyWidth0 / (rho * rho) * (std::cosh(_flyR0) * std::tanh(rho * s + _flyR0) - std::sinh(_flyR0));
 	}
 }
-
-#endif

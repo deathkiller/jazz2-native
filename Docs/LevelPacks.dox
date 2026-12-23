@@ -52,14 +52,42 @@ Argument | Description
 
 @m_class{m-noindent}
 
-The game exits once they're done, unless `--server` is given too, then the server starts afterwards. A running
-server installs and removes packs with the `/packs` command, see @ref multiplayer-commands. A client that doesn't
-have the pack of the level being played gets the level from the server, as any other level.
+The game exits once they're done, unless `--server` is given too, then the server starts afterwards. How to do it on
+a running server is described in @ref level-packs-server.
 
 @code{.sh}
 ./jazz2 --install-pack Holiday-Hare-18.zip --list-packs
 ./jazz2 --install-pack Battle-Pack.zip --server server.json
 @endcode
+
+@section level-packs-server On a running server
+
+Admins of a multiplayer server with the right `packs` manage its packs on the page <b>Level Packs</b> of the
+@ref multiplayer-panel "administration window", also from another computer. The game on the server goes on meanwhile,
+and players who don't have the pack of the level being played get the level from the server, as any other level.
+
+-   <b>Install</b> → <b>From This Device</b> sends a ZIP archive to the server, which then installs it. The file is sent
+    encrypted, checked when it's complete, and slowly enough not to disturb the game (at most 2 MB per second). The
+    window can be closed meanwhile. The largest size is @cpp "MaxPackUploadSizeMB" @ce in the configuration of the
+    server, 128 MB by default, @cpp 0 @ce doesn't allow it at all.
+-   Archives in the folder `LevelPacks/Archives` of the content directory of the server are offered in the same menu,
+    create the folder if it isn't there. They stay in it after they're installed.
+-   Only one pack is uploaded or installed at a time. Any admin with the right can cancel it.
+-   <b>Add to Playlist</b> lets you choose levels of the pack and adds them to the playlist. It needs the right `config`
+    too, and the playlist is saved as usual by <b>Apply</b>.
+-   A pack can't be removed while one of its levels is being played. If the playlist uses it, you're asked first, its
+    rounds are then skipped.
+
+@m_class{m-noindent}
+
+The same can be done with the `/packs` command, see @ref multiplayer-commands. Only the console of the server itself, or
+the player who hosts it, can install a pack from any path, other admins only an archive from the folder above.
+
+@m_class{m-block m-warning}
+
+@par Scripts of level packs
+	A pack can contain scripts, which run on the server and in the games of all its players. Give the right `packs` only
+	to admins you trust, and install only packs you know.
 
 @section level-packs-storage Where packs are kept
 
@@ -67,6 +95,7 @@ have the pack of the level being played gets the level from the server, as any o
     @ref Jazz2::ContentResolver::GetWritableContentPath()), each of them once. A file that more packs have is kept
     only once, and a file that's the same as the one of the original game isn't kept at all.
 -   Each installed pack has a record in `LevelPacks/Packs`, the files it has are listed there.
+-   `LevelPacks/Archives` is the only folder for your own files, see @ref level-packs-server.
 -   The converted levels and tile sets are in `Cache/LevelPacks`. They're converted again from the original files
     when the cache is rebuilt or a new version of the game converts levels differently.
 -   Removing a pack removes its record and its converted levels, and every kept file no other pack has.
@@ -82,6 +111,10 @@ matter. An archive with two different files of the same name is refused.
 Scripts of the levels are used only if the game is compiled with scripting. A script finds the files of its pack by
 their original names, the files it includes, the sounds, sprites and images it loads and the levels it takes layers
 of. Files that the pack doesn't have are looked for in the original game as before.
+
+A script that runs for more than 20 seconds at once (2 minutes while the level is loading), which happens only in an
+endless loop, is stopped and the level goes on without it. The log says which function it was. Nothing is stopped while
+the script is debugged, and on platforms without threads.
 
 @section level-packs-editor Level editor
 

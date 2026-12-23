@@ -522,6 +522,11 @@ namespace Jazz2::Scripting
 		return result;
 	}
 
+	// The largest double has 309 digits before the decimal point
+	static constexpr std::uint32_t MaxFormattedNumberWidth = 255;
+	static constexpr std::uint32_t MaxFormattedNumberPrecision = 64;
+	static constexpr std::size_t MaxFormattedNumberLength = 512;
+
 	// string formatInt(int64 val, const string &in options, uint width)
 	static String formatInt(std::int64_t value, const String& options, std::uint32_t width)
 	{
@@ -550,13 +555,8 @@ namespace Jazz2::Scripting
 		else if (hexLarge) fmt += "X";
 		else fmt += "d";
 
-		char buffer[64];
-#if defined(DEATH_TARGET_MSVC)
-		// MSVC 8.0 / 2005 or newer
-		sprintf_s(buffer, sizeof(buffer), fmt.data(), width, value);
-#else
-		sprintf(buffer, fmt.data(), width, value);
-#endif
+		char buffer[MaxFormattedNumberLength];
+		std::snprintf(buffer, sizeof(buffer), fmt.data(), (std::int32_t)std::min(width, MaxFormattedNumberWidth), value);
 		return buffer;
 	}
 
@@ -588,13 +588,8 @@ namespace Jazz2::Scripting
 		else if (hexLarge) fmt += "X";
 		else fmt += "u";
 
-		char buffer[64];
-#if defined(DEATH_TARGET_MSVC)
-		// MSVC 8.0 / 2005 or newer
-		sprintf_s(buffer, sizeof(buffer), fmt.data(), width, value);
-#else
-		sprintf(buffer, fmt.data(), width, value);
-#endif
+		char buffer[MaxFormattedNumberLength];
+		std::snprintf(buffer, sizeof(buffer), fmt.data(), (std::int32_t)std::min(width, MaxFormattedNumberWidth), value);
 		return buffer;
 	}
 
@@ -620,13 +615,9 @@ namespace Jazz2::Scripting
 		else if (expLarge) fmt += "E";
 		else fmt += "f";
 
-		char buffer[64];
-#if defined(DEATH_TARGET_MSVC)
-		// MSVC 8.0 / 2005 or newer
-		sprintf_s(buffer, sizeof(buffer), fmt.data(), width, precision, value);
-#else
-		sprintf(buffer, fmt.data(), width, precision, value);
-#endif
+		char buffer[MaxFormattedNumberLength];
+		std::snprintf(buffer, sizeof(buffer), fmt.data(), (std::int32_t)std::min(width, MaxFormattedNumberWidth),
+			(std::int32_t)std::min(precision, MaxFormattedNumberPrecision), value);
 		return buffer;
 	}
 

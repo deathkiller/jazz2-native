@@ -329,19 +329,19 @@ namespace Jazz2::Editor
 		}
 		// The level handler is missing only for the frame after it couldn't be loaded again, before the main menu
 		a.Add(ActionIds::ViewZoomIn, _x("editor", "Zoom In"), EditorIcon::ZoomIn, [this]() {
-			if (EditorCamera* camera = GetCamera()) {
+			if (Rendering::FreeCamera* camera = GetCamera()) {
 				Rectf view = GetViewRect();
 				camera->ZoomSteps(Vector2f(view.X + view.W * 0.5f, view.Y + view.H * 0.5f), 1.0f);
 			}
 		}).Key = { Keys::Plus, 0 };
 		a.Add(ActionIds::ViewZoomOut, _x("editor", "Zoom Out"), EditorIcon::ZoomOut, [this]() {
-			if (EditorCamera* camera = GetCamera()) {
+			if (Rendering::FreeCamera* camera = GetCamera()) {
 				Rectf view = GetViewRect();
 				camera->ZoomSteps(Vector2f(view.X + view.W * 0.5f, view.Y + view.H * 0.5f), -1.0f);
 			}
 		}).Key = { Keys::Minus, 0 };
 		EditorAction& zoomGame = a.Add(ActionIds::ViewZoomGame, _x("editor", "Zoom as in Game"), EditorIcon::None, [this]() {
-			if (EditorCamera* camera = GetCamera()) {
+			if (Rendering::FreeCamera* camera = GetCamera()) {
 				Rectf view = GetViewRect();
 				camera->ZoomTo(Vector2f(view.X + view.W * 0.5f, view.Y + view.H * 0.5f), camera->SnapScale(camera->GetGameplayScale(), 0));
 			}
@@ -351,7 +351,7 @@ namespace Jazz2::Editor
 		zoomGame.AlternateKey = { Keys::NumPad0, 0 };
 		a.Add(ActionIds::ViewFit, _x("editor", "Show Whole Level"), EditorIcon::Fit, [this]() {
 			Tiles::TileMap* tileMap = GetTileMap();
-			EditorCamera* camera = GetCamera();
+			Rendering::FreeCamera* camera = GetCamera();
 			if (tileMap != nullptr && camera != nullptr) {
 				Vector2i levelBounds = tileMap->GetLevelBounds();
 				camera->Fit(Rectf(0.0f, 0.0f, float(levelBounds.X), float(levelBounds.Y)), true);

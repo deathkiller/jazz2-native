@@ -254,21 +254,34 @@ namespace Jazz2
 		{
 		public:
 			explicit LoadingScope(ContentResolver& resolver)
-				: _resolver(resolver)
+				: _resolver(resolver), _isCancelled(false)
 			{
 				_resolver.BeginLoading();
 			}
 
 			~LoadingScope()
 			{
+				if (_isCancelled) {
+					_resolver.RetainLoadedResources();
+				}
 				_resolver.EndLoading();
+				if (_isCancelled) {
+					_resolver.ReleaseLoadedResources();
+				}
 			}
 
 			LoadingScope(const LoadingScope&) = delete;
 			LoadingScope& operator=(const LoadingScope&) = delete;
 
+			/** @brief Releases nothing at the end, call it if the load failed and whatever was loaded before can still be in use */
+			void Cancel()
+			{
+				_isCancelled = true;
+			}
+
 		private:
 			ContentResolver& _resolver;
+			bool _isCancelled;
 		};
 
 		/** @brief Overrides the default path handler */

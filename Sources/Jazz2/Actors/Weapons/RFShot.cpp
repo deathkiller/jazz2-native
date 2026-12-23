@@ -121,9 +121,9 @@ namespace Jazz2::Actors::Weapons
 		auto* effects = _levelHandler->GetEffects();
 		if (effects != nullptr && _renderer.IsDrawEnabled()) {
 			if (!effects->IsAttached(_effect)) {
-				_effect = effects->CreateTrail(_pos, Effects::EffectLook::Fire, 0.8f, _renderer.GetLayer());
+				_effect = effects->CreateTrail(GetDrawnPos(), Effects::EffectLook::Fire, 0.8f, _renderer.GetLayer());
 			}
-			effects->UpdateAttached(_effect, _pos);
+			effects->UpdateAttached(_effect, GetDrawnPos());
 		}
 
 		ShotBase::OnUpdate(timeMult);

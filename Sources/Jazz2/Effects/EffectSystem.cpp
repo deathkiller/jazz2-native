@@ -3,6 +3,7 @@
 #include "../ILevelHandler.h"
 #include "../PreferencesCache.h"
 #include "../Actors/ActorBase.h"
+#include "../Actors/Player.h"
 #include "../Compatibility/JJ2Anims.Palettes.h"
 #include "../Tiles/TileMap.h"
 
@@ -33,7 +34,9 @@ namespace Jazz2::Effects
 			{ 72, 73, 74, 75, 76, 77, 78, 79 },		// Steel
 			{ 15, 88, 89, 90, 91, 92, 93, 94 },		// Violet
 			{ 68, 69, 77, 70, 78, 71, 79, 79 },		// Charcoal
-			{ 15, 15, 17, 18, 19, 20, 21, 22 }		// Plasma
+			{ 15, 15, 17, 18, 19, 20, 21, 22 },		// Plasma
+			{ 64, 65, 66, 67, 68, 69, 70, 71 },		// Dust
+			{ 40, 41, 43, 24, 25, 27, 29, 30 }		// Crimson
 		};
 		// Second gradient a look is averaged with, 0 for none - the warm and the cold grays give a neutral one, the
 		// yellow and the sea greens the pure green of the lightning shield
@@ -41,7 +44,8 @@ namespace Jazz2::Effects
 			{ }, { }, { }, { },
 			{ 72, 73, 74, 75, 76, 77, 78, 79 },		// Smoke
 			{ }, { }, { },
-			{ 0, 81, 81, 82, 83, 84, 85, 86 }		// Plasma
+			{ 0, 81, 81, 82, 83, 84, 85, 86 },		// Plasma
+			{ }, { }
 		};
 
 		// 4x4 ordered thresholds, a pixel fading out to a lower alpha is drawn only above the threshold of its cell
@@ -100,6 +104,14 @@ namespace Jazz2::Effects
 		{
 			PutQuad(v, Vector2f(center.X - radius, center.Y - radius), Vector2f(center.X + radius, center.Y - radius),
 				Vector2f(center.X + radius, center.Y + radius), Vector2f(center.X - radius, center.Y + radius),
+				Vector2f(-1.0f, -1.0f), Vector2f(1.0f, -1.0f), Vector2f(1.0f, 1.0f), Vector2f(-1.0f, 1.0f), c);
+		}
+
+		// A soft disc drawn out along a direction
+		void PutStretchedDisc(SmallVector<float, 0>& v, Vector2f center, Vector2f dir, float length, float radius, const Colorf& c)
+		{
+			const Vector2f a = dir * length, n = Vector2f(-dir.Y, dir.X) * radius;
+			PutQuad(v, center - a - n, center + a - n, center + a + n, center - a + n,
 				Vector2f(-1.0f, -1.0f), Vector2f(1.0f, -1.0f), Vector2f(1.0f, 1.0f), Vector2f(-1.0f, 1.0f), c);
 		}
 
@@ -496,10 +508,16 @@ namespace Jazz2::Effects
 		return !_groups.empty();
 	}
 
+	Vector2f EffectSystem::GetDrawnOffset(Actors::ActorBase* actor)
+	{
+		auto* player = runtime_cast<Actors::Player>(actor);
+		return (player != nullptr ? player->GetDrawnPosOffset() : Vector2f::Zero);
+	}
+
 	Vector2f EffectSystem::GetDrawnPos(Actors::ActorBase* actor)
 	{
 		// Sprites are drawn at whole pixels, see ActorBase::OnDraw()
-		Vector2f pos = actor->GetPos();
+		Vector2f pos = actor->GetPos() + GetDrawnOffset(actor);
 		if (!PreferencesCache::UnalignedViewport) {
 			pos.X = std::floor(pos.X);
 			pos.Y = std::floor(pos.Y);
@@ -988,7 +1006,8 @@ namespace Jazz2::Effects
 				// Most of the smoke spreads along walls and floors, the rest drifts on as if it went around them; a cloud
 				// of muzzle smoke does either as a whole, so it doesn't come apart
 				const std::uint32_t h = Hash(p.Emitter != NoEmitter ? _emitters[p.Emitter].Seed : (std::uint32_t)(p.Life * 997.0f), 0x5A0Cu);
-				if ((h % 10) < 7 && !tiles->IsTilePointEmpty((std::int32_t)next.X, (std::int32_t)next.Y, false) &&
+				const bool ofExplosion = ((p.Flags & FlagBounce) != 0);
+				if ((ofExplosion || (h % 10) < 7) && (p.Flags & FlagGlow) == 0 && !tiles->IsTilePointEmpty((std::int32_t)next.X, (std::int32_t)next.Y, false) &&
 					tiles->IsTilePointEmpty((std::int32_t)p.Pos.X, (std::int32_t)p.Pos.Y, false)) {
 					bool blockedX = !tiles->IsTilePointEmpty((std::int32_t)next.X, (std::int32_t)p.Pos.Y, false);
 					bool blockedY = !tiles->IsTilePointEmpty((std::int32_t)p.Pos.X, (std::int32_t)next.Y, false);
@@ -998,7 +1017,7 @@ namespace Jazz2::Effects
 					}
 					if (blockedY) {
 						// Along the floor or the ceiling, each puff to its own side
-						const float side = ((h & 0x100) != 0 ? 1.0f : -1.0f);
+						const float side = ((ofExplosion ? p.Speed.X > 0.0f : (h & 0x100) != 0) ? 1.0f : -1.0f);
 						p.Speed.X += side * std::abs(p.Speed.Y) * 0.6f;
 						p.Speed.Y *= -0.15f;
 						next.Y = p.Pos.Y;
@@ -1163,6 +1182,18 @@ namespace Jazz2::Effects
 				case ParticleKind::Spark: {
 					float speed = p.Speed.Length();
 					Vector2f dir = (speed > 0.001f ? p.Speed / speed : Vector2f(1.0f, 0.0f));
+					if ((p.Flags & FlagWarm) != 0) {
+						// A spark of an explosion, a streak as long as it is fast that thins out behind it and cools down to red
+						const float streak = std::min(1.5f + speed * 2.4f, 15.0f);
+						const float heat = (float)p.Shade + u * u * 5.0f;
+						const float solid = std::min(1.0f, k * 2.5f) * p.Alpha;
+						auto& body = GetVertices(p.Depth, DrawMode::Alpha);
+						PutTaper(body, p.Pos - dir * streak, p.Pos - dir * (streak * 0.45f), 0.3f, 0.9f, GetLookColorBlended(p.Look, heat + 3.5f, 0.55f * solid));
+						PutTaper(body, p.Pos - dir * (streak * 0.45f), p.Pos, 0.9f, 1.4f, GetLookColorBlended(p.Look, heat + 1.0f, solid));
+						PutRect(body, std::floor(p.Pos.X), std::floor(p.Pos.Y), 1.0f, 1.0f, GetLookColorBlended(p.Look, heat, solid));
+						PutGlowLine(GetVertices(p.Depth, DrawMode::Additive), p.Pos - dir * (streak * 0.6f), p.Pos + dir, 5.0f, GetLookColorBlended(p.Look, heat + 3.0f, 0.3f * k));
+						break;
+					}
 					float length = std::min(9.0f, 1.0f + speed * 60.0f * 0.022f);
 					std::int32_t head = p.Shade + (k > 0.6f ? 0 : (k > 0.3f ? 1 : 2));
 					std::int32_t tail = (k > 0.5f ? head + 1 : head + 3);
@@ -1224,6 +1255,17 @@ namespace Jazz2::Effects
 					PutDisc(GetVertices(p.Depth, DrawMode::Additive), p.Pos, radius * 2.2f, GetLookColorBlended(p.Look, shade + 1.5f, 0.12f * k));
 					break;
 				}
+				case ParticleKind::Ripple: {
+					// Both edges of a ring on the water seen from the side, the far one is shorter
+					const float width = p.Size + (p.SizeEnd - p.Size) * std::sin(u * fPiOver2);
+					const float alpha = p.Alpha * std::min(1.0f, p.Age * 0.25f) * k;
+					auto& v = GetVertices(p.Depth, DrawMode::Alpha);
+					const Vector2f right = Vector2f(1.0f, 0.0f);
+					PutStretchedDisc(v, p.Pos + Vector2f(0.0f, -2.0f), right, width * 0.8f, 1.8f, GetLookColor(p.Look, p.Shade + 1, alpha * 0.8f));
+					PutStretchedDisc(v, p.Pos + Vector2f(0.0f, 0.5f), right, width, 3.0f, GetLookColor(p.Look, p.Shade + 2, alpha * 0.9f));
+					PutStretchedDisc(v, p.Pos + Vector2f(0.0f, 0.5f), right, width * 0.9f, 1.6f, GetLookColor(p.Look, p.Shade, alpha));
+					break;
+				}
 				case ParticleKind::Twinkle: {
 					std::uint32_t h = Hash(_frame >> 1, (std::uint32_t)(p.Life * 997.0f));
 					if ((h % 3) == 0) {
@@ -1252,6 +1294,28 @@ namespace Jazz2::Effects
 				}
 
 				float u = p.Age / p.Life;
+				if ((p.Flags & FlagGlow) != 0) {
+					// Burning gas, the hottest in the middle; it cools down as it burns out
+					const float size = p.Size + (p.SizeEnd - p.Size) * u;
+					const float heat = (float)p.Shade + u * u * 5.0f;
+					const float solid = p.Alpha * std::min(1.0f, 0.4f + p.Age * 0.3f) * std::min(1.0f, (1.0f - u) * 2.2f);
+					const float speed = p.Speed.Length();
+					const Vector2f dir = (speed > 0.001f ? p.Speed / speed : Vector2f(1.0f, 0.0f));
+					const float length = size * (1.0f + p.Timer);
+					auto& v = GetVertices(p.Depth, DrawMode::Dithered);
+					if (pass == 0) {
+						PutDisc(GetVertices(p.Depth, DrawMode::Additive), p.Pos, size * 2.8f, GetLookColorBlended(p.Look, heat + 2.0f, 0.14f * solid));
+						PutStretchedDisc(v, p.Pos, dir, length * 1.6f, size * 1.6f, GetLookColorBlended(p.Look, heat + 2.0f, 0.85f * solid));
+					} else {
+						PutStretchedDisc(v, p.Pos, dir, length * 1.1f, size * 1.1f, GetLookColorBlended(p.Look, heat + 0.5f, 0.85f * solid));
+						// Gone once it cools down, else every bit of gas would show its own core
+						const float core = 1.0f - 1.7f * u;
+						if (p.Shade <= 1 && core > 0.0f) {
+							PutStretchedDisc(v, p.Pos - dir * (0.3f * (length - size)), dir, length * 0.6f, size * 0.7f, GetLookColorBlended(p.Look, heat - 1.0f, 0.8f * core * solid));
+						}
+					}
+					continue;
+				}
 				float radius = p.Size + (p.SizeEnd - p.Size) * (1.0f - std::exp(-p.Age * (2.0f / 60.0f)));
 				float alpha = p.Alpha * std::min(1.0f, p.Age * 0.5f) * std::pow(1.0f - u, 1.3f);
 				// Darkens as it thins out

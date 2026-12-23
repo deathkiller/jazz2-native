@@ -1,5 +1,6 @@
 #include "ShotBase.h"
 #include "../../ILevelHandler.h"
+#include "../../PreferencesCache.h"
 #include "../../WeaponDefinition.h"
 #include "../../Tiles/TileMap.h"
 #include "../../Events/EventMap.h"
@@ -19,7 +20,7 @@ namespace Jazz2::Actors::Weapons
 	ShotBase::ShotBase()
 		: _lastRicochet(nullptr), _timeLeft(0), _carriedSpeedX(0.0f), _acceleration(0.0f), _accelerationDir(Vector2f::Zero),
 			_gunspotPos(Vector2f::Zero), _speedCap(0.0f), _lastStepX(0.0f), _timeRate(1.0f), _ricochetWait(0.0f), _strength(0), _ricochetCount(0),
-			_ricochetLimit(0), _upgrades(0), _fired(0), _carriedDecays(false), _hitsWallsByCenter(false), _effect{}, _frozenDuration(0.0f)
+			_ricochetLimit(0), _upgrades(0), _fired(0), _carriedDecays(false), _hitsWallsByCenter(false), _effect{}, _drawnOffset(Vector2f::Zero), _hasDrawnOffset(false), _frozenDuration(0.0f)
 	{
 	}
 
@@ -203,8 +204,39 @@ namespace Jazz2::Actors::Weapons
 		return (events->GetEventByPosition(pos.X, pos.Y, &eventParams) == EventType::ModifierRicochet && TriggerRicochet(nullptr));
 	}
 
+	Vector2f ShotBase::GetDrawnPos()
+	{
+		if (!_hasDrawnOffset) {
+			_hasDrawnOffset = true;
+			if (auto* player = runtime_cast<Player>(_owner.get())) {
+				_drawnOffset = player->GetDrawnPosOffset();
+			}
+		}
+		return _pos + _drawnOffset;
+	}
+
+	void ShotBase::UpdateRendererPosition()
+	{
+		Vector2f pos = GetDrawnPos();
+		if (_drawnOffset == Vector2f::Zero) {
+			ActorBase::UpdateRendererPosition();
+			return;
+		}
+		if (!PreferencesCache::UnalignedViewport) {
+			pos = Vector2f(floorFast(pos.X), floorFast(pos.Y));
+		}
+		_renderer.SetPosition(pos);
+	}
+
 	void ShotBase::OnUpdate(float timeMult)
 	{
+		if (_drawnOffset != Vector2f::Zero) {
+			_drawnOffset *= std::pow(0.8f, timeMult);
+			if (_drawnOffset.SqrLength() < 0.25f) {
+				_drawnOffset = Vector2f::Zero;
+			}
+		}
+
 		if (_ricochetWait > 0.0f) {
 			_ricochetWait -= timeMult;
 		}

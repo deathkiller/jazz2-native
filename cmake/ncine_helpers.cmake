@@ -574,7 +574,7 @@ function(ncine_apply_compiler_options target)
 		endif()
 		
 		if(NCINE_ADDRESS_SANITIZER)
-			target_compile_options(${target} PUBLIC "/fsanitize=address>")
+			target_compile_options(${target} PUBLIC "/fsanitize=address")
 		endif()
 
 		if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")

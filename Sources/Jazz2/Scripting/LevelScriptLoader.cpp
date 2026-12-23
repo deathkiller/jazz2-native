@@ -239,6 +239,10 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		return raw;
 	}
 
+	// Far longer than any script needs also on a slow device, only an endless loop gets there
+	static constexpr std::uint32_t LoadTimeLimitSecs = 120;
+	static constexpr std::uint32_t CallTimeLimitSecs = 20;
+
 	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler)
 		: _levelHandler(levelHandler), _onLevelUpdate(nullptr), _onLevelUpdateLastFrame(1), _onDrawAmmo(nullptr),
 			_onDrawHealth(nullptr), _onDrawLives(nullptr), _onDrawPlayerTimer(nullptr), _onDrawScore(nullptr), _onDrawGameModeHUD(nullptr),
@@ -297,6 +301,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		}
 
 		LOGD("Script \"{}\" compiled successfully", scriptPath);
+
+		// Loading can take a while on a slow device
+		SetTimeLimit(LoadTimeLimitSecs);
 
 		// Enable all callbacks by default
 		_enabledCallbacks.setAll();
@@ -481,6 +488,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 	LevelScriptLoader::~LevelScriptLoader()
 	{
+		// Destructors of the script would use the level that's going away
+		StopScript();
 		// Release the reference each cached jjLAYER proxy holds (the script side may still hold its own references)
 		for (auto& pair : _layerProxies) {
 			if (pair.second != nullptr) {
@@ -541,6 +550,14 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		if (!_scriptUsesScenery && content.find("SCENERY"_s) != nullptr) {
 			_scriptUsesScenery = true;
 		}
+		if (!_scriptFiresBullets && content.find("fireBullet"_s) != nullptr) {
+			_scriptFiresBullets = true;
+		}
+	}
+
+	void LevelScriptLoader::OnScriptStopped()
+	{
+		_levelHandler->_console->WriteLine(UI::MessageLevel::Error, "The script of this level was stopped, because it ran for too long"_s);
 	}
 
 	void LevelScriptLoader::OnAddGameSections(ScriptBuildInput& input)
@@ -571,6 +588,12 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				AddRequiredFile("SEweapon.asc"_s, path, false);
 				return path;
 			}
+			return {};
+		}
+
+		// A script of a server can include only files by a relative name, anything else could also be a share of another computer
+		if (!Formats::LevelFile::IsSafeTileSetPath(includePath) && _levelHandler != nullptr && !_levelHandler->IsLocalSession()) {
+			LOGW("Refused include \"{}\" with unsafe path", includePath);
 			return {};
 		}
 
@@ -887,6 +910,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		// The scenery is activated by the templates as they are now, see RefreshSceneryObjects()
 		_sceneryObjectsMask = GetSceneryObjectsMask();
 		_levelLoadDone = true;
+		SetTimeLimit(CallTimeLimitSecs);
 		if (_animTables != nullptr) {
 			_animTables->TrackChanges();
 		}
@@ -899,6 +923,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			return;
 		}
 
+		// Some scripts prepare here what others do in onLevelLoad()
+		SetTimeLimit(LoadTimeLimitSecs);
 		OnBeforeScriptCall();
 		asIScriptContext* ctx = GetEngine()->RequestContext();
 
@@ -910,6 +936,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 		GetEngine()->ReturnContext(ctx);
 		OnAfterScriptCall();
+		SetTimeLimit(CallTimeLimitSecs);
 	}
 
 	void LevelScriptLoader::OnReplacing()
@@ -1205,6 +1232,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				};
 				_inLevelTick = true;
 				while (_onLevelUpdateLastFrame <= currentFrame) {
+					// More ticks in a slow frame aren't one long call
+					RestartTimeLimit();
 					// The scripts decide again in each tick
 					std::fill(std::begin(_inputOverrideMask), std::end(_inputOverrideMask), 0);
 					for (auto& store : _playerBackingStore) {
@@ -2105,28 +2134,32 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		return nullptr;
 	}
 
-	Actors::ActorBase* LevelScriptLoader::CreateActorInstance(StringView typeName)
+	std::shared_ptr<Actors::ActorBase> LevelScriptLoader::CreateActorInstance(asITypeInfo* typeInfo)
 	{
-		auto nullTerminatedTypeName = String::nullTerminatedView(typeName);
-
-		// Create an instance of the ActorBase script class that inherits from the ScriptActorWrapper C++ class
-		asITypeInfo* typeInfo = GetMainModule()->GetTypeInfoByName(nullTerminatedTypeName.data());
-		if (typeInfo == nullptr) {
+		// Only the first field of a class derived from ActorBase is the C++ side of the actor
+		asITypeInfo* baseType = GetMainModule()->GetTypeInfoByName("ActorBase");
+		if (typeInfo == nullptr || baseType == nullptr || !typeInfo->DerivesFrom(baseType)) {
 			return nullptr;
 		}
 
 		asIScriptObject* obj = static_cast<asIScriptObject*>(GetEngine()->CreateScriptObject(typeInfo));
+		if (obj == nullptr) {
+			// The constructor failed
+			return nullptr;
+		}
 
-		// Get the pointer to the C++ side of the ActorBase class
-		ScriptActorWrapper* obj2 = *static_cast<ScriptActorWrapper**>(obj->GetAddressOfProperty(0));
+		ScriptActorWrapper* actor = *static_cast<ScriptActorWrapper**>(obj->GetAddressOfProperty(0));
+		if (actor == nullptr) {
+			obj->Release();
+			return nullptr;
+		}
 
-		// Increase the reference count to the C++ object, as this is what will be used to control the life time of the object from the application side 
-		obj2->AddRef();
-
-		// Release the reference to the script side
+		// The reference of the C++ side keeps the script side alive, which may be held by the script even longer
+		actor->AddRef();
 		obj->Release();
-
-		return obj2;
+		return std::shared_ptr<Actors::ActorBase>(actor, [](ScriptActorWrapper* ptr) {
+			ptr->Release();
+		});
 	}
 
 	ArrayView<Actors::Player* const> LevelScriptLoader::GetPlayers() const
@@ -2219,12 +2252,11 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			if (_this != nullptr) {
 				auto it = _this->_eventTypeToTypeInfo.find((int)details.Type);
 				if (it != _this->_eventTypeToTypeInfo.end()) {
-					asIScriptObject* obj = static_cast<asIScriptObject*>(_this->GetEngine()->CreateScriptObject(it->second));
-					ScriptActorWrapper* obj2 = *static_cast<ScriptActorWrapper**>(obj->GetAddressOfProperty(0));
-					obj2->AddRef();
-					obj->Release();
-					obj2->OnActivated(details);
-					return std::shared_ptr<Actors::ActorBase>(obj2);
+					auto actor = _this->CreateActorInstance(it->second);
+					if (actor != nullptr) {
+						actor->OnActivated(details);
+					}
+					return actor;
 				}
 			}
 		}
@@ -2247,7 +2279,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 
 		uint8_t spawnParams[Events::EventSpawner::SpawnParamsSize] { };
-		int size = eventParams.GetSize();
+		std::size_t size = std::min<std::size_t>(eventParams.GetSize(), sizeof(spawnParams));
 		std::memcpy(spawnParams, eventParams.At(0), size);
 
 		auto actor = _this->_levelHandler->EventSpawner()->SpawnEvent((EventType)eventType, spawnParams, Actors::ActorState::None, Vector3i(x, y, ILevelHandler::MainPlaneZ));
@@ -2260,7 +2292,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 
-		auto actor = _this->CreateActorInstance(typeName);
+		auto actor = _this->CreateActorInstance(_this->GetMainModule()->GetTypeInfoByName(typeName.data()));
 		if (actor == nullptr) {
 			return;
 		}
@@ -2271,20 +2303,20 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			Vector3i(x, y, ILevelHandler::MainPlaneZ),
 			spawnParams
 		));
-		_this->_levelHandler->AddActor(std::shared_ptr<Actors::ActorBase>(actor));
+		_this->_levelHandler->AddActor(actor);
 	}
 
 	void LevelScriptLoader::asSpawnTypeParams(const String& typeName, std::int32_t x, std::int32_t y, const CScriptArray& eventParams)
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 
-		auto actor = _this->CreateActorInstance(typeName);
+		auto actor = _this->CreateActorInstance(_this->GetMainModule()->GetTypeInfoByName(typeName.data()));
 		if (actor == nullptr) {
 			return;
 		}
 
 		uint8_t spawnParams[Events::EventSpawner::SpawnParamsSize] { };
-		int size = eventParams.GetSize();
+		std::size_t size = std::min<std::size_t>(eventParams.GetSize(), sizeof(spawnParams));
 		std::memcpy(spawnParams, eventParams.At(0), size);
 
 		actor->OnActivated(Actors::ActorActivationDetails(
@@ -2292,7 +2324,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			Vector3i(x, y, ILevelHandler::MainPlaneZ),
 			spawnParams
 		));
-		_this->_levelHandler->AddActor(std::shared_ptr<Actors::ActorBase>(actor));
+		_this->_levelHandler->AddActor(actor);
 	}
 
 	void LevelScriptLoader::asChangeLevel(std::int32_t exitType, const String& path)

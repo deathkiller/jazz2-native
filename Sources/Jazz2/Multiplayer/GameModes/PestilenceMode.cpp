@@ -9,25 +9,24 @@
 
 #include <Core/I18n.h>
 
-#include <algorithm>
-
 namespace Jazz2::Multiplayer::GameModes
 {
 	PestilenceMode::PestilenceMode()
-		: _noInfectionFrames(0.0f), _lastZombieKillerIndex(UINT32_MAX), _allInfected(false)
+		: _participantCount(0), _noInfectionFrames(0.0f), _lastZombieKillerIndex(UINT32_MAX), _allInfected(false)
 	{
 	}
 
 	void PestilenceMode::OnRoundStarted(IGameModeContext& ctx)
 	{
-		_participants.clear();
+		_participantCount = 0;
 		_noInfectionFrames = 0.0f;
 		_lastZombieKillerIndex = UINT32_MAX;
 		_allInfected = false;
 
 		for (auto* player : ctx.GetPlayers()) {
 			if (!ctx.IsSpectating(player)) {
-				_participants.push_back((std::uint32_t)player->GetPlayerIndex());
+				ctx.GetPlayerState(player).ModeParticipant = true;
+				_participantCount++;
 			}
 		}
 
@@ -57,9 +56,10 @@ namespace Jazz2::Multiplayer::GameModes
 			if (ctx.IsSpectating(player) || HasFlag(ctx, player, PlayerModeFlags::Zombie)) {
 				continue;
 			}
-			std::uint32_t index = (std::uint32_t)player->GetPlayerIndex();
-			if (std::find(_participants.begin(), _participants.end(), index) == _participants.end()) {
-				_participants.push_back(index);
+			auto& state = ctx.GetPlayerState(player);
+			if (!state.ModeParticipant) {
+				state.ModeParticipant = true;
+				_participantCount++;
 				if (!ctx.GetServerConfiguration().LateJoinersCanPlay) {
 					Infect(ctx, player, nullptr);
 				}
@@ -83,6 +83,13 @@ namespace Jazz2::Multiplayer::GameModes
 					break;
 				}
 			}
+		} else if (humanCount == 0 && _participantCount >= 2) {
+			// The last humans left or started spectating, nobody could infect or roast anybody anymore
+			_allInfected = true;
+		}
+
+		if (_allInfected) {
+			ctx.CheckGameEnds();
 		}
 	}
 
@@ -178,7 +185,7 @@ namespace Jazz2::Multiplayer::GameModes
 
 		std::int32_t humanCount;
 		CountZombies(ctx, humanCount);
-		if (humanCount == 0 && _participants.size() >= 2) {
+		if (humanCount == 0 && _participantCount >= 2) {
 			// The last human fell
 			_allInfected = true;
 			AddPoints(ctx, player, 5);

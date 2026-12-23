@@ -51,7 +51,10 @@ namespace Jazz2::Compatibility
 		JJ2Block headerBlock(s, 262 - 180);
 
 		std::uint32_t magic = headerBlock.ReadUInt32();
-		DEATH_ASSERT(magic == 0x4C56454C /*LEVL*/, "Invalid magic string", false);
+		if DEATH_UNLIKELY(magic != 0x4C56454C /*LEVL*/) {
+			LOGE("File \"{}\" is not a level", path);
+			return false;
+		}
 
 		// passwordHash is 3 bytes
 		headerBlock.DiscardBytes(3);
@@ -75,7 +78,10 @@ namespace Jazz2::Compatibility
 		_waterLevel = 32767;
 
 		std::int32_t recordedSize = headerBlock.ReadInt32();
-		DEATH_ASSERT(!strictParser || s->GetSize() == recordedSize, "Unexpected file size", false);
+		if DEATH_UNLIKELY(strictParser && s->GetSize() != recordedSize) {
+			LOGE("Level \"{}\" has unexpected size", path);
+			return false;
+		}
 
 		// Get the CRC; would check here if it matches if we knew what variant it is AND what it applies to
 		// Test file across all CRC32 variants + Adler had no matches to the value obtained from the file
@@ -336,6 +342,7 @@ namespace Jazz2::Compatibility
 			_layers[i].SpriteParam = 0;
 		}
 
+		std::int64_t totalTiles = 0;
 		for (std::int32_t i = 0; i < JJ2LayerCount; i++) {
 			auto& layer = _layers[i];
 			if (layer.InternalWidth < 0 || layer.Height < 0 || layer.Width < 0 || layer.Width > layer.InternalWidth) {
@@ -344,6 +351,17 @@ namespace Jazz2::Compatibility
 				layer.Height = std::max<std::int32_t>(layer.Height, 0);
 				layer.Width = std::clamp<std::int32_t>(layer.Width, 0, layer.InternalWidth);
 			}
+
+			// A layer without tiles isn't checked against the data of the level, but it's converted whole too
+			const std::int64_t tileCount = std::int64_t(layer.InternalWidth) * layer.Height;
+			if (layer.Width > Formats::LevelFile::MaxLayerSize || layer.Height > Formats::LevelFile::MaxLayerSize || totalTiles + tileCount > Formats::LevelFile::MaxLayerTiles) {
+				LOGW("Layer {} of level \"{}\" is too large ({}x{}), leaving it out", i, LevelName, layer.Width, layer.Height);
+				layer.Width = 0;
+				layer.InternalWidth = 0;
+				layer.Height = 0;
+				continue;
+			}
+			totalTiles += tileCount;
 		}
 	}
 

@@ -54,6 +54,7 @@
 #include "Tools/TileTools.h"
 #include "UI/EditorUi.h"
 #include "../UI/Windows/Dialogs.h"
+#include "../UI/Windows/InterfaceScale.h"
 #include "../UI/Windows/Surface.h"
 #include "../ContentResolver.h"
 #include "../Tiles/TileCollisionParams.h"

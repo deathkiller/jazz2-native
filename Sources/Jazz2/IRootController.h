@@ -82,10 +82,40 @@ namespace Jazz2
 		virtual void ApplyCursorPolicy() = 0;
 
 #if defined(WITH_MULTIPLAYER)
-		/** @brief Connects to a multiplayer server asynchronously */
-		virtual void ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password = {}) = 0;
+		/**
+		 * @brief Connects to a multiplayer server asynchronously
+		 *
+		 * If @p expectedServerId is set, as for a server from the public list, a server with another ID is refused.
+		 */
+		virtual void ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password = {}, const Uuid* expectedServerId = nullptr) = 0;
 		/** @brief Creates a multiplayer server */
 		virtual bool CreateServer(Multiplayer::ServerInitialization&& serverInit) = 0;
+#endif
+#if defined(WITH_ADMIN_PANEL) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/** @brief Opens the administration of the server asynchronously, if the player has rights for it */
+		virtual void OpenAdministration() {}
+		/** @brief Shows what an admin of the server can do with a player of the level, @p pos is a part of the window */
+		virtual void ShowPlayerAdministration(std::uint32_t playerActorId, Vector2f pos) {}
+		/** @brief Returns the actor ID of the player whose menu is shown by the administration of the server, zero if there's none */
+		virtual std::uint32_t GetAdministeredPlayer() const {
+			return 0;
+		}
+		/** @brief Returns `true` if the pointer is over the administration of the server, not over the level */
+		virtual bool IsPointerOverAdministration() const {
+			return false;
+		}
+		/** @brief Returns `true` if the administration of the server is open, it keeps its data up-to-date itself then */
+		virtual bool IsAdministrationOpen() const {
+			return false;
+		}
+		/**
+		 * @brief Returns `true` if the keyboard, or gamepads with @p byGamepad, belong to the administration of the server, not to the level
+		 *
+		 * As long as it's open, unless it's in a window of its own next to the game.
+		 */
+		virtual bool IsInputTakenByAdministration(bool byGamepad) const {
+			return false;
+		}
 #endif
 #if defined(WITH_EDITOR)
 		/**

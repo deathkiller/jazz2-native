@@ -263,7 +263,8 @@ namespace Jazz2::Actors
 		if (_playerType == PlayerType::Spectate) {
 			// Spectate mode - no collision, no gravity, invisible
 			SetState(ActorState::PreserveOnRollback | ActorState::ExcludeSimilar | ActorState::CollideWithTilesetLegacy, true);
-			SetState(ActorState::CollideWithTilesetReduced | ActorState::CollideWithSolidObjects | ActorState::IsSolidObject, false);
+			SetState(ActorState::CollideWithTilesetReduced | ActorState::CollideWithSolidObjects | ActorState::IsSolidObject |
+				ActorState::CollideWithOtherActors, false);
 			_health = 0;
 			_maxHealth = 0;
 			_renderer.SetDrawEnabled(false);
@@ -530,6 +531,8 @@ namespace Jazz2::Actors
 			UpdatePlayerStacking(timeMult, /*snap:*/ true);
 		}
 
+		UpdateHold(timeMult);
+
 		// Measured in the original: the keys act on this tick's move, not the next one
 		bool steerBeforeMove = (!_levelHandler->IsReforged() && !IsBird() && _health > 0);
 		// Counted like UpdateFrozenState(), which decrements before it brakes
@@ -684,6 +687,11 @@ namespace Jazz2::Actors
 	{
 		// Force collisions every frame even if player doesn't move
 		SetState(ActorState::IsDirty, true);
+
+		if (_holdTimeLeft > 0.0f) {
+			OnUpdateHitbox();
+			return;
+		}
 
 		// The applied rise cap reproduces the original constant-speed rise; special moves launch via forces and skip it
 		if (!_levelHandler->IsReforged()) {
@@ -7620,6 +7628,8 @@ namespace Jazz2::Actors
 
 	void Player::WarpToPosition(Vector2f pos, WarpFlags flags)
 	{
+		EndHold();
+
 		// A spectator has nothing to show, the warp animations would make it visible
 		if ((flags & WarpFlags::Fast) == WarpFlags::Fast || _playerType == PlayerType::Spectate) {
 			_warpingTo = 0;
@@ -8590,6 +8600,11 @@ namespace Jazz2::Actors
 					});
 					break;
 			}
+		} else if (playerTypePrevious == PlayerType::Frog && _holdTimeLeft > 0.0f && !isBirdMorph) {
+			// Measured in the original: Eva lets the player go before it ends, the rest plays only until the player moves
+			constexpr float KissedTransformTicks = 160.0f;
+			SetTransition(AnimState::TransitionFromFrog, true);
+			SetAnimationTicks(KissedTransformTicks);
 		} else if (playerTypePrevious == PlayerType::Frog && !isBirdMorph) {
 			_controllable = false;
 			_controllableTimeout = 120.0f;
@@ -8895,31 +8910,66 @@ namespace Jazz2::Actors
 		return true;
 	}
 
-	bool Player::DisableControllable(float timeout)
+	bool Player::HoldAt(Vector2f pos, float time)
 	{
-		if (!_controllable) {
-			if (timeout <= 0.0f) {
-				_controllable = true;
-				_controllableTimeout = 0.0f;
-				return true;
-			} else {
-				return false;
-			}
-		}
-
-		if (timeout <= 0.0f) {
+		if (!_controllable || time <= 0.0f || _health <= 0 || _levelExiting != LevelExitingState::None) {
 			return false;
 		}
 
-		_controllable = false;
-		if (timeout == std::numeric_limits<float>::infinity()) {
-			_controllableTimeout = 0.0f;
-		} else {
-			_controllableTimeout = timeout;
-		}
+		// A transition may give the controls back when it ends, so it has to end before they're taken
+		ApplyStopAnimation(false);
+		_currentTransitionCancellable = true;
+		CancelTransition();
+		ResetLegacyMovementState();
+		_keepRunningTime = 0.0f;
+
+		_holdPos = pos;
+		_holdTimeLeft = time;
+		UpdateHold(0.0f);
 
 		SetAnimation(AnimState::Idle);
 		return true;
+	}
+
+	void Player::UpdateHold(float timeMult)
+	{
+		if (_holdTimeLeft <= 0.0f) {
+			return;
+		}
+		if (_health <= 0 || _levelExiting != LevelExitingState::None) {
+			_holdTimeLeft = 0.0f;
+			return;
+		}
+
+		_speed = Vector2f::Zero;
+		_externalForce = Vector2f::Zero;
+		_internalForceY = 0.0f;
+		// Nothing else gives the controls back meanwhile
+		_controllable = false;
+		_controllableTimeout = 0.0f;
+		SetState(ActorState::CanJump, true);
+		MoveInstantly(_holdPos, MoveType::Absolute | MoveType::Force);
+
+		_holdTimeLeft -= timeMult;
+		if (_holdTimeLeft <= 0.0f) {
+			EndHold();
+
+			// The place can be a few pixels in the ground
+			constexpr std::int32_t MaxStepsOut = 32;
+			TileCollisionParams params = { TileDestructType::None, true };
+			OnUpdateHitbox();
+			for (std::int32_t i = 0; i < MaxStepsOut && !_levelHandler->IsPositionEmpty(this, AABBInner, params); i++) {
+				MoveInstantly(Vector2f(0.0f, IsGravityFlipped() ? 0.5f : -0.5f), MoveType::Relative | MoveType::Force);
+			}
+		}
+	}
+
+	void Player::EndHold()
+	{
+		if (_holdTimeLeft != 0.0f) {
+			_holdTimeLeft = 0.0f;
+			_controllable = true;
+		}
 	}
 
 	void Player::SetCheckpoint(Vector2f pos, float ambientLight)

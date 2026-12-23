@@ -150,6 +150,8 @@ namespace ix
 		std::thread _thread;
 		/** @brief Main server loop. */
 		void run();
+		/** @brief Prepares the socket of an accepted connection (incl. TLS handshake) and handles it, runs on its own thread. */
+		void runConnection(int clientFd, std::shared_ptr<ConnectionState> connectionState);
 		/** @brief Callback for when a connection is terminated. */
 		void onSetTerminatedCallback();
 

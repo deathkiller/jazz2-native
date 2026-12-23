@@ -425,6 +425,53 @@ namespace Jazz2::UI::Windows
 		}
 	}
 
+	WrapStack::WrapStack(float spacing)
+		: Stack(Orientation::Horizontal, spacing)
+	{
+	}
+
+	template<class Func>
+	Vector2f WrapStack::Flow(const Context& context, float width, Func&& place)
+	{
+		float spacing = context.Px(Spacing);
+		float x = 0.0f, y = 0.0f, rowHeight = 0.0f, widest = 0.0f;
+		for (auto& child : _children) {
+			if (!child->IsShown()) {
+				continue;
+			}
+			Vector2f size = child->MeasureCached(context, Vector2f(width, 1.0e6f));
+			if (x > 0.0f && x + size.X > width + 0.5f) {
+				x = 0.0f;
+				y += rowHeight + spacing;
+				rowHeight = 0.0f;
+			}
+			place(*child, Rectf(x, y, std::min(size.X, width), size.Y));
+			x += size.X;
+			widest = std::max(widest, x);
+			x += spacing;
+			rowHeight = std::max(rowHeight, size.Y);
+		}
+		return Vector2f(std::min(widest, width), y + rowHeight);
+	}
+
+	Vector2f WrapStack::Measure(const Context& context, Vector2f available)
+	{
+		return Flow(context, available.X, [](Element&, const Rectf&) {});
+	}
+
+	bool WrapStack::MeasureDependsOnAvailable() const
+	{
+		return true;
+	}
+
+	void WrapStack::Arrange(const Context& context, const Rectf& bounds)
+	{
+		Bounds = bounds;
+		Flow(context, bounds.W, [&context, &bounds](Element& child, const Rectf& rect) {
+			child.Arrange(context, Rectf(bounds.X + rect.X, bounds.Y + rect.Y, rect.W, rect.H));
+		});
+	}
+
 	Panel::Panel(PanelStyle style, Windows::Orientation orientation, float spacing, Thickness padding)
 		: Stack(orientation, spacing, padding), Style(style), ClipContent(false)
 	{

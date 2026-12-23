@@ -442,9 +442,9 @@ namespace Jazz2
 		 */
 		static ParticleQuality Particles;
 		/**
-		 * @brief Whether weapons draw procedural effects instead of their sprites
+		 * @brief Whether weapons and explosions draw procedural effects instead of their sprites
 		 *
-		 * Tracers, smoke trails, sparks and muzzle flashes, see @ref Effects::EffectSystem. Only
+		 * Tracers, smoke trails, sparks, muzzle flashes, explosions and smoke, see @ref Effects::EffectSystem. Only
 		 * backends with programmable shaders draw them, elsewhere it has no effect.
 		 */
 		static bool VolumetricEffects;
@@ -566,10 +566,14 @@ namespace Jazz2
 		static TouchButtonLayout TouchButtons[(std::size_t)TouchButtonSlot::Count];
 
 		// User Profile
-		/** @brief Unique player ID */
+		/** @brief Unique player ID, derived from @ref PlayerIdentitySeed */
 		static Uuid UniquePlayerID;
-		/** @brief Unique server ID */
+		/** @brief Unique server ID, derived from @ref ServerIdentitySeed */
 		static Uuid UniqueServerID;
+		/** @brief Secret the player proves its ID with, see @ref Multiplayer::IdentityKey, it must never be sent anywhere */
+		static StaticArray<32, std::uint8_t> PlayerIdentitySeed;
+		/** @brief Secret a server hosted on this machine proves its ID with, it must never be sent anywhere */
+		static StaticArray<32, std::uint8_t> ServerIdentitySeed;
 		/** @brief Player display name */
 		static String PlayerName;
 		/**
@@ -737,7 +741,7 @@ namespace Jazz2
 		// Where DitheringScope is in BoolOptions, Dithering0 is its lower bit
 		static constexpr std::uint32_t DitheringShift = 36;
 
-		static constexpr std::uint8_t FileVersion = 20;
+		static constexpr std::uint8_t FileVersion = 21;
 
 		PreferencesCache(const PreferencesCache&) = delete;
 		PreferencesCache& operator=(const PreferencesCache&) = delete;
@@ -751,5 +755,9 @@ namespace Jazz2
 #endif
 
 		static void TryLoadPreferredLanguage();
+#if defined(WITH_MULTIPLAYER)
+		// Creates missing identities and derives the unique IDs from them, returns `true` if any was created
+		static bool UpdateIdentities();
+#endif
 	};
 }

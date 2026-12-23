@@ -44,6 +44,8 @@ namespace Jazz2::UI::Windows
 		bool Modal = false;
 		/** @brief Whether a click outside of it closes it, which makes it a popup unless it's modal */
 		bool CloseOnOutsideClick = true;
+		/** @brief Whether Escape pressed while typing closes it too, a window that stays open among others only ends the typing */
+		bool CloseWhileTyping = true;
 		/** @brief Whether the virtual cursor is hidden while it's shown, it's driven by the stick directly */
 		bool HidesVirtualCursor = false;
 		/** @brief Element shown over the interface it's shown from, it's closed with it, as a submenu with its menu */
@@ -54,9 +56,12 @@ namespace Jazz2::UI::Windows
 		 * @brief Whether it can be shown in a window of its own outside of the main window, see @ref Surface::IsDetached()
 		 *
 		 * A window dragged out of the main window gets a window of the system, a popup gets one if it doesn't fit the main
-		 * window or would be covered by a window shown that way. A modal element never does, it stays in the main window.
+		 * window or would be covered by a window shown that way. A modal element stays in the main window, unless it's shown
+		 * over @ref Surface::PrimaryWindow.
 		 */
 		bool Detachable = true;
+		/** @brief Whether it had a window of its own the last time, it gets one again if its position is outside of the main window */
+		bool RestoreDetached = false;
 		/** @brief Called when it's closed */
 		Function<void()> OnClosed;
 
@@ -129,8 +134,14 @@ namespace Jazz2::UI::Windows
 		bool RaiseOverlay(Element* element);
 		/** @brief Closes all popups --- menus, lists and pickers --- windows stay, see @ref OverlayOptions */
 		void ClosePopups();
+		/** @brief Returns `true` if a popup is shown, in whichever window, see @ref ClosePopups() */
+		bool HasPopups() const;
 		/** @brief Returns `true` if a modal element is shown */
 		bool HasModal() const;
+		/** @brief Returns `true` if a modal element is shown in the main window, not in a window of its own */
+		bool HasModalInMainWindow() const;
+		/** @brief Returns `true` if any element shown over the interface is in the main window, not in a window of its own */
+		bool HasOverlaysInMainWindow() const;
 		/** @brief Returns `true` if any element is shown over the interface */
 		bool HasOverlays() const;
 		/**
@@ -168,8 +179,18 @@ namespace Jazz2::UI::Windows
 		/** @brief Shows an element placed by @ref PlaceDetachable() in the main window again, as when it was docked */
 		void ReleaseDetachable(Element* element);
 
+		/** @brief Returns `true` if any window of its own an element has is the one keys are typed into */
+		bool IsDetachedFocused() const;
+
 		/** @brief Whether elements may get windows of their own outside of the main window */
 		bool AllowDetaching = true;
+		/**
+		 * @brief Window shown over the interface the rest of it belongs to, `nullptr` if there's none
+		 *
+		 * While it has a window of its own, modal elements are shown over it in windows of their own too, and messages are
+		 * shown in it. The main window isn't blocked by them then. Otherwise all of that is in the main window.
+		 */
+		Element* PrimaryWindow = nullptr;
 
 		/** @brief Returns the scale of the interface, pixels per unit */
 		float GetScale() const {
@@ -246,6 +267,8 @@ namespace Jazz2::UI::Windows
 		 * shown over the interface, or of the panels. Returns `false` if there's nothing to go to.
 		 */
 		bool MoveFocus(bool backwards);
+		/** @brief Moves the focus to the nearest control in a direction, one of the numbers is zero, returns `false` if there's none */
+		bool MoveFocusTo(Vector2i direction);
 		/** @brief Scrolls the list an element is in so the element is seen */
 		void EnsureVisible(Element* element);
 		/** @brief Returns the element under the pointer, or `nullptr` */
@@ -504,12 +527,18 @@ namespace Jazz2::UI::Windows
 		 * Gives an element a window of its own or takes it away by where it's wanted, returns where it is relative to the
 		 * main window. Only one moved now, a popup, or one with @p restore (it had a window the last time), gets a window,
 		 * see PlaceDetachable(), @p force gives it one also inside of the main window. A popup or one restored is put all on a display.
+		 * One with @p owner is a dialog of that window, @p centered keeps it in the middle of it.
 		 */
-		Rectf UpdateDetachment(Detachment& detachment, Windows::Element* element, Rectf wanted, bool moving, bool popup, bool overlay, bool force, bool restore = false);
+		Rectf UpdateDetachment(Detachment& detachment, Windows::Element* element, Rectf wanted, bool moving, bool popup, bool overlay, bool force, bool restore = false,
+			DetachedWindow* owner = nullptr, bool centered = false);
+		// The window a modal element at an index is shown over in a window of its own, nullptr if it's in the main window
+		DetachedWindow* GetModalOwner(std::size_t index) const;
+		// The largest size an element in a window of its own can have, it isn't held by the main window
+		Vector2f GetDetachedLimit(const Windows::Element* element) const;
 		// Draws an element in a window of its own into the picture of that window, one shown over the interface is laid out first
 		void DrawDetached(UI::Canvas& canvas, DetachedWindow& window, bool layout);
 		// Where an element shown over the interface wants to be, relative to the main window
-		Rectf GetWantedBounds(const Overlay& overlay);
+		Rectf GetWantedBounds(const Overlay& overlay, bool detached);
 		// Whether an element shown over the interface is in the window the pointer is over
 		bool IsInPointerWindow(const Overlay& overlay) const;
 		// Whether a rectangle relative to the main window covers a window of its own an element has, but those of a list from an index
@@ -554,7 +583,7 @@ namespace Jazz2::UI::Windows
 		// Returns the skin for a window drawn with more or fewer pixels than the main window, see DetachedWindow::GetRaster()
 		Skin& GetRasterSkin(float raster);
 		UI::Font* GetRasterFont(float raster) const;
-		void DrawToasts(Painter& painter);
+		void DrawToasts(Painter& painter, const Rectf& area);
 		void DrawCursorOverlay(Painter& painter);
 		// Whether an element shown over the interface takes input and is drawn
 		bool IsActive(const Overlay& overlay) const;

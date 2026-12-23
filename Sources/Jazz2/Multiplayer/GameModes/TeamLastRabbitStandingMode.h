@@ -34,6 +34,7 @@ namespace Jazz2::Multiplayer::GameModes
 		void OnRoundStarted(IGameModeContext& ctx) override;
 		void OnUpdate(IGameModeContext& ctx, float timeMult) override;
 		void OnPlayerKilled(IGameModeContext& ctx, Actors::Player* victim, Actors::Player* killer) override;
+		void OnPlayerLeft(IGameModeContext& ctx) override;
 		RespawnDecision DecideRespawn(IGameModeContext& ctx, Actors::Player* player) override;
 		GameEndResult CheckGameEnds(IGameModeContext& ctx) override;
 		bool TryGetTeamScore(IGameModeContext& ctx, std::uint8_t team, std::uint32_t& score) override;
@@ -53,12 +54,12 @@ namespace Jazz2::Multiplayer::GameModes
 	private:
 		std::int32_t _reserve[MaxTeamCount];
 		bool _teamPlaying[MaxTeamCount];
-		SmallVector<std::uint32_t, 0> _participants;
 		// Order in which players went out, the reserve goes to those out the longest first (ModeCarried holds it)
 		std::uint32_t _outCounter;
 
 		void TakeOut(IGameModeContext& ctx, Actors::Player* player);
 		void DistributeReserve(IGameModeContext& ctx, std::uint8_t team);
+		std::int32_t CountPlayingTeams(IGameModeContext& ctx) const;
 		/** @brief Returns the share of the `index`-th of `count` players when `lives` are split, the later ones get the remainder */
 		static std::int32_t GetShare(std::int32_t lives, std::int32_t index, std::int32_t count);
 	};

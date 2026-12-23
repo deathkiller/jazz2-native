@@ -28,15 +28,24 @@
 	"IdleSpectateTimeSecs": 900, /* Idle players spectate first, then they are kicked */
 	"IdleKickTimeSecs": 1800,
 	"ReconnectWindowSecs": 600, /* 0 or less disables reconnect resume */
+	"MaxPackUploadSizeMB": 128, /* Level packs uploaded by admins, 0 doesn't allow it */
 
 	/* Only whitelisted players can join if the whitelist is specified */
 	/*"WhitelistedUniquePlayerIDs": {
 		"8C0D:9387:CDE3:F357:8D8B:8667:3123:1645": "User-defined comment 1"
 	},*/
 	
-	/* Admins can use server commands in the console */
+	/* Admins log in by typing "/admin" into the console, a group is given a random password
+	   by "/admin group password <name>", only its key is written here then */
+	"AdminGroups": {
+		"Moderators": { /*"Password": "at least 12 characters",*/ "Rights": "players, bans" },
+		"Helpers": { "Rights": "players" }
+	},
+	/* Players listed here are admins without a password, the value is a list of rights,
+	   name of a group, or "*" for all rights */
 	"AdminUniquePlayerIDs": {
-		"370D:9320:3785:3216:9876:8843:323C:1401": "*"
+		"370D:9320:3785:3216:9876:8843:323C:1401": "*",
+		"990D:9320:3785:3216:9876:8843:323C:1401": "Helpers"
 	},
 
 	/* Admins can use cheats in any game mode, other players only in Cooperation */
@@ -46,12 +55,27 @@
 
 	"BannedUniquePlayerIDs": {
 		"8C0D:8887:CDE3:F357:8D8B:8837:3123:1645": "User-defined comment 1",
-		"990D:9320:3755:3216:9876:8843:323C:1401": "User-defined comment 2"
+		/* More details can be specified instead of a comment, without "Until" it never ends */
+		"990D:9320:3755:3216:9876:8843:323C:1401": { "Name": "Spaz", "Reason": "Spam", "By": "Jazz", "Until": "2026-12-24T18:00:00Z" }
 	},
+	/* Single addresses and ranges of them, IPv4 and IPv6 */
 	"BannedIPAddresses": {
 		"192.168.1.2": "User-defined comment 1",
-		"111.222.333.444": "User-defined comment 2"
+		"203.0.113.0/24": "User-defined comment 2",
+		"198.51.100.10-198.51.100.60": "User-defined comment 3",
+		"2001:db8:1:2::/64": "User-defined comment 4"
 	},
+	/* These players can play, but can't write messages */
+	/*"MutedUniquePlayerIDs": {
+		"990D:8887:3755:3216:9876:8843:323C:1645": { "Reason": "Insults", "Until": "2026-12-24T18:00:00Z" }
+	},*/
+
+	/* Messages the server shows by itself, repeated or at a time of day in its time zone,
+	   in the chat, or in the middle of the screen with "Display": "Alert" */
+	/*"Announcements": [
+		{ "Message": "Welcome on {ServerName}, there are {PlayerCount} players", "IntervalSecs": 1800 },
+		{ "Message": "The tournament starts in 15 minutes", "Time": "19:45", "Days": [ "Sat" ], "Display": "Alert" }
+	],*/
 
 	/* Server events can be posted to a webhook (mainly Discord), so they show up
 	   as notifications in the linked channel - every notification carries the server

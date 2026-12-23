@@ -10,6 +10,7 @@
 #include "../../../nCine/Primitives/Rect.h"
 #include "../../../nCine/Primitives/Vector2.h"
 #include "../UI/EditorUi.h"
+#include "../../UI/Windows/SurfaceInput.h"
 
 #include <Containers/SmallVector.h>
 
@@ -90,7 +91,7 @@ namespace Jazz2::Editor
 		void SetInputModality(InputModality modality);
 		/** @brief Forgets the mouse buttons pressed, for a press that isn't of the mouse of the system, as from the debug console */
 		void ForgetHeldButtons() {
-			_heldButtons = 0;
+			_held.Forget();
 		}
 		/** @brief Returns what the editor was used with last */
 		InputModality GetInputModality() const {
@@ -151,8 +152,6 @@ namespace Jazz2::Editor
 
 		// Last position of the pointer in pixels of the drawable, which may differ from the window on a high-DPI display
 		Vector2f _pointerPos;
-		// Window the mouse is over, 0 for the main one, see PointerEvent::WindowId
-		std::uint32_t _pointerWindow = 0;
 		bool _pointerKnown = false;
 		bool _panning = false;
 		bool _toolPointerDown = false;
@@ -165,15 +164,8 @@ namespace Jazz2::Editor
 
 		// What the editor was used with last, and the state of the gamepad
 		InputModality _inputModality = InputModality::KeyboardMouse;
-		// Mouse buttons pressed and not released yet, bits as of IGfxDevice::GetGlobalMouseButtons(), and for how many frames
-		// the system has some of them released without a release told
-		std::uint32_t _heldButtons = 0;
-		std::int32_t _missedReleaseFrames = 0;
-		// Whether a move of the mouse was told since the last update, see Update()
-		bool _movedThisFrame = false;
-
-		static std::uint32_t GetButtonBit(MouseButton button);
-		Vector2f _mousePos;
+		// Position of the mouse, its window and the buttons held
+		HeldPointer _held;
 		Vector2f _gamepadCursor;
 		std::uint32_t _gamepadButtons = 0;
 		float _gamepadRepeat = 0.0f;
@@ -190,8 +182,7 @@ namespace Jazz2::Editor
 		bool _gamepadPicking = false;
 		// The finger that pressed the bar shown over a level being played, it's the pointer, not a finger of the game, -1 if none
 		std::int32_t _barTouchId = -1;
-		// The keyboard of the system was shown for a box being typed into, it's hidden once no box is, see Update()
-		bool _screenKeyboardShown = false;
+		ScreenKeyboard _screenKeyboard;
 		// Keys held down, pressed again by the system as they repeat, see EditorAction::IgnoresRepeat
 		SmallVector<Keys, 4> _heldKeys;
 		// Actions run by a key that last while it's held, ended when it's released, see EditorAction::Release
@@ -209,8 +200,6 @@ namespace Jazz2::Editor
 		void PointerDown(Vector2f pos, MouseButton button);
 		// Passes the fingers on the screen to the level being played, except one on the bar shown over it, which is the pointer
 		void OnPlayTouchEvent(const TouchEvent& event);
-		// Shows the keyboard of the system for a box being typed into, remembering it was asked for, returns `false` if there's none
-		bool ShowScreenKeyboard(TextBox& field);
 		// Releases the pointer at a position on the screen
 		void PointerUp(Vector2f pos, MouseButton button);
 		// Reads the gamepad and uses the editor by it
@@ -221,8 +210,6 @@ namespace Jazz2::Editor
 		void CancelToolStroke();
 		// Makes a pointer for a tool from a position on the screen
 		ToolPointer MakeToolPointer(Vector2f pos, MouseButton button);
-		// Converts a position of the mouse from the window to the drawable
-		static Vector2f ToDrawable(std::int32_t x, std::int32_t y);
 	};
 }
 

@@ -113,8 +113,8 @@ namespace Jazz2::UI::Menu
 		/** @brief Resumes a saved state */
 		virtual void ResumeSavedState() = 0;
 #if defined(WITH_MULTIPLAYER) || defined(DOXYGEN_GENERATING_OUTPUT)
-		/** @brief Connects to a multiplayer server asynchronously */
-		virtual void ConnectToServer(StringView endpoint, std::uint16_t defaultPort) = 0;
+		/** @brief Connects to a multiplayer server asynchronously, see @ref IRootController::ConnectToServer() */
+		virtual void ConnectToServer(StringView endpoint, std::uint16_t defaultPort, const Uuid* expectedServerId = nullptr) = 0;
 		/** @brief Creates a multiplayer server */
 		virtual bool CreateServer(Jazz2::Multiplayer::ServerInitialization&& serverInit) = 0;
 #endif

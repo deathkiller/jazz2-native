@@ -16,7 +16,7 @@
 #include "../Document/DocumentChanges.h"
 #include "../Events/EventCatalog.h"
 #include "../Events/EventPreviews.h"
-#include "../Runtime/EditorCamera.h"
+#include "../../Rendering/FreeCamera.h"
 #include "../Runtime/EditorLevelHandler.h"
 #include "../../UI/Windows/Dialogs.h"
 #include "../../UI/Windows/Surface.h"
@@ -1182,7 +1182,7 @@ namespace Jazz2::Editor
 				target = Vector2f(float(document.OffGridEvents[problem.OffGrid].X), float(document.OffGridEvents[problem.OffGrid].Y));
 			}
 			if (EditorLevelHandler* editHandler = session.GetEditHandler()) {
-				EditorCamera& camera = editHandler->GetCamera();
+				Rendering::FreeCamera& camera = editHandler->GetCamera();
 				camera.FlyTo(target, camera.GetScale());
 			}
 

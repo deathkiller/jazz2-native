@@ -13,6 +13,8 @@
 #	include "../../nCine/Backends/Android/AndroidJniHelper.h"
 #endif
 
+#include <algorithm>
+
 #include <Containers/StringConcatenable.h>
 #include <Core/I18n.h>
 #include <Utf8.h>
@@ -113,10 +115,25 @@ namespace Jazz2::UI
 		Vector2f currentLinePos = Vector2f(safeView.X + 46.0f, safeView.Y + safeView.H - 60.0f);
 		float width = safeView.X + safeView.W - currentLinePos.X - 24.0f;
 
+		StringView currentLine = _currentLine;
+		StringView lineToCursor = { _currentLine, _textCursor };
+		String maskedLine;
+		if (_passwordCallback) {
+			auto countCharacters = [](StringView text) {
+				return std::size_t(std::count_if(text.begin(), text.end(), [](char c) { return (c & 0xC0) != 0x80; }));
+			};
+			std::size_t cursorCharacters = countCharacters(lineToCursor);
+			maskedLine = String{DirectInit, countCharacters(currentLine), '*'};
+			currentLine = maskedLine;
+			lineToCursor = maskedLine.prefix(cursorCharacters);
+		}
+		// What kind of character a password starts with is nobody's business
+		bool isCommand = (!_passwordCallback && _currentLine[0] == '/');
+
 		if (_isVisible) {
 			DrawSolid(Vector2f(0.0f, 0.0f), 80, ViewSize.As<float>(), Colorf(0.0f, 0.0f, 0.0f, std::min(AnimTime * 5.0f, 0.6f)));
 
-			Colorf color = (_currentLine[0] == '/' ? Colorf(0.38f, 0.48f, 0.69f, 0.5f) : Colorf(0.62f, 0.44f, 0.34f, 0.5f));
+			Colorf color = (isCommand ? Colorf(0.38f, 0.48f, 0.69f, 0.5f) : Colorf(0.62f, 0.44f, 0.34f, 0.5f));
 
 			// Current line
 			std::int32_t charOffset = 0, charOffsetShadow = 0;
@@ -127,7 +144,6 @@ namespace Jazz2::UI
 			_smallFont->DrawString(this, ">"_s, charOffset, currentLinePos.X - 16.0f, currentLinePos.Y, FontLayer + 100,
 				Alignment::Left, color, 0.8f, 0.0f, 0.0f, 0.0f);
 
-			StringView currentLine = _currentLine;
 			if constexpr (Font::ShadowsEnabled) {
 				_smallFont->DrawString(this, currentLine, charOffsetShadow, currentLinePos.X + 1.0f, currentLinePos.Y + 2.0f, FontShadowLayer + 100,
 					Alignment::Left, Colorf(0.0f, 0.0f, 0.0f, 0.3f), 0.8f, 0.0f, 0.0f, 0.0f);
@@ -136,7 +152,7 @@ namespace Jazz2::UI
 				Alignment::Left, color, 0.8f, 0.0f, 0.0f, 0.0f);
 
 			// Carret
-			Vector2f textToCursorSize = _smallFont->MeasureString(StringView{_currentLine, _textCursor}, 0.8f);
+			Vector2f textToCursorSize = _smallFont->MeasureString(lineToCursor, 0.8f);
 			DrawSolid(Vector2f(currentLinePos.X + textToCursorSize.X + 1.0f, currentLinePos.Y - 7.0f), FontLayer + 120, Vector2f(1.0f, 12.0f),
 				Colorf(1.0f, 1.0f, 1.0f, std::clamp(sinApprox(_carretAnim * 0.1f) * 1.4f, 0.0f, 0.8f)), BlendMode::Additive);
 		}
@@ -206,7 +222,7 @@ namespace Jazz2::UI
 				// Dark overlay over the console with the input line redrawn near the top, above the keyboard
 				DrawSolid(Vector2f(0.0f, 0.0f), KeyboardLayer, ViewSize.As<float>(), Colorf(0.0f, 0.0f, 0.0f, 0.6f));
 
-				Colorf color = (_currentLine[0] == '/' ? Colorf(0.38f, 0.48f, 0.69f, 0.5f) : Colorf(0.62f, 0.44f, 0.34f, 0.5f));
+				Colorf color = (isCommand ? Colorf(0.38f, 0.48f, 0.69f, 0.5f) : Colorf(0.62f, 0.44f, 0.34f, 0.5f));
 				float topLineY = safeView.Y + (ViewSize.Y >= 300 ? 34.0f : 22.0f);
 
 				std::int32_t charOffset = 0, charOffsetShadow = 0;
@@ -217,7 +233,6 @@ namespace Jazz2::UI
 				_smallFont->DrawString(this, ">"_s, charOffset, 120.0f - 16.0f, topLineY, KeyboardLayer + 12,
 					Alignment::Left, color, 1.0f, 0.0f, 0.0f, 0.0f);
 
-				StringView currentLine = _currentLine;
 				if constexpr (Font::ShadowsEnabled) {
 					_smallFont->DrawString(this, currentLine, charOffsetShadow, 120.0f + 1.0f, topLineY + 2.0f, KeyboardLayer + 10,
 						Alignment::Left, Colorf(0.0f, 0.0f, 0.0f, 0.3f), 1.0f, 0.0f, 0.0f, 0.0f);
@@ -225,7 +240,7 @@ namespace Jazz2::UI
 				_smallFont->DrawString(this, currentLine, charOffset, 120.0f, topLineY, KeyboardLayer + 12,
 					Alignment::Left, color, 1.0f, 0.0f, 0.0f, 0.0f);
 
-				Vector2f textToCursorSize = _smallFont->MeasureString(StringView{_currentLine, _textCursor}, 1.0f);
+				Vector2f textToCursorSize = _smallFont->MeasureString(lineToCursor, 1.0f);
 				DrawSolid(Vector2f(120.0f + textToCursorSize.X + 1.0f, topLineY - 8.0f), KeyboardLayer + 14, Vector2f(1.0f, 14.0f),
 					Colorf(1.0f, 1.0f, 1.0f, std::clamp(sinApprox(_carretAnim * 0.1f) * 1.4f, 0.0f, 0.8f)), BlendMode::Additive);
 			}
@@ -428,10 +443,8 @@ namespace Jazz2::UI
 		}
 
 		_isVisible = true;
-
-		_currentLine[0] = '\0';
-		_textCursor = 0;
-		_carretAnim = 0.0f;
+		_passwordCallback = nullptr;
+		ClearCurrentLine();
 
 		AnimTime = 0.0f;
 
@@ -449,6 +462,10 @@ namespace Jazz2::UI
 	void InGameConsole::Hide()
 	{
 		_isVisible = false;
+		if (_passwordCallback) {
+			_passwordCallback = nullptr;
+			ClearCurrentLine();
+		}
 
 		if (_keyboardVisible) {
 			theApplication().HideScreenKeyboard();
@@ -531,8 +548,33 @@ namespace Jazz2::UI
 		_scrollPos = 0;
 	}
 
+	void InGameConsole::AskPassword(Function<void(StringView)>&& callback)
+	{
+		ClearCurrentLine();
+		_passwordCallback = Death::move(callback);
+	}
+
+	void InGameConsole::ClearCurrentLine()
+	{
+		// It could be a password, so nothing of it stays in the buffer
+		std::memset(_currentLine, 0, sizeof(_currentLine));
+		_textCursor = 0;
+		_carretAnim = 0.0f;
+	}
+
 	void InGameConsole::ProcessCurrentLine()
 	{
+		if (_passwordCallback) {
+			auto callback = Death::move(_passwordCallback);
+			_passwordCallback = nullptr;
+			String password = _currentLine;
+			ClearCurrentLine();
+			if (!password.empty()) {
+				callback(password);
+			}
+			return;
+		}
+
 		if (_currentLine[0] == '\0') {
 			// Empty line
 			return;
@@ -570,7 +612,7 @@ namespace Jazz2::UI
 
 	void InGameConsole::GetPreviousCommandFromHistory()
 	{
-		if (_historyIndex > 0) {
+		if (_historyIndex > 0 && !_passwordCallback) {
 			_historyIndex--;
 			std::memcpy(_currentLine, _commandHistory[_historyIndex].data(), _commandHistory[_historyIndex].size() + 1);
 			_textCursor = _commandHistory[_historyIndex].size();
@@ -580,7 +622,7 @@ namespace Jazz2::UI
 
 	void InGameConsole::GetNextCommandFromHistory()
 	{
-		if (_historyIndex < _commandHistory.size()) {
+		if (_historyIndex < _commandHistory.size() && !_passwordCallback) {
 			_historyIndex++;
 			if (_historyIndex == _commandHistory.size()) {
 				_currentLine[0] = '\0';

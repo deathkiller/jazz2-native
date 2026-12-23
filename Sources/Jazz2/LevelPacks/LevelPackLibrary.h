@@ -61,6 +61,8 @@ namespace Jazz2::LevelPacks
 		String Description;
 		/** @brief Version of the pack in the level database */
 		String Version;
+		/** @brief File name of the archive if it isn't the one it's installed from, as with a temporary file */
+		String ArchiveName;
 	};
 
 	/**

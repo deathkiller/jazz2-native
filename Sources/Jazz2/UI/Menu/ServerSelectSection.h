@@ -120,6 +120,8 @@ namespace Jazz2::UI::Menu
 		void ExecuteSelected();
 		void OnAfterTransition();
 		void EnsureVisibleSelected(std::int32_t offset = 0);
+		// Returns the ID the selected server has to have, or `nullptr` for a typed address
+		const Uuid* GetSelectedServerId() const;
 		void RecalcLayoutForScreenKeyboard();
 	};
 }

@@ -169,6 +169,9 @@ namespace Jazz2::UI::Windows
 		/** @brief Creates a new instance */
 		CheckBox(StringView text, Function<bool()>&& getter, Function<void(bool)>&& setter);
 
+		/** @brief Draws only the box, for rows of a list that can be checked */
+		static void DrawBox(Painter& painter, const Rectf& box, bool checked, bool usable = true, float hover = 0.0f);
+
 		/** @brief Text */
 		String Text;
 		/** @brief Returns whether it's checked */
@@ -382,6 +385,10 @@ namespace Jazz2::UI::Windows
 		float MaxLabelFraction;
 		/** @brief Narrowest the column of labels is in units, so it doesn't change as rows are shown and hidden, or between forms */
 		float MinLabelWidth;
+		/** @brief Gap between the column of labels and what the rows are about in units */
+		float LabelGap;
+		/** @brief Lowest a row is in units, so it doesn't change as something is shown and hidden in it */
+		float MinRowHeight;
 
 		/** @brief Adds a row with a label, what it's about is added to the returned stack */
 		Stack* AddRow(StringView label, StringView tooltip = {});
@@ -471,6 +478,8 @@ namespace Jazz2::UI::Windows
 		std::int32_t MaxLength;
 		/** @brief Whether the text can have more lines, it grows with them --- Enter breaks a line then, Ctrl+Enter confirms */
 		bool Multiline;
+		/** @brief Whether the text is shown as asterisks, as a password, it can't be copied from the box then */
+		bool Masked;
 
 		/** @brief Starts editing with all of the text selected */
 		void BeginEdit();
@@ -505,9 +514,13 @@ namespace Jazz2::UI::Windows
 		// The text from TextFunc for the frame of layout, see GetShownText()
 		String _shownText;
 		std::uint32_t _shownTextLayout = 0;
+		// Asterisks shown in place of the text, see GetVisibleText()
+		mutable String _maskedText;
 
 		/** @brief Returns the text shown, the one being edited, or the one from @ref TextFunc made at most once a frame of layout */
 		StringView GetShownText();
+		/** @brief Returns the text as it looks in the box, asterisks if it's @ref Masked, positions in both are the same */
+		StringView GetVisibleText(StringView text) const;
 
 		/** @brief Returns the byte offset in the text closest to a position */
 		std::int32_t GetOffsetAt(Vector2f pos) const;

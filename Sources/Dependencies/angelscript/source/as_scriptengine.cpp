@@ -518,6 +518,11 @@ int asCScriptEngine::SetEngineProperty(asEEngineProp property, asPWORD value)
 		tok.InitJumpTable();
 		break;
 
+	// Death™
+	case asEP_ABORT_EXECUTION:
+		ep.abortExecution = value ? true : false;
+		break;
+
 	default:
 		return asINVALID_ARG;
 	}
@@ -661,6 +666,10 @@ asPWORD asCScriptEngine::GetEngineProperty(asEEngineProp property) const
 	case asEP_USING_KEYWORD:
 		return ep.usingKeyword;
 
+	// Death™
+	case asEP_ABORT_EXECUTION:
+		return ep.abortExecution;
+
 	default:
 		return 0;
 	}
@@ -742,6 +751,7 @@ asCScriptEngine::asCScriptEngine()
 		ep.allowNonConstImplicitThisCall = false;
 		ep.allowMixinFunctions           = false;     // Death™
 		ep.usingKeyword                  = true;      // Death™
+		ep.abortExecution                = false;     // Death™
 	}
 
 	gc.engine = this;

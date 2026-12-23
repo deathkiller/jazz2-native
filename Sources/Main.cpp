@@ -40,6 +40,7 @@
 #include "Jazz2/PlatformWebRequest.h"
 #include "Jazz2/LevelHandler.h"
 #include "Jazz2/PreferencesCache.h"
+#include "Jazz2/Formats/LevelFile.h"
 #if defined(WITH_ANGELSCRIPT)
 #	include "Jazz2/Scripting/LevelScriptLoader.h"
 #	include "Jazz2/Scripting/ScriptDebugger.h"
@@ -60,6 +61,10 @@
 #include "Jazz2/Compatibility/JJ2Strings.h"
 #include "Jazz2/Compatibility/JJ2Tileset.h"
 #include "Jazz2/Compatibility/EventConverter.h"
+
+#if defined(WITH_ADMIN_PANEL)
+#	include "Jazz2/UI/Administration/AdminPanel.h"
+#endif
 
 #if defined(WITH_EDITOR)
 #	include "Jazz2/Editor/EditorSession.h"
@@ -196,8 +201,24 @@ public:
 	void ApplyCursorPolicy() override;
 
 #if defined(WITH_MULTIPLAYER)
-	void ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password = {}) override;
+	void ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password = {}, const Uuid* expectedServerId = nullptr) override;
 	bool CreateServer(ServerInitialization&& serverInit) override;
+#endif
+#if defined(WITH_ADMIN_PANEL)
+	void OpenAdministration() override;
+	void ShowPlayerAdministration(std::uint32_t playerActorId, Vector2f pos) override;
+	std::uint32_t GetAdministeredPlayer() const override {
+		return (_adminPanel != nullptr ? _adminPanel->GetMarkedPlayer() : 0);
+	}
+	bool IsPointerOverAdministration() const override {
+		return (_adminPanel != nullptr && _adminPanel->TakesPointer());
+	}
+	bool IsAdministrationOpen() const override {
+		return (_adminPanel != nullptr);
+	}
+	bool IsInputTakenByAdministration(bool byGamepad) const override {
+		return (_adminPanel != nullptr && _adminPanel->TakesInput(byGamepad));
+	}
 #endif
 #if defined(WITH_EDITOR)
 	void OpenEditor(Editor::EditorInitialization&& editorInit) override;
@@ -207,6 +228,8 @@ public:
 	ConnectionResult OnPeerConnected(const Peer& peer, std::uint32_t clientData) override;
 	void OnPeerDisconnected(const Peer& peer, Reason reason) override;
 	void OnPacketReceived(const Peer& peer, std::uint8_t channelId, std::uint8_t packetType, ArrayView<const std::uint8_t> data) override;
+	// Leaves a server that sent something it shouldn't, called on the network thread
+	void RejectServer(const Peer& peer, StringView packetName);
 #endif
 
 	Flags GetFlags() const override {
@@ -239,7 +262,6 @@ public:
 
 private:
 #if defined(WITH_MULTIPLAYER)
-	constexpr static std::uint32_t MaxPlayerNameLength = NetworkManager::MaxPlayerNameLength;
 #endif
 
 	Flags _flags = Flags::None;
@@ -257,7 +279,17 @@ private:
 	String _newestVersion;
 #if defined(WITH_MULTIPLAYER)
 	std::unique_ptr<NetworkManager> _networkManager;
+#	if defined(WITH_ADMIN_PANEL)
+	// Not a part of a level, so it stays open when the level changes
+	std::unique_ptr<UI::Administration::AdminPanel> _adminPanel;
+	bool _wasCursorNeeded = false;
+#	endif
 	std::unique_ptr<Stream> _streamedAsset;
+	// What the server offered the last time, nothing else is downloaded from it; only the network thread of the client uses these
+	SmallVector<Pair<std::uint8_t, String>> _offeredAssets;
+	String _streamedAssetPath;
+	std::int64_t _streamedAssetRemaining = 0;
+	std::int64_t _downloadedSize = 0;
 	// `_currentHandler` is owned by the main thread, so no other thread may read it directly. The network thread
 	// goes through `AcquireNetworkLevelHandler()`, which hands out a strong reference taken under the lock - that
 	// both keeps the handler alive for the whole call and can't observe a half-written pointer. Anything that
@@ -266,9 +298,14 @@ private:
 #	if defined(WITH_THREADS)
 	std::mutex _networkLevelHandlerLock;
 #	endif
-	// Set by the network thread once the client has found the server incompatible (see `ServerPacketType::AuthResponse`),
+	// Set by the network thread once the client has found the server incompatible (see `ServerPacketType::HelloResponse`),
 	// the rest of what the server sends is then ignored until the connection is torn down; reset for each new connection
 	std::atomic<bool> _serverRejected{false};
+
+	// Collects what a server is told about the player when connecting
+	AuthRequest CreateAuthRequest() const;
+	// Raised for each new connection, what the previous one left behind for the main thread must not end this one
+	std::atomic<std::uint32_t> _connectionId{0};
 #endif
 
 	void OnBeginInitialize();
@@ -289,9 +326,18 @@ private:
 #endif
 	bool SetLevelHandler(const LevelInitialization& levelInit);
 #if defined(WITH_MULTIPLAYER)
+	bool ReturnToPreviousLevel(LevelInitialization& levelInit, StringView previousLevelName);
 	bool QuitIfDedicatedServer(StringView levelName);
 #endif
 	void HandleEndOfGame(const LevelInitialization& levelInit, bool playerDied);
+#if defined(WITH_ADMIN_PANEL)
+	// Returns `false` if the player isn't an admin of the server
+	bool CreateAdminPanel();
+	// The pointer is seen over the administration, and wherever keys go to it
+	bool IsCursorNeededByAdministration() const {
+		return (IsInputTakenByAdministration(false) || IsPointerOverAdministration());
+	}
+#endif
 	void RemoveResumableStateIfAny();
 #if defined(DEATH_TARGET_ANDROID)
 	void ApplyActivityIcon();
@@ -788,6 +834,20 @@ void GameEventHandler::OnBeginFrame()
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnBeginFrame();
 	}
+
+#if defined(WITH_ADMIN_PANEL)
+	if (_adminPanel != nullptr) {
+		_adminPanel->OnBeginFrame(theApplication().GetTimeMult());
+		if (_adminPanel->IsClosed()) {
+			_adminPanel = nullptr;
+		}
+	}
+	// A menu of a player can be shown also without the window of the panel, and that can be next to the game
+	if (_wasCursorNeeded != IsCursorNeededByAdministration()) {
+		_wasCursorNeeded = !_wasCursorNeeded;
+		ApplyCursorPolicy();
+	}
+#endif
 }
 
 void GameEventHandler::OnPostUpdate()
@@ -824,6 +884,11 @@ void GameEventHandler::OnResizeWindow(std::int32_t width, std::int32_t height)
 		_currentHandler->OnInitializeViewport(width, height);
 		viewSize = _currentHandler->GetViewSize();
 	}
+#if defined(WITH_ADMIN_PANEL)
+	if (_adminPanel != nullptr) {
+		_adminPanel->OnInitializeViewport();
+	}
+#endif
 
 #if defined(NCINE_HAS_WINDOWS)
 	PreferencesCache::EnableFullscreen = theApplication().GetGfxDevice().IsFullscreen();
@@ -836,6 +901,9 @@ void GameEventHandler::OnShutdown()
 {
 	ZoneScopedC(0x888888);
 
+#if defined(WITH_ADMIN_PANEL)
+	_adminPanel = nullptr;
+#endif
 #if defined(DEATH_TARGET_ANDROID)
 	ApplyActivityIcon();
 #endif
@@ -917,6 +985,13 @@ void GameEventHandler::OnBackInvoked()
 		_backInvokedTimeLeft = 2;
 
 		KeyboardEvent event{};
+#if defined(WITH_ADMIN_PANEL)
+		if (_adminPanel != nullptr) {
+			event.Sym = Keys::Escape;
+			_adminPanel->GetInput().OnKeyPressed(event);
+			return;
+		}
+#endif
 		event.Sym = Keys::Back;
 		_currentHandler->OnKeyPressed(event);
 	}
@@ -947,6 +1022,12 @@ void GameEventHandler::OnKeyPressed(const KeyboardEvent& event)
 	}
 #endif
 
+#if defined(WITH_ADMIN_PANEL)
+	if (IsInputTakenByAdministration(false)) {
+		_adminPanel->GetInput().OnKeyPressed(event);
+		return;
+	}
+#endif
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnKeyPressed(event);
 	}
@@ -954,6 +1035,12 @@ void GameEventHandler::OnKeyPressed(const KeyboardEvent& event)
 
 void GameEventHandler::OnKeyReleased(const KeyboardEvent& event)
 {
+#if defined(WITH_ADMIN_PANEL)
+	if (_adminPanel != nullptr) {
+		_adminPanel->GetInput().OnKeyReleased(event);
+	}
+#endif
+	// Always, a key could be pressed before the panel was opened
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnKeyReleased(event);
 	}
@@ -961,6 +1048,12 @@ void GameEventHandler::OnKeyReleased(const KeyboardEvent& event)
 
 void GameEventHandler::OnTextInput(const TextInputEvent& event)
 {
+#if defined(WITH_ADMIN_PANEL)
+	if (IsInputTakenByAdministration(false)) {
+		_adminPanel->GetInput().OnTextInput(event);
+		return;
+	}
+#endif
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnTextInput(event);
 	}
@@ -969,6 +1062,12 @@ void GameEventHandler::OnTextInput(const TextInputEvent& event)
 void GameEventHandler::OnTouchEvent(const TouchEvent& event)
 {
 #if defined(NCINE_HAS_TOUCH_CONTROLS)
+#	if defined(WITH_ADMIN_PANEL)
+	if (IsInputTakenByAdministration(false)) {
+		_adminPanel->GetInput().OnTouchEvent(event);
+		return;
+	}
+#	endif
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnTouchEvent(event);
 	}
@@ -981,6 +1080,16 @@ void GameEventHandler::OnTouchEvent(const TouchEvent& event)
 
 void GameEventHandler::OnMouseDown(const MouseEvent& event)
 {
+#if defined(WITH_ADMIN_PANEL)
+	if (_adminPanel != nullptr) {
+		// Outside of the panel, players can still be clicked and the view moved, a menu that is shown is closed by it too
+		bool takesPointer = (event.WindowId != 0 || _adminPanel->TakesPointer());
+		_adminPanel->GetInput().OnMouseDown(event);
+		if (takesPointer) {
+			return;
+		}
+	}
+#endif
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnMouseDown(event);
 	}
@@ -988,6 +1097,12 @@ void GameEventHandler::OnMouseDown(const MouseEvent& event)
 
 void GameEventHandler::OnMouseUp(const MouseEvent& event)
 {
+#if defined(WITH_ADMIN_PANEL)
+	if (_adminPanel != nullptr) {
+		_adminPanel->GetInput().OnMouseUp(event);
+	}
+#endif
+	// Always, a button pressed over the level can be released over the panel
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnMouseUp(event);
 	}
@@ -995,13 +1110,25 @@ void GameEventHandler::OnMouseUp(const MouseEvent& event)
 
 void GameEventHandler::OnMouseMove(const MouseState& state)
 {
-	if (_currentHandler != nullptr) {
+#if defined(WITH_ADMIN_PANEL)
+	if (_adminPanel != nullptr) {
+		_adminPanel->GetInput().OnMouseMove(state);
+	}
+#endif
+	// The level is only in the main window
+	if (_currentHandler != nullptr && state.WindowId == 0) {
 		_currentHandler->OnMouseMove(state);
 	}
 }
 
 void GameEventHandler::OnMouseWheel(const ScrollEvent& event)
 {
+#if defined(WITH_ADMIN_PANEL)
+	if (_adminPanel != nullptr && (event.WindowId != 0 || _adminPanel->TakesPointer() || _adminPanel->GetInput().IsScaleChangedByWheel())) {
+		_adminPanel->GetInput().OnMouseWheel(event);
+		return;
+	}
+#endif
 	if (_currentHandler != nullptr) {
 		_currentHandler->OnMouseWheel(event);
 	}
@@ -1011,6 +1138,11 @@ void GameEventHandler::ApplyCursorPolicy()
 {
 #if defined(NCINE_HAS_WINDOWS)
 	IStateHandler::CursorPolicy policy = (_currentHandler != nullptr ? _currentHandler->GetCursorPolicy() : IStateHandler::CursorPolicy::Default);
+#	if defined(WITH_ADMIN_PANEL)
+	if (IsCursorNeededByAdministration()) {
+		policy = IStateHandler::CursorPolicy::Visible;
+	}
+#	endif
 	bool visible;
 	switch (policy) {
 		case IStateHandler::CursorPolicy::Visible: visible = true; break;
@@ -1113,6 +1245,12 @@ void GameEventHandler::ChangeLevel(LevelInitialization&& levelInit)
 		// be resident for the whole load. That peak is what a main menu -> level transition cannot fit into
 		// the Dreamcast's 16 MB. The handler is destroyed first because the sweep must not run while it is
 		// still using its resources, and the viewport chain has to let go of its viewports before that.
+#if defined(WITH_MULTIPLAYER)
+		String previousLevelName;
+		if (auto previousLevelHandler = runtime_cast<MpLevelHandler>(_currentHandler)) {
+			previousLevelName = previousLevelHandler->GetLevelName();
+		}
+#endif
 		ReleasePreviousHandler();
 
 		auto p = levelInit.LevelName.partition('/');
@@ -1232,7 +1370,7 @@ void GameEventHandler::ChangeLevel(LevelInitialization&& levelInit)
 			{
 				if (!SetLevelHandler(levelInit)) {
 #if defined(WITH_MULTIPLAYER)
-					if (QuitIfDedicatedServer(levelInit.LevelName)) {
+					if (ReturnToPreviousLevel(levelInit, previousLevelName) || QuitIfDedicatedServer(levelInit.LevelName)) {
 						return;
 					}
 #endif
@@ -1591,7 +1729,7 @@ void GameEventHandler::StartProcessingStdin()
 					// because `buffer` is gone by the time the callback runs
 					_this->InvokeAsync([_this, command = String{line}]() {
 						if (auto levelHandler = runtime_cast<MpLevelHandler>(_this->_currentHandler)) {
-							if (!levelHandler->ProcessCommand({}, command, true) && !command.hasPrefix('/')) {
+							if (!levelHandler->ProcessCommand({}, command, AdminRights::All) && !command.hasPrefix('/')) {
 								levelHandler->SendMessageToAll(command, true);
 							}
 						}
@@ -1603,14 +1741,70 @@ void GameEventHandler::StartProcessingStdin()
 }
 #endif
 
+#if defined(WITH_ADMIN_PANEL)
+void GameEventHandler::OpenAdministration()
+{
+	// Not in the middle of what the menu or the console that asked for it is doing
+	InvokeAsync([this]() {
+		if (CreateAdminPanel()) {
+			_adminPanel->OpenWindow();
+		}
+	});
+}
+
+void GameEventHandler::ShowPlayerAdministration(std::uint32_t playerActorId, Vector2f pos)
+{
+	InvokeAsync([this, playerActorId, pos]() {
+		if (CreateAdminPanel()) {
+			_adminPanel->ShowPlayerMenu(playerActorId, pos);
+		}
+	});
+}
+
+bool GameEventHandler::CreateAdminPanel()
+{
+	if (_networkManager == nullptr || _networkManager->GetState() == NetworkState::Local ||
+		_networkManager->GetAdminClient()->GetRights() == AdminRights::None) {
+		return false;
+	}
+	if (_adminPanel == nullptr) {
+		_adminPanel = std::make_unique<UI::Administration::AdminPanel>(*_networkManager);
+		_adminPanel->OnStartSpectating = [this]() {
+			auto levelHandler = runtime_cast<MpLevelHandler>(_currentHandler);
+			if (levelHandler == nullptr || !levelHandler->IsSpectateAvailable()) {
+				return false;
+			}
+			levelHandler->RequestSpectateMode(true);
+			return true;
+		};
+		_adminPanel->OnWatchPlayer = [this](std::uint32_t playerActorId) {
+			auto levelHandler = runtime_cast<MpLevelHandler>(_currentHandler);
+			return (levelHandler != nullptr && levelHandler->WatchPlayer(playerActorId));
+		};
+	}
+	return true;
+}
+#endif
+
 #if defined(WITH_MULTIPLAYER)
-void GameEventHandler::ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password)
+void GameEventHandler::ConnectToServer(StringView endpoint, std::uint16_t defaultPort, StringView password, const Uuid* expectedServerId)
 {
 	LOGI("Preparing connection to \"{}\"...", endpoint);
 
+	if (_networkManager != nullptr) {
+		_networkManager->Dispose();
+	}
 	_networkManager = std::make_unique<NetworkManager>();
+	if (expectedServerId != nullptr) {
+		_networkManager->SetExpectedServerId(*expectedServerId);
+	}
 	// Only after the previous connection (and its network thread) is gone
 	_serverRejected = false;
+	_connectionId++;
+	_offeredAssets.clear();
+	_streamedAsset = nullptr;
+	_streamedAssetRemaining = 0;
+	_downloadedSize = 0;
 	_networkManager->CreateClient(this, endpoint, defaultPort, 0xDEA00000 | (MultiplayerProtocolVersion & 0x000FFFFF));
 
 	auto& serverConfig = _networkManager->GetServerConfiguration();
@@ -1624,6 +1818,7 @@ bool GameEventHandler::CreateServer(ServerInitialization&& serverInit)
 	return false;
 #	else
 	_networkManager = std::make_unique<NetworkManager>();
+	_connectionId++;
 
 	if (serverInit.Configuration.ServerName.empty()) {
 		// TRANSLATORS: Default name of a multiplayer server created without a name, shown in the server list
@@ -1671,6 +1866,34 @@ bool GameEventHandler::CreateServer(ServerInitialization&& serverInit)
 #	endif
 }
 
+AuthRequest GameEventHandler::CreateAuthRequest() const
+{
+	AuthRequest request;
+	request.ServerPassword = _networkManager->GetServerConfiguration().ServerPassword;
+
+	request.PlayerName = PreferencesCache::GetEffectivePlayerName();
+	if (request.PlayerName.empty()) {
+		request.PlayerName = "Unknown"_s;
+	}
+	if (request.PlayerName.size() > ConnectionHandshake::MaxPlayerNameLength) {
+		auto [_, prevChar] = Utf8::PrevChar(request.PlayerName, ConnectionHandshake::MaxPlayerNameLength);
+		request.PlayerName = request.PlayerName.prefix(prevChar);
+	}
+
+#	if defined(DEATH_TARGET_ANDROID)
+	request.DeviceId = Backends::AndroidJniWrap_Secure::GetAndroidId();
+#	endif
+#	if (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)) || defined(DEATH_TARGET_UNIX)
+	if (PreferencesCache::EnableDiscordIntegration && UI::DiscordRpcClient::Get().IsSupported()) {
+		request.UserId = UI::DiscordRpcClient::Get().GetUserId();
+	}
+#	endif
+
+	// Player character recolor (so other peers see the correct colors)
+	request.FurColor = PreferencesCache::PlayerFurColor;
+	return request;
+}
+
 ConnectionResult GameEventHandler::OnPeerConnected(const Peer& peer, std::uint32_t clientData)
 {
 	LOGI("Peer connected ({}) [{}]", _networkManager->AddressToString(peer), peer);
@@ -1682,50 +1905,11 @@ ConnectionResult GameEventHandler::OnPeerConnected(const Peer& peer, std::uint32
 			return result;
 		}
 	} else {
-		MemoryStream packet(64 + MaxPlayerNameLength);
-		packet.Write("J2R ", 4);
-
-		constexpr std::uint64_t currentVersion = parseVersion(NCINE_PROTOCOL_VERSION_s);
-		packet.WriteVariableUint64(currentVersion);
-
-		packet.Write(PreferencesCache::UniquePlayerID, sizeof(PreferencesCache::UniquePlayerID));
-
-		const auto& serverConfig = _networkManager->GetServerConfiguration();
-		packet.WriteVariableUint32((std::uint32_t)serverConfig.ServerPassword.size());
-		packet.Write(serverConfig.ServerPassword.data(), (std::uint32_t)serverConfig.ServerPassword.size());
-
-		auto playerName = PreferencesCache::GetEffectivePlayerName();
-		if (playerName.empty()) {
-			playerName = "Unknown"_s;
+		// Who the player is goes only to a server that proved its own identity, see ServerPacketType::HelloResponse
+		if (!_networkManager->SendHello(peer)) {
+			_serverRejected = true;
+			OnPeerDisconnected(peer, Reason::AuthFailed);
 		}
-		if (playerName.size() > MaxPlayerNameLength) {
-			auto [_, prevChar] = Utf8::PrevChar(playerName, MaxPlayerNameLength);
-			playerName = playerName.prefix(prevChar);
-		}
-		packet.WriteValue<std::uint8_t>((std::uint8_t)playerName.size());
-		packet.Write(playerName.data(), (std::uint32_t)playerName.size());
-
-#	if defined(DEATH_TARGET_ANDROID)
-		auto androidId = Backends::AndroidJniWrap_Secure::GetAndroidId();
-		std::size_t androidIdLength = std::min(androidId.size(), (std::size_t)UINT8_MAX);
-		packet.WriteValue<std::uint8_t>((std::uint8_t)androidIdLength);
-		packet.Write(androidId.data(), (std::uint32_t)androidIdLength);
-#	else
-		packet.WriteValue<std::uint8_t>(0);	// Device ID
-#	endif
-
-		std::uint64_t playerUserId = 0;
-#	if (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)) || defined(DEATH_TARGET_UNIX)
-		if (PreferencesCache::EnableDiscordIntegration && UI::DiscordRpcClient::Get().IsSupported()) {
-			playerUserId = UI::DiscordRpcClient::Get().GetUserId();
-		}
-#	endif
-		packet.WriteVariableUint64(playerUserId);
-
-		// Player character recolor (so other peers see the correct colors)
-		packet.WriteValueAsLE<std::uint32_t>(PreferencesCache::PlayerFurColor);
-
-		_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ClientPacketType::Auth, packet);
 	}
 
 	return true;
@@ -1744,13 +1928,17 @@ void GameEventHandler::OnPeerDisconnected(const Peer& peer, Reason reason)
 	}
 
 	if (auto multiLevelHandler = AcquireNetworkLevelHandler()) {
-		if (multiLevelHandler->OnPeerDisconnected(peer)) {
+		if (multiLevelHandler->OnPeerDisconnected(peer, reason)) {
 			return;
 		}
 	}
 
 	if (_networkManager != nullptr && _networkManager->GetState() != NetworkState::Listening) {
-		InvokeAsync([this, reason]() {
+		InvokeAsync([this, reason, connectionId = _connectionId.load()]() {
+			if (connectionId != _connectionId) {
+				// The player is already connecting somewhere else
+				return;
+			}
 			if (_networkManager != nullptr) {
 				_networkManager->Dispose();
 				_networkManager = nullptr;
@@ -1791,49 +1979,94 @@ void GameEventHandler::OnPeerDisconnected(const Peer& peer, Reason reason)
 				case Reason::CheatingDetected: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Connection has been closed!\f[/c]\n\n\nCheating detected."), true); break;
 				case Reason::AssetStreamingNotAllowed: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Cannot connect to the server!\f[/c]\n\n\nYour client doesn't contain required assets.\nPlease download the required files and try it again."), true); break;
 				case Reason::Idle: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Connection has been closed!\f[/c]\n\n\nThe server has disconnected you due to inactivity."), true); break;
+				case Reason::ServerIdentityMismatch: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Cannot connect to the server!\f[/c]\n\n\nThis is not the server you selected, somebody may be pretending to be it.\nPlease refresh the server list and try it again."), true); break;
 				case Reason::ScriptsNotAllowed: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Cannot connect to the server!\f[/c]\n\n\nThe level requires scripting, which is not allowed.\nPlease enable it in the options and try it again."), true); break;
 			}
 		});
 	}
 }
 
+void GameEventHandler::RejectServer(const Peer& peer, StringView packetName)
+{
+	LOGE("Server sent malformed {} packet, disconnecting", packetName);
+	if (_streamedAsset != nullptr) {
+		_streamedAsset = nullptr;
+		fs::RemoveFile(_streamedAssetPath);
+	}
+	_serverRejected = true;
+	OnPeerDisconnected(peer, Reason::ProtocolViolation);
+}
+
 void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
 {
+	// A server can be anyone's, so nothing it sends may cost the client all of its memory or storage
+	constexpr std::uint32_t MaxAssetCount = 1024;
+	constexpr std::uint32_t MaxAssetPathLength = 512;
+	constexpr std::int64_t MaxAssetSize = 256 * 1024 * 1024;
+	constexpr std::int64_t MaxDownloadedSize = 2048LL * 1024 * 1024;
+
 	bool isServer = (_networkManager->GetState() == NetworkState::Listening);
 	if (!isServer && _serverRejected) {
 		return;
 	}
+	// Keeps the data of an encrypted packet once it's decrypted
+	Array<std::uint8_t> buffer;
 	if (isServer) {
 		// A ping is answered and a peer authenticated the same for every server, the level editor hosts one too
-		if (_networkManager->HandleServerPacket(peer, packetType, data)) {
+		if (_networkManager->HandleServerPacket(peer, packetType, data, buffer)) {
+			return;
+		}
+		if (packetType == (std::uint8_t)ClientPacketType::AdminRequest) {
+			// It doesn't belong to a level, so it can't be lost while the next one is loading
+			auto peerDesc = _networkManager->GetPeerDescriptor(peer);
+			if DEATH_UNLIKELY(peerDesc == nullptr || !peerDesc->IsAuthenticated) {
+				return;
+			}
+			Array<std::uint8_t> request{NoInit, data.size()};
+			std::memcpy(request.data(), data.data(), data.size());
+			InvokeAsync([this, peer, peerDesc = Death::move(peerDesc), request = Death::move(request)]() {
+				// The peer can be gone by now, and its handle can already belong to somebody else
+				if (_networkManager == nullptr || _networkManager->GetPeerDescriptor(peer) != peerDesc) {
+					return;
+				}
+				if (auto* administration = _networkManager->GetAdministration()) {
+					administration->HandleRequest(peer, request);
+				}
+			});
 			return;
 		}
 	} else {
-		switch ((ServerPacketType)packetType) {
-			case ServerPacketType::AuthResponse: {
-				MemoryStream packet(data);
-				std::uint8_t flags = packet.ReadValue<std::uint8_t>();
-				auto& uuid = _networkManager->GetServerConfiguration().UniqueServerID;
-				packet.Read(uuid.data(), uuid.size());
+		if DEATH_UNLIKELY(!_networkManager->DecryptPacketFromServer(packetType, data, buffer)) {
+			LOGW("[MP] Dropped a packet of the server that isn't properly encrypted ({})", packetType);
+			return;
+		}
 
-				// A server that doesn't announce the range it accepts predates it, and such a server checked the
-				// version by a looser rule of its own: the released 3.8.0 ignored the patch, so it let in any 3.8.x
-				// client while speaking the 3.8.0 wire. It's the server that decides, but only the client can
-				// refuse a server that let it in by mistake.
-				constexpr std::uint64_t currentVersion = parseVersion(NCINE_PROTOCOL_VERSION_s);
-				bool isCompatible = false;
-				if (flags & 0x01) {
-					std::uint64_t minVersion = packet.ReadVariableUint64();
-					std::uint64_t maxVersion = packet.ReadVariableUint64();
-					isCompatible = (currentVersion >= minVersion && currentVersion <= maxVersion);
-				}
-				if (!isCompatible) {
-					LOGI("Server does not accept protocol version {}, disconnecting", NCINE_PROTOCOL_VERSION_s);
+		switch ((ServerPacketType)packetType) {
+			case ServerPacketType::HelloResponse: {
+				Reason reason = _networkManager->HandleHelloResponse(peer, data, CreateAuthRequest());
+				if (reason != Reason::Unknown) {
 					// Everything the server sends after this is for a session that won't happen, and the level load
 					// it's about to request would otherwise race with the teardown below
 					_serverRejected = true;
-					OnPeerDisconnected(peer, Reason::IncompatibleVersion);
+					OnPeerDisconnected(peer, reason);
 				}
+				return;
+			}
+			case ServerPacketType::AdminResponse: {
+				// It can come at any time, also while there's no level
+				Array<std::uint8_t> response{NoInit, data.size()};
+				std::memcpy(response.data(), data.data(), data.size());
+				InvokeAsync([this, response = Death::move(response), connectionId = _connectionId.load()]() {
+					if (connectionId != _connectionId || _networkManager == nullptr) {
+						return;
+					}
+					AdminLoginResult result;
+					if (_networkManager->HandleAdminResponse(response, result)) {
+						if (auto levelHandler = runtime_cast<MpLevelHandler>(_currentHandler)) {
+							levelHandler->OnAdminStatusChanged(result);
+						}
+					}
+				});
 				return;
 			}
 			case ServerPacketType::ValidateAssets: {
@@ -1841,7 +2074,12 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 				std::uint32_t assetCount = packet.ReadVariableUint32();
 
 				LOGD("[MP] ServerPacketType::ValidateAssets - {} assets", assetCount);
+				if DEATH_UNLIKELY(assetCount > MaxAssetCount) {
+					RejectServer(peer, "ValidateAssets"_s);
+					return;
+				}
 
+				_offeredAssets.clear();
 				MemoryStream packetOut(8 + assetCount * 64);
 				packetOut.WriteVariableUint32(assetCount);
 				String levelName;
@@ -1849,8 +2087,13 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 				for (std::uint32_t i = 0; i < assetCount; i++) {
 					MpLevelHandler::AssetType type = (MpLevelHandler::AssetType)packet.ReadValue<std::uint8_t>();
 					std::uint32_t pathLength = packet.ReadVariableUint32();
+					if DEATH_UNLIKELY(pathLength > MaxAssetPathLength || packet.GetPosition() + pathLength > packet.GetSize()) {
+						RejectServer(peer, "ValidateAssets"_s);
+						return;
+					}
 					String path{NoInit, pathLength};
 					packet.Read(path.data(), pathLength);
+					_offeredAssets.emplace_back((std::uint8_t)type, path);
 
 					packetOut.WriteValue<std::uint8_t>((std::uint8_t)type);
 					packetOut.WriteVariableUint32((std::uint32_t)path.size());
@@ -1869,7 +2112,6 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 					}
 					if (!fullPath.empty()) {
 						auto s = fs::Open(fullPath, FileAccess::Read);
-
 						packetOut.WriteVariableInt64(s->GetSize());
 						packetOut.WriteValueAsLE<std::uint32_t>(nCine::crc32(*s));
 					} else {
@@ -1898,9 +2140,28 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 					case 1: { // Begin
 						MpLevelHandler::AssetType type = (MpLevelHandler::AssetType)packet.ReadValue<std::uint8_t>();
 						std::uint32_t pathLength = packet.ReadVariableUint32();
+						if DEATH_UNLIKELY(pathLength > MaxAssetPathLength || packet.GetPosition() + pathLength > packet.GetSize()) {
+							RejectServer(peer, "StreamAsset"_s);
+							return;
+						}
 						String path{NoInit, pathLength};
 						packet.Read(path.data(), pathLength);
 						std::int64_t size = packet.ReadVariableInt64();
+
+						bool wasOffered = false;
+						for (const auto& asset : _offeredAssets) {
+							if (asset.first() == (std::uint8_t)type && asset.second() == path) {
+								wasOffered = true;
+								break;
+							}
+						}
+						if DEATH_UNLIKELY(!wasOffered || size < 0 || size > MaxAssetSize || size > MaxDownloadedSize - _downloadedSize) {
+							LOGE("Server wants to send asset \"{}\" with {} bytes, which wasn't offered or is too large", path, size);
+							RejectServer(peer, "StreamAsset"_s);
+							return;
+						}
+						_downloadedSize += size;
+						_streamedAssetRemaining = size;
 
 						StringView typeName;
 						switch (type) {
@@ -1916,6 +2177,7 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 						auto fullPath = MpLevelHandler::GetAssetFullPath(type, path, _networkManager->GetServerConfiguration().UniqueServerID, true);
 						if (!fullPath.empty()) {
 							fs::CreateDirectories(fs::GetDirectoryName(fullPath));
+							_streamedAssetPath = fullPath;
 
 							// The chunks arrive on the network thread, which services the connection only between them, so they're
 							// collected into fewer, larger writes - a slow memory card stalls it far less often (see enet.h on the 3DS)
@@ -1932,14 +2194,24 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 					case 2: { // Chunk
 						if (_streamedAsset != nullptr && _streamedAsset->IsValid()) {
 							std::int64_t size = packet.ReadVariableInt64();
-							if (const std::uint8_t* ptr = packet.GetCurrentPointer(size)) {
-								_streamedAsset->Write(ptr, size);
+							const std::uint8_t* ptr = (size > 0 && size <= _streamedAssetRemaining ? packet.GetCurrentPointer(size) : nullptr);
+							if DEATH_UNLIKELY(ptr == nullptr) {
+								RejectServer(peer, "StreamAsset"_s);
+								return;
 							}
+							_streamedAsset->Write(ptr, size);
+							_streamedAssetRemaining -= size;
 						}
 						break;
 					}
 					case 3: { // End
-						_streamedAsset = nullptr;
+						if (_streamedAsset != nullptr) {
+							_streamedAsset = nullptr;
+							if DEATH_UNLIKELY(_streamedAssetRemaining > 0) {
+								LOGE("Asset \"{}\" is incomplete, {} bytes are missing", _streamedAssetPath, _streamedAssetRemaining);
+								fs::RemoveFile(_streamedAssetPath);
+							}
+						}
 						break;
 					}
 					default: {
@@ -1956,8 +2228,16 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 				MpGameMode gameMode = (MpGameMode)packet.ReadValue<std::uint8_t>();
 				ExitType lastExitType = (ExitType)packet.ReadValue<std::uint8_t>();
 				std::uint32_t levelNameLength = packet.ReadVariableUint32();
+				if DEATH_UNLIKELY(levelNameLength > MaxAssetPathLength || packet.GetPosition() + levelNameLength > packet.GetSize()) {
+					RejectServer(peer, "LoadLevel"_s);
+					return;
+				}
 				String levelName{NoInit, levelNameLength};
 				packet.Read(levelName.data(), levelNameLength);
+				if DEATH_UNLIKELY(!Formats::LevelFile::IsSafeTileSetPath(levelName)) {
+					RejectServer(peer, "LoadLevel"_s);
+					return;
+				}
 				std::int32_t initialPlayerHealth = packet.ReadVariableInt32();
 				std::uint32_t maxGameTimeSecs = packet.ReadVariableUint32();
 				std::uint32_t totalKills = packet.ReadVariableUint32();
@@ -1967,7 +2247,12 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 
 				LOGI("Server requested to load level \"{}\" - flags: 0x{:.2x}, gameMode: {}", levelName, flags, gameMode);
 
-				InvokeAsync([this, flags, levelState, gameMode, lastExitType, levelName = Death::move(levelName), initialPlayerHealth, maxGameTimeSecs, totalKills, totalLaps, totalTreasureCollected, allowedPlayerTypes]() {
+				InvokeAsync([this, connectionId = _connectionId.load(), flags, levelState, gameMode, lastExitType, levelName = Death::move(levelName), initialPlayerHealth, maxGameTimeSecs, totalKills, totalLaps, totalTreasureCollected, allowedPlayerTypes]() {
+					if (_networkManager == nullptr || connectionId != _connectionId) {
+						// The player has left in the meantime
+						return;
+					}
+
 					bool isReforged = (flags & 0x01) != 0;
 					bool enableLedgeClimb = (flags & 0x02) != 0;
 					bool elimination = (flags & 0x04) != 0;
@@ -2027,22 +2312,10 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 		}
 	}
 
-	std::int32_t n = 0;
-Retry:
+	// Without a level handler (a level is loading), the packet is of no use for the next one, only an authentication matters
+	// then - it's already remembered in the descriptor of the peer, and the next handler starts with these peers
 	if (auto multiLevelHandler = AcquireNetworkLevelHandler()) {
-		if (multiLevelHandler->OnPacketReceived(peer, channelId, packetType, data)) {
-			return;
-		}
-	}
-
-	if (isServer && (ClientPacketType)packetType == ClientPacketType::Auth) {
-		// Message was not processed by level handler, kick the client if it fails for too long
-		if (++n < 10) {
-			Thread::Sleep(500);
-			goto Retry;
-		}
-
-		_networkManager->Kick(peer, Reason::ServerNotReady);
+		multiLevelHandler->OnPacketReceived(peer, channelId, packetType, data);
 	}
 }
 #endif
@@ -2213,6 +2486,11 @@ void GameEventHandler::SetStateHandler(std::shared_ptr<IStateHandler>&& handler)
 	Viewport::GetChain().clear();
 	Vector2i res = theApplication().GetResolution();
 	_currentHandler->OnInitializeViewport(res.X, res.Y);
+#if defined(WITH_ADMIN_PANEL)
+	if (_adminPanel != nullptr) {
+		_adminPanel->OnInitializeViewport();
+	}
+#endif
 	ApplyCursorPolicy();
 
 #if defined(WITH_MULTIPLAYER)
@@ -2239,8 +2517,15 @@ void GameEventHandler::RefreshNetworkLevelHandler()
 		std::unique_lock<std::mutex> lock(_networkLevelHandlerLock);
 #	endif
 		previousHandler = Death::move(_networkLevelHandler);
-		_networkLevelHandler = Death::move(nextHandler);
+		_networkLevelHandler = nextHandler;
 	}
+
+#	if defined(WITH_THREADS)
+	// It has to be destroyed on this thread, so whatever another thread still does with it is waited for, it's never long
+	for (std::int32_t i = 0; i < 200 && previousHandler != nullptr && previousHandler != nextHandler && previousHandler.use_count() > 1; i++) {
+		Thread::Sleep(1);
+	}
+#	endif
 }
 
 std::shared_ptr<MpLevelHandler> GameEventHandler::AcquireNetworkLevelHandler()
@@ -2562,6 +2847,18 @@ bool GameEventHandler::SetLevelHandler(const LevelInitialization& levelInit)
 }
 
 #if defined(WITH_MULTIPLAYER)
+bool GameEventHandler::ReturnToPreviousLevel(LevelInitialization& levelInit, StringView previousLevelName)
+{
+	// A damaged level would end the whole server otherwise, although the level before it works
+	if (_networkManager == nullptr || _networkManager->GetState() != NetworkState::Listening || previousLevelName.empty() || previousLevelName == levelInit.LevelName) {
+		return false;
+	}
+
+	LOGE("Failed to load level \"{}\", going back to \"{}\"", levelInit.LevelName, previousLevelName);
+	levelInit.LevelName = previousLevelName;
+	return SetLevelHandler(levelInit);
+}
+
 bool GameEventHandler::QuitIfDedicatedServer(StringView levelName)
 {
 	// A dedicated server has nobody to show the main menu to, and the menu cannot be relied on to even load there:

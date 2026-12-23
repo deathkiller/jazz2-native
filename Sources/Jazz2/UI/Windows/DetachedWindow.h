@@ -52,10 +52,10 @@ namespace Jazz2::UI::Windows
 		 *
 		 * @p bounds are relative to the main window in pixels, @p desktopPosition where the window is on the desktop.
 		 * With @p passThrough, the pointer goes through it, as through a tooltip. The element may be `nullptr` if the
-		 * function draws something else.
+		 * function draws something else. With @p owner, it's a dialog of that window and has to be destroyed before it.
 		 */
 		static std::unique_ptr<DetachedWindow> Create(Element* element, const Rectf& bounds, Vector2i desktopPosition, float toDesktop,
-			bool popup, bool passThrough, DrawFunc&& draw);
+			bool popup, bool passThrough, DetachedWindow* owner, DrawFunc&& draw);
 
 		~DetachedWindow();
 
@@ -116,6 +116,8 @@ namespace Jazz2::UI::Windows
 		void Hide();
 		/** @brief Returns `true` if the window is shown */
 		bool IsShown() const;
+		/** @brief Returns `true` if the window has the keyboard focus */
+		bool IsFocused() const;
 		/** @brief Brings the window in front of the others and gives it the focus */
 		void Raise();
 		/** @brief Sets the title of the window, shown on the taskbar */
@@ -150,7 +152,7 @@ namespace Jazz2::UI::Windows
 	public:
 		using DrawFunc = Death::Containers::Function<void(UI::Canvas&, DetachedWindow&)>;
 
-		static std::unique_ptr<DetachedWindow> Create(Element*, const Rectf&, Vector2i, float, bool, bool, DrawFunc&&) {
+		static std::unique_ptr<DetachedWindow> Create(Element*, const Rectf&, Vector2i, float, bool, bool, DetachedWindow*, DrawFunc&&) {
 			return nullptr;
 		}
 
@@ -168,6 +170,7 @@ namespace Jazz2::UI::Windows
 		void Show(bool) {}
 		void Hide() {}
 		bool IsShown() const { return false; }
+		bool IsFocused() const { return false; }
 		void Raise() {}
 		void SetTitle(StringView) {}
 

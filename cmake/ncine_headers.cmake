@@ -104,6 +104,7 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/nCine/Base/Object.h
 	${NCINE_SOURCE_DIR}/nCine/Base/Random.h
 	${NCINE_SOURCE_DIR}/nCine/Base/ReverseIterator.h
+	${NCINE_SOURCE_DIR}/nCine/Base/SecureRandom.h
 	${NCINE_SOURCE_DIR}/nCine/Base/StaticHashMap.h
 	${NCINE_SOURCE_DIR}/nCine/Base/StaticHashMapIterator.h
 	${NCINE_SOURCE_DIR}/nCine/Base/Task.h
@@ -489,6 +490,7 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/BlurRenderPass.h
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/CombineRenderer.h
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/LightingRenderer.h
+	${NCINE_SOURCE_DIR}/Jazz2/Rendering/FreeCamera.h
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/PlayerViewport.h
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/PolylineRenderer.h
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/UpscaleRenderPass.h
@@ -583,6 +585,7 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/AtomicFile.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonAccess.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonFile.h
+	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonTextUpdater.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipArchive.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipFormat.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipWriter.h

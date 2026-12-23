@@ -46,12 +46,12 @@ namespace Jazz2::Compatibility
 		/*std::uint32_t flags =*/ s->ReadValueAsLE<std::uint32_t>();	// 0x01 = Not Shareware
 		/*std::uint32_t unknown1 =*/ s->ReadValueAsLE<std::uint32_t>();
 
-		char tmpBuffer[64];
+		char tmpBuffer[64] = {};
 
 		// Episode name
 		s->Read(tmpBuffer, 64);
 		std::int32_t length = 0;
-		while (tmpBuffer[length] != '\0' && length < 64) {
+		while (length < 64 && tmpBuffer[length] != '\0') {
 			length++;
 		}
 		DisplayName = String(tmpBuffer, length);
@@ -59,7 +59,7 @@ namespace Jazz2::Compatibility
 		// Previous Episode
 		s->Read(tmpBuffer, 32);
 		length = 0;
-		while (tmpBuffer[length] != '\0' && length < 32) {
+		while (length < 32 && tmpBuffer[length] != '\0') {
 			length++;
 		}
 		PreviousEpisode = String(tmpBuffer, length);
@@ -68,7 +68,7 @@ namespace Jazz2::Compatibility
 		// Next Episode
 		s->Read(tmpBuffer, 32);
 		length = 0;
-		while (tmpBuffer[length] != '\0' && length < 32) {
+		while (length < 32 && tmpBuffer[length] != '\0') {
 			length++;
 		}
 		NextEpisode = String(tmpBuffer, length);
@@ -77,7 +77,7 @@ namespace Jazz2::Compatibility
 		// First level
 		s->Read(tmpBuffer, 32);
 		length = 0;
-		while (tmpBuffer[length] != '\0' && length < 32) {
+		while (length < 32 && tmpBuffer[length] != '\0') {
 			length++;
 		}
 		FirstLevel = String(tmpBuffer, length);
@@ -92,6 +92,15 @@ namespace Jazz2::Compatibility
 		TitleHeight = s->ReadValueAsLE<std::int32_t>();
 		/*std::int32_t unknown4 =*/ s->ReadValueAsLE<std::int32_t>();
 		/*std::int32_t unknown5 =*/ s->ReadValueAsLE<std::int32_t>();
+
+		// Far above what the original game has (640x480), a damaged file could ask for any amount of memory otherwise
+		constexpr std::int32_t MaxImageSize = 2048;
+		for (std::int32_t size : { ImageWidth, ImageHeight, TitleWidth, TitleHeight }) {
+			if (size < 0 || size > MaxImageSize) {
+				LOGE("Episode \"{}\" has an image of invalid size", path);
+				return false;
+			}
+		}
 
 		// Background image
 		{

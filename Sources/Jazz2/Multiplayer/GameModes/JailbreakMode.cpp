@@ -142,6 +142,14 @@ namespace Jazz2::Multiplayer::GameModes
 		}
 	}
 
+	void JailbreakMode::OnPlayerLeft(IGameModeContext& ctx)
+	{
+		// Leaving as the last free player doesn't take the point from the other team
+		if (_releaseTimeLeft <= 0.0f) {
+			CheckTeamsJailed(ctx);
+		}
+	}
+
 	void JailbreakMode::OnPlayerTeamChanged(IGameModeContext& ctx, Actors::Player* player)
 	{
 		// Measured in JJ2+: a team change sends the player to the new team's jail, but nobody scores

@@ -21,6 +21,8 @@ namespace Jazz2::Effects
 		Violet,				/**< Purple accent of electric effects */
 		Charcoal,			/**< Burnt remains */
 		Plasma,				/**< White to green, plasma of the lightning shield */
+		Dust,				/**< Warm brown, dust of crates and walls */
+		Crimson,			/**< Yellow to deep red, explosions of RF missiles */
 
 		Count				/**< Number of looks */
 	};

@@ -262,7 +262,14 @@ namespace Jazz2::Multiplayer
 
 	void ServerDiscovery::SetStatusProvider(std::weak_ptr<IServerStatusProvider> statusProvider)
 	{
+		std::unique_lock<Spinlock> lock(_statusProviderLock);
 		_statusProvider = Death::move(statusProvider);
+	}
+
+	std::shared_ptr<IServerStatusProvider> ServerDiscovery::GetStatusProvider()
+	{
+		std::unique_lock<Spinlock> lock(_statusProviderLock);
+		return _statusProvider.lock();
 	}
 
 #if defined(DEATH_TARGET_EMSCRIPTEN)
@@ -307,11 +314,14 @@ namespace Jazz2::Multiplayer
 			Json::CharReaderBuilder builder;
 			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
 			Json::Value doc; std::string errors;
-			if (reader->parse(fetch->data, fetch->data + fetch->numBytes, &doc, &errors)) {
+			if (reader->parse(fetch->data, fetch->data + fetch->numBytes, &doc, &errors) && doc.isObject() && doc["s"].isArray()) {
 				LOGI("Downloaded public server list with {} entries ({} bytes)",
 					(std::uint32_t)doc["s"].size(), (std::uint32_t)fetch->numBytes);
 
 				for (auto serverItem : doc["s"]) {
+					if (!serverItem.isObject()) {
+						continue;
+					}
 					std::string_view serverName, serverUuid, serverEndpoints;
 					if (serverItem["n"].get(serverName) == Json::SUCCESS && !serverName.empty() &&
 						serverItem["u"].get(serverUuid) == Json::SUCCESS && !serverUuid.empty() &&
@@ -694,10 +704,13 @@ namespace Jazz2::Multiplayer
 			Json::CharReaderBuilder builder;
 			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
 			Json::Value doc; std::string errors;
-			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors)) {
+			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors) && doc.isObject() && doc["s"].isArray()) {
 				LOGI("Downloaded public server list with {} entries ({} bytes)", (std::uint32_t)doc["s"].size(), (std::uint32_t)size);
 
 				for (auto serverItem : doc["s"]) {
+					if (!serverItem.isObject()) {
+						continue;
+					}
 					std::string_view serverName, serverUuid, serverEndpoints;
 					if (serverItem["n"].get(serverName) == Json::SUCCESS && !serverName.empty() &&
 						serverItem["u"].get(serverUuid) == Json::SUCCESS && !serverUuid.empty() &&
@@ -752,6 +765,14 @@ namespace Jazz2::Multiplayer
 #	endif
 	}
 
+	// Anybody on the local network can send anything, so the length may not match what follows
+	static String ReadString(MemoryStream& packet, std::uint8_t length)
+	{
+		String result{NoInit, (std::size_t)std::min<std::int64_t>(length, packet.GetSize() - packet.GetPosition())};
+		packet.Read(result.data(), (std::int64_t)result.size());
+		return result;
+	}
+
 	bool ServerDiscovery::ProcessLocalDiscoveryResponses(ENetSocket socket, ServerDescription& discoveredServer, std::int32_t timeoutMs, bool ipv4)
 	{
 		if (socket == ENET_SOCKET_NULL) {
@@ -790,12 +811,10 @@ namespace Jazz2::Multiplayer
 		packet.Read(discoveredServer.UniqueServerID, sizeof(discoveredServer.UniqueServerID));
 
 		std::uint8_t versionLength = packet.ReadValue<std::uint8_t>();
-		discoveredServer.Version = String(NoInit, versionLength);
-		packet.Read(discoveredServer.Version.data(), versionLength);
+		discoveredServer.Version = ReadString(packet, versionLength);
 
 		std::uint8_t nameLength = packet.ReadValue<std::uint8_t>();
-		discoveredServer.Name = String(NoInit, nameLength);
-		packet.Read(discoveredServer.Name.data(), nameLength);
+		discoveredServer.Name = ReadString(packet, nameLength);
 
 		discoveredServer.Flags = packet.ReadVariableUint32() | 0x80000000u /*Local*/;
 		discoveredServer.GameMode = (MpGameMode)packet.ReadValue<std::uint8_t>();
@@ -803,8 +822,7 @@ namespace Jazz2::Multiplayer
 		discoveredServer.MaxPlayerCount = packet.ReadVariableUint32();
 
 		nameLength = packet.ReadValue<std::uint8_t>();
-		discoveredServer.LevelName = String(NoInit, nameLength);
-		packet.Read(discoveredServer.LevelName.data(), nameLength);
+		discoveredServer.LevelName = ReadString(packet, nameLength);
 
 		// The WebSocket block is read (and skipped) even without the transport, as the version range comes after it.
 		// Both are optional, an older server may have sent neither.
@@ -834,28 +852,31 @@ namespace Jazz2::Multiplayer
 			return false;
 		}
 
-		ENetSocketSet set;
-		ENET_SOCKETSET_EMPTY(set);
-		ENET_SOCKETSET_ADD(set, socket);
-		if (enet_socketset_select(socket, &set, NULL, timeoutMs) <= 0) {
-			return false;
-		}
+		// Foreign packets are skipped, but only a few of them, there is more to do than to answer requests
+		constexpr std::int32_t MaxSkippedPackets = 64;
+		for (std::int32_t i = 0; i < MaxSkippedPackets; i++) {
+			ENetSocketSet set;
+			ENET_SOCKETSET_EMPTY(set);
+			ENET_SOCKETSET_ADD(set, socket);
+			if (enet_socketset_select(socket, &set, NULL, timeoutMs) <= 0) {
+				return false;
+			}
 
-		ENetAddress endpoint;
-		std::uint8_t buffer[512];
-		const std::int32_t bytesRead = ReceiveDiscoveryPacket(socket, endpoint, buffer, sizeof(buffer), ipv4);
-		if (bytesRead <= 0) {
-			return false;
-		}
+			ENetAddress endpoint;
+			std::uint8_t buffer[512];
+			const std::int32_t bytesRead = ReceiveDiscoveryPacket(socket, endpoint, buffer, sizeof(buffer), ipv4);
+			if (bytesRead <= 0) {
+				continue;
+			}
 
-		MemoryStream packet(buffer, bytesRead);
-		std::uint64_t signature = packet.ReadValueAsLE<std::uint64_t>();
-		BroadcastPacketType packetType = (BroadcastPacketType)packet.ReadValue<std::uint8_t>();
-		if (signature != PacketSignature || packetType != BroadcastPacketType::DiscoveryRequest) {
-			return false;
+			MemoryStream packet(buffer, bytesRead);
+			std::uint64_t signature = packet.ReadValueAsLE<std::uint64_t>();
+			BroadcastPacketType packetType = (BroadcastPacketType)packet.ReadValue<std::uint8_t>();
+			if (signature == PacketSignature && packetType == BroadcastPacketType::DiscoveryRequest) {
+				return true;
+			}
 		}
-
-		return true;
+		return false;
 	}
 
 	void ServerDiscovery::SendLocalDiscoveryResponse(ENetSocket socket, const ENetAddress& address, NetworkManager* server, bool ipv4)
@@ -865,9 +886,9 @@ namespace Jazz2::Multiplayer
 		}
 
 		// If server name is empty, it's private and shouldn't respond to discovery messages
-		auto& serverConfig = server->GetServerConfiguration();
-		if (!serverConfig.ServerName.empty()) {
-			const auto& id = serverConfig.UniqueServerID;
+		auto serverInfo = server->GetPublicServerInfo();
+		if (!serverInfo.Name.empty()) {
+			const auto& id = serverInfo.UniqueServerID;
 
 			MemoryStream packet(512);
 			packet.WriteValueAsLE<std::uint64_t>(PacketSignature);
@@ -880,38 +901,32 @@ namespace Jazz2::Multiplayer
 			packet.WriteValue<std::uint8_t>((std::uint8_t)serverVersion.size());
 			packet.Write(serverVersion.data(), (std::uint8_t)serverVersion.size());
 
-			packet.WriteValue<std::uint8_t>((std::uint8_t)serverConfig.ServerName.size());
-			packet.Write(serverConfig.ServerName.data(), (std::uint8_t)serverConfig.ServerName.size());
+			// The whole response has to fit in a single datagram
+			constexpr std::size_t MaxTextLength = 128;
+			std::uint8_t nameLength = (std::uint8_t)std::min(serverInfo.Name.size(), MaxTextLength);
+			packet.WriteValue<std::uint8_t>(nameLength);
+			packet.Write(serverInfo.Name.data(), nameLength);
 
-			std::uint32_t flags = 0;
-			if (!serverConfig.ServerPassword.empty()) {
-				flags |= 0x01;	// Password-protected
-			}
-			if (!serverConfig.WhitelistedUniquePlayerIDs.empty()) {
-				flags |= 0x02;	// Whitelisted
-			}
-			if (serverConfig.ReforgedGameplay) {
-				flags |= 0x04;	// Reforged gameplay
-			}
-			packet.WriteVariableUint32(flags);
-			packet.WriteValue<std::uint8_t>((std::uint8_t)serverConfig.GameMode);
+			packet.WriteVariableUint32(serverInfo.Flags);
+			packet.WriteValue<std::uint8_t>((std::uint8_t)serverInfo.GameMode);
 
 			packet.WriteVariableUint32(server->GetPeerCount());
-			packet.WriteVariableUint32(serverConfig.MaxPlayerCount);
+			packet.WriteVariableUint32(serverInfo.MaxPlayerCount);
 
-			if (auto statusProvider = _statusProvider.lock()) {
+			if (auto statusProvider = GetStatusProvider()) {
 				auto levelDisplayName = statusProvider->GetLevelDisplayName().trimmed();
-				packet.WriteValue<std::uint8_t>((std::uint8_t)levelDisplayName.size());
-				packet.Write(levelDisplayName.data(), (std::uint8_t)levelDisplayName.size());
+				std::uint8_t levelNameLength = (std::uint8_t)std::min(levelDisplayName.size(), MaxTextLength);
+				packet.WriteValue<std::uint8_t>(levelNameLength);
+				packet.Write(levelDisplayName.data(), levelNameLength);
 			} else {
 				packet.WriteValue<std::uint8_t>(0);
 			}
 
 #	if defined(WITH_WEBSOCKET)
-			packet.WriteValueAsLE<std::uint16_t>(serverConfig.WsPort);
-			if (serverConfig.WsPort != 0) {
+			packet.WriteValueAsLE<std::uint16_t>(serverInfo.WsPort);
+			if (serverInfo.WsPort != 0) {
 				std::uint8_t wsFlags = 0;
-				if (!serverConfig.WsCertPath.empty()) {
+				if (serverInfo.WsSecure) {
 					wsFlags |= 0x01;	// TLS/WSS
 				}
 				packet.WriteValue<std::uint8_t>(wsFlags);
@@ -947,27 +962,27 @@ namespace Jazz2::Multiplayer
 #	if defined(DEATH_TARGET_WINDOWS) || defined(WITH_CURL)
 		_onlineSuccess = false;
 
-		auto& serverConfig = server->GetServerConfiguration();
-		if (serverConfig.ServerName.empty()) {
+		auto serverInfo = server->GetPublicServerInfo();
+		if (serverInfo.Name.empty()) {
 			return;
 		}
 
-		String serverName = StringUtils::replaceAll(StringUtils::replaceAll(StringUtils::replaceAll(serverConfig.ServerName,
+		String serverName = StringUtils::replaceAll(StringUtils::replaceAll(StringUtils::replaceAll(serverInfo.Name,
 			"\\"_s, "\\\\"_s), "\""_s, "\\\""_s), "\f"_s, "\\f"_s);
 
 		char input[2048];
 		std::size_t length = formatInto(input, "{{\"n\":\"{}\",\"u\":\"", serverName);
 
-		const auto& id = serverConfig.UniqueServerID;
+		const auto& id = serverInfo.UniqueServerID;
 		length += formatInto({ input + length, sizeof(input) - length },
 			"{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}",
 			id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7], id[8], id[9], id[10], id[11], id[12], id[13], id[14], id[15]);
 
 		length += formatInto({ input + length, sizeof(input) - length }, "\",\"e\":\"");
 
-		if (!serverConfig.ServerAddressOverrides.empty()) {
+		if (!serverInfo.AddressOverrides.empty()) {
 			bool isFirst = true;
-			for (const auto& addressOverride : serverConfig.ServerAddressOverrides) {
+			for (const auto& addressOverride : serverInfo.AddressOverrides) {
 				StringView address; std::uint16_t port;
 				if (!NetworkManagerBase::TrySplitAddressAndPort(addressOverride, address, port)) {
 					continue;
@@ -984,7 +999,7 @@ namespace Jazz2::Multiplayer
 				String addressEscaped = StringUtils::replaceAll(StringUtils::replaceAll(address,
 					"\\"_s, "\\\\"_s), "\""_s, "\\\""_s);
 				if (port == 0) {
-					port = server->_host->address.port;
+					port = server->GetServerPort();
 				}
 				// Bare IPv6 address must be enclosed in brackets, otherwise the appended port can't be told apart from it
 				if (address.contains(':')) {
@@ -1016,33 +1031,21 @@ namespace Jazz2::Multiplayer
 		}
 
 		String levelDisplayName;
-		if (auto statusProvider = _statusProvider.lock()) {
+		if (auto statusProvider = GetStatusProvider()) {
 			levelDisplayName = StringUtils::replaceAll(StringUtils::replaceAll(StringUtils::replaceAll(statusProvider->GetLevelDisplayName().trimmed(),
 				"\\"_s, "\\\\"_s), "\""_s, "\\\""_s), "\f"_s, "\\f"_s);
-		}
-
-		std::uint32_t flags = 0;
-		if (!serverConfig.ServerPassword.empty()) {
-			flags |= 0x01;	// Password-protected
-		}
-		if (!serverConfig.WhitelistedUniquePlayerIDs.empty()) {
-			flags |= 0x02;	// Whitelisted
-		}
-		if (serverConfig.ReforgedGameplay) {
-			flags |= 0x04;	// Reforged gameplay
 		}
 
 		length += formatInto({ input + length, sizeof(input) - length },
 			"\",\"v\":\"{}\",\"vmin\":\"{}\",\"vmax\":\"{}\",\"d\":\"{}\",\"p\":{},\"m\":{},\"s\":{},\"l\":{},\"g\":{},\"h\":{},\"f\":\"{}\"",
 			NCINE_PROTOCOL_VERSION, NCINE_PROTOCOL_VERSION_MIN, NCINE_PROTOCOL_VERSION_MAX, PreferencesCache::GetDeviceID(),
-			server->GetPeerCount(), serverConfig.MaxPlayerCount, serverConfig.StartUnixTimestamp, serverLoad,
-			serverConfig.GameMode, flags, levelDisplayName);
+			server->GetPeerCount(), serverInfo.MaxPlayerCount, serverInfo.StartUnixTimestamp, serverLoad,
+			serverInfo.GameMode, serverInfo.Flags, levelDisplayName);
 
 #	if defined(WITH_WEBSOCKET)
-		if (serverConfig.WsPort != 0) {
-			bool wsSecure = !serverConfig.WsCertPath.empty();
+		if (serverInfo.WsPort != 0) {
 			length += formatInto({ input + length, sizeof(input) - length },
-				",\"w\":{},\"wss\":{}", serverConfig.WsPort, wsSecure ? "true" : "false");
+				",\"w\":{},\"wss\":{}", serverInfo.WsPort, serverInfo.WsSecure ? "true" : "false");
 		}
 #	endif
 
@@ -1061,7 +1064,7 @@ namespace Jazz2::Multiplayer
 			Json::CharReaderBuilder builder;
 			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
 			Json::Value doc; std::string errors;
-			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors)) {
+			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors) && doc.isObject()) {
 				std::int64_t result = -1; std::string_view endpoints;
 				if (doc["r"].get(result) == Json::SUCCESS && result == 0 &&
 					doc["e"].get(endpoints) == Json::SUCCESS && !endpoints.empty()) {
@@ -1091,18 +1094,18 @@ namespace Jazz2::Multiplayer
 
 		_onlineSuccess = false;
 
-		auto& serverConfig = server->GetServerConfiguration();
-		if (serverConfig.ServerName.empty()) {
+		auto serverInfo = server->GetPublicServerInfo();
+		if (serverInfo.Name.empty()) {
 			return;
 		}
 
-		String serverName = StringUtils::replaceAll(StringUtils::replaceAll(StringUtils::replaceAll(serverConfig.ServerName,
+		String serverName = StringUtils::replaceAll(StringUtils::replaceAll(StringUtils::replaceAll(serverInfo.Name,
 			"\\"_s, "\\\\"_s), "\""_s, "\\\""_s), "\f"_s, "\\f"_s);
 
 		char input[2048];
 		std::size_t length = formatInto(input, "{{\"n\":\"{}\",\"u\":\"", serverName);
 
-		const auto& id = serverConfig.UniqueServerID;
+		const auto& id = serverInfo.UniqueServerID;
 		length += formatInto({ input + length, sizeof(input) - length },
 			"{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}",
 			id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7], id[8], id[9], id[10], id[11], id[12], id[13], id[14], id[15]);
@@ -1123,7 +1126,7 @@ namespace Jazz2::Multiplayer
 			Json::CharReaderBuilder builder;
 			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
 			Json::Value doc; std::string errors;
-			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors)) {
+			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors) && doc.isObject()) {
 				std::int64_t result = -1;
 				if (doc["r"].get(result) == Json::SUCCESS && result == 0) {
 					LOGD("Server delisted successfully");
@@ -1215,14 +1218,15 @@ namespace Jazz2::Multiplayer
 
 		// Each address family is answered on its own, and throttled on its own: a client asking over
 		// one of them must not swallow the answer a client on the other one is waiting for
-		while (_localMulticastAddress.port != 0 && ProcessLocalDiscoveryRequests(_socket, 0, false)) {
+		constexpr std::int32_t MaxRequestsPerStep = 64;
+		for (std::int32_t i = 0; i < MaxRequestsPerStep && _localMulticastAddress.port != 0 && ProcessLocalDiscoveryRequests(_socket, 0, false); i++) {
 			if (_lastLocalRequestTime.GetSecondsSince() > 15) {
 				_lastLocalRequestTime = TimeStamp::Now();
 				SendLocalDiscoveryResponse(_socket, _localMulticastAddress, server, false);
 			}
 		}
 #	if ENET_IPV6
-		while (_localBroadcastAddress.port != 0 && ProcessLocalDiscoveryRequests(_socketV4, 0, true)) {
+		for (std::int32_t i = 0; i < MaxRequestsPerStep && _localBroadcastAddress.port != 0 && ProcessLocalDiscoveryRequests(_socketV4, 0, true); i++) {
 			if (_lastLocalRequestTimeV4.GetSecondsSince() > 15) {
 				_lastLocalRequestTimeV4 = TimeStamp::Now();
 				SendLocalDiscoveryResponse(_socketV4, _localBroadcastAddress, server, true);

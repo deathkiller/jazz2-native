@@ -37,9 +37,9 @@ namespace Jazz2::Resources
 namespace Jazz2::Effects
 {
 	/**
-		@brief Procedural effects of the weapons
+		@brief Procedural effects of the weapons and explosions
 		
-		Tracers, smoke trails, sparks, flashes and the deaths of enemies killed by the Thunderbolt, simulated
+		Tracers, smoke trails, sparks, flashes, explosions and the deaths of enemies killed by the Thunderbolt, simulated
 		once per frame and drawn into one vertex stream per depth and blending with @ref PrecompiledShader::EffectsMesh,
 		so all of them cost a few draws per viewport. Colors come from the level palette (see @ref EffectLook). Owned by
 		the level handler as a node of the level scene, see @ref ILevelHandler::GetEffects().
@@ -125,7 +125,9 @@ namespace Jazz2::Effects
 			Twinkle,
 			Flame,
 			// A burning drop trailing fire, it burns out where it hits the ground
-			Drop
+			Drop,
+			// A ring spreading on the water
+			Ripple
 		};
 
 		enum class DrawMode : std::uint8_t {
@@ -145,8 +147,11 @@ namespace Jazz2::Effects
 		};
 
 		static constexpr std::uint8_t FlagAdditive = 0x01;
+		// Smoke of an explosion with it always spreads along walls and floors, on to the side it was going
 		static constexpr std::uint8_t FlagBounce = 0x02;
+		// A puff with it is burning gas instead of smoke
 		static constexpr std::uint8_t FlagGlow = 0x04;
+		// Smoke that came out of fire, or a spark of an explosion, which cools down on its way
 		static constexpr std::uint8_t FlagWarm = 0x08;
 		static constexpr std::uint8_t FlagKinked = 0x10;
 		static constexpr std::uint8_t FlagBlink = 0x20;
@@ -190,7 +195,8 @@ namespace Jazz2::Effects
 			// Turning of the speed per frame, in radians
 			float Curl;
 			float Alpha;
-			// Until the next kink; for a puff how much haze it has around it, from 0 to 1
+			// Until the next kink; for a puff how much haze it has around it, from 0 to 1, or how much longer than wide
+			// burning gas is along its way
 			float Timer;
 			std::uint16_t Depth;
 			// The cloud it drifts with, see Emitter
@@ -396,6 +402,8 @@ namespace Jazz2::Effects
 		static std::uint32_t Hash(std::uint32_t a, std::uint32_t b);
 		// Where the sprite of the actor is drawn, effects attached to it line up with its pixels
 		static Vector2f GetDrawnPos(Actors::ActorBase* actor);
+		// How far from its position the actor is drawn
+		static Vector2f GetDrawnOffset(Actors::ActorBase* actor);
 
 		void RefreshLookColors();
 		Colorf GetLookColor(EffectLook look, std::int32_t shade, float alpha = 1.0f) const;
@@ -414,6 +422,29 @@ namespace Jazz2::Effects
 		void SpawnRicochet(const EffectEvent& e);
 		void SpawnMuzzleFlash(const EffectEvent& e);
 		void SpawnFlash(const EffectEvent& e, Vector2f dir);
+		void SpawnPop(const EffectEvent& e);
+		void SpawnSmokePuff(const EffectEvent& e);
+		void SpawnSmokePoof(const EffectEvent& e);
+		void SpawnHitPuff(const EffectEvent& e);
+		void SpawnFireBurst(const EffectEvent& e);
+		void SpawnFireball(const EffectEvent& e);
+		void SpawnFlare(const EffectEvent& e);
+		void SpawnSplash(const EffectEvent& e);
+		// A puff of an explosion, everything is in pixels and frames
+		Particle* AddPuff(Vector2f pos, Vector2f speed, float life, EffectLook look, std::uint16_t depth, float size, float sizeEnd,
+			float drag, float alpha, float delay = 0.0f);
+		// The same of burning gas, its shade is where in the gradient it starts to cool down
+		Particle* AddFire(Vector2f pos, Vector2f speed, float life, EffectLook look, std::uint16_t depth, float size, float sizeEnd,
+			float drag, std::uint8_t shade, float stretch = 0.0f, float delay = 0.0f);
+		// Puffs that spread up to the radius and hang there as one cloud, with a wisp curling off it; warm if it comes out of fire
+		void SpawnSmokeCloud(Vector2f pos, Vector2f speed, EffectLook look, std::uint16_t depth, Vector2f radius, float life, std::uint8_t shade, float alpha,
+			std::int32_t count, float delay = 0.0f, bool warm = false);
+		// A ball of fire with ragged tongues that bursts and burns out at once
+		void SpawnBurst(Vector2f pos, EffectLook look, std::uint16_t depth, float minReach, float maxReach, std::int32_t tongues, float life, float size);
+		// Sparks thrown to all sides, speeds are per frame
+		void SpawnBurstSparks(Vector2f pos, EffectLook look, std::uint16_t depth, std::int32_t count, float minSpeed, float maxSpeed, float life);
+		// Flash of spikes to all sides
+		void SpawnBurstStar(Vector2f pos, EffectLook look, std::uint16_t depth, std::int32_t spikes, float minLength, float maxLength, float width, float scale, float alpha);
 		// Sparks with alpha below 1 are translucent instead of glowing
 		void SpawnSparks(Vector2f pos, float angle, float spread, std::int32_t count, float minSpeed, float maxSpeed,
 			float minLife, float maxLife, EffectLook look, std::uint16_t depth, float alpha = 1.0f);

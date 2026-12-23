@@ -14,6 +14,7 @@
 #include "IXNetSystem.h"
 #include "IXSocket.h"
 #include "IXSocketConnect.h"
+#include <chrono>
 #include <cstdint>
 #include <string.h>
 
@@ -227,12 +228,23 @@ namespace ix
 
         mbedtls_ssl_set_bio(&_ssl, &_sockfd, mbedtls_net_send, mbedtls_net_recv, NULL);
 
+        // The socket is not blocking, and a client can stop in the middle of the handshake
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+
         int res;
-        do
+        while (true)
         {
-            std::lock_guard<std::mutex> lock(_mutex);
-            res = mbedtls_ssl_handshake(&_ssl);
-        } while (res == MBEDTLS_ERR_SSL_WANT_READ || res == MBEDTLS_ERR_SSL_WANT_WRITE);
+            {
+                std::lock_guard<std::mutex> lock(_mutex);
+                res = mbedtls_ssl_handshake(&_ssl);
+            }
+            if ((res != MBEDTLS_ERR_SSL_WANT_READ && res != MBEDTLS_ERR_SSL_WANT_WRITE) ||
+                std::chrono::steady_clock::now() > deadline)
+            {
+                break;
+            }
+            Socket::poll(res == MBEDTLS_ERR_SSL_WANT_READ, 100, _sockfd, nullptr);
+        }
 
         if (res != 0)
         {

@@ -261,6 +261,9 @@ namespace Jazz2
 #endif
 			_endsAfterBoss(false), _activatingRestoredActors(false), _checkpointSnapshotPending(false), _pressedKeys(ValueInit, (std::size_t)Keys::Count),
 			_overrideActions(0), _overrideMovement(0.0f, 0.0f)
+#if defined(WITH_ADMIN_PANEL)
+			, _wasInputTaken(false)
+#endif
 	{
 	}
 
@@ -345,6 +348,8 @@ namespace Jazz2
 		LevelDescriptor descriptor;
 		if (!LoadLevel(descriptor)) {
 			LOGE("Cannot load level \"{}\"", _levelName);
+			// The previous level can still be running and it isn't asked for its resources
+			loadingScope.Cancel();
 			return false;
 		}
 
@@ -1036,7 +1041,7 @@ namespace Jazz2
 		// A viewport zoomed out while its view eases to its own size shows more than the part the viewports are laid out in
 		Vector2f size = (_gameArea.W > 0 ? Vector2f((float)_gameArea.W, (float)_gameArea.H) : Vector2f((float)DefaultWidth, (float)DefaultHeight));
 		for (auto& viewport : _assignedViewports) {
-			Vector2f worldSize = viewport->GetWorldViewSize();
+			Vector2f worldSize = viewport->GetGameViewSize();
 			size.X = std::max(size.X, worldSize.X);
 			size.Y = std::max(size.Y, worldSize.Y);
 		}
@@ -2385,7 +2390,7 @@ namespace Jazz2
 #endif
 	}
 
-	void LevelHandler::HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity)
+	void LevelHandler::HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity, bool vanishAtRest)
 	{
 		// Used only in derived classes
 	}
@@ -2456,6 +2461,10 @@ namespace Jazz2
 
 	void LevelHandler::OverrideLevelText(std::uint32_t textId, StringView value)
 	{
+		if DEATH_UNLIKELY(textId >= Formats::LevelTextsChunk::MaxTexts) {
+			return;
+		}
+
 		// The text set now is shown as it is, a translation of the one it replaces would hide it
 		for (LocalizedLevelTexts& localized : _localizedLevelTexts) {
 			if (textId < localized.Texts.size()) {
@@ -2481,6 +2490,10 @@ namespace Jazz2
 
 	void LevelHandler::OverrideScriptText(std::uint32_t textId, StringView value)
 	{
+		if DEATH_UNLIKELY(textId >= Formats::LevelTextsChunk::MaxTexts) {
+			return;
+		}
+
 		if (textId >= _scriptTexts.size()) {
 			_scriptTexts.resize(textId + 1);
 		}
@@ -3245,6 +3258,8 @@ namespace Jazz2
 		LevelDescriptor descriptor;
 		if (!LoadLevel(descriptor)) {
 			LOGE("Cannot load level \"{}\"", _levelName);
+			// The previous level can still be running and it isn't asked for its resources
+			loadingScope.Cancel();
 			return false;
 		}
 
@@ -3446,7 +3461,7 @@ namespace Jazz2
 				for (auto& viewport : _assignedViewports) {
 					// `AABB` is the hitbox, which a sprite can overhang, so the rectangle is grown by a tile. That
 					// is still far inside the margin the activation box itself keeps beyond the edge of the view.
-					const Vector2f halfView = viewport->GetWorldViewSize() * 0.5f;
+					const Vector2f halfView = viewport->GetGameViewSize() * 0.5f;
 					const float slack = (float)TileSet::DefaultTileSize;
 					const Vector2f center = viewport->_cameraPos;
 					visibleRects.emplace_back(center.X - halfView.X - slack, center.Y - halfView.Y - slack,
@@ -4151,6 +4166,21 @@ namespace Jazz2
 			}
 		}
 
+#if defined(WITH_ADMIN_PANEL)
+		// The game goes on, but the players do nothing meanwhile
+		bool isInputTaken = _root->IsInputTakenByAdministration(false);
+		bool isInputReturned = (_wasInputTaken && !isInputTaken);
+		_wasInputTaken = isInputTaken;
+		if DEATH_UNLIKELY(isInputTaken) {
+			_overrideActions = 0;
+			_overrideMovement = Vector2f::Zero;
+			ResetPressedKeys(false);
+		}
+		if DEATH_UNLIKELY(_root->IsInputTakenByAdministration(true)) {
+			joyStatesCount = 0;
+		}
+#endif
+
 		for (std::int32_t i = 0; i < ControlScheme::MaxSupportedPlayers; i++) {
 			auto& input = _playerInputs[i];
 			auto processedInput = ControlScheme::FetchProcessedInput(i,
@@ -4168,6 +4198,12 @@ namespace Jazz2
 			input.PressedActionsLast = input.PressedActions;
 			input.PressedActions = processedInput.PressedActions;
 			input.RequiredMovement = processedInput.Movement;
+#if defined(WITH_ADMIN_PANEL)
+			if DEATH_UNLIKELY(isInputReturned) {
+				// The button that closed the window is still held, it must not do anything in the game
+				input.PressedActionsLast = input.PressedActions;
+			}
+#endif
 		}
 
 		// Also apply overriden actions (by touch controls)

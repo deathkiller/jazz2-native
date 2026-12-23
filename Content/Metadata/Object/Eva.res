@@ -16,12 +16,12 @@
 		"KissStart": {
 			"Path": "Eva/kiss_start.aura",
 			"States": [ 1325400065 ],
-			"FrameRate": 4
+			"FrameRate": 2.7778
 		},
 		"KissEnd": {
 			"Path": "Eva/kiss_end.aura",
 			"States": [ 1325400066 ],
-			"FrameRate": 4
+			"FrameRate": 3.8889
 		}
 	},
 	"Sounds": {

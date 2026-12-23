@@ -24,6 +24,7 @@
 namespace nCine
 {
 	class Texture;
+	class AuxiliaryWindow;
 	class AuxiliaryWindowPresenter;
 
 	/** @brief How a window besides the main one is made, see @ref IGfxDevice::CreateAuxiliaryWindow() */
@@ -43,6 +44,13 @@ namespace nCine
 		 * Where the system can't do that, input over it comes with its identifier, see @ref AuxiliaryWindow::GetId().
 		 */
 		bool PassThrough = false;
+		/**
+		 * @brief Window it's shown from, as a dialog of it, `nullptr` for the main window
+		 *
+		 * It stays in front of that window where the system can do that and isn't shown on the taskbar. It has to be
+		 * destroyed before that window.
+		 */
+		AuxiliaryWindow* Owner = nullptr;
 	};
 
 	/**
@@ -50,7 +58,7 @@ namespace nCine
 
 		Made by @ref IGfxDevice::CreateAuxiliaryWindow(), it has no border or title bar of the system, whatever it shows
 		is drawn by the application into a texture, which is shown in the window every frame, see @ref SetContents().
-		It stays in front of the main window, and is shown on the taskbar unless it's a popup.
+		It stays in front of the main window, and is shown on the taskbar unless it's a popup or shown from another one.
 
 		Input over it goes to the input handler of the application as input over the main window would, with the
 		position relative to the main window and @ref MouseState::WindowId set to @ref GetId(). Keys typed while it

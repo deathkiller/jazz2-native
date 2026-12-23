@@ -35,13 +35,14 @@ namespace Jazz2::Tiles
 		constexpr bool SupportsTexturedBackground = true;
 
 		// Kept for what reads the pixels of the tiles again (the scripts), the texture is in the colors of the level already
-		std::unique_ptr<std::uint8_t[]> CopyPaletteRemapping(const std::uint8_t* paletteRemapping)
+		template<class T>
+		std::unique_ptr<T[]> CopyPalette(const T* palette)
 		{
-			if (paletteRemapping == nullptr) {
+			if (palette == nullptr) {
 				return nullptr;
 			}
-			std::unique_ptr<std::uint8_t[]> copy = std::make_unique<std::uint8_t[]>(256);
-			std::memcpy(copy.get(), paletteRemapping, 256);
+			std::unique_ptr<T[]> copy = std::make_unique<T[]>(256);
+			std::memcpy(copy.get(), palette, 256 * sizeof(T));
 			return copy;
 		}
 
@@ -382,11 +383,19 @@ namespace Jazz2::Tiles
 			}
 			return period;
 		};
+		// Layer 5 moves a texture placed where it is too (see DrawTexturedLayer()), which would jump if only its tiles repeated there
+		bool isLayer5TexturedX = false, isLayer5TexturedY = false;
+		for (const auto& layer : _layers) {
+			isLayer5TexturedX |= layer.Description.IsTexturePlacedByLayer5(false);
+			isLayer5TexturedY |= layer.Description.IsTexturePlacedByLayer5(true);
+		}
 		for (auto& layer : _layers) {
 			if DEATH_UNLIKELY(_viewOptions.PauseLayerMovement) {
 				break;
 			}
 			const bool isTextured = LayerDescription::IsTexturedBackground(layer.Description.RendererType);
+			const bool movesTextureX = (isTextured || (isLayer5TexturedX && layer.OriginalNumber == 5));
+			const bool movesTextureY = (isTextured || (isLayer5TexturedY && layer.OriginalNumber == 5));
 			// A sky, a tunnel or a cylinder placed where layer 5 is on an axis (see DrawTexturedLayer()) is moved only by its auto
 			// speed there, not by its offset, so that's kept apart - where its texture repeats
 			if (movesByAutoSpeed(layer.Description.SpeedModelX) && std::abs(layer.Description.AutoSpeedX) > 0) {
@@ -395,7 +404,7 @@ namespace Jazz2::Tiles
 				} else {
 					layer.Description.OffsetX += layer.Description.AutoSpeedX * timeMult;
 					if (layer.Description.RepeatX) {
-						wrapLayerOffset(layer.Description.OffsetX, wrapPeriod(layer.LayoutSize.X, isTextured ? 1024 : 0), layer.Description.AutoSpeedX > 0);
+						wrapLayerOffset(layer.Description.OffsetX, wrapPeriod(layer.LayoutSize.X, movesTextureX ? 1024 : 0), layer.Description.AutoSpeedX > 0);
 					}
 				}
 			}
@@ -405,7 +414,7 @@ namespace Jazz2::Tiles
 				} else {
 					layer.Description.OffsetY += layer.Description.AutoSpeedY * timeMult;
 					if (layer.Description.RepeatY) {
-						wrapLayerOffset(layer.Description.OffsetY, wrapPeriod(layer.LayoutSize.Y, isTextured ? 256 : 0), layer.Description.AutoSpeedY > 0);
+						wrapLayerOffset(layer.Description.OffsetY, wrapPeriod(layer.LayoutSize.Y, movesTextureY ? 256 : 0), layer.Description.AutoSpeedY > 0);
 					}
 				}
 			}
@@ -1343,8 +1352,19 @@ namespace Jazz2::Tiles
 
 	bool TileMap::AdvanceDestructibleTileAnimation(std::int32_t tx, std::int32_t ty, std::int32_t amount)
 	{
+		// The position can also come from a server
+		if (_sprLayerIndex < 0) {
+			return false;
+		}
 		Vector2i layoutSize = _layers[_sprLayerIndex].LayoutSize;
+		if (tx < 0 || ty < 0 || tx >= layoutSize.X || ty >= layoutSize.Y) {
+			return false;
+		}
 		LayerTile& tile = _layers[_sprLayerIndex].Layout[tx + ty * layoutSize.X];
+		if (tile.DestructAnimation < 0) {
+			// Not a destructible tile, a script could have changed it on one side only
+			return false;
+		}
 		return AdvanceDestructibleTileAnimation(tile, tx, ty, amount, {});
 	}
 
@@ -3823,16 +3843,18 @@ namespace Jazz2::Tiles
 		return block;
 	}
 
-	void TileMap::AddTileSet(StringView tileSetPath, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping)
+	void TileMap::AddTileSet(StringView tileSetPath, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping,
+		const std::uint32_t* trueColorPalette)
 	{
 		// A level with extra tilesets is never repacked (see PruneTilesetAtlas())
 		LoadDeferredDiffuse();
 
 		auto& tileSetPart = _tileSets.emplace_back();
-		tileSetPart.Data = ContentResolver::Get().RequestTileSet(tileSetPath, 0, false, paletteRemapping);
+		tileSetPart.Data = ContentResolver::Get().RequestTileSet(tileSetPath, 0, false, paletteRemapping, nullptr, true, trueColorPalette);
 		tileSetPart.Offset = offset;
 		tileSetPart.Count = count;
-		tileSetPart.PaletteRemapping = CopyPaletteRemapping(paletteRemapping);
+		tileSetPart.PaletteRemapping = CopyPalette(paletteRemapping);
+		tileSetPart.TrueColorPalette = CopyPalette(trueColorPalette);
 
 		if (tileSetPart.Data == nullptr) {
 			LOGE("Cannot load extra tileset \"{}\"", tileSetPath);
@@ -3859,7 +3881,8 @@ namespace Jazz2::Tiles
 		tileSetPart.Data = Death::move(data);
 		tileSetPart.Offset = offset;
 		tileSetPart.Count = count;
-		tileSetPart.PaletteRemapping = CopyPaletteRemapping(paletteRemapping);
+		tileSetPart.PaletteRemapping = CopyPalette(paletteRemapping);
+		tileSetPart.TrueColorPalette = CopyPalette(trueColorPalette);
 		return true;
 	}
 
@@ -3895,7 +3918,7 @@ namespace Jazz2::Tiles
 		tileSetPart.Offset = offset;
 		tileSetPart.Count = count;
 		tileSetPart.Embedded = true;
-		tileSetPart.PaletteRemapping = CopyPaletteRemapping(paletteRemapping);
+		tileSetPart.PaletteRemapping = CopyPalette(paletteRemapping);
 
 		if (tileSetPart.Data == nullptr) {
 			LOGE("Cannot load tileset \"{}\" of the level", name);
@@ -4775,8 +4798,11 @@ namespace Jazz2::Tiles
 		}
 	}
 
-	void TileMap::CreateSpriteDebris(const GraphicResource* res, Vector3f pos, std::int32_t count, float elasticity)
+	void TileMap::CreateSpriteDebris(const GraphicResource* res, Vector3f pos, std::int32_t count, float elasticity, bool vanishAtRest)
 	{
+		// A bigger burst flies further, up to about as far as the pieces of the original do, or a big one would leave the view at once
+		constexpr std::int32_t MaxSpeedCount = 8;
+
 		if (res->Base->TextureDiffuse == nullptr || PreferencesCache::Particles == ParticleQuality::Off) {
 			return;
 		}
@@ -4798,7 +4824,7 @@ namespace Jazz2::Tiles
 		}
 
 		for (std::int32_t i = 0; i < count; i++) {
-			float speedX = Random().FastFloat(-1.0f, 1.0f) * Random().FastFloat(0.2f, 0.8f) * count;
+			float speedX = Random().FastFloat(-1.0f, 1.0f) * Random().FastFloat(0.2f, 0.8f) * std::min(count, MaxSpeedCount);
 
 			std::int32_t curAnimFrame = res->FrameOffset + Random().Next(0, res->FrameCount);
 			Recti frameRect = res->Base->GetFrameRect(curAnimFrame);
@@ -4833,7 +4859,7 @@ namespace Jazz2::Tiles
 			debris.DiffuseTexture = res->Base->TextureDiffuse.get();
 			// Indexed sprite debris is recolored at draw time; -1 keeps a baked texture on the plain Sprite shader
 			debris.PaletteOffset = (((res->Base->Flags & GenericGraphicResourceFlags::Indexed) == GenericGraphicResourceFlags::Indexed) ? (std::int32_t)res->PaletteOffset : -1);
-			debris.Flags = DebrisFlags::Bounce;
+			debris.Flags = (vanishAtRest ? DebrisFlags::Bounce | DebrisFlags::VanishAtRest : DebrisFlags::Bounce);
 			debris.Elasticity = elasticity;
 		}
 	}
@@ -4889,6 +4915,11 @@ namespace Jazz2::Tiles
 					if (IsTilePointEmpty((std::int32_t)nx, (std::int32_t)debris.Pos.Y, true)) {
 						if (debris.Speed.Y > 0.0f) {
 							debris.Speed.Y = -(debris.Elasticity * debris.Speed.Y);
+							// Measured in the original, where such a piece is gone after a bounce under a quarter of a pixel per tick
+							constexpr float MinBounceSpeed = 0.25f * 70.0f / FrameTimer::FramesPerSecond;
+							if ((debris.Flags & DebrisFlags::VanishAtRest) == DebrisFlags::VanishAtRest && debris.Speed.Y > -MinBounceSpeed) {
+								debris.Time = 0.0f;
+							}
 							//OnHitFloorHook();
 						} else {
 							debris.Speed.Y = 0;
@@ -5208,6 +5239,9 @@ namespace Jazz2::Tiles
 		}
 
 		_triggerState.set(triggerId, newState);
+		if (_sprLayerIndex < 0) {
+			return;
+		}
 
 		// Go through all tiles and update any that are influenced by this trigger
 		Vector2i layoutSize = _layers[_sprLayerIndex].LayoutSize;
@@ -6243,13 +6277,13 @@ namespace Jazz2::Tiles
 		// The state can come from a save of a level changed since (the user content shadows the shipped levels), or
 		// from a server, so the size is a real check rather than an assumption
 		if (_sprLayerIndex == -1) {
-			LOGE("Layout size mismatch ({} != no sprite layer)", layoutSize);
+			LOGW("Layout size mismatch ({} != no sprite layer)", layoutSize);
 			return false;
 		}
 		auto& spriteLayer = _layers[_sprLayerIndex];
 		std::int32_t realLayoutSize = spriteLayer.LayoutSize.X * spriteLayer.LayoutSize.Y;
 		if (layoutSize != realLayoutSize || std::size_t(realLayoutSize) > spriteLayer.Layout.size()) {
-			LOGE("Layout size mismatch ({} != {})", layoutSize, realLayoutSize);
+			LOGW("Layout size mismatch ({} != {})", layoutSize, realLayoutSize);
 			return false;
 		}
 

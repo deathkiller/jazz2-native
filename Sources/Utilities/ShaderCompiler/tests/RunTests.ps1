@@ -123,6 +123,21 @@ foreach ($suffix in @('', '100')) {
     Assert ($fs.Contains("uniform vec2 uUnread;")) "UnreadUniformPrecision: FS$suffix declaration of the unread uniform changed"
 }
 
+# SharedUniformPrecision: "precision highp" falls back to mediump on an ES 2.0 device with no fragment highp, so in the ES2
+# sources the vertex declaration of every uniform the FS declares too falls back along with it - and nothing else does
+$h = Emit 'SharedUniformPrecision'
+$vs = Get-Source $h 'SharedUniformPrecision_Vs'
+$vs100 = Get-Source $h 'SharedUniformPrecision_Vs100'
+$fs100 = Get-Source $h 'SharedUniformPrecision_Fs100'
+# The leading new line matters, MSVC ignores raw strings in a skipped "#if" block and has to see the "#ifdef" at the start of a line
+Assert ($vs100.StartsWith("`n#ifdef GL_FRAGMENT_PRECISION_HIGH`n#define SHARED_PRECISION highp`n#else`n#define SHARED_PRECISION mediump`n#endif`n")) 'SharedUniformPrecision: VS100 does not start with a new line and SHARED_PRECISION with the fallback'
+Assert (-not ($h -match 'R"__SHDR__\(#\s*(if|ifdef|ifndef)\b')) 'SharedUniformPrecision: a stage source starts with a conditional right behind the raw string prefix'
+Assert ($vs100.Contains("uniform SHARED_PRECISION vec4 uShared;")) 'SharedUniformPrecision: VS100 declaration of a uniform read by both stages does not fall back'
+Assert ($vs100.Contains("uniform SHARED_PRECISION vec2 uUnread;")) 'SharedUniformPrecision: VS100 declaration of the unread uniform does not fall back'
+Assert ($vs100.Contains("uniform float uScale;") -and $vs100.Contains("uniform mat4 uProjectionMatrix;")) 'SharedUniformPrecision: VS100 declaration of a VS-only uniform changed'
+Assert ($fs100.Contains("uniform vec4 uShared;") -and -not $fs100.Contains('SHARED_PRECISION')) 'SharedUniformPrecision: FS100 changed'
+Assert ($vs.Contains("uniform vec4 uShared;") -and -not $vs.Contains('SHARED_PRECISION')) 'SharedUniformPrecision: the ES 3.0 / desktop VS changed (it always has fragment highp)'
+
 # DeadFunctions: FS-only helpers vanish from the VS (transitively), VS-only helper vanishes from
 # the FS, unused helper vanishes from both, used helpers survive; stage-guarded declarations are
 # resolved at compile time (attribute only in VS, sampler only in FS, no stage macros anywhere)

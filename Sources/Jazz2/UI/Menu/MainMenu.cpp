@@ -431,9 +431,9 @@ namespace Jazz2::UI::Menu
 	}
 
 #if defined(WITH_MULTIPLAYER)
-	void MainMenu::ConnectToServer(StringView endpoint, std::uint16_t defaultPort)
+	void MainMenu::ConnectToServer(StringView endpoint, std::uint16_t defaultPort, const Uuid* expectedServerId)
 	{
-		_root->ConnectToServer(endpoint, defaultPort);
+		_root->ConnectToServer(endpoint, defaultPort, {}, expectedServerId);
 	}
 
 	bool MainMenu::CreateServer(Jazz2::Multiplayer::ServerInitialization&& serverInit)

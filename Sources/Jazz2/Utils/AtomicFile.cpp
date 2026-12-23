@@ -1,6 +1,6 @@
 ﻿#include "AtomicFile.h"
 
-#if defined(WITH_EDITOR) || defined(WITH_LEVEL_PACKS) || defined(WITH_ANGELSCRIPT_TOOLS)
+#if defined(WITH_EDITOR) || defined(WITH_LEVEL_PACKS) || defined(WITH_MULTIPLAYER) || defined(WITH_ANGELSCRIPT_TOOLS)
 
 #include <Containers/String.h>
 #include <Containers/StringConcatenable.h>

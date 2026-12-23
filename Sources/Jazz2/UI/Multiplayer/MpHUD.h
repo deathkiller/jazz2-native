@@ -107,6 +107,8 @@ namespace Jazz2::UI::Multiplayer
 		 * a gamepad sees its buttons, on a keyboard its keys and on a touchscreen the touch buttons.
 		 */
 		void DrawSpectateControls(const Rectf& view, const Rectf& adjustedView, Actors::Player* player);
+		// Names of players, their health and ping for an admin who zoomed the view, and a frame around the one under the pointer
+		void DrawPlayerTags(const Rectf& view);
 		/**
 		 * @brief Draws the bindings of the actions on the given device in a row, returns their width
 		 *

@@ -90,8 +90,8 @@ if(WIN32)
 			set_target_properties(${NCINE_APP} PROPERTIES OUTPUT_NAME "Jazz2")
 		endif()
 		
-		# Link to WinMM for high-precision timers and Windows HTTP library
-		target_link_libraries(${NCINE_APP} PRIVATE winmm)
+		# Link to WinMM for high-precision timers and Windows HTTP library, and to BCrypt for random data of keys
+		target_link_libraries(${NCINE_APP} PRIVATE winmm bcrypt)
 		
 		# VC-LTL (when found) is imported into every target by `ncine_apply_compiler_options()`
 	endif()

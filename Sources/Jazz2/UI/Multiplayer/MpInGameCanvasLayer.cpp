@@ -6,6 +6,7 @@
 #include "../../LevelHandler.h"
 #include "../../Actors/Multiplayer/MpPlayer.h"
 #include "../../Actors/Multiplayer/RemotePlayerOnServer.h"
+#include "../../Multiplayer/SpectatorCamera.h"
 
 #include "../../../nCine/Graphics/RenderQueue.h"
 
@@ -26,6 +27,13 @@ namespace Jazz2::UI::Multiplayer
 	{
 		Canvas::OnDraw(renderQueue);
 
+		if (const auto* spectatorCamera = _levelHandler->GetSpectatorCamera()) {
+			if (spectatorCamera->ShowsPlayerTags()) {
+				// The HUD draws them over the view with more details, see MpHUD::DrawPlayerTags()
+				return true;
+			}
+		}
+
 		bool teamMode = IsTeamGameMode(_levelHandler->_networkManager->GetServerConfiguration().GameMode);
 		auto* gameMode = _levelHandler->GetActiveGameMode();
 		auto drawRole = [this, gameMode](std::uint8_t modeFlags, Vector2f pos) {
@@ -38,7 +46,7 @@ namespace Jazz2::UI::Multiplayer
 		};
 
 		if (_levelHandler->_isServer) {
-			for (auto& [peer, peerDesc] : *_levelHandler->_networkManager->GetPeers()) {
+			for (auto& [peer, peerDesc] : _levelHandler->_networkManager->GetPeers()) {
 				if (peerDesc->RemotePeer && peerDesc->Player && peerDesc->Player->_renderer.IsEnabled()) {
 					auto pos = peerDesc->Player->GetPos();
 					// In team modes the name is tinted with the player's team color; the in-menu/idle status

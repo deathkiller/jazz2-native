@@ -287,7 +287,7 @@ namespace Jazz2
 			return false;
 		}
 		/** @brief Called when an object creates a sprite debris */
-		virtual void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity) = 0;
+		virtual void HandleCreateSpriteDebris(const Actors::ActorBase* self, AnimState state, std::int32_t count, float elasticity, bool vanishAtRest) = 0;
 		/**
 		 * @brief Called when an object creates a one-shot procedural effect
 		 *

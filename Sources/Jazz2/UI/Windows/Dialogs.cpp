@@ -33,13 +33,15 @@ namespace Jazz2::UI::Windows
 {
 	namespace
 	{
-		/** The cross in the title of a window, it takes the pointer out to the corner of the window and as far around it */
-		class DialogCloseButton : public Button
+		/** A button with an icon in the title of a window */
+		class DialogTitleButton : public Button
 		{
 		public:
-			DialogCloseButton(const Element& window, Function<void()>&& onClick)
-				: Button(StringView(), StockIcon::Close, Death::move(onClick)), _window(window)
+			DialogTitleButton(IconId icon, Function<void()>&& onClick)
+				: Button(StringView(), icon, Death::move(onClick))
 			{
+				Style = ButtonStyle::Flat;
+				Width = Height = Theme::ButtonHeight - 2.0f;
 			}
 
 			void Arrange(const Context& context, const Rectf& bounds) override
@@ -48,6 +50,19 @@ namespace Jazz2::UI::Windows
 				float grow = context.Px(2.0f);
 				Button::Arrange(context, Rectf(bounds.X - grow, bounds.Y - grow, bounds.W + grow * 2.0f, bounds.H + grow * 2.0f));
 			}
+		};
+
+		/** The cross in the title of a window, it takes the pointer out to the corner of the window and as far around it */
+		class DialogCloseButton : public DialogTitleButton
+		{
+		public:
+			DialogCloseButton(const Element& window, Function<void()>&& onClick)
+				: DialogTitleButton(StockIcon::Close, Death::move(onClick)), HasNeighbor(false), _window(window)
+			{
+			}
+
+			// Whether another button is right next to it
+			bool HasNeighbor;
 
 			Rectf GetHitBounds() const override
 			{
@@ -55,7 +70,8 @@ namespace Jazz2::UI::Windows
 				const Rectf& window = _window.Bounds;
 				float reachX = std::max(window.X + window.W - (Bounds.X + Bounds.W), 0.0f);
 				float reachY = std::max(Bounds.Y - window.Y, 0.0f);
-				return Rectf(Bounds.X - reachX, Bounds.Y - reachY, Bounds.W + reachX * 2.0f, Bounds.H + reachY * 2.0f);
+				float reachLeft = (HasNeighbor ? 0.0f : reachX);
+				return Rectf(Bounds.X - reachLeft, Bounds.Y - reachY, Bounds.W + reachLeft + reachX, Bounds.H + reachY * 2.0f);
 			}
 
 		private:
@@ -72,9 +88,6 @@ namespace Jazz2::UI::Windows
 		_titleBar = Add<DragBar>(Theme::Spacing);
 		_titleBar->Add<Label>(title, Theme::TextHeader)->Flex = 1.0f;
 		_closeButton = _titleBar->Add<DialogCloseButton>(*this, [this]() { Cancel(); });
-		_closeButton->Style = ButtonStyle::Flat;
-		// The title stays low, the cross is still easy to hit by its padding (see DialogCloseButton)
-		_closeButton->Width = _closeButton->Height = Theme::ButtonHeight - 2.0f;
 		// TRANSLATORS: Tooltip of the cross in the title of a dialog, {} is the key that closes it too
 		_closeButton->Tooltip = _fx("editor", "Close ({})", "Esc"_s);
 		_titleBar->OnDragStart = [this](Vector2f) {
@@ -267,6 +280,19 @@ namespace Jazz2::UI::Windows
 		return button;
 	}
 
+	Button* Dialog::AddTitleButton(IconId icon, StringView tooltip, Function<void()>&& onClick)
+	{
+		auto button = std::make_unique<DialogTitleButton>(icon, Death::move(onClick));
+		Button* buttonPtr = button.get();
+		button->Tooltip = tooltip;
+		// They're drawn larger than they are, so they'd touch otherwise
+		_titleBar->Spacing = Theme::Spacing + 2.0f;
+		// The title is the first one and the cross the last one
+		_titleBar->InsertChild(++_titleButtonCount, Death::move(button));
+		static_cast<DialogCloseButton*>(_closeButton)->HasNeighbor = true;
+		return buttonPtr;
+	}
+
 	void Dialog::Close()
 	{
 		if (Surface* surface = GetSurface()) {
@@ -365,137 +391,21 @@ namespace Jazz2::UI::Windows
 		return dialogPtr;
 	}
 
-	class FileDialog::FileDetails : public Element
+	namespace
 	{
-	public:
-		static constexpr float ColumnWidth = 220.0f;
-		static constexpr float MinLabelWidth = 0.4f;
-		static constexpr float LabelGap = 24.0f;
-		static constexpr float RowGap = 4.0f;
-		static constexpr float ImageMaxHeight = Theme::RowHeight * 9.0f;
+		constexpr float DetailsMinLabelWidth = 0.4f;
+		constexpr float DetailsLabelGap = 24.0f;
+		constexpr float DetailsRowGap = 4.0f;
+		constexpr float DetailsImageMaxHeight = Theme::RowHeight * 9.0f;
 
-		std::unique_ptr<Texture> Image;
-		SmallVector<FileInfo::Row, 8> Rows;
-
-		FileDetails()
-		{
-			Visible = false;
-		}
-
-		Vector2f Measure(const Context& context, Vector2f available) override
-		{
-			if (Image == nullptr && Rows.empty()) {
-				return Vector2f::Zero;
-			}
-			float width = context.Px(ColumnWidth);
-			float height = GetImageSize(width, context.Px(ImageMaxHeight), context.Px(1.0f)).Y;
-			if (!Rows.empty()) {
-				std::int32_t lineCount = 0;
-				SmallVector<StringView, 4> lines;
-				for (const FileInfo::Row& row : Rows) {
-					if (row.Label.empty()) {
-						WrapText(row.Value, width, [&context](StringView text) { return context.MeasureText(text); }, lines);
-						lineCount += std::max<std::int32_t>(std::int32_t(lines.size()), 1);
-					} else {
-						lineCount++;
-					}
-				}
-				height += (height > 0.0f ? context.Px(Theme::Spacing * 2.0f) : 0.0f) + lineCount * context.Px(Theme::RowHeight) +
-					float(Rows.size() - 1) * context.Px(RowGap);
-			}
-			return Vector2f(width, height);
-		}
-
-		void Draw(Painter& painter) override
-		{
-			// At the top - as the level select of the game shows it, in a thin black border with its corners rounded off by
-			// leaving them out
-			float border = GetBorder(painter.Px(1.0f));
-			Vector2f imageSize = GetImageSize(Bounds.W, painter.Px(ImageMaxHeight), painter.Px(1.0f));
-			float y = std::round(Bounds.Y);
-			if (Image != nullptr && imageSize.X > border * 2.0f && imageSize.Y > border * 2.0f) {
-				Rectf rect(std::round(Bounds.X) + border, y + border, imageSize.X - border * 2.0f, imageSize.Y - border * 2.0f);
-				const Colorf borderColor(0.0f, 0.0f, 0.0f, 1.0f);
-				painter.FillRect(Rectf(rect.X, rect.Y - border, rect.W, border), borderColor, PaintLayer::Content);
-				painter.FillRect(Rectf(rect.X, rect.Y + rect.H, rect.W, border), borderColor, PaintLayer::Content);
-				painter.FillRect(Rectf(rect.X - border, rect.Y, border, rect.H), borderColor, PaintLayer::Content);
-				painter.FillRect(Rectf(rect.X + rect.W, rect.Y, border, rect.H), borderColor, PaintLayer::Content);
-				painter.Image(*Image, rect, Vector4f(1.0f, 0.0f, 1.0f, 0.0f), Colorf::White, -1, PaintLayer::Content);
-				y += imageSize.Y + painter.Px(Theme::Spacing * 2.0f);
-			}
-
-			float rowHeight = painter.Px(Theme::RowHeight);
-			float rowGap = painter.Px(RowGap);
-			// The values start together after the widest label, at 40-45% of the column
-			float labelWidth = 0.0f;
-			for (const FileInfo::Row& row : Rows) {
-				if (!row.Label.empty()) {
-					labelWidth = std::max(labelWidth, painter.MeasureText(row.Label));
-				}
-			}
-			labelWidth = std::min(std::max(labelWidth + painter.Px(LabelGap), std::floor(Bounds.W * MinLabelWidth)), std::floor(Bounds.W * 0.45f));
-			_rowsTop = y;
-			_rowBottoms.clear();
-			SmallVector<StringView, 4> lines;
-			for (const FileInfo::Row& row : Rows) {
-				if (!_rowBottoms.empty()) {
-					y += rowGap;
-				}
-				if (row.Label.empty()) {
-					// A message without a label on as many lines as it needs
-					WrapText(row.Value, Bounds.W, [&painter](StringView text) { return painter.MeasureText(text); }, lines);
-					for (StringView line : lines) {
-						painter.TextInRect(line, Rectf(Bounds.X, y, Bounds.W, rowHeight), row.Color);
-						y += rowHeight;
-					}
-					if (lines.empty()) {
-						y += rowHeight;
-					}
-				} else {
-					painter.TextInRect(row.Label, Rectf(Bounds.X, y, labelWidth, rowHeight), Theme::TextDim);
-					// Cut off where the column ends, the whole value is in the tooltip
-					Rectf rect(Bounds.X + labelWidth, y, Bounds.W - labelWidth, rowHeight);
-					painter.PushClip(rect);
-					painter.TextInRect(row.Value, rect, row.Color);
-					painter.PopClip();
-					y += rowHeight;
-				}
-				_rowBottoms.push_back(y);
-			}
-		}
-
-		bool AcceptsPointer() const override
-		{
-			return true;
-		}
-
-		StringView GetTooltip(Vector2f pos) const override
-		{
-			// The whole value of the row pointed at, it may be cut off
-			if (pos.Y < _rowsTop) {
-				return {};
-			}
-			for (std::size_t i = 0; i < _rowBottoms.size() && i < Rows.size(); i++) {
-				if (pos.Y < _rowBottoms[i]) {
-					return Rows[i].Value;
-				}
-			}
-			return {};
-		}
-
-	private:
-		// Where the rows were drawn, to find the one pointed at
-		float _rowsTop = 0.0f;
-		SmallVector<float, 8> _rowBottoms;
-
-		static float GetBorder(float pixel)
+		float GetImageBorder(float pixel)
 		{
 			return std::max(1.0f, std::round(pixel));
 		}
 
 		// Breaks a text at spaces into lines of a width, a word wider than it gets a line of its own
 		template<class Measurer>
-		static void WrapText(StringView text, float width, const Measurer& measure, SmallVectorImpl<StringView>& lines)
+		void WrapText(StringView text, float width, const Measurer& measure, SmallVectorImpl<StringView>& lines)
 		{
 			lines.clear();
 			StringView rest = text.trimmed();
@@ -519,22 +429,148 @@ namespace Jazz2::UI::Windows
 				rest = rest.exceptPrefix(end).trimmedPrefix();
 			}
 		}
+	}
 
-		// Twice as large as it's stored at most, as wide as the column and not higher than the given height, with its border
-		Vector2f GetImageSize(float width, float maxHeight, float pixel) const
-		{
-			if (Image == nullptr) {
-				return Vector2f::Zero;
+	FileDetails::FileDetails()
+		: _rowsTop(0.0f)
+	{
+		Visible = false;
+	}
+
+	FileDetails::~FileDetails()
+	{
+		// Texture is complete only here
+	}
+
+	void FileDetails::Show(FileInfo&& info)
+	{
+		Vector2i size = info.ImageSize;
+		if (info.Rgba.size() >= std::size_t(size.X) * std::size_t(size.Y) * 4 && size.X > 0 && size.Y > 0) {
+			if (_image == nullptr || _image->GetSize() != size) {
+				_image = std::make_unique<Texture>("FilePreview", Texture::Format::RGBA8, size.X, size.Y);
 			}
-			float border = GetBorder(pixel);
-			Vector2i size = Image->GetSize();
-			float scale = std::min({ 2.0f, (width - border * 2.0f) / float(size.X), maxHeight / float(size.Y) });
-			if (scale <= 0.0f) {
-				return Vector2f::Zero;
-			}
-			return Vector2f(std::floor(size.X * scale) + border * 2.0f, std::floor(size.Y * scale) + border * 2.0f);
+			_image->LoadFromTexels(info.Rgba.data(), 0, 0, size.X, size.Y);
+		} else {
+			_image = nullptr;
 		}
-	};
+		_rows = Death::move(info.Rows);
+		Visible = (_image != nullptr || !_rows.empty());
+	}
+
+	Vector2f FileDetails::Measure(const Context& context, Vector2f available)
+	{
+		if (_image == nullptr && _rows.empty()) {
+			return Vector2f::Zero;
+		}
+		float width = context.Px(ColumnWidth);
+		float height = GetImageSize(width, context.Px(DetailsImageMaxHeight), context.Px(1.0f)).Y;
+		if (!_rows.empty()) {
+			std::int32_t lineCount = 0;
+			SmallVector<StringView, 4> lines;
+			for (const FileInfo::Row& row : _rows) {
+				if (row.Label.empty()) {
+					WrapText(row.Value, width, [&context](StringView text) { return context.MeasureText(text); }, lines);
+					lineCount += std::max<std::int32_t>(std::int32_t(lines.size()), 1);
+				} else {
+					lineCount++;
+				}
+			}
+			height += (height > 0.0f ? context.Px(Theme::Spacing * 2.0f) : 0.0f) + lineCount * context.Px(Theme::RowHeight) +
+				float(_rows.size() - 1) * context.Px(DetailsRowGap);
+		}
+		return Vector2f(width, height);
+	}
+
+	void FileDetails::Draw(Painter& painter)
+	{
+		// At the top - as the level select of the game shows it, in a thin black border with its corners rounded off by
+		// leaving them out
+		float border = GetImageBorder(painter.Px(1.0f));
+		Vector2f imageSize = GetImageSize(Bounds.W, painter.Px(DetailsImageMaxHeight), painter.Px(1.0f));
+		float y = std::round(Bounds.Y);
+		if (_image != nullptr && imageSize.X > border * 2.0f && imageSize.Y > border * 2.0f) {
+			Rectf rect(std::round(Bounds.X) + border, y + border, imageSize.X - border * 2.0f, imageSize.Y - border * 2.0f);
+			const Colorf borderColor(0.0f, 0.0f, 0.0f, 1.0f);
+			painter.FillRect(Rectf(rect.X, rect.Y - border, rect.W, border), borderColor, PaintLayer::Content);
+			painter.FillRect(Rectf(rect.X, rect.Y + rect.H, rect.W, border), borderColor, PaintLayer::Content);
+			painter.FillRect(Rectf(rect.X - border, rect.Y, border, rect.H), borderColor, PaintLayer::Content);
+			painter.FillRect(Rectf(rect.X + rect.W, rect.Y, border, rect.H), borderColor, PaintLayer::Content);
+			painter.Image(*_image, rect, Vector4f(1.0f, 0.0f, 1.0f, 0.0f), Colorf::White, -1, PaintLayer::Content);
+			y += imageSize.Y + painter.Px(Theme::Spacing * 2.0f);
+		}
+
+		float rowHeight = painter.Px(Theme::RowHeight);
+		float rowGap = painter.Px(DetailsRowGap);
+		// The values start together after the widest label, at 40-45% of the column
+		float labelWidth = 0.0f;
+		for (const FileInfo::Row& row : _rows) {
+			if (!row.Label.empty()) {
+				labelWidth = std::max(labelWidth, painter.MeasureText(row.Label));
+			}
+		}
+		labelWidth = std::min(std::max(labelWidth + painter.Px(DetailsLabelGap), std::floor(Bounds.W * DetailsMinLabelWidth)), std::floor(Bounds.W * 0.45f));
+		_rowsTop = y;
+		_rowBottoms.clear();
+		SmallVector<StringView, 4> lines;
+		for (const FileInfo::Row& row : _rows) {
+			if (!_rowBottoms.empty()) {
+				y += rowGap;
+			}
+			if (row.Label.empty()) {
+				// A message without a label on as many lines as it needs
+				WrapText(row.Value, Bounds.W, [&painter](StringView text) { return painter.MeasureText(text); }, lines);
+				for (StringView line : lines) {
+					painter.TextInRect(line, Rectf(Bounds.X, y, Bounds.W, rowHeight), row.Color);
+					y += rowHeight;
+				}
+				if (lines.empty()) {
+					y += rowHeight;
+				}
+			} else {
+				painter.TextInRect(row.Label, Rectf(Bounds.X, y, labelWidth, rowHeight), Theme::TextDim);
+				// Cut off where the column ends, the whole value is in the tooltip
+				Rectf rect(Bounds.X + labelWidth, y, Bounds.W - labelWidth, rowHeight);
+				painter.PushClip(rect);
+				painter.TextInRect(row.Value, rect, row.Color);
+				painter.PopClip();
+				y += rowHeight;
+			}
+			_rowBottoms.push_back(y);
+		}
+	}
+
+	bool FileDetails::AcceptsPointer() const
+	{
+		return true;
+	}
+
+	StringView FileDetails::GetTooltip(Vector2f pos) const
+	{
+		// The whole value of the row pointed at, it may be cut off
+		if (pos.Y < _rowsTop) {
+			return {};
+		}
+		for (std::size_t i = 0; i < _rowBottoms.size() && i < _rows.size(); i++) {
+			if (pos.Y < _rowBottoms[i]) {
+				return _rows[i].Value;
+			}
+		}
+		return {};
+	}
+
+	Vector2f FileDetails::GetImageSize(float width, float maxHeight, float pixel) const
+	{
+		if (_image == nullptr) {
+			return Vector2f::Zero;
+		}
+		float border = GetImageBorder(pixel);
+		Vector2i size = _image->GetSize();
+		float scale = std::min({ 2.0f, (width - border * 2.0f) / float(size.X), maxHeight / float(size.Y) });
+		if (scale <= 0.0f) {
+			return Vector2f::Zero;
+		}
+		return Vector2f(std::floor(size.X * scale) + border * 2.0f, std::floor(size.Y * scale) + border * 2.0f);
+	}
 
 	/**
 		Reads files for a file dialog on a thread of its own, see @ref FileDialog::Asynchronous
@@ -1164,12 +1200,11 @@ namespace Jazz2::UI::Windows
 			if (key != _previewPath) {
 				_previewPath = Death::move(key);
 				_previewDelay = 0.0f;
-				_preview->Image = nullptr;
-				_preview->Rows.clear();
-				_preview->Rows.push_back({ {}, special.Description });
+				FileInfo info;
+				info.Rows.push_back({ {}, special.Description });
 				// TRANSLATORS: Label next to a special value selected in a file dialog, such as the end of the episode instead of the next level
-				_preview->Rows.push_back({ _x("editor", "Value"), special.Value, Theme::TextAccent });
-				_preview->Visible = true;
+				info.Rows.push_back({ _x("editor", "Value"), special.Value, Theme::TextAccent });
+				_preview->Show(Death::move(info));
 			}
 			return;
 		}
@@ -1225,17 +1260,7 @@ namespace Jazz2::UI::Windows
 			_entries[_selected].KindKnown = true;
 			_entries[_selected].KindPending = false;
 		}
-		Vector2i size = info.ImageSize;
-		if (info.Rgba.size() >= std::size_t(size.X) * std::size_t(size.Y) * 4 && size.X > 0 && size.Y > 0) {
-			if (_preview->Image == nullptr || _preview->Image->GetSize() != size) {
-				_preview->Image = std::make_unique<Texture>("FilePreview", Texture::Format::RGBA8, size.X, size.Y);
-			}
-			_preview->Image->LoadFromTexels(info.Rgba.data(), 0, 0, size.X, size.Y);
-		} else {
-			_preview->Image = nullptr;
-		}
-		_preview->Rows = Death::move(info.Rows);
-		_preview->Visible = (_preview->Image != nullptr || !_preview->Rows.empty());
+		_preview->Show(Death::move(info));
 	}
 
 	void FileDialog::NavigateToTyped(StringView text)

@@ -411,7 +411,10 @@ namespace Jazz2::Scripting
 				std::int32_t spritePaletteOffset, bool translucentFrame)
 			{
 				constexpr std::int32_t BandHeight = 2;
-				length -= (std::abs(curvature) >> 11);
+				// Much longer than any view, each band is a sprite of its own
+				constexpr std::int32_t MaxLength = 4096;
+				curvature = std::clamp<std::int32_t>(curvature, -(1 << 24), 1 << 24);
+				length = std::min(length, MaxLength) - (std::abs(curvature) >> 11);
 				if (base == nullptr || base->FrameCount <= 0 || length <= 0) {
 					return;
 				}
@@ -1501,7 +1504,10 @@ namespace Jazz2::Scripting
 						return added;
 					}
 					draw.Text = String(NoInit, length);
-					src.Read(draw.Text.data(), length);
+					if (src.Read(draw.Text.data(), length) != std::int64_t(length)) {
+						entry.Draws.clear();
+						return added;
+					}
 					break;
 				}
 				case ObjectDraw::KindType::Platform:

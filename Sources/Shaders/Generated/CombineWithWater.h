@@ -53,7 +53,13 @@ void main()
 
 #if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
 	inline constexpr char CombineWithWater_Vs100[] =
-R"__SHDR__(attribute vec2 aQuadCorner;
+R"__SHDR__(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define SHARED_PRECISION highp
+#else
+#define SHARED_PRECISION mediump
+#endif
+attribute vec2 aQuadCorner;
 #line 1
 
 varying vec2 vTexCoords;
@@ -74,7 +80,7 @@ uniform mat4 uViewMatrix;
 	uniform vec4 texRect;
 	uniform vec2 spriteSize;
 
-uniform vec4 uAmbientColor;
+uniform SHARED_PRECISION vec4 uAmbientColor;
 uniform float uTime;
 uniform vec4 uWavePhase;
 uniform vec4 uWaterBase;
@@ -476,7 +482,13 @@ void main()
 
 #if defined(WITH_RHI_GL) && defined(RHI_GL_PROFILE_ES2)
 	inline constexpr char CombineWithWater_DITHER_Vs100[] =
-R"__SHDR__(attribute vec2 aQuadCorner;
+R"__SHDR__(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define SHARED_PRECISION highp
+#else
+#define SHARED_PRECISION mediump
+#endif
+attribute vec2 aQuadCorner;
 #line 1
 
 varying vec2 vTexCoords;
@@ -497,7 +509,7 @@ uniform mat4 uViewMatrix;
 	uniform vec4 texRect;
 	uniform vec2 spriteSize;
 
-uniform vec4 uAmbientColor;
+uniform SHARED_PRECISION vec4 uAmbientColor;
 uniform float uTime;
 uniform vec4 uWavePhase;
 uniform vec4 uWaterBase;

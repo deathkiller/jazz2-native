@@ -108,7 +108,8 @@ namespace nCine::Backends
 		glfwSetWindowPos(_window, desc.Bounds.X, desc.Bounds.Y);
 
 #if defined(DEATH_TARGET_WINDOWS)
-		_roundedCorners = SetupAuxiliaryWindowWin32(glfwGetWin32Window(_window), glfwGetWin32Window(mainWindow), desc.Popup, desc.PassThrough);
+		_roundedCorners = SetupAuxiliaryWindowWin32(glfwGetWin32Window(_window), glfwGetWin32Window(mainWindow), desc.Popup, desc.PassThrough,
+			desc.Owner != nullptr ? glfwGetWin32Window(static_cast<GlfwAuxiliaryWindow*>(desc.Owner)->_window) : nullptr);
 #endif
 
 		// Input over it goes where input over the main window goes

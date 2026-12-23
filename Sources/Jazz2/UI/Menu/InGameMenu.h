@@ -56,7 +56,7 @@ namespace Jazz2::UI::Menu
 		bool HasResumableState() const override;
 		void ResumeSavedState() override;
 #if defined(WITH_MULTIPLAYER) || defined(DOXYGEN_GENERATING_OUTPUT)
-		void ConnectToServer(StringView endpoint, std::uint16_t defaultPort) override;
+		void ConnectToServer(StringView endpoint, std::uint16_t defaultPort, const Uuid* expectedServerId = nullptr) override;
 		bool CreateServer(Jazz2::Multiplayer::ServerInitialization&& serverInit) override;
 #endif
 		void ApplyPreferencesChanges(ChangedPreferencesType type) override;
@@ -87,6 +87,12 @@ namespace Jazz2::UI::Menu
 		bool IsSpectateAvailable();
 		/** @brief Enters spectate mode */
 		void EnterSpectate();
+#	if defined(WITH_ADMIN_PANEL) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/** @brief Returns `true` if the player can open the administration of the server */
+		bool CanOpenAdministration();
+		/** @brief Opens the administration of the server and closes the menu */
+		void OpenAdministration();
+#	endif
 		/** @brief Opens the in-game lobby to (re)select a character, (re)joining the game on confirmation */
 		void ShowCharacterSelect();
 		/** @brief Returns the multiplayer level handler if this is an online session, otherwise `nullptr` (used by the scoreboard) */

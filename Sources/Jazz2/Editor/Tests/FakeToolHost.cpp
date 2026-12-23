@@ -107,7 +107,7 @@ namespace Jazz2::Editor
 		return nullptr;
 	}
 
-	EditorCamera* FakeToolHost::GetCamera()
+	Rendering::FreeCamera* FakeToolHost::GetCamera()
 	{
 		return nullptr;
 	}

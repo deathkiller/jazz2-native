@@ -69,7 +69,7 @@ namespace Jazz2::Editor
 		void PreviewTile(std::int32_t layer, std::int32_t x, std::int32_t y, const TileRef& tile) override;
 		void RevertPreview(std::int32_t layer, const Recti& area) override;
 		Tiles::TileMap* GetTileMap() override;
-		EditorCamera* GetCamera() override;
+		Rendering::FreeCamera* GetCamera() override;
 		void ShowMessage(StringView text) override;
 		EventStamp& GetEventBrush() override;
 		EventSelection& GetEventSelection() override;
