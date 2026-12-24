@@ -158,8 +158,8 @@ namespace Death { namespace Trace {
 			// This port does not use MorphOS's pthreads, so the identity is the task
 			// pointer the OS itself uses for one - which is also what getpid() reports here.
 			return static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(FindTask(nullptr)));
-#	elif defined(DEATH_TARGET_DOS)
-			// MS-DOS has no threads, so there is nothing to tell apart
+#	elif defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX360)
+			// MS-DOS and libxenon have no threads, so there is nothing to tell apart
 			return 0;
 #	else
 			return reinterpret_cast<std::uintptr_t>(pthread_self());

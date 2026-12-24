@@ -16,6 +16,9 @@
 #			include <emscripten/version.h>
 #		endif
 #	endif
+// nxdk uses the Windows ABI, so `_WIN32` is defined there too, but it has only a small part of the Windows API
+#elif defined(NXDK)
+#	define DEATH_TARGET_XBOX
 #elif defined(_WIN32)
 #	define DEATH_TARGET_WINDOWS
 #elif defined(__ANDROID__)
@@ -74,7 +77,7 @@
 #if defined(DEATH_TARGET_EMSCRIPTEN) || defined(DEATH_TARGET_SWITCH) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_GAMECUBE) || \
 		defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_DREAMCAST) || \
 		defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || \
-		defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
+		defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 #	define DEATH_TARGET_CONSTRAINED_MEMORY
 #endif
 

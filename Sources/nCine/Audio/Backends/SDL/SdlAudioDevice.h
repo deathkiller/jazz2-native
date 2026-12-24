@@ -4,12 +4,16 @@
 
 #include "../../AudioDeviceBase.h"
 
+#if defined(WITH_SDL3)
+struct SDL_AudioStream;
+#endif
+
 namespace nCine
 {
 	/**
-		@brief Implementation of @ref IAudioDevice on top of SDL2's audio queue
+		@brief Implementation of @ref IAudioDevice on top of SDL's audio queue (an audio stream in SDL3)
 
-		For platforms with SDL2 but no OpenAL (AmigaOS 4, MorphOS). Sources are mixed in software on the main
+		For platforms with SDL but no OpenAL (AmigaOS 4, MorphOS, Switch 2). Sources are mixed in software on the main
 		thread and handed to `SDL_QueueAudio()` rather than an audio callback, so no lock is needed; latency
 		is bounded by @ref TargetQueuedFrames.
 	*/
@@ -115,8 +119,13 @@ namespace nCine
 		bool _subsystemInitialized;
 		/** @brief Rate the device actually opened at, which is what the mixer resamples to */
 		std::int32_t _outputFrequency;
+#if defined(WITH_SDL3)
+		/** @brief The stream opened together with its device; null means it never opened and everything here is inert */
+		SDL_AudioStream* _stream;
+#else
 		/** @brief SDL's device id; zero means the device never opened and everything here is inert */
 		std::uint32_t _deviceId;
+#endif
 
 		/** @brief The one block the mixer fills before handing it to SDL */
 		std::int16_t* _block;

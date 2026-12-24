@@ -20,15 +20,39 @@
 namespace nCine
 {
 	SdlAudioDevice::SdlAudioDevice()
-		: _valid(false), _suspended(false), _subsystemInitialized(false), _outputFrequency(44100), _deviceId(0),
+		: _valid(false), _suspended(false), _subsystemInitialized(false), _outputFrequency(44100),
+#if defined(WITH_SDL3)
+			_stream(nullptr),
+#else
+			_deviceId(0),
+#endif
 			_block(nullptr), _mixBuffer(nullptr), _buffers(nullptr), _bufferCount(0), _bufferCapacity(0)
 	{
+#if defined(WITH_SDL3)
+		if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+#else
 		if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+#endif
 			LOGE("Cannot initialize SDL audio ({}), sound will be disabled", SDL_GetError());
 			return;
 		}
 		_subsystemInitialized = true;
 
+#if defined(WITH_SDL3)
+		// The stream would resample any rate, so the mixer works directly in the one of the device
+		SDL_AudioSpec spec{};
+		if (SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr) && spec.freq > 0) {
+			_outputFrequency = spec.freq;
+		}
+		spec.freq = _outputFrequency;
+		spec.format = SDL_AUDIO_S16;
+		spec.channels = ChannelCount;
+		_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+		if (_stream == nullptr) {
+			LOGE("Cannot open an SDL audio device ({}), sound will be disabled", SDL_GetError());
+			return;
+		}
+#else
 		SDL_AudioSpec want{};
 		want.freq = _outputFrequency;
 		want.format = AUDIO_S16SYS;
@@ -46,6 +70,7 @@ namespace nCine
 			return;
 		}
 		_outputFrequency = have.freq;
+#endif
 
 		_block = static_cast<std::int16_t*>(std::malloc(std::size_t(BlockFrames) * ChannelCount * sizeof(std::int16_t)));
 		_mixBuffer = static_cast<std::int32_t*>(std::malloc(std::size_t(BlockFrames) * ChannelCount * sizeof(std::int32_t)));
@@ -66,7 +91,11 @@ namespace nCine
 		}
 		SetSourcePool(arrayView(sourceIds, MaxSources));
 
+#if defined(WITH_SDL3)
+		SDL_ResumeAudioStreamDevice(_stream);
+#else
 		SDL_PauseAudioDevice(_deviceId, 0);
+#endif
 
 		_valid = true;
 		LOGI("Audio device initialized: SDL, mixing {} Hz stereo in blocks of {} frames", _outputFrequency, BlockFrames);
@@ -76,10 +105,18 @@ namespace nCine
 	{
 		ShutdownDecodeThread();
 
+#if defined(WITH_SDL3)
+		if (_stream != nullptr) {
+			// Closes also the device
+			SDL_DestroyAudioStream(_stream);
+			_stream = nullptr;
+		}
+#else
 		if (_deviceId != 0) {
 			SDL_CloseAudioDevice(_deviceId);
 			_deviceId = 0;
 		}
+#endif
 		// The subsystem is reference-counted, so only quit it if this instance initialized it
 		if (_subsystemInitialized) {
 			SDL_QuitSubSystem(SDL_INIT_AUDIO);
@@ -124,9 +161,15 @@ namespace nCine
 		const std::uint32_t targetBytes = std::uint32_t(TargetQueuedFrames) * ChannelCount * sizeof(std::int16_t);
 
 		// Bounded by the target rather than a block count, so a frame that fell behind refills the whole queue
+#if defined(WITH_SDL3)
+		while (SDL_GetAudioStreamQueued(_stream) < std::int32_t(targetBytes)) {
+			MixInto(_block, BlockFrames);
+			if (!SDL_PutAudioStreamData(_stream, _block, blockBytes)) {
+#else
 		while (SDL_GetQueuedAudioSize(_deviceId) < targetBytes) {
 			MixInto(_block, BlockFrames);
 			if (SDL_QueueAudio(_deviceId, _block, std::uint32_t(blockBytes)) != 0) {
+#endif
 				LOGW("Cannot queue audio ({})", SDL_GetError());
 				break;
 			}
@@ -135,19 +178,32 @@ namespace nCine
 
 	void SdlAudioDevice::SuspendDevice()
 	{
+		// The queue is cleared, otherwise it would play late on resume
+#if defined(WITH_SDL3)
+		if (_stream != nullptr) {
+			SDL_PauseAudioStreamDevice(_stream);
+			SDL_ClearAudioStream(_stream);
+		}
+#else
 		if (_deviceId != 0) {
 			SDL_PauseAudioDevice(_deviceId, 1);
-			// Otherwise the stale queue would play late on resume
 			SDL_ClearQueuedAudio(_deviceId);
 		}
+#endif
 		_suspended = true;
 	}
 
 	void SdlAudioDevice::ResumeDevice()
 	{
+#if defined(WITH_SDL3)
+		if (_stream != nullptr) {
+			SDL_ResumeAudioStreamDevice(_stream);
+		}
+#else
 		if (_deviceId != 0) {
 			SDL_PauseAudioDevice(_deviceId, 0);
 		}
+#endif
 		_suspended = false;
 	}
 

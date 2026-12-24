@@ -70,6 +70,12 @@ elseif(NOT TARGET Libxmp)
 	if(LIBXMP_WORDS_BIGENDIAN)
 		target_compile_definitions(Libxmp PRIVATE "WORDS_BIGENDIAN=1")
 	endif()
+	if(PLATFORM_XBOX)
+		# nxdk defines it for its ABI, but it has none of <io.h>, <process.h> or temporary directories
+		target_compile_options(Libxmp PRIVATE "-U_WIN32")
+		# These two unpack modules through temporary files
+		target_compile_definitions(Libxmp PRIVATE "LIBXMP_NO_DEPACKERS" "LIBXMP_NO_PROWIZARD")
+	endif()
 
 	# The dependency's own file set (117 C files) is globbed rather than listed: it is taken verbatim
 	# from the release and never edited here

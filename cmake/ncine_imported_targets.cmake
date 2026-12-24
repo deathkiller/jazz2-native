@@ -580,6 +580,19 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 		# kos-ports installs each port's headers into its own subdirectory (e.g. include/zlib)
 		find_path(ZLIB_INCLUDE_DIR zlib.h PATHS "${KOS_PORTS}/include/zlib" NO_DEFAULT_PATH)
 	endif()
+	if(PLATFORM_XBOX)
+		# nxdk's own zlib.lib is built with Z_SOLO, which leaves out the default allocator, so initialization of every
+		# stream that relies on it fails. Its sources are complete, so they are built again without it.
+		add_library(ZlibXbox STATIC)
+		foreach(_zlibSource adler32 crc32 deflate inffast inflate inftrees trees zutil)
+			target_sources(ZlibXbox PRIVATE "${NXDK_DIR}/lib/zlib/zlib/${_zlibSource}.c")
+		endforeach()
+		# nxdk defines _WIN32 for its ABI, but it has none of the headers zlib would use then
+		target_compile_options(ZlibXbox PRIVATE "-U_WIN32")
+		target_include_directories(ZlibXbox SYSTEM INTERFACE "${ZLIB_INCLUDE_DIR}")
+		add_library(ZLIB::ZLIB ALIAS ZlibXbox)
+		set(ZLIB_LIBRARY ZlibXbox CACHE STRING "zlib library" FORCE)
+	endif()
 	find_package(ZLIB)
 	if(NCINE_WITH_GLEW)
 		find_package(GLEW)
@@ -641,6 +654,12 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 			unset(OPENAL_INCLUDE_DIR CACHE)
 			unset(OPENAL_LIBRARY CACHE)
 			set(N64AUDIO_FOUND 1)
+		elseif(NINTENDO_SWITCH2)
+			# The only OpenAL there is the one for the first Switch, and it plays through SDL2. SDL3 has functions of
+			# the same names but different parameters, so it can't be linked with it, and SdlAudioDevice is used instead
+			unset(OPENAL_INCLUDE_DIR CACHE)
+			unset(OPENAL_LIBRARY CACHE)
+			set(SDLAUDIO_FOUND 1)
 		elseif(NINTENDO_WII OR NINTENDO_GAMECUBE)
 			# devkitPro ships no OpenAL for these consoles. libogc's ASND drives the DSP mixer instead
 			# and comes with the toolchain, so there is nothing to look for - see AsndAudioDevice
@@ -648,6 +667,11 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 		elseif(NINTENDO_WIIU)
 			# devkitPro ships no OpenAL for the Wii U. SDL2 (wiiu-sdl2) is the window backend there and its
 			# audio driver feeds AX voices, so the software mixer of SdlAudioDevice is used
+			unset(OPENAL_INCLUDE_DIR CACHE)
+			unset(OPENAL_LIBRARY CACHE)
+			set(SDLAUDIO_FOUND 1)
+		elseif(PLATFORM_XBOX)
+			# No OpenAL in nxdk, its SDL2 has a driver for the AC97 codec, so the software mixer of SdlAudioDevice is used
 			unset(OPENAL_INCLUDE_DIR CACHE)
 			unset(OPENAL_LIBRARY CACHE)
 			set(SDLAUDIO_FOUND 1)
@@ -711,6 +735,11 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 			unset(OPENAL_INCLUDE_DIR CACHE)
 			unset(OPENAL_LIBRARY CACHE)
 			set(SBAUDIO_FOUND 1)
+		elseif(PLATFORM_XBOX360)
+			# No OpenAL for libxenon, the backend software-mixes into its audio driver, nothing to look for
+			unset(OPENAL_INCLUDE_DIR CACHE)
+			unset(OPENAL_LIBRARY CACHE)
+			set(XENONAUDIO_FOUND 1)
 		elseif(PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS)
 			# The AmigaOS 4.1 SDK carries OpenAL Soft (with an AHI backend) since the October 2026 toolchain
 			# image, and MorphOS has a port of it that can be cross-compiled into the prefix the rest of the
@@ -755,7 +784,7 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 		endif()
 		if(NCINE_WITH_XMP AND (OPENAL_FOUND OR ASND_FOUND OR AICA_FOUND OR N64AUDIO_FOUND OR
 				PS3AUDIO_FOUND OR AHIAUDIO_FOUND OR SDLAUDIO_FOUND OR PSPAUDIO_FOUND OR NDSP_FOUND OR
-				PS2AUDIO_FOUND OR SBAUDIO_FOUND))
+				PS2AUDIO_FOUND OR SBAUDIO_FOUND OR XENONAUDIO_FOUND))
 			# Always built from source (there is nothing to find on the platforms that select it), so this
 			# only has to run where the option is on - see cmake/Findlibxmp.cmake. The audio-backend test
 			# is the same one the sources are guarded by: with no device to play through, downloading and
@@ -801,7 +830,7 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 			INTERFACE_LINK_LIBRARIES atomic)
 	endif()
 
-	if(NINTENDO_SWITCH OR PLATFORM_N64 OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR PLATFORM_DREAMCAST OR PLATFORM_PS2 OR PLATFORM_PSP OR VITA OR PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS OR IOS)
+	if(NINTENDO_SWITCH OR PLATFORM_N64 OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR PLATFORM_DREAMCAST OR PLATFORM_PS2 OR PLATFORM_PSP OR VITA OR PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS OR PLATFORM_XBOX OR PLATFORM_XBOX360 OR IOS)
 		# These platforms support only static linking
 		set(LIBRARY_LINKAGE STATIC)
 	else()

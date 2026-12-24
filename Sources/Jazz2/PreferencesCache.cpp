@@ -103,14 +103,18 @@ namespace Jazz2
 	std::uint8_t PreferencesCache::LightingResolutionPercent = 50;
 	// 480x272, fewer fragments and a clean 2x upscale
 	std::uint8_t PreferencesCache::RenderingResolutionPercent = 50;
+#elif defined(DEATH_TARGET_XBOX)
+	std::uint8_t PreferencesCache::LightingResolutionPercent = 100;
+	// 320x240, every pixel is drawn by the CPU, and it's a clean 2x upscale
+	std::uint8_t PreferencesCache::RenderingResolutionPercent = 50;
 #else
 	std::uint8_t PreferencesCache::LightingResolutionPercent = 100;
 	std::uint8_t PreferencesCache::RenderingResolutionPercent = 100;
 #endif
 	ScreenResolutionPreset PreferencesCache::ScreenResolutionOverride = ScreenResolutionPreset::Auto;
 #if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_DOS)
-	// Particles are fill-rate heavy on these consoles (and on MS-DOS, where every one is a draw of the CPU), can be raised in
+		defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
+	// Particles are fill-rate heavy on these consoles (on MS-DOS and Xbox, every one is a draw of the CPU), can be raised in
 	// Options > Graphics
 	static constexpr ParticleQuality DefaultParticleQuality = ParticleQuality::Low;
 #else
@@ -1036,6 +1040,8 @@ namespace
 					_configPath = fs::CombinePath(fs::GetDirectoryName(resolver.GetSourcePath()), "Jazz2.config"_s);
 				}
 			}
+#	elif defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
+			_configPath = fs::CombinePath(ContentResolver::Get().GetWritablePath(), "Jazz2.config"_s);
 #	elif defined(DEATH_TARGET_SWITCH) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_WIIU) || \
 				defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_AMIGAOS) || \
 				defined(DEATH_TARGET_DOS)

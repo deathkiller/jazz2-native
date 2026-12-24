@@ -427,7 +427,7 @@ namespace Death { namespace IO {
 			// A leading slash is not a root here: AmigaDOS spells the parent directory that way, so
 			// "/Data" is relative to the current directory rather than to anything above it
 			return 0;
-#	elif defined(DEATH_TARGET_DOS)
+#	elif defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 			// Drive letter, with or without a separator after the colon ("C:/GAMES", "C:GAMES")
 			if (path.size() >= 2 && path[1] == ':') {
 				return (path.size() >= 3 && (path[2] == '/' || path[2] == '\\') ? 3 : 2);

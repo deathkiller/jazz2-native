@@ -797,7 +797,7 @@ namespace Jazz2::Tiles
 			so the effect stays unbounded there.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
+		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 		static constexpr std::int32_t MaxDebrisCount = 448;
 #elif defined(DEATH_TARGET_N64)
 		// Half the other consoles' budget, because 8 MB of RDRAM is half the heap the smallest of them has
@@ -813,7 +813,7 @@ namespace Jazz2::Tiles
 			leave nothing for a death burst, which is the effect that actually matters.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
+		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 		static constexpr std::int32_t MaxWeatherDebrisCount = 128;
 #elif defined(DEATH_TARGET_N64)
 		// Half again, see MaxDebrisCount
@@ -829,7 +829,7 @@ namespace Jazz2::Tiles
 			(see @ref MaxWeatherDebrisCount), the weather is a few draws.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
+		defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 		static constexpr std::int32_t WeatherDepthStep = 40;
 #else
 		static constexpr std::int32_t WeatherDepthStep = 1;
@@ -854,7 +854,7 @@ namespace Jazz2::Tiles
 			get proportionally fewer and bigger (see @ref GetParticleDebrisStep()).
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS)
+		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 		static constexpr std::int32_t MaxParticleDebrisPerBurst = 256;
 #elif defined(DEATH_TARGET_N64)
 		// Half again, see MaxDebrisCount

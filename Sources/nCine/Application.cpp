@@ -82,6 +82,9 @@ extern "C"
 	// Nothing more, but not <unistd.h> below either
 #elif defined(DEATH_TARGET_ANDROID)
 #	include "Backends/Android/AndroidJniHelper.h"
+#elif defined(DEATH_TARGET_XBOX)
+#	include "Backends/Xbox/XboxPlatform.h"
+#	include <unistd.h>
 #elif defined(DEATH_TARGET_SWITCH)
 #	include <switch.h>
 #elif defined(DEATH_TARGET_DREAMCAST)
@@ -138,6 +141,8 @@ extern "C" {
 #		include "Audio/Backends/Psp/PspAudioDevice.h"
 #	elif defined(WITH_PS2AUDIO)
 #		include "Audio/Backends/Ps2/Ps2AudioDevice.h"
+#	elif defined(WITH_XENONAUDIO)
+#		include "Audio/Backends/Xenon/XenonAudioDevice.h"
 #	elif defined(WITH_NDSP)
 #		include "Audio/Backends/Ndsp/NdspAudioDevice.h"
 #	endif
@@ -1373,6 +1378,8 @@ namespace nCine
 			theServiceLocator().RegisterAudioDevice(std::make_unique<PspAudioDevice>());
 #	elif defined(WITH_PS2AUDIO)
 			theServiceLocator().RegisterAudioDevice(std::make_unique<Ps2AudioDevice>());
+#	elif defined(WITH_XENONAUDIO)
+			theServiceLocator().RegisterAudioDevice(std::make_unique<XenonAudioDevice>());
 #	elif defined(WITH_NDSP)
 			theServiceLocator().RegisterAudioDevice(std::make_unique<NdspAudioDevice>());
 #	endif
@@ -1973,6 +1980,18 @@ namespace nCine
 			logEntryWithColors[length2] = '\0';
 			scr_printf("%s", logEntryWithColors);
 		}
+#elif defined(DEATH_TARGET_XBOX)
+		// Kernel debugger output, shown by xemu (with a kernel that prints it to the serial port) or a debug kit
+		std::int32_t length2 = 0;
+		AppendLevel(logEntryWithColors, length2, level, threadId);
+		AppendFunctionName(logEntryWithColors, length2, functionName);
+		AppendPart(logEntryWithColors, length2, content.data(), (std::int32_t)content.size());
+		if (length2 >= MaxLogEntryLength - 2) {
+			length2 = MaxLogEntryLength - 2;
+		}
+		logEntryWithColors[length2++] = '\n';
+		logEntryWithColors[length2] = '\0';
+		Backends::XboxPlatform::PrintDebugString(logEntryWithColors);
 #elif defined(DEATH_TARGET_PS3)
 		// TTY, shown by RPCS3 or on hardware. Direct syscall to avoid the stdio lock.
 		std::int32_t length2 = 0;
@@ -2195,7 +2214,7 @@ namespace nCine
 			if (logFile != nullptr) {
 				logFile->Write(logEntryWithColors, length3);
 #	if defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_3DS) || \
-		defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_DOS)
+		defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
 				// The log file is the main debugging channel here and a hard kill loses the buffer. Flushing is slow
 				// (8-13 ms on a Vita card), so flush Info and above immediately, Debug at most every FlushIntervalMs.
 				// 32-bit milliseconds, because devkitPPC has no 64-bit atomics.

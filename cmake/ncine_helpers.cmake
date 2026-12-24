@@ -278,7 +278,7 @@ function(ncine_apply_compiler_options target)
 	endif()
 
 	target_compile_features(${target} PUBLIC cxx_std_17)
-	if(PLATFORM_DREAMCAST OR PLATFORM_N64 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS OR PLATFORM_DOS)
+	if(PLATFORM_DREAMCAST OR PLATFORM_N64 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS OR PLATFORM_DOS OR PLATFORM_XBOX360)
 		# KOS newlib hides C99 stdio (snprintf, strtoll) behind !__STRICT_ANSI__, so GNU extensions are
 		# required; the powerpc64-ps3-elf newlib behind PSL1GHT does exactly the same, and libstdc++'s
 		# <cstdio> then fails to compile at all ("'::snprintf' has not been declared") under -std=c++17.
@@ -418,6 +418,9 @@ function(ncine_apply_compiler_options target)
 	elseif(PLATFORM_PS3)
 		# PSL1GHT (the project's own cmake/toolchains/ps3dev.cmake toolchain file sets PLATFORM_PS3, and __PS3__ with it)
 		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_PS3")
+	elseif(PLATFORM_XBOX360)
+		# libxenon (the project's own cmake/toolchains/xbox360.cmake toolchain file sets PLATFORM_XBOX360)
+		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_XBOX360")
 	elseif(VITA)
 		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_VITA")
 
@@ -590,8 +593,8 @@ function(ncine_apply_compiler_options target)
 			"$<$<OR:$<STREQUAL:$<TARGET_PROPERTY:LINKER_LANGUAGE>,C>,$<STREQUAL:$<TARGET_PROPERTY:LINKER_LANGUAGE>,CXX>>:-Werror=return-type>"
 			"-Wmissing-declarations"
 			"-fno-strict-aliasing")
-		if(NOT PLATFORM_DOS)
-			# Not on MS-DOS, the COFF objects of DJGPP have no symbol visibility
+		if(NOT PLATFORM_DOS AND NOT PLATFORM_XBOX)
+			# Not on MS-DOS and Xbox, COFF objects have no symbol visibility
 			target_compile_options(${target} PRIVATE "-fvisibility=hidden" "$<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>")
 		endif()
 
@@ -690,7 +693,7 @@ function(ncine_apply_compiler_options target)
 
 			target_compile_options(${target} PRIVATE $<$<CONFIG:Debug>:-fvar-tracking-assignments>)
 
-			if(PLATFORM_N64 OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR PLATFORM_DREAMCAST OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_DOS)
+			if(PLATFORM_N64 OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR PLATFORM_DREAMCAST OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_DOS OR PLATFORM_XBOX360)
 				# Nothing reads errno after a math call, and without this every `std::sqrt` is the hardware square root
 				# followed by a NaN check and a fallback call into newlib's `sqrtf` to set it (seen in the SH-4 and
 				# MIPS output alike), and GCC cannot treat libm calls as pure for common-subexpression elimination.

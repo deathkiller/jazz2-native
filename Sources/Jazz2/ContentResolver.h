@@ -132,7 +132,7 @@ namespace Jazz2
 		/** @brief Releases all cached assets */
 		void Release();
 
-#if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_GAMECUBE) || defined(DOXYGEN_GENERATING_OUTPUT)
+#if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360) || defined(DOXYGEN_GENERATING_OUTPUT)
 		/**
 		 * @brief Returns the directory the content was found in, if it is writable, otherwise an empty view
 		 *
@@ -141,7 +141,9 @@ namespace Jazz2
 		 * started from an SD card - in an MX4SIO adapter on the PlayStation 2, in an SD Gecko or an SD2SP2
 		 * adapter on the GameCube - and then the directory the game is reading from is also the best place on
 		 * the console to write to. @ref PreferencesCache prefers it over a memory card, which is what lets
-		 * such a build save on a console with no memory card in it.
+		 * such a build save on a console with no memory card in it. The original Xbox always has a hard disk, so
+		 * it's a directory there if the game runs from a disc. On the Xbox 360, it's the directory on the drive
+		 * where the game was found.
 		 */
 		StringView GetWritablePath() const;
 #endif
@@ -914,11 +916,11 @@ namespace Jazz2
 		void DropBakedFonts();
 
 #if defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_IOS) || defined(DEATH_TARGET_WINDOWS_RT) || defined(DEATH_TARGET_PS2) || \
-		defined(DEATH_TARGET_GAMECUBE)
+		defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_XBOX360)
 		String _contentPath;
 #endif
 #if defined(DEATH_TARGET_ANDROID) || defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_WINDOWS_RT) || \
-		defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_GAMECUBE)
+		defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
 		String _cachePath;
 		String _sourcePath;
 #endif
@@ -927,7 +929,7 @@ namespace Jazz2
 		// Set only when the directory exists - see GetUserContentPath()
 		String _userContentPath;
 #endif
-#if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_GAMECUBE)
+#if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
 		/** @brief Set only when the content was found on writable storage - see @ref GetWritablePath() */
 		String _writablePath;
 #endif

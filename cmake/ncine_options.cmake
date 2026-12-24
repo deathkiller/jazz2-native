@@ -13,7 +13,7 @@ option(NCINE_DOWNLOAD_DEPENDENCIES "Download all build dependencies" ON)
 #  - Amiga PowerPC (MorphOS, AmigaOS 4): their GCCs can't produce a usable LTO archive
 #  - MS-DOS: DJGPP's GCC is built without the linker plugin, which CMake's slim LTO objects in archives need
 #  - iOS: CMake's IPO probe always builds against the device SDK, so it fails for simulator builds
-cmake_dependent_option(NCINE_LINKTIME_OPTIMIZATION "Compile the game with link-time optimization when in release" ON "NOT NCINE_BUILD_ANDROID;NOT PLATFORM_DREAMCAST;NOT PLATFORM_N64;NOT PLATFORM_AMIGA;NOT PLATFORM_MORPHOS;NOT PLATFORM_AMIGAOS4;NOT PLATFORM_DOS;NOT IOS" OFF)
+cmake_dependent_option(NCINE_LINKTIME_OPTIMIZATION "Compile the game with link-time optimization when in release" ON "NOT NCINE_BUILD_ANDROID;NOT PLATFORM_DREAMCAST;NOT PLATFORM_N64;NOT PLATFORM_AMIGA;NOT PLATFORM_MORPHOS;NOT PLATFORM_AMIGAOS4;NOT PLATFORM_DOS;NOT PLATFORM_XBOX;NOT PLATFORM_XBOX360;NOT IOS" OFF)
 if(NCINE_LINKTIME_OPTIMIZATION)
 	include(CheckIPOSupported)
 	check_ipo_supported(RESULT _ipoSupported OUTPUT _ipoOutput)
@@ -79,6 +79,9 @@ elseif(PLATFORM_AMIGA)
 elseif(PLATFORM_DOS)
 	set(NCINE_NATIVE_WINDOW_BACKEND "Dos")
 	set(NCINE_PLATFORM_SUMMARY "MS-DOS (DJGPP, VESA backend)")
+elseif(PLATFORM_XBOX360)
+	set(NCINE_NATIVE_WINDOW_BACKEND "Xenon")
+	set(NCINE_PLATFORM_SUMMARY "Xbox 360 (libxenon backend)")
 else()
 	set(NCINE_NATIVE_WINDOW_BACKEND "")
 endif()
@@ -86,7 +89,10 @@ endif()
 if(NOT NCINE_BUILD_ANDROID AND NOT WINDOWS_PHONE AND NOT WINDOWS_STORE AND NOT NCINE_BUILD_LIBRETRO)
 	# Only platforms with a windowing library can choose one
 	if(NOT NCINE_NATIVE_WINDOW_BACKEND)
-		if(NINTENDO_SWITCH OR NINTENDO_WIIU OR VITA OR PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS OR IOS)
+		if(NINTENDO_SWITCH2)
+			# SDL2 was ported only to libnx, libounce has SDL3 (https://github.com/OunceBrew/SDL)
+			set(_NCINE_DEFAULT_BACKEND "SDL3")
+		elseif(NINTENDO_SWITCH OR NINTENDO_WIIU OR VITA OR PLATFORM_AMIGAOS4 OR PLATFORM_MORPHOS OR PLATFORM_XBOX OR IOS)
 			set(_NCINE_DEFAULT_BACKEND "SDL2")
 		else()
 			set(_NCINE_DEFAULT_BACKEND "GLFW")
@@ -134,6 +140,25 @@ if(NOT NCINE_BUILD_ANDROID AND NOT WINDOWS_PHONE AND NOT WINDOWS_STORE AND NOT N
 		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "Software")
 		if(NOT NCINE_PREFERRED_RHI STREQUAL "Software")
 			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on MS-DOS (expected Software)")
+		endif()
+	elseif(PLATFORM_XBOX360)
+		# libxenon can drive the GPU, but it needs shaders in microcode of the original SDK. The processor is fast enough
+		# for the software rasterizer.
+		set(NCINE_PREFERRED_RHI "Software" CACHE STRING "Rendering backend on Xbox 360: Software")
+		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "Software")
+		if(NOT NCINE_PREFERRED_RHI STREQUAL "Software")
+			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on Xbox 360 (expected Software)")
+		endif()
+	elseif(PLATFORM_XBOX)
+		# There is no OpenGL in nxdk, only the raw push buffer of the NV2A (pbkit), the software rasterizer presents
+		# into the framebuffer through SDL2
+		set(NCINE_PREFERRED_RHI "Software" CACHE STRING "Rendering backend on Xbox: Software")
+		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "Software")
+		if(NOT NCINE_PREFERRED_RHI STREQUAL "Software")
+			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on Xbox (expected Software)")
+		endif()
+		if(NOT NCINE_PREFERRED_BACKEND STREQUAL "SDL2")
+			message(FATAL_ERROR "Invalid NCINE_PREFERRED_BACKEND \"${NCINE_PREFERRED_BACKEND}\" on Xbox (expected SDL2)")
 		endif()
 	elseif(PLATFORM_N64)
 		# Fixed-function RDP through libdragon's rdpq (its OpenGL is layered on the same pipeline)
@@ -237,12 +262,13 @@ endif()
 if(EMSCRIPTEN)
 	option(NCINE_WITH_THREADS "Enable Emscripten Pthreads support" OFF)
 	set(NCINE_ARCH_EXTENSIONS "" CACHE STRING "Specifies WebAssembly features for code generation (simd128 needs Chrome 91, Firefox 89 or Safari 16.4)")
-elseif(PLATFORM_N64 OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_MORPHOS OR PLATFORM_DOS)
+elseif(PLATFORM_N64 OR PLATFORM_PS2 OR PLATFORM_PS3 OR PLATFORM_AMIGA OR PLATFORM_MORPHOS OR PLATFORM_DOS OR PLATFORM_XBOX OR PLATFORM_XBOX360)
 	# Single-threaded:
 	#  - PS2: threads from libpthreadglue never get scheduled
 	#  - PS3, N64: no pthreads in the SDK
 	#  - Amiga: no std::thread in m68k-amigaos-gcc, and single-core machines anyway
 	#  - MS-DOS: no threads in the system at all
+	#  - Xbox 360: libxenon can only start a function on another core, there is no scheduler
 	#  - MorphOS: <pthread.h> pulls exec's global `struct Task`, which clashes with the engine's Task<...>
 	# TODO: PS2 and PS3 have cycles to spare for a background asset loader
 	option(NCINE_WITH_THREADS "Enable support for threads" OFF)
@@ -363,8 +389,8 @@ endif()
 # For a CPU that cannot afford the full picture: the lightmap in 8x8-pixel cells, interpolated and combined in
 # integers, the textured background and screen-covering rotated layers in 2x2 blocks, glows filtered in fewer
 # columns and rows, rotated sprites sampled every second column, text colorized in integers, cheaper transitions,
-# less menu snow, no blots behind the icons of the weapon wheel. On by default on classic Amiga and MS-DOS.
-if(PLATFORM_AMIGA OR PLATFORM_DOS)
+# less menu snow, no blots behind the icons of the weapon wheel. On by default on classic Amiga, MS-DOS and Xbox.
+if(PLATFORM_AMIGA OR PLATFORM_DOS OR PLATFORM_XBOX)
 	set(_reducedDetailDefault ON)
 else()
 	set(_reducedDetailDefault OFF)
@@ -385,7 +411,8 @@ cmake_dependent_option(NCINE_WITH_MPG123 "Enable MP3 audio file support (libmpg1
 #  - PS Vita, 3DS: CPU (and memory on the 3DS)
 #  - PS2: libopenmpt doesn't compile there
 #  - PSP, Amiga, MS-DOS: see below
-if(PLATFORM_AMIGA OR PLATFORM_DOS OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_DREAMCAST OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR VITA)
+#  - Xbox, Xbox 360: CPU, the software renderer needs all of it
+if(PLATFORM_AMIGA OR PLATFORM_DOS OR PLATFORM_XBOX OR PLATFORM_XBOX360 OR PLATFORM_PSP OR PLATFORM_PS2 OR PLATFORM_DREAMCAST OR NINTENDO_WII OR NINTENDO_GAMECUBE OR NINTENDO_WIIU OR NINTENDO_3DS OR VITA)
 	set(_ncineXmpDefault ON)
 else()
 	set(_ncineXmpDefault OFF)
@@ -550,8 +577,9 @@ endif()
 cmake_dependent_option(DEATH_CPU_USE_IFUNC "Allow using GNU IFUNC for runtime CPU dispatch" ${_DEATH_CPU_USE_IFUNC_DEFAULT} "_DEATH_CPU_CAN_USE_IFUNC" OFF)
 
 # Runtime CPU dispatch, except on Emscripten where calls through a function pointer are too slow,
-# and on MS-DOS where DPMI hosts leave SSE disabled, so a variant picked from CPUID would fault
-if(EMSCRIPTEN OR PLATFORM_DOS)
+# and on MS-DOS where DPMI hosts leave SSE disabled, so a variant picked from CPUID would fault,
+# and on Xbox where the CPU is always the same
+if(EMSCRIPTEN OR PLATFORM_DOS OR PLATFORM_XBOX)
 	set(_DEATH_CPU_USE_RUNTIME_DISPATCH_DEFAULT OFF)
 else()
 	set(_DEATH_CPU_USE_RUNTIME_DISPATCH_DEFAULT ON)
@@ -567,7 +595,7 @@ cmake_dependent_option(TILEMAP_USE_SINGLE_DRAW "Aggregate draw calls for each ti
 # The online transport needs threads, Emscripten has its own path, MS-DOS services the transport from the main loop
 # instead (WITH_POLLED_NETWORKING). Local splitscreen alone runs no thread, so the single-threaded PS2 and Amiga
 # get it too (without the online part); the N64 doesn't have the performance for it.
-cmake_dependent_option(WITH_MULTIPLAYER "Enable multiplayer support" ON "NCINE_WITH_THREADS OR EMSCRIPTEN OR PLATFORM_DOS OR PLATFORM_PS2 OR PLATFORM_AMIGA" OFF)
+cmake_dependent_option(WITH_MULTIPLAYER "Enable multiplayer support" ON "NCINE_WITH_THREADS OR EMSCRIPTEN OR PLATFORM_DOS OR PLATFORM_PS2 OR PLATFORM_AMIGA OR PLATFORM_XBOX OR PLATFORM_XBOX360" OFF)
 # The 3DS and the PSP have their own built-in controls and nothing a second player could plug in, so only online multiplayer there
 cmake_dependent_option(WITH_LOCAL_MULTIPLAYER "Enable local splitscreen multiplayer (requires WITH_MULTIPLAYER)" ON "WITH_MULTIPLAYER;NOT NINTENDO_3DS;NOT PLATFORM_PSP" OFF)
 # Online transport (ENet) is unavailable on:
@@ -575,7 +603,7 @@ cmake_dependent_option(WITH_LOCAL_MULTIPLAYER "Enable local splitscreen multipla
 #  - PS2: the bundled IXWebSocket needs <netinet/ip.h>, which PS2SDK lacks
 #  - AmigaOS 4, MorphOS: IPv4-only stacks (TODO: ENET_IPV6=0 as on the PSP, then only threads are missing)
 # PSP, Vita, 3DS, Wii U and MS-DOS (Watt-32) work with ENET_IPV6=0 and small shims (see ncine_extra_sources.cmake)
-cmake_dependent_option(WITH_ONLINE_MULTIPLAYER "Enable online multiplayer transport (requires WITH_MULTIPLAYER)" ON "WITH_MULTIPLAYER;NCINE_WITH_THREADS OR EMSCRIPTEN OR PLATFORM_DOS;NOT PLATFORM_N64;NOT NINTENDO_WII;NOT NINTENDO_GAMECUBE;NOT PLATFORM_DREAMCAST;NOT PLATFORM_PS2;NOT PLATFORM_AMIGAOS4;NOT PLATFORM_MORPHOS" OFF)
+cmake_dependent_option(WITH_ONLINE_MULTIPLAYER "Enable online multiplayer transport (requires WITH_MULTIPLAYER)" ON "WITH_MULTIPLAYER;NCINE_WITH_THREADS OR EMSCRIPTEN OR PLATFORM_DOS;NOT PLATFORM_N64;NOT NINTENDO_WII;NOT NINTENDO_GAMECUBE;NOT PLATFORM_DREAMCAST;NOT PLATFORM_PS2;NOT PLATFORM_AMIGAOS4;NOT PLATFORM_MORPHOS;NOT PLATFORM_XBOX;NOT PLATFORM_XBOX360" OFF)
 cmake_dependent_option(DEDICATED_SERVER "Build dedicated server only" OFF "WITH_ONLINE_MULTIPLAYER;NOT NCINE_BUILD_ANDROID;NOT EMSCRIPTEN;NOT NINTENDO_SWITCH;NOT WINDOWS_PHONE;NOT WINDOWS_STORE;NOT PLATFORM_DOS" OFF)
 # IXWebSocket needs <netinet/ip.h> and <poll.h>: no <netinet/ip.h> on Switch, Vita, 3DS, PSP and Wii U, no <poll.h>
 # on AmigaOS 4 and PSP (MorphOS is off through WITH_ONLINE_MULTIPLAYER), and threads on MS-DOS. ENet carries online play there.
@@ -597,7 +625,7 @@ cmake_dependent_option(SHAREWARE_DEMO_ALLOW_MULTIPLAYER "Enable multiplayer supp
 # Built-in level editor (see Docs/Editor.dox), not where nothing can be saved (cartridge/disc-only consoles),
 # on MS-DOS (its files don't fit 8.3 names) or on a dedicated server. In the Shareware Demo, it opens only
 # unlocked episodes (web: once one is imported).
-cmake_dependent_option(WITH_EDITOR "Enable the built-in level editor" ON "NOT DEDICATED_SERVER;NOT PLATFORM_N64;NOT PLATFORM_DREAMCAST;NOT NINTENDO_GAMECUBE;NOT PLATFORM_PS2;NOT PLATFORM_DOS" OFF)
+cmake_dependent_option(WITH_EDITOR "Enable the built-in level editor" ON "NOT DEDICATED_SERVER;NOT PLATFORM_N64;NOT PLATFORM_DREAMCAST;NOT NINTENDO_GAMECUBE;NOT PLATFORM_PS2;NOT PLATFORM_DOS;NOT PLATFORM_XBOX;NOT PLATFORM_XBOX360" OFF)
 
 # Level packs (see Docs/LevelPacks.dox), only with an HTTP backend and zlib, checked in ncine_extra_sources.cmake
 cmake_dependent_option(WITH_LEVEL_PACKS "Enable installing level packs" ON "NOT EMSCRIPTEN" OFF)

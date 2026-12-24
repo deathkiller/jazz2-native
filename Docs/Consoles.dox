@@ -27,6 +27,9 @@ Console | Toolchain @m_span{m-text m-dim} (CMake toolchain file) @m_endspan | Re
 @ref consoles-ps3 "PlayStation 3" | ps3toolchain + PSL1GHT @m_span{m-text m-dim} (`cmake/toolchains/ps3dev.cmake`) @m_endspan | `RSX` @m_span{m-text m-dim} (native libgcm, <b>shaders</b>) @m_endspan | `Ps3` | `jazz2.pkg` @m_span{m-text m-dim} (and an unsigned `jazz2.self`) @m_endspan
 @ref consoles-vita "PlayStation Vita" | VitaSDK @m_span{m-text m-dim} (`vita.toolchain.cmake`) @m_endspan | `GXM` @m_span{m-text m-dim} (native sceGxm, default) @m_endspan, `OpenGL` via **vitaGL** @m_span{m-text m-dim} (ES 2.0 profile) @m_endspan or `Software` | SDL2 | `jazz2.vpk`
 @ref consoles-switch "Nintendo Switch" | devkitA64 @m_span{m-text m-dim} (`Switch.cmake`) @m_endspan | `OpenGL` | SDL2 | `jazz2.nro`
+@ref consoles-switch2 "Nintendo Switch 2" | devkitA64 + libounce @m_span{m-text m-dim} (`Switch2.cmake`) @m_endspan | `OpenGL` @m_span{m-text m-dim} (OunceVK) @m_endspan | SDL3 | `jazz2.nro`
+@ref consoles-xbox "Xbox" | nxdk @m_span{m-text m-dim} (`cmake/toolchains/xbox.cmake`) @m_endspan | `Software` | SDL2 | `jazz2.iso` @m_span{m-text m-dim} (and a staged `dist/` tree with `default.xbe`) @m_endspan
+@ref consoles-xbox360 "Xbox 360" | libxenon @m_span{m-text m-dim} (`cmake/toolchains/xbox360.cmake`) @m_endspan | `Software` | `Xenon` | `xenon.elf` @m_span{m-text m-dim} (in a staged `dist/` tree) @m_endspan
 
 @m_class{m-noindent}
 
@@ -161,7 +164,9 @@ PlayStation Portable | @cpp "ms0:/PSP/GAME/Jazz2/Content/" @ce | @cpp "ms0:/PSP/
 PlayStation 2 | @cpp "cdfs:/Content/" @ce @m_span{m-text m-dim} (disc image) @m_endspan | @cpp "cdfs:/Cache/" @ce, read-only, nothing staged
 PlayStation 3 | @cpp "/app_home/Content/" @ce @m_span{m-text m-dim} (next to `EBOOT.BIN`) @m_endspan | @cpp "/dev_hdd0/game/JAZZ20000/USRDIR/Cache/" @ce, writable
 PlayStation Vita | @cpp "app0:/Content/" @ce @m_span{m-text m-dim} (inside the VPK) @m_endspan | @cpp "ux0:/data/jazz2/Cache/" @ce
-Switch | @cpp "romfs:/" @ce @m_span{m-text m-dim} (embedded in the `.nro`) @m_endspan | @cpp "sdmc:/Games/Jazz2/Cache/" @ce
+Switch, Switch 2 | @cpp "romfs:/" @ce @m_span{m-text m-dim} (embedded in the `.nro`) @m_endspan | @cpp "sdmc:/Games/Jazz2/Cache/" @ce
+Xbox | @cpp "D:/Content/" @ce @m_span{m-text m-dim} (next to `default.xbe`, on a disc or on the hard disk) @m_endspan | @cpp "D:/Cache/" @ce if it exists, otherwise next to `default.xbe`, or in @cpp "E:/Jazz2/" @ce if the game runs from a disc
+Xbox 360 | @cpp "Jazz2/Content/" @ce on any drive | @cpp "Jazz2/Cache/" @ce on the same drive
 
 @m_class{m-noindent}
 
@@ -237,7 +242,8 @@ Backend | `WITH_*` | What it drives
 @ref nCine::NdspAudioDevice "NDSP" | `WITH_NDSP` | Same mixer into one libctru NDSP channel on a higher-priority thread. The DSP resamples, so any mixing rate is valid. Needs the DSP firmware, see @ref consoles-3ds-limits
 @ref nCine::N64AudioDevice "N64" | `WITH_N64AUDIO` | libdragon's RSP mixer into the AI ring. Effects stream from `.wav64` files the asset packer writes, music is libdragon's `.xm64` player, cinematic soundtracks play through libdragon's video player @m_span{m-text m-dim} (`NCINE_HAS_NATIVE_AUDIO`) @m_endspan
 @ref nCine::Ps2AudioDevice "PS2" | `WITH_PS2AUDIO` | Software mixer into the `audsrv` IRX stream, topped up per frame @m_span{m-text m-dim} (no threads) @m_endspan. The SPU2 resamples in hardware
-@ref nCine::SdlAudioDevice "SDL" | `WITH_SDLAUDIO` | Software mixer into SDL2's audio stream. On the Wii U, wiiu-sdl2 plays it through AX voices @m_span{m-text m-dim} (devkitPro ships no OpenAL there) @m_endspan
+@ref nCine::SdlAudioDevice "SDL" | `WITH_SDLAUDIO` | Software mixer into SDL's audio stream, on the Xbox, the Switch 2 and the Wii U. On the last one, wiiu-sdl2 plays it through AX voices @m_span{m-text m-dim} (devkitPro ships no OpenAL there) @m_endspan
+@ref nCine::XenonAudioDevice "Xenon" | `WITH_XENONAUDIO` | Software mixer into the ring buffer of libxenon's audio driver @m_span{m-text m-dim} (Xbox 360) @m_endspan, topped up per frame
 none | --- | Silent fallback when no backend is available or audio is turned off
 
 Each console's SDK provides what its backend needs, so nothing has to be installed by hand.
@@ -293,7 +299,9 @@ PlayStation Portable | `stdout` via `sceIoWrite` on fd 1: <b>PPSSPP</b> log, `ps
 PlayStation 2 | The EE <b>SIO transmit register</b> @m_span{m-text m-dim} (`0x1000F180`) @m_endspan: <b>PCSX2</b> shows it as EE console output with `EnableEEConsole` on, a serial cable on hardware. Plus the <b>boot console</b> @m_span{m-text m-dim} (libdebug) @m_endspan until the renderer starts --- after the disc wait, IOP module loads and content/memory-card probes --- so a stalled boot leaves its last line on screen
 PlayStation 3 | `sysTtyWrite`: fd 1 and 2 go to the console TTY on hardware and to <b>RPCS3</b>'s log
 PlayStation Vita | `sceClibPrintf`, read with host tools @m_span{m-text m-dim} (`psp2shell`, VitaCompanion) @m_endspan
-Switch | `svcOutputDebugString`, read with a host debug logger. A log file on the SD card is always written too
+Switch, Switch 2 | `svcOutputDebugString`, read with a host debug logger. A log file on the SD card is always written too
+Xbox | `DbgPrint`: a kernel debugger, or the serial port of <b>xemu</b> with a kernel that prints it there
+Xbox 360 | `stdout`: the UART of the console, and the screen until the renderer takes over
 
 @m_class{m-noindent}
 
@@ -2273,6 +2281,100 @@ make -j $(nproc) -C ./build/switch/
 to @cpp "sd:/switch/" @ce and start it from `hbmenu`. Like the Vita, the Switch converts the original
 game data itself --- put an original installation into @cpp "sdmc:/Games/Jazz2/Source/" @ce. The cache
 and save data appear in @cpp "sdmc:/Games/Jazz2/" @ce.
+
+- - -
+
+@section consoles-switch2 Nintendo Switch 2
+
+The same code as for the first Switch @m_span{m-text m-dim} (@ref DEATH_TARGET_SWITCH is defined too)
+@m_endspan, built with <b>devkitA64</b> and
+<a href="https://github.com/OunceBrew/libounce">libounce</a>, whose API is compatible with libnx.
+Its toolchain file sets both `NINTENDO_SWITCH` and `NINTENDO_SWITCH2`. There are three differences:
+
+-   <b>SDL3</b> instead of SDL2, from the `ounce-sdl-3.4` branch of
+    <a href="https://github.com/OunceBrew/SDL">OunceBrew/SDL</a>, because SDL2 wasn't ported
+-   OpenGL comes from <a href="https://github.com/OunceBrew/OunceVK">OunceVK</a>
+-   Sound is mixed by @ref nCine::SdlAudioDevice. The OpenAL package for the first Switch is built for SDL2,
+    and linking it together with SDL3 fails
+
+@code{.sh}
+cmake -B ./build/switch2/ -D CMAKE_BUILD_TYPE=Release \
+    -D CMAKE_TOOLCHAIN_FILE=${DEVKITPRO}/libounce/cmake/Switch2.cmake \
+    -D SDL3_DIR=<path-to-sdl3>/lib/cmake/SDL3 -D DEATH_TRACE_ASYNC=OFF
+make -j $(nproc) -C ./build/switch2/
+@endcode
+
+@m_class{m-block m-warning}
+
+@par Not tested on the console
+    There is no emulator, so this is only known to build.
+
+- - -
+
+@section consoles-xbox Xbox
+
+The original Xbox, built with <a href="https://github.com/XboxDev/nxdk">nxdk</a> and its SDL2. The game is drawn
+by the CPU in 320x240 and doubled to 640x480. It runs on a single thread, and there is no online multiplayer, no
+level editor and no level scripts.
+
+@code{.sh}
+export NXDK_DIR=<path-to-nxdk>
+cmake -B ./build/xbox/ -G Ninja -D CMAKE_BUILD_TYPE=Release \
+    -D CMAKE_TOOLCHAIN_FILE=./cmake/toolchains/xbox.cmake
+ninja -C ./build/xbox/
+@endcode
+
+@m_class{m-noindent}
+
+nxdk has to be built beforehand, including its tools, preferably with @cpp "make NXDK_ONLY=y CFLAGS=-O2 CXXFLAGS=-O2" @ce,
+because it isn't optimized by default. The result is `jazz2.iso` @m_span{m-text m-dim} (for
+<b>xemu</b> or a disc) @m_endspan and `dist/`, which can be copied to the hard disk of the console. Put the
+original game into `Source/` next to `default.xbe`, or into @cpp "E:/Jazz2/Source/" @ce.
+
+nxdk builds for a Windows ABI and has to define `_WIN32`, but the console has only a small part of the Windows API. The
+code must not mistake it for Windows, so:
+
+-   @ref DEATH_TARGET_XBOX is detected before `_WIN32` is looked at, so @ref DEATH_TARGET_WINDOWS isn't defined
+-   `_MSC_VER` is removed by the toolchain file, so Clang is treated as Clang
+-   The common code uses its POSIX implementation. The functions nxdk doesn't have are in
+    @cpp "Sources/nCine/Backends/Xbox/Posix" @ce, which is in the include path only on this platform
+-   Some functions of the C library of nxdk are only a failed assertion, or they are very slow. The ones the game needs are
+    replaced in @cpp "Sources/nCine/Backends/Xbox/XboxPosix.c" @ce
+
+@m_class{m-block m-warning}
+
+@par No sound in xemu
+    nxdk waits until a block of samples is played by both the analog and the digital output, but <b>xemu</b> doesn't
+    emulate the digital one. The game is silent there and it stays on the last frame after it's closed.
+
+- - -
+
+@section consoles-xbox360 Xbox 360
+
+Built with <a href="https://github.com/Free60Project/libxenon">libxenon</a>, so it runs directly on the hardware and
+needs a console that can start <b>XeLL</b>. The Docker image `free60/libxenon` has everything except for CMake.
+
+@code{.sh}
+export DEVKITXENON=/usr/local/xenon
+cmake -B ./build/xbox360/ -D CMAKE_BUILD_TYPE=Release \
+    -D CMAKE_TOOLCHAIN_FILE=./cmake/toolchains/xbox360.cmake
+make -j $(nproc) -C ./build/xbox360/
+@endcode
+
+@m_class{m-noindent}
+
+Copy contents of `dist/` to a FAT32 USB drive --- `xenon.elf` belongs to its root, where XeLL looks for it --- and the
+original game into `Jazz2/Source/`. The game is drawn by the CPU in 640x360 and scaled to the resolution of the
+display. It runs on a single thread, with the same limits as on the @ref consoles-xbox "original Xbox".
+
+The compiler defines `__linux__` and `__unix__`, although there is no system at all, so the toolchain file removes them.
+It also replaces the linker script of libxenon, which drops static constructors --- see the comment in
+@cpp "cmake/toolchains/xbox360.ld" @ce.
+
+@m_class{m-block m-warning}
+
+@par Not tested on the console
+    No emulator runs programs made with libxenon, so this is only known to build.
 
 - - -
 

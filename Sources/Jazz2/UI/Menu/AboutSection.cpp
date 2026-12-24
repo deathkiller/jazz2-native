@@ -108,6 +108,8 @@
 #	define _i5 "\nPSL1GHT \f[c:#707070]· \f[h:80]https://github.com/ps3dev/PSL1GHT\f[/h]\f[/c]"
 #elif defined(WITH_PSP)
 #	define _i5 "\npspsdk \f[c:#707070]· \f[h:80]https://github.com/pspdev/pspsdk\f[/h]\f[/c]"
+#elif defined(WITH_XENON)
+#	define _i5 "\nlibxenon \f[c:#707070]· \f[h:80]https://github.com/Free60Project/libxenon\f[/h]\f[/c]"
 #elif defined(WITH_DOS)
 #	define _i5 "\nDJGPP \f[c:#707070]· \f[h:80]https://www.delorie.com/djgpp/\f[/h]\f[/c]"
 #else
@@ -129,6 +131,8 @@
 #	define _i7 "\nAICA audio (software mixer)"
 #elif defined(WITH_NDSP)
 #	define _i7 "\nNDSP audio (software mixer)"
+#elif defined(WITH_XENONAUDIO)
+#	define _i7 "\nXenon audio (software mixer)"
 #elif defined(WITH_N64AUDIO)
 #	define _i7 "\nAI audio (software mixer)"
 #elif defined(WITH_PS3AUDIO)

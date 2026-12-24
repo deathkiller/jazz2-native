@@ -18,6 +18,9 @@
 #if defined(DEATH_TARGET_IOS) && defined(WITH_SDL2)
 #	include "IosSceneDelegate.h"
 #endif
+#if defined(DEATH_TARGET_XBOX)
+#	include "Xbox/XboxPlatform.h"
+#endif
 #if defined(WITH_RHI_GXM)
 #	include "../Application.h"	// setDrawableSize() re-lays the application out for the resized frame surface
 #endif
@@ -910,7 +913,11 @@ namespace nCine::Backends
 #if defined(WITH_RHI_SOFTWARE)
 	void SdlGfxDevice::InitSoftwarePresent(bool hasVSync)
 	{
-#	if defined(WITH_SDL3)
+#	if defined(DEATH_TARGET_XBOX)
+		// The frames are shown by XboxPlatform::PresentFrame() instead of the renderer of SDL2
+		SDL_GetWindowSize(_windowHandle, &_drawableWidth, &_drawableHeight);
+		RHI::Device::ResizeScreenFramebuffer(_drawableWidth, _drawableHeight);
+#	elif defined(WITH_SDL3)
 		// SDL3: SDL_CreateRenderer takes only (window, driver-name); the accelerated/vsync flags are gone.
 		// Passing a null driver name lets SDL pick a suitable (accelerated when available) renderer, and vsync
 		// is configured afterwards through SDL_SetRenderVSync.
@@ -970,14 +977,21 @@ namespace nCine::Backends
 
 	void SdlGfxDevice::PresentSoftware()
 	{
+#	if !defined(DEATH_TARGET_XBOX)
 		if (_softwareRenderer == nullptr) {
 			return;
 		}
+#	endif
 		// Render any draws the tile renderer deferred this frame into the screen buffer before we read it
 		RHI::Device::FlushSoftwareRenderer();
 		// All of this frame's Combine draws have run by now, so any lighting entries still queued are leftovers
 		RHI::Device::EndFrame();
 		const auto fb = RHI::Device::GetScreenFramebuffer();
+#	if defined(DEATH_TARGET_XBOX)
+		if (fb.pixels != nullptr && fb.width > 0 && fb.height > 0) {
+			XboxPlatform::PresentFrame(reinterpret_cast<const std::uint8_t*>(fb.pixels), fb.width, fb.height, fb.strideBytes);
+		}
+#	else
 		// The render pipeline sizes the screen framebuffer to the internal/logical resolution (see
 		// UpscaleRenderPass, which resizes it on the software backend); keep the streaming texture matched to
 		// that size so SDL_RenderCopyEx below stretches the low-resolution image up to the window. The window
@@ -1003,6 +1017,7 @@ namespace nCine::Backends
 		SDL_RenderCopy(_softwareRenderer, _softwareTexture, nullptr, nullptr);
 #	endif
 		SDL_RenderPresent(_softwareRenderer);
+#	endif
 	}
 #endif
 

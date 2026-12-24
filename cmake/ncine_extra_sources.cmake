@@ -307,6 +307,21 @@ if(NOT DEDICATED_SERVER AND NOT NCINE_BUILD_LIBRETRO)
 			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosGfxDevice.cpp
 			${NCINE_SOURCE_DIR}/nCine/Backends/Dos/DosLibcCompat.c
 		)
+	elseif(PLATFORM_XBOX360)
+		# libxenon, the libraries are linked with the packaging at the end
+		target_compile_definitions(${NCINE_APP} PRIVATE "WITH_XENON")
+		list(APPEND HEADERS
+			${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonPlatform.h
+			${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonInputManager.h
+			${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonGfxDevice.h
+			${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonTiling.h
+		)
+		list(APPEND SOURCES
+			${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonPlatform.cpp
+			${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonInputManager.cpp
+			${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonGfxDevice.cpp
+			${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonPosix.c
+		)
 	elseif(PLATFORM_N64)
 		# libdragon window/input backend (no SDL/GLFW: libdragon ships neither, and the console's video
 		# output is a VI framebuffer configured through display_init rather than anything a windowing
@@ -548,6 +563,15 @@ if(NOT DEDICATED_SERVER AND NOT NCINE_BUILD_LIBRETRO)
 			endif()
 		endif()
 
+		if(PLATFORM_XBOX)
+			# Everything else comes from SDL2, except for the POSIX functions nxdk doesn't have
+			list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Backends/Xbox/XboxPlatform.h)
+			list(APPEND SOURCES
+				${NCINE_SOURCE_DIR}/nCine/Backends/Xbox/XboxPlatform.cpp
+				${NCINE_SOURCE_DIR}/nCine/Backends/Xbox/XboxPosix.c
+			)
+		endif()
+
 		list(APPEND HEADERS
 			${NCINE_SOURCE_DIR}/nCine/Backends/SdlInputManager.h
 			${NCINE_SOURCE_DIR}/nCine/Backends/SdlGfxDevice.h
@@ -591,7 +615,7 @@ if(NOT DEDICATED_SERVER AND NOT NCINE_BUILD_LIBRETRO)
 endif()
 
 if(NOT DEDICATED_SERVER)
-	if(OPENAL_FOUND OR ASND_FOUND OR AICA_FOUND OR N64AUDIO_FOUND OR PS3AUDIO_FOUND OR AHIAUDIO_FOUND OR SDLAUDIO_FOUND OR PSPAUDIO_FOUND OR NDSP_FOUND OR PS2AUDIO_FOUND OR SBAUDIO_FOUND)
+	if(OPENAL_FOUND OR ASND_FOUND OR AICA_FOUND OR N64AUDIO_FOUND OR PS3AUDIO_FOUND OR AHIAUDIO_FOUND OR SDLAUDIO_FOUND OR PSPAUDIO_FOUND OR NDSP_FOUND OR PS2AUDIO_FOUND OR SBAUDIO_FOUND OR XENONAUDIO_FOUND)
 		target_compile_definitions(${NCINE_APP} PRIVATE "WITH_AUDIO")
 
 		list(APPEND HEADERS
@@ -667,6 +691,12 @@ if(NOT DEDICATED_SERVER)
 
 			list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Audio/Backends/Dos/DosAudioDevice.h)
 			list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Audio/Backends/Dos/DosAudioDevice.cpp)
+		elseif(XENONAUDIO_FOUND)
+			set(_NCINE_AUDIO_BACKEND "Xenon (software mixer into the audio driver of libxenon)")
+			target_compile_definitions(${NCINE_APP} PRIVATE "WITH_XENONAUDIO")
+
+			list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Audio/Backends/Xenon/XenonAudioDevice.h)
+			list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Audio/Backends/Xenon/XenonAudioDevice.cpp)
 		elseif(SDLAUDIO_FOUND)
 			set(_NCINE_AUDIO_BACKEND "SDL (software mixer into SDL's audio queue)")
 			target_compile_definitions(${NCINE_APP} PRIVATE "WITH_SDLAUDIO")
@@ -1351,6 +1381,46 @@ else()
 			COMMAND ${CMAKE_COMMAND} -E copy_directory "${NCINE_CONTENT_DIR}" "${CMAKE_BINARY_DIR}/dist/Content"
 			COMMENT "Staging Amiga game directory with game content"
 			VERBATIM)
+	elseif(PLATFORM_XBOX360)
+		set_target_properties(${NCINE_APP} PROPERTIES SUFFIX ".elf")
+		target_link_libraries(${NCINE_APP} PRIVATE fat xenon m)
+		# Implementation of these two in libxenon doesn't work, see XenonPosix.c
+		target_link_options(${NCINE_APP} PRIVATE "LINKER:--wrap=access" "LINKER:--wrap=lstat")
+
+		# XeLL starts "xenon.elf" from the root of a USB drive. The segments have to be moved to the addresses they have
+		# with the address translation of XeLL, the same as "rules" of libxenon do. The game looks for its data in
+		# "Jazz2/" on every drive (see XenonPlatform::GetRootDirectory()).
+		add_custom_command(TARGET ${NCINE_APP} POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/dist/Jazz2"
+			COMMAND "${CMAKE_OBJCOPY}" -O elf32-powerpc --adjust-vma 0x80000000 "$<TARGET_FILE:${NCINE_APP}>" "${CMAKE_BINARY_DIR}/dist/xenon.elf"
+			COMMAND "${CMAKE_STRIP}" "${CMAKE_BINARY_DIR}/dist/xenon.elf"
+			COMMAND ${CMAKE_COMMAND} -E copy_directory "${NCINE_CONTENT_DIR}" "${CMAKE_BINARY_DIR}/dist/Jazz2/Content"
+			COMMENT "Staging Xbox 360 USB drive with game content"
+			VERBATIM)
+	elseif(PLATFORM_XBOX)
+		# Convert the PE executable to "default.xbe" and stage it with "Content/" ("dist/"), which can be copied to the
+		# hard disk of the console as it is, or burned as the disc image (.iso) made of it
+		set_target_properties(${NCINE_APP} PROPERTIES SUFFIX ".exe")
+
+		find_program(CXBE_EXECUTABLE cxbe PATHS "${NXDK_DIR}/tools/cxbe" NO_DEFAULT_PATH)
+		find_program(EXTRACT_XISO_EXECUTABLE extract-xiso PATHS "${NXDK_DIR}/tools/extract-xiso/build")
+		if(NOT CXBE_EXECUTABLE)
+			message(FATAL_ERROR "cxbe not found in \"${NXDK_DIR}/tools/cxbe\", build it first (make NXDK_ONLY=y tools)")
+		endif()
+		add_custom_command(TARGET ${NCINE_APP} POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/dist"
+			COMMAND "${CXBE_EXECUTABLE}" "-OUT:${CMAKE_BINARY_DIR}/dist/default.xbe" "-TITLE:Jazz2 Resurrection" "$<TARGET_FILE:${NCINE_APP}>"
+			COMMAND ${CMAKE_COMMAND} -E copy_directory "${NCINE_CONTENT_DIR}" "${CMAKE_BINARY_DIR}/dist/Content"
+			COMMENT "Staging Xbox game directory with game content"
+			VERBATIM)
+		if(EXTRACT_XISO_EXECUTABLE)
+			add_custom_command(TARGET ${NCINE_APP} POST_BUILD
+				COMMAND "${EXTRACT_XISO_EXECUTABLE}" -Q -c "${CMAKE_BINARY_DIR}/dist" "${CMAKE_BINARY_DIR}/${NCINE_APP}.iso"
+				COMMENT "Creating Xbox disc image"
+				VERBATIM)
+		else()
+			message(STATUS "extract-xiso not found, the disc image will not be created")
+		endif()
 	elseif(PLATFORM_DOS)
 		# The toolchain file leaves the executable suffix empty
 		set_target_properties(${NCINE_APP} PROPERTIES SUFFIX ".exe")

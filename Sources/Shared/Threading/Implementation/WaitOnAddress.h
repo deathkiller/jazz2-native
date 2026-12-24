@@ -64,7 +64,7 @@ extern "C"
 #	include <math.h>
 #elif defined(DEATH_TARGET_EMSCRIPTEN) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_PS2) || \
 		defined(DEATH_TARGET_PS3) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_MORPHOS) || \
-		defined(DEATH_TARGET_DOS)
+		defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
 	// Single-threaded builds, some of these SDKs have no pthreads at all
 #else
 #	include <time.h>

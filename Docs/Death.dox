@@ -331,6 +331,28 @@ namespace Death {
 #define DEATH_TARGET_DOS
 #undef DEATH_TARGET_DOS
 
+/**
+	@brief Original Xbox target
+
+	Defined if the library is built for the original Xbox with nxdk. It is a 32-bit x86 system, so
+	@ref DEATH_TARGET_X86, @ref DEATH_TARGET_32BIT and @ref DEATH_TARGET_CONSTRAINED_MEMORY are also defined.
+	nxdk defines `_WIN32`, but @ref DEATH_TARGET_WINDOWS is not defined, because it has only a small part of
+	the Windows API.
+*/
+#define DEATH_TARGET_XBOX
+#undef DEATH_TARGET_XBOX
+
+/**
+	@brief Xbox 360 target
+
+	Defined if the library is built for the Xbox 360 with libxenon. It is a big-endian PowerPC system with 32-bit
+	pointers, so @ref DEATH_TARGET_POWERPC, @ref DEATH_TARGET_32BIT and @ref DEATH_TARGET_BIG_ENDIAN are also defined.
+	The compiler predefines the Linux and Unix macros, which the toolchain file removes, so
+	@ref DEATH_TARGET_UNIX is not defined.
+*/
+#define DEATH_TARGET_XBOX360
+#undef DEATH_TARGET_XBOX360
+
 /** @} */
 
 /** @{ @name Targeted CPU architectures */
@@ -465,7 +487,7 @@ namespace Death {
 	Defined for the game consoles (@ref DEATH_TARGET_SWITCH, @ref DEATH_TARGET_PSP, @ref DEATH_TARGET_VITA,
 	@ref DEATH_TARGET_N64, @ref DEATH_TARGET_WII, @ref DEATH_TARGET_WIIU, @ref DEATH_TARGET_GAMECUBE, @ref DEATH_TARGET_3DS, @ref DEATH_TARGET_DREAMCAST,
 	@ref DEATH_TARGET_PS2, @ref DEATH_TARGET_PS3), for the classic @ref DEATH_TARGET_AMIGAOS, for
-	@ref DEATH_TARGET_DOS and for @ref DEATH_TARGET_EMSCRIPTEN, where both the heap and the stack of a thread are scarce (a thread has 64 KB
+	@ref DEATH_TARGET_DOS, for @ref DEATH_TARGET_XBOX and for @ref DEATH_TARGET_EMSCRIPTEN, where both the heap and the stack of a thread are scarce (a thread has 64 KB
 	of stack on the PSP). Code that embeds a large buffer in an object --- which then often lives on the stack
 	--- picks a compact size when this is defined, as the compression streams in @ref Death::IO::Compression do
 	(8 KB instead of 16 KB).
