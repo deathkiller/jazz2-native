@@ -418,6 +418,10 @@ function(ncine_apply_compiler_options target)
 	elseif(PLATFORM_PS3)
 		# PSL1GHT (the project's own cmake/toolchains/ps3dev.cmake toolchain file sets PLATFORM_PS3, and __PS3__ with it)
 		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_PS3")
+	elseif(PLATFORM_XBOX)
+		# nxdk (the project's own cmake/toolchains/xbox.cmake toolchain file sets PLATFORM_XBOX). It uses the Windows ABI,
+		# so `_WIN32` is defined there too, but it has only a small part of the Windows API, so it can't be taken for Windows.
+		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_XBOX")
 	elseif(PLATFORM_XBOX360)
 		# libxenon (the project's own cmake/toolchains/xbox360.cmake toolchain file sets PLATFORM_XBOX360)
 		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_XBOX360")

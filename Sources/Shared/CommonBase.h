@@ -16,10 +16,7 @@
 #			include <emscripten/version.h>
 #		endif
 #	endif
-// nxdk uses the Windows ABI, so `_WIN32` is defined there too, but it has only a small part of the Windows API
-#elif defined(NXDK)
-#	define DEATH_TARGET_XBOX
-#elif defined(_WIN32)
+#elif defined(_WIN32) && !defined(DEATH_TARGET_XBOX)
 #	define DEATH_TARGET_WINDOWS
 #elif defined(__ANDROID__)
 #	define DEATH_TARGET_ANDROID
