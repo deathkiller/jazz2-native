@@ -55,17 +55,18 @@ namespace Jazz2::Utils
 		return reader->parse(text.data(), text.data() + text.size(), &value, errors);
 	}
 
-	std::string JsonFile::ToString(const Json::Value& value, bool compact)
+	std::string JsonFile::ToString(const Json::Value& value, bool compact, bool keepNull)
 	{
 		Json::StreamWriterBuilder builder;
 		builder["indentation"] = (compact ? "" : "\t");
+		builder["dropNullPlaceholders"] = !keepNull;
 		return Json::writeString(builder, value);
 	}
 
-	bool JsonFile::Write(StringView path, const Json::Value& value, bool keepBackup)
+	bool JsonFile::Write(StringView path, const Json::Value& value, bool keepBackup, bool isPrivate)
 	{
 		std::string text = ToString(value);
-		return AtomicFile::Write(path, text.data(), std::int64_t(text.size()), keepBackup);
+		return AtomicFile::Write(path, text.data(), std::int64_t(text.size()), keepBackup, isPrivate);
 	}
 
 	bool JsonFile::Stage(StringView path, const Json::Value& value)

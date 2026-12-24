@@ -38,7 +38,7 @@ namespace Jazz2::Multiplayer
 
 		void Save(const Json::Value& doc)
 		{
-			if (!Utils::JsonFile::Write(GetFilePath(), doc)) {
+			if (!Utils::JsonFile::Write(GetFilePath(), doc, false, true)) {
 				LOGW("Known servers cannot be saved");
 			}
 		}
@@ -52,6 +52,29 @@ namespace Jazz2::Multiplayer
 		{
 			return ToKey(StringView(NetworkManager::UuidToString(StaticArrayView<Uuid::Size, Uuid::Type>(const_cast<Uuid&>(serverId)))));
 		}
+
+		void Remember(Json::Value& doc, const std::string& address, const std::string& serverId)
+		{
+			const Json::Value& endpoints = static_cast<const Json::Value&>(doc)["Endpoints"];
+			std::size_t count = (endpoints.isArray() ? endpoints.size() : 0);
+
+			// The last used one is at the end
+			Json::Value updated(Json::arrayValue);
+			for (std::size_t i = 0; i < count; i++) {
+				const Json::Value& item = endpoints[Json::ArrayIndex(i)];
+				std::string_view otherAddress;
+				if (i + MaxEndpoints > count && item["Address"].get(otherAddress) == Json::SUCCESS && otherAddress != address) {
+					updated.append(item);
+				}
+			}
+
+			Json::Value current(Json::objectValue);
+			current["Address"] = address;
+			current["ServerId"] = serverId;
+			updated.append(current);
+			doc["Endpoints"] = updated;
+			Save(doc);
+		}
 	}
 
 	ServerIdentityState KnownServers::CheckIdentity(StringView endpoint, const Uuid& serverId)
@@ -64,37 +87,26 @@ namespace Jazz2::Multiplayer
 
 		std::string key = ToKey(endpoint);
 		std::string id = ToKey(serverId);
-		Json::Value& endpoints = doc["Endpoints"];
-		if (!endpoints.isArray()) {
-			endpoints = Json::Value(Json::arrayValue);
-		}
-
-		// The last used one is at the end
 		ServerIdentityState state = ServerIdentityState::New;
-		Json::Value updated(Json::arrayValue);
-		std::size_t count = endpoints.size();
-		for (std::size_t i = 0; i < count; i++) {
-			const Json::Value& item = endpoints[Json::ArrayIndex(i)];
+		for (const Json::Value& item : static_cast<const Json::Value&>(doc)["Endpoints"]) {
 			std::string_view address, previousId;
-			if (!item.isObject() || item["Address"].get(address) != Json::SUCCESS || item["ServerId"].get(previousId) != Json::SUCCESS) {
-				continue;
-			}
-			if (address == key) {
+			if (item["Address"].get(address) == Json::SUCCESS && address == key && item["ServerId"].get(previousId) == Json::SUCCESS) {
 				state = (previousId == id ? ServerIdentityState::Same : ServerIdentityState::Changed);
-				continue;
-			}
-			if (i + MaxEndpoints > count) {
-				updated.append(item);
 			}
 		}
-
-		Json::Value current(Json::objectValue);
-		current["Address"] = key;
-		current["ServerId"] = id;
-		updated.append(current);
-		endpoints = updated;
-		Save(doc);
+		if (state != ServerIdentityState::Changed) {
+			Remember(doc, key, id);
+		}
 		return state;
+	}
+
+	void KnownServers::SetIdentity(StringView endpoint, const Uuid& serverId)
+	{
+		std::unique_lock<Spinlock> l(_lock);
+		Json::Value doc;
+		if (Load(doc)) {
+			Remember(doc, ToKey(endpoint), ToKey(serverId));
+		}
 	}
 
 	bool KnownServers::TryGetAdminKey(const Uuid& serverId, IdentitySeed& seed)

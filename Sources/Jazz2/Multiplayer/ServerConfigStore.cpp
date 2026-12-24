@@ -122,7 +122,7 @@ namespace Jazz2::Multiplayer
 			return ServerConfigResult::NotWritable;
 		}
 
-		if (!Utils::AtomicFile::Write(fullPath, changedText.data(), std::int64_t(changedText.size()), true)) {
+		if (!Utils::AtomicFile::Write(fullPath, changedText.data(), std::int64_t(changedText.size()), true, true)) {
 			// A single file mounted into a container can't be replaced by another one, only its content can be
 			if (!WriteInPlace(fullPath, changedText)) {
 				LOGE("Configuration file \"{}\" cannot be written", fullPath);

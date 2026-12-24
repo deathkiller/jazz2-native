@@ -30,11 +30,23 @@ namespace Jazz2::Multiplayer
 	{
 		None = 0,
 
-		ServerIdentityChanged = 0x01,	/**< Another server was at the typed address the last time */
-		AdminLoginRefused = 0x02		/**< The saved password of an admin group is no longer valid */
+		AdminLoginRefused = 0x01		/**< The saved password of an admin group is no longer valid */
 	};
 
 	DEATH_ENUM_FLAGS(ConnectionNotices);
+
+	/** @brief Server that isn't the one that was at the typed address the last time, see @ref NetworkManager::TryGetUnconfirmedServer() */
+	struct UnconfirmedServer
+	{
+		/** @brief Address as the player typed it */
+		String Endpoint;
+		/** @brief Password the player wanted to join with */
+		String Password;
+		/** @brief ID of the server that is there now */
+		Uuid ServerId;
+		/** @brief Port that is used if the address has none */
+		std::uint16_t DefaultPort;
+	};
 
 	/**
 		@brief What a server tells about itself in the server list and on the local network
@@ -77,7 +89,7 @@ namespace Jazz2::Multiplayer
 	{
 	public:
 		/** @brief Connected peers with their descriptors at one moment, see @ref GetPeers() */
-		using PeerList = SmallVector<std::pair<Peer, std::shared_ptr<PeerDescriptor>>, 0>;
+		using PeerList = SmallVector<std::pair<Peer, std::shared_ptr<PeerDescriptor>>, 16>;
 
 		/** @brief Creates a new instance */
 		NetworkManager();
@@ -317,6 +329,14 @@ namespace Jazz2::Multiplayer
 		 * The arguments are replaced as in @ref HandleServerPacket(). Returns `false` if the packet has to be dropped.
 		 */
 		bool DecryptPacketFromServer(std::uint8_t& packetType, ArrayView<const std::uint8_t>& data, Array<std::uint8_t>& buffer);
+		/**
+		 * @brief On a client, returns the server the player has to confirm before anything is sent to it
+		 *
+		 * If another server was at a typed address the last time, @ref HandleHelloResponse() returns
+		 * @ref Reason::ServerIdentityMismatch. The client can connect again after @ref KnownServers::SetIdentity(). Returns `false`
+		 * if the client left the server for any other reason.
+		 */
+		bool TryGetUnconfirmedServer(UnconfirmedServer& server) const;
 		/** @brief On a client, returns what the player should be told about the connection, only for the first time */
 		ConnectionNotices TakeConnectionNotices();
 		/**
@@ -367,12 +387,15 @@ namespace Jazz2::Multiplayer
 		std::shared_ptr<SecureChannel> _serverChannel;	// Client: to the server
 		Array<std::uint8_t> _hello;						// Client: what was sent to the server in the handshake
 		Uuid _expectedServerId;							// Client: see SetExpectedServerId()
+		Uuid _unconfirmedServerId;						// Client: see TryGetUnconfirmedServer()
 		bool _hasExpectedServerId;
+		bool _hasUnconfirmedServer;
 		ConnectionNotices _connectionNotices;			// Client: see TakeConnectionNotices()
 		IdentityPublicKey _serverPublicKey;				// Client: of the server it's connected to
 		IdentitySeed _pendingAdminSeed;					// Client: from the password the server didn't confirm yet
 		bool _hasPendingAdminSeed;
 		String _endpoint;								// Client: what the client connects to, as the player typed it
+		std::uint16_t _defaultPort;
 		HashMap<String, FailedLogins> _failedLogins;	// Server: keyed by address
 		std::uint32_t _lastClientID;
 		bool _levelScriptOffered;	// Client: see IsLevelScriptOffered()

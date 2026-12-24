@@ -78,6 +78,7 @@
 #endif
 
 #if defined(WITH_MULTIPLAYER)
+#	include "Jazz2/Multiplayer/KnownServers.h"
 #	include "Jazz2/Multiplayer/NetworkManager.h"
 #	include "Jazz2/Multiplayer/INetworkHandler.h"
 #	include "Jazz2/Multiplayer/MpLevelHandler.h"
@@ -1939,6 +1940,9 @@ void GameEventHandler::OnPeerDisconnected(const Peer& peer, Reason reason)
 				// The player is already connecting somewhere else
 				return;
 			}
+			// Only if it was found out here, a server could send the same reason too
+			UnconfirmedServer unconfirmedServer;
+			bool isUnconfirmed = (reason == Reason::ServerIdentityMismatch && _networkManager != nullptr && _networkManager->TryGetUnconfirmedServer(unconfirmedServer));
 			if (_networkManager != nullptr) {
 				_networkManager->Dispose();
 				_networkManager = nullptr;
@@ -1979,7 +1983,23 @@ void GameEventHandler::OnPeerDisconnected(const Peer& peer, Reason reason)
 				case Reason::CheatingDetected: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Connection has been closed!\f[/c]\n\n\nCheating detected."), true); break;
 				case Reason::AssetStreamingNotAllowed: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Cannot connect to the server!\f[/c]\n\n\nYour client doesn't contain required assets.\nPlease download the required files and try it again."), true); break;
 				case Reason::Idle: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Connection has been closed!\f[/c]\n\n\nThe server has disconnected you due to inactivity."), true); break;
-				case Reason::ServerIdentityMismatch: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Cannot connect to the server!\f[/c]\n\n\nThis is not the server you selected, somebody may be pretending to be it.\nPlease refresh the server list and try it again."), true); break;
+				case Reason::ServerIdentityMismatch: {
+					if (isUnconfirmed) {
+						// TRANSLATORS: Question when a player connects to an address where another server was before
+						mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Another server is at this address now!\f[/c]\n\n\nIt may have been installed again, or somebody may be pretending to be it.\nNothing was sent to it yet, not even the password."),
+							// TRANSLATORS: Hint below the question, "Fire" and "Menu" are names of actions, keep the color tags as they are
+							_("Press \f[c:#d0705d]Fire\f[/c] to connect anyway, or \f[c:#d0705d]Menu\f[/c] to go back"), [this, server = Death::move(unconfirmedServer)]() {
+								InvokeAsync([this, server]() {
+									KnownServers::SetIdentity(server.Endpoint, server.ServerId);
+									SetStateHandler(std::make_shared<LoadingHandler>(this, true));
+									ConnectToServer(server.Endpoint, server.DefaultPort, server.Password);
+								});
+							});
+						break;
+					}
+					mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Cannot connect to the server!\f[/c]\n\n\nThis is not the server you selected, somebody may be pretending to be it.\nPlease refresh the server list and try it again."), true);
+					break;
+				}
 				case Reason::ScriptsNotAllowed: mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Cannot connect to the server!\f[/c]\n\n\nThe level requires scripting, which is not allowed.\nPlease enable it in the options and try it again."), true); break;
 			}
 		});

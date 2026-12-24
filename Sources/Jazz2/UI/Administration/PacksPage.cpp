@@ -37,7 +37,7 @@ namespace Jazz2::UI::Administration
 			void Draw(Painter& painter) override
 			{
 				painter.RoundRect(Bounds, Theme::InputFill);
-				float width = Bounds.W * std::clamp(_percentFunc(), 0, 100) * 0.01f;
+				float width = Bounds.W * std::clamp<std::int32_t>(_percentFunc(), 0, 100) * 0.01f;
 				if (width >= 1.0f) {
 					painter.RoundRect(Rectf(Bounds.X, Bounds.Y, width, Bounds.H), Theme::Accent);
 				}
@@ -101,6 +101,11 @@ namespace Jazz2::UI::Administration
 				if (_context.GetClient().GetSnapshot().Page == GetPage()) {
 					OnSnapshot(_context.GetClient().GetSnapshot());
 				}
+			}
+
+			void OnLeave() override
+			{
+				_list = nullptr;
 			}
 
 			void OnSnapshot(const AdminSnapshot& snapshot) override

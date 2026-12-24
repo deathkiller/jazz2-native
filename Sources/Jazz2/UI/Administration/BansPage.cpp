@@ -72,6 +72,11 @@ namespace Jazz2::UI::Administration
 				}
 			}
 
+			void OnLeave() override
+			{
+				_list = nullptr;
+			}
+
 			void OnSnapshot(const AdminSnapshot& snapshot) override
 			{
 				_all.assign(snapshot.Items.begin(), snapshot.Items.end());

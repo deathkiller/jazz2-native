@@ -27,6 +27,10 @@ namespace Jazz2::UI::Administration
 			Function<bool(const ServerOption&)> IsOwn;
 			/** @brief Inherits the value again */
 			Function<void(const ServerOption&)> ResetValue;
+			/** @brief Lets the game mode decide about an optional value */
+			Function<void(const ServerOption&)> UnsetValue;
+			/** @brief Returns `false` if the game mode can't decide, because another value would be inherited, it always can if not set */
+			Function<bool(const ServerOption&)> CanUnset;
 			/** @brief Returns a short note shown after the value, can be empty */
 			Function<String(const ServerOption&)> GetNote;
 			/** @brief Returns `true` if the option should be there */

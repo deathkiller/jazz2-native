@@ -33,13 +33,21 @@ namespace Jazz2::Multiplayer
 		static bool IsNameValid(StringView name);
 		/** @brief Returns `true` if the file can hold the value, null can't be there */
 		static bool IsValueValid(StringView name, const Json::Value& value);
-		/** @brief Returns a short text that differs for every value, empty for one that isn't valid */
+		/** @brief Returns `true` if it's the playlist or the announcements and it isn't too long, its items don't have to be valid */
+		static bool IsListEditable(StringView name, const Json::Value& value);
+		/** @brief Returns `true` if everything in the item of a list is valid, the server ignores what isn't */
+		static bool IsItemValid(StringView name, const Json::Value& item);
+		/** @brief Returns a short text that differs for every value, empty for one the server doesn't use at all */
 		static String GetRevision(StringView name, const Json::Value& value);
 
 		/** @brief Writes changes into a text */
 		static String ToText(ArrayView<const ServerConfigChange> changes);
-		/** @brief Reads changes from a text, returns `false` if any of them isn't valid */
-		static bool TryFromText(StringView text, SmallVectorImpl<ServerConfigChange>& changes);
+		/**
+		 * @brief Reads changes from a text, returns `false` if any of them isn't valid
+		 *
+		 * An item of a list that isn't valid is accepted only if it's already in any of @p files, so it isn't lost.
+		 */
+		static bool TryFromText(StringView text, SmallVectorImpl<ServerConfigChange>& changes, ArrayView<const ConfigurationFile> files = {});
 	};
 
 	/**
@@ -75,6 +83,8 @@ namespace Jazz2::Multiplayer
 			return _version;
 		}
 
+		/** @brief Returns `false` if the playlist or the announcements are too long to be edited, they aren't known here then */
+		bool IsEditable(StringView name) const;
 		/** @brief Returns `true` if the root file has a value of its own */
 		bool IsOwn(StringView name) const;
 		/** @brief Returns the value that is used, for an option that isn't set by anything it can be null, as it is for secret ones */
@@ -94,11 +104,15 @@ namespace Jazz2::Multiplayer
 		void ResetValue(StringView name);
 		/** @brief Returns to what is in the files */
 		void Discard();
-		/** @brief Called after the changes were written into the file, so they aren't changes anymore */
-		void AcceptChanges();
+		/** @brief Called after the changes were written into the file, what was changed again meanwhile is still a change */
+		void AcceptChanges(ArrayView<const ServerConfigChange> changes);
 
 		/** @brief Returns `true` if anything was changed */
-		bool HasChanges() const;
+		bool HasChanges() const {
+			return (GetChangeCount() != 0);
+		}
+		/** @brief Returns how many values were changed */
+		std::uint32_t GetChangeCount() const;
 		/** @brief Returns `true` if the value was changed */
 		bool IsChanged(StringView name) const;
 		/** @brief Returns `true` if the value was changed here and by somebody else too, applying it would replace the other change */
@@ -121,8 +135,12 @@ namespace Jazz2::Multiplayer
 		Json::Value _origins;
 		Json::Value _secrets;
 		Json::Value _rootSecrets;
+		Json::Value _tooLong;		// Lists that can't be edited, see IsEditable()
 		SmallVector<String, 0> _files;
 		SmallVector<String, 0> _conflicts;
+		// Comparing the whole playlist takes a while and it's asked in every frame
+		mutable std::uint32_t _countedVersion;
+		mutable std::uint32_t _changeCount;
 
 		void GetRoundOptions(RoundOptions& round) const;
 		static const Json::Value& GetMember(const Json::Value& value, StringView name);

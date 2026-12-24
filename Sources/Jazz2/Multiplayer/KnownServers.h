@@ -26,8 +26,10 @@ namespace Jazz2::Multiplayer
 	public:
 		KnownServers() = delete;
 
-		/** @brief Compares the server at an address with the one remembered, the current one is remembered from now on */
+		/** @brief Compares the server at an address with the one remembered, it's remembered from now on unless another one was there */
 		static ServerIdentityState CheckIdentity(StringView endpoint, const Uuid& serverId);
+		/** @brief Remembers the server at an address, once the player confirmed that another one is there now */
+		static void SetIdentity(StringView endpoint, const Uuid& serverId);
 
 		/** @brief Gets the key of an admin group saved for a server, returns `false` if there's none */
 		static bool TryGetAdminKey(const Uuid& serverId, IdentitySeed& seed);

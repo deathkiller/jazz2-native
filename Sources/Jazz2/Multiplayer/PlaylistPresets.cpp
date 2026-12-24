@@ -131,9 +131,18 @@ namespace Jazz2::Multiplayer
 		if (!fs::FileExists(path)) {
 			return AdminActionResult::NotFound;
 		}
-		// Only the letter case can change too
-		if (fs::FileExists(newPath) && StringUtils::lowercase(name) != StringUtils::lowercase(newName)) {
-			return AdminActionResult::AlreadyExists;
+		if (fs::FileExists(newPath)) {
+			// Only the letter case can change too, unless the file system tells both names apart and has both files
+			bool hasPrevious = false, hasNew = false;
+			for (auto item : fs::Directory(fs::GetDirectoryName(path), fs::EnumerationOptions::SkipDirectories)) {
+				if (fs::GetExtension(item) == "json"_s) {
+					hasPrevious |= (fs::GetFileNameWithoutExtension(item) == name);
+					hasNew |= (fs::GetFileNameWithoutExtension(item) == newName);
+				}
+			}
+			if (StringUtils::lowercase(name) != StringUtils::lowercase(newName) || (name != newName && hasPrevious && hasNew)) {
+				return AdminActionResult::AlreadyExists;
+			}
 		}
 		return (fs::Move(path, newPath) ? AdminActionResult::Success : AdminActionResult::NotSaved);
 	}

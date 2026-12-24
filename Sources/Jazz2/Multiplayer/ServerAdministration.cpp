@@ -97,13 +97,14 @@ namespace Jazz2::Multiplayer
 				case AdminGroupResult::AlreadyExists: return AdminActionResult::AlreadyExists;
 				case AdminGroupResult::NotFound: return AdminActionResult::NotFound;
 				case AdminGroupResult::Unavailable: return AdminActionResult::Unavailable;
+				case AdminGroupResult::Yourself: return AdminActionResult::Yourself;
 				default: return AdminActionResult::NotSaved;
 			}
 		}
 	}
 
 	ServerAdministration::ServerAdministration(NetworkManager& networkManager)
-		: _networkManager(networkManager), _host(nullptr), _configRevision(0), _missingLevelsMs(0), _presetsMs(0)
+		: _networkManager(networkManager), _host(nullptr), _configRevision(0), _missingLevelsMs(0), _endpointsMs(0), _presetsMs(0)
 	{
 	}
 
@@ -566,8 +567,11 @@ namespace Jazz2::Multiplayer
 			entry.Until = (edit.DurationSecs > 0 ? GetEndTime(DateTime::UtcNow(), TimeSpan::FromSeconds(edit.DurationSecs)) : DateTime());
 		}
 
+		// A mute without an end lasts until the server is stopped, unless the configuration has it that way and that wasn't changed
+		bool staysInFile = (edit.DurationSecs < 0 && serverConfig.MutedUniquePlayerIDs.contains(oldKey) && !_sessionMutes.contains(oldKey));
+		bool isSessionMute = (kind == AdminListItem::Kind::MutedPlayer && !entry.Until.IsValid() && !staysInFile);
+
 		// The new one is written first, so nobody gets in between, and if it can't be, the previous one stays
-		bool isSessionMute = (kind == AdminListItem::Kind::MutedPlayer && !entry.Until.IsValid());
 		if (isSessionMute) {
 			_sessionMutes[newKey] = entry;
 		} else {
@@ -1112,14 +1116,14 @@ namespace Jazz2::Multiplayer
 				return ToActionResult(result);
 			}
 			case AdminActionType::ResetGroupPassword: {
-				AdminGroupResult result = ResetGroupPassword(action.Target, output);
+				AdminGroupResult result = ResetGroupPassword(actor, action.Target, output);
 				if (result == AdminGroupResult::Success) {
 					LogAction(actor, format("changed the password of admin group \"{}\"", action.Target));
 				}
 				return ToActionResult(result);
 			}
 			case AdminActionType::RemoveGroup: {
-				AdminGroupResult result = RemoveGroup(action.Target);
+				AdminGroupResult result = RemoveGroup(actor, action.Target);
 				if (result == AdminGroupResult::Success) {
 					LogAction(actor, format("removed admin group \"{}\"", action.Target));
 				}
@@ -1213,7 +1217,16 @@ namespace Jazz2::Multiplayer
 	AdminActionResult ServerAdministration::ChangeConfig(const AdminActor& actor, StringView text, String& output)
 	{
 		SmallVector<ServerConfigChange, 0> changes;
-		if (!ServerConfigChange::TryFromText(text, changes) || changes.empty()) {
+		if (!ServerConfigChange::TryFromText(text, changes)) {
+			// What isn't valid in a list can stay there
+			SmallVector<ConfigurationFile, 0> files;
+			bool isIncomplete;
+			if (!ServerConfigStore::Load(_networkManager.GetServerConfiguration().FilePath, files, isIncomplete) ||
+				!ServerConfigChange::TryFromText(text, changes, files)) {
+				return AdminActionResult::Invalid;
+			}
+		}
+		if (changes.empty()) {
 			return AdminActionResult::Invalid;
 		}
 
@@ -1552,6 +1565,25 @@ namespace Jazz2::Multiplayer
 		}
 	}
 
+	void ServerAdministration::UpdateEndpoints()
+	{
+		// Asking the system for them takes a few milliseconds
+		constexpr std::uint64_t IntervalMs = 30 * 1000;
+
+		std::uint64_t nowMs = GetNowMs();
+		if (_endpointsMs != 0 && nowMs - _endpointsMs < IntervalMs) {
+			return;
+		}
+		_endpointsMs = nowMs;
+		_endpoints.clear();
+		for (const String& endpoint : _networkManager.GetServerEndpoints()) {
+			// Link-local ones work only with a name of an interface, nobody can connect to them as they are
+			if (!endpoint.hasPrefix("[fe80:"_s) && !endpoint.hasPrefix("169.254."_s)) {
+				_endpoints.push_back(endpoint);
+			}
+		}
+	}
+
 	void ServerAdministration::FillSnapshot(AdminPage page, AdminRights rights, std::uint64_t knownRevision, AdminSnapshot& snapshot)
 	{
 		snapshot = AdminSnapshot();
@@ -1572,12 +1604,8 @@ namespace Jazz2::Multiplayer
 				overview.PlaylistPosition = (serverConfig.PlaylistIndex >= 0 && !serverConfig.Playlist.empty() ? std::uint32_t(serverConfig.PlaylistIndex + 1) : 0);
 				if (HasAdminRights(rights, AdminRights::Config)) {
 					overview.ConfigPath = serverConfig.FilePath;
-					for (const String& endpoint : _networkManager.GetServerEndpoints()) {
-						// Link-local ones work only with a name of an interface, nobody can connect to them as they are
-						if (!endpoint.hasPrefix("[fe80:"_s) && !endpoint.hasPrefix("169.254."_s)) {
-							overview.Endpoints.push_back(endpoint);
-						}
-					}
+					UpdateEndpoints();
+					overview.Endpoints.append(_endpoints.begin(), _endpoints.end());
 					if (serverConfig.IsIncomplete) {
 						overview.Warnings.push_back(AdminWarning{ AdminWarningType::IncompleteConfig, {} });
 					}
@@ -1871,7 +1899,7 @@ namespace Jazz2::Multiplayer
 		}) ? AdminGroupResult::Success : AdminGroupResult::NotSaved);
 	}
 
-	AdminGroupResult ServerAdministration::ResetGroupPassword(StringView name, String& password)
+	AdminGroupResult ServerAdministration::ResetGroupPassword(const AdminActor& actor, StringView name, String& password)
 	{
 		const AdminGroup* group = FindGroup(_networkManager.GetServerConfiguration(), name);
 		if (group == nullptr) {
@@ -1879,10 +1907,24 @@ namespace Jazz2::Multiplayer
 		}
 
 		String key;
-		if (!CreateGroupPassword(password, key)) {
+		IdentityPublicKey newKey;
+		if (!CreateGroupPassword(password, key) || !IdentityKey::TryParseKey(key, newKey)) {
 			return AdminGroupResult::Unavailable;
 		}
-		return (_networkManager.ChangeAccess([groupName = group->Name, rights = group->Rights, &key](Json::Value& root) {
+
+		// The admin stays logged in, otherwise nobody would see the new password
+		IdentityPublicKey oldKey = group->Key;
+		SmallVector<std::shared_ptr<PeerDescriptor>, 1> kept;
+		if (group->HasKey && !actor.UniquePlayerId.empty()) {
+			for (auto& [peer, peerDesc] : _networkManager.GetPeers()) {
+				if (peerDesc->RemotePeer && peerDesc->IsAuthenticated && peerDesc->HasAdminKey && GetPlayerId(*peerDesc) == actor.UniquePlayerId &&
+					std::memcmp(peerDesc->AdminKey.data(), oldKey.data(), oldKey.size()) == 0) {
+					peerDesc->AdminKey = newKey;
+					kept.push_back(peerDesc);
+				}
+			}
+		}
+		if (_networkManager.ChangeAccess([groupName = group->Name, rights = group->Rights, &key](Json::Value& root) {
 			// A group of an included file is written whole, it replaces the included one
 			Json::Value& value = root["AdminGroups"][ToKey(groupName)];
 			if (!value.isObject()) {
@@ -1891,31 +1933,76 @@ namespace Jazz2::Multiplayer
 			}
 			value["Key"] = ToKey(key);
 			value.removeMember("Password");
-		}) ? AdminGroupResult::Success : AdminGroupResult::NotSaved);
+		})) {
+			return AdminGroupResult::Success;
+		}
+		for (auto& peerDesc : kept) {
+			peerDesc->AdminKey = oldKey;
+		}
+		return AdminGroupResult::NotSaved;
 	}
 
-	AdminGroupResult ServerAdministration::RemoveGroup(StringView name)
+	AdminGroupResult ServerAdministration::RemoveGroup(const AdminActor& actor, StringView name)
 	{
-		const AdminGroup* group = FindGroup(_networkManager.GetServerConfiguration(), name);
+		const auto& serverConfig = _networkManager.GetServerConfiguration();
+		const AdminGroup* group = FindGroup(serverConfig, name);
 		if (group == nullptr) {
 			return AdminGroupResult::NotFound;
 		}
 
-		std::string key = ToKey(group->Name);
-		if (!_networkManager.ChangeAccess([&key](Json::Value& root) {
-			if (root["AdminGroups"].isObject()) {
-				root["AdminGroups"].removeMember(key);
+		String groupName = group->Name;
+		if (!WouldStayAdmin(actor, [&groupName](ServerConfiguration& changed) {
+			for (std::size_t i = 0; i < changed.AdminGroups.size(); i++) {
+				if (changed.AdminGroups[i].Name == groupName) {
+					changed.AdminGroups.erase(&changed.AdminGroups[i]);
+					break;
+				}
+			}
+		})) {
+			return AdminGroupResult::Yourself;
+		}
+
+		// Those listed in it would get the rights of any other group with the same name later
+		SmallVector<String, 0> members;
+		GetGroupMembers(groupName, members);
+		if (!_networkManager.ChangeAccess([&](Json::Value& root) {
+			if (root.isMember("AdminGroups")) {
+				root["AdminGroups"].removeMember(ToKey(groupName));
+			}
+			if (root.isMember("AdminUniquePlayerIDs")) {
+				for (const String& uniquePlayerId : members) {
+					root["AdminUniquePlayerIDs"].removeMember(ToKey(uniquePlayerId));
+				}
 			}
 		})) {
 			return AdminGroupResult::NotSaved;
 		}
-		if (FindGroup(_networkManager.GetServerConfiguration(), name) == nullptr) {
+
+		// What is still there comes from an included file, which is never written
+		bool isStillThere = (FindGroup(serverConfig, groupName) != nullptr);
+		GetGroupMembers(groupName, members);
+		if (!isStillThere && members.empty()) {
 			return AdminGroupResult::Success;
 		}
-		// It's still there because of an included file, which is never written
-		return (_networkManager.ChangeAccess([&key](Json::Value& root) {
-			root["AdminGroups"][key] = Json::Value(Json::nullValue);
+		return (_networkManager.ChangeAccess([&](Json::Value& root) {
+			if (isStillThere) {
+				root["AdminGroups"][ToKey(groupName)] = Json::Value(Json::nullValue);
+			}
+			for (const String& uniquePlayerId : members) {
+				root["AdminUniquePlayerIDs"][ToKey(uniquePlayerId)] = Json::Value(Json::nullValue);
+			}
 		}) ? AdminGroupResult::Success : AdminGroupResult::NotSaved);
+	}
+
+	void ServerAdministration::GetGroupMembers(StringView groupName, SmallVectorImpl<String>& uniquePlayerIds) const
+	{
+		uniquePlayerIds.clear();
+		String lowercaseName = StringUtils::lowercase(groupName);
+		for (const auto& [uniquePlayerId, value] : _networkManager.GetServerConfiguration().AdminUniquePlayerIDs) {
+			if (StringUtils::lowercase(StringView(value).trimmed()) == lowercaseName) {
+				uniquePlayerIds.push_back(uniquePlayerId);
+			}
+		}
 	}
 
 	AdminGroupResult ServerAdministration::EditGroup(StringView name, StringView newName, AdminRights rights)
@@ -1939,12 +2026,7 @@ namespace Jazz2::Multiplayer
 		bool isRenamed = (newName != oldName);
 		SmallVector<String, 0> members;
 		if (isRenamed) {
-			String lowercaseName = StringUtils::lowercase(oldName);
-			for (const auto& [uniquePlayerId, value] : serverConfig.AdminUniquePlayerIDs) {
-				if (StringUtils::lowercase(StringView(value).trimmed()) == lowercaseName) {
-					members.push_back(uniquePlayerId);
-				}
-			}
+			GetGroupMembers(oldName, members);
 		}
 		if (!_networkManager.ChangeAccess([&](Json::Value& root) {
 			Json::Value& groups = root["AdminGroups"];

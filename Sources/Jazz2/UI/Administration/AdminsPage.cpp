@@ -59,6 +59,11 @@ namespace Jazz2::UI::Administration
 				}
 			}
 
+			void OnLeave() override
+			{
+				_list = nullptr;
+			}
+
 			void OnSnapshot(const AdminSnapshot& snapshot) override
 			{
 				_items.assign(snapshot.Items.begin(), snapshot.Items.end());
@@ -269,7 +274,7 @@ namespace Jazz2::UI::Administration
 				String groupName = _items[_list->GetSelected()].Key;
 				// TRANSLATORS: Question in a window, {} is name of a group
 				PanelParts::Confirm(_context.GetSurface(), _x("admin", "New Password"),
-					_fx("admin", "Create a new password for \"{}\"?\nEverybody who used the previous one will be logged out.", groupName), _x("admin", "Create"), [this, groupName]() {
+					_fx("admin", "Create a new password for \"{}\"?\nEverybody else who used the previous one will be logged out.", groupName), _x("admin", "Create"), [this, groupName]() {
 						_context.Execute(AdminAction(AdminActionType::ResetGroupPassword, groupName), {}, [this, groupName](StringView password) {
 							ShowPassword(groupName, password);
 						});
@@ -294,7 +299,7 @@ namespace Jazz2::UI::Administration
 				String groupName = _items[_list->GetSelected()].Key;
 				// TRANSLATORS: Question in a window, {} is name of a group
 				PanelParts::Confirm(_context.GetSurface(), _x("admin", "Remove"),
-					_fx("admin", "Remove group \"{}\"?\nEverybody logged in with its password will be logged out.", groupName), _x("admin", "Remove"), [this, groupName]() {
+					_fx("admin", "Remove group \"{}\"?\nEverybody logged in with its password will be logged out and players listed in it won't be admins anymore.", groupName), _x("admin", "Remove"), [this, groupName]() {
 						_context.Execute(AdminAction(AdminActionType::RemoveGroup, groupName), _x("admin", "The group was removed"));
 					});
 			}

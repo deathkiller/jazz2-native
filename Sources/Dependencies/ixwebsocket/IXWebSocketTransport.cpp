@@ -42,6 +42,7 @@
 #include "IXUtf8Validator.h"
 #include "IXWebSocketHandshake.h"
 #include "IXWebSocketHttpHeaders.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdarg>
 #include <cstdlib>
@@ -1086,14 +1087,20 @@ namespace ix
 
 	bool WebSocketTransport::sendOnSocket()
 	{
+		// Windows takes any size at once and isn't ready for more until all of it is delivered, so nobody could tell a slow
+		// connection from one that takes nothing
+		constexpr size_t maxPartSize = 64 * 1024;
+
 		std::lock_guard<std::mutex> lock(_txbufMutex);
 
-		while (_txbuf.size())
+		size_t sentSize = 0;
+		bool success = true;
+		while (sentSize < _txbuf.size())
 		{
 			ssize_t ret = 0;
 			{
 				std::lock_guard<std::mutex> lock(_socketMutex);
-				ret = _socket->send((char*) &_txbuf[0], _txbuf.size());
+				ret = _socket->send((char*) &_txbuf[sentSize], std::min<size_t>(_txbuf.size() - sentSize, maxPartSize));
 			}
 
 			if (ret < 0 && Socket::isWaitNeeded())
@@ -1107,15 +1114,17 @@ namespace ix
 				{
 					setReadyState(ReadyState::CLOSED);
 				}
-				return false;
+				success = false;
+				break;
 			}
 			else
 			{
-				_txbuf.erase(_txbuf.begin(), _txbuf.begin() + ret);
+				sentSize += size_t(ret);
 			}
 		}
 
-		return true;
+		_txbuf.erase(_txbuf.begin(), _txbuf.begin() + sentSize);
+		return success;
 	}
 
 	bool WebSocketTransport::receiveFromSocket()
@@ -1298,6 +1307,8 @@ namespace ix
 				{
 					return false;
 				}
+				// The other side took a part of it, so only one that takes nothing for the whole time is disconnected
+				start = std::chrono::steady_clock::now();
 			}
 			else if (result == PollResultType::Timeout && timeoutSecs.count() > 0)
 			{

@@ -76,7 +76,7 @@ namespace Jazz2::Actors
 			_internalForceY(0.0f), _elasticity(0.0f), _friction(1.5f), _stepUpReach(0.0f), _stickDownReach(0.0f),
 			_stepUpBudget(0.0f), _stickDownBudget(0.0f), _unstuckCooldown(0.0f), _frozenTimeLeft(0.0f), _maxHealth(1), _health(1),
 			_spawnFrames(0.0f), _spawnPos(0, 0, 0), _spawnEventParams{}, _spawnEventType(EventType::Empty), _thawPending(false), _currentTransitionCancellable(false), _gravityFlipped(false),
-			_renderer(this), _collisionProxyID(Collisions::NullNode), _state(ActorState::None)
+			_collisionProxyID(Collisions::NullNode), _state(ActorState::None), _renderer(this)
 	{
 	}
 

@@ -124,7 +124,7 @@ namespace Jazz2::Multiplayer
 			const Json::Value& days = value["Days"];
 			bool success = days.isArray();
 			for (std::uint32_t i = 0; success && i < days.size(); i++) {
-				success = (days[i].get(text) == Json::SUCCESS && TryReadDay(StringView(text), announcement.Days));
+				success = (days[Json::ArrayIndex(i)].get(text) == Json::SUCCESS && TryReadDay(StringView(text), announcement.Days));
 			}
 			if (!success) {
 				error = "\"Days\" has to be a list like [ \"Mon\", \"Fri\" ]"_s;

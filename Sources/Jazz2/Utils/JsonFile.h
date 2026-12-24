@@ -53,10 +53,10 @@ namespace Jazz2::Utils
 		static ReadResult Read(StringView path, Json::Value& value, std::int64_t maxSize, StringView what);
 		/** @brief Reads JSON from text, returns `false` and why if it can't be read */
 		static bool Parse(StringView text, Json::Value& value, std::string* errors = nullptr);
-		/** @brief Returns the text of a value, tab-indented, or with @p compact on a single line */
-		static std::string ToString(const Json::Value& value, bool compact = false);
-		/** @brief Writes a value into a file through @ref AtomicFile, tab-indented, the previous file is kept as `.bak` with @p keepBackup */
-		static bool Write(StringView path, const Json::Value& value, bool keepBackup = false);
+		/** @brief Returns the text of a value, tab-indented, or with @p compact on a single line, null members are left out without @p keepNull */
+		static std::string ToString(const Json::Value& value, bool compact = false, bool keepNull = false);
+		/** @brief Writes a value into a file, tab-indented, for the rest of the parameters see @ref AtomicFile::Write() */
+		static bool Write(StringView path, const Json::Value& value, bool keepBackup = false, bool isPrivate = false);
 		/** @brief Writes a value only into the temporary file of @p path, see @ref AtomicFile::Stage() */
 		static bool Stage(StringView path, const Json::Value& value);
 	};

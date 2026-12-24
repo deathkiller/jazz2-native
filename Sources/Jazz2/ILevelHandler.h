@@ -99,6 +99,8 @@ namespace Jazz2
 		 * there is nothing to draw them (a server). Objects then draw their sprites instead.
 		 */
 		virtual Effects::EffectSystem* GetEffects() = 0;
+		/** @brief Returns `true` if a position of the level is seen by any local player, or could be soon */
+		virtual bool IsNearView(Vector2f pos) const = 0;
 
 		/** @brief Return current difficulty */
 		virtual GameDifficulty GetDifficulty() const = 0;

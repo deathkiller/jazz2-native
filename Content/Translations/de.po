@@ -3734,7 +3734,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Events/EventCatalog.Basic.cpp:92
 msgctxt "editor"
 msgid "Weapons that break the tile too"
-msgstr ""
+msgstr "Waffen, die die Kachel ebenfalls zerstören"
 
 #. TRANSLATORS: Parameter of an event in the event properties
 #. TRANSLATORS: Label of the delay of a generator in the event properties (noun)
@@ -4888,6 +4888,8 @@ msgid ""
 "The first one gives its points only once, the other one gives a carrot now "
 "and then"
 msgstr ""
+"Der erste gibt seine Punkte nur einmal, der andere gibt hin und wieder eine "
+"Karotte"
 
 #. TRANSLATORS: Parameter of a pinball paddle in the event properties, followed by the side it's mounted on, Left or Right
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:215
@@ -4939,7 +4941,7 @@ msgstr "Zeit, bis es ein weiteres Airboard gibt"
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:280
 msgctxt "editor"
 msgid "Flight time"
-msgstr ""
+msgstr "Flugdauer"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:271
 msgctxt "editor"
@@ -4947,23 +4949,25 @@ msgid ""
 "How long it flies since it appeared, 0 is 4 seconds, a generated one always "
 "takes 4 seconds"
 msgstr ""
+"Wie lange er ab seinem Erscheinen fliegt, 0 sind 4 Sekunden, bei einem "
+"erzeugten sind es immer 4 Sekunden"
 
 #. TRANSLATORS: Choices of a parameter of an event (what a Cheshire cat does)
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:275
 msgctxt "editor"
 msgid "Hides from the player"
-msgstr ""
+msgstr "Versteckt sich vor dem Spieler"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:275
 msgctxt "editor"
 msgid "Takes the player up"
-msgstr ""
+msgstr "Trägt den Spieler nach oben"
 
 #. TRANSLATORS: Parameter of an event in the event properties, what a Cheshire cat does
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:278
 msgctxt "editor"
 msgid "Behavior"
-msgstr ""
+msgstr "Verhalten"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:281
 msgctxt "editor"
@@ -4971,6 +4975,8 @@ msgid ""
 "How long it takes the player up, 0 is 4 seconds, a generated one always "
 "takes 4 seconds"
 msgstr ""
+"Wie lange sie den Spieler nach oben trägt, 0 sind 4 Sekunden, bei einer "
+"erzeugten sind es immer 4 Sekunden"
 
 #. TRANSLATORS: Parameter of a rolling rock in the event properties, short for identifier, links it to its triggers
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:293
@@ -5175,7 +5181,7 @@ msgstr "Flipper-Bumper"
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:359
 msgctxt "editor"
 msgid "Bounces the player away."
-msgstr ""
+msgstr "Stößt den Spieler weg."
 
 #. TRANSLATORS: Name of an event, an object in the level
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:362
@@ -5290,12 +5296,12 @@ msgstr "Eine schwingende Liane, an der der Spieler hängen kann."
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:393
 msgctxt "editor"
 msgid "Cheshire Cat"
-msgstr ""
+msgstr "Grinsekatze"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:394
 msgctxt "editor"
 msgid "A cat that appears and vanishes near the player."
-msgstr ""
+msgstr "Eine Katze, die in der Nähe des Spielers erscheint und verschwindet."
 
 #. TRANSLATORS: Choice of a parameter of an event, ammo of a random weapon the players have instead of a chosen one
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:31
@@ -5360,7 +5366,7 @@ msgstr "Kann in den ersten 40 Frames nicht eingesammelt werden"
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:62
 msgctxt "editor"
 msgid "Number of pieces in the ring, 0 means 8"
-msgstr ""
+msgstr "Anzahl der Teile im Ring, 0 bedeutet 8"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:64
 msgctxt "editor"
@@ -5386,6 +5392,8 @@ msgstr "Inhalt"
 msgctxt "editor"
 msgid "Collectible every piece of the ring is, red gems if it's not set"
 msgstr ""
+"Sammelobjekt, aus dem jedes Teil des Rings besteht, rote Edelsteine, wenn es "
+"nicht gesetzt ist"
 
 #. TRANSLATORS: Parameter of a gem ring event, the parameters of the collectible the ring is made of
 #. TRANSLATORS: Parameter of a crate or a barrel event, the parameters of the event inside of it
@@ -5399,7 +5407,7 @@ msgstr "Parameter des Inhalts"
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:69
 msgctxt "editor"
 msgid "Parameters of the collectible the ring is made of"
-msgstr ""
+msgstr "Parameter des Sammelobjekts, aus dem der Ring besteht"
 
 #. TRANSLATORS: Parameter of a carrot event, a checkbox for a full carrot that restores all health
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:74
@@ -5461,12 +5469,14 @@ msgctxt "editor"
 msgid ""
 "Event spawned when it breaks, bytes 3 to 6 are passed to it as its parameters"
 msgstr ""
+"Event, das beim Zerbrechen erzeugt wird, es erhält die Bytes 3 bis 6 als "
+"seine Parameter"
 
 #. TRANSLATORS: Parameter of a crate event, another event spawned besides the content of the crate
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:160
 msgctxt "editor"
 msgid "Extra content"
-msgstr ""
+msgstr "Zusätzlicher Inhalt"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:160
 msgctxt "editor"
@@ -5474,18 +5484,20 @@ msgid ""
 "Another event spawned when it breaks, bytes 10 to 12 are passed to it as its "
 "parameters"
 msgstr ""
+"Ein weiteres Event, das beim Zerbrechen erzeugt wird, es erhält die Bytes 10 "
+"bis 12 als seine Parameter"
 
 #. TRANSLATORS: Parameter of a crate event, number of the events spawned besides the content of the crate
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:162
 msgctxt "editor"
 msgid "Extra count"
-msgstr ""
+msgstr "Zusätzliche Anzahl"
 
 #. TRANSLATORS: Parameter of a crate event, the parameters of the event spawned besides the content of the crate
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:164
 msgctxt "editor"
 msgid "Parameters of the extra content"
-msgstr ""
+msgstr "Parameter des zusätzlichen Inhalts"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:170
 msgctxt "editor"
@@ -5493,6 +5505,8 @@ msgid ""
 "Releases 5 ammo of the weapon, Random releases 4 to 7 ammo of the weapons "
 "the player has"
 msgstr ""
+"Gibt 5 Munition der Waffe frei, Zufällig gibt 4 bis 7 Munition der Waffen "
+"frei, die der Spieler hat"
 
 #. TRANSLATORS: Parameter of a morph monitor event, what it turns the player into
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:196
@@ -5602,6 +5616,8 @@ msgstr "Edelsteinring"
 msgctxt "editor"
 msgid "Rotating ring of gems or other collectibles collected all at once"
 msgstr ""
+"Rotierender Ring aus Edelsteinen oder anderen Sammelobjekten, die alle auf "
+"einmal eingesammelt werden"
 
 #. TRANSLATORS: Name of an event, a tile that releases gems when a player buttstomps onto it
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:247
@@ -18036,65 +18052,73 @@ msgid ""
 "You are an admin of this server with rights \"{}\", type /admin logout to "
 "log out"
 msgstr ""
+"Du bist Admin dieses Servers mit den Rechten \"{}\", gib /admin logout ein, "
+"um dich abzumelden"
 
 #. TRANSLATORS: Reply in the console to the /admin logout command
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4106
 msgid "You aren't an admin of this server"
-msgstr ""
+msgstr "Du bist kein Admin dieses Servers"
 
 #. TRANSLATORS: Reply in the console if a player typed something after the /admin command, keep /admin as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4111
 msgid "Type only /admin, you'll be asked for the password then"
-msgstr ""
+msgstr "Gib nur /admin ein, nach dem Passwort wirst du dann gefragt"
 
 #. TRANSLATORS: Message in the console after a successful login, {} is a list of rights that isn't translated, or * for all of them
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4124
 #, c++-format
 msgid "You are an admin of this server now, your rights are \"{}\""
-msgstr ""
+msgstr "Du bist jetzt Admin dieses Servers, deine Rechte sind \"{}\""
 
 #. TRANSLATORS: Message in the console after the /admin logout command, keep /admin as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4135
 msgid "You aren't an admin of this server anymore, type /admin to log in again"
 msgstr ""
+"Du bist kein Admin dieses Servers mehr, gib /admin ein, um dich wieder "
+"anzumelden"
 
 #. TRANSLATORS: Message in the console before a password is typed
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4141
 msgid ""
 "Type the admin password and press Enter, only stars are shown instead of it"
 msgstr ""
+"Gib das Admin-Passwort ein und drücke Enter, es werden nur Sternchen "
+"angezeigt"
 
 #. TRANSLATORS: Message in the console if the password is too long or there isn't enough memory
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4145
 msgid "This password can't be used"
-msgstr ""
+msgstr "Dieses Passwort kann nicht verwendet werden"
 
 #. TRANSLATORS: Message in the console after a wrong password of an admin was typed
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4154
 msgid "Invalid admin password"
-msgstr ""
+msgstr "Ungültiges Admin-Passwort"
 
 #. TRANSLATORS: Message in the console if a password of an admin was typed too many times
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4160
 msgid "Too many attempts to log in, try it again in a minute"
-msgstr ""
+msgstr "Zu viele Anmeldeversuche, versuche es in einer Minute erneut"
 
 #. TRANSLATORS: Message in the console if somebody changed rights of the player, {} is a list of rights that isn't translated, or * for all of them
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4166
 #, c++-format
 msgid "Your admin rights were changed to \"{}\""
-msgstr ""
+msgstr "Deine Admin-Rechte wurden auf \"{}\" geändert"
 
 #. TRANSLATORS: Message in the console if somebody took all admin rights from the player
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4169
 msgid "Your admin rights were removed"
-msgstr ""
+msgstr "Deine Admin-Rechte wurden entzogen"
 
 #. TRANSLATORS: Warning in the console if the password of an admin was changed on the server, keep /admin as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4450
 msgid ""
 "Your saved admin password isn't valid anymore, type /admin to log in again"
 msgstr ""
+"Dein gespeichertes Admin-Passwort ist nicht mehr gültig, gib /admin ein, um "
+"dich wieder anzumelden"
 
 #. TRANSLATORS: Message shown to all players in multiplayer when the pre-game phase of a round starts, keep the leading line breaks
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4599
@@ -18551,23 +18575,23 @@ msgstr "{} ist nicht im Spiel, Zuschauer können nur Spielern zusehen"
 #. TRANSLATORS: Reply in the console to a command that only some admins can use
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4750
 msgid "You aren't allowed to use this command"
-msgstr ""
+msgstr "Du darfst diesen Befehl nicht verwenden"
 
 #. TRANSLATORS: Message in the console an admin sent only to this player, first {} is name of the admin, second {} is the message, keep \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4753
 #, c++-format
 msgid "\f[c:#907060]{} (only to you):\f[/c] {}"
-msgstr ""
+msgstr "\f[c:#907060]{} (nur an dich):\f[/c] {}"
 
 #. TRANSLATORS: Reply in the console if an admin doesn't let the player write messages, {} is the time left (e.g. "1h 30m")
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4758
 msgid "You aren't allowed to write messages here"
-msgstr ""
+msgstr "Du darfst hier keine Nachrichten schreiben"
 
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4758
 #, c++-format
 msgid "You aren't allowed to write messages here for another {}"
-msgstr ""
+msgstr "Du darfst hier noch {} lang keine Nachrichten schreiben"
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
 #: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4764
@@ -18670,30 +18694,32 @@ msgstr "\f[c:#d0705d]{}\f[/c] wurde von der Umgebung geröstet"
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:128
 msgctxt "admin"
 msgid "Server Administration"
-msgstr ""
+msgstr "Serververwaltung"
 
 #. TRANSLATORS: Tooltips of buttons that change the size of the interface, {} is a shortcut
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:145
 #, c++-format
 msgctxt "admin"
 msgid "Smaller interface ({})"
-msgstr ""
+msgstr "Kleinere Oberfläche ({})"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:146
 #, c++-format
 msgctxt "admin"
 msgid "Larger interface ({})"
-msgstr ""
+msgstr "Größere Oberfläche ({})"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:225
 msgctxt "admin"
 msgid "Unsaved Changes"
-msgstr ""
+msgstr "Nicht gespeicherte Änderungen"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:225
 msgctxt "admin"
 msgid "The configuration was changed, but the changes weren't applied."
 msgstr ""
+"Die Konfiguration wurde geändert, aber die Änderungen wurden nicht "
+"übernommen."
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:226
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:246
@@ -18701,14 +18727,14 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:105
 msgctxt "admin"
 msgid "Apply"
-msgstr ""
+msgstr "Übernehmen"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:226
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:248
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:107
 msgctxt "admin"
 msgid "Discard"
-msgstr ""
+msgstr "Verwerfen"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:226
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:305
@@ -18726,7 +18752,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:642
 msgctxt "admin"
 msgid "Cancel"
-msgstr ""
+msgstr "Abbrechen"
 
 #. TRANSLATORS: {} is number of options that were changed, but not applied yet
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:244
@@ -18734,25 +18760,25 @@ msgstr ""
 msgctxt "admin"
 msgid "{} change"
 msgid_plural "{} changes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Änderung"
+msgstr[1] "{} Änderungen"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:259
 msgctxt "admin"
 msgid "Apply Changes"
-msgstr ""
+msgstr "Änderungen übernehmen"
 
 #. TRANSLATORS: The option was removed from the configuration, {} is the value that is used instead
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:274
 msgctxt "admin"
 msgid "Removed"
-msgstr ""
+msgstr "Entfernt"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:274
 #, c++-format
 msgctxt "admin"
 msgid "{} (not set anymore)"
-msgstr ""
+msgstr "{} (nicht mehr gesetzt)"
 
 #. TRANSLATORS: Page of the administration panel
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:278
@@ -18760,30 +18786,30 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:36
 msgctxt "admin"
 msgid "Playlist"
-msgstr ""
+msgstr "Playlist"
 
 #. TRANSLATORS: Page of the administration panel with messages the server shows by itself
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:278
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:35
 msgctxt "admin"
 msgid "Announcements"
-msgstr ""
+msgstr "Ankündigungen"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:280
 #, c++-format
 msgctxt "admin"
 msgid "{} round"
 msgid_plural "{} rounds"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Runde"
+msgstr[1] "{} Runden"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:280
 #, c++-format
 msgctxt "admin"
 msgid "{} message"
 msgid_plural "{} messages"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Nachricht"
+msgstr[1] "{} Nachrichten"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:288
 msgctxt "admin"
@@ -18791,11 +18817,13 @@ msgid ""
 "Somebody else changed the highlighted ones meanwhile, your changes will "
 "replace theirs."
 msgstr ""
+"Die hervorgehobenen hat inzwischen jemand anderes geändert, deine Änderungen "
+"werden sie ersetzen."
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:291
 msgctxt "admin"
 msgid "Some of them are used only after the server is restarted."
-msgstr ""
+msgstr "Einige davon werden erst nach einem Neustart des Servers verwendet."
 
 #. TRANSLATORS: Notice before the playlist from an included file is written into the main one for the first time
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:296
@@ -18805,6 +18833,8 @@ msgid ""
 "The playlist comes from {}. The whole of it will be copied into the main "
 "file, later changes of the included one won't be used."
 msgstr ""
+"Die Playlist stammt aus {}. Sie wird vollständig in die Hauptdatei kopiert, "
+"spätere Änderungen der eingebundenen Datei werden nicht mehr verwendet."
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:314
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:199
@@ -18812,12 +18842,12 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:263
 msgctxt "admin"
 msgid "The changes were saved"
-msgstr ""
+msgstr "Die Änderungen wurden gespeichert"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:319
 msgctxt "admin"
 msgid "Restart the Round?"
-msgstr ""
+msgstr "Runde neu starten?"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:319
 msgctxt "admin"
@@ -18825,88 +18855,93 @@ msgid ""
 "The rules of the running round were changed too. They're used from the next "
 "round, or right away if you restart it."
 msgstr ""
+"Die Regeln der laufenden Runde wurden ebenfalls geändert. Sie gelten ab der "
+"nächsten Runde, oder sofort, wenn du sie neu startest."
 
 #. TRANSLATORS: Buttons that control the running round
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:320
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:60
 msgctxt "admin"
 msgid "Restart"
-msgstr ""
+msgstr "Neu starten"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:321
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:60
 msgctxt "admin"
 msgid "The round was restarted"
-msgstr ""
+msgstr "Die Runde wurde neu gestartet"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:374
 msgctxt "admin"
 msgid "The archive can't be sent to the server"
-msgstr ""
+msgstr "Das Archiv kann nicht an den Server gesendet werden"
 
 #. TRANSLATORS: Message after the size of the interface was changed, {} is number of percents
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:501
 #, c++-format
 msgctxt "admin"
 msgid "Interface size: {}%"
-msgstr ""
+msgstr "Größe der Oberfläche: {}%"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:507
 msgctxt "admin"
 msgid "This is too large to be sent to the server"
-msgstr ""
+msgstr "Das ist zu groß, um an den Server gesendet zu werden"
 
 #. TRANSLATORS: Messages after an action of an admin that couldn't be done
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:531
 msgctxt "admin"
 msgid "You don't have the right to do this"
-msgstr ""
+msgstr "Du hast nicht das Recht, das zu tun"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:532
 msgctxt "admin"
 msgid "It isn't there anymore"
-msgstr ""
+msgstr "Es ist nicht mehr da"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:533
 msgctxt "admin"
 msgid "What was entered isn't valid"
-msgstr ""
+msgstr "Die Eingabe ist ungültig"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:534
 msgctxt "admin"
 msgid "This would affect you too"
-msgstr ""
+msgstr "Das würde auch dich betreffen"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:535
 msgctxt "admin"
 msgid "This would affect an admin with rights you don't have"
-msgstr ""
+msgstr "Das würde einen Admin mit Rechten betreffen, die du nicht hast"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:536
 msgctxt "admin"
 msgid "There's already one with this name"
-msgstr ""
+msgstr "Unter diesem Namen gibt es bereits einen Eintrag"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:537
 msgctxt "admin"
 msgid ""
 "Somebody else changed the same thing meanwhile, check it and apply it again"
 msgstr ""
+"Jemand anderes hat inzwischen dasselbe geändert, überprüfe es und übernimm "
+"es erneut"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:538
 msgctxt "admin"
 msgid "One of its levels is being played right now"
-msgstr ""
+msgstr "Eines der enthaltenen Level wird gerade gespielt"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:539
 msgctxt "admin"
 msgid "Another level pack is being uploaded, installed or removed"
 msgstr ""
+"Ein anderes Levelpaket wird gerade hochgeladen, installiert oder entfernt"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:540
 msgctxt "admin"
 msgid "Another admin cancelled it"
-msgstr ""
+msgstr "Ein anderer Admin hat es abgebrochen"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:541
 msgctxt "admin"
@@ -18914,6 +18949,8 @@ msgid ""
 "The configuration file can't be changed, the reason is in the log of the "
 "server"
 msgstr ""
+"Die Konfigurationsdatei kann nicht geändert werden, der Grund steht im "
+"Protokoll des Servers"
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:542
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:82
@@ -18921,29 +18958,31 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:161
 msgctxt "admin"
 msgid "This isn't possible right now"
-msgstr ""
+msgstr "Das ist im Moment nicht möglich"
 
 #. TRANSLATORS: Page of the administration panel
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:33
 msgctxt "admin"
 msgid "Administrators"
-msgstr ""
+msgstr "Administratoren"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:40
 msgctxt "admin"
 msgid ""
 "There are no admin groups, add one and give its password to those you trust"
 msgstr ""
+"Es gibt keine Admin-Gruppen, füge eine hinzu und gib ihr Passwort an "
+"Personen weiter, denen du vertraust"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:48
 msgctxt "admin"
 msgid "Add Group..."
-msgstr ""
+msgstr "Gruppe hinzufügen..."
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:49
 msgctxt "admin"
 msgid "Add Player..."
-msgstr ""
+msgstr "Spieler hinzufügen..."
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:50
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:59
@@ -18952,14 +18991,14 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:514
 msgctxt "admin"
 msgid "Edit..."
-msgstr ""
+msgstr "Bearbeiten..."
 
 #. TRANSLATORS: Question in a window, {} is name of a group
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:52
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:276
 msgctxt "admin"
 msgid "New Password"
-msgstr ""
+msgstr "Neues Passwort"
 
 #. TRANSLATORS: Question in a window, {} is name of a player or an ID
 #. TRANSLATORS: Question in a window, {} is name of a group
@@ -18982,44 +19021,44 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:567
 msgctxt "admin"
 msgid "Remove"
-msgstr ""
+msgstr "Entfernen"
 
 #. TRANSLATORS: What admins of a group are allowed to do
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:101
 msgctxt "admin"
 msgid "Kick, mute and message players"
-msgstr ""
+msgstr "Spieler kicken, stummschalten und ihnen schreiben"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:102
 msgctxt "admin"
 msgid "Ban players, see their addresses"
-msgstr ""
+msgstr "Spieler bannen und ihre Adressen sehen"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:103
 msgctxt "admin"
 msgid "Change the level and the running round"
-msgstr ""
+msgstr "Level und laufende Runde ändern"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:104
 msgctxt "admin"
 msgid "Change the configuration of the server"
-msgstr ""
+msgstr "Konfiguration des Servers ändern"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:105
 msgctxt "admin"
 msgid "Install level packs"
-msgstr ""
+msgstr "Levelpakete installieren"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:106
 msgctxt "admin"
 msgid "Everything, also manage admins"
-msgstr ""
+msgstr "Alles, auch Admins verwalten"
 
 #. TRANSLATORS: Choice of rights of an admin, either the ones of a group or its own
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:113
 msgctxt "admin"
 msgid "Own rights"
-msgstr ""
+msgstr "Eigene Rechte"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:152
 msgctxt "admin"
@@ -19027,17 +19066,19 @@ msgid ""
 "Level packs can contain scripts that run on the server, give it only to "
 "those you trust"
 msgstr ""
+"Levelpakete können Skripte enthalten, die auf dem Server laufen, gib dieses "
+"Recht nur Personen, denen du vertraust"
 
 #. TRANSLATORS: Titles of windows
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:164
 msgctxt "admin"
 msgid "Admin Group"
-msgstr ""
+msgstr "Admin-Gruppe"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:164
 msgctxt "admin"
 msgid "New Admin Group"
-msgstr ""
+msgstr "Neue Admin-Gruppe"
 
 #. TRANSLATORS: Labels of details of a level
 #. TRANSLATORS: Options of a server in the administration panel, each with a short name and an explanation, keep {PlayerName} and \\n as they are
@@ -19047,7 +19088,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:630
 msgctxt "admin"
 msgid "Name"
-msgstr ""
+msgstr "Name"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:182
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:249
@@ -19055,43 +19096,43 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:129
 msgctxt "admin"
 msgid "Add"
-msgstr ""
+msgstr "Hinzufügen"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:182
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:249
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:237
 msgctxt "admin"
 msgid "Save"
-msgstr ""
+msgstr "Speichern"
 
 #. TRANSLATORS: Titles of windows, {} is name of a player or an ID
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:210
 msgctxt "admin"
 msgid "New Administrator"
-msgstr ""
+msgstr "Neuer Administrator"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:210
 #, c++-format
 msgctxt "admin"
 msgid "Rights of \"{}\""
-msgstr ""
+msgstr "Rechte von \"{}\""
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:215
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:207
 msgctxt "admin"
 msgid "Player ID"
-msgstr ""
+msgstr "Spieler-ID"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:240
 msgctxt "admin"
 msgid "Rights"
-msgstr ""
+msgstr "Rechte"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:253
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:247
 msgctxt "admin"
 msgid "This isn't an ID of a player"
-msgstr ""
+msgstr "Das ist keine Spieler-ID"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:277
 #, c++-format
@@ -19100,23 +19141,25 @@ msgid ""
 "Create a new password for \"{}\"?\n"
 "Everybody else who used the previous one will be logged out."
 msgstr ""
+"Neues Passwort für \"{}\" erstellen?\n"
+"Alle anderen, die das bisherige verwendet haben, werden abgemeldet."
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:277
 msgctxt "admin"
 msgid "Create"
-msgstr ""
+msgstr "Erstellen"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:293
 #, c++-format
 msgctxt "admin"
 msgid "Take admin rights from \"{}\"?"
-msgstr ""
+msgstr "\"{}\" die Admin-Rechte entziehen?"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:295
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:254
 msgctxt "admin"
 msgid "The player isn't an admin anymore"
-msgstr ""
+msgstr "Der Spieler ist kein Admin mehr"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:302
 #, c++-format
@@ -19126,18 +19169,21 @@ msgid ""
 "Everybody logged in with its password will be logged out and players listed "
 "in it won't be admins anymore."
 msgstr ""
+"Gruppe \"{}\" entfernen?\n"
+"Alle, die mit ihrem Passwort angemeldet sind, werden abgemeldet, und die "
+"darin aufgeführten Spieler sind keine Admins mehr."
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:303
 msgctxt "admin"
 msgid "The group was removed"
-msgstr ""
+msgstr "Die Gruppe wurde entfernt"
 
 #. TRANSLATORS: Title of a window, {} is name of an admin group
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:310
 #, c++-format
 msgctxt "admin"
 msgid "Password of \"{}\""
-msgstr ""
+msgstr "Passwort von \"{}\""
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:312
 msgctxt "admin"
@@ -19145,54 +19191,56 @@ msgid ""
 "Write it down now, it won't be shown again. Admins type /admin in the "
 "console to log in."
 msgstr ""
+"Notiere es dir jetzt, es wird nicht noch einmal angezeigt. Admins geben zum "
+"Anmelden /admin in der Konsole ein."
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:314
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:61
 msgctxt "admin"
 msgid "Copy"
-msgstr ""
+msgstr "Kopieren"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:316
 msgctxt "admin"
 msgid "Copied"
-msgstr ""
+msgstr "Kopiert"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:318
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:613
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:495
 msgctxt "admin"
 msgid "Close"
-msgstr ""
+msgstr "Schließen"
 
 #. TRANSLATORS: Kinds of rows in the list of admins
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:333
 msgctxt "admin"
 msgid "Group"
-msgstr ""
+msgstr "Gruppe"
 
 #. TRANSLATORS: Choices of what is banned
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:333
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:337
 msgctxt "admin"
 msgid "Player"
-msgstr ""
+msgstr "Spieler"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:338
 msgctxt "admin"
 msgid "All rights"
-msgstr ""
+msgstr "Alle Rechte"
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:341
 msgctxt "admin"
 msgid "without a password"
-msgstr ""
+msgstr "ohne Passwort"
 
 #. TRANSLATORS: {} are names of players
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:344
 #, c++-format
 msgctxt "admin"
 msgid "logged in: {}"
-msgstr ""
+msgstr "angemeldet: {}"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:41
 msgctxt "admin"
@@ -19200,118 +19248,120 @@ msgid ""
 "There are too many announcements to be shown, they can be changed only in "
 "the configuration file"
 msgstr ""
+"Es gibt zu viele Ankündigungen, um sie anzuzeigen, sie können nur in der "
+"Konfigurationsdatei geändert werden"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:50
 msgctxt "admin"
 msgid "The server doesn't show any messages by itself"
-msgstr ""
+msgstr "Der Server zeigt von sich aus keine Nachrichten an"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:57
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:63
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:78
 msgctxt "admin"
 msgid "Add..."
-msgstr ""
+msgstr "Hinzufügen..."
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:61
 msgctxt "admin"
 msgid "Show Now"
-msgstr ""
+msgstr "Jetzt anzeigen"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:63
 msgctxt "admin"
 msgid "The message was shown"
-msgstr ""
+msgstr "Die Nachricht wurde angezeigt"
 
 #. TRANSLATORS: Abbreviations of days of the week
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:162
 msgctxt "admin"
 msgid "Sun"
-msgstr ""
+msgstr "So"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:163
 msgctxt "admin"
 msgid "Mon"
-msgstr ""
+msgstr "Mo"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:164
 msgctxt "admin"
 msgid "Tue"
-msgstr ""
+msgstr "Di"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:165
 msgctxt "admin"
 msgid "Wed"
-msgstr ""
+msgstr "Mi"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:166
 msgctxt "admin"
 msgid "Thu"
-msgstr ""
+msgstr "Do"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:167
 msgctxt "admin"
 msgid "Fri"
-msgstr ""
+msgstr "Fr"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:168
 msgctxt "admin"
 msgid "Sat"
-msgstr ""
+msgstr "Sa"
 
 #. TRANSLATORS: How often an announcement is shown, {} is time (e.g. "30m")
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:176
 #, c++-format
 msgctxt "admin"
 msgid "every {}"
-msgstr ""
+msgstr "alle {}"
 
 #. TRANSLATORS: When an announcement is shown, {} is time of day
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:184
 #, c++-format
 msgctxt "admin"
 msgid "every day at {}"
-msgstr ""
+msgstr "jeden Tag um {}"
 
 #. TRANSLATORS: Message that is shown only once, first {} is time (e.g. "10m"), second {} is the message
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:203
 #, c++-format
 msgctxt "admin"
 msgid "In {}: {}"
-msgstr ""
+msgstr "In {}: {}"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:221
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:680
 msgctxt "admin"
 msgid "Something in it isn't valid, the server ignores it"
-msgstr ""
+msgstr "Etwas darin ist ungültig, der Server ignoriert sie"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:227
 msgctxt "admin"
 msgid "in the middle of the screen"
-msgstr ""
+msgstr "in der Mitte des Bildschirms"
 
 #. TRANSLATORS: When an announcement is shown the next time, {} is time (e.g. "10m")
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:232
 #, c++-format
 msgctxt "admin"
 msgid "next in {}"
-msgstr ""
+msgstr "nächste in {}"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:277
 msgctxt "admin"
 msgid "New Announcement"
-msgstr ""
+msgstr "Neue Ankündigung"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:277
 msgctxt "admin"
 msgid "Announcement"
-msgstr ""
+msgstr "Ankündigung"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:281
 msgctxt "admin"
 msgid "Message"
-msgstr ""
+msgstr "Nachricht"
 
 #. TRANSLATORS: Keep {ServerName} and {PlayerCount} as they are
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:283
@@ -19319,94 +19369,95 @@ msgctxt "admin"
 msgid ""
 "{ServerName} and {PlayerCount} are replaced by what they are at that time"
 msgstr ""
+"{ServerName} und {PlayerCount} werden durch die dann aktuellen Werte ersetzt"
 
 #. TRANSLATORS: Label of when an announcement is shown
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:287
 msgctxt "admin"
 msgid "When"
-msgstr ""
+msgstr "Wann"
 
 #. TRANSLATORS: Choices of when an announcement is shown
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:288
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:293
 msgctxt "admin"
 msgid "Again and again"
-msgstr ""
+msgstr "Immer wieder"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:288
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:293
 msgctxt "admin"
 msgid "On a date"
-msgstr ""
+msgstr "An einem Datum"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:288
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:293
 msgctxt "admin"
 msgid "On days of the week"
-msgstr ""
+msgstr "An Wochentagen"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:301
 msgctxt "admin"
 msgid "Every"
-msgstr ""
+msgstr "Alle"
 
 #. TRANSLATORS: Unit after a number
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:309
 msgctxt "admin"
 msgid "minutes"
-msgstr ""
+msgstr "Minuten"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:311
 msgctxt "admin"
 msgid "Time"
-msgstr ""
+msgstr "Zeit"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:316
 msgctxt "admin"
 msgid "in the time zone of the server"
-msgstr ""
+msgstr "in der Zeitzone des Servers"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:318
 msgctxt "admin"
 msgid "Days"
-msgstr ""
+msgstr "Tage"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:320
 msgctxt "admin"
 msgid "Every day if none is chosen"
-msgstr ""
+msgstr "Jeden Tag, wenn keiner gewählt ist"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:327
 msgctxt "admin"
 msgid "Date"
-msgstr ""
+msgstr "Datum"
 
 #. TRANSLATORS: Format of a date as it has to be typed, year, month and day
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:333
 msgctxt "admin"
 msgid "YYYY-MM-DD"
-msgstr ""
+msgstr "JJJJ-MM-TT"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:335
 msgctxt "admin"
 msgid "In the middle of the screen, not in the chat"
-msgstr ""
+msgstr "In der Mitte des Bildschirms, nicht im Chat"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:337
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:631
 msgctxt "admin"
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:369
 msgctxt "admin"
 msgid "The message is empty"
-msgstr ""
+msgstr "Die Nachricht ist leer"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:369
 msgctxt "admin"
 msgid "The time or the date isn't valid"
-msgstr ""
+msgstr "Die Zeit oder das Datum ist ungültig"
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:380
 msgctxt "admin"
@@ -19414,6 +19465,8 @@ msgid ""
 "Somebody else changed or removed it meanwhile, confirm it again to add it as "
 "a new one"
 msgstr ""
+"Jemand anderes hat sie inzwischen geändert oder entfernt, bestätige erneut, "
+"um sie als neue hinzuzufügen"
 
 #. TRANSLATORS: Page of the administration panel
 #. TRANSLATORS: Lists of players on a page of the administration panel
@@ -19421,7 +19474,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:106
 msgctxt "admin"
 msgid "Bans"
-msgstr ""
+msgstr "Bans"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:48
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:42
@@ -19429,17 +19482,17 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:73
 msgctxt "admin"
 msgid "Search"
-msgstr ""
+msgstr "Suchen"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:107
 msgctxt "admin"
 msgid "Mutes"
-msgstr ""
+msgstr "Stummschaltungen"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:108
 msgctxt "admin"
 msgid "Whitelist"
-msgstr ""
+msgstr "Whitelist"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:148
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:87
@@ -19447,73 +19500,75 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:204
 msgctxt "admin"
 msgid "Nothing was found"
-msgstr ""
+msgstr "Nichts gefunden"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:150
 msgctxt "admin"
 msgid "Nobody is banned"
-msgstr ""
+msgstr "Niemand ist gebannt"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:152
 msgctxt "admin"
 msgid "Nobody is muted"
-msgstr ""
+msgstr "Niemand ist stummgeschaltet"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:154
 msgctxt "admin"
 msgid "The whitelist is empty, anybody can join"
-msgstr ""
+msgstr "Die Whitelist ist leer, jeder kann beitreten"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:168
 msgctxt "admin"
 msgid "The ban was removed"
-msgstr ""
+msgstr "Der Ban wurde aufgehoben"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:169
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:182
 msgctxt "admin"
 msgid "The player can write messages again"
-msgstr ""
+msgstr "Der Spieler kann wieder Nachrichten schreiben"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:170
 msgctxt "admin"
 msgid "The player was removed from the whitelist"
-msgstr ""
+msgstr "Der Spieler wurde von der Whitelist entfernt"
 
 #. TRANSLATORS: Question in a window, {} is name of a player, an ID or an address
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:173
 #, c++-format
 msgctxt "admin"
 msgid "Remove \"{}\" from the list?"
-msgstr ""
+msgstr "\"{}\" von der Liste entfernen?"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:201
 msgctxt "admin"
 msgid "Once somebody is on the whitelist, only players on it can join."
 msgstr ""
+"Sobald jemand auf der Whitelist steht, können nur noch Spieler beitreten, "
+"die darauf stehen."
 
 #. TRANSLATORS: Label of what is banned, an ID of a player, or an address
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:207
 msgctxt "admin"
 msgid "ID or address"
-msgstr ""
+msgstr "ID oder Adresse"
 
 #. TRANSLATORS: Hint in an empty box, keep the addresses as they are
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:212
 msgctxt "admin"
 msgid "Also a range, e.g. 203.0.113.0/24"
-msgstr ""
+msgstr "Auch ein Bereich, z. B. 203.0.113.0/24"
 
 #. TRANSLATORS: Label of the name of a banned or muted player
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:219
 msgctxt "admin"
 msgid "Player name"
-msgstr ""
+msgstr "Spielername"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:228
 msgctxt "admin"
 msgid "Comment"
-msgstr ""
+msgstr "Kommentar"
 
 #. TRANSLATORS: Label of the reason of a ban or a mute
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:228
@@ -19521,68 +19576,68 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:360
 msgctxt "admin"
 msgid "Reason"
-msgstr ""
+msgstr "Grund"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:247
 msgctxt "admin"
 msgid "This isn't an ID, nor an address or a range"
-msgstr ""
+msgstr "Das ist weder eine ID noch eine Adresse oder ein Bereich"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:269
 msgctxt "admin"
 msgid "The ban was added"
-msgstr ""
+msgstr "Der Ban wurde hinzugefügt"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:272
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:310
 msgctxt "admin"
 msgid "The player was muted"
-msgstr ""
+msgstr "Der Spieler wurde stummgeschaltet"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:275
 msgctxt "admin"
 msgid "The player was added to the whitelist"
-msgstr ""
+msgstr "Der Spieler wurde zur Whitelist hinzugefügt"
 
 #. TRANSLATORS: How long a ban or a mute still lasts, {} is time (e.g. "1d 5h")
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:294
 #, c++-format
 msgctxt "admin"
 msgid "{} left"
-msgstr ""
+msgstr "noch {}"
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:302
 msgctxt "admin"
 msgid "This isn't a valid address, nobody is banned by it"
-msgstr ""
+msgstr "Das ist keine gültige Adresse, niemand wird dadurch gebannt"
 
 #. TRANSLATORS: Who added a ban or a mute, {} is name of the admin
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:305
 #, c++-format
 msgctxt "admin"
 msgid "by {}"
-msgstr ""
+msgstr "von {}"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:57
 msgctxt "admin"
 msgid "Add Levels"
-msgstr ""
+msgstr "Level hinzufügen"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:57
 msgctxt "admin"
 msgid "Choose a Level"
-msgstr ""
+msgstr "Level auswählen"
 
 #. TRANSLATORS: Places where levels of the server are, in the window for choosing a level
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:65
 msgctxt "admin"
 msgid "Custom Levels"
-msgstr ""
+msgstr "Benutzerdefinierte Level"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:66
 msgctxt "admin"
 msgid "Episodes"
-msgstr ""
+msgstr "Episoden"
 
 #. TRANSLATORS: Page of the administration panel
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:67
@@ -19590,37 +19645,37 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:283
 msgctxt "admin"
 msgid "Level Packs"
-msgstr ""
+msgstr "Levelpakete"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:70
 msgctxt "admin"
 msgid "Search in all levels"
-msgstr ""
+msgstr "In allen Leveln suchen"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:87
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:52
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:204
 msgctxt "admin"
 msgid "Loading..."
-msgstr ""
+msgstr "Wird geladen..."
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:113
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:142
 msgctxt "admin"
 msgid "Game mode"
-msgstr ""
+msgstr "Spielmodus"
 
 #. TRANSLATORS: The game mode of added levels is the one from the options of the server
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:116
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:119
 msgctxt "admin"
 msgid "The one of the server"
-msgstr ""
+msgstr "Wie auf dem Server"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:129
 msgctxt "admin"
 msgid "Choose"
-msgstr ""
+msgstr "Auswählen"
 
 #. TRANSLATORS: Number of levels that will be added to the playlist
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:137
@@ -19628,62 +19683,62 @@ msgstr ""
 msgctxt "admin"
 msgid "{} level picked"
 msgid_plural "{} levels picked"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Level ausgewählt"
+msgstr[1] "{} Level ausgewählt"
 
 #. TRANSLATORS: Tooltip of a level in the window for choosing a level, {} is name of its file
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:281
 #, c++-format
 msgctxt "admin"
 msgid "{} - the episode begins here"
-msgstr ""
+msgstr "{} - hier beginnt die Episode"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:540
 msgctxt "admin"
 msgid "Author"
-msgstr ""
+msgstr "Autor"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:541
 msgctxt "admin"
 msgid "Tile set"
-msgstr ""
+msgstr "Tileset"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:542
 msgctxt "admin"
 msgid "Music"
-msgstr ""
+msgstr "Musik"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:543
 msgctxt "admin"
 msgid "Next level"
-msgstr ""
+msgstr "Nächstes Level"
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:544
 msgctxt "admin"
 msgid "Script"
-msgstr ""
+msgstr "Skript"
 
 #. TRANSLATORS: Page of the administration panel with what admins did
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:36
 msgctxt "admin"
 msgid "Log"
-msgstr ""
+msgstr "Protokoll"
 
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:52
 msgctxt "admin"
 msgid "Admins didn't do anything yet"
-msgstr ""
+msgstr "Admins haben noch nichts getan"
 
 #. TRANSLATORS: Headers in the log of admins
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:218
 msgctxt "admin"
 msgid "Today"
-msgstr ""
+msgstr "Heute"
 
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:221
 msgctxt "admin"
 msgid "Yesterday"
-msgstr ""
+msgstr "Gestern"
 
 #. TRANSLATORS: Groups of server options in the administration panel
 #. TRANSLATORS: Labels of the state of the server in the administration panel
@@ -19691,7 +19746,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:49
 msgctxt "admin"
 msgid "Server"
-msgstr ""
+msgstr "Server"
 
 #. TRANSLATORS: Page of the administration panel
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:69
@@ -19699,128 +19754,130 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:34
 msgctxt "admin"
 msgid "Players"
-msgstr ""
+msgstr "Spieler"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:70
 msgctxt "admin"
 msgid "Rounds"
-msgstr ""
+msgstr "Runden"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:71
 msgctxt "admin"
 msgid "Winning and Lives"
-msgstr ""
+msgstr "Sieg und Leben"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:72
 msgctxt "admin"
 msgid "Fighting"
-msgstr ""
+msgstr "Kampf"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:73
 msgctxt "admin"
 msgid "Teams"
-msgstr ""
+msgstr "Teams"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:74
 msgctxt "admin"
 msgid "Flags and Gems"
-msgstr ""
+msgstr "Flaggen und Edelsteine"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:75
 msgctxt "admin"
 msgid "Webhook"
-msgstr ""
+msgstr "Webhook"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:86
 msgctxt "admin"
 msgid "Yes"
-msgstr ""
+msgstr "Ja"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:86
 msgctxt "admin"
 msgid "No"
-msgstr ""
+msgstr "Nein"
 
 #. TRANSLATORS: Events that are posted to a webhook, e.g. a Discord channel
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:92
 msgctxt "admin"
 msgid "Server started or stopped"
-msgstr ""
+msgstr "Server gestartet oder gestoppt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:93
 msgctxt "admin"
 msgid "Player joined"
-msgstr ""
+msgstr "Spieler beigetreten"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:94
 msgctxt "admin"
 msgid "Player left"
-msgstr ""
+msgstr "Spieler gegangen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:95
 msgctxt "admin"
 msgid "Player was kicked or banned"
-msgstr ""
+msgstr "Spieler gekickt oder gebannt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:96
 msgctxt "admin"
 msgid "Level changed"
-msgstr ""
+msgstr "Level gewechselt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:97
 msgctxt "admin"
 msgid "Round started"
-msgstr ""
+msgstr "Runde gestartet"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:98
 msgctxt "admin"
 msgid "Round ended"
-msgstr ""
+msgstr "Runde beendet"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:99
 msgctxt "admin"
 msgid "Championship ended"
-msgstr ""
+msgstr "Meisterschaft beendet"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:100
 msgctxt "admin"
 msgid "Chat messages"
-msgstr ""
+msgstr "Chat-Nachrichten"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:101
 msgctxt "admin"
 msgid "Player was roasted"
-msgstr ""
+msgstr "Spieler geröstet"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:102
 msgctxt "admin"
 msgid "Player finished a lap"
-msgstr ""
+msgstr "Spieler hat eine Rennrunde beendet"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:103
 msgctxt "admin"
 msgid "Flag was captured"
-msgstr ""
+msgstr "Flagge erobert"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:117
 msgctxt "admin"
 msgid "Shown in the list of servers, {PlayerName} is replaced by your name"
 msgstr ""
+"Wird in der Serverliste angezeigt, {PlayerName} wird durch deinen Namen "
+"ersetzt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:118
 msgctxt "admin"
 msgid "Welcome message"
-msgstr ""
+msgstr "Willkommensnachricht"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:118
 msgctxt "admin"
 msgid "Shown to players when they join, \\n starts a new line"
-msgstr ""
+msgstr "Wird Spielern beim Beitreten angezeigt, \\n beginnt eine neue Zeile"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:119
 msgctxt "admin"
 msgid "Private"
-msgstr ""
+msgstr "Privat"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:119
 msgctxt "admin"
@@ -19828,118 +19885,124 @@ msgid ""
 "A private server isn't in the list of servers, players have to know its "
 "address"
 msgstr ""
+"Ein privater Server steht nicht in der Serverliste, Spieler müssen seine "
+"Adresse kennen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:120
 msgctxt "admin"
 msgid "Password"
-msgstr ""
+msgstr "Passwort"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:120
 msgctxt "admin"
 msgid "Players have to know it to join"
-msgstr ""
+msgstr "Spieler müssen es kennen, um beizutreten"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:121
 msgctxt "admin"
 msgid "Most players"
-msgstr ""
+msgstr "Maximale Spielerzahl"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:122
 msgctxt "admin"
 msgid "Fewest players"
-msgstr ""
+msgstr "Minimale Spielerzahl"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:122
 msgctxt "admin"
 msgid "A round doesn't start without them"
-msgstr ""
+msgstr "Ohne sie beginnt keine Runde"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
 msgctxt "admin"
 msgid "Port"
-msgstr ""
+msgstr "Port"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
 msgctxt "admin"
 msgid "UDP port of the server"
-msgstr ""
+msgstr "UDP-Port des Servers"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
 msgctxt "admin"
 msgid "WebSocket port"
-msgstr ""
+msgstr "WebSocket-Port"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
 msgctxt "admin"
 msgid "For players in a web browser, 0 turns it off"
-msgstr ""
+msgstr "Für Spieler im Webbrowser, 0 schaltet ihn aus"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
 msgctxt "admin"
 msgid "TLS certificate"
-msgstr ""
+msgstr "TLS-Zertifikat"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
 msgctxt "admin"
 msgid "Path to the certificate for secure WebSocket connections"
-msgstr ""
+msgstr "Pfad zum Zertifikat für sichere WebSocket-Verbindungen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
 msgctxt "admin"
 msgid "TLS private key"
-msgstr ""
+msgstr "Privater TLS-Schlüssel"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
 msgctxt "admin"
 msgid "Path to the private key for secure WebSocket connections"
-msgstr ""
+msgstr "Pfad zum privaten Schlüssel für sichere WebSocket-Verbindungen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
 msgctxt "admin"
 msgid "Public addresses"
-msgstr ""
+msgstr "Öffentliche Adressen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
 msgctxt "admin"
 msgid ""
 "Shown in the list of servers instead of the found ones, separated by commas"
 msgstr ""
+"Werden in der Serverliste statt der gefundenen angezeigt, durch Kommas "
+"getrennt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
 msgctxt "admin"
 msgid "Characters"
-msgstr ""
+msgstr "Charaktere"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
 msgctxt "admin"
 msgid "Characters players can choose"
-msgstr ""
+msgstr "Charaktere, die Spieler wählen können"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
 msgctxt "admin"
 msgid "Join a running round"
-msgstr ""
+msgstr "Laufender Runde beitreten"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
 msgctxt "admin"
 msgid "Otherwise players who join wait for the next round"
-msgstr ""
+msgstr "Sonst warten Spieler, die beitreten, auf die nächste Runde"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
 msgctxt "admin"
 msgid "Wait after joining"
-msgstr ""
+msgstr "Wartezeit nach dem Beitreten"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
 msgctxt "admin"
 msgid ""
 "Seconds in which a player who joins a running round can't move nor shoot"
 msgstr ""
+"Sekunden, in denen sich ein Spieler, der einer laufenden Runde beitritt, "
+"weder bewegen noch schießen kann"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
 msgctxt "admin"
 msgid "Time to reconnect"
-msgstr ""
+msgstr "Zeit zum Wiederverbinden"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
 msgctxt "admin"
@@ -19947,82 +20010,84 @@ msgid ""
 "Seconds in which a disconnected player can come back and go on where they "
 "were"
 msgstr ""
+"Sekunden, in denen ein getrennter Spieler zurückkommen und dort weitermachen "
+"kann, wo er war"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
 msgctxt "admin"
 msgid "Idle players spectate after"
-msgstr ""
+msgstr "Inaktive Spieler schauen zu nach"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
 msgctxt "admin"
 msgid "Seconds without any input, the player can come back at any time"
-msgstr ""
+msgstr "Sekunden ohne Eingabe, der Spieler kann jederzeit zurückkommen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
 msgctxt "admin"
 msgid "Idle players are kicked after"
-msgstr ""
+msgstr "Inaktive Spieler werden gekickt nach"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
 msgctxt "admin"
 msgid "Seconds without any input"
-msgstr ""
+msgstr "Sekunden ohne Eingabe"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:220
 msgctxt "admin"
 msgid "Spectating"
-msgstr ""
+msgstr "Zuschauen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
 msgctxt "admin"
 msgid "Players can watch the others instead of playing"
-msgstr ""
+msgstr "Spieler können den anderen zuschauen, statt zu spielen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
 msgctxt "admin"
 msgid "Free camera"
-msgstr ""
+msgstr "Freie Kamera"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
 msgctxt "admin"
 msgid "Spectators can look around the whole level"
-msgstr ""
+msgstr "Zuschauer können sich im ganzen Level umsehen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
 msgctxt "admin"
 msgid "Discord is required"
-msgstr ""
+msgstr "Discord erforderlich"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
 msgctxt "admin"
 msgid "Only players with running Discord can join"
-msgstr ""
+msgstr "Nur Spieler mit laufendem Discord können beitreten"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
 msgctxt "admin"
 msgid "Download levels from the server"
-msgstr ""
+msgstr "Level vom Server herunterladen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
 msgctxt "admin"
 msgid "Players who don't have a level get it from the server"
-msgstr ""
+msgstr "Spieler, die ein Level nicht haben, bekommen es vom Server"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
 msgctxt "admin"
 msgid "Largest uploaded level pack"
-msgstr ""
+msgstr "Maximale Größe von Levelpaketen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
 msgctxt "admin"
 msgid "Megabytes, 0 doesn't let admins upload level packs"
-msgstr ""
+msgstr "Megabyte, bei 0 können Admins keine Levelpakete hochladen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:139
 msgctxt "admin"
 msgid "Kick players without scripts"
-msgstr ""
+msgstr "Spieler ohne Skripte kicken"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:139
 msgctxt "admin"
@@ -20030,72 +20095,79 @@ msgid ""
 "Otherwise players whose game can't run scripts only watch levels with a "
 "script"
 msgstr ""
+"Sonst schauen Spieler, deren Spiel keine Skripte ausführen kann, bei Leveln "
+"mit Skript nur zu"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:140
 msgctxt "admin"
 msgid "Cheats"
-msgstr ""
+msgstr "Cheats"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:140
 msgctxt "admin"
 msgid "Admins can use them in any game mode, other players only in Cooperation"
 msgstr ""
+"Admins können sie in jedem Spielmodus verwenden, andere Spieler nur in "
+"Kooperation"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:141
 msgctxt "admin"
 msgid "Kick cheaters"
-msgstr ""
+msgstr "Cheater kicken"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:141
 msgctxt "admin"
 msgid ""
 "Otherwise players who move in an impossible way are only reported to admins"
 msgstr ""
+"Sonst werden Spieler, die sich auf unmögliche Weise bewegen, nur den Admins "
+"gemeldet"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:143
 msgctxt "admin"
 msgid "Playlist in random order"
-msgstr ""
+msgstr "Playlist in zufälliger Reihenfolge"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:144
 msgctxt "admin"
 msgid "Reforged gameplay"
-msgstr ""
+msgstr "Überarbeitetes Gameplay"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
 msgctxt "admin"
 msgid "Ledge climbing"
-msgstr ""
+msgstr "Kantenklettern"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
 msgctxt "admin"
 msgid "Follows the reforged gameplay if it isn't set"
 msgstr ""
+"Richtet sich nach dem überarbeiteten Gameplay, wenn es nicht gesetzt ist"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:146
 msgctxt "admin"
 msgid "Time limit"
-msgstr ""
+msgstr "Zeitlimit"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:146
 msgctxt "admin"
 msgid "Seconds, 0 for no limit"
-msgstr ""
+msgstr "Sekunden, 0 für kein Limit"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
 msgctxt "admin"
 msgid "Time before the round"
-msgstr ""
+msgstr "Zeit vor der Runde"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
 msgctxt "admin"
 msgid "Seconds before the countdown"
-msgstr ""
+msgstr "Sekunden vor dem Countdown"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
 msgctxt "admin"
 msgid "Overtime"
-msgstr ""
+msgstr "Verlängerung"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
 msgctxt "admin"
@@ -20103,37 +20175,41 @@ msgid ""
 "Seconds, in Race it's the time the others get to finish, -1 lets the game "
 "mode decide"
 msgstr ""
+"Sekunden, in Rennen ist es die Zeit, in der die anderen ins Ziel kommen "
+"können, bei -1 entscheidet der Spielmodus"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
 msgctxt "admin"
 msgid "Points to win the championship"
-msgstr ""
+msgstr "Punkte für den Meisterschaftssieg"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
 msgctxt "admin"
 msgid ""
 "A player gets at most 20 points in a round, 0 turns the championship off"
 msgstr ""
+"Ein Spieler bekommt höchstens 20 Punkte pro Runde, 0 schaltet die "
+"Meisterschaft aus"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:150
 msgctxt "admin"
 msgid "Minimap"
-msgstr ""
+msgstr "Minikarte"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
 msgctxt "admin"
 msgid "Larger view"
-msgstr ""
+msgstr "Größere Ansicht"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
 msgctxt "admin"
 msgid "Players with a large enough display see more of the level"
-msgstr ""
+msgstr "Spieler mit ausreichend großem Bildschirm sehen mehr vom Level"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
 msgctxt "admin"
 msgid "Score to win"
-msgstr ""
+msgstr "Punktzahl zum Sieg"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
 msgctxt "admin"
@@ -20141,188 +20217,197 @@ msgid ""
 "Kills, or points in modes that count them, with elimination it's the number "
 "of lives"
 msgstr ""
+"Abschüsse, oder Punkte in Modi, die sie zählen, bei Eliminierung ist es die "
+"Anzahl der Leben"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:153
 msgctxt "admin"
 msgid "Laps to win"
-msgstr ""
+msgstr "Rennrunden zum Sieg"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
 msgctxt "admin"
 msgid "Treasure to win"
-msgstr ""
+msgstr "Schatz zum Sieg"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
 msgctxt "admin"
 msgid "0 chooses it by how much there is in the level"
-msgstr ""
+msgstr "0 wählt ihn danach, wie viel es im Level gibt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
 msgctxt "admin"
 msgid "Elimination"
-msgstr ""
+msgstr "Eliminierung"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
 msgctxt "admin"
 msgid "Every player has a limited number of lives, the last one standing wins"
 msgstr ""
+"Jeder Spieler hat eine begrenzte Anzahl an Leben, der letzte verbleibende "
+"gewinnt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:156
 msgctxt "admin"
 msgid "Lives of a player"
-msgstr ""
+msgstr "Leben eines Spielers"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:157
 msgctxt "admin"
 msgid "Lives of a team"
-msgstr ""
+msgstr "Leben eines Teams"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
 msgctxt "admin"
 msgid "Team players with lives"
-msgstr ""
+msgstr "Teamspieler mit Leben"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
 msgctxt "admin"
 msgid "How many players of a team can have lives at once"
-msgstr ""
+msgstr "Wie viele Spieler eines Teams gleichzeitig Leben haben können"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
 msgctxt "admin"
 msgid "Late players can play"
-msgstr ""
+msgstr "Nachzügler können spielen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
 msgctxt "admin"
 msgid ""
 "Otherwise players who join a running round are out, or zombies in Pestilence"
 msgstr ""
+"Sonst sind Spieler, die einer laufenden Runde beitreten, raus, oder in "
+"Pestilence Zombies"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:160
 msgctxt "admin"
 msgid "Health"
-msgstr ""
+msgstr "Gesundheit"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:160
 msgctxt "admin"
 msgid "-1 lets the game mode decide"
-msgstr ""
+msgstr "Bei -1 entscheidet der Spielmodus"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
 msgctxt "admin"
 msgid "Invulnerable after spawning"
-msgstr ""
+msgstr "Unverwundbar nach dem Erscheinen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
 msgctxt "admin"
 msgid "Seconds in which nobody can hurt the player"
-msgstr ""
+msgstr "Sekunden, in denen niemand den Spieler verletzen kann"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
 msgctxt "admin"
 msgid "Amplified damage"
-msgstr ""
+msgstr "Verstärkter Schaden"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
 msgctxt "admin"
 msgid "Every shot takes one more heart"
-msgstr ""
+msgstr "Jeder Schuss kostet ein Herz mehr"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
 msgctxt "admin"
 msgid "Players bump into each other"
-msgstr ""
+msgstr "Spieler stoßen zusammen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
 msgctxt "admin"
 msgid "Otherwise they pass through each other"
-msgstr ""
+msgstr "Sonst gehen sie durch andere hindurch"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:164
 msgctxt "admin"
 msgid "Players can stand on others"
-msgstr ""
+msgstr "Spieler können auf anderen stehen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
 msgctxt "admin"
 msgid "Own deaths cost a point"
-msgstr ""
+msgstr "Eigene Tode kosten einen Punkt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
 msgctxt "admin"
 msgid "Also on spikes or by an enemy"
-msgstr ""
+msgstr "Auch durch Stacheln oder einen Gegner"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
 msgctxt "admin"
 msgid "Own death takes a team point"
-msgstr ""
+msgstr "Eigener Tod kostet einen Teampunkt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:167
 msgctxt "admin"
 msgid "Otherwise the other teams get one"
-msgstr ""
+msgstr "Sonst bekommen die anderen Teams einen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:167
 msgctxt "admin"
 msgid "Killing a teammate takes a team point"
-msgstr ""
+msgstr "Einen Teamkameraden zu töten kostet einen Teampunkt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:168
 msgctxt "admin"
 msgid "Number of teams"
-msgstr ""
+msgstr "Anzahl der Teams"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
 msgctxt "admin"
 msgid "Balance teams"
-msgstr ""
+msgstr "Teams ausbalancieren"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
 msgctxt "admin"
 msgid "Players are moved to another team when the teams become uneven"
 msgstr ""
+"Spieler werden in ein anderes Team verschoben, wenn die Teams ungleich werden"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
 msgctxt "admin"
 msgid "Allowed difference of teams"
-msgstr ""
+msgstr "Erlaubter Unterschied der Teams"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
 msgctxt "admin"
 msgid "How many more players a team can have before the teams are balanced"
 msgstr ""
+"Wie viele Spieler ein Team mehr haben kann, bevor die Teams ausbalanciert "
+"werden"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:171
 msgctxt "admin"
 msgid "Players choose their team"
-msgstr ""
+msgstr "Spieler wählen ihr Team"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
 msgctxt "admin"
 msgid "Friendly fire"
-msgstr ""
+msgstr "Friendly Fire"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
 msgctxt "admin"
 msgid "Players of the same team can hurt each other"
-msgstr ""
+msgstr "Spieler desselben Teams können einander verletzen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
 msgctxt "admin"
 msgid "Team colors"
-msgstr ""
+msgstr "Teamfarben"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
 msgctxt "admin"
 msgid "Players have the color of their team"
-msgstr ""
+msgstr "Spieler haben die Farbe ihres Teams"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
 msgctxt "admin"
 msgid "All teams start over"
-msgstr ""
+msgstr "Alle Teams beginnen von vorn"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
 msgctxt "admin"
@@ -20330,11 +20415,13 @@ msgid ""
 "After a capture in Death Capture The Flag, or a point in Jailbreak, "
 "otherwise only the losing ones"
 msgstr ""
+"Nach einer Eroberung in Death Capture The Flag oder einem Punkt in "
+"Jailbreak, sonst nur die unterlegenen"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
 msgctxt "admin"
 msgid "Pass to teammates"
-msgstr ""
+msgstr "An Teamkameraden übergeben"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
 msgctxt "admin"
@@ -20342,249 +20429,255 @@ msgid ""
 "An injured player passes the flag or the gems to a nearby teammate with full "
 "health"
 msgstr ""
+"Ein verletzter Spieler übergibt die Flagge oder die Edelsteine an einen "
+"nahen Teamkameraden mit voller Gesundheit"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
 msgctxt "admin"
 msgid "Flag can't be taken after spawning"
-msgstr ""
+msgstr "Keine Flagge nach Erscheinen des Spielers"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
 msgctxt "admin"
 msgid "Seconds"
-msgstr ""
+msgstr "Sekunden"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:177
 msgctxt "admin"
 msgid "Extra dropped gems"
-msgstr ""
+msgstr "Zusätzlich verlorene Edelsteine"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:177
 msgctxt "admin"
 msgid "How many gems a roasted player drops on top of the carried ones"
 msgstr ""
+"Wie viele Edelsteine ein gerösteter Spieler zusätzlich zu den getragenen "
+"fallen lässt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:178
 msgctxt "admin"
 msgid "Gems go to the attacker"
-msgstr ""
+msgstr "Edelsteine gehen an den Angreifer"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:178
 msgctxt "admin"
 msgid "Dropped gems go straight to the player who roasted the other one"
 msgstr ""
+"Fallen gelassene Edelsteine gehen direkt an den Spieler, der den anderen "
+"geröstet hat"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:179
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:338
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:354
 msgctxt "admin"
 msgid "Address"
-msgstr ""
+msgstr "Adresse"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:179
 msgctxt "admin"
 msgid "Events are posted there, e.g. into a Discord channel"
-msgstr ""
+msgstr "Ereignisse werden dort gepostet, z. B. in einem Discord-Kanal"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:180
 msgctxt "admin"
 msgid "Events"
-msgstr ""
+msgstr "Ereignisse"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:225
 msgid "Unknown"
-msgstr ""
+msgstr "Unbekannt"
 
 #. TRANSLATORS: Meanings of a number in options of a server
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:234
 msgctxt "admin"
 msgid "No limit"
-msgstr ""
+msgstr "Kein Limit"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:237
 msgctxt "admin"
 msgid "Never"
-msgstr ""
+msgstr "Nie"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:240
 msgctxt "admin"
 msgid "Turned off"
-msgstr ""
+msgstr "Ausgeschaltet"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:243
 msgctxt "admin"
 msgid "By the level"
-msgstr ""
+msgstr "Je nach Level"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:246
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:267
 msgctxt "admin"
 msgid "By the game mode"
-msgstr ""
+msgstr "Je nach Spielmodus"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:249
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:258
 msgctxt "admin"
 msgid "None"
-msgstr ""
+msgstr "Keine"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:258
 msgctxt "admin"
 msgid "New one"
-msgstr ""
+msgstr "Neuer Wert"
 
 #. TRANSLATORS: Number of events that are posted to a webhook
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:293
 #, c++-format
 msgctxt "admin"
 msgid "{} of {}"
-msgstr ""
+msgstr "{} von {}"
 
 #. TRANSLATORS: Whether a password or an address of a webhook is set, its value is never shown
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:347
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:561
 msgctxt "admin"
 msgid "Set"
-msgstr ""
+msgstr "Gesetzt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:347
 msgctxt "admin"
 msgid "Not set"
-msgstr ""
+msgstr "Nicht gesetzt"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:350
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:416
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:47
 msgctxt "admin"
 msgid "Change..."
-msgstr ""
+msgstr "Ändern..."
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:453
 msgctxt "admin"
 msgid "Choose..."
-msgstr ""
+msgstr "Auswählen..."
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:477
 msgctxt "admin"
 msgid "This isn't a valid address"
-msgstr ""
+msgstr "Das ist keine gültige Adresse"
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:557
 msgctxt "admin"
 msgid "New value"
-msgstr ""
+msgstr "Neuer Wert"
 
 #. TRANSLATORS: Page of the administration panel with options of the server
 #: Sources/Jazz2/UI/Administration/OptionsPage.cpp:31
 msgctxt "admin"
 msgid "Options"
-msgstr ""
+msgstr "Optionen"
 
 #. TRANSLATORS: Shows only options that are set in the configuration file, the rest has default values
 #: Sources/Jazz2/UI/Administration/OptionsPage.cpp:44
 msgctxt "admin"
 msgid "Only set ones"
-msgstr ""
+msgstr "Nur gesetzte"
 
 #. TRANSLATORS: Where a value of an option comes from, {} is name of an included file
 #: Sources/Jazz2/UI/Administration/OptionsPage.cpp:67
 #, c++-format
 msgctxt "admin"
 msgid "from {}"
-msgstr ""
+msgstr "aus {}"
 
 #: Sources/Jazz2/UI/Administration/OptionsPage.cpp:75
 msgctxt "admin"
 msgid "Use the default value"
-msgstr ""
+msgstr "Standardwert verwenden"
 
 #. TRANSLATORS: Page of the administration panel with the state of the server
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:33
 msgctxt "admin"
 msgid "Overview"
-msgstr ""
+msgstr "Übersicht"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:50
 #, c++-format
 msgctxt "admin"
 msgid "{} (private)"
-msgstr ""
+msgstr "{} (privat)"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:52
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:412
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:43
 msgctxt "admin"
 msgid "Level"
-msgstr ""
+msgstr "Level"
 
 #. TRANSLATORS: Page of the administration panel with the running round
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:55
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:36
 msgctxt "admin"
 msgid "Round"
-msgstr ""
+msgstr "Runde"
 
 #. TRANSLATORS: State of the playlist if the level was chosen without it
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:59
 msgctxt "admin"
 msgid "Not used"
-msgstr ""
+msgstr "Nicht verwendet"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:61
 msgctxt "admin"
 msgid "Running for"
-msgstr ""
+msgstr "Laufzeit"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:62
 msgctxt "admin"
 msgid "Load"
-msgstr ""
+msgstr "Auslastung"
 
 #. TRANSLATORS: Load of the server, {} is time in milliseconds
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:64
 #, c++-format
 msgctxt "admin"
 msgid "{:.1f} ms per frame"
-msgstr ""
+msgstr "{:.1f} ms pro Frame"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:66
 msgctxt "admin"
 msgid "Traffic"
-msgstr ""
+msgstr "Datenverkehr"
 
 #. TRANSLATORS: Traffic of the server since it was started, {} are numbers of megabytes
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:68
 #, c++-format
 msgctxt "admin"
 msgid "{:.1f} MB received, {:.1f} MB sent"
-msgstr ""
+msgstr "{:.1f} MB empfangen, {:.1f} MB gesendet"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:70
 msgctxt "admin"
 msgid "Version"
-msgstr ""
+msgstr "Version"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:71
 msgctxt "admin"
 msgid "Addresses"
-msgstr ""
+msgstr "Adressen"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:74
 msgctxt "admin"
 msgid "Configuration"
-msgstr ""
+msgstr "Konfiguration"
 
 #. TRANSLATORS: Button, the admin watches the others then
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:80
 msgctxt "admin"
 msgid "Spectate"
-msgstr ""
+msgstr "Zuschauen"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:85
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:86
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:87
 msgctxt "admin"
 msgid "Log Out"
-msgstr ""
+msgstr "Abmelden"
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:87
 msgctxt "admin"
@@ -20592,26 +20685,29 @@ msgid ""
 "You'll stay in the game as an ordinary player.\n"
 "Type /admin in the console to log in again."
 msgstr ""
+"Du bleibst als normaler Spieler im Spiel.\n"
+"Gib /admin in der Konsole ein, um dich wieder anzumelden."
 
 #. TRANSLATORS: Warning in the administration panel, keep $include as it is
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:144
 msgctxt "admin"
 msgid "A file loaded by $include can't be read, what it holds is missing."
 msgstr ""
+"Eine per $include geladene Datei kann nicht gelesen werden, ihr Inhalt fehlt."
 
 #. TRANSLATORS: Warning in the administration panel, {} is what is in the list of banned addresses
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:148
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" isn't a valid address, nobody is banned by it."
-msgstr ""
+msgstr "\"{}\" ist keine gültige Adresse, niemand wird dadurch gebannt."
 
 #. TRANSLATORS: Warning in the administration panel, {} is name of a level
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:155
 #, c++-format
 msgctxt "admin"
 msgid "Level \"{}\" from the playlist doesn't exist."
-msgstr ""
+msgstr "Das Level \"{}\" aus der Playlist existiert nicht."
 
 #. TRANSLATORS: Warning in the administration panel after a few names of levels, {} is how many more there are
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:164
@@ -20619,61 +20715,61 @@ msgstr ""
 msgctxt "admin"
 msgid "{} more level doesn't exist."
 msgid_plural "{} more levels don't exist."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} weiteres Level existiert nicht."
+msgstr[1] "{} weitere Level existieren nicht."
 
 #. TRANSLATORS: Size of a level pack
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:23
 #, c++-format
 msgctxt "admin"
 msgid "{} kB"
-msgstr ""
+msgstr "{} kB"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:23
 #, c++-format
 msgctxt "admin"
 msgid "{:.1f} MB"
-msgstr ""
+msgstr "{:.1f} MB"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:69
 msgctxt "admin"
 msgid "Level packs can't be installed on this server"
-msgstr ""
+msgstr "Auf diesem Server können keine Levelpakete installiert werden"
 
 #. TRANSLATORS: Button that offers where a level pack can be installed from
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:91
 msgctxt "admin"
 msgid "Install"
-msgstr ""
+msgstr "Installieren"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:94
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:296
 msgctxt "admin"
 msgid "Add to Playlist..."
-msgstr ""
+msgstr "Zur Playlist hinzufügen..."
 
 #. TRANSLATORS: What is being done with a level pack, {} are its name and number of percents
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:178
 #, c++-format
 msgctxt "admin"
 msgid "Installing \"{}\" - {}%"
-msgstr ""
+msgstr "\"{}\" wird installiert - {}%"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:178
 #, c++-format
 msgctxt "admin"
 msgid "Uploading \"{}\" - {}%"
-msgstr ""
+msgstr "\"{}\" wird hochgeladen - {}%"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:204
 msgctxt "admin"
 msgid "No level packs are installed"
-msgstr ""
+msgstr "Keine Levelpakete installiert"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:212
 msgctxt "admin"
 msgid "From This Device..."
-msgstr ""
+msgstr "Von diesem Gerät..."
 
 #. TRANSLATORS: Archive with a level pack on the server, {} are its name and size
 #. TRANSLATORS: Saved playlist, {} are its name and number of its rounds
@@ -20682,44 +20778,44 @@ msgstr ""
 #, c++-format
 msgctxt "admin"
 msgid "{} ({})"
-msgstr ""
+msgstr "{} ({})"
 
 #. TRANSLATORS: Shown in a menu instead of archives with level packs, keep the name of the folder as it is
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:226
 msgctxt "admin"
 msgid "No archives in LevelPacks/Archives of the server"
-msgstr ""
+msgstr "Keine Archive in LevelPacks/Archives des Servers"
 
 #. TRANSLATORS: Name of a place in the file dialog, the folder with downloaded files
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:245
 msgctxt "admin"
 msgid "Downloads"
-msgstr ""
+msgstr "Downloads"
 
 #. TRANSLATORS: Name of a place in the file dialog, the folder of the user
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:248
 msgctxt "admin"
 msgid "Home"
-msgstr ""
+msgstr "Persönlicher Ordner"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:250
 msgctxt "admin"
 msgid "Install Level Pack"
-msgstr ""
+msgstr "Levelpaket installieren"
 
 #. TRANSLATORS: {} is number of megabytes
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:254
 #, c++-format
 msgctxt "admin"
 msgid "The archive is too large, the server takes at most {} MB"
-msgstr ""
+msgstr "Das Archiv ist zu groß, der Server akzeptiert höchstens {} MB"
 
 #. TRANSLATORS: Question in a window, {} is name of a level pack
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:277
 #, c++-format
 msgctxt "admin"
 msgid "Remove the level pack \"{}\"?"
-msgstr ""
+msgstr "Levelpaket \"{}\" entfernen?"
 
 #. TRANSLATORS: Follows a question whether to remove a level pack, {} is number of rounds
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:280
@@ -20727,62 +20823,64 @@ msgstr ""
 msgctxt "admin"
 msgid "{} round of the playlist uses it, it will be skipped."
 msgid_plural "{} rounds of the playlist use it, they will be skipped."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Runde der Playlist verwendet es, sie wird übersprungen."
+msgstr[1] "{} Runden der Playlist verwenden es, sie werden übersprungen."
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:284
 msgctxt "admin"
 msgid "The level pack was removed"
-msgstr ""
+msgstr "Das Levelpaket wurde entfernt"
 
 #. TRANSLATORS: Messages after a level pack was installed or not, {} is name of the archive
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:310
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" was installed"
-msgstr ""
+msgstr "\"{}\" wurde installiert"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:311
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" wasn't installed, it was cancelled"
-msgstr ""
+msgstr "\"{}\" wurde nicht installiert, der Vorgang wurde abgebrochen"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:312
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" isn't a valid ZIP archive"
-msgstr ""
+msgstr "\"{}\" ist kein gültiges ZIP-Archiv"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:313
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" contains no levels"
-msgstr ""
+msgstr "\"{}\" enthält keine Level"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:314
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" contains different files of the same name"
-msgstr ""
+msgstr "\"{}\" enthält verschiedene Dateien mit demselben Namen"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:315
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" contains too large files"
-msgstr ""
+msgstr "\"{}\" enthält zu große Dateien"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:316
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" can't be saved, the reason is in the log of the server"
 msgstr ""
+"\"{}\" kann nicht gespeichert werden, der Grund steht im Protokoll des "
+"Servers"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:317
 #, c++-format
 msgctxt "admin"
 msgid "\"{}\" can't be installed right now"
-msgstr ""
+msgstr "\"{}\" kann im Moment nicht installiert werden"
 
 #. TRANSLATORS: Mark of a level pack when one of its levels is being played
 #. TRANSLATORS: Mark of the entry of the playlist that is being played
@@ -20790,23 +20888,23 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:670
 msgctxt "admin"
 msgid "Playing"
-msgstr ""
+msgstr "Wird gespielt"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:337
 #, c++-format
 msgctxt "admin"
 msgid "{} level"
 msgid_plural "{} levels"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Level"
+msgstr[1] "{} Level"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:339
 #, c++-format
 msgctxt "admin"
 msgid "{} episode"
 msgid_plural "{} episodes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Episode"
+msgstr[1] "{} Episoden"
 
 #. TRANSLATORS: How many entries of the playlist use a level pack
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:343
@@ -20814,13 +20912,13 @@ msgstr[1] ""
 msgctxt "admin"
 msgid "{} round of the playlist"
 msgid_plural "{} rounds of the playlist"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Runde der Playlist"
+msgstr[1] "{} Runden der Playlist"
 
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:346
 msgctxt "admin"
 msgid "with scripts"
-msgstr ""
+msgstr "mit Skripten"
 
 #. TRANSLATORS: Levels of a level pack need files that are neither in the pack nor in the game, {} is their number
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:353
@@ -20828,37 +20926,37 @@ msgstr ""
 msgctxt "admin"
 msgid "{} file is missing"
 msgid_plural "{} files are missing"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Datei fehlt"
+msgstr[1] "{} Dateien fehlen"
 
 #. TRANSLATORS: Choice of how long a ban or a mute lasts that doesn't change it, {} is time (e.g. "1d 5h")
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:60
 #, c++-format
 msgctxt "admin"
 msgid "Unchanged - {} left"
-msgstr ""
+msgstr "Unverändert - noch {}"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:60
 msgctxt "admin"
 msgid "Unchanged"
-msgstr ""
+msgstr "Unverändert"
 
 #. TRANSLATORS: Choices of how long a mute or a ban lasts in the administration panel
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:66
 msgctxt "admin"
 msgid "Until the server is stopped"
-msgstr ""
+msgstr "Bis der Server gestoppt wird"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:66
 msgctxt "admin"
 msgid "Forever"
-msgstr ""
+msgstr "Für immer"
 
 #. TRANSLATORS: Label of how long a ban or a mute lasts
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:69
 msgctxt "admin"
 msgid "Duration"
-msgstr ""
+msgstr "Dauer"
 
 #. TRANSLATORS: Notice in the administration panel, {} are names of files, keep $include as it is
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:149
@@ -20868,45 +20966,48 @@ msgid ""
 "The configuration includes {} by $include. These files are never changed "
 "here, what you change is written into the main one and has priority."
 msgstr ""
+"Die Konfiguration bindet {} per $include ein. Diese Dateien werden hier nie "
+"geändert, deine Änderungen werden in die Hauptdatei geschrieben und haben "
+"Vorrang."
 
 #. TRANSLATORS: States of the round in the administration panel
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:160
 msgctxt "admin"
 msgid "Begins soon"
-msgstr ""
+msgstr "Beginnt bald"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:161
 msgctxt "admin"
 msgid "Waiting for more players"
-msgstr ""
+msgstr "Warten auf weitere Spieler"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:164
 msgctxt "admin"
 msgid "Countdown"
-msgstr ""
+msgstr "Countdown"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:165
 msgctxt "admin"
 msgid "Running"
-msgstr ""
+msgstr "Läuft"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:167
 msgctxt "admin"
 msgid "Ended"
-msgstr ""
+msgstr "Beendet"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:168
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:218
 msgctxt "admin"
 msgid "Loading"
-msgstr ""
+msgstr "Lädt"
 
 #. TRANSLATORS: State of the round, first {} is the state, second {} is the time left (e.g. "1m 30s")
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:171
 #, c++-format
 msgctxt "admin"
 msgid "{} - {} left"
-msgstr ""
+msgstr "{} - noch {}"
 
 #. TRANSLATORS: Question in a window, {} is player name
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:191
@@ -20915,239 +21016,239 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:72
 msgctxt "admin"
 msgid "Kick"
-msgstr ""
+msgstr "Kicken"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:191
 #, c++-format
 msgctxt "admin"
 msgid "Disconnect \"{}\" from the server? They can come back right away."
-msgstr ""
+msgstr "\"{}\" vom Server trennen? Eine Rückkehr ist sofort möglich."
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:193
 msgctxt "admin"
 msgid "The player was kicked"
-msgstr ""
+msgstr "Der Spieler wurde gekickt"
 
 #. TRANSLATORS: Item in the menu of a player in the administration panel, the admin spectates and follows the player then
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:215
 msgctxt "admin"
 msgid "Watch"
-msgstr ""
+msgstr "Beobachten"
 
 #. TRANSLATORS: Items in the menu of a player in the administration panel
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:221
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:62
 msgctxt "admin"
 msgid "Message..."
-msgstr ""
+msgstr "Nachricht..."
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:222
 msgctxt "admin"
 msgid "Unmute"
-msgstr ""
+msgstr "Stummschaltung aufheben"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:222
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:65
 msgctxt "admin"
 msgid "Mute..."
-msgstr ""
+msgstr "Stummschalten..."
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:224
 msgctxt "admin"
 msgid "Move to Team"
-msgstr ""
+msgstr "In Team verschieben"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:231
 msgctxt "admin"
 msgid "The player was moved"
-msgstr ""
+msgstr "Der Spieler wurde verschoben"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:238
 msgctxt "admin"
 msgid "Focus All Spectators"
-msgstr ""
+msgstr "Allen Zuschauern zeigen"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:239
 msgctxt "admin"
 msgid "All spectators watch the player now"
-msgstr ""
+msgstr "Alle Zuschauer sehen jetzt diesem Spieler zu"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:241
 msgctxt "admin"
 msgid "Release Spectators"
-msgstr ""
+msgstr "Zuschauer freigeben"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:242
 msgctxt "admin"
 msgid "Spectators can watch whomever they want"
-msgstr ""
+msgstr "Zuschauer können zusehen, wem sie wollen"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:245
 msgctxt "admin"
 msgid "Kill"
-msgstr ""
+msgstr "Töten"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:246
 msgctxt "admin"
 msgid "The player was killed"
-msgstr ""
+msgstr "Der Spieler wurde getötet"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:250
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:73
 msgctxt "admin"
 msgid "Ban..."
-msgstr ""
+msgstr "Bannen..."
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:253
 msgctxt "admin"
 msgid "Log Out as Admin"
-msgstr ""
+msgstr "Als Admin abmelden"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:259
 msgctxt "admin"
 msgid "Copy ID"
-msgstr ""
+msgstr "ID kopieren"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:261
 msgctxt "admin"
 msgid "Copy Address"
-msgstr ""
+msgstr "Adresse kopieren"
 
 #. TRANSLATORS: Title of a window, {} is player name
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:272
 #, c++-format
 msgctxt "admin"
 msgid "Message for \"{}\""
-msgstr ""
+msgstr "Nachricht an \"{}\""
 
 #. TRANSLATORS: Hint in an empty box
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:277
 msgctxt "admin"
 msgid "Only this player will see it"
-msgstr ""
+msgstr "Nur dieser Spieler wird sie sehen"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:280
 msgctxt "admin"
 msgid "Send"
-msgstr ""
+msgstr "Senden"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:284
 msgctxt "admin"
 msgid "The message was sent"
-msgstr ""
+msgstr "Die Nachricht wurde gesendet"
 
 #. TRANSLATORS: Title of a window, {} is player name
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:294
 #, c++-format
 msgctxt "admin"
 msgid "Mute \"{}\""
-msgstr ""
+msgstr "\"{}\" stummschalten"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:303
 msgctxt "admin"
 msgid "The player will see it"
-msgstr ""
+msgstr "Der Spieler wird ihn sehen"
 
 #. TRANSLATORS: Button, the player can't write messages then
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:307
 msgctxt "admin"
 msgid "Mute"
-msgstr ""
+msgstr "Stummschalten"
 
 #. TRANSLATORS: Title of a window, {} is player name
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:325
 #, c++-format
 msgctxt "admin"
 msgid "Ban \"{}\""
-msgstr ""
+msgstr "\"{}\" bannen"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:339
 msgctxt "admin"
 msgid "Player and address"
-msgstr ""
+msgstr "Spieler und Adresse"
 
 #. TRANSLATORS: Label of what is banned, the player or the address
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:343
 msgctxt "admin"
 msgid "What"
-msgstr ""
+msgstr "Was bannen"
 
 #. TRANSLATORS: Button, the player is disconnected and can't come back
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:366
 msgctxt "admin"
 msgid "Ban"
-msgstr ""
+msgstr "Bannen"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:373
 msgctxt "admin"
 msgid "The player was banned"
-msgstr ""
+msgstr "Der Spieler wurde gebannt"
 
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:377
 msgctxt "admin"
 msgid "The address was banned"
-msgstr ""
+msgstr "Die Adresse wurde gebannt"
 
 #. TRANSLATORS: Hint in the empty box above the list of players
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:41
 msgctxt "admin"
 msgid "Search by name, ID or address"
-msgstr ""
+msgstr "Nach Name, ID oder Adresse suchen"
 
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:49
 msgctxt "admin"
 msgid "Nobody is here"
-msgstr ""
+msgstr "Niemand ist hier"
 
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:77
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:85
 msgctxt "admin"
 msgid "More"
-msgstr ""
+msgstr "Mehr"
 
 #. TRANSLATORS: When a player left the server, {} is time (e.g. "5m 10s")
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:188
 #, c++-format
 msgctxt "admin"
 msgid "Left {} ago"
-msgstr ""
+msgstr "Vor {} gegangen"
 
 #. TRANSLATORS: Mark of the player who runs the server
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:191
 msgctxt "admin"
 msgid "This server"
-msgstr ""
+msgstr "Dieser Server"
 
 #. TRANSLATORS: Marks next to a name in the list of players, keep them short
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:205
 msgctxt "admin"
 msgid "Admin"
-msgstr ""
+msgstr "Admin"
 
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:206
 msgctxt "admin"
 msgid "Muted"
-msgstr ""
+msgstr "Stumm"
 
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:207
 #, c++-format
 msgctxt "admin"
 msgid "Suspicious {}%"
-msgstr ""
+msgstr "Verdächtig {}%"
 
 #. TRANSLATORS: Statistics of a player, {} are kills, deaths and points
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:226
 #, c++-format
 msgctxt "admin"
 msgid "{} / {}, {} points"
-msgstr ""
+msgstr "{} / {}, {} Punkte"
 
 #. TRANSLATORS: How long a player did nothing, {} is time (e.g. "5m 10s")
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:230
 #, c++-format
 msgctxt "admin"
 msgid "idle {}"
-msgstr ""
+msgstr "inaktiv {}"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:42
 msgctxt "admin"
@@ -21155,44 +21256,46 @@ msgid ""
 "The playlist is too long to be shown, it can be changed only in the "
 "configuration file"
 msgstr ""
+"Die Playlist ist zu lang, um sie anzuzeigen, sie kann nur in der "
+"Konfigurationsdatei geändert werden"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:46
 msgctxt "admin"
 msgid "Saved playlists"
-msgstr ""
+msgstr "Gespeicherte Playlists"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:49
 msgctxt "admin"
 msgid "Random order"
-msgstr ""
+msgstr "Zufällige Reihenfolge"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:75
 msgctxt "admin"
 msgid "The playlist is empty"
-msgstr ""
+msgstr "Die Playlist ist leer"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:82
 msgctxt "admin"
 msgid "Move up"
-msgstr ""
+msgstr "Nach oben verschieben"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:84
 msgctxt "admin"
 msgid "Move down"
-msgstr ""
+msgstr "Nach unten verschieben"
 
 #. TRANSLATORS: Titles of a window, {} is number of entries of the playlist
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:390
 #, c++-format
 msgctxt "admin"
 msgid "Round {}"
-msgstr ""
+msgstr "Runde {}"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:390
 #, c++-format
 msgctxt "admin"
 msgid "{} rounds"
-msgstr ""
+msgstr "{} Runden"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:407
 msgctxt "admin"
@@ -21200,171 +21303,176 @@ msgid ""
 "Somebody else changed the playlist meanwhile, close this window and choose "
 "the round again"
 msgstr ""
+"Jemand anderes hat die Playlist inzwischen geändert, schließe dieses Fenster "
+"und wähle die Runde erneut"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:426
 msgctxt "admin"
 msgid "What isn't set here is taken from the options of the server"
 msgstr ""
+"Was hier nicht gesetzt ist, wird aus den Optionen des Servers übernommen"
 
 #. TRANSLATORS: Shows also options the current game mode doesn't use
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:428
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:75
 msgctxt "admin"
 msgid "Show all"
-msgstr ""
+msgstr "Alle anzeigen"
 
 #. TRANSLATORS: Several rounds are edited at once and each has another value of the option
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:475
 msgctxt "admin"
 msgid "not the same"
-msgstr ""
+msgstr "unterschiedlich"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:492
 msgctxt "admin"
 msgid "Use the value of the server"
-msgstr ""
+msgstr "Wert des Servers verwenden"
 
 #. TRANSLATORS: Items in the menu of an entry of the playlist
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:513
 msgctxt "admin"
 msgid "Play Now"
-msgstr ""
+msgstr "Jetzt spielen"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:515
 msgctxt "admin"
 msgid "Duplicate"
-msgstr ""
+msgstr "Duplizieren"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:518
 msgctxt "admin"
 msgid "Select All"
-msgstr ""
+msgstr "Alles auswählen"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:538
 msgctxt "admin"
 msgid "Apply the changes of the playlist first"
-msgstr ""
+msgstr "Übernimm zuerst die Änderungen der Playlist"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:541
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:62
 msgctxt "admin"
 msgid "The round begins"
-msgstr ""
+msgstr "Die Runde beginnt"
 
 #. TRANSLATORS: What can be done with a saved playlist
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:559
 msgctxt "admin"
 msgid "Use Instead of This One"
-msgstr ""
+msgstr "Statt dieser verwenden"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:560
 msgctxt "admin"
 msgid "Add to the End"
-msgstr ""
+msgstr "Am Ende hinzufügen"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:562
 msgctxt "admin"
 msgid "Rename..."
-msgstr ""
+msgstr "Umbenennen..."
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:562
 msgctxt "admin"
 msgid "Rename"
-msgstr ""
+msgstr "Umbenennen"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:563
 msgctxt "admin"
 msgid "The playlist was renamed"
-msgstr ""
+msgstr "Die Playlist wurde umbenannt"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:567
 #, c++-format
 msgctxt "admin"
 msgid "Remove the saved playlist \"{}\"?"
-msgstr ""
+msgstr "Gespeicherte Playlist \"{}\" entfernen?"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:568
 msgctxt "admin"
 msgid "The playlist was removed"
-msgstr ""
+msgstr "Die Playlist wurde entfernt"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:578
 msgctxt "admin"
 msgid "Save This One As..."
-msgstr ""
+msgstr "Diese speichern unter..."
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:579
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:618
 msgctxt "admin"
 msgid "Save Playlist"
-msgstr ""
+msgstr "Playlist speichern"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:615
 msgctxt "admin"
 msgid "The playlist was saved"
-msgstr ""
+msgstr "Die Playlist wurde gespeichert"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:618
 #, c++-format
 msgctxt "admin"
 msgid "Replace the saved playlist \"{}\"?"
-msgstr ""
+msgstr "Gespeicherte Playlist \"{}\" ersetzen?"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:618
 msgctxt "admin"
 msgid "Replace"
-msgstr ""
+msgstr "Ersetzen"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:634
 msgctxt "admin"
 msgid "This name can't be used"
-msgstr ""
+msgstr "Dieser Name kann nicht verwendet werden"
 
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:678
 msgctxt "admin"
 msgid "This level doesn't exist, it will be skipped"
-msgstr ""
+msgstr "Dieses Level existiert nicht, es wird übersprungen"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:54
 msgctxt "admin"
 msgid "State"
-msgstr ""
+msgstr "Status"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:61
 msgctxt "admin"
 msgid "Next Round"
-msgstr ""
+msgstr "Nächste Runde"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:61
 msgctxt "admin"
 msgid "The next round begins"
-msgstr ""
+msgstr "Die nächste Runde beginnt"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:62
 msgctxt "admin"
 msgid "Start Now"
-msgstr ""
+msgstr "Jetzt starten"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:64
 msgctxt "admin"
 msgid "End the Vote"
-msgstr ""
+msgstr "Abstimmung beenden"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:64
 msgctxt "admin"
 msgid "The vote was ended"
-msgstr ""
+msgstr "Die Abstimmung wurde beendet"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:67
 msgctxt "admin"
 msgid ""
 "The configuration was changed, the new rules are used from the next round."
 msgstr ""
+"Die Konfiguration wurde geändert, die neuen Regeln gelten ab der nächsten "
+"Runde."
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:71
 msgctxt "admin"
 msgid "Changes made here aren't saved"
-msgstr ""
+msgstr "Hier vorgenommene Änderungen werden nicht gespeichert"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:73
 msgctxt "admin"
@@ -21372,33 +21480,35 @@ msgid ""
 "They're used until the playlist moves on, change the options or the playlist "
 "to keep them"
 msgstr ""
+"Sie gelten, bis die Playlist weitergeht, ändere die Optionen oder die "
+"Playlist, um sie zu behalten"
 
 #. TRANSLATORS: Value of an option in the configuration, if it differs from the one in the running round
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:92
 #, c++-format
 msgctxt "admin"
 msgid "Saved: {}"
-msgstr ""
+msgstr "Gespeichert: {}"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:97
 msgctxt "admin"
 msgid "Use the saved value"
-msgstr ""
+msgstr "Gespeicherten Wert verwenden"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:104
 msgctxt "admin"
 msgid "The round will be restarted"
-msgstr ""
+msgstr "Die Runde wird neu gestartet"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:104
 msgctxt "admin"
 msgid "The round goes on"
-msgstr ""
+msgstr "Die Runde geht weiter"
 
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:190
 msgctxt "admin"
 msgid "The round was changed"
-msgstr ""
+msgstr "Die Runde wurde geändert"
 
 #. TRANSLATORS: Shown in the HUD while spectating in multiplayer, may be followed by the name of the watched player
 #: Sources/Jazz2/UI/HUD.cpp:638
@@ -22463,7 +22573,7 @@ msgstr "Charakter wechseln"
 #. TRANSLATORS: Menu item in pause menu, only for admins of a multiplayer server
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:73
 msgid "Server Administration"
-msgstr ""
+msgstr "Serververwaltung"
 
 #. TRANSLATORS: Menu item in pause menu
 #: Sources/Jazz2/UI/Menu/PauseSection.cpp:95
@@ -22485,6 +22595,12 @@ msgid ""
 "Load a packet driver for your network card before starting the game.\n"
 "\f[c:#707070]{}\f[/c]"
 msgstr ""
+"\f[c:#704a4a]Netzwerk ist nicht verfügbar!\f[/c]\n"
+"\n"
+"\n"
+"Lade einen Pakettreiber für deine Netzwerkkarte, bevor du das Spiel "
+"startest.\n"
+"\f[c:#707070]{}\f[/c]"
 
 #. TRANSLATORS: Menu item in Multiplayer section (join an existing online server)
 #: Sources/Jazz2/UI/Menu/PlayMultiplayerSection.cpp:45
@@ -22856,11 +22972,11 @@ msgstr "Spieler folgen"
 #. TRANSLATORS: Spectator control hints in multiplayer for admins, the view can be zoomed
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:700
 msgid "Right stick: Zoom"
-msgstr ""
+msgstr "Rechter Stick: Zoom"
 
 #: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:700
 msgid "Wheel: Zoom"
-msgstr ""
+msgstr "Mausrad: Zoom"
 
 #. TRANSLATORS: Spectator control hint in multiplayer, shown after the request to join the game was sent
 #. TRANSLATORS: Shown in the middle of the screen while a spectator holds the button to join the game in multiplayer
@@ -23383,6 +23499,12 @@ msgid ""
 "It may have been installed again, or somebody may be pretending to be it.\n"
 "Nothing was sent to it yet, not even the password."
 msgstr ""
+"\f[c:#704a4a]Unter dieser Adresse befindet sich jetzt ein anderer Server!\f[/"
+"c]\n"
+"\n"
+"\n"
+"Er wurde vielleicht neu installiert, oder jemand gibt sich für ihn aus.\n"
+"Es wurde noch nichts an ihn gesendet, nicht einmal das Passwort."
 
 #. TRANSLATORS: Hint below the question, "Fire" and "Menu" are names of actions, keep the color tags as they are
 #: Sources/Main.cpp:1991
@@ -23390,6 +23512,8 @@ msgid ""
 "Press \f[c:#d0705d]Fire\f[/c] to connect anyway, or \f[c:#d0705d]Menu\f[/c] "
 "to go back"
 msgstr ""
+"Drücke \f[c:#d0705d]Feuern\f[/c], um trotzdem zu verbinden, oder "
+"\f[c:#d0705d]Zurück\f[/c], um zurückzugehen"
 
 #: Sources/Main.cpp:2000
 msgid ""
@@ -23399,6 +23523,12 @@ msgid ""
 "This is not the server you selected, somebody may be pretending to be it.\n"
 "Please refresh the server list and try it again."
 msgstr ""
+"\f[c:#704a4a]Verbindung zum Server nicht möglich!\f[/c]\n"
+"\n"
+"\n"
+"Das ist nicht der Server, den du ausgewählt hast, jemand gibt sich "
+"möglicherweise für ihn aus.\n"
+"Bitte aktualisiere die Serverliste und versuche es erneut."
 
 #: Sources/Main.cpp:2003
 msgid ""

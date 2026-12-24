@@ -22,7 +22,8 @@ namespace Jazz2::Multiplayer
 
 		String ToCompactText(const Json::Value& value)
 		{
-			std::string text = Utils::JsonFile::ToString(value, true);
+			// Also with null members, so an item of a list is still the same once it's sent back
+			std::string text = Utils::JsonFile::ToString(value, true, true);
 			return String(text.data(), text.size());
 		}
 
@@ -37,56 +38,41 @@ namespace Jazz2::Multiplayer
 			return false;
 		}
 
-		bool IsPlaylistValid(const Json::Value& playlist)
+		bool IsList(StringView name)
 		{
-			if (!playlist.isArray() || playlist.size() > ServerConfigChange::MaxPlaylistSize) {
-				return false;
-			}
-			for (const Json::Value& entry : playlist) {
-				std::string_view levelName;
-				if (!entry.isObject() || entry["LevelName"].get(levelName) != Json::SUCCESS || levelName.empty() || levelName.size() > 256) {
-					return false;
-				}
-				for (auto it = entry.begin(); it != entry.end(); ++it) {
-					// Anything else written there by hand stays, but it can't be another list
-					const ServerOption* option = ServerOption::Find(std::string_view(it.name()));
-					PlaylistEntry target{};
-					if (option != nullptr && option->IsRound() ? !option->Read(*it, target) : (it->isObject() || it->isArray())) {
-						return false;
+			return (name == ServerConfigDraft::Playlist || name == ServerConfigDraft::Announcements);
+		}
+
+		bool HasItem(ArrayView<const ConfigurationFile> files, StringView name, const Json::Value& item)
+		{
+			for (const ConfigurationFile& file : files) {
+				for (const Json::Value& other : file.Content[std::string_view(name)]) {
+					if (other == item) {
+						return true;
 					}
 				}
 			}
-			return true;
-		}
-
-		bool AreAnnouncementsValid(const Json::Value& announcements)
-		{
-			if (!announcements.isArray() || announcements.size() > ServerConfigChange::MaxAnnouncements) {
-				return false;
-			}
-			for (const Json::Value& item : announcements) {
-				Announcement announcement;
-				String error;
-				if (!Announcement::TryRead(item, announcement, error)) {
-					return false;
-				}
-			}
-			return true;
+			return false;
 		}
 	}
 
 	bool ServerConfigChange::IsNameValid(StringView name)
 	{
-		return (ServerOption::Find(name) != nullptr || name == ServerConfigDraft::Playlist || name == ServerConfigDraft::Announcements);
+		return (ServerOption::Find(name) != nullptr || IsList(name));
 	}
 
 	bool ServerConfigChange::IsValueValid(StringView name, const Json::Value& value)
 	{
-		if (name == ServerConfigDraft::Playlist) {
-			return IsPlaylistValid(value);
-		}
-		if (name == ServerConfigDraft::Announcements) {
-			return AreAnnouncementsValid(value);
+		if (IsList(name)) {
+			if (!IsListEditable(name, value)) {
+				return false;
+			}
+			for (const Json::Value& item : value) {
+				if (!IsItemValid(name, item)) {
+					return false;
+				}
+			}
+			return true;
 		}
 		const ServerOption* option = ServerOption::Find(name);
 		std::string_view text;
@@ -97,10 +83,42 @@ namespace Jazz2::Multiplayer
 		return option->Read(value, target);
 	}
 
+	bool ServerConfigChange::IsListEditable(StringView name, const Json::Value& value)
+	{
+		return (IsList(name) && value.isArray() && value.size() <= (name == ServerConfigDraft::Playlist ? MaxPlaylistSize : MaxAnnouncements));
+	}
+
+	bool ServerConfigChange::IsItemValid(StringView name, const Json::Value& item)
+	{
+		if (name == ServerConfigDraft::Announcements) {
+			Announcement announcement;
+			String error;
+			return Announcement::TryRead(item, announcement, error);
+		}
+
+		std::string_view levelName;
+		if (!item.isObject() || item["LevelName"].get(levelName) != Json::SUCCESS || levelName.empty() || levelName.size() > 256) {
+			return false;
+		}
+		for (auto it = item.begin(); it != item.end(); ++it) {
+			if (it->isNull()) {
+				// The same as if it wasn't there
+				continue;
+			}
+			// Anything else written there by hand stays, but it can't be another list
+			const ServerOption* option = ServerOption::Find(std::string_view(it.name()));
+			PlaylistEntry target{};
+			if (option != nullptr && option->IsRound() ? !option->Read(*it, target) : (it->isObject() || it->isArray())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	String ServerConfigChange::GetRevision(StringView name, const Json::Value& value)
 	{
-		// The server doesn't use a value that isn't valid either
-		if (value.isNull() || !IsValueValid(name, value)) {
+		// The server uses a list also if some of its items aren't valid, but no other value that isn't
+		if (IsList(name) ? !value.isArray() : (value.isNull() || !IsValueValid(name, value))) {
 			return {};
 		}
 		String text = ToCompactText(value);
@@ -129,7 +147,7 @@ namespace Jazz2::Multiplayer
 		return ToCompactText(list);
 	}
 
-	bool ServerConfigChange::TryFromText(StringView text, SmallVectorImpl<ServerConfigChange>& changes)
+	bool ServerConfigChange::TryFromText(StringView text, SmallVectorImpl<ServerConfigChange>& changes, ArrayView<const ConfigurationFile> files)
 	{
 		changes.clear();
 		Json::Value list;
@@ -148,7 +166,14 @@ namespace Jazz2::Multiplayer
 			}
 			const Json::Value& value = item["Value"];
 			if (!value.isNull() && !IsValueValid(name, value)) {
-				return false;
+				if (files.empty() || !IsListEditable(name, value)) {
+					return false;
+				}
+				for (const Json::Value& listItem : value) {
+					if (!IsItemValid(name, listItem) && !HasItem(files, name, listItem)) {
+						return false;
+					}
+				}
 			}
 			item["Base"].get(base);
 			changes.push_back(ServerConfigChange{ String(StringView(name)), value, String(StringView(base)) });
@@ -158,7 +183,8 @@ namespace Jazz2::Multiplayer
 
 	ServerConfigDraft::ServerConfigDraft()
 		: _revision(0), _version(0), _saved(Json::objectValue), _root(Json::objectValue), _included(Json::objectValue), _defaults(Json::objectValue),
-			_origins(Json::objectValue), _secrets(Json::arrayValue), _rootSecrets(Json::arrayValue)
+			_origins(Json::objectValue), _secrets(Json::arrayValue), _rootSecrets(Json::arrayValue), _tooLong(Json::arrayValue),
+			_countedVersion(0), _changeCount(0)
 	{
 	}
 
@@ -170,7 +196,7 @@ namespace Jazz2::Multiplayer
 	String ServerConfigDraft::Describe(ArrayView<const ConfigurationFile> files, bool reforgedGameplay)
 	{
 		Json::Value root(Json::objectValue), included(Json::objectValue), origins(Json::objectValue), defaults(Json::objectValue);
-		Json::Value secrets(Json::arrayValue), rootSecrets(Json::arrayValue), paths(Json::arrayValue);
+		Json::Value secrets(Json::arrayValue), rootSecrets(Json::arrayValue), paths(Json::arrayValue), tooLong(Json::arrayValue);
 
 		for (std::size_t i = 0; i < files.size(); i++) {
 			const ConfigurationFile& file = files[i];
@@ -221,8 +247,29 @@ namespace Jazz2::Multiplayer
 					included.removeMember("AllowLedgeClimb");
 				}
 			}
-			addValue(Playlist);
-			addValue(Announcements);
+			for (StringView name : { Playlist, Announcements }) {
+				const Json::Value& value = GetMember(file.Content, name);
+				if (!value.isArray()) {
+					continue;
+				}
+				// It replaces the one of the previous file, whether it can be edited or not
+				Json::Value others(Json::arrayValue);
+				for (const Json::Value& item : tooLong) {
+					if (item.asString() != ToKey(name)) {
+						others.append(item);
+					}
+				}
+				tooLong = others;
+				if (ServerConfigChange::IsListEditable(name, value)) {
+					(isRoot ? root : included)[ToKey(name)] = value;
+				} else {
+					tooLong.append(ToKey(name));
+					included.removeMember(ToKey(name));
+				}
+				if (!isRoot) {
+					origins[ToKey(name)] = ToKey(file.Path);
+				}
+			}
 		}
 
 		ServerConfiguration defaultConfig{};
@@ -242,6 +289,7 @@ namespace Jazz2::Multiplayer
 		doc["Defaults"] = defaults;
 		doc["Secrets"] = secrets;
 		doc["RootSecrets"] = rootSecrets;
+		doc["TooLong"] = tooLong;
 		doc["Files"] = paths;
 		return ToCompactText(doc);
 	}
@@ -264,13 +312,14 @@ namespace Jazz2::Multiplayer
 			for (auto it = source.begin(); it != source.end(); ++it) {
 				std::string_view key = it.name();
 				const ServerOption* option = ServerOption::Find(key);
-				if (ServerConfigChange::IsNameValid(key) && ServerConfigChange::IsValueValid(key, *it) && (option == nullptr || !option->HasFlag(ServerOptionFlags::Secret))) {
+				// Lists can hold anything, what isn't valid in them is only shown
+				if (option != nullptr ? !option->HasFlag(ServerOptionFlags::Secret) && ServerConfigChange::IsValueValid(key, *it) : ServerConfigChange::IsListEditable(key, *it)) {
 					values[std::string(key)] = *it;
 				}
 			}
 			doc[name] = values;
 		}
-		for (const char* name : { "Secrets", "RootSecrets", "Files" }) {
+		for (const char* name : { "Secrets", "RootSecrets", "TooLong", "Files" }) {
 			if (!doc[name].isArray()) {
 				doc[name] = Json::Value(Json::arrayValue);
 			}
@@ -310,6 +359,7 @@ namespace Jazz2::Multiplayer
 		_origins = doc["Origins"];
 		_secrets = doc["Secrets"];
 		_rootSecrets = doc["RootSecrets"];
+		_tooLong = doc["TooLong"];
 		_files.clear();
 		for (const Json::Value& path : doc["Files"]) {
 			std::string_view value;
@@ -326,6 +376,11 @@ namespace Jazz2::Multiplayer
 			}
 		}
 		return true;
+	}
+
+	bool ServerConfigDraft::IsEditable(StringView name) const
+	{
+		return !HasName(_tooLong, name);
 	}
 
 	bool ServerConfigDraft::IsOwn(StringView name) const
@@ -412,16 +467,39 @@ namespace Jazz2::Multiplayer
 		_version++;
 	}
 
-	void ServerConfigDraft::AcceptChanges()
+	void ServerConfigDraft::AcceptChanges(ArrayView<const ServerConfigChange> changes)
 	{
-		_saved = _root;
-		_conflicts.clear();
+		for (const ServerConfigChange& change : changes) {
+			std::string key = ToKey(change.Name);
+			// A removed secret one stays there as null
+			if (change.Value.isNull() && !(_root.isMember(key) && GetMember(_root, change.Name).isNull())) {
+				_saved.removeMember(key);
+			} else {
+				_saved[key] = change.Value;
+			}
+			for (std::size_t i = 0; i < _conflicts.size(); i++) {
+				if (_conflicts[i] == change.Name) {
+					_conflicts.erase(&_conflicts[i]);
+					break;
+				}
+			}
+		}
 		_version++;
 	}
 
-	bool ServerConfigDraft::HasChanges() const
+	std::uint32_t ServerConfigDraft::GetChangeCount() const
 	{
-		return (_root != _saved);
+		if (_countedVersion != _version) {
+			_countedVersion = _version;
+			_changeCount = 0;
+			for (const ServerOption& option : ServerOption::GetAll()) {
+				_changeCount += (IsChanged(option.Name) ? 1 : 0);
+			}
+			for (StringView name : { Playlist, Announcements }) {
+				_changeCount += (IsChanged(name) ? 1 : 0);
+			}
+		}
+		return _changeCount;
 	}
 
 	bool ServerConfigDraft::IsChanged(StringView name) const

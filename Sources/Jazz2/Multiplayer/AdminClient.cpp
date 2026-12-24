@@ -374,7 +374,7 @@ namespace Jazz2::Multiplayer
 			if (_upload->PartsSinceChange >= _upload->PartsAllowed) {
 				_upload->PartsSinceChange = 0;
 				if (delayMs > _upload->ShortestDelayMs * 2 + AllowedDelayMs) {
-					_upload->PartsAllowed = std::max(_upload->PartsAllowed / 2, 1u);
+					_upload->PartsAllowed = std::max<std::uint32_t>(_upload->PartsAllowed / 2, 1);
 				} else if (_upload->PartsAllowed < Upload::MaxPartsOnWay) {
 					_upload->PartsAllowed++;
 				}

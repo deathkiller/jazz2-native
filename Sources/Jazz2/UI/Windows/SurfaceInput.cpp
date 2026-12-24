@@ -295,7 +295,9 @@ namespace Jazz2::UI::Windows
 			}
 		}
 		if (ctrl && !shift && !alt && OnSwitchPage && (event.Sym == Keys::PageUp || event.Sym == Keys::PageDown)) {
-			OnSwitchPage(event.Sym == Keys::PageDown ? 1 : -1);
+			if (!_surface.HasModal()) {
+				OnSwitchPage(event.Sym == Keys::PageDown ? 1 : -1);
+			}
 			return;
 		}
 

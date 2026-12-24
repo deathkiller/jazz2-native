@@ -828,6 +828,7 @@ namespace Jazz2::Actors
 			_internalForceY = 0.0f;
 		}
 
+		bool stoppedBeside = false;
 		if (!_levelHandler->IsReforged() && _speed.X != 0.0f && !CanJump() && _suspendType == SuspendType::None && !IsBird() &&
 			_inTubeTime <= 0.0f && _currentSpecialMove != SpecialMoveType::Sidekick && GetState(ActorState::CollideWithTileset)) {
 			// Measured in the original: a vine, a hook or a one-way platform beside the body stops the run of a player in the air
@@ -836,6 +837,7 @@ namespace Jazz2::Actors
 			TileCollisionParams sideParams = { TileDestructType::SuspendTiles, _speed.Y < 0.0f };
 			if (auto* tiles = _levelHandler->TileMap(); tiles != nullptr && !tiles->IsTileEmpty(AABBf(x, y - 4.0f, x, y + 15.0f), sideParams)) {
 				_speed.X = 0.0f;
+				stoppedBeside = true;
 			}
 		}
 
@@ -880,6 +882,10 @@ namespace Jazz2::Actors
 		}
 		TryStandardMovement(timeMult, params);
 		_gravityFrameScale = 1.0f;
+		if (stoppedBeside) {
+			// Stopped before the move, so it can't hit the wall, but a climb can start there
+			TryLedgeClimb();
+		}
 
 		// The original bounds where the move ends too, otherwise the player stands past a scroll limit by one move
 		if (boundsApply) {
@@ -2149,7 +2155,7 @@ namespace Jazz2::Actors
 					float dizzyCap = (_levelHandler->IsReforged() ? MaxDizzySpeed : (_dizzyTime > 0.0f ? LegacyDizzySpeed : LegacyWalkSpeed));
 					_speed.X = std::clamp(_speed.X + acceleration * timeMult * (isFacingLeft ? -1 : 1), -dizzyCap * playerMovementVelocity, dizzyCap * playerMovementVelocity);
 				} else if (_inShallowWater != -1 && _levelHandler->IsReforged() && _playerType != PlayerType::Lori) {
-					// Slower in shallow water in Reforged, except Lori, who can't ledge climb or double jump
+					// Slower in shallow water in Reforged, except Lori, who can't double jump
 					_speed.X = std::clamp(_speed.X + acceleration * timeMult * (isFacingLeft ? -1 : 1), -MaxShallowWaterSpeed * playerMovementVelocity, MaxShallowWaterSpeed * playerMovementVelocity);
 				} else {
 					if (_suspendType == SuspendType::None && !_inWater && (_levelHandler->IsReforged() ? _isRunPressed
@@ -4182,106 +4188,122 @@ namespace Jazz2::Actors
 		if (_levelHandler->EventMap()->IsHurting(_pos.X + (_speed.X > 0.0f ? 16.0f : -16.0f), _pos.Y, (_speed.X > 0.0f ? Direction::Left : Direction::Right))) {
 			TakeDamage(1, _speed.X * 0.25f);
 		} else {
-			// The direction key must be held into the wall now, a carry (spring, pole) or a stale push doesn't count
-			float pushInput = (_controllable && _controllableExternal ? _levelHandler->PlayerHorizontalMovement(this) : 0.0f);
-			bool pushingIntoWall = (IsFacingLeft() ? pushInput < -0.4f : pushInput > 0.4f);
-			if (IsLedgeClimbAllowed() && _isActivelyPushing && pushingIntoWall && _suspendType == SuspendType::None && _activeModifier == Modifier::None && !CanJump() &&
-				!_inWater && _currentSpecialMove == SpecialMoveType::None && (_currentTransition == nullptr || _currentTransition->State != AnimState::TransitionUppercutEnd) &&
-				_speed.Y >= -1.0f && _externalForce.Y >= 0.0f && _copterFramesLeft <= 0.0f && _keepRunningTime <= 0.0f && _fireFramesLeft <= 0.0f && _dizzyTime <= 0.0f) {
+			TryLedgeClimb();
+		}
+	}
 
-				// Check if the character supports ledge climbing
-				if (_metadata->FindAnimation(AnimState::TransitionLedgeClimb)) {
-					constexpr std::int32_t MaxTolerancePixels = 6;
+	void Player::TryLedgeClimb()
+	{
+		// The direction key must be held into the wall now, a carry (spring, pole) or a stale push doesn't count
+		float pushInput = (_controllable && _controllableExternal ? _levelHandler->PlayerHorizontalMovement(this) : 0.0f);
+		bool pushingIntoWall = (IsFacingLeft() ? pushInput < -0.4f : pushInput > 0.4f);
+		if (IsLedgeClimbAllowed() && _isActivelyPushing && pushingIntoWall && _suspendType == SuspendType::None && _activeModifier == Modifier::None && !CanJump() &&
+			!_inWater && _currentSpecialMove == SpecialMoveType::None && (_currentTransition == nullptr || _currentTransition->State != AnimState::TransitionUppercutEnd) &&
+			_speed.Y >= -1.0f && _externalForce.Y >= 0.0f && _copterFramesLeft <= 0.0f && _keepRunningTime <= 0.0f && _fireFramesLeft <= 0.0f && _dizzyTime <= 0.0f) {
 
-					SetState(ActorState::CollideWithTilesetReduced, false);
+			// Check if the character supports ledge climbing
+			if (_metadata->FindAnimation(AnimState::TransitionLedgeClimb)) {
+				constexpr std::int32_t MaxTolerancePixels = 6;
 
-					float x = (IsFacingLeft() ? -8.0f : 8.0f);
-					AABBf hitbox1 = AABBInner + Vector2f(x, -42.0f - MaxTolerancePixels);				// Empty space to climb to
-					AABBf hitbox2 = AABBInner + Vector2f(x, -42.0f + 2.0f);								// Wall below the empty space
-					AABBf hitbox3 = AABBInner + Vector2f(x, -42.0f + 2.0f + 24.0f);						// Wall between the player and the wall above (vertically)
-					AABBf hitbox4 = AABBInner + Vector2f(x, 20.0f);										// Wall below the player
-					AABBf hitbox5 = AABBf(AABBInner.L + 2, hitbox1.T, AABBInner.R - 2, AABBInner.B);	// Player can't climb through walls
-					TileCollisionParams params = { TileDestructType::None, false };
-					if (_levelHandler->IsPositionEmpty(this, hitbox1, params) &&
-						!_levelHandler->IsPositionEmpty(this, hitbox2, params) &&
-						!_levelHandler->IsPositionEmpty(this, hitbox3, params) &&
-						!_levelHandler->IsPositionEmpty(this, hitbox4, params) &&
-						 _levelHandler->IsPositionEmpty(this, hitbox5, params)) {
+				SetState(ActorState::CollideWithTilesetReduced, false);
 
-						uint8_t* wallParams;
-						if (_levelHandler->EventMap()->GetEventByPosition(IsFacingLeft() ? hitbox2.L : hitbox2.R, hitbox2.B, &wallParams) != EventType::ModifierNoClimb &&
-							// Don't allow to climp through tube modifier
-							_levelHandler->EventMap()->GetEventByPosition((hitbox1.L + hitbox1.R) * 0.5f, hitbox1.T, &wallParams) != EventType::ModifierTube) {
-							// Move the player upwards, if it is in tolerance, so the animation will look better
-							AABBf aabb = AABBInner + Vector2f(x, -42.0f);
-							for (std::int32_t y = 0; y >= -MaxTolerancePixels; y -= 1) {
-								if (_levelHandler->IsPositionEmpty(this, aabb, params)) {
-									MoveInstantly(Vector2f(0.0f, (float)y), MoveType::Relative | MoveType::Force, params);
-									break;
-								}
-								aabb.T -= 1.0f;
-								aabb.B -= 1.0f;
+				float x = (IsFacingLeft() ? -8.0f : 8.0f);
+				AABBf hitbox1 = AABBInner + Vector2f(x, -42.0f - MaxTolerancePixels);				// Empty space to climb to
+				AABBf hitbox2 = AABBInner + Vector2f(x, -42.0f + 2.0f);								// Wall below the empty space
+				AABBf hitbox3 = AABBInner + Vector2f(x, -42.0f + 2.0f + 24.0f);						// Wall between the player and the wall above (vertically)
+				AABBf hitbox4 = AABBInner + Vector2f(x, 20.0f);										// Wall below the player
+				AABBf hitbox5 = AABBf(AABBInner.L + 2, hitbox1.T, AABBInner.R - 2, AABBInner.B);	// Player can't climb through walls
+				TileCollisionParams params = { TileDestructType::None, false };
+				if (_levelHandler->IsPositionEmpty(this, hitbox1, params) &&
+					!_levelHandler->IsPositionEmpty(this, hitbox2, params) &&
+					!_levelHandler->IsPositionEmpty(this, hitbox3, params) &&
+					!_levelHandler->IsPositionEmpty(this, hitbox4, params) &&
+					 _levelHandler->IsPositionEmpty(this, hitbox5, params)) {
+
+					uint8_t* wallParams;
+					if (_levelHandler->EventMap()->GetEventByPosition(IsFacingLeft() ? hitbox2.L : hitbox2.R, hitbox2.B, &wallParams) != EventType::ModifierNoClimb &&
+						// Don't allow to climp through tube modifier
+						_levelHandler->EventMap()->GetEventByPosition((hitbox1.L + hitbox1.R) * 0.5f, hitbox1.T, &wallParams) != EventType::ModifierTube) {
+						// Move the player upwards, if it is in tolerance, so the animation will look better
+						AABBf aabb = AABBInner + Vector2f(x, -42.0f);
+						for (std::int32_t y = 0; y >= -MaxTolerancePixels; y -= 1) {
+							if (_levelHandler->IsPositionEmpty(this, aabb, params)) {
+								MoveInstantly(Vector2f(0.0f, (float)y), MoveType::Relative | MoveType::Force, params);
+								break;
 							}
+							aabb.T -= 1.0f;
+							aabb.B -= 1.0f;
+						}
 
-							// Prepare the player for animation
-							_controllable = false;
-							SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects, false);
+						// Prepare the player for animation
+						_controllable = false;
+						SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects, false);
 
-							_speed.X = 0.0f;
-							// Gravity is off for the whole climb, so this one speed is the entire rise. Plain level
-							// gravity, not GetGravityModifier() (an invented move), clamped so it always lifts.
-							_speed.Y = std::min(-1.4f + _levelHandler->GetGravity(), -0.5f);
+						_speed.X = 0.0f;
+						// Gravity is off for the whole climb, so this one speed is the entire rise. Plain level
+						// gravity, not GetGravityModifier() (an invented move), clamped so it always lifts.
+						_speed.Y = std::min(-1.4f + _levelHandler->GetGravity(), -0.5f);
 
 #if defined(WITH_PHYSICS_PROBE)
-							if (PreferencesCache::PhysicsProbe) {
-								LOGI("[climb] start y={:.1f} speed={:.4f} jumpReleased={}", _pos.Y, _speed.Y, _jumpReleased ? 1 : 0);
-							}
+						if (PreferencesCache::PhysicsProbe) {
+							LOGI("[climb] start y={:.1f} speed={:.4f} jumpReleased={}", _pos.Y, _speed.Y, _jumpReleased ? 1 : 0);
+						}
 #endif
 
-							_externalForce.X = 0.0f;
-							_externalForce.Y = 0.0f;
-							_internalForceY = 0.0f;
+						_externalForce.X = 0.0f;
+						_externalForce.Y = 0.0f;
+						_internalForceY = 0.0f;
+						_pushFramesLeft = 0.0f;
+						_fireFramesLeft = 0.0f;
+						_copterFramesLeft = 0.0f;
+
+						// Stick the player to wall
+						MoveInstantly(Vector2f(IsFacingLeft() ? -6.0f : 6.0f, 0.0f), MoveType::Relative | MoveType::Force, params);
+
+						SetAnimation(AnimState::Idle);
+						SetTransition(AnimState::TransitionLedgeClimb, false, [this]() {
+							// Reset the player to normal state
+							_controllable = true;
+							SetState(ActorState::CanJump | ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects, true);
 							_pushFramesLeft = 0.0f;
 							_fireFramesLeft = 0.0f;
 							_copterFramesLeft = 0.0f;
+							_hitFloorTime = 60.0f;
 
-							// Stick the player to wall
-							MoveInstantly(Vector2f(IsFacingLeft() ? -6.0f : 6.0f, 0.0f), MoveType::Relative | MoveType::Force, params);
+							_speed.Y = 0.0f;
 
-							SetAnimation(AnimState::Idle);
-							SetTransition(AnimState::TransitionLedgeClimb, false, [this]() {
-								// Reset the player to normal state
-								_controllable = true;
-								SetState(ActorState::CanJump | ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects, true);
-								_pushFramesLeft = 0.0f;
-								_fireFramesLeft = 0.0f;
-								_copterFramesLeft = 0.0f;
-								_hitFloorTime = 60.0f;
+							// Move it far from the ledge
+							TileCollisionParams params = { TileDestructType::None, false };
+							MoveInstantly(Vector2f(IsFacingLeft() ? -4.0f : 4.0f, 0.0f), MoveType::Relative, params);
 
-								_speed.Y = 0.0f;
-
-								// Move it far from the ledge
-								TileCollisionParams params = { TileDestructType::None, false };
-								MoveInstantly(Vector2f(IsFacingLeft() ? -4.0f : 4.0f, 0.0f), MoveType::Relative, params);
-
-								// Move the player upwards, so it will not be stuck in the wall
-								for (float y = -1.0f; y > -24.0f; y -= 1.0f) {
-									if (MoveInstantly(Vector2f(0.0f, y), MoveType::Relative, params)) {
+							// Put the player right on the ledge, the climb ends slightly in it or above it, which would be a fall
+							constexpr float MaxLift = 24.0f;
+							constexpr float MaxDrop = 8.0f;
+							if (!_levelHandler->IsPositionEmpty(this, AABBInner, params)) {
+								for (float y = CollisionCheckStep; y < MaxLift; y += CollisionCheckStep) {
+									if (MoveInstantly(Vector2f(0.0f, -y), MoveType::Relative, params)) {
 										break;
 									}
 								}
+							} else {
+								for (float y = CollisionCheckStep; y <= MaxDrop; y += CollisionCheckStep) {
+									if (!_levelHandler->IsPositionEmpty(this, AABBInner + Vector2f(0.0f, y), params)) {
+										MoveInstantly(Vector2f(0.0f, y - CollisionCheckStep), MoveType::Relative, params);
+										break;
+									}
+								}
+							}
 
 #if defined(WITH_PHYSICS_PROBE)
-								if (PreferencesCache::PhysicsProbe) {
-									LOGI("[climb] end y={:.1f} onFloor={}", _pos.Y, GetState(ActorState::CanJump) ? 1 : 0);
-								}
+							if (PreferencesCache::PhysicsProbe) {
+								LOGI("[climb] end y={:.1f} onFloor={}", _pos.Y, GetState(ActorState::CanJump) ? 1 : 0);
+							}
 #endif
-							});
-						}
+						});
 					}
-
-					SetState(ActorState::CollideWithTilesetReduced, true);
 				}
+
+				SetState(ActorState::CollideWithTilesetReduced, true);
 			}
 		}
 	}
@@ -8952,7 +8974,8 @@ namespace Jazz2::Actors
 
 		_holdTimeLeft -= timeMult;
 		if (_holdTimeLeft <= 0.0f) {
-			EndHold();
+			_holdTimeLeft = 0.0f;
+			_controllable = true;
 
 			// The place can be a few pixels in the ground
 			constexpr std::int32_t MaxStepsOut = 32;
@@ -8966,7 +8989,7 @@ namespace Jazz2::Actors
 
 	void Player::EndHold()
 	{
-		if (_holdTimeLeft != 0.0f) {
+		if (_holdTimeLeft > 0.0f) {
 			_holdTimeLeft = 0.0f;
 			_controllable = true;
 		}

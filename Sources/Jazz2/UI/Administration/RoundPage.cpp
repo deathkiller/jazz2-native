@@ -85,6 +85,7 @@ namespace Jazz2::UI::Administration
 				source->SetValue = [this](const ServerOption& option, const Json::Value& value) { Change(option, value); };
 				source->IsOwn = [this](const ServerOption& option) { return (GetCurrent(option) != GetMember(_savedOptions, option)); };
 				source->ResetValue = [this](const ServerOption& option) { Change(option, GetMember(_savedOptions, option)); };
+				source->UnsetValue = [this](const ServerOption& option) { Change(option, Json::Value()); };
 				source->GetNote = [this](const ServerOption& option) {
 					const Json::Value& saved = GetMember(_savedOptions, option);
 					// TRANSLATORS: Value of an option in the configuration, if it differs from the one in the running round
@@ -185,9 +186,20 @@ namespace Jazz2::UI::Administration
 
 			void Apply()
 			{
-				std::string text = Utils::JsonFile::ToString(_changes, true);
-				_context.Execute(AdminAction(AdminActionType::ChangeRound, _newLevel, StringView(text.data(), text.size())), _x("admin", "The round was changed"), [this](StringView) {
-					Discard();
+				std::string text = Utils::JsonFile::ToString(_changes, true, true);
+				_context.Execute(AdminAction(AdminActionType::ChangeRound, _newLevel, StringView(text.data(), text.size())), _x("admin", "The round was changed"), [this, changes = _changes, newLevel = _newLevel](StringView) {
+					// What was changed again after it was sent isn't used yet
+					for (auto it = changes.begin(); it != changes.end(); ++it) {
+						std::string name(std::string_view(it.name()));
+						if (!_changes.isMember(name)) {
+							_changes[name] = static_cast<const Json::Value&>(_options)[name];
+						} else if (_changes[name] == *it) {
+							_changes.removeMember(name);
+						}
+					}
+					if (_newLevel == newLevel) {
+						_newLevel = {};
+					}
 				});
 			}
 

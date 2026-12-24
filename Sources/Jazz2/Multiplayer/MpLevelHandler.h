@@ -671,11 +671,11 @@ namespace Jazz2::Multiplayer
 			std::uint8_t LastAlpha = 0;
 			std::uint8_t LastAnimStarts = 0;
 			bool LastIsTransition = false;
+			bool DrawsSent = false;		// What the scripts drew for the actor, see SendActorUpdates()
 			std::uint32_t LastAnimFrame = 0;	// Of a paused animation, a running one goes on by itself
 			std::uint32_t LastAnimDuration = 0;
-			bool DrawsSent = false;		// What the scripts drew for the actor, see SendActorUpdates()
 			std::uint32_t LastDrawsHash = 0;
-			SmallVector<std::uint8_t, 0> LastLights;
+			std::uint32_t LastLightsHash = 0;
 		};
 
 		struct PeerReplication {
@@ -980,7 +980,9 @@ namespace Jazz2::Multiplayer
 		bool IsRelevantToPeer(const PeerDescriptor& peerDesc, Vector2f pos) const;
 		bool IsWithinRelevance(Vector2f center, Vector2f pos, bool wasRelevant) const;
 		/** @brief Returns `true` if a non-player actor at @p pos should exist and be updated on the peer */
-		bool IsActorRelevantToPeer(const ReplicationPeer& rp, Vector2f pos, bool wasRelevant) const;
+		// Collects where players of the game are, spectators can cut to any of them
+		void CollectPlayerPositions(SmallVectorImpl<Vector2f>& positions) const;
+		bool IsActorRelevantToPeer(const ReplicationPeer& rp, Vector2f pos, bool wasRelevant, ArrayView<const Vector2f> playerPositions) const;
 		/** @brief Returns `false` if creation of the actor is deferred for the peer, so it doesn't exist there */
 		bool IsActorKnownByPeer(const Peer& peer, std::uint32_t actorId) const;
 		/** @brief Makes the actor exist and be visible on every peer, even those it isn't relevant to */
@@ -1150,7 +1152,8 @@ namespace Jazz2::Multiplayer
 
 		bool ApplyFromPlaylist();
 		void RestartPlaylist();
-		void SkipInPlaylist();
+		// Moves to the next entry of the playlist, the only one starts again, returns `false` if there's nothing to play
+		bool SkipInPlaylist();
 		// Moves to the next entry of the playlist whose level exists, returns `false` if there's none
 		bool SelectNextInPlaylist();
 		void ResetPeerPoints();

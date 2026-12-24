@@ -56,8 +56,8 @@ namespace Jazz2::Actors
 		/**
 			@brief Spawns the procedural effect of an explosion of a given type, without the explosion itself
 			
-			Returns `false` if the type has none or the effects are not drawn (see @ref ILevelHandler::GetEffects()), the
-			sprite has to be drawn then.
+			Returns `false` if the type has none, the effects are not drawn (see @ref ILevelHandler::GetEffects()) or it's
+			too far to be seen, the sprite has to be drawn then.
 		*/
 		static bool CreateEffect(ILevelHandler* levelHandler, const Vector3i& pos, Type type, float scale);
 

@@ -423,6 +423,20 @@ namespace Jazz2
 		return (_effects != nullptr && PreferencesCache::VolumetricEffects ? _effects.get() : nullptr);
 	}
 
+	bool LevelHandler::IsNearView(Vector2f pos) const
+	{
+		constexpr float Margin = 240.0f;
+
+		for (const auto& viewport : _assignedViewports) {
+			Vector2f reach = viewport->GetWorldViewSize() * 0.5f + Vector2f(Margin, Margin);
+			Vector2f distance = pos - viewport->GetCameraCenter();
+			if (std::abs(distance.X) <= reach.X && std::abs(distance.Y) <= reach.Y) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	GameDifficulty LevelHandler::GetDifficulty() const
 	{
 		return _difficulty;

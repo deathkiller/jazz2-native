@@ -38,11 +38,13 @@ namespace Jazz2::UI::Administration
 			void Create(Stack& content) override
 			{
 				PanelParts::AddIncludeNotice(_context, content);
+				auto* notice = content.Add<WrappedLabel>(_x("admin", "There are too many announcements to be shown, they can be changed only in the configuration file"), Theme::TextWarning);
+				notice->IsVisibleFunc = [this]() { return !_context.GetDraft().IsEditable(ServerConfigDraft::Announcements); };
 
 				_list = PanelParts::AddList(content);
 				_list->RowHeight = PanelParts::TwoLineRowHeight;
 				_list->CountFunc = [this]() { UpdateItems(); return std::int32_t(_items.size()); };
-				_list->RowText = [this](std::int32_t index) { return (IsValid(index) ? _items[index].Message : String()); };
+				_list->RowText = [this](std::int32_t index) { return (IsValid(index) ? _items[index].Content.Message : String()); };
 				_list->DrawRow = [this](Painter& painter, std::int32_t index, const Rectf& row, bool picked, float hover) { DrawRow(painter, index, row, picked, hover); };
 				_list->OnActivated = [this](std::int32_t index) { ShowEditDialog(index); };
 				_list->EmptyText = _x("admin", "The server doesn't show any messages by itself");
@@ -52,11 +54,12 @@ namespace Jazz2::UI::Administration
 				planned->IsVisibleFunc = [this]() { return !DescribePlanned().empty(); };
 
 				auto* buttons = content.Add<WrapStack>(Theme::Spacing);
-				buttons->Add<Button>(_x("admin", "Add..."), StockIcon::Plus, [this]() { ShowEditDialog(-1); });
+				auto* add = buttons->Add<Button>(_x("admin", "Add..."), StockIcon::Plus, [this]() { ShowEditDialog(-1); });
+				add->IsEnabledFunc = [this]() { return _context.GetDraft().IsEditable(ServerConfigDraft::Announcements); };
 				AddButton(*buttons, _x("admin", "Edit..."), StockIcon::None, [this](std::int32_t index) { ShowEditDialog(index); });
 				AddButton(*buttons, _x("admin", "Remove"), StockIcon::Delete, [this](std::int32_t index) { Remove(index); });
 				auto* show = AddButton(*buttons, _x("admin", "Show Now"), StockIcon::None, [this](std::int32_t index) {
-					Announcement announcement = _items[index];
+					const Announcement& announcement = _items[index].Content;
 					_context.Execute(AdminAction(AdminActionType::Announce, {}, announcement.Message, 0, announcement.IsAlert ? 1 : 0), _x("admin", "The message was shown"));
 				});
 				show->IsVisibleFunc = [this]() { return HasAdminRights(_context.GetClient().GetRights(), AdminRights::Players); };
@@ -66,25 +69,41 @@ namespace Jazz2::UI::Administration
 				}
 			}
 
+			void OnLeave() override
+			{
+				_list = nullptr;
+			}
+
 			void OnSnapshot(const AdminSnapshot& snapshot) override
 			{
 				_planned.assign(snapshot.Announcements.begin(), snapshot.Announcements.end());
 			}
 
 		private:
-			IPanelContext& _context;
-			SmallVector<Announcement, 0> _items;
-			SmallVector<AdminAnnouncement, 0> _planned;
-			std::uint32_t _version;
-			VirtualList* _list;
+			struct Item
+			{
+				Announcement Content;
+				// As it's written in the configuration, one that isn't valid has to stay as it is
+				Json::Value Source;
+				bool IsUsed;
+			};
 
 			// What is edited in the window
 			struct Edited
 			{
 				Announcement Item;
+				// Which one it is, negative for a new one, somebody else can change the others meanwhile
+				std::int32_t Index;
+				Json::Value Source;
 				bool IsRepeated;
 				bool HasDate;
 			};
+
+			IPanelContext& _context;
+			SmallVector<Item, 0> _items;
+			SmallVector<AdminAnnouncement, 0> _planned;
+			std::uint32_t _version;
+			VirtualList* _list;
 
 			void UpdateItems()
 			{
@@ -95,12 +114,11 @@ namespace Jazz2::UI::Administration
 				_items.clear();
 				const Json::Value& source = _context.GetDraft().GetValue(ServerConfigDraft::Announcements);
 				if (source.isArray()) {
-					for (const Json::Value& item : source) {
-						Announcement announcement;
+					for (const Json::Value& value : source) {
+						Item& item = _items.emplace_back();
 						String error;
-						if (Announcement::TryRead(item, announcement, error)) {
-							_items.push_back(Death::move(announcement));
-						}
+						item.IsUsed = Announcement::TryRead(value, item.Content, error);
+						item.Source = value;
 					}
 				}
 			}
@@ -108,10 +126,8 @@ namespace Jazz2::UI::Administration
 			void SaveItems()
 			{
 				Json::Value target(Json::arrayValue);
-				for (const Announcement& item : _items) {
-					Json::Value value(Json::objectValue);
-					item.Write(value);
-					target.append(value);
+				for (const Item& item : _items) {
+					target.append(item.Source);
 				}
 				_context.GetDraft().SetValue(ServerConfigDraft::Announcements, target);
 			}
@@ -196,11 +212,16 @@ namespace Jazz2::UI::Administration
 				if (!IsValid(index)) {
 					return;
 				}
-				const Announcement& item = _items[index];
+				const Announcement& item = _items[index].Content;
 				Rectf upper, lower;
 				PanelParts::DrawTwoLineRow(painter, row, picked, hover, upper, lower);
 				painter.PushClip(row);
 				painter.TextInRect(item.Message, upper, Theme::Text);
+				if (!_items[index].IsUsed) {
+					painter.TextInRect(_x("admin", "Something in it isn't valid, the server ignores it"), lower, Theme::TextWarning);
+					painter.PopClip();
+					return;
+				}
 				String details = DescribeTime(item);
 				if (item.IsAlert) {
 					details = String(details + " - "_s + _x("admin", "in the middle of the screen"));
@@ -240,9 +261,11 @@ namespace Jazz2::UI::Administration
 			{
 				auto edited = std::make_shared<Edited>();
 				if (IsValid(index)) {
-					edited->Item = _items[index];
+					edited->Item = _items[index].Content;
+					edited->Index = index;
+					edited->Source = _items[index].Source;
 				} else {
-					index = -1;
+					edited->Index = -1;
 					edited->Item.Interval = TimeSpan::FromSeconds(30 * 60);
 				}
 				edited->IsRepeated = (edited->Item.Interval.GetTotalMilliseconds() > 0);
@@ -251,7 +274,7 @@ namespace Jazz2::UI::Administration
 					edited->Item.Interval = TimeSpan::FromSeconds(30 * 60);
 				}
 
-				auto dialog = std::make_unique<Dialog>(index < 0 ? _x("admin", "New Announcement") : _x("admin", "Announcement"));
+				auto dialog = std::make_unique<Dialog>(edited->Index < 0 ? _x("admin", "New Announcement") : _x("admin", "Announcement"));
 				Dialog* dialogPtr = dialog.get();
 				auto* message = dialog->GetContent()->Add<TextBox>(edited->Item.Message);
 				message->MaxLength = std::int32_t(Announcement::MaxMessageLength);
@@ -311,7 +334,7 @@ namespace Jazz2::UI::Administration
 
 				dialog->GetContent()->Add<CheckBox>(_x("admin", "In the middle of the screen, not in the chat"), [edited]() { return edited->Item.IsAlert; }, [edited](bool value) { edited->Item.IsAlert = value; });
 
-				dialog->AddButton(_x("admin", "OK"), [this, dialogPtr, edited, message, time, date, index]() {
+				dialog->AddButton(_x("admin", "OK"), [this, dialogPtr, edited, message, time, date]() {
 					Announcement item = edited->Item;
 					item.Message = message->Text.trimmed();
 					item.Year = item.Month = item.Day = 0;
@@ -347,10 +370,19 @@ namespace Jazz2::UI::Administration
 						return;
 					}
 					UpdateItems();
-					if (IsValid(index)) {
-						_items[index] = item;
+					if (edited->Index >= 0) {
+						std::int32_t index = (IsValid(edited->Index) && _items[edited->Index].Source == edited->Source ? edited->Index : -1);
+						for (std::int32_t i = 0; i < std::int32_t(_items.size()) && index < 0; i++) {
+							index = (_items[i].Source == edited->Source ? i : -1);
+						}
+						if (index < 0) {
+							edited->Index = -1;
+							_context.GetSurface().ShowToast(_x("admin", "Somebody else changed or removed it meanwhile, confirm it again to add it as a new one"), StockIcon::Warning);
+							return;
+						}
+						_items[index].Source = value;
 					} else {
-						_items.push_back(item);
+						_items.push_back(Item{ item, value, true });
 					}
 					SaveItems();
 					dialogPtr->Close();

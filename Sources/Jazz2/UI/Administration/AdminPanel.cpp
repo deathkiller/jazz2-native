@@ -204,6 +204,11 @@ namespace Jazz2::UI::Administration
 		if (!_client->CanOpenPage(page.GetPage())) {
 			return;
 		}
+		if (_page != nullptr) {
+			// Menus belong to the elements they were opened from
+			_surface->ClosePopups();
+			_page->OnLeave();
+		}
 		_page = &page;
 		_client->OpenPage(page.GetPage());
 		_snapshotVersion = _client->GetSnapshotVersion();
@@ -234,9 +239,7 @@ namespace Jazz2::UI::Administration
 		auto* text = bar->Add<Label>(StringView(), Theme::TextWarning);
 		text->Flex = 1.0f;
 		text->TextFunc = [this]() {
-			SmallVector<ServerConfigChange, 0> changes;
-			_draft.GetChanges(changes);
-			std::uint32_t count = std::uint32_t(changes.size());
+			std::uint32_t count = _draft.GetChangeCount();
 			// TRANSLATORS: {} is number of options that were changed, but not applied yet
 			return _fnx("admin", "{} change", "{} changes", count, count);
 		};
@@ -308,13 +311,9 @@ namespace Jazz2::UI::Administration
 		SmallVector<ServerConfigChange, 0> changes;
 		_draft.GetChanges(changes);
 		String text = ServerConfigChange::ToText(changes);
-		if (text.size() > AdminAction::MaxDataLength) {
-			_surface->ShowToast(_x("admin", "The configuration is too large to be changed here"), StockIcon::Warning);
-			return;
-		}
-		Execute(AdminAction(AdminActionType::ChangeConfig, {}, text), _x("admin", "The changes were saved"), [this](StringView output) {
+		Execute(AdminAction(AdminActionType::ChangeConfig, {}, text), _x("admin", "The changes were saved"), [this, changes = Death::move(changes)](StringView output) {
 			// The new version is on its way, it wouldn't be known until then what is still changed
-			_draft.AcceptChanges();
+			_draft.AcceptChanges(changes);
 			_client->OpenPage(_client->GetPage());
 			if (output == "round"_s && HasAdminRights(_client->GetRights(), AdminRights::Rounds)) {
 				PanelParts::Confirm(*_surface, _x("admin", "Restart the Round?"), _x("admin", "The rules of the running round were changed too. They're used from the next round, or right away if you restart it."),
@@ -504,6 +503,10 @@ namespace Jazz2::UI::Administration
 
 	void AdminPanel::Execute(AdminAction&& action, StringView successMessage, Function<void(StringView)>&& callback)
 	{
+		if (!_client->IsLocal() && action.Text.size() > action.GetMaxTextLength()) {
+			_surface->ShowToast(_x("admin", "This is too large to be sent to the server"), StockIcon::Warning);
+			return;
+		}
 		_client->Execute(action, [this, alive = std::weak_ptr<bool>(_alive), message = String(successMessage), callback = Death::move(callback)](AdminActionResult result, StringView output) mutable {
 			if (alive.expired()) {
 				return;

@@ -68,6 +68,8 @@ namespace Jazz2::UI::Administration
 		virtual StringView GetTitle() const = 0;
 		/** @brief Creates the elements */
 		virtual void Create(Stack& content) = 0;
+		/** @brief Called before the elements are destroyed, because another page is opened, a window of the page can still be shown */
+		virtual void OnLeave() {}
 		/** @brief Called with new data of the page, also right after @ref Create() if there are some already */
 		virtual void OnSnapshot(const AdminSnapshot& snapshot) = 0;
 		/** @brief Called when a player was chosen elsewhere, such as in the level */

@@ -162,6 +162,7 @@ namespace Jazz2
 		Events::EventMap* EventMap() override;
 		Tiles::TileMap* TileMap() override;
 		Effects::EffectSystem* GetEffects() override;
+		bool IsNearView(Vector2f pos) const override;
 
 		GameDifficulty GetDifficulty() const override;
 		bool IsLocalSession() const override;

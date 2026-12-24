@@ -53,7 +53,7 @@ namespace Jazz2::Multiplayer
 		EditAccess,			/**< Changes a ban, a mute or an entry of the whitelist, the target is its key, the value is @ref AdminListItem::Kind, the data are @ref AdminEntryEdit */
 		AddGroup,			/**< Adds an admin group, which is the target, the text are its rights */
 		ResetGroupPassword,	/**< Gives an admin group a new password */
-		RemoveGroup,		/**< Removes an admin group */
+		RemoveGroup,		/**< Removes an admin group and those listed in it */
 		EditAdmin,			/**< Changes an admin group or an admin listed by ID, described as in @ref EditAccess, without a target it adds a listed admin */
 		RemoveAdmin,		/**< Removes an admin listed by ID */
 		LogOutAdmin,		/**< Takes the rights from a connected admin until it logs in again */
@@ -105,8 +105,8 @@ namespace Jazz2::Multiplayer
 		static constexpr std::uint32_t MaxTargetLength = 128;
 		/** @brief Longest text in bytes */
 		static constexpr std::uint32_t MaxTextLength = 500;
-		/** @brief Longest text in bytes of actions that carry a part of the configuration */
-		static constexpr std::uint32_t MaxDataLength = 256 * 1024;
+		/** @brief Longest text in bytes of actions that carry a part of the configuration, a server takes packets of up to 256 kB */
+		static constexpr std::uint32_t MaxDataLength = 240 * 1024;
 
 		/** @brief What to do */
 		AdminActionType Type;

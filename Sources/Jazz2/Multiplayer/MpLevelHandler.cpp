@@ -1391,9 +1391,11 @@ namespace Jazz2::Multiplayer
 
 			SmallVector<ReplicationPeer, 8> peers;
 			CollectReplicationPeers(peers);
+			SmallVector<Vector2f, 16> playerPositions;
+			CollectPlayerPositions(playerPositions);
 			for (const auto& rp : peers) {
 				// Created on the peer once it gets close, see SendActorUpdates()
-				if (!IsActorRelevantToPeer(rp, actorPtr->_pos, false)) {
+				if (!IsActorRelevantToPeer(rp, actorPtr->_pos, false, playerPositions)) {
 					auto& state = _peerReplication[rp.RemotePeer].Actors[actorId];
 					state = {};
 					state.IsKnown = false;
@@ -4029,6 +4031,8 @@ namespace Jazz2::Multiplayer
 			StringView name = nameParts[0];
 			StringView rightsList = nameParts[2].trimmed();
 
+			auto peerDesc = _networkManager->GetPeerDescriptor(peer);
+			AdminActor actor = (peerDesc != nullptr ? ServerAdministration::GetActor(*peerDesc) : AdminActor{ "Server"_s, AdminRights::All, {} });
 			AdminGroupResult result;
 			String password;
 			if (action == "add"_s && !name.empty()) {
@@ -4042,9 +4046,9 @@ namespace Jazz2::Multiplayer
 					SendMessage(peer, UI::MessageLevel::Confirm, format("Admin group \"{}\" was added with {}", name, describeRights(rights)));
 				}
 			} else if (action == "password"_s && !name.empty()) {
-				result = administration->ResetGroupPassword(name, password);
+				result = administration->ResetGroupPassword(actor, name, password);
 			} else if (action == "remove"_s && !name.empty()) {
-				result = administration->RemoveGroup(name);
+				result = administration->RemoveGroup(actor, name);
 				if (result == AdminGroupResult::Success) {
 					SendMessage(peer, UI::MessageLevel::Confirm, format("Admin group \"{}\" was removed", name));
 				}
@@ -4065,6 +4069,7 @@ namespace Jazz2::Multiplayer
 				case AdminGroupResult::NotFound: SendMessage(peer, UI::MessageLevel::Error, "There's no admin group with this name"_s); break;
 				case AdminGroupResult::NotSaved: SendMessage(peer, UI::MessageLevel::Error, "The configuration file can't be changed, the reason is in the log"_s); break;
 				case AdminGroupResult::Unavailable: SendMessage(peer, UI::MessageLevel::Error, "A password can't be created on this device"_s); break;
+				case AdminGroupResult::Yourself: SendMessage(peer, UI::MessageLevel::Error, "You have your own rights from this group"_s); break;
 			}
 			return;
 		}
@@ -4381,8 +4386,7 @@ namespace Jazz2::Multiplayer
 		const auto& serverConfig = _networkManager->GetServerConfiguration();
 		if (!serverConfig.Playlist.empty() && serverConfig.PlaylistIndex >= 0) {
 			// Playlist is active: advance to the next entry (wraps around)
-			SkipInPlaylist();
-			return true;
+			return SkipInPlaylist();
 		}
 
 		// Otherwise load the level definition's next level (PrepareNextLevelInitialization resolves it
@@ -4441,10 +4445,6 @@ namespace Jazz2::Multiplayer
 	bool MpLevelHandler::ShowConnectionNotices()
 	{
 		ConnectionNotices notices = _networkManager->TakeConnectionNotices();
-		if ((notices & ConnectionNotices::ServerIdentityChanged) != ConnectionNotices::None) {
-			// TRANSLATORS: Warning in the console when a player connects to an address where another server was before
-			_console->WriteLine(UI::MessageLevel::Warning, _("This isn't the server that was at this address the last time, unless it was installed again"));
-		}
 		if ((notices & ConnectionNotices::AdminLoginRefused) != ConnectionNotices::None) {
 			// TRANSLATORS: Warning in the console if the password of an admin was changed on the server, keep /admin as it is
 			_console->WriteLine(UI::MessageLevel::Warning, _("Your saved admin password isn't valid anymore, type /admin to log in again"));
@@ -11556,6 +11556,7 @@ namespace Jazz2::Multiplayer
 			bool HasDraws;
 			std::uint32_t LightsOffset;
 			std::uint32_t LightsSize;
+			std::uint32_t LightsHash;
 			std::uint32_t DrawsOffset;
 			std::uint32_t DrawsSize;
 			std::uint32_t DrawsHash;
@@ -11563,6 +11564,8 @@ namespace Jazz2::Multiplayer
 
 		SmallVector<ReplicationPeer, 8> peers;
 		CollectReplicationPeers(peers);
+		SmallVector<Vector2f, 16> playerPositions;
+		CollectPlayerPositions(playerPositions);
 		std::int64_t now = StateInterpolationBuffer::Now();
 
 		// A peer that asks too often waits for it, a full update is large
@@ -11576,6 +11579,14 @@ namespace Jazz2::Multiplayer
 		MemoryStream drawBlocks;
 		SmallVector<LightEmitter, MaxRemotedLights> lights;
 		SmallVector<std::uint8_t, MaxRemotedLightsSize> lightBlock;
+
+		auto computeHash = [](const std::uint8_t* bytes, std::uint32_t size) {
+			std::uint32_t hash = 2166136261u;
+			for (std::uint32_t i = 0; i < size; i++) {
+				hash = (hash ^ bytes[i]) * 16777619u;
+			}
+			return hash;
+		};
 
 		auto addSnapshot = [&](Actors::ActorBase* actor, std::uint32_t actorId, bool isPlayer) -> ActorSnapshot& {
 			auto& s = snapshots.emplace_back();
@@ -11636,6 +11647,7 @@ namespace Jazz2::Multiplayer
 			EncodeRemotedLights(lightBlock, actor->_pos, lights);
 			s.LightsOffset = (std::uint32_t)lightBlocks.size();
 			s.LightsSize = (std::uint32_t)lightBlock.size();
+			s.LightsHash = computeHash(lightBlock.data(), s.LightsSize);
 			lightBlocks.append(lightBlock.begin(), lightBlock.end());
 
 			// What the scripts drew for the object in its last tick, the clients draw it by their own copy of it
@@ -11645,16 +11657,10 @@ namespace Jazz2::Multiplayer
 			if (!isPlayer && _scripts != nullptr && _scripts->HasObjectDraws(actor)) {
 				std::uint32_t offset = (std::uint32_t)drawBlocks.GetSize();
 				_scripts->WriteObjectDraws(actor, drawBlocks);
-				const std::uint8_t* bytes = drawBlocks.GetBuffer() + offset;
-				std::uint32_t size = (std::uint32_t)drawBlocks.GetSize() - offset;
-				std::uint32_t hash = 2166136261u;
-				for (std::uint32_t i = 0; i < size; i++) {
-					hash = (hash ^ bytes[i]) * 16777619u;
-				}
 				s.HasDraws = true;
 				s.DrawsOffset = offset;
-				s.DrawsSize = size;
-				s.DrawsHash = hash;
+				s.DrawsSize = (std::uint32_t)drawBlocks.GetSize() - offset;
+				s.DrawsHash = computeHash(drawBlocks.GetBuffer() + offset, s.DrawsSize);
 			}
 #endif
 			return s;
@@ -11754,7 +11760,7 @@ namespace Jazz2::Multiplayer
 						isFar = true;
 					}
 				} else {
-					isRelevant = IsActorRelevantToPeer(rp, s.Pos, state.IsRelevant);
+					isRelevant = IsActorRelevantToPeer(rp, s.Pos, state.IsRelevant, playerPositions);
 				}
 
 				if (!state.IsKnown) {
@@ -11793,7 +11799,6 @@ namespace Jazz2::Multiplayer
 					appendDraws(s, state);
 				}
 
-				const std::uint8_t* lightsData = lightBlocks.data() + s.LightsOffset;
 				bool sendAll = (resync || !state.HasState);
 				bool positionChanged = (sendAll || s.IsPlayer || s.PosX != state.LastPosX || s.PosY != state.LastPosY);
 				bool pauseChanged = ((s.Flags ^ state.LastFlags) & 0x08) != 0;
@@ -11802,7 +11807,7 @@ namespace Jazz2::Multiplayer
 					s.ScaleX != state.LastScaleX || s.ScaleY != state.LastScaleY || s.RendererType != state.LastRendererType ||
 					s.Alpha != state.LastAlpha || s.AnimStarts != state.LastAnimStarts || s.IsTransition != state.LastIsTransition ||
 					s.AnimDuration != state.LastAnimDuration || pauseChanged || (isPaused && s.AnimFrame != state.LastAnimFrame));
-				bool lightsChanged = (sendAll || state.LastLights.size() != s.LightsSize || std::memcmp(state.LastLights.data(), lightsData, s.LightsSize) != 0);
+				bool lightsChanged = (sendAll || s.LightsHash != state.LastLightsHash);
 				bool warped = (wasParked || s.JustWarped);
 				if (!positionChanged && !animationChanged && !lightsChanged && !warped && s.Flags == state.LastFlags) {
 					continue;
@@ -11852,8 +11857,8 @@ namespace Jazz2::Multiplayer
 					state.LastRendererType = s.RendererType;
 				}
 				if (lightsChanged) {
-					body.Write(lightsData, s.LightsSize);
-					state.LastLights.assign(lightsData, lightsData + s.LightsSize);
+					body.Write(lightBlocks.data() + s.LightsOffset, s.LightsSize);
+					state.LastLightsHash = s.LightsHash;
 				}
 				actorCount++;
 
@@ -11937,6 +11942,16 @@ namespace Jazz2::Multiplayer
 		}
 	}
 
+	void MpLevelHandler::CollectPlayerPositions(SmallVectorImpl<Vector2f>& positions) const
+	{
+		positions.clear();
+		for (Actors::Player* player : _players) {
+			if (static_cast<PlayerOnServer*>(player)->_playerType != PlayerType::Spectate) {
+				positions.push_back(player->_pos);
+			}
+		}
+	}
+
 	bool MpLevelHandler::IsRelevantToPeer(const PeerDescriptor& peerDesc, Vector2f pos) const
 	{
 		return (peerDesc.Player != nullptr && IsWithinRelevance(peerDesc.Player->_pos, pos, true));
@@ -11950,7 +11965,7 @@ namespace Jazz2::Multiplayer
 		return (std::abs(pos.X - center.X) <= halfWidth && std::abs(pos.Y - center.Y) <= halfHeight);
 	}
 
-	bool MpLevelHandler::IsActorRelevantToPeer(const ReplicationPeer& rp, Vector2f pos, bool wasRelevant) const
+	bool MpLevelHandler::IsActorRelevantToPeer(const ReplicationPeer& rp, Vector2f pos, bool wasRelevant, ArrayView<const Vector2f> playerPositions) const
 	{
 		// Nothing is drawn before the peer spawns
 		if (rp.Player == nullptr) {
@@ -11961,8 +11976,8 @@ namespace Jazz2::Multiplayer
 		}
 		if (rp.IsSpectating) {
 			// Around every player, so a spectator cutting to another one sees its surroundings right away
-			for (Actors::Player* player : _players) {
-				if (static_cast<PlayerOnServer*>(player)->_playerType != PlayerType::Spectate && IsWithinRelevance(player->_pos, pos, wasRelevant)) {
+			for (Vector2f playerPos : playerPositions) {
+				if (IsWithinRelevance(playerPos, pos, wasRelevant)) {
 					return true;
 				}
 			}
@@ -15283,13 +15298,14 @@ namespace Jazz2::Multiplayer
 		return false;
 	}
 
-	void MpLevelHandler::SkipInPlaylist()
+	bool MpLevelHandler::SkipInPlaylist()
 	{
-		auto& serverConfig = _networkManager->GetServerConfiguration();
-
-		if (serverConfig.Playlist.size() > 1 && SelectNextInPlaylist()) {
-			ApplyFromPlaylist();
+		std::size_t count = _networkManager->GetServerConfiguration().Playlist.size();
+		if (count > 1) {
+			return (SelectNextInPlaylist() && ApplyFromPlaylist());
 		}
+		// The same as when the round ends
+		return (count == 1 && RestartRound({}));
 	}
 
 	void MpLevelHandler::ResetPeerPoints()

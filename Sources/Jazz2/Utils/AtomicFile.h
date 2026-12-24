@@ -21,7 +21,8 @@ namespace Jazz2::Utils
 
 		The content goes into a temporary file next to the target first. Every write is checked, the file
 		is flushed to the device, and only then it replaces the target in one step. If anything fails, the
-		target is left untouched and the temporary file is removed.
+		target is left untouched and the temporary file is removed. The new file keeps the permissions of the
+		previous one on systems that have them.
 	*/
 	class AtomicFile
 	{
@@ -34,12 +35,13 @@ namespace Jazz2::Utils
 		 * @param path         Target file
 		 * @param write        Writes the content, returns `false` if it failed
 		 * @param keepBackup   Whether the previous file is kept as `<path>.bak`
+		 * @param isPrivate    Whether only the owner can read the file if there was none before, for files with something secret
 		 * @return `true` if the target holds the new content
 		 */
-		static bool Write(StringView path, Function<bool(Stream&)>&& write, bool keepBackup = false);
+		static bool Write(StringView path, Function<bool(Stream&)>&& write, bool keepBackup = false, bool isPrivate = false);
 
 		/** @brief Writes a block of bytes into a file through a temporary file */
-		static bool Write(StringView path, const void* data, std::int64_t size, bool keepBackup = false);
+		static bool Write(StringView path, const void* data, std::int64_t size, bool keepBackup = false, bool isPrivate = false);
 
 		/**
 		 * @brief Writes the content only into the temporary file of @p path, the target isn't touched yet
@@ -64,6 +66,13 @@ namespace Jazz2::Utils
 		 * If there was no file before, the file is removed. Returns `false` if it couldn't be put back.
 		 */
 		static bool RestoreBackup(StringView path, bool existedBefore);
+
+		/**
+		 * @brief Lets only the owner read a file that is written directly, an empty one is created if there's none
+		 *
+		 * Does nothing on systems without such permissions.
+		 */
+		static void MakePrivate(StringView path);
 	};
 }
 

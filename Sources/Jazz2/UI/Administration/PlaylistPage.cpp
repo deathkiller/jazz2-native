@@ -39,6 +39,8 @@ namespace Jazz2::UI::Administration
 			void Create(Stack& content) override
 			{
 				PanelParts::AddIncludeNotice(_context, content);
+				auto* notice = content.Add<WrappedLabel>(_x("admin", "The playlist is too long to be shown, it can be changed only in the configuration file"), Theme::TextWarning);
+				notice->IsVisibleFunc = [this]() { return !_context.GetDraft().IsEditable(ServerConfigDraft::Playlist); };
 
 				auto* top = content.Add<Stack>(Orientation::Horizontal, Theme::Spacing);
 				auto* presets = top->Add<Dropdown>([]() { return String(_x("admin", "Saved playlists")); }, [this](SmallVectorImpl<MenuEntry>& entries) { FillPresetMenu(entries); });
@@ -90,6 +92,11 @@ namespace Jazz2::UI::Administration
 				}
 			}
 
+			void OnLeave() override
+			{
+				_list = nullptr;
+			}
+
 			void OnSnapshot(const AdminSnapshot& snapshot) override
 			{
 				_round = snapshot.Round;
@@ -114,6 +121,7 @@ namespace Jazz2::UI::Administration
 		private:
 			IPanelContext& _context;
 			Json::Value _entries;				// Of the draft, see UpdateEntries()
+			SmallVector<bool, 0> _areValid;		// Whether the server uses everything in them
 			std::uint32_t _entriesVersion;
 			AdminRound _round;
 			SmallVector<AdminPreset, 0> _presets;
@@ -125,19 +133,59 @@ namespace Jazz2::UI::Administration
 			std::int32_t _anchor;
 			VirtualList* _list;
 
+			// What is edited in the window, the playlist can be replaced meanwhile
+			struct Edited
+			{
+				SmallVector<std::int32_t, 0> Indices;
+				SmallVector<Json::Value, 0> Entries;
+				std::uint32_t Version;
+				bool IsThere;
+			};
+
 			void UpdateEntries()
 			{
 				if (_entriesVersion != _context.GetDraft().GetVersion()) {
 					_entriesVersion = _context.GetDraft().GetVersion();
 					const Json::Value& playlist = _context.GetDraft().GetValue(ServerConfigDraft::Playlist);
 					_entries = (playlist.isArray() ? playlist : Json::Value(Json::arrayValue));
+					_areValid.clear();
+					for (const Json::Value& entry : _entries) {
+						_areValid.push_back(ServerConfigChange::IsItemValid(ServerConfigDraft::Playlist, entry));
+					}
 				}
 			}
 
-			void SetEntries(Json::Value&& entries)
+			void SetEntries(const Json::Value& entries)
 			{
+				if (!_context.GetDraft().IsEditable(ServerConfigDraft::Playlist)) {
+					_context.GetSurface().ShowToast(_x("admin", "This isn't possible right now"), StockIcon::Warning);
+					return;
+				}
 				_context.GetDraft().SetValue(ServerConfigDraft::Playlist, entries);
-				_entries = Death::move(entries);
+				UpdateEntries();
+			}
+
+			// Remembers how the edited entries look now
+			void KeepEdited(Edited& edited) const
+			{
+				edited.Entries.clear();
+				for (std::int32_t index : edited.Indices) {
+					edited.Entries.push_back(GetEntry(index));
+				}
+				edited.Version = _entriesVersion;
+			}
+
+			// Whether the edited entries are still where they were
+			bool IsStillThere(Edited& edited)
+			{
+				UpdateEntries();
+				if (edited.IsThere && edited.Version != _entriesVersion) {
+					edited.Version = _entriesVersion;
+					for (std::size_t i = 0; i < edited.Indices.size() && edited.IsThere; i++) {
+						edited.IsThere = (IsValid(edited.Indices[i]) && GetEntry(edited.Indices[i]) == edited.Entries[i]);
+					}
+				}
+				return edited.IsThere;
 			}
 
 			bool IsValid(std::int32_t index) const {
@@ -249,7 +297,7 @@ namespace Jazz2::UI::Administration
 					}
 				}
 				std::int32_t next = std::min(selected[0], std::int32_t(entries.size()) - 1);
-				SetEntries(Death::move(entries));
+				SetEntries(entries);
 				_marked.clear();
 				_list->SetSelected(next);
 			}
@@ -267,7 +315,7 @@ namespace Jazz2::UI::Administration
 					entries[Json::ArrayIndex(index)].swap(entries[Json::ArrayIndex(index + direction)]);
 				}
 				std::int32_t current = _list->GetSelected() + direction;
-				SetEntries(Death::move(entries));
+				SetEntries(entries);
 				_list->SetSelected(current);
 				_marked.clear();
 				for (std::int32_t index : selected) {
@@ -292,7 +340,7 @@ namespace Jazz2::UI::Administration
 						}
 					}
 				}
-				SetEntries(Death::move(entries));
+				SetEntries(entries);
 				_marked.clear();
 				_list->SetSelected(last + 1);
 			}
@@ -320,7 +368,7 @@ namespace Jazz2::UI::Administration
 							entries.append(GetEntry(i));
 						}
 					}
-					SetEntries(Death::move(entries));
+					SetEntries(entries);
 					_marked.clear();
 					if (_list != nullptr) {
 						_list->SetSelected(position);
@@ -330,75 +378,85 @@ namespace Jazz2::UI::Administration
 
 			void ShowEditDialog()
 			{
-				auto indices = std::make_shared<SmallVector<std::int32_t, 0>>();
-				GetSelected(*indices);
-				if (indices->empty()) {
+				auto edited = std::make_shared<Edited>();
+				GetSelected(edited->Indices);
+				if (edited->Indices.empty()) {
 					return;
 				}
+				edited->IsThere = true;
+				KeepEdited(*edited);
 
 				// TRANSLATORS: Titles of a window, {} is number of entries of the playlist
-				auto dialog = std::make_unique<Dialog>(indices->size() == 1 ? _fx("admin", "Round {}", (*indices)[0] + 1) : _fx("admin", "{} rounds", std::uint32_t(indices->size())));
+				auto dialog = std::make_unique<Dialog>(edited->Indices.size() == 1 ? _fx("admin", "Round {}", edited->Indices[0] + 1) : _fx("admin", "{} rounds", std::uint32_t(edited->Indices.size())));
 				Dialog* dialogPtr = dialog.get();
 				dialog->MaxScreenHeightFraction = 0.9f;
 				Stack* content = dialog->GetContent();
 
-				// The playlist can be replaced meanwhile, then there's nothing to edit anymore
-				auto isThere = [this, indices]() {
-					for (std::int32_t index : *indices) {
-						if (!IsValid(index)) {
-							return false;
-						}
-					}
-					return true;
-				};
-				auto change = [this, indices, isThere](Function<void(Json::Value&)>&& function) {
+				auto isThere = [this, edited]() { return IsStillThere(*edited); };
+				auto change = [this, edited, isThere](Function<void(Json::Value&)>&& function) {
 					if (isThere()) {
 						Json::Value entries = _entries;
-						for (std::int32_t index : *indices) {
+						for (std::int32_t index : edited->Indices) {
 							function(entries[Json::ArrayIndex(index)]);
 						}
-						SetEntries(Death::move(entries));
+						SetEntries(entries);
+						KeepEdited(*edited);
 					}
 				};
 
-				if (indices->size() == 1) {
-					auto* row = content->Add<Form>()->AddRow(_x("admin", "Level"));
+				auto* notice = content->Add<WrappedLabel>(_x("admin", "Somebody else changed the playlist meanwhile, close this window and choose the round again"), Theme::TextWarning);
+				notice->IsVisibleFunc = [isThere]() { return !isThere(); };
+				if (edited->Indices.size() == 1) {
+					auto* form = content->Add<Form>();
+					form->IsVisibleFunc = isThere;
+					auto* row = form->AddRow(_x("admin", "Level"));
 					auto* level = row->Add<Label>();
 					level->Flex = 1.0f;
-					level->TextFunc = [this, indices]() { return GetLevelName((*indices)[0]); };
-					row->Add<Button>(_x("admin", "Change..."), StockIcon::None, [this, indices, change]() {
+					level->TextFunc = [this, edited]() { return GetLevelName(edited->Indices[0]); };
+					row->Add<Button>(_x("admin", "Change..."), StockIcon::None, [this, edited, change]() {
 						PanelParts::ShowLevelPicker(_context, false, [change](ArrayView<const String> levels, MpGameMode gameMode) {
 							if (!levels.empty()) {
 								change([&levels](Json::Value& entry) { entry["LevelName"] = std::string(levels[0].data(), levels[0].size()); });
 							}
-						}, false, {}, GetLevelName((*indices)[0]));
+						}, false, {}, GetLevelName(edited->Indices[0]));
 					});
 				}
 				auto* top = content->Add<Stack>(Orientation::Horizontal, Theme::Spacing);
+				top->IsVisibleFunc = isThere;
 				auto* hint = top->Add<Label>(_x("admin", "What isn't set here is taken from the options of the server"), Theme::TextDim);
 				hint->Flex = 1.0f;
 				top->Add<CheckBox>(_x("admin", "Show all"), [this]() { return _showsAll; }, [this](bool value) { _showsAll = value; });
 
 				auto* scroll = content->Add<ScrollView>();
 				scroll->Flex = 1.0f;
+				scroll->IsVisibleFunc = isThere;
 				auto* list = scroll->SetContent<Stack>(Orientation::Vertical, Theme::Spacing);
 
 				auto source = std::make_shared<OptionForm::Source>();
 				source->IsRoundOnly = true;
-				source->GetValue = [this, indices, isThere](const ServerOption& option, Json::Value& value) {
+				source->GetValue = [this, edited, isThere](const ServerOption& option, Json::Value& value) {
 					if (isThere()) {
-						_context.GetDraft().GetEntryValue(GetEntry((*indices)[0]), option, value);
+						_context.GetDraft().GetEntryValue(GetEntry(edited->Indices[0]), option, value);
 					}
 				};
 				source->SetValue = [change](const ServerOption& option, const Json::Value& value) {
 					change([&](Json::Value& entry) { entry[std::string(option.Name.data(), option.Name.size())] = value; });
 				};
-				source->ResetValue = [change](const ServerOption& option) {
+				auto reset = [change](const ServerOption& option) {
 					change([&](Json::Value& entry) { entry.removeMember(std::string(option.Name.data(), option.Name.size())); });
 				};
-				source->IsOwn = [this, indices, isThere](const ServerOption& option) {
+				source->ResetValue = reset;
+				source->UnsetValue = reset;
+				source->CanUnset = [this, edited, isThere](const ServerOption& option) {
+					Json::Value inherited;
 					if (isThere()) {
-						for (std::int32_t index : *indices) {
+						_context.GetDraft().GetEntryInheritedValue(GetEntry(edited->Indices[0]), option, inherited);
+					}
+					return inherited.isNull();
+				};
+				source->IsOwn = [this, edited, isThere](const ServerOption& option) {
+					if (isThere()) {
+						for (std::int32_t index : edited->Indices) {
 							if (GetEntry(index).isMember(std::string_view(option.Name))) {
 								return true;
 							}
@@ -406,12 +464,12 @@ namespace Jazz2::UI::Administration
 					}
 					return false;
 				};
-				source->GetNote = [this, indices, isThere](const ServerOption& option) {
-					if (isThere() && indices->size() > 1) {
+				source->GetNote = [this, edited, isThere](const ServerOption& option) {
+					if (isThere() && edited->Indices.size() > 1) {
 						Json::Value first, other;
-						_context.GetDraft().GetEntryValue(GetEntry((*indices)[0]), option, first);
-						for (std::size_t i = 1; i < indices->size(); i++) {
-							_context.GetDraft().GetEntryValue(GetEntry((*indices)[i]), option, other);
+						_context.GetDraft().GetEntryValue(GetEntry(edited->Indices[0]), option, first);
+						for (std::size_t i = 1; i < edited->Indices.size(); i++) {
+							_context.GetDraft().GetEntryValue(GetEntry(edited->Indices[i]), option, other);
 							if (first != other) {
 								// TRANSLATORS: Several rounds are edited at once and each has another value of the option
 								return String(_x("admin", "not the same"));
@@ -420,11 +478,11 @@ namespace Jazz2::UI::Administration
 					}
 					return String();
 				};
-				source->IsVisible = [this, indices, isThere](const ServerOption& option) {
+				source->IsVisible = [this, edited, isThere](const ServerOption& option) {
 					if (_showsAll || !isThere()) {
 						return true;
 					}
-					for (std::int32_t index : *indices) {
+					for (std::int32_t index : edited->Indices) {
 						if (option.IsUsedBy(GetGameMode(GetEntry(index))) || GetEntry(index).isMember(std::string_view(option.Name))) {
 							return true;
 						}
@@ -535,7 +593,7 @@ namespace Jazz2::UI::Administration
 					for (const Json::Value& entry : content["Playlist"]) {
 						entries.append(entry);
 					}
-					SetEntries(Death::move(entries));
+					SetEntries(entries);
 					if (!adds && content["RandomizePlaylist"].isBool()) {
 						_context.GetDraft().SetValue("RandomizePlaylist"_s, content["RandomizePlaylist"]);
 					}
@@ -618,6 +676,8 @@ namespace Jazz2::UI::Administration
 				String details(OptionForm::GetGameModeTitle(GetGameMode(entry)));
 				if (isMissing) {
 					details = _x("admin", "This level doesn't exist, it will be skipped");
+				} else if (!_areValid[index]) {
+					details = _x("admin", "Something in it isn't valid, the server ignores it");
 				} else {
 					for (const ServerOption& option : ServerOption::GetAll()) {
 						if (option.IsRound() && option.Type != ServerOptionType::GameMode && entry.isMember(std::string_view(option.Name))) {
@@ -625,7 +685,7 @@ namespace Jazz2::UI::Administration
 						}
 					}
 				}
-				painter.TextInRect(details, lower, Theme::TextDim);
+				painter.TextInRect(details, lower, isMissing || _areValid[index] ? Theme::TextDim : Theme::TextWarning);
 				painter.PopClip();
 			}
 		};

@@ -322,6 +322,11 @@
 			"FrameRate": 6,
 			"States": [ 1024 ]
 		},
+		"LedgeClimb": {
+			"Path": "Lori/ledge_climb.aura",
+			"FrameRate": 8,
+			"States": [ 1073741862 ]
+		},
 		"Swing": {
 			"Path": "Lori/swing.aura",
 			"FrameRate": 4,

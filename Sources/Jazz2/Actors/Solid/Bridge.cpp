@@ -76,7 +76,7 @@ namespace Jazz2::Actors::Solid
 	{
 		EventParamsReader params(details);
 		// Never wider than the level, a server or a damaged level could ask for thousands of pieces otherwise
-		_bridgeWidth = std::min(params.GetUint16(0) * 16, _levelHandler->GetLevelBounds().W);
+		_bridgeWidth = std::min<std::int32_t>(params.GetUint16(0) * 16, _levelHandler->GetLevelBounds().W);
 		_bridgeType = (BridgeType)params.GetUint8(2);
 		// Limit _heightFactor here, because with higher _heightFactor (for example in "haunted1") it starts to be inaccurate.
 		// The divisor is level data and nothing stops it being zero, which is not survivable everywhere: the PSP's

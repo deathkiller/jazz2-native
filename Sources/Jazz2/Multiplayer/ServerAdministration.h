@@ -33,7 +33,8 @@ namespace Jazz2::Multiplayer
 		AlreadyExists,		/**< There's already a group with the same name */
 		NotFound,			/**< There's no group with the name */
 		NotSaved,			/**< The configuration file can't be written */
-		Unavailable			/**< A password can't be created on this device */
+		Unavailable,		/**< A password can't be created on this device */
+		Yourself			/**< The admin would lose the own rights */
 	};
 
 	/** @brief Result of a ban, mute or their removal, see @ref ServerAdministration */
@@ -228,10 +229,10 @@ namespace Jazz2::Multiplayer
 
 		/** @brief Adds a group with a new random password */
 		AdminGroupResult AddGroup(StringView name, AdminRights rights, String& password);
-		/** @brief Gives a group a new random password, everybody who logged in with the previous one is logged out */
-		AdminGroupResult ResetGroupPassword(StringView name, String& password);
-		/** @brief Removes a group, everybody who logged in with its password is logged out */
-		AdminGroupResult RemoveGroup(StringView name);
+		/** @brief Gives a group a new random password, everybody else who logged in with the previous one is logged out */
+		AdminGroupResult ResetGroupPassword(const AdminActor& actor, StringView name, String& password);
+		/** @brief Removes a group and players listed in it, everybody who logged in with its password is logged out */
+		AdminGroupResult RemoveGroup(const AdminActor& actor, StringView name);
 		/** @brief Renames a group and changes its rights, those who are logged in by it stay logged in */
 		AdminGroupResult EditGroup(StringView name, StringView newName, AdminRights rights);
 
@@ -254,6 +255,8 @@ namespace Jazz2::Multiplayer
 		std::uint64_t _configRevision;
 		SmallVector<String, 0> _missingLevels;			// Of the playlist, see FindMissingLevels()
 		std::uint64_t _missingLevelsMs;
+		SmallVector<String, 0> _endpoints;				// See UpdateEndpoints()
+		std::uint64_t _endpointsMs;
 		SmallVector<AdminPreset, 0> _presets;			// See UpdatePresets()
 		std::uint64_t _presetsMs;
 #if defined(WITH_LEVEL_PACKS)
@@ -275,6 +278,7 @@ namespace Jazz2::Multiplayer
 		// Reads the configuration files, so admins see what is really there, without anything secret
 		void UpdateConfigText();
 		void FindMissingLevels();
+		void UpdateEndpoints();
 		void UpdatePresets(bool isChanged);
 		// Actions with a part of the configuration
 		AdminActionResult ChangeConfig(const AdminActor& actor, StringView text, String& output);
@@ -295,6 +299,8 @@ namespace Jazz2::Multiplayer
 		AdminActionResult EditAccess(const AdminActor& actor, AdminListItem::Kind kind, StringView key, const AdminEntryEdit& edit);
 		AdminActionResult EditAdmin(const AdminActor& actor, AdminListItem::Kind kind, StringView key, const AdminEntryEdit& edit);
 		AdminActionResult RemoveAdmin(const AdminActor& actor, StringView uniquePlayerId);
+		// Returns IDs of players listed with the name of a group instead of rights of their own
+		void GetGroupMembers(StringView groupName, SmallVectorImpl<String>& uniquePlayerIds) const;
 		// Whether the admin could still manage admins with the changed groups and listed admins
 		bool WouldStayAdmin(const AdminActor& actor, Function<void(ServerConfiguration&)>&& change);
 		// Changes the file and drops what already ended in it

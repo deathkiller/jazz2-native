@@ -370,11 +370,14 @@ namespace Jazz2::UI::Administration
 						entry.Label = DescribeValue(*o, choiceValue);
 						entry.Execute = [o, source, choiceValue]() {
 							if (choiceValue.isNull()) {
-								source->ResetValue(*o);
+								source->UnsetValue(*o);
 							} else {
 								source->SetValue(*o, choiceValue);
 							}
 						};
+						if (choice < 0) {
+							entry.IsEnabled = [o, source]() { return (!source->CanUnset || source->CanUnset(*o)); };
+						}
 						entry.IsChecked = [o, source, choiceValue]() {
 							Json::Value value;
 							source->GetValue(*o, value);
@@ -555,7 +558,7 @@ namespace Jazz2::UI::Administration
 		textBox->Masked = (option.Name == "ServerPassword"_s);
 
 		const ServerOption* o = &option;
-		dialog->AddButton(_x("admin", "Set"), [dialogPtr, textBox, o, source]() {
+		dialog->AddButton(_x("admin", "Save"), [dialogPtr, textBox, o, source]() {
 			String text = textBox->Text.trimmed();
 			if (!text.empty()) {
 				source->SetValue(*o, Json::Value(ToStdString(text)));

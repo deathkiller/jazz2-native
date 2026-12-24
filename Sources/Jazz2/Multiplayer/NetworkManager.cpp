@@ -73,6 +73,27 @@ namespace Jazz2::Multiplayer
 			}
 		}
 
+		void ReadListedAdmins(const Json::Value& source, HashMap<String, String>& list)
+		{
+			for (auto it = source.begin(); it != source.end(); ++it) {
+				std::string_view key = it.name();
+				if (key.empty()) {
+					continue;
+				}
+				std::string_view rights;
+				if (it->get(rights) == Json::SUCCESS) {
+					list[String(key)] = String(rights);
+					continue;
+				}
+				// Null cancels an entry of an included file
+				list.erase(String(key));
+				if (!it->isNull()) {
+					// An empty text means all rights, nobody can get them by a mistake
+					LOGW("Admin \"{}\" is ignored, because the rights aren't a text", StringView(key));
+				}
+			}
+		}
+
 		void ReadAccessList(const Json::Value& source, HashMap<String, AccessEntry>& list)
 		{
 			for (auto it = source.begin(); it != source.end(); ++it) {
@@ -119,7 +140,7 @@ namespace Jazz2::Multiplayer
 			for (std::uint32_t i = 0; i < source.size(); i++) {
 				Announcement announcement;
 				String error;
-				if (Announcement::TryRead(source[i], announcement, error)) {
+				if (Announcement::TryRead(source[Json::ArrayIndex(i)], announcement, error)) {
 					list.push_back(Death::move(announcement));
 				} else {
 					LOGW("Announcement {} is ignored, because {}", i + 1, error);
@@ -197,8 +218,8 @@ namespace Jazz2::Multiplayer
 	}
 
 	NetworkManager::NetworkManager()
-		: _expectedServerId{}, _hasExpectedServerId(false), _connectionNotices(ConnectionNotices::None), _serverPublicKey{}, _pendingAdminSeed{},
-			_hasPendingAdminSeed(false), _lastClientID(0), _levelScriptOffered(false)
+		: _expectedServerId{}, _unconfirmedServerId{}, _hasExpectedServerId(false), _hasUnconfirmedServer(false), _connectionNotices(ConnectionNotices::None),
+			_serverPublicKey{}, _pendingAdminSeed{}, _hasPendingAdminSeed(false), _defaultPort(0), _lastClientID(0), _levelScriptOffered(false)
 	{
 	}
 
@@ -233,6 +254,7 @@ namespace Jazz2::Multiplayer
 		});
 
 		_endpoint = endpoint;
+		_defaultPort = defaultPort;
 		NetworkManagerBase::CreateClient(handler, endpoint, defaultPort, clientData);
 	}
 
@@ -831,7 +853,7 @@ namespace Jazz2::Multiplayer
 			const Json::Value& content = file.Content;
 			ServerOption::ReadAll(content, serverConfig);
 			ReadAdminGroups(content["AdminGroups"], serverConfig.AdminGroups);
-			ReadAccessList(content["AdminUniquePlayerIDs"], serverConfig.AdminUniquePlayerIDs);
+			ReadListedAdmins(content["AdminUniquePlayerIDs"], serverConfig.AdminUniquePlayerIDs);
 			ReadAccessList(content["WhitelistedUniquePlayerIDs"], serverConfig.WhitelistedUniquePlayerIDs);
 			ReadAccessList(content["BannedUniquePlayerIDs"], serverConfig.BannedUniquePlayerIDs);
 			ReadBannedAddresses(content["BannedIPAddresses"], serverConfig.BannedIPAddresses);
@@ -1391,10 +1413,12 @@ namespace Jazz2::Multiplayer
 			return Reason::ServerIdentityMismatch;
 		}
 		if (!_hasExpectedServerId && KnownServers::CheckIdentity(_endpoint, serverId) == ServerIdentityState::Changed) {
-			// Only a warning, a server that was installed again has another identity too
-			LOGW("Another server was at \"{}\" the last time, its ID is \"{}\" now", _endpoint, UuidToString(serverId));
+			// A server that was installed again has another identity too, but only the player can tell, nothing is sent to it until then
+			LOGW("Leaving the server: Another one was at \"{}\" the last time, its ID is \"{}\" now", _endpoint, UuidToString(serverId));
 			std::unique_lock<Spinlock> l(_lock);
-			_connectionNotices |= ConnectionNotices::ServerIdentityChanged;
+			_unconfirmedServerId = serverId;
+			_hasUnconfirmedServer = true;
+			return Reason::ServerIdentityMismatch;
 		}
 		_serverConfig->UniqueServerID = serverId;
 		_serverPublicKey = serverKey;
@@ -1413,6 +1437,19 @@ namespace Jazz2::Multiplayer
 		ConnectionHandshake::WriteAuth(packet, authRequest, *_serverChannel, playerKey, adminKey.get());
 		SendTo(peer, NetworkChannel::Main, (std::uint8_t)ClientPacketType::Auth, packet);
 		return Reason::Unknown;
+	}
+
+	bool NetworkManager::TryGetUnconfirmedServer(UnconfirmedServer& server) const
+	{
+		std::unique_lock<Spinlock> l(_lock);
+		if (!_hasUnconfirmedServer) {
+			return false;
+		}
+		server.Endpoint = _endpoint;
+		server.Password = _serverConfig->ServerPassword;
+		server.ServerId = _unconfirmedServerId;
+		server.DefaultPort = _defaultPort;
+		return true;
 	}
 
 	ConnectionNotices NetworkManager::TakeConnectionNotices()

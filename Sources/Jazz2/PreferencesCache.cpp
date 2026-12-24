@@ -4,6 +4,7 @@
 #include "Input/ControlScheme.h"
 #include "Multiplayer/IdentityKey.h"
 #include "UI/DiscordRpcClient.h"
+#include "Utils/AtomicFile.h"
 
 #include "../nCine/Application.h"
 #include "../nCine/Base/FrameStatistics.h"
@@ -1685,6 +1686,10 @@ namespace
 		DescribeNextMemoryCardFile("Jazz² Resurrection"_s, "Settings and progress"_s);
 #endif
 
+#if defined(WITH_MULTIPLAYER)
+		// The identities of the player and the server are in it
+		Utils::AtomicFile::MakePrivate(_configPath);
+#endif
 		auto so = fs::Open(_configPath, FileAccess::Write);
 		if (!so->IsValid()) {
 			return;

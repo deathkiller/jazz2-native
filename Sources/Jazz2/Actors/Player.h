@@ -1927,6 +1927,8 @@ namespace Jazz2::Actors
 		void OnStopPoseFinished();
 		void ApplyStopAnimation(bool sliding);
 		void PushSolidObjects(float timeMult);
+		// Starts a ledge climb if the player presses into a wall with a ledge within reach
+		void TryLedgeClimb();
 		void CheckEndOfSpecialMoves(float timeMult);
 		void CheckSuspendState(float timeMult);
 		void OnUpdatePhysics(float timeMult, bool frozenFrictionApplied);

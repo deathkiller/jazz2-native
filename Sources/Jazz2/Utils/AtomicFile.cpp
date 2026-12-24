@@ -7,6 +7,7 @@
 #include <IO/FileSystem.h>
 
 #if defined(__linux__) || defined(DEATH_TARGET_APPLE) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+#	define ATOMIC_FILE_USE_POSIX
 #	include <climits>
 #	include <cstdlib>
 #	include <fcntl.h>
@@ -55,7 +56,7 @@ namespace Jazz2::Utils
 		// of its own otherwise, and the file it led to would stay as it was
 		String ResolveTarget(StringView path)
 		{
-#if defined(__linux__) || defined(DEATH_TARGET_APPLE) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+#if defined(ATOMIC_FILE_USE_POSIX)
 			String nullTerminated = String::nullTerminatedView(path);
 			struct stat info;
 			if (::lstat(nullTerminated.data(), &info) == 0 && S_ISLNK(info.st_mode)) {
@@ -71,7 +72,7 @@ namespace Jazz2::Utils
 		// The rename is lasting only once the directory it's in is written too, on a file system that doesn't do so by itself
 		void SyncDirectory(StringView path)
 		{
-#if defined(__linux__) || defined(DEATH_TARGET_APPLE) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+#if defined(ATOMIC_FILE_USE_POSIX)
 			String directory = fs::GetDirectoryName(path);
 			if (directory.empty()) {
 				directory = "."_s;
@@ -86,6 +87,60 @@ namespace Jazz2::Utils
 #endif
 		}
 
+		// Writes the whole content into the temporary file, it has the same permissions as the file it replaces then
+		bool WriteTemporary(const String& path, const String& tempPath, Function<bool(Stream&)>& write, bool isPrivate)
+		{
+#if defined(ATOMIC_FILE_USE_POSIX)
+			struct stat info;
+			bool isReplaced = (::stat(path.data(), &info) == 0);
+			if (isReplaced || isPrivate) {
+				// Nobody else can read it while it's being written, also if one was left there before
+				::unlink(tempPath.data());
+				std::int32_t fd = ::open(tempPath.data(), O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
+				if (fd >= 0) {
+					::close(fd);
+				}
+			}
+#else
+			static_cast<void>(isPrivate);
+#endif
+			bool success;
+			{
+				auto s = fs::Open(tempPath, FileAccess::Write);
+				if (!s->IsValid()) {
+					LOGE("File \"{}\" cannot be created", tempPath);
+					return false;
+				}
+				CheckedStream checked(*s);
+				success = write(checked);
+				// The last buffered bytes are written by the flush, only then a full disk shows up
+				success = (success && !checked.HasFailed() && s->Flush());
+			}
+			if (!success) {
+				fs::RemoveFile(tempPath);
+				LOGE("File \"{}\" cannot be written", path);
+				return false;
+			}
+#if defined(ATOMIC_FILE_USE_POSIX)
+			if (isReplaced && ::chmod(tempPath.data(), info.st_mode & 07777) != 0) {
+				LOGW("Permissions of file \"{}\" cannot be kept", path);
+			}
+#endif
+			return true;
+		}
+
+		bool CopyToBackup(const String& path, const String& backupPath)
+		{
+#if defined(ATOMIC_FILE_USE_POSIX)
+			// An older one can still be readable by more users than the file is now
+			struct stat info;
+			if (::stat(path.data(), &info) == 0) {
+				::chmod(backupPath.data(), (info.st_mode & 07777) | S_IWUSR);
+			}
+#endif
+			return fs::Copy(path, backupPath, true);
+		}
+
 		bool ReplaceByTemporary(StringView tempPath, StringView path)
 		{
 			// The move replaces the target in one step, the old file stays where it was if it fails
@@ -98,7 +153,7 @@ namespace Jazz2::Utils
 		}
 	}
 
-	bool AtomicFile::Write(StringView requestedPath, Function<bool(Stream&)>&& write, bool keepBackup)
+	bool AtomicFile::Write(StringView requestedPath, Function<bool(Stream&)>&& write, bool keepBackup, bool isPrivate)
 	{
 		if (requestedPath.empty()) {
 			return false;
@@ -106,28 +161,14 @@ namespace Jazz2::Utils
 
 		String path = ResolveTarget(requestedPath);
 		String tempPath = path + ".tmp"_s;
-		bool success;
-		{
-			auto s = fs::Open(tempPath, FileAccess::Write);
-			if (!s->IsValid()) {
-				LOGE("File \"{}\" cannot be created", tempPath);
-				return false;
-			}
-			CheckedStream checked(*s);
-			success = write(checked);
-			// The last buffered bytes are written by the flush, only then a full disk shows up
-			success = (success && !checked.HasFailed() && s->Flush());
-		}
-		if (!success) {
-			fs::RemoveFile(tempPath);
-			LOGE("File \"{}\" cannot be written", path);
+		if (!WriteTemporary(path, tempPath, write, isPrivate)) {
 			return false;
 		}
 
 		if (keepBackup && fs::FileExists(path)) {
 			String backupPath = path + ".bak"_s;
 			// Not a reason to fail, the new content is complete
-			if (!fs::Copy(path, backupPath, true)) {
+			if (!CopyToBackup(path, backupPath)) {
 				LOGW("Backup \"{}\" cannot be written", backupPath);
 			}
 		}
@@ -135,11 +176,11 @@ namespace Jazz2::Utils
 		return ReplaceByTemporary(tempPath, path);
 	}
 
-	bool AtomicFile::Write(StringView path, const void* data, std::int64_t size, bool keepBackup)
+	bool AtomicFile::Write(StringView path, const void* data, std::int64_t size, bool keepBackup, bool isPrivate)
 	{
 		return Write(path, [data, size](Stream& s) {
 			return (size <= 0 || s.Write(data, size) == size);
-		}, keepBackup);
+		}, keepBackup, isPrivate);
 	}
 
 	bool AtomicFile::Stage(StringView requestedPath, Function<bool(Stream&)>&& write)
@@ -149,24 +190,7 @@ namespace Jazz2::Utils
 		}
 
 		String path = ResolveTarget(requestedPath);
-		String tempPath = path + ".tmp"_s;
-		bool success;
-		{
-			auto s = fs::Open(tempPath, FileAccess::Write);
-			if (!s->IsValid()) {
-				LOGE("File \"{}\" cannot be created", tempPath);
-				return false;
-			}
-			CheckedStream checked(*s);
-			success = write(checked);
-			success = (success && !checked.HasFailed() && s->Flush());
-		}
-		if (!success) {
-			fs::RemoveFile(tempPath);
-			LOGE("File \"{}\" cannot be written", path);
-			return false;
-		}
-		return true;
+		return WriteTemporary(path, path + ".tmp"_s, write, false);
 	}
 
 	bool AtomicFile::Commit(StringView requestedPath, bool keepBackup)
@@ -175,7 +199,7 @@ namespace Jazz2::Utils
 		String tempPath = path + ".tmp"_s;
 		if (keepBackup && fs::FileExists(path)) {
 			String backupPath = path + ".bak"_s;
-			if (!fs::Copy(path, backupPath, true)) {
+			if (!CopyToBackup(path, backupPath)) {
 				// Committed together with other files, it has to be possible to put it back
 				LOGE("Backup \"{}\" cannot be written", backupPath);
 				return false;
@@ -206,6 +230,26 @@ namespace Jazz2::Utils
 			return false;
 		}
 		return ReplaceByTemporary(tempPath, path);
+	}
+
+	void AtomicFile::MakePrivate(StringView path)
+	{
+#if defined(ATOMIC_FILE_USE_POSIX)
+		String nullTerminated = String::nullTerminatedView(path);
+		struct stat info;
+		if (::stat(nullTerminated.data(), &info) == 0) {
+			if ((info.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
+				::chmod(nullTerminated.data(), info.st_mode & 07777 & ~(S_IRWXG | S_IRWXO));
+			}
+		} else {
+			std::int32_t fd = ::open(nullTerminated.data(), O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR);
+			if (fd >= 0) {
+				::close(fd);
+			}
+		}
+#else
+		static_cast<void>(path);
+#endif
 	}
 }
 

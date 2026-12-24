@@ -806,6 +806,11 @@ namespace Jazz2::Multiplayer
 		std::unique_lock lock(_lock);
 
 		if (_state == NetworkState::Listening && _host != nullptr) {
+			std::uint16_t port = _host->address.port;
+#	if !defined(DEATH_TARGET_SWITCH)
+			// Asking the system takes a few milliseconds, the network thread doesn't have to wait for it
+			lock.unlock();
+#	endif
 #	if defined(DEATH_TARGET_SWITCH)
 			struct ifconf ifc;
 			struct ifreq ifr[8];
@@ -818,7 +823,7 @@ namespace Jazz2::Multiplayer
 				for (std::int32_t i = 0; i < count; i++) {
 					if (ifr[i].ifr_addr.sa_family == AF_INET) { // IPv4
 						auto* addrPtr = &((struct sockaddr_in*)&ifr[i].ifr_addr)->sin_addr;
-						String addressString = AddressToString(*addrPtr, _host->address.port);
+						String addressString = AddressToString(*addrPtr, port);
 						LOGI(" -\t{}: {}", ifr[i].ifr_name, addressString);
 						if (!addressString.empty() && !addressString.hasPrefix("127.0.0.1:"_s)) {
 							arrayAppend(result, Death::move(addressString));
@@ -828,7 +833,7 @@ namespace Jazz2::Multiplayer
 					else if (ifr[i].ifr_addr.sa_family == AF_INET6) { // IPv6
 						auto* addrPtr = &((struct sockaddr_in6*)&ifr[i].ifr_addr)->sin6_addr;
 						//auto scopeId = ((struct sockaddr_in6*)&ifr[i].ifr_addr)->sin6_scope_id;
-						String addressString = AddressToString(*addrPtr, /*scopeId*/0, _host->address.port);
+						String addressString = AddressToString(*addrPtr, /*scopeId*/0, port);
 						LOGI(" -\t{}: {}", ifr[i].ifr_name, addressString);
 						if (!addressString.empty() && !addressString.hasPrefix("[::1]:"_s)) {
 							arrayAppend(result, Death::move(addressString));
@@ -851,7 +856,7 @@ namespace Jazz2::Multiplayer
 						String addressString;
 						if (address->Address.lpSockaddr->sa_family == AF_INET) { // IPv4
 							auto* addrPtr = &((struct sockaddr_in*)address->Address.lpSockaddr)->sin_addr;
-							String addressString = AddressToString(*addrPtr, _host->address.port);
+							String addressString = AddressToString(*addrPtr, port);
 							if (!addressString.empty() && !addressString.hasPrefix("127.0.0.1:"_s)) {
 								arrayAppend(result, Death::move(addressString));
 							}
@@ -860,7 +865,7 @@ namespace Jazz2::Multiplayer
 						else if (address->Address.lpSockaddr->sa_family == AF_INET6) { // IPv6
 							auto* addrPtr = &((struct sockaddr_in6*)address->Address.lpSockaddr)->sin6_addr;
 							//auto scopeId = ((struct sockaddr_in6*)address->Address.lpSockaddr)->sin6_scope_id;
-							String addressString = AddressToString(*addrPtr, /*scopeId*/0, _host->address.port);
+							String addressString = AddressToString(*addrPtr, /*scopeId*/0, port);
 							if (!addressString.empty() && !addressString.hasPrefix("[::1]:"_s)) {
 								arrayAppend(result, Death::move(addressString));
 							}
@@ -881,7 +886,7 @@ namespace Jazz2::Multiplayer
 			struct in_addr vitaAddr;
 			if (sceNetCtlInetGetInfo(SCE_NETCTL_INFO_GET_IP_ADDRESS, &info) == 0 &&
 				inet_aton(info.ip_address, &vitaAddr) == 1) {
-				String addressString = AddressToString(vitaAddr, _host->address.port);
+				String addressString = AddressToString(vitaAddr, port);
 				LOGI("Found 1 interface:");
 				LOGI(" -\t{}", addressString);
 				if (!addressString.empty() && !addressString.hasPrefix("127.0.0.1:"_s)) {
@@ -897,7 +902,7 @@ namespace Jazz2::Multiplayer
 			struct in_addr ctrAddr;
 			ctrAddr.s_addr = std::uint32_t(::gethostid());
 			if (ctrAddr.s_addr != 0 && ctrAddr.s_addr != INADDR_NONE) {
-				String addressString = AddressToString(ctrAddr, _host->address.port);
+				String addressString = AddressToString(ctrAddr, port);
 				LOGI("Found 1 interface:");
 				LOGI(" -\t{}", addressString);
 				if (!addressString.empty() && !addressString.hasPrefix("127.0.0.1:"_s)) {
@@ -913,7 +918,7 @@ namespace Jazz2::Multiplayer
 				char macString[Backends::PspNetwork::MacAddressStringLength + 1];
 				if (Backends::PspNetwork::GetMacAddress(mac)) {
 					Backends::PspNetwork::FormatMacAddress(mac, macString, sizeof(macString));
-					String addressString = format("{}:{}", macString, _host->address.port);
+					String addressString = format("{}:{}", macString, port);
 					LOGI("Found 1 interface (ad hoc):");
 					LOGI(" -\t{}", addressString);
 					arrayAppend(result, Death::move(addressString));
@@ -927,7 +932,7 @@ namespace Jazz2::Multiplayer
 			union SceNetApctlInfo info;
 			struct in_addr addr;
 			if (sceNetApctlGetInfo(PSP_NET_APCTL_INFO_IP, &info) == 0 && inet_aton(info.ip, &addr) == 1) {
-				String addressString = AddressToString(addr, _host->address.port);
+				String addressString = AddressToString(addr, port);
 				LOGI("Found 1 interface:");
 				LOGI(" -\t{}", addressString);
 				if (!addressString.empty() && !addressString.hasPrefix("127.0.0.1:"_s)) {
@@ -946,7 +951,7 @@ namespace Jazz2::Multiplayer
 
 					if (ifa->ifa_addr->sa_family == AF_INET) { // IPv4
 						auto* addrPtr = &((struct sockaddr_in*)ifa->ifa_addr)->sin_addr;
-						String addressString = AddressToString(*addrPtr, _host->address.port);
+						String addressString = AddressToString(*addrPtr, port);
 						if (!addressString.empty() && !addressString.hasPrefix("127.0.0.1:"_s)) {
 							arrayAppend(result, Death::move(addressString));
 						}
@@ -955,7 +960,7 @@ namespace Jazz2::Multiplayer
 					else if (ifa->ifa_addr->sa_family == AF_INET6) { // IPv6
 						auto* addrPtr = &((struct sockaddr_in6*)ifa->ifa_addr)->sin6_addr;
 						//auto scopeId = ((struct sockaddr_in6*)ifa->ifa_addr)->sin6_scope_id;
-						String addressString = AddressToString(*addrPtr, /*scopeId*/0, _host->address.port);
+						String addressString = AddressToString(*addrPtr, /*scopeId*/0, port);
 						if (!addressString.empty() && !addressString.hasPrefix("[::1]:"_s)) {
 							arrayAppend(result, Death::move(addressString));
 						}

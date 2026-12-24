@@ -57,6 +57,8 @@ namespace Jazz2::UI::Administration
 					return (draft.IsOwn(option.Name) && (option.HasFlag(ServerOptionFlags::Secret) || draft.GetValue(option.Name) != draft.GetInheritedValue(option.Name)));
 				};
 				source->ResetValue = [this](const ServerOption& option) { _context.GetDraft().ResetValue(option.Name); };
+				source->UnsetValue = [this](const ServerOption& option) { _context.GetDraft().ResetValue(option.Name); };
+				source->CanUnset = [this](const ServerOption& option) { return _context.GetDraft().GetInheritedValue(option.Name).isNull(); };
 				source->IsSecretSet = [this](const ServerOption& option) { return _context.GetDraft().IsSecretSet(option.Name); };
 				source->GetNote = [this](const ServerOption& option) {
 					const auto& draft = _context.GetDraft();

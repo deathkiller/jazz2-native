@@ -17,16 +17,31 @@ namespace Jazz2::UI::Menu
 	{
 	}
 
+	SimpleMessageSection::SimpleMessageSection(StringView message, StringView hint, Function<void()>&& onConfirmed)
+		: _message(message), _hint(hint), _onConfirmed(Death::move(onConfirmed)), _transitionTime(0.0f)
+	{
+	}
+
 	void SimpleMessageSection::OnUpdate(float timeMult)
 	{
 		if (_transitionTime < 1.0f) {
 			_transitionTime += 0.025f * timeMult;
 		}
 
-		if (_root->ActionHit(PlayerAction::Menu) || _root->ActionHit(PlayerAction::Fire)) {
-			_root->PlaySfx("MenuSelect"_s, 0.5f);
-			_root->LeaveSection();
-			return;
+		bool isConfirmed = _root->ActionHit(PlayerAction::Fire);
+		if (isConfirmed || _root->ActionHit(PlayerAction::Menu)) {
+			Leave(isConfirmed);
+		}
+	}
+
+	void SimpleMessageSection::Leave(bool isConfirmed)
+	{
+		_root->PlaySfx("MenuSelect"_s, 0.5f);
+		// The section doesn't exist anymore once it's left
+		Function<void()> onConfirmed = Death::move(_onConfirmed);
+		_root->LeaveSection();
+		if (isConfirmed && onConfirmed) {
+			onConfirmed();
 		}
 	}
 
@@ -46,7 +61,7 @@ namespace Jazz2::UI::Menu
 			Alignment::Top, Font::DefaultColor, 0.9f, 0.4f, 0.6f, 0.6f, 0.6f, 0.9f, 1.2f);
 
 		// TRANSLATORS: Hint below a message box in the menu, "Fire" is the name of the action, keep the color tags \f[c:#d0705d] and \f[/c] as they are
-		_root->DrawStringShadow(_("Press \f[c:#d0705d]Fire\f[/c] to continue"), charOffset, center.X, bottomLine, IMenuContainer::FontLayer,
+		_root->DrawStringShadow(_hint.empty() ? _("Press \f[c:#d0705d]Fire\f[/c] to continue") : StringView(_hint), charOffset, center.X, bottomLine, IMenuContainer::FontLayer,
 			Alignment::Bottom, Font::DefaultColor, 0.9f, 0.4f, 0.6f, 0.6f, 0.6f, 0.9f, 1.2f);
 	}
 
@@ -82,8 +97,10 @@ namespace Jazz2::UI::Menu
 			if (pointerIndex != -1) {
 				float y = event.Pointers[pointerIndex].Y * (float)viewSize.Y;
 				if (y < 80.0f) {
-					_root->PlaySfx("MenuSelect"_s, 0.5f);
-					_root->LeaveSection();
+					Leave(false);
+				} else if (_onConfirmed && y > viewSize.Y - 80.0f) {
+					// Where the hint is
+					Leave(true);
 				}
 			}
 		}

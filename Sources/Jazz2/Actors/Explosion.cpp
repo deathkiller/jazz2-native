@@ -54,6 +54,10 @@ namespace Jazz2::Actors
 		if (effects == nullptr || PreferencesCache::Particles == ParticleQuality::Off) {
 			return false;
 		}
+		// Nobody sees it, and its particles would take the place of the ones that are seen
+		if (!levelHandler->IsNearView(Vector2f((float)pos.X, (float)pos.Y))) {
+			return false;
+		}
 
 		Effects::EffectEvent e;
 		switch (type) {

@@ -801,6 +801,12 @@ namespace Jazz2::Actors
 		/** @brief Whether gravity pulls the actor up, its vertical speed and forces then point along that gravity */
 		bool _gravityFlipped : 1;
 
+	private:
+		// Before the renderer, which takes several kilobytes, so they're close to what is read together with them
+		std::int32_t _collisionProxyID;
+		ActorState _state;
+
+	protected:
 		ActorRenderer _renderer;
 #endif
 
@@ -1070,8 +1076,6 @@ namespace Jazz2::Actors
 		// The object whose update runs now, see GetUpdatingActor()
 		static ActorBase* _updatingActor;
 
-		std::int32_t _collisionProxyID;
-		ActorState _state;
 		Function<void()> _currentTransitionCallback;
 
 		// Returns `true` if the actor would still have ground under it after a given relative move
