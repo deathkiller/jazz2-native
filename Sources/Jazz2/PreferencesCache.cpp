@@ -103,7 +103,7 @@ namespace Jazz2
 	std::uint8_t PreferencesCache::LightingResolutionPercent = 50;
 	// 480x272, fewer fragments and a clean 2x upscale
 	std::uint8_t PreferencesCache::RenderingResolutionPercent = 50;
-#elif defined(DEATH_TARGET_XBOX)
+#elif defined(DEATH_TARGET_XBOX) && defined(WITH_RHI_SOFTWARE)
 	std::uint8_t PreferencesCache::LightingResolutionPercent = 100;
 	// 320x240, every pixel is drawn by the CPU, and it's a clean 2x upscale
 	std::uint8_t PreferencesCache::RenderingResolutionPercent = 50;
@@ -113,8 +113,8 @@ namespace Jazz2
 #endif
 	ScreenResolutionPreset PreferencesCache::ScreenResolutionOverride = ScreenResolutionPreset::Auto;
 #if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
-	// Particles are fill-rate heavy on these consoles (on MS-DOS and Xbox, every one is a draw of the CPU), can be raised in
+		defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_DOS) || (defined(DEATH_TARGET_XBOX) && defined(WITH_RHI_SOFTWARE))
+	// Particles are fill-rate heavy on these consoles (with the software renderer, every one is a draw of the CPU), can be raised in
 	// Options > Graphics
 	static constexpr ParticleQuality DefaultParticleQuality = ParticleQuality::Low;
 #else
