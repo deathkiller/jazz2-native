@@ -150,12 +150,12 @@ if(NOT NCINE_BUILD_ANDROID AND NOT WINDOWS_PHONE AND NOT WINDOWS_STORE AND NOT N
 			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on Xbox 360 (expected Software)")
 		endif()
 	elseif(PLATFORM_XBOX)
-		# There is no OpenGL in nxdk, only the raw push buffer of the NV2A (pbkit), the software rasterizer presents
-		# into the framebuffer through SDL2
-		set(NCINE_PREFERRED_RHI "Software" CACHE STRING "Rendering backend on Xbox: Software")
-		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "Software")
-		if(NOT NCINE_PREFERRED_RHI STREQUAL "Software")
-			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on Xbox (expected Software)")
+		# There is no OpenGL in nxdk, only the raw push buffer of the NV2A (pbkit), so the fixed-function OpenGL
+		# comes from pbgl. The software rasterizer presents into the framebuffer.
+		set(NCINE_PREFERRED_RHI "LegacyGL" CACHE STRING "Rendering backend on Xbox: LegacyGL|Software")
+		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "LegacyGL;Software")
+		if(NOT NCINE_PREFERRED_RHI MATCHES "^(LegacyGL|Software)$")
+			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on Xbox (expected LegacyGL or Software)")
 		endif()
 		if(NOT NCINE_PREFERRED_BACKEND STREQUAL "SDL2")
 			message(FATAL_ERROR "Invalid NCINE_PREFERRED_BACKEND \"${NCINE_PREFERRED_BACKEND}\" on Xbox (expected SDL2)")

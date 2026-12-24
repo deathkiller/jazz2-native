@@ -408,14 +408,15 @@ The following parameters can be used to customize the build:
           see @ref consoles-ps2
         - `RDP` --- Fixed-function Reality Display Processor backend driving libdragon's rdpq queue
           (**Nintendo 64** only), see @ref consoles-n64
-        - `LegacyGL` --- Fixed-function OpenGL 1.x backend, whose targets are **MorphOS**' TinyGL and
-          <b>AmigaOS 4.1</b>'s MiniGL, see @ref amiga-morphos-gl and @ref amiga-os4-gl
+        - `LegacyGL` --- Fixed-function OpenGL 1.x backend, whose targets are **MorphOS**' TinyGL,
+          <b>AmigaOS 4.1</b>'s MiniGL and pbgl on **Xbox**, see @ref amiga-morphos-gl, @ref amiga-os4-gl
+          and @ref consoles-xbox-gl
           @m_span{m-text m-dim} (selectable on the desktop too, where it is how that path is developed
           and looked at) @m_endspan
         - `Software` --- Uses custom software renderer (no hardware acceleration, lower visual quality and performance)
     -   Only `GXM`, `OpenGL` (through **vitaGL**, which pins the profile to `ES2`) and `Software` are
         available on **PS Vita**
-    -   Only `LegacyGL` (the default) and `Software` are available on **MorphOS** and **AmigaOS 4.1**, while
+    -   Only `LegacyGL` (the default) and `Software` are available on **MorphOS**, **AmigaOS 4.1** and **Xbox**, while
         <b>AmigaOS 3.x</b> is pinned to `Software`, see @ref amiga
     -   Pinned to the console's only rendering backend on **Nintendo 64** (`RDP`), **Sega Dreamcast**
         (`PVR`), **Nintendo Wii** and **Nintendo GameCube** (`GX`), **Nintendo Wii U** (`GX2`),

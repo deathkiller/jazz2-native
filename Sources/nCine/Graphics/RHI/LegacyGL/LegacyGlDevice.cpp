@@ -26,7 +26,13 @@ namespace nCine::RHI::LegacyGL
 		// before returning - but keeping the same shape means the batching logic below is the consoles',
 		// unchanged, and one frame's geometry stays in one contiguous allocation.
 		constexpr std::size_t FrameArenaBytes = 1024 * 1024;
+#if defined(DEATH_TARGET_XBOX)
+		// Except for the original Xbox, where the GPU fetches the vertices by itself, so they have to be in the
+		// contiguous memory. It's released only after the GPU has finished the frame (see XboxGlSwapBuffers()).
+		std::uint8_t* frameArena = nullptr;
+#else
 		std::uint8_t frameArena[FrameArenaBytes];
+#endif
 		std::size_t frameArenaUsed = 0;
 		bool warnedFrameArenaFull = false;
 
@@ -944,6 +950,10 @@ namespace nCine::RHI::LegacyGL
 		if (_glInitialized) {
 			return;
 		}
+#if defined(DEATH_TARGET_XBOX)
+		frameArena = static_cast<std::uint8_t*>(XboxGlAllocVertexMemory(FrameArenaBytes));
+		FATAL_ASSERT_MSG(frameArena != nullptr, "Cannot allocate memory for vertices");
+#endif
 		// The window backend owns the context; everything here is the once-per-context pipeline state this
 		// backend relies on. Nothing is ever turned back on, so a state left here holds for every draw.
 		glDisable(GL_DEPTH_TEST);

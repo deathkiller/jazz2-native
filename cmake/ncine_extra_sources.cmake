@@ -160,6 +160,14 @@ elseif(NCINE_PREFERRED_RHI STREQUAL "LegacyGL")
 		# undefined symbol on the link line is what makes the linker take that object (see
 		# Sources/nCine/Backends/MorphOS/MorphOSTinyGl.cpp).
 		target_link_options(${NCINE_APP} PRIVATE "-u" "_CSTP_init_TinyGLBase")
+	elseif(PLATFORM_XBOX)
+		# pbgl is a fixed-function OpenGL on top of pbkit. "XboxGl.c" adds render targets to it, which it can do
+		# only with the internal headers.
+		target_link_libraries(${NCINE_APP} PRIVATE Pbgl)
+		list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Backends/Xbox/XboxGl.h)
+		list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Backends/Xbox/XboxGl.c)
+		set_source_files_properties(${NCINE_SOURCE_DIR}/nCine/Backends/Xbox/XboxGl.c PROPERTIES
+			INCLUDE_DIRECTORIES "${PBGL_DIR}/src")
 	else()
 		if(TARGET OpenGL::OpenGL)
 			target_link_libraries(${NCINE_APP} PRIVATE OpenGL::OpenGL)

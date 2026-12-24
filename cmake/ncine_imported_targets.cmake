@@ -592,6 +592,10 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 		target_include_directories(ZlibXbox SYSTEM INTERFACE "${ZLIB_INCLUDE_DIR}")
 		add_library(ZLIB::ZLIB ALIAS ZlibXbox)
 		set(ZLIB_LIBRARY ZlibXbox CACHE STRING "zlib library" FORCE)
+
+		if(NCINE_PREFERRED_RHI STREQUAL "LegacyGL")
+			find_package(pbgl REQUIRED)
+		endif()
 	endif()
 	find_package(ZLIB)
 	if(NCINE_WITH_GLEW)
@@ -603,7 +607,7 @@ elseif(NOT NCINE_BUILD_ANDROID) # GCC and LLVM
 	# EGL/libGLESv2 below, and the console backends, D3D11, Vulkan and the software rasterizer have nothing
 	# to do with OpenGL at all. Emscripten keeps the probe because its own toolchain is what answers it.
 	if(EMSCRIPTEN OR
-		(NCINE_PREFERRED_RHI STREQUAL "LegacyGL" AND NOT PLATFORM_AMIGAOS4 AND NOT PLATFORM_MORPHOS) OR
+		(NCINE_PREFERRED_RHI STREQUAL "LegacyGL" AND NOT PLATFORM_AMIGAOS4 AND NOT PLATFORM_MORPHOS AND NOT PLATFORM_XBOX) OR
 		(NCINE_PREFERRED_RHI STREQUAL "OpenGL" AND NCINE_RHI_GL_PROFILE STREQUAL "Core"))
 		set(OPENGL_USE_OPENGL ON)
 		find_package(OpenGL)

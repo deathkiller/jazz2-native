@@ -482,8 +482,11 @@ namespace nCine::RHI::LegacyGL
 		// than padded: a framebuffer attachment is sampled with the same coordinates it was drawn with,
 		// and every GL that can attach a texture can attach a non-power-of-two one.
 		Page& page = _pages[0];
+#if !defined(DEATH_TARGET_XBOX)
+		// Except for the GPU of the original Xbox, which has to render to a texture of the same layout it samples
 		page.PaddedWidth = _width;
 		page.PaddedHeight = _height;
+#endif
 		GLuint name = 0;
 		glGenTextures(1, &name);
 		if (name == 0) {
@@ -492,7 +495,7 @@ namespace nCine::RHI::LegacyGL
 		}
 		page.GlTexture = name;
 		glBindTexture(GL_TEXTURE_2D, page.GlTexture);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, _width, _height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, page.PaddedWidth, page.PaddedHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);

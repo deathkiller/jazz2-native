@@ -20,6 +20,9 @@
 #endif
 #if defined(DEATH_TARGET_XBOX)
 #	include "Xbox/XboxPlatform.h"
+#	if defined(WITH_RHI_LEGACYGL)
+#		include "Xbox/XboxGl.h"
+#	endif
 #endif
 #if defined(WITH_RHI_GXM)
 #	include "../Application.h"	// setDrawableSize() re-lays the application out for the resized frame surface
@@ -383,6 +386,9 @@ namespace nCine::Backends
 		// is still unsubmitted at this point; the swap below is what makes it visible
 		RHI::Device::PresentFrame();
 #	endif
+#	if defined(DEATH_TARGET_XBOX)
+		XboxGlSwapBuffers();
+#	else
 #	if defined(DEATH_TARGET_IOS)
 		// SDL presents whatever renderbuffer is bound, and the engine's own render-target renderbuffers may have been
 		// bound since the last frame (see initDevice for the view's framebuffer)
@@ -392,6 +398,7 @@ namespace nCine::Backends
 #	if defined(DEATH_TARGET_IOS)
 		// SDL rebinds framebuffers of its own during the present, so the engine's cached bindings are stale now
 		RHI::GL::GLFramebuffer::InvalidateCachedBindings();
+#	endif
 #	endif
 #endif
 	}
@@ -762,6 +769,9 @@ namespace nCine::Backends
 		// The GX2 backend renders and presents itself; SDL's window only provides input and the ProcUI
 		// events, and no SDL_Renderer is created for it
 		Uint32 flags = 0;
+#elif defined(DEATH_TARGET_XBOX)
+		// SDL2 has no OpenGL on the original Xbox, the context belongs to pbgl
+		Uint32 flags = 0;
 #else
 		Uint32 flags = SDL_WINDOW_OPENGL;
 #endif
@@ -799,6 +809,8 @@ namespace nCine::Backends
 		QueryDrawableSize(_windowHandle, _width, _height, _drawableWidth, _drawableHeight);
 #elif defined(WITH_SDL3)
 		SDL_GetWindowSizeInPixels(_windowHandle, &_drawableWidth, &_drawableHeight);
+#elif defined(DEATH_TARGET_XBOX)
+		SDL_GetWindowSize(_windowHandle, &_drawableWidth, &_drawableHeight);
 #else
 		SDL_GL_GetDrawableSize(_windowHandle, &_drawableWidth, &_drawableHeight);
 #endif
@@ -841,6 +853,9 @@ namespace nCine::Backends
 		// legacy immediate-mode vertex pool - this engine is fully shader/VBO based, so 1 MB is ample (the main
 		// GPU pools are reserved internally from free RAM).
 		vglInit(0x100000);
+#elif defined(DEATH_TARGET_XBOX)
+		const int result = XboxGlInitialize(_displayMode.HasVSync() ? 1 : 0);
+		FATAL_ASSERT_MSG(result == 0, "Failed to initialize the GPU ({})", result);
 #else
 	Retry:
 		_glContextHandle = SDL_GL_CreateContext(_windowHandle);

@@ -36,6 +36,7 @@ namespace nCine::Backends
 		// Every console and every cable can do 480i/480p
 		XVideoSetMode(ScreenWidth, ScreenHeight, 32, REFRESH_DEFAULT);
 
+#if defined(WITH_RHI_SOFTWARE)
 		constexpr std::size_t FramebufferSize = ScreenWidth * ScreenHeight * 4;
 		_framebuffers[0] = XVideoGetFB();
 		_framebuffers[1] = static_cast<std::uint8_t*>(MmAllocateContiguousMemoryEx(FramebufferSize, 0, 0x7FFFFFFF, 0x1000,
@@ -44,6 +45,7 @@ namespace nCine::Backends
 			// The frames will be drawn to the visible one
 			_framebuffers[1] = _framebuffers[0];
 		}
+#endif
 	}
 
 	void XboxPlatform::PresentFrame(const std::uint8_t* pixels, std::int32_t width, std::int32_t height, std::int32_t strideBytes)

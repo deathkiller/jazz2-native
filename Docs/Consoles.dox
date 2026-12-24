@@ -28,7 +28,7 @@ Console | Toolchain @m_span{m-text m-dim} (CMake toolchain file) @m_endspan | Re
 @ref consoles-vita "PlayStation Vita" | VitaSDK @m_span{m-text m-dim} (`vita.toolchain.cmake`) @m_endspan | `GXM` @m_span{m-text m-dim} (native sceGxm, default) @m_endspan, `OpenGL` via **vitaGL** @m_span{m-text m-dim} (ES 2.0 profile) @m_endspan or `Software` | SDL2 | `jazz2.vpk`
 @ref consoles-switch "Nintendo Switch" | devkitA64 @m_span{m-text m-dim} (`Switch.cmake`) @m_endspan | `OpenGL` | SDL2 | `jazz2.nro`
 @ref consoles-switch2 "Nintendo Switch 2" | devkitA64 + libounce @m_span{m-text m-dim} (`Switch2.cmake`) @m_endspan | `OpenGL` @m_span{m-text m-dim} (OunceVK) @m_endspan | SDL3 | `jazz2.nro`
-@ref consoles-xbox "Xbox" | nxdk @m_span{m-text m-dim} (`cmake/toolchains/xbox.cmake`) @m_endspan | `Software` | SDL2 | `jazz2.iso` @m_span{m-text m-dim} (and a staged `dist/` tree with `default.xbe`) @m_endspan
+@ref consoles-xbox "Xbox" | nxdk @m_span{m-text m-dim} (`cmake/toolchains/xbox.cmake`) @m_endspan | `LegacyGL` @m_span{m-text m-dim} (pbgl, default) @m_endspan --- fixed-function, or `Software` | SDL2 | `jazz2.iso` @m_span{m-text m-dim} (and a staged `dist/` tree with `default.xbe`) @m_endspan
 @ref consoles-xbox360 "Xbox 360" | libxenon @m_span{m-text m-dim} (`cmake/toolchains/xbox360.cmake`) @m_endspan | `Software` | `Xenon` | `xenon.elf` @m_span{m-text m-dim} (in a staged `dist/` tree) @m_endspan
 
 @m_class{m-noindent}
@@ -2313,9 +2313,8 @@ make -j $(nproc) -C ./build/switch2/
 
 @section consoles-xbox Xbox
 
-The original Xbox, built with <a href="https://github.com/XboxDev/nxdk">nxdk</a> and its SDL2. The game is drawn
-by the CPU in 320x240 and doubled to 640x480. It runs on a single thread, and there is no online multiplayer, no
-level editor and no level scripts.
+The original Xbox, built with <a href="https://github.com/XboxDev/nxdk">nxdk</a> and its SDL2. The game is drawn in
+640x480. It runs on a single thread, and there is no online multiplayer, no level editor and no level scripts.
 
 @code{.sh}
 export NXDK_DIR=<path-to-nxdk>
@@ -2334,12 +2333,26 @@ original game into `Source/` next to `default.xbe`, or into @cpp "E:/Jazz2/Sourc
 nxdk builds for a Windows ABI and has to define `_WIN32`, but the console has only a small part of the Windows API. The
 code must not mistake it for Windows, so:
 
--   @ref DEATH_TARGET_XBOX is detected before `_WIN32` is looked at, so @ref DEATH_TARGET_WINDOWS isn't defined
+-   @ref DEATH_TARGET_XBOX comes from CMake like every console target, and @ref DEATH_TARGET_WINDOWS isn't defined then
 -   `_MSC_VER` is removed by the toolchain file, so Clang is treated as Clang
 -   The common code uses its POSIX implementation. The functions nxdk doesn't have are in
     @cpp "Sources/nCine/Backends/Xbox/Posix" @ce, which is in the include path only on this platform
 -   Some functions of the C library of nxdk are only a failed assertion, or they are very slow. The ones the game needs are
     replaced in @cpp "Sources/nCine/Backends/Xbox/XboxPosix.c" @ce
+
+@subsection consoles-xbox-gl Fixed-function OpenGL on NV2A
+
+nxdk has no OpenGL, only `pbkit`, which writes commands to the GPU. The `LegacyGL` backend runs on
+<a href="https://github.com/fgsfdsfgs/pbgl">pbgl</a>, a fixed-function OpenGL on top of `pbkit`, which is downloaded
+by CMake @m_span{m-text m-dim} (@cpp "cmake/Findpbgl.cmake" @ce) @m_endspan. The parts that are missing there or that
+work differently are in @cpp "Sources/nCine/Backends/Xbox/XboxGl.c" @ce:
+
+-   Rendering to textures. The GPU renders directly to a swizzled texture, so its size has to be a power of two
+-   @cpp glClear() @ce that is limited by the scissor test
+-   Interleaved vertex arrays, from a buffer in memory that is visible to the GPU
+-   Texture uploads that wait for the GPU if the texture could still be used by the current frame
+
+Use `-DNCINE_PREFERRED_RHI=Software` to draw by the CPU in 320x240, doubled to 640x480.
 
 @m_class{m-block m-warning}
 
