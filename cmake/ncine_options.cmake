@@ -142,12 +142,12 @@ if(NOT NCINE_BUILD_ANDROID AND NOT WINDOWS_PHONE AND NOT WINDOWS_STORE AND NOT N
 			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on MS-DOS (expected Software)")
 		endif()
 	elseif(PLATFORM_XBOX360)
-		# libxenon can drive the GPU, but it needs shaders in microcode of the original SDK. The processor is fast enough
-		# for the software rasterizer.
-		set(NCINE_PREFERRED_RHI "Software" CACHE STRING "Rendering backend on Xbox 360: Software")
-		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "Software")
-		if(NOT NCINE_PREFERRED_RHI STREQUAL "Software")
-			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on Xbox 360 (expected Software)")
+		# There is no OpenGL in libxenon, only its own interface to the GPU, so the port has a small fixed-function OpenGL on
+		# top of it. The software rasterizer presents into the framebuffer.
+		set(NCINE_PREFERRED_RHI "LegacyGL" CACHE STRING "Rendering backend on Xbox 360: LegacyGL|Software")
+		set_property(CACHE NCINE_PREFERRED_RHI PROPERTY STRINGS "LegacyGL;Software")
+		if(NOT NCINE_PREFERRED_RHI MATCHES "^(LegacyGL|Software)$")
+			message(FATAL_ERROR "Invalid NCINE_PREFERRED_RHI \"${NCINE_PREFERRED_RHI}\" on Xbox 360 (expected LegacyGL or Software)")
 		endif()
 	elseif(PLATFORM_XBOX)
 		# There is no OpenGL in nxdk, only the raw push buffer of the NV2A (pbkit), so the fixed-function OpenGL

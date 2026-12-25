@@ -168,6 +168,10 @@ elseif(NCINE_PREFERRED_RHI STREQUAL "LegacyGL")
 		list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Backends/Xbox/XboxGl.c)
 		set_source_files_properties(${NCINE_SOURCE_DIR}/nCine/Backends/Xbox/XboxGl.c PROPERTIES
 			INCLUDE_DIRECTORIES "${PBGL_DIR}/src")
+	elseif(PLATFORM_XBOX360)
+		# Fixed-function OpenGL on top of the interface of libxenon to the GPU
+		list(APPEND HEADERS ${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonGl.h)
+		list(APPEND SOURCES ${NCINE_SOURCE_DIR}/nCine/Backends/Xenon/XenonGl.cpp)
 	else()
 		if(TARGET OpenGL::OpenGL)
 			target_link_libraries(${NCINE_APP} PRIVATE OpenGL::OpenGL)

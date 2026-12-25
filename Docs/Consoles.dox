@@ -29,7 +29,7 @@ Console | Toolchain @m_span{m-text m-dim} (CMake toolchain file) @m_endspan | Re
 @ref consoles-switch "Nintendo Switch" | devkitA64 @m_span{m-text m-dim} (`Switch.cmake`) @m_endspan | `OpenGL` | SDL2 | `jazz2.nro`
 @ref consoles-switch2 "Nintendo Switch 2" | devkitA64 + libounce @m_span{m-text m-dim} (`Switch2.cmake`) @m_endspan | `OpenGL` @m_span{m-text m-dim} (OunceVK) @m_endspan | SDL3 | `jazz2.nro`
 @ref consoles-xbox "Xbox" | nxdk @m_span{m-text m-dim} (`cmake/toolchains/xbox.cmake`) @m_endspan | `LegacyGL` @m_span{m-text m-dim} (pbgl, default) @m_endspan --- fixed-function, or `Software` | SDL2 | `jazz2.iso` @m_span{m-text m-dim} (and a staged `dist/` tree with `default.xbe`) @m_endspan
-@ref consoles-xbox360 "Xbox 360" | libxenon @m_span{m-text m-dim} (`cmake/toolchains/xbox360.cmake`) @m_endspan | `Software` | `Xenon` | `xenon.elf` @m_span{m-text m-dim} (in a staged `dist/` tree) @m_endspan
+@ref consoles-xbox360 "Xbox 360" | libxenon @m_span{m-text m-dim} (`cmake/toolchains/xbox360.cmake`) @m_endspan | `LegacyGL` @m_span{m-text m-dim} (default) @m_endspan --- fixed-function, or `Software` | `Xenon` | `xenon.elf` @m_span{m-text m-dim} (in a staged `dist/` tree) @m_endspan
 
 @m_class{m-noindent}
 
@@ -2377,8 +2377,8 @@ make -j $(nproc) -C ./build/xbox360/
 @m_class{m-noindent}
 
 Copy contents of `dist/` to a FAT32 USB drive --- `xenon.elf` belongs to its root, where XeLL looks for it --- and the
-original game into `Jazz2/Source/`. The game is drawn by the CPU in 640x360 and scaled to the resolution of the
-display. It runs on a single thread, with the same limits as on the @ref consoles-xbox "original Xbox".
+original game into `Jazz2/Source/`. The game is drawn in the resolution of the display, 1280x720 in most cases. It runs
+on a single thread, with the same limits as on the @ref consoles-xbox "original Xbox".
 
 The compiler defines `__linux__` and `__unix__`, although there is no system at all, so the toolchain file removes them.
 It also replaces the linker script of libxenon, which drops static constructors --- see the comment in
@@ -2387,7 +2387,23 @@ It also replaces the linker script of libxenon, which drops static constructors 
 @m_class{m-block m-warning}
 
 @par Not tested on the console
-    No emulator runs programs made with libxenon, so this is only known to build.
+    It was tested only in <a href="https://github.com/xenon-emu/xenon">Xenon</a>, a low-level emulator that can start
+    programs made with libxenon. It's in an early stage and it doesn't emulate most of the GPU, so the `LegacyGL` renderer
+    was checked against a separate reference implementation of the used part of the GPU instead.
+
+@subsection consoles-xbox360-gl Fixed-function OpenGL on Xenos
+
+libxenon has no OpenGL, only an interface to the GPU similar to Direct3D 9. The `LegacyGL` backend runs on a small part of
+OpenGL implemented on top of it in @cpp "Sources/nCine/Backends/Xenon/XenonGl.cpp" @ce:
+
+-   There is no free compiler of shaders for the GPU, so the few needed ones are assembled by hand and included as
+    microcode
+-   The GPU can draw only to its embedded memory, which holds one render target at a time. It's copied to the texture or
+    to the framebuffer when another render target is needed, and back if drawing continues in it later
+-   Vertices are not copied, the GPU reads them directly from the memory of the backend
+-   Texture uploads wait for the GPU if the texture is already used by the current frame
+
+Use `-DNCINE_PREFERRED_RHI=Software` to draw by the CPU in 640x360, scaled to the resolution of the display.
 
 - - -
 

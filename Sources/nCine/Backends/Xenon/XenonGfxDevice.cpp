@@ -1,6 +1,7 @@
 #if defined(WITH_XENON)
 
 #include "XenonGfxDevice.h"
+#include "XenonGl.h"
 #include "XenonTiling.h"
 #include "../../Base/TimeStamp.h"
 #include "../../Graphics/RHI/Rhi.h"
@@ -18,9 +19,6 @@ namespace nCine::Backends
 {
 	namespace
 	{
-		constexpr std::int32_t TileSize = 32;
-		constexpr std::int32_t RenderWidth = 640;
-
 		// Set by the display driver of libxenon, its header doesn't have it (see "console.c" there)
 		struct DisplayInfo
 		{
@@ -36,6 +34,10 @@ namespace nCine::Backends
 			return reinterpret_cast<const volatile DisplayInfo*>(0xec806100U);
 		}
 
+#if defined(WITH_RHI_SOFTWARE)
+		constexpr std::int32_t TileSize = 32;
+		constexpr std::int32_t RenderWidth = 640;
+
 		bool IsVerticalBlank()
 		{
 			// The same status as `Xe_IsVBlank()` reads
@@ -47,20 +49,28 @@ namespace nCine::Backends
 		{
 			return ((color & 0x0000FF00) << 16) | (color & 0x00FF0000) | ((color >> 16) & 0x0000FF00);
 		}
+#endif
 	}
 
 	XenonGfxDevice::XenonGfxDevice(const WindowMode& windowMode, const ContextInfo& contextInfo, const DisplayMode& displayMode)
-		: IGfxDevice(windowMode, contextInfo, displayMode), _columnsSourceWidth(0)
+		: IGfxDevice(windowMode, contextInfo, displayMode)
 	{
 		const volatile DisplayInfo* displayInfo = GetDisplayInfo();
+		const std::int32_t displayWidth = std::int32_t(displayInfo->Width), displayHeight = std::int32_t(displayInfo->Height);
+#if defined(WITH_RHI_SOFTWARE)
 		_framebuffer = reinterpret_cast<std::uint32_t*>(std::uintptr_t(displayInfo->Base | 0x80000000U));
-		_displayWidth = std::int32_t(displayInfo->Width);
-		_displayHeight = std::int32_t(displayInfo->Height);
+		_displayWidth = displayWidth;
+		_displayHeight = displayHeight;
 		_alignedWidth = (_displayWidth + TileSize - 1) & ~(TileSize - 1);
+		_columnsSourceWidth = 0;
 		// 640x360 on HDTVs, always a whole fraction of the display, so all pixels are of the same size
 		const std::int32_t scale = std::max(_displayWidth / RenderWidth, 1);
-		_width = _displayWidth / scale;
-		_height = _displayHeight / scale;
+#else
+		XenonGlInitialize();
+		constexpr std::int32_t scale = 1;
+#endif
+		_width = displayWidth / scale;
+		_height = displayHeight / scale;
 		_drawableWidth = _width;
 		_drawableHeight = _height;
 		_isFullscreen = true;
@@ -74,14 +84,19 @@ namespace nCine::Backends
 
 		UpdateMonitors();
 		InitDeviceViewport();
+#if defined(WITH_RHI_LEGACYGL)
+		RHI::Device::ResizeSwapchain(_width, _height);
+		RHI::Device::InitializeGl();
+#endif
 		RHI::Device::ResizeScreenFramebuffer(_width, _height);
 
-		LOGI("Video mode initialized: {}x{}, rendering in {}x{}", _displayWidth, _displayHeight, _width, _height);
+		LOGI("Video mode initialized: {}x{}, rendering in {}x{}", displayWidth, displayHeight, _width, _height);
 
 		// The log would be drawn over the game
 		console_close();
 	}
 
+#if defined(WITH_RHI_SOFTWARE)
 	void XenonGfxDevice::UpdateColumns(std::int32_t sourceWidth)
 	{
 		_columnOffsets.resize_for_overwrite(std::size_t(_displayWidth));
@@ -92,9 +107,14 @@ namespace nCine::Backends
 		}
 		_columnsSourceWidth = sourceWidth;
 	}
+#endif
 
 	void XenonGfxDevice::Update()
 	{
+#if defined(WITH_RHI_LEGACYGL)
+		RHI::Device::PresentFrame();
+		XenonGlSwapBuffers();
+#else
 		// Render any draws the tile renderer deferred this frame, and drop unconsumed lighting entries
 		RHI::Device::FlushSoftwareRenderer();
 		RHI::Device::EndFrame();
@@ -127,6 +147,7 @@ namespace nCine::Backends
 				memdcbst(_framebuffer + (y / TileSize) * TileSize * _alignedWidth, TileSize * _alignedWidth * 4);
 			}
 		}
+#endif
 	}
 
 	void XenonGfxDevice::SetSwapInterval(int interval)

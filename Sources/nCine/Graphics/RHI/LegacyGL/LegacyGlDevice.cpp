@@ -30,6 +30,9 @@ namespace nCine::RHI::LegacyGL
 		// Except for the original Xbox, where the GPU fetches the vertices by itself, so they have to be in the
 		// contiguous memory. It's released only after the GPU has finished the frame (see XboxGlSwapBuffers()).
 		std::uint8_t* frameArena = nullptr;
+#elif defined(DEATH_TARGET_XBOX360)
+		// And the Xbox 360, but its GPU can access all memory (see XenonGlSwapBuffers())
+		alignas(16) std::uint8_t frameArena[FrameArenaBytes];
 #else
 		std::uint8_t frameArena[FrameArenaBytes];
 #endif

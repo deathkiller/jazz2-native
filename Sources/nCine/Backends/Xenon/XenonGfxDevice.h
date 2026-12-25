@@ -17,10 +17,10 @@ namespace nCine::Backends
 	/**
 		@brief The `IGfxDevice` implementation for the Xbox 360 (libxenon)
 
-		Shows frames of the software renderer in the framebuffer @ref XenonPlatform::Initialize() has set up. Its size
-		depends on the connected display, 1280x720 in most cases. The framebuffer is split into tiles of 32x32 pixels,
-		so the frame is copied by the CPU. As it also draws everything, the game is rendered in 640x360 and stretched
-		while it's copied.
+		The framebuffer is set up by @ref XenonPlatform::Initialize(), its size depends on the connected display, 1280x720
+		in most cases. The hardware accelerated renderer uses its native resolution (see `XenonGl.h`). The software renderer
+		draws in 640x360 and the frame is stretched while it's copied by the CPU, because the framebuffer is split into tiles
+		of 32x32 pixels.
 	*/
 	class XenonGfxDevice : public IGfxDevice
 	{
@@ -48,6 +48,7 @@ namespace nCine::Backends
 	private:
 		void Update() override;
 
+#if defined(WITH_RHI_SOFTWARE)
 		void UpdateColumns(std::int32_t sourceWidth);
 
 		std::uint32_t* _framebuffer;
@@ -59,6 +60,7 @@ namespace nCine::Backends
 		SmallVector<std::uint16_t, 0> _columnOffsets;
 		SmallVector<std::uint16_t, 0> _columnSources;
 		std::int32_t _columnsSourceWidth;
+#endif
 
 		friend class ::nCine::MainApplication;
 	};
