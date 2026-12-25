@@ -424,7 +424,8 @@ namespace Jazz2
 		 * The most the scene is rendered at, as a fraction of the default view size (see
 		 * @ref Rendering::UpscaleRenderPass::CalculateViewSize()); a display smaller than that keeps getting a
 		 * view of its own size. On PS Vita it sizes the frame surface itself instead, see
-		 * @ref ApplyRenderingResolution().
+		 * @ref ApplyRenderingResolution(). Renderers without post-processing don't offer it in the menu, so they
+		 * always use the default and ignore the saved value.
 		 */
 		static std::uint8_t RenderingResolutionPercent;
 		/**

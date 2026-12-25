@@ -8,7 +8,7 @@
 #include "../nCine/Base/FrameStatistics.h"
 #include "../nCine/Base/FrameTimer.h"
 #include "../nCine/Base/Random.h"
-#include "../nCine/Graphics/RHI/RhiFwd.h"	// RHI_LOW_POWER_GPU (a header macro, not a build define)
+#include "../nCine/Graphics/RHI/RhiFwd.h"	// RHI_CAP_POSTPROCESSING, RHI_LOW_POWER_GPU (header macros, not build defines)
 
 #include <Containers/SmallVector.h>
 #include <Containers/StringConcatenable.h>
@@ -1391,6 +1391,10 @@ namespace
 #if defined(WITH_RHI_GXM)
 						// The Vita's menu stops at 75% (see GraphicsOptionsSection), so a file cannot put it above that
 						RenderingResolutionPercent = std::clamp(uc.ReadValue<std::uint8_t>(), std::uint8_t(25), std::uint8_t(75));
+#elif !defined(RHI_CAP_POSTPROCESSING)
+						// The menu doesn't offer it on the direct tier (see GraphicsOptionsSection), so a value saved by another
+						// renderer couldn't be changed back and the default is always used
+						uc.ReadValue<std::uint8_t>();
 #else
 						RenderingResolutionPercent = std::clamp(uc.ReadValue<std::uint8_t>(), std::uint8_t(25), std::uint8_t(100));
 #endif
