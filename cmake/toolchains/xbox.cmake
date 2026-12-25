@@ -42,7 +42,8 @@ get_filename_component(_xboxPosixDir "${_xboxPosixDir}" ABSOLUTE)
 #  - __GNUC__ is defined and _MSC_VER is not, as Clang does everywhere but on Windows, so this is a usual build with
 #    Clang to everything that tells compilers apart by them. libc++ then has to be told what it takes from _MSC_VER,
 #    because the prebuilt library uses the Microsoft C++ ABI.
-set(_xboxMachDep "-target i386-pc-win32 -march=pentium3 -mfpmath=sse -nostdlib -fgnuc-version=4.2.1 -U_MSC_VER -DNXDK -DXBOX=1 -D__STDC__=1 -U__STDC_NO_THREADS__ -Wno-builtin-macro-redefined -fno-exceptions")
+#  - _WIN32 is not defined for the sources, see XboxPrefix.h
+set(_xboxMachDep "-target i386-pc-win32 -march=pentium3 -mfpmath=sse -nostdlib -fgnuc-version=4.2.1 -U_MSC_VER -DNXDK -DXBOX=1 -D__STDC__=1 -U__STDC_NO_THREADS__ -Wno-builtin-macro-redefined -fno-exceptions -include \"${_xboxPosixDir}/../XboxPrefix.h\"")
 set(_xboxIncludes "-isystem \"${NXDK_DIR}/lib\" -isystem \"${NXDK_DIR}/lib/xboxrt/libc_extensions\" -isystem \"${NXDK_DIR}/lib/pdclib/include\" -isystem \"${NXDK_DIR}/lib/pdclib/platform/xbox/include\" -isystem \"${NXDK_DIR}/lib/winapi\" -isystem \"${NXDK_DIR}/lib/xboxrt/vcruntime\"")
 
 set(CMAKE_C_FLAGS_INIT "${_xboxMachDep} -isystem \"${_xboxPosixDir}\" ${_xboxIncludes}")

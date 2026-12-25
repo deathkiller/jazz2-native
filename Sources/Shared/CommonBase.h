@@ -16,7 +16,7 @@
 #			include <emscripten/version.h>
 #		endif
 #	endif
-#elif defined(_WIN32) && !defined(DEATH_TARGET_XBOX)
+#elif defined(_WIN32)
 #	define DEATH_TARGET_WINDOWS
 #elif defined(__ANDROID__)
 #	define DEATH_TARGET_ANDROID
