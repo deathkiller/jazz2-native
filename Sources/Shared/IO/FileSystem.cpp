@@ -363,12 +363,13 @@ namespace Death { namespace IO {
 				return AndroidAssetStream::Prefix.size();
 			}
 #	elif defined(DEATH_TARGET_SWITCH) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PS2) || \
-			defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_WIIU)
+			defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_VITA) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_XBOX360)
 			// Switch and 3DS mount points: romfs:, sdmc:, etc.
 			// Wii U mount points: fs: (wut's devoptab, with "/vol/external01" and "/vol/content" under it)
 			// N64 mount points: rom:, eeprom:, sd:, etc.
 			// PS2 mount points: cdfs:, cdrom0:, mc0:, mass:, host:, etc.
 			// PSP mount points: ms0:, ef0:, disc0:, umd0:, host0:, flash0:, etc.
+			// Xbox 360 mount points: sda:, uda:, etc. (libfat of libxenon)
 			// Vita mount points: app0:, ux0:, os0:, vs0:, ur0:, sa0:, tm0:, etc.
 #		if defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_PSP)
 			// "eeprom", "flash0" and "cdrom0" are one character longer than anything the other platforms mount
