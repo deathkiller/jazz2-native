@@ -38,6 +38,13 @@
 	// nothing under the plain names), while any SDK header included after this one is again read
 	// without its own inline macros.
 #	define _NO_PPCINLINE 1
+#elif defined(DEATH_TARGET_XBOX)
+	// The original Xbox has pbgl, an implementation on top of the push buffer of its GPU, and what's missing
+	// in it is added by the port
+#	include "../../../Backends/Xbox/XboxGl.h"
+#elif defined(DEATH_TARGET_XBOX360)
+	// The Xbox 360 has only the interface of libxenon to its GPU, so OpenGL is implemented by the port
+#	include "../../../Backends/Xenon/XenonGl.h"
 #elif defined(WITH_GLEW)
 #	define GLEW_NO_GLU
 #	include <GL/glew.h>

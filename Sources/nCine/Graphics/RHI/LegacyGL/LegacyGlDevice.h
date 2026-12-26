@@ -231,6 +231,8 @@ namespace nCine::RHI::LegacyGL
 		*/
 		static void DescribeContext(std::int32_t& majorVersion, std::int32_t& minorVersion, const char*& vendor,
 			const char*& renderer, const char*& apiVersion);
+		/** @brief Submits the vertices batched so far, before something outside the device changes a texture they use */
+		static void FlushOpenBatch();
 		/** @brief Forgets the GL state the device caches, after something outside it changed a binding */
 		static void InvalidateStateCache();
 		/** @brief Returns `true` when framebuffer objects were found to work (probed by @ref InitializeGl()) */

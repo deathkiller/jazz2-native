@@ -74,9 +74,14 @@ Jazz² Resurrection is reimplementation of the game **Jazz Jackrabbit 2** releas
 Alternatively, you can install it using <sub><sub>[![Homebrew](https://img.shields.io/badge/brew-grey?logo=homebrew&logoColor=ffffff&label=Home&color=b56b2b)](https://formulae.brew.sh/cask/jazz2-resurrection)</sub></sub> `brew trust deathkiller/jazz2` and `brew install deathkiller/jazz2/jazz2`
 
 ### iOS
-* The game is not on the App Store, build the application bundle from source and install it on the device from **Xcode**, or sideload the built `jazz2.app`
+* Download the game
+* Install `Jazz2.ipa` on the device using a sideloading tool, for example [AltStore](https://altstore.io/) or [Sideloadly](https://sideloadly.io/)
+  * The game is not on the App Store and the package is not signed, the tool signs it with your own Apple ID during installation. With a free Apple ID, the signature is valid only for 7 days and has to be refreshed regularly
+  * Alternatively, build the application from source and install it on the device from **Xcode**
 * Copy contents of original *Jazz Jackrabbit 2* directory to `Jazz² Resurrection/Source/` in the **Files** app (under *On My iPhone* / *On My iPad*), or through file sharing in *Finder* (or *iTunes*)
 * Run the newly installed application
+  * On **iOS 16** or newer, *Developer Mode* has to be enabled in *Settings* > *Privacy & Security* first
+  * If the developer is reported as untrusted, allow your Apple ID in *Settings* > *General* > *VPN & Device Management*
 
 *The game requires **iOS 14** (or newer) and runs on iPhone and iPad, in landscape orientation, with on-screen touch controls and game controllers. Cache is recreated during the intro cinematics on the first startup, so it can't be skipped. The log file* `Jazz2.log` *is written next to the* `Source` *directory.*
 

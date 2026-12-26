@@ -11,6 +11,8 @@
 #	include "Backends/SdlInputManager.h"
 #	if defined(DEATH_TARGET_WIIU)
 #		include <SDL2/SDL_syswm.h>
+#	elif defined(DEATH_TARGET_XBOX)
+#		include "Backends/Xbox/XboxPlatform.h"
 #	endif
 #elif defined(WITH_GLFW)
 #	include "Backends/GlfwGfxDevice.h"
@@ -52,6 +54,10 @@
 #	include "Backends/Dos/DosGfxDevice.h"
 #	include "Backends/Dos/DosInputManager.h"
 #	include "Backends/Dos/DosPlatform.h"
+#elif defined(WITH_XENON)
+#	include "Backends/Xenon/XenonGfxDevice.h"
+#	include "Backends/Xenon/XenonInputManager.h"
+#	include "Backends/Xenon/XenonPlatform.h"
 #endif
 
 // For resizing the swap chain when the window size changes (the call is uniform across the backends;
@@ -116,7 +122,7 @@ extern "C" {
 using namespace Death;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
-#if (defined(WITH_SDL2) || defined(WITH_SDL3)) || defined(WITH_GLFW) || defined(WITH_QT5) || defined(WITH_OGC) || defined(WITH_CTR) || defined(WITH_DC) || defined(WITH_PSP) || defined(WITH_PS2) || defined(WITH_PS3) || defined(WITH_N64) || defined(WITH_AMIGA) || defined(WITH_DOS)
+#if (defined(WITH_SDL2) || defined(WITH_SDL3)) || defined(WITH_GLFW) || defined(WITH_QT5) || defined(WITH_OGC) || defined(WITH_CTR) || defined(WITH_DC) || defined(WITH_PSP) || defined(WITH_PS2) || defined(WITH_PS3) || defined(WITH_N64) || defined(WITH_AMIGA) || defined(WITH_DOS) || defined(WITH_XENON)
 using namespace nCine::Backends;
 #endif
 
@@ -742,6 +748,10 @@ namespace nCine
 			DosPlatform::Shutdown();
 			return EXIT_FAILURE;
 		}
+#elif defined(DEATH_TARGET_XBOX)
+		XboxPlatform::Initialize();
+#elif defined(DEATH_TARGET_XBOX360)
+		XenonPlatform::Initialize();
 #endif
 
 		app.Init(createAppEventHandler, argc, argv);
@@ -842,6 +852,8 @@ namespace nCine
 		sceKernelExitGame();
 #elif defined(DEATH_TARGET_VITA)
 		sceKernelExitProcess(0);
+#elif defined(DEATH_TARGET_XBOX)
+		XboxPlatform::Shutdown();
 #elif defined(DEATH_TARGET_WINDOWS)
 		timeEndPeriod(1);
 #endif
@@ -1707,6 +1719,9 @@ namespace nCine
 #elif defined(WITH_DOS)
 			_gfxDevice = std::make_unique<DosGfxDevice>(windowMode, contextInfo, displayMode);
 			_inputManager = std::make_unique<DosInputManager>();
+#elif defined(WITH_XENON)
+			_gfxDevice = std::make_unique<XenonGfxDevice>(windowMode, contextInfo, displayMode);
+			_inputManager = std::make_unique<XenonInputManager>();
 #elif defined(WITH_OGC)
 			_gfxDevice = std::make_unique<OgcGfxDevice>(windowMode, contextInfo, displayMode);
 			_inputManager = std::make_unique<OgcInputManager>();
@@ -1765,6 +1780,9 @@ namespace nCine
 #elif defined(WITH_DOS)
 			// The whole event pump: the keyboard interrupt queue plus the mouse driver
 			DosInputManager::UpdateJoystickStates();
+#elif defined(WITH_XENON)
+			// Also services the USB, which has no interrupts
+			XenonInputManager::UpdateJoystickStates();
 #elif defined(WITH_OGC)
 			// No window events on a console; polling the controller ports is the whole event pump
 			OgcInputManager::UpdateJoystickStates();

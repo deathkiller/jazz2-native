@@ -8,7 +8,7 @@ body:
   attributes:
     value: |
       - Write a descriptive issue title above.
-      - Search [open](https://github.com/godotengine/godot/issues) and [closed](https://github.com/godotengine/godot/issues?q=is%3Aissue+is%3Aclosed) issues to ensure it has not already been reported.
+      - Search [open](https://github.com/deathkiller/jazz2-native/issues) and [closed](https://github.com/deathkiller/jazz2-native/issues?q=is%3Aissue+is%3Aclosed) issues to ensure it has not already been reported.
       - Verify that you are using the latest stable or development version of Jazz² Resurrection.
 
 - type: input
@@ -17,7 +17,39 @@ body:
     description: >
       Specify the Git commit hash if using a development or non-official build.
       If you use a custom build, please test if your issue is reproducible in official builds too.
-    placeholder: "1.7.0"
+    placeholder: "4.0.0"
+  validations:
+    required: true
+
+- type: dropdown
+  attributes:
+    label: Platform
+    options:
+      - Windows
+      - Linux
+      - macOS
+      - Android
+      - iOS
+      - Web (Emscripten)
+      - Xbox
+      - Xbox 360
+      - Xbox One/Series (Universal Windows Platform)
+      - Nintendo Switch
+      - Nintendo Switch 2
+      - Nintendo 64
+      - Nintendo GameCube
+      - Nintendo Wii
+      - Nintendo Wii U
+      - Nintendo 3DS
+      - PlayStation 2
+      - PlayStation 3
+      - PlayStation Portable
+      - PlayStation Vita
+      - Sega Dreamcast
+      - Amiga
+      - MS-DOS
+      - Libretro core (RetroArch)
+      - Other
   validations:
     required: true
 
@@ -27,9 +59,19 @@ body:
     description: |
       Specify the OS version, and when relevant hardware information.
       For graphics-related issues, specify the GPU model and driver version.
-    placeholder: Windows 10, Intel HD Graphics 620 (27.20.100.9616)
+    placeholder: Windows 11, NVIDIA GeForce RTX 4060 (566.36)
   validations:
     required: true
+
+- type: input
+  attributes:
+    label: Game mode and level
+    description: |
+      Specify whether it happens in single player, splitscreen or online multiplayer, and in which episode or level.
+      If it's a custom level, include a link to it.
+    placeholder: Single player, first level of a custom episode
+  validations:
+    required: false
 
 - type: textarea
   attributes:
@@ -44,6 +86,15 @@ body:
   attributes:
     label: Steps to reproduce
     description: |
-      List of steps or sample code that reproduces the issue. Having reproducible issues is a prerequisite for contributors to be able to solve them.
+      List of steps that reproduce the issue. Having reproducible issues is a prerequisite for contributors to be able to solve them.
   validations:
     required: true
+
+- type: textarea
+  attributes:
+    label: Log file
+    description: |
+      If possible, attach `Jazz2.log` from the session where the issue occurred, you can drag and drop the file here.
+      On desktop platforms, you may have to enable it in *Options > Gameplay > Logging to File* first and reproduce the issue again.
+  validations:
+    required: false

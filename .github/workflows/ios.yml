@@ -12,10 +12,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Build verification only: there is no Apple Developer account behind this workflow, so the device bundle is left
-# unsigned (a device refuses it) and the simulator bundle is for the runner's own architecture. Both compile and
-# link the whole game together with the dependencies built from source (SDL2, OpenAL Soft, Ogg/Vorbis, libcurl),
-# which is what a change to the shared code or to the iOS-specific arms is checked against here.
+# There is no Apple Developer account behind this workflow, so the device build is published as an unsigned .ipa:
+# a device refuses it as it is, the user has to sign it with their own Apple ID, which sideloading tools (AltStore,
+# Sideloadly, ...) do while installing it. The simulator build is only a build verification and isn't published.
+# Both compile and link the whole game together with the dependencies built from source (SDL2, OpenAL Soft,
+# Ogg/Vorbis, libcurl), so a change to the shared code or to the iOS-specific arms is checked here.
 jobs:
   Build:
     strategy:
@@ -59,14 +60,21 @@ jobs:
     - name: 'Create Package'
       run: |
         # The bundle is assembled by the build itself (see cmake/ncine_ios_bundle.cmake), nothing is installed
-        mkdir ./_package/
-        cp -R ./_build/jazz2.app ./_package/
-        cp -f ./LICENSE ./_package/LICENSE
-        plutil -lint ./_package/jazz2.app/Info.plist
-        file ./_package/jazz2.app/jazz2
+        plutil -lint ./_build/jazz2.app/Info.plist
+        file ./_build/jazz2.app/jazz2
+
+        # An .ipa is a ZIP archive with the bundle in "Payload" directory. It also keeps the executable bit of the
+        # game binary, which "upload-artifact" would drop from a bare bundle.
+        if [ "${{ matrix.Target }}" = "Device" ]; then
+          mkdir -p ./_package/ ./_ipa/Payload/
+          cp -R ./_build/jazz2.app ./_ipa/Payload/
+          (cd ./_ipa/ && zip -qryX ../_package/Jazz2.ipa ./Payload/)
+          cp -f ./LICENSE ./_package/LICENSE
+        fi
 
     - name: 'Upload Package'
+      if: matrix.Target == 'Device'
       uses: actions/upload-artifact@v7
       with:
-        name: Jazz2_iOS_${{ matrix.Target }}_${{ matrix.Rhi }}_Unsigned
+        name: Jazz2_iOS_${{ matrix.Rhi }}_Unsigned
         path: ./_package/

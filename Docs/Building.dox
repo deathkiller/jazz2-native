@@ -193,7 +193,18 @@ cmake --build build
 
 A device bundle built this way has to be signed before a device accepts it: `NCINE_IOS_CODESIGN_IDENTITY` and
 `NCINE_IOS_PROVISIONING_PROFILE` run `codesign` after the build (or use the Xcode generator). See
-@ref building-config-params-ios for the parameters behind both.
+@ref building-config-params-ios for the parameters behind both. Alternatively, an unsigned bundle can be packed
+into an `.ipa` file, a ZIP archive with the bundle in the `Payload` directory. Sideloading tools such as
+<b>AltStore</b> or <b>Sideloadly</b> then sign it with the user's own Apple ID during installation. The `ios.yml`
+workflow publishes the device build this way:
+
+@code{.sh}
+mkdir -p ipa/Payload
+cp -R build/jazz2.app ipa/Payload/
+(cd ipa && zip -qryX ../Jazz2.ipa Payload)
+@endcode
+
+@m_class{m-noindent}
 
 The result is the flat `jazz2.app` bundle (assembled at build time, there is no install or CPack step):
 the executable, the `Info.plist`, the icons scaled from `Sources/Icons/1024px.png` and the `Content`
@@ -235,10 +246,13 @@ Nintendo Wii U | devkitPPC + wut | @ref consoles-wiiu
 Nintendo GameCube | devkitPPC + libogc | @ref consoles-gamecube
 Nintendo 3DS | devkitARM + libctru + citro3d | @ref consoles-3ds
 Nintendo Switch | devkitA64 | @ref consoles-switch
+Nintendo Switch 2 | devkitA64 + libounce | @ref consoles-switch2
 PlayStation Portable | pspdev | @ref consoles-psp
 PlayStation 2 | ps2dev | @ref consoles-ps2
 PlayStation 3 | ps3toolchain + PSL1GHT | @ref consoles-ps3
 PlayStation Vita | VitaSDK | @ref consoles-vita
+Xbox | nxdk | @ref consoles-xbox
+Xbox 360 | libxenon | @ref consoles-xbox360
 
 @m_class{m-noindent}
 
@@ -405,15 +419,16 @@ The following parameters can be used to customize the build:
           see @ref consoles-ps2
         - `RDP` --- Fixed-function Reality Display Processor backend driving libdragon's rdpq queue
           (**Nintendo 64** only), see @ref consoles-n64
-        - `LegacyGL` --- Fixed-function OpenGL 1.x backend, whose targets are **MorphOS**' TinyGL and
-          <b>AmigaOS 4.1</b>'s MiniGL, see @ref amiga-morphos-gl and @ref amiga-os4-gl
+        - `LegacyGL` --- Fixed-function OpenGL 1.x backend, whose targets are **MorphOS**' TinyGL,
+          <b>AmigaOS 4.1</b>'s MiniGL, pbgl on **Xbox** and libxenon on **Xbox 360**, see @ref amiga-morphos-gl,
+          @ref amiga-os4-gl, @ref consoles-xbox-gl and @ref consoles-xbox360-gl
           @m_span{m-text m-dim} (selectable on the desktop too, where it is how that path is developed
           and looked at) @m_endspan
         - `Software` --- Uses custom software renderer (no hardware acceleration, lower visual quality and performance)
     -   Only `GXM`, `OpenGL` (through **vitaGL**, which pins the profile to `ES2`) and `Software` are
         available on **PS Vita**
-    -   Only `LegacyGL` (the default) and `Software` are available on **MorphOS** and **AmigaOS 4.1**, while
-        <b>AmigaOS 3.x</b> is pinned to `Software`, see @ref amiga
+    -   Only `LegacyGL` (the default) and `Software` are available on **MorphOS**, **AmigaOS 4.1**, **Xbox** and
+        **Xbox 360**, while <b>AmigaOS 3.x</b> is pinned to `Software`, see @ref amiga
     -   Pinned to the console's only rendering backend on **Nintendo 64** (`RDP`), **Sega Dreamcast**
         (`PVR`), **Nintendo Wii** and **Nintendo GameCube** (`GX`), **Nintendo Wii U** (`GX2`),
         <b>PlayStation Portable</b> (`GU`), <b>PlayStation 2</b> (`GS`) and **PlayStation 3** (`RSX`), see @ref consoles
@@ -432,7 +447,7 @@ The following parameters can be used to customize the build:
     -   Every profile builds on every platform that can provide the matching client library, so an `ES2` build
         on Android or on the desktop is a normal configuration --- it is how the low-end paths are tested
         without the target hardware
--   `NCINE_RHI_SOFTWARE_REDUCED_DETAIL` (default @cpp ON @ce on classic **Amiga** and **MS-DOS**, @cpp OFF @ce
+-   `NCINE_RHI_SOFTWARE_REDUCED_DETAIL` (default @cpp ON @ce on classic **Amiga**, **MS-DOS** and the original **Xbox**, @cpp OFF @ce
     elsewhere) --- `Software` backend only: trade some detail for speed on a CPU that cannot afford the full
     picture
     -   The lightmap has a texel for 8×8 pixels, interpolated between their centers and combined with the
@@ -460,7 +475,7 @@ The following parameters can be used to customize the build:
         conversion, the menus --- give back RDRAM the levels then have. The frame loop itself keeps
         `-O2`: building everything for size cost about a fifth of the frame rate when it was measured,
         see @ref consoles-n64-limits
--   `NCINE_WITH_THREADS` (default @cpp ON @ce except on **Emscripten**, **Nintendo 64**, **PlayStation 2**, **PlayStation 3**, the **classic Amiga**, **MorphOS** and **MS-DOS**) --- Allow to use multiple threads for better performance
+-   `NCINE_WITH_THREADS` (default @cpp ON @ce except on **Emscripten**, **Nintendo 64**, **PlayStation 2**, **PlayStation 3**, the **classic Amiga**, **MorphOS**, **MS-DOS**, **Xbox** and **Xbox 360**) --- Allow to use multiple threads for better performance
     -   Online multiplayer requires threads, so it's compiled out where they are unavailable. Local splitscreen runs no
         thread of its own, so it stays on the **PlayStation 2** and the **classic Amiga** (the **Nintendo 64** doesn't have
         the performance for it)

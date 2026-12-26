@@ -8,18 +8,9 @@ body:
   attributes:
     value: |
       - Write a descriptive issue title above.
-      - Search [open](https://github.com/godotengine/godot/issues) and [closed](https://github.com/godotengine/godot/issues?q=is%3Aissue+is%3Aclosed) issues to ensure it has not already been requested.
+      - Search [open](https://github.com/deathkiller/jazz2-native/issues) and [closed](https://github.com/deathkiller/jazz2-native/issues?q=is%3Aissue+is%3Aclosed) issues to ensure it has not already been requested.
       - Verify that you are using the latest stable or development version of Jazz² Resurrection.
-
-- type: input
-  attributes:
-    label: Jazz² Resurrection version
-    description: >
-      Specify the Git commit hash if using a development or non-official build.
-      If you use a custom build, please test if your issue is reproducible in official builds too.
-    placeholder: "1.7.0"
-  validations:
-    required: true
+      - If you'd like to implement it yourself, read [CONTRIBUTING.md](https://github.com/deathkiller/jazz2-native/blob/master/CONTRIBUTING.md) first.
 
 - type: textarea
   attributes:
@@ -37,3 +28,11 @@ body:
       Describe a solution to resolve the problem you've outlined above.
   validations:
     required: true
+
+- type: textarea
+  attributes:
+    label: Alternatives or workarounds
+    description: |
+      Describe other solutions you've considered, or how you work around the problem now.
+  validations:
+    required: false

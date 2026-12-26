@@ -295,7 +295,7 @@ namespace Jazz2::UI
 									formatDescPtr += 3;
 									formatLength -= 3;
 
-									wchar_t number[9];
+									char number[9];
 									std::int32_t i = 0;
 									for (; i < formatLength; i++) {
 										number[i] = *formatDescPtr;
@@ -303,7 +303,7 @@ namespace Jazz2::UI
 									}
 									number[i] = '\0';
 
-									uint32_t color = wcstoul(number, nullptr, 16);
+									uint32_t color = strtoul(number, nullptr, 16);
 									if (formatLength == 6) {
 										color |= 0xff000000;
 									}
@@ -329,7 +329,7 @@ namespace Jazz2::UI
 										formatDescPtr += 3;
 										formatLength -= 3;
 
-										wchar_t number[9];
+										char number[9];
 										std::int32_t i = 0;
 										for (; i < formatLength; i++) {
 											number[i] = *formatDescPtr;
@@ -337,7 +337,7 @@ namespace Jazz2::UI
 										}
 										number[i] = '\0';
 
-										uint32_t color = wcstoul(number, nullptr, 16);
+										uint32_t color = strtoul(number, nullptr, 16);
 										if (formatLength == 6) {
 											color |= 0xff000000;
 										}

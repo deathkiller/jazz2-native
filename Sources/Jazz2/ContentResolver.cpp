@@ -34,6 +34,10 @@
 
 #if defined(WITH_DOS)
 #	include "../nCine/Backends/Dos/DosPlatform.h"
+#elif defined(DEATH_TARGET_XBOX)
+#	include "../nCine/Backends/Xbox/XboxPlatform.h"
+#elif defined(DEATH_TARGET_XBOX360)
+#	include "../nCine/Backends/Xenon/XenonPlatform.h"
 #endif
 #if defined(DEATH_TARGET_ANDROID)
 #	include "../nCine/Backends/Android/AndroidJniHelper.h"
@@ -190,7 +194,7 @@ namespace Jazz2
 		}
 	}
 
-#if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_GAMECUBE)
+#if defined(DEATH_TARGET_PS2) || defined(DEATH_TARGET_GAMECUBE) || defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
 	StringView ContentResolver::GetWritablePath() const
 	{
 		return StringView(_writablePath);
@@ -247,6 +251,11 @@ namespace Jazz2
 		// Packed inside the VPK, so it's part of the application's own read-only directory
 		// ("ux0:/app/<titleid>/", which the firmware mounts as "app0:")
 		return "app0:/Content/"_s;
+#elif defined(DEATH_TARGET_XBOX)
+		// The directory of the executable, on a disc or on the hard disk, is always mounted as "D:"
+		return "D:/Content/"_s;
+#elif defined(DEATH_TARGET_XBOX360)
+		return _contentPath;
 #elif defined(DEATH_TARGET_WINDOWS)
 		return "Content\\"_s;
 #else
@@ -443,6 +452,8 @@ namespace Jazz2
 		return "ms0:/PSP/GAME/Jazz2/Cache/"_s;
 #elif defined(DEATH_TARGET_VITA)
 		return "ux0:/data/jazz2/Cache/"_s;
+#elif defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
+		return _cachePath;
 #elif defined(DEATH_TARGET_WINDOWS)
 		return "Cache\\"_s;
 #else
@@ -477,6 +488,8 @@ namespace Jazz2
 		return "ms0:/PSP/GAME/Jazz2/Source/"_s;
 #elif defined(DEATH_TARGET_VITA)
 		return "ux0:/data/jazz2/Source/"_s;
+#elif defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
+		return _sourcePath;
 #elif defined(DEATH_TARGET_WINDOWS)
 		return "Source\\"_s;
 #else
@@ -693,6 +706,19 @@ namespace Jazz2
 			_cachePath = fs::CombinePath(appData, "Cache\\"_s);
 		}
 		_contentPath = "Content\\"_s;
+#elif defined(DEATH_TARGET_XBOX360)
+		_writablePath = nCine::Backends::XenonPlatform::GetRootDirectory();
+		_contentPath = _writablePath + "Content/"_s;
+		_sourcePath = _writablePath + "Source/"_s;
+		_cachePath = _writablePath + "Cache/"_s;
+		LOGI("Running from \"{}\"", _writablePath);
+#elif defined(DEATH_TARGET_XBOX)
+		// The original files and the cache can be on the disc too, otherwise they are on the hard disk, where the
+		// cache has to be if it's going to be created by the game
+		_writablePath = nCine::Backends::XboxPlatform::GetWritableDirectory();
+		_sourcePath = (fs::DirectoryExists("D:/Source"_s) ? "D:/"_s : StringView(_writablePath)) + "Source/"_s;
+		_cachePath = (fs::DirectoryExists("D:/Cache"_s) ? "D:/"_s : StringView(_writablePath)) + "Cache/"_s;
+		LOGI("Running from the {}, writable directory is \"{}\"", (nCine::Backends::XboxPlatform::IsRunningFromDisc() ? "disc"_s : "hard disk"_s), _writablePath);
 #elif defined(WITH_PS2)
 		// The game boots either from a disc or from removable storage - a USB stick, or an SD card in an
 		// MX4SIO adapter - which is how most of these consoles are loaded today. The disc is preferred and
