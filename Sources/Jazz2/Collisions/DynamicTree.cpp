@@ -114,7 +114,6 @@ namespace Jazz2::Collisions
 		_nodes[proxyId].Aabb.B = aabb.B + AabbExtension;
 		_nodes[proxyId].UserData = userData;
 		_nodes[proxyId].Height = 0;
-		_nodes[proxyId].Moved = true;
 
 		InsertLeaf(proxyId);
 
@@ -183,8 +182,6 @@ namespace Jazz2::Collisions
 		_nodes[proxyId].Aabb = fatAABB;
 
 		InsertLeaf(proxyId);
-
-		_nodes[proxyId].Moved = true;
 
 		return true;
 	}

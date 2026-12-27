@@ -73,6 +73,8 @@ namespace Jazz2::Actors::Weapons
 	protected:
 		/** @brief Most speed of the player a shot carries, in px per tick */
 		static constexpr float MaxCarriedSpeed = 8.0f;
+		/** @brief Highest speed on either axis in pixels per frame, a rocket fired by a running player speeds up to about 26 */
+		static constexpr float MaxShotSpeed = 40.0f;
 		/** @brief Rate the carried speed of the player fades at, in px per tick squared */
 		static constexpr float CarriedSpeedDecay = 0.125f;
 		/** @brief Most ricochets off the tiles of a shot with a limit, see @ref LimitTileRicochets() */

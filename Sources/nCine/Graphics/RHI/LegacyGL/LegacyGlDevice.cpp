@@ -915,6 +915,8 @@ namespace nCine::RHI::LegacyGL
 	// the drawable's - the screen pass then renders 1:1
 	std::int32_t LegacyGlDevice::_logicalWidth = 640;
 	std::int32_t LegacyGlDevice::_logicalHeight = 480;
+	std::int32_t LegacyGlDevice::_sceneWidth = 0;
+	std::int32_t LegacyGlDevice::_sceneHeight = 0;
 	std::uint32_t LegacyGlDevice::_sceneCounter = 0;
 
 	LegacyGlTexture* LegacyGlDevice::_paletteTexture = nullptr;
@@ -1243,6 +1245,18 @@ namespace nCine::RHI::LegacyGL
 			_logicalWidth = width;
 			_logicalHeight = height;
 		}
+	}
+
+	void LegacyGlDevice::BeginWindowPass(std::int32_t width, std::int32_t height)
+	{
+		_sceneWidth = _logicalWidth;
+		_sceneHeight = _logicalHeight;
+		ResizeScreenFramebuffer(width, height);
+	}
+
+	void LegacyGlDevice::EndWindowPass()
+	{
+		ResizeScreenFramebuffer(_sceneWidth, _sceneHeight);
 	}
 
 	void LegacyGlDevice::ResizeSwapchain(std::int32_t width, std::int32_t height)

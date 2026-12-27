@@ -2437,6 +2437,8 @@ namespace nCine::RHI::RDP
 	bool RdpDevice::_rdpInitialized = false;
 	std::int32_t RdpDevice::_logicalWidth = ScreenWidth;
 	std::int32_t RdpDevice::_logicalHeight = ScreenHeight;
+	std::int32_t RdpDevice::_sceneWidth = 0;
+	std::int32_t RdpDevice::_sceneHeight = 0;
 	std::uint32_t RdpDevice::_sceneCounter = 0;
 
 	RdpTexture* RdpDevice::_paletteTexture = nullptr;
@@ -3130,6 +3132,18 @@ namespace nCine::RHI::RDP
 			_logicalWidth = width;
 			_logicalHeight = height;
 		}
+	}
+
+	void RdpDevice::BeginWindowPass(std::int32_t width, std::int32_t height)
+	{
+		_sceneWidth = _logicalWidth;
+		_sceneHeight = _logicalHeight;
+		ResizeScreenFramebuffer(width, height);
+	}
+
+	void RdpDevice::EndWindowPass()
+	{
+		ResizeScreenFramebuffer(_sceneWidth, _sceneHeight);
 	}
 
 	// ── State ────────────────────────────────────────────────────────────────────────────────────

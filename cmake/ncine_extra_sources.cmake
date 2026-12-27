@@ -2495,6 +2495,7 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/IdentityKey.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/INetworkHandler.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/KnownServers.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MovementValidator.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MpGameMode.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MpLevelHandler.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/NetworkManager.h
@@ -2596,6 +2597,7 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/GameModes/PestilenceMode.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/GameModes/RoastTagMode.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/GameModes/TeamLastRabbitStandingMode.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MovementValidator.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/NetworkManager.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/NetworkManagerBase.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/Peer.cpp

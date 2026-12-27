@@ -16,6 +16,7 @@
 #include "ServerOptions.h"
 #include "WebhookClient.h"
 #include "../ContentResolver.h"
+#include "../Formats/LevelFile.h"
 #include "../PreferencesCache.h"
 #include "../UI/Font.h"
 #include "../../nCine/Base/Algorithms.h"
@@ -309,7 +310,7 @@ namespace Jazz2::Multiplayer
 #	endif
 			// An ad hoc server is found by scanning for its group; there is no internet to publish it on and
 			// no IP network to broadcast into, so it runs no discovery of its own
-			if (!_serverConfig->IsPrivate && !_serverConfig->AdhocMode) {
+			if ((!_serverConfig->IsPrivate || _serverConfig->AllowLocalDiscovery) && !_serverConfig->AdhocMode) {
 				_discovery = std::make_unique<ServerDiscovery>(this);
 			}
 			if (!_serverConfig->WebhookUrl.empty()) {
@@ -877,6 +878,10 @@ namespace Jazz2::Multiplayer
 
 	String NetworkManager::OnOverrideContentPath(StringView path)
 	{
+		if DEATH_UNLIKELY(!Formats::LevelFile::IsSafeTileSetPath(path)) {
+			return {};
+		}
+
 		String fullPath = fs::FindPathCaseInsensitive(GetDownloadedAssetPath(_serverConfig->UniqueServerID, path));
 		if (!fs::IsReadableFile(fullPath)) {
 			return {};
@@ -1172,6 +1177,7 @@ namespace Jazz2::Multiplayer
 		Reason rejectReason = Reason::Unknown;
 		AdminRights rights = AdminRights::None;
 		bool isAdminKeyValid = true;
+		bool canBeAdmin = false;
 		{
 			// The configuration belongs to the main thread, which changes it only under this lock
 			std::unique_lock<Spinlock> l(_lock);
@@ -1190,6 +1196,7 @@ namespace Jazz2::Multiplayer
 				// The last free place could be taken since this peer connected
 				rejectReason = Reason::ServerIsFull;
 			}
+			canBeAdmin = (ServerAdministration::ResolveRights(*_serverConfig, uniquePlayerId, request.HasAdminKey ? &request.AdminKey : nullptr) != AdminRights::None);
 			isAdminKeyValid = (!request.HasAdminKey || ServerAdministration::FindGroupByKey(*_serverConfig, request.AdminKey) != nullptr);
 			rights = ServerAdministration::ResolveRights(*_serverConfig, request.RefusesAdmin ? StringView() : StringView(uniquePlayerId),
 				request.HasAdminKey ? &request.AdminKey : nullptr);
@@ -1200,6 +1207,11 @@ namespace Jazz2::Multiplayer
 			}
 			LOGI("Peer kicked \"{}\" ({}) [{}]: {}", playerName, AddressToString(peer), peer, ReasonToString(rejectReason));
 			Kick(peer, rejectReason);
+			return false;
+		}
+		if (!RestoreSuspicion(*peerDesc, uniquePlayerId, canBeAdmin)) {
+			LOGI("Peer kicked \"{}\" ({}) [{}]: Temporarily banned for cheating", playerName, AddressToString(peer), peer);
+			Kick(peer, Reason::Banned);
 			return false;
 		}
 		if (!isAdminKeyValid) {
@@ -1758,6 +1770,110 @@ namespace Jazz2::Multiplayer
 		// The network thread can write a newer time in the meantime, the difference is negative then
 		std::uint32_t nowMs = std::uint32_t(TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency());
 		return (peerDesc.RemotePeer && peerDesc.IsAuthenticated && std::int32_t(nowMs - peerDesc.LastReceivedMs) >= LostConnectionMs);
+	}
+
+	NetworkManager::SuspicionRecord* NetworkManager::FindSuspicionRecord(StringView uniquePlayerId)
+	{
+		for (auto& record : _suspicionRecords) {
+			if (record.UniquePlayerID == uniquePlayerId) {
+				return &record;
+			}
+		}
+		return nullptr;
+	}
+
+	void NetworkManager::RememberSuspicion(PeerDescriptor& peerDesc, float suspicion, bool kicked)
+	{
+		constexpr float MinSuspicion = 1.0f;
+		// Kicks further from each other don't belong together
+		constexpr float KickWindowSecs = 60.0f * 60.0f;
+		constexpr std::size_t MaxRecords = 256;
+
+		float retentionSecs = std::max(KickWindowSecs, (float)(_serverConfig != nullptr ? _serverConfig->AntiCheatBanTimeSecs : 0));
+		String uniquePlayerId = UuidToString(peerDesc.UniquePlayerID);
+		// It can belong to all players, see IsPrivateAddress()
+		StringView address = (IsPrivateAddress(peerDesc.RemoteAddress) ? StringView{} : StringView{peerDesc.RemoteAddress});
+
+		std::unique_lock<Spinlock> l(_lock);
+
+		SmallVector<SuspicionRecord, 0> records;
+		for (auto& record : _suspicionRecords) {
+			if ((record.KickCount > 0 ? record.KickedSince : record.Since).GetSecondsSince() <= retentionSecs) {
+				records.push_back(Death::move(record));
+			}
+		}
+		_suspicionRecords = Death::move(records);
+
+		if (!kicked && suspicion < MinSuspicion) {
+			return;
+		}
+
+		// Another player ID is easy to get, so previous kicks from the same address count too
+		std::uint32_t kickCount = 0;
+		for (const auto& record : _suspicionRecords) {
+			if ((record.UniquePlayerID == uniquePlayerId || (!address.empty() && record.Address == address)) &&
+				record.KickCount > 0 && record.KickedSince.GetSecondsSince() <= KickWindowSecs) {
+				kickCount = std::max(kickCount, record.KickCount);
+			}
+		}
+
+		auto* record = FindSuspicionRecord(uniquePlayerId);
+		if (record == nullptr) {
+			if (_suspicionRecords.size() >= MaxRecords) {
+				_suspicionRecords.erase(_suspicionRecords.begin());
+			}
+			record = &_suspicionRecords.emplace_back();
+		}
+		record->UniquePlayerID = Death::move(uniquePlayerId);
+		record->Address = address;
+		record->Suspicion = suspicion;
+		record->Since = TimeStamp::Now();
+		if (kicked) {
+			record->KickCount = kickCount + 1;
+			record->KickedSince = record->Since;
+		}
+	}
+
+	bool NetworkManager::RestoreSuspicion(PeerDescriptor& peerDesc, StringView uniquePlayerId, bool isAdmin)
+	{
+		// How many times a player has to be kicked for cheating to be banned
+		constexpr std::uint32_t BanKickCount = 2;
+		// A player that was kicked starts halfway to the next one for this time, but new evidence is needed anyway
+		constexpr float KickedSuspicion = 6.0f;
+		constexpr float KickedSecs = 30.0f * 60.0f;
+
+		std::unique_lock<Spinlock> l(_lock);
+		if (isAdmin || _serverConfig->AntiCheat == AntiCheatMode::Disabled) {
+			return true;
+		}
+
+		std::int32_t banTimeSecs = _serverConfig->AntiCheatBanTimeSecs;
+		// It can belong to all players, see IsPrivateAddress()
+		StringView address = (IsPrivateAddress(peerDesc.RemoteAddress) ? StringView{} : StringView{peerDesc.RemoteAddress});
+		float suspicion = 0.0f;
+		for (const auto& record : _suspicionRecords) {
+			bool isSamePlayer = (record.UniquePlayerID == uniquePlayerId);
+			if (!isSamePlayer && (address.empty() || record.Address != address)) {
+				continue;
+			}
+			if (banTimeSecs > 0 && record.KickCount >= BanKickCount && record.KickedSince.GetSecondsSince() < banTimeSecs) {
+				return false;
+			}
+			float recordSuspicion = record.Suspicion - record.Since.GetSecondsSince() * PeerDescriptor::SuspicionDecayPerSec;
+			if (record.KickCount > 0 && record.KickedSince.GetSecondsSince() < KickedSecs) {
+				recordSuspicion = KickedSuspicion;
+			}
+			// It may be somebody else in the same network
+			suspicion = std::max(suspicion, isSamePlayer ? recordSuspicion : recordSuspicion * 0.5f);
+		}
+		if (suspicion > 0.0f) {
+			Clock& c = nCine::clock();
+			std::uint64_t nowMs = c.Now() * 1000 / c.GetFrequency();
+			peerDesc.AntiCheat.Suspicion = suspicion;
+			peerDesc.AntiCheat.SuspicionUpdatedMs = nowMs;
+			peerDesc.AntiCheat.IncidentStartMs = nowMs;
+		}
+		return true;
 	}
 
 	void NetworkManager::ClearDisconnectedPeerStates()

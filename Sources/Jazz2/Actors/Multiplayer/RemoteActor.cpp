@@ -49,7 +49,8 @@ namespace Jazz2::Actors::Multiplayer
 	}
 
 	RemoteActor::RemoteActor()
-		: _lastAnim(AnimState::Idle), _lastAnimStarts(-1), _isTransitionShown(false), _isAttachedLocally(false), _alwaysInterpolate(false), _furColor(0),
+		: _lastAnim(AnimState::Idle), _lastAnimStarts(-1), _isTransitionShown(false), _isAttachedLocally(false), _alwaysInterpolate(false),
+			_isShownAhead(false), _isRevealedLater(false), _shotPositions(0), _revealTime(0), _furColor(0),
 			_paletteOffset(-1), _blendingPreset(DrawableNode::BlendingPreset::Alpha),
 			_activeShield(ShieldType::None), _activeShieldTime(0.0f), _sugarRushLeft(0.0f), _sugarRushStarsTime(0.0f),
 			_revUpTime(0.0f), _revUpSparkCooldown(0.0f)
@@ -137,10 +138,16 @@ namespace Jazz2::Actors::Multiplayer
 	void RemoteActor::OnUpdate(float timeMult)
 	{
 		if (!_isAttachedLocally) {
-			std::int64_t renderTime = StateInterpolationBuffer::Now() - StateInterpolationBuffer::ServerDelay;
+			std::int64_t now = StateInterpolationBuffer::Now();
+			if (_revealTime != 0 && now >= _revealTime) {
+				_revealTime = 0;
+				_renderer.SetDrawEnabled(true);
+			}
 
 			Vector2f pos;
-			if (_stateBuffer.Sample(renderTime, pos)) {
+			if (_isShownAhead) {
+				MoveInstantly(_stateBuffer.Extrapolate(now), MoveType::Absolute | MoveType::Force);
+			} else if (_stateBuffer.Sample(now - StateInterpolationBuffer::ServerDelay, pos)) {
 				MoveInstantly(pos, MoveType::Absolute | MoveType::Force);
 			}
 		}
@@ -323,8 +330,30 @@ namespace Jazz2::Actors::Multiplayer
 		RefreshColorPalette();
 	}
 
+	void RemoteActor::ShowAsShot(StringView metadataPath)
+	{
+		_isRevealedLater = (metadataPath == "Weapon/Bouncer"_s || metadataPath == "Weapon/ShieldWater"_s);
+		// The others are put down or are beams that stay at the player
+		_isShownAhead = (metadataPath == "Weapon/Blaster"_s || metadataPath == "Weapon/Freezer"_s || metadataPath == "Weapon/Seeker"_s ||
+			metadataPath == "Weapon/RF"_s || metadataPath == "Weapon/Toaster"_s || metadataPath == "Weapon/Pepper"_s || metadataPath == "Weapon/Electro"_s ||
+			metadataPath == "Weapon/ShieldFire"_s || metadataPath == "Weapon/ShieldLightning"_s);
+		if (_isRevealedLater || _isShownAhead) {
+			// It's hidden while it's in the gun, but how fast it moves has to be known once it's out
+			_alwaysInterpolate = true;
+		}
+	}
+
 	void RemoteActor::SyncPositionWithServer(Vector2f pos, std::int64_t sentTime)
 	{
+		if ((_isShownAhead || _isRevealedLater) && _shotPositions < 2) {
+			_shotPositions++;
+			if (_shotPositions == 1) {
+				// It isn't known exactly when it was where it was created
+				_stateBuffer.Reset(pos, sentTime);
+				return;
+			}
+		}
+
 		// A permanently hidden sprite must not collapse the buffer when the actor's visuals are replayed by
 		// a subclass, otherwise its position would freeze between received packets. A teleport always does.
 		bool interpolate = ((_alwaysInterpolate || _renderer.IsDrawEnabled()) && !_stateBuffer.IsTeleport(pos));
@@ -389,7 +418,17 @@ namespace Jazz2::Actors::Multiplayer
 
 	void RemoteActor::SyncMiscWithServer(std::uint8_t flags)
 	{
-		_renderer.SetDrawEnabled((flags & 0x04) != 0);
+		bool isDrawn = ((flags & 0x04) != 0);
+		if (isDrawn && _isShownAhead && _shotPositions < 2 && !_renderer.IsDrawEnabled()) {
+			// Only once it's known how fast it is, its next position comes in a moment
+		} else if (isDrawn && _isRevealedLater && !_renderer.IsDrawEnabled()) {
+			if (_revealTime == 0) {
+				_revealTime = StateInterpolationBuffer::Now() + StateInterpolationBuffer::ServerDelay;
+			}
+		} else {
+			_revealTime = 0;
+			_renderer.SetDrawEnabled(isDrawn);
+		}
 		_renderer.AnimPaused = (flags & 0x08) != 0;
 		SetFacingLeft((flags & 0x10) != 0);
 		bool flippedY = (flags & 0x20) != 0;

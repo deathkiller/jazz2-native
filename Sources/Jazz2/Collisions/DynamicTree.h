@@ -86,7 +86,7 @@ namespace Jazz2::Collisions
 		/** @brief Height (leaf = 0, free node = -1) */
 		std::int32_t Height;
 
-		/** @brief Whether node has been moved */
+		/** @brief Whether node has been moved, it's set for all proxies the broad-phase has to process again */
 		bool Moved;
 
 		/** @brief Returns whether the node is leaf */
@@ -141,6 +141,8 @@ namespace Jazz2::Collisions
 
 		/** @brief Returns `true` if a proxy has been moved */
 		bool WasMoved(std::int32_t proxyId) const;
+		/** @brief Marks a proxy as moved */
+		void SetMoved(std::int32_t proxyId);
 		/** @brief Clears moved status of a proxy */
 		void ClearMoved(std::int32_t proxyId);
 
@@ -228,6 +230,12 @@ namespace Jazz2::Collisions
 	{
 		//b2Assert(0 <= proxyId && proxyId < m_nodeCapacity);
 		return _nodes[proxyId].Moved;
+	}
+
+	inline void DynamicTree::SetMoved(std::int32_t proxyId)
+	{
+		//b2Assert(0 <= proxyId && proxyId < m_nodeCapacity);
+		_nodes[proxyId].Moved = true;
 	}
 
 	inline void DynamicTree::ClearMoved(std::int32_t proxyId)

@@ -751,6 +751,16 @@ namespace Jazz2::UI::Windows
 		return false;
 	}
 
+	bool Surface::IsOverlayMoved(const Element* element) const
+	{
+		for (const Overlay& overlay : _overlays) {
+			if (overlay.Element.get() == element) {
+				return overlay.MovedByUser;
+			}
+		}
+		return false;
+	}
+
 	void Surface::SetScale(float scale)
 	{
 		_scale = std::clamp(scale, 0.5f, 8.0f);

@@ -9,7 +9,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Weapons
 {
 	RFShot::RFShot()
-		: _smokeTimer(3.0f), _blastDelayLeft(BlastDelayUnarmed), _hiddenLeft(0.0f), _spread(0.0f), _fromStandstill(false)
+		: _smokeTimer(3.0f), _blastDelayLeft(BlastDelayUnarmed), _startDelayLeft(0.0f), _hiddenLeft(0.0f), _spread(0.0f), _fromStandstill(false)
 	{
 		_hitsWallsByCenter = true;
 	}
@@ -28,10 +28,10 @@ namespace Jazz2::Actors::Weapons
 
 		AnimState state = AnimState::Idle;
 		if ((_upgrades & 0x1) != 0) {
-			_timeLeft = 37.0f * TicksToFrames;
+			_timeLeft = 38.0f * TicksToFrames;
 			state |= (AnimState)1;
 		} else {
-			_timeLeft = 42.0f * TicksToFrames;
+			_timeLeft = 43.0f * TicksToFrames;
 		}
 
 		SetAnimation(state);
@@ -49,7 +49,7 @@ namespace Jazz2::Actors::Weapons
 	{
 		ShotBase::OnPersistState(ar);
 
-		for (float* value : { &_smokeTimer, &_blastDelayLeft, &_hiddenLeft, &_spread }) {
+		for (float* value : { &_smokeTimer, &_blastDelayLeft, &_startDelayLeft, &_hiddenLeft, &_spread }) {
 			ar.ValueAsLE(*value);
 		}
 	}
@@ -86,6 +86,7 @@ namespace Jazz2::Actors::Weapons
 
 		_renderer.SetRotation(angle);
 		_renderer.SetDrawEnabled(false);
+		_startDelayLeft = StartDelayTicks * TicksToFrames;
 		_hiddenLeft = HiddenTicks * TicksToFrames;
 	}
 
@@ -103,10 +104,16 @@ namespace Jazz2::Actors::Weapons
 			return;
 		}
 
-		std::int32_t n = GetMovementSubstepCount(timeMult);
+		float moveTime = timeMult;
+		if (_startDelayLeft > 0.0f) {
+			moveTime = std::max<float>(timeMult - _startDelayLeft, 0.0f);
+			_startDelayLeft -= timeMult;
+		}
+
+		std::int32_t n = GetMovementSubstepCount(moveTime);
 		TileCollisionParams params = { TileDestructType::Weapon, false, WeaponType::RF, _strength };
-		for (std::int32_t i = 0; i < n && params.WeaponStrength > 0; i++) {
-			TryMovement(timeMult / n, params);
+		for (std::int32_t i = 0; i < n && moveTime > 0.0f && params.WeaponStrength > 0; i++) {
+			TryMovement(moveTime / n, params);
 		}
 		if (params.TilesDestroyed > 0) {
 			if (auto* player = runtime_cast<Player>(_owner.get())) {

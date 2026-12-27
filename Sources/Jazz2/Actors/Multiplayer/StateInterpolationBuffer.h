@@ -205,6 +205,23 @@ namespace Jazz2::Actors::Multiplayer
 			return true;
 		}
 
+		/**
+		 * @brief Returns where something that keeps its direction is at the given time, by its last two positions
+		 *
+		 * Only for a while, more updates could get lost or it has already stopped.
+		 */
+		Vector2f Extrapolate(std::int64_t time) const {
+			constexpr std::int64_t MaxTime = 100 * 1000;
+			// Updates come in longer intervals, only their times could be wrong
+			constexpr std::int64_t MinTimeRange = 20 * 1000;
+
+			const StateFrame& latest = _frames[(_cursor + BufferSize - 1) % BufferSize];
+			const StateFrame& previous = _frames[(_cursor + BufferSize - 2) % BufferSize];
+			std::int64_t elapsed = std::clamp<std::int64_t>(time - latest.Time, 0, MaxTime);
+			std::int64_t timeRange = std::max<std::int64_t>(latest.Time - previous.Time, MinTimeRange);
+			return latest.Pos + (latest.Pos - previous.Pos) * ((float)elapsed / timeRange);
+		}
+
 	private:
 		struct StateFrame {
 			std::int64_t Time;

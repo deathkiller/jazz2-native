@@ -222,6 +222,8 @@ namespace Jazz2::Events
 		Vector2f GetWarpTarget(std::uint32_t id, std::uint32_t& turn);
 		/** @brief Returns `true` if any target of specified warp lies within @p distance of @p pos */
 		bool IsNearWarpTarget(std::uint32_t id, Vector2f pos, float distance) const;
+		/** @brief Adds positions of all warp targets with the specified ID, or of all of them if it's negative */
+		void GetWarpTargets(std::int32_t id, SmallVectorImpl<Vector2f>& targets) const;
 
 		/**
 		 * @brief Reads the events of a level

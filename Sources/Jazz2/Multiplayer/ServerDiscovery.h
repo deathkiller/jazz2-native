@@ -135,8 +135,9 @@ namespace Jazz2::Multiplayer
 		
 		Runs on a background thread in one of two roles: when given a @ref NetworkManager it advertises the
 		local server, answering UDP multicast discovery requests on the LAN and publishing the server to the
-		public list; when given an @ref IServerObserver it sends discovery requests and downloads the public
-		list, reporting each discovered server back to the observer.
+		public list, each only if the server configuration allows it; when given an @ref IServerObserver it
+		sends discovery requests and downloads the public list, reporting each discovered server back to the
+		observer.
 
 		@experimental
 	*/
@@ -231,6 +232,9 @@ namespace Jazz2::Multiplayer
 #	endif
 		// Steps of the server before the next discovery responses are sent, see StepServer()
 		std::int32_t _delayCount;
+		// Given by the configuration of the server, a client always uses both
+		bool _useLocalNetwork;
+		bool _usePublicList;
 		TimeStamp _lastLocalRequestTime;
 		ENetAddress _localMulticastAddress = {};
 #	if ENET_IPV6

@@ -507,7 +507,7 @@ The following parameters can be used to customize the build:
         <b>MO3</b>, so four of the game's tracks are silent under it, and its playback is less exact than
         libopenmpt's on the edge cases
 -   `NCINE_WITH_ANGELSCRIPT` (default @cpp ON @ce where native calling conventions are available) --- Enable [AngelScript](https://www.angelcode.com/angelscript/) scripting support
-    -   Built from the bundled sources in `Sources/Dependencies/angelscript` (2.39.0 WIP), nothing is downloaded
+    -   Built from the bundled sources in `Sources/Dependencies/angelscript` (2.40.0 WIP), nothing is downloaded
     -   On by default on <b>Windows</b>, <b>Linux</b> (x86, x64, ARM, ARM64 and RISC-V), <b>macOS</b>, <b>Android</b>, <b>iOS</b>,
         <b>Nintendo Switch</b>, <b>PlayStation Vita</b>, <b>Emscripten</b> and <b>MS-DOS</b>, off elsewhere
     -   `NCINE_WITH_ANGELSCRIPT_MIXINS` (default @cpp ON @ce) --- Allow mixin functions (`mixin void f(T@ self)`,

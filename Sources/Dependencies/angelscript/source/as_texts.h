@@ -307,6 +307,7 @@
 #define TXT_UNUSED_SCRIPT_NODE                 "Unused script node"
 
 #define TXT_VALUE_TOO_LARGE_FOR_TYPE      "Value is too large for data type"
+#define TXT_VARIADIC_NOT_SUPPORTED_IN_SCRIPT "Variadic arguments are not supported in script functions"
 #define TXT_VOID_CANT_BE_OPERAND          "Void cannot be an operand in expressions"
 
 #define TXT_WARNINGS_TREATED_AS_ERROR     "Warnings are treated as errors by the application"

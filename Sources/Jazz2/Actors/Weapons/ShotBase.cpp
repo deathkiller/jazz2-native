@@ -322,15 +322,16 @@ namespace Jazz2::Actors::Weapons
 	{
 		float accelY = (_internalForceY + _externalForce.Y) * timeMult;
 
-		_speed.X = std::clamp(_speed.X, -16.0f, 16.0f);
-		_speed.Y = std::clamp(_speed.Y + accelY, -16.0f, 16.0f);
+		_speed.X = std::clamp(_speed.X, -MaxShotSpeed, MaxShotSpeed);
+		_speed.Y = std::clamp(_speed.Y + accelY, -MaxShotSpeed, MaxShotSpeed);
 
 		float effectiveSpeedX = _speed.X + _carriedSpeedX + _externalForce.X * timeMult;
 		float effectiveSpeedY = _speed.Y + 0.5f * accelY;
 		if (_acceleration > 0.0f) {
-			// Average speed over the step, the speed itself follows after the move
-			effectiveSpeedX += _accelerationDir.X * _acceleration * 0.5f * timeMult;
-			effectiveSpeedY += _accelerationDir.Y * _acceleration * 0.5f * timeMult;
+			// Average speed over the step, half a tick behind, because the original moves a shot first and speeds it up after it
+			float averageTime = (timeMult - TicksToFrames) * 0.5f;
+			effectiveSpeedX += _accelerationDir.X * _acceleration * averageTime;
+			effectiveSpeedY += _accelerationDir.Y * _acceleration * averageTime;
 		}
 		effectiveSpeedX *= timeMult;
 		effectiveSpeedY *= timeMult;

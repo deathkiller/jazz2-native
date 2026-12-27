@@ -22,7 +22,8 @@
 	"WelcomeMessage": "Welcome to the {PlayerName}'s server!",
 	"MaxPlayerCount": 16,
 	"MinPlayerCount": 1,
-	"IsPrivate": false,
+	"IsPrivate": false, /* Private servers are not in the public server list */
+	"AllowLocalDiscovery": true, /* Can be found on the local network, even if it's private */
 	"RequiresDiscordAuth": false,
 	"AllowedPlayerTypes": 7, /* Jazz + Spaz + Lori */
 	"IdleSpectateTimeSecs": 900, /* Idle players spectate first, then they are kicked */
@@ -50,8 +51,13 @@
 
 	/* Admins can use cheats in any game mode, other players only in Cooperation */
 	"AllowCheats": false,
+	/* 0 - disabled, 1 - basic (only what an unmodified client can't do), 2 - balanced,
+	   3 - strict (honest players can be suspected by mistake) */
+	"AntiCheat": 1,
 	/* Suspicious players are always logged and reported first, only a sustained pattern leads to a kick */
 	"AntiCheatKick": true,
+	/* A player kicked for the second time within an hour can't connect for this time, 0 or less to disable */
+	"AntiCheatBanTimeSecs": 0,
 
 	"BannedUniquePlayerIDs": {
 		"8C0D:8887:CDE3:F357:8D8B:8837:3123:1645": "User-defined comment 1",

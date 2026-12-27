@@ -733,8 +733,7 @@ namespace Jazz2
 		Vector2f FindClearSpawnPosition(Vector2f spawnPosition, Vector2f offset);
 		/** @brief Creates a player instance while restoring a resumable state from a stream (one per serialized player) */
 		virtual std::shared_ptr<Actors::Player> CreateResumablePlayer(std::int32_t index);
-		/** @brief Returns `true` if cheats are enabled for the specified player, `nullptr` refers to the local console */
-		virtual bool IsCheatingAllowed(Actors::Player* player);
+		bool IsCheatingAllowed(Actors::Player* player) override;
 
 		/** @brief Called after the level is loaded and all players were spawned */
 		virtual void OnInitialized();

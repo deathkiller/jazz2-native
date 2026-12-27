@@ -151,7 +151,7 @@ team bases, so any level can be played, just not as well.
 In the main menu choose <b>Play Multiplayer</b> and then:
 
 -   <b>Create Public Server</b> --- announced, see @ref multiplayer-visibility
--   <b>Create Private Server</b> --- hidden, joinable only by address
+-   <b>Create Private Server</b> --- not in the public list, joinable by address or from the same local network
 -   <b>Create Local Splitscreen Game</b> --- no networking, extra players use gamepads or a shared keyboard
 
 @m_class{m-noindent}
@@ -233,7 +233,7 @@ annotated example. Overview:
 
 Group | Properties
 ----- | ----------
-Identity and reachability | @cpp "ServerName" @ce, @cpp "ServerPort" @ce, @cpp "ServerAddressOverride" @ce, @cpp "IsPrivate" @ce, WebSocket: @cpp "WsPort" @ce, @cpp "WsCertPath" @ce, @cpp "WsKeyPath" @ce
+Identity and reachability | @cpp "ServerName" @ce, @cpp "ServerPort" @ce, @cpp "ServerAddressOverride" @ce, @cpp "IsPrivate" @ce, @cpp "AllowLocalDiscovery" @ce, WebSocket: @cpp "WsPort" @ce, @cpp "WsCertPath" @ce, @cpp "WsKeyPath" @ce
 Access control | @cpp "ServerPassword" @ce, @cpp "MaxPlayerCount" @ce, @cpp "AllowedPlayerTypes" @ce, @cpp "RequiresDiscordAuth" @ce, player ID lists (see @ref multiplayer-config-access)
 Round rules | @cpp "GameMode" @ce, @cpp "InitialPlayerHealth" @ce, @cpp "TotalKills" @ce, @cpp "TotalLaps" @ce, @cpp "TotalTreasureCollected" @ce, @cpp "MaxGameTimeSecs" @ce, @cpp "Elimination" @ce, game mode options (see @ref multiplayer-modes-options), team properties, gameplay switches such as @cpp "ReforgedGameplay" @ce, @cpp "AllowLedgeClimb" @ce, @cpp "PlayerCollision" @ce, @cpp "PlayerStacking" @ce
 Session flow | @cpp "MinPlayerCount" @ce and @cpp "PreGameSecs" @ce (when a round starts), @cpp "TotalPlayerPoints" @ce (championship length), @cpp "AllowJoinDuringRound" @ce, @cpp "JoinCooldownSecs" @ce, @cpp "ReconnectWindowSecs" @ce, @cpp "IdleSpectateTimeSecs" @ce, @cpp "IdleKickTimeSecs" @ce
@@ -381,11 +381,82 @@ The server can show messages by itself, repeatedly or at a time of day:
 
 @subsection multiplayer-config-anticheat Anti-cheat
 
-Each client simulates its own player and the server checks that the reported movement is possible. The
-check is lenient because latency, packet loss and frame rate make both sides drift: distance is measured
-against <em>server</em> time with an allowance for bursts, either side's view of the player may explain a
-move, and warps the client took slightly earlier are recognized. Only a clear deviation snaps the player
-back.
+Each client simulates its own player and the server checks that the reported movement is possible.
+@cpp "AntiCheat" @ce specifies how strictly:
+
+@cpp "AntiCheat" @ce | Description
+-------------------- | -----------
+@cpp 0 @ce --- Disabled | Nothing is checked, nobody is reported or kicked
+@cpp 1 @ce --- Basic | Only what an unmodified client can't do, regardless of the level and the connection (default)
+@cpp 2 @ce --- Balanced | Also what breaks the rules of the level, with a reserve. Mistakes are unlikely, but an unusual level can cause them
+@cpp 3 @ce --- Strict | Everything with tight limits, but honest players can be suspected by mistake
+
+@m_class{m-noindent}
+
+The <b>basic</b> level checks only these. The limits are above anything the physics can produce, so slightly faster
+running, short teleports and passing through walls are not detected:
+
+-   <b>Teleports and speed</b> --- the distance is measured against the highest speed that is possible at all, e.g.,
+    the one in a tube.
+-   <b>Sped up game</b> --- the clock of the client can't gain more time than any latency could explain.
+
+@m_class{m-noindent}
+
+The <b>balanced</b> level uses also what the server knows about the surroundings of the player:
+
+-   <b>Speed</b> --- the distance is measured against both the <em>server</em> time and the time of the client,
+    with an allowance for bursts and connection dropouts. The limit is higher near springs, tubes, poles and
+    everything else that can throw the player. Running has to be about 40% faster than normal to be detected.
+-   <b>Walls</b> --- a player can't pass through solid walls or stay inside them. Only tiles that are always
+    solid count, so destructible, animated and one-way tiles are ignored. It isn't checked after a connection dropout.
+    Only occasional dropouts are excused this way, a client that keeps pausing its updates is checked as any other.
+-   <b>Short teleports</b> --- a single move can't be much longer than what fits in the elapsed time.
+
+@m_class{m-noindent}
+
+The <b>strict</b> level has no such reserves, so running about 12% faster is enough, and it checks also weaker signs:
+
+-   <b>Flying</b> --- a player in the air has to start falling after a while, unless something holds it there. It's
+    only counted, the player is never moved back because of it.
+-   <b>Freezing</b> --- a frozen player can only slide a little.
+-   <b>Withheld positions</b> --- a client can't stop sending its position while it keeps sending everything else.
+-   <b>Warps</b> --- the client has to appear where the server moved it. Warps the client took slightly earlier
+    are recognized.
+
+Anything the server knows about that could explain a move is accepted, but it doesn't have to recognize everything
+in an unusual level, and a very bad connection can look like cheating in the strict level as well. It's recommended to disable
+@cpp "AntiCheatKick" @ce at first and watch the log. A player whose collisions are disabled can pass through solid tiles.
+Moving too fast or through walls snaps the player back, the rest is only counted.
+
+@m_class{m-noindent}
+
+<b>Levels with a script</b> can move players in a way the server doesn't see, because functions like @cpp onPlayer() @ce run
+only on the machine of the player. The server goes through the compiled script when the level is loaded, and only the checks
+the script can really have an influence on are relaxed:
+
+-   A script that only draws, plays sounds or counts score changes nothing, and one that only gives the player a higher speed
+    still can't teleport it.
+-   Places the script moves players to are known if they are constant. If it's done by a callback event, the player has to touch
+    the event first. It's judged a moment later, so it doesn't matter who is ahead.
+-   In the balanced and strict levels, the server also repeats the script for each player in a <b>sandbox</b> if it can move them
+    at any time or to a place that is computed. It's another copy of the script with its own variables, it runs along the
+    way the player reported and with the keys the player held, and it can't change anything in the game. A teleport is then
+    accepted only if the script did one at that moment as well.
+-   The sandbox isn't used if the script depends on something only the client knows, e.g., random numbers or the mouse. The
+    strict level uses it even then, but it compares only the time. It's switched off for the rest of the level if it
+    can't be started, is too slow, or disagrees with several players. If the script fails in it later, it's switched off
+    only for that player.
+
+@m_class{m-noindent}
+
+A single difference from the sandbox isn't a proof, so the player is snapped back only in the strict level and only if it happens
+again. The basic level doesn't use the sandbox and accepts any teleport if the script can move players anywhere.
+
+@m_class{m-noindent}
+
+Some signs are too weak to be counted even then. Running for a long time without holding any key is only logged, and a player
+who keeps moving in connection dropouts despite a good ping is only reported to the server console and admins,
+because a lag switch looks the same as a bad connection.
 
 @m_class{m-noindent}
 
@@ -399,7 +470,10 @@ Each violation adds to a suspicion score that fades within about a minute. Escal
 @m_class{m-noindent}
 
 Players with a slow connection weigh in less. A player kicked for cheating loses retained progression like
-any other kicked player.
+any other kicked player. The score is remembered by the player ID and the IP address, so it isn't reset by
+connecting again. If @cpp "AntiCheatBanTimeSecs" @ce is set, a player kicked for the second time within an hour
+can't connect for that time. The ban applies also to other players with the same IP address, except admins, and
+it ends when the server is restarted. It's disabled by default.
 
 @subsection multiplayer-config-reload Applying changes
 
@@ -414,20 +488,22 @@ The file is read on start. There are three ways to change what the server uses t
 -   `/set` (see @ref multiplayer-commands) changes only the running server until the next `/refresh` or restart, and rules of a
     round only until the next entry of the playlist. It never writes to the file.
 
-Ports, the certificate of WebSocket and @cpp "IsPrivate" @ce are used only when the server starts. If the file can't be read,
-nothing changes and the reason is in the log.
+Ports, the certificate of WebSocket, @cpp "IsPrivate" @ce and @cpp "AllowLocalDiscovery" @ce are used only when the server
+starts. If the file can't be read, nothing changes and the reason is in the log.
 
 Only the root file is ever written, never the ones it includes by @cpp "$include" @ce. Comments and formatting stay, and the
 previous version is kept next to it as `.bak`.
 @section multiplayer-visibility Public and private servers
 
-Visibility is set by @cpp "IsPrivate" @ce (or the menu item the host used):
+Visibility on the internet is set by @cpp "IsPrivate" @ce (or the menu item the host used), visibility on the local
+network by @cpp "AllowLocalDiscovery" @ce. They don't depend on each other:
 
 Behavior | Public server | Private server
 -------- | ------------- | --------------
-Announced on the local network | Yes, answers discovery on UDP port 7439 | No
 Published to the online server list | Yes, to `https://de4th.dev/jazz2/servers` | No
-Shown in <b>Join Server</b> | Yes, in both lists | No, enter the address
+Announced on the local network | Yes, answers discovery on UDP port 7439 | Yes, the same way
+Announced with @cpp "AllowLocalDiscovery": false @ce | No | No
+Shown in <b>Join Server</b> | Yes, to everybody | Only on the same local network, others enter the address
 Requires a reachable address | Yes | Yes, for everyone given the address
 Password, whitelist and bans | Apply | Apply
 
@@ -455,7 +531,7 @@ A public server re-publishes itself every 5 minutes and delists on clean shutdow
 Choose <b>Play Multiplayer</b> → <b>Join Server</b>. The list combines local network discovery and the
 online list, showing name, player count, version and address. @cpp "ws" @ce marks WebSocket support,
 @cpp "R" @ce reforged gameplay and @cpp "^" @ce a local network server. Joinable servers are listed first,
-incompatible versions are highlighted. Private servers must be entered by address.
+incompatible versions are highlighted. Private servers outside the local network must be entered by address.
 
 @m_class{m-noindent}
 
@@ -616,6 +692,7 @@ Command | Right | Description
 `/set autobalance`, `/set teamselect`, `/set friendlyfire <on/off>` | `rounds` | Team rules of the current round
 `/set extendedview <on/off/default>` | `rounds` | Shows players more of the level (960x540) or the default view (720x405), until the next playlist entry; `default` lets the game mode decide
 `/set cheats <on/off>` | `config` | Allows or forbids cheats
+`/set anticheat <off/basic/balanced/strict>` | `config` | Changes how strictly players are checked for cheating, see @ref multiplayer-config-anticheat
 `/set anticheatkick <on/off>` | `config` | Allows or forbids anti-cheat kicks, see @ref multiplayer-config-anticheat
 `/set spawning <on/off>` | `rounds` | Stops or resumes player spawning
 `/next` | `rounds` | Ends the round and continues with the next one

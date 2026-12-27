@@ -2,14 +2,13 @@
 
 #if defined(WITH_ANGELSCRIPT) || defined(DOXYGEN_GENERATING_OUTPUT)
 
-#include "../../nCine/Base/HashMap.h"
+#include <map>
 
 #include <angelscript.h>
 
 #include <Containers/String.h>
 
 using namespace Death::Containers;
-using namespace nCine;
 
 namespace Jazz2::Scripting
 {
@@ -18,7 +17,9 @@ namespace Jazz2::Scripting
 	class CScriptDictValue;
 
 	typedef String dictKey_t;
-	typedef HashMap<dictKey_t, CScriptDictValue> dictMap_t;
+	// Scripts get the address of a value (opIndex), so the values must never move in the memory, not even when the map
+	// grows. The keys are also always listed in the same order.
+	typedef std::map<dictKey_t, CScriptDictValue> dictMap_t;
 
 	/**
 		@brief **AngelScript** dictionary value

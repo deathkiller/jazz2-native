@@ -189,6 +189,10 @@ namespace nCine::RHI::PICA
 
 		/** @brief Sets the logical resolution the scene is rendered at (scaled to 400x240 at submit) */
 		static void ResizeScreenFramebuffer(std::int32_t width, std::int32_t height);
+		/** @brief Draws onto the screen in the pixels of the window instead of the logical resolution, until @ref EndWindowPass() */
+		static void BeginWindowPass(std::int32_t width, std::int32_t height);
+		/** @brief Goes back to the logical resolution */
+		static void EndWindowPass();
 
 		// -- GPU session, driven by the Ctr window backend --
 
@@ -285,6 +289,9 @@ namespace nCine::RHI::PICA
 		static bool _frameOpen;
 		static std::int32_t _logicalWidth;
 		static std::int32_t _logicalHeight;
+		// The logical resolution while the window pass replaces it, see BeginWindowPass()
+		static std::int32_t _sceneWidth;
+		static std::int32_t _sceneHeight;
 		static std::uint32_t _sceneCounter;
 
 		static PicaTexture* _paletteTexture;

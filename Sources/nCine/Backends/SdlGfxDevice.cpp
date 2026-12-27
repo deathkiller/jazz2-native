@@ -339,9 +339,6 @@ namespace nCine::Backends
 		SDL_GetWindowSize(_windowHandle, &_width, &_height);
 		QueryDrawableSize(_windowHandle, _width, _height, _drawableWidth, _drawableHeight);
 		RHI::Device::ResizeSwapchain(_drawableWidth, _drawableHeight);	// no-op on OpenGL / software
-#if defined(WITH_RHI_SOFTWARE)
-		ResizeSoftwareTarget(_drawableWidth, _drawableHeight);
-#endif
 	}
 
 	void SdlGfxDevice::SyncFullscreenState()
@@ -461,9 +458,6 @@ namespace nCine::Backends
 			SDL_GetWindowSize(_windowHandle, &_width, &_height);
 			QueryDrawableSize(_windowHandle, _width, _height, _drawableWidth, _drawableHeight);
 			RHI::Device::ResizeSwapchain(_drawableWidth, _drawableHeight);	// no-op on OpenGL / software
-#	if defined(WITH_RHI_SOFTWARE)
-			ResizeSoftwareTarget(_drawableWidth, _drawableHeight);
-#	endif
 		}
 #endif
 	}
@@ -941,7 +935,8 @@ namespace nCine::Backends
 		SDL_SetRenderVSync(_softwareRenderer, hasVSync ? 1 : 0);
 
 		SDL_GetRenderOutputSize(_softwareRenderer, &_drawableWidth, &_drawableHeight);
-		ResizeSoftwareTarget(_drawableWidth, _drawableHeight);
+		// Until the render pipeline sets the logical resolution
+		RHI::Device::ResizeScreenFramebuffer(_drawableWidth, _drawableHeight);
 #	else
 		Uint32 rendererFlags = SDL_RENDERER_ACCELERATED;
 		if (hasVSync) {
@@ -955,18 +950,13 @@ namespace nCine::Backends
 		FATAL_ASSERT_MSG(_softwareRenderer, "SDL_CreateRenderer failed: {}", SDL_GetError());
 
 		SDL_GetRendererOutputSize(_softwareRenderer, &_drawableWidth, &_drawableHeight);
-		ResizeSoftwareTarget(_drawableWidth, _drawableHeight);
+		// Until the render pipeline sets the logical resolution
+		RHI::Device::ResizeScreenFramebuffer(_drawableWidth, _drawableHeight);
 #	endif
 	}
 
-	void SdlGfxDevice::ResizeSoftwareTarget(int width, int height)
+	void SdlGfxDevice::ResizeSoftwareTexture(int width, int height)
 	{
-		if (width <= 0 || height <= 0 || _softwareRenderer == nullptr) {
-			return;
-		}
-		if (_softwareTexture != nullptr && width == _softwareTextureWidth && height == _softwareTextureHeight) {
-			return;
-		}
 		if (_softwareTexture != nullptr) {
 			SDL_DestroyTexture(_softwareTexture);
 			_softwareTexture = nullptr;
@@ -984,10 +974,12 @@ namespace nCine::Backends
 			SDL_TEXTUREACCESS_STREAMING, width, height);
 #	endif
 		FATAL_ASSERT_MSG(_softwareTexture, "SDL_CreateTexture failed: {}", SDL_GetError());
+#	if defined(WITH_SDL3)
+		// SDL3 smooths by default, the scene would look different every time the window pass stretches it instead
+		SDL_SetTextureScaleMode(_softwareTexture, SDL_SCALEMODE_NEAREST);
+#	endif
 		_softwareTextureWidth = width;
 		_softwareTextureHeight = height;
-		// Give the root screen viewport a CPU framebuffer of the same size to render into
-		RHI::Device::ResizeScreenFramebuffer(width, height);
 	}
 
 	void SdlGfxDevice::PresentSoftware()
@@ -1011,10 +1003,11 @@ namespace nCine::Backends
 		// UpscaleRenderPass, which resizes it on the software backend); keep the streaming texture matched to
 		// that size so SDL_RenderCopyEx below stretches the low-resolution image up to the window. The window
 		// (drawable) size no longer drives the framebuffer size — this is what makes the software renderer draw
-		// the scene at the cheap internal resolution instead of the full window resolution.
+		// the scene at the cheap internal resolution instead of the full window resolution. Only a frame with a
+		// window pass, i.e. with the interface drawn over the scene, comes in the size of the window.
 		if (fb.pixels != nullptr && fb.width > 0 && fb.height > 0 &&
 			(fb.width != _softwareTextureWidth || fb.height != _softwareTextureHeight)) {
-			ResizeSoftwareTarget(fb.width, fb.height);
+			ResizeSoftwareTexture(fb.width, fb.height);
 		}
 		if (_softwareTexture == nullptr) {
 			return;

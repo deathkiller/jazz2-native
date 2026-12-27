@@ -101,6 +101,13 @@ namespace Jazz2::Actors::Multiplayer
 		void SetAlwaysInterpolated(bool value) {
 			_alwaysInterpolate = value;
 		}
+		/**
+		 * @brief Shows the actor as a shot for somebody who plays
+		 *
+		 * A shot that flies straight is shown where it is now and not later as the other actors, so it leaves the gun sooner
+		 * and reaches what it hits when it's hit. One that bounces has to be shown later, so it also leaves the gun later.
+		 */
+		void ShowAsShot(StringView metadataPath);
 
 	protected:
 #ifndef DOXYGEN_GENERATING_OUTPUT
@@ -114,6 +121,13 @@ namespace Jazz2::Actors::Multiplayer
 		// position interpolation active, which is otherwise collapsed on every push while the renderer is hidden,
 		// making the position only step at (coinciding) packet arrivals instead of moving smoothly
 		bool _alwaysInterpolate;
+		// See ShowAsShot()
+		bool _isShownAhead;
+		bool _isRevealedLater;
+		// Positions of a shot received so far, no more than two are counted
+		std::uint8_t _shotPositions;
+		// When a shot that is revealed later leaves the gun, 0 if it isn't about to
+		std::int64_t _revealTime;
 		std::uint32_t _furColor;
 		// Allocated palette offset into the shared palette texture for this player's recolor (-1 = none)
 		std::int32_t _paletteOffset;

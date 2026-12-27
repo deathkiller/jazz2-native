@@ -101,10 +101,10 @@ namespace Jazz2::UI::Administration
 		Settings _settings;
 		// As they are in the file
 		Settings _savedSettings;
-		// Where the window was when it was opened, in units
-		Vector2f _openedSize;
-		Vector2f _openedPosition;
-		bool _isOpenedDetached;
+		// Where the window was before the user moved it, in units
+		Vector2f _unmovedSize;
+		Vector2f _unmovedPosition;
+		bool _isUnmovedDetached;
 		// Whether the window is out of the game window, as of the last frame
 		bool _isDetached;
 		std::uint32_t _snapshotVersion;

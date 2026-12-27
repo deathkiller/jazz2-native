@@ -185,8 +185,18 @@ namespace nCine::RHI::Software
 			buffer swap). The backend owns the pixel memory; it stays valid until the next resize.
 		*/
 		static void ResizeScreenFramebuffer(std::int32_t width, std::int32_t height);
-		/** @brief Returns the owned screen back-buffer (pixels/size/stride) for the window backend to present */
+		/** @brief Returns the owned screen back-buffer (pixels/size/stride), or the one of the window pass if the last frame had any, for the window backend to present */
 		static Framebuffer GetScreenFramebuffer();
+
+		/**
+			@brief Draws onto the screen in the pixels of the window instead of the logical resolution, until @ref EndWindowPass()
+
+			The scene drawn so far is stretched into a buffer of the size of the window, which is then drawn into and
+			presented instead of the screen back-buffer. It takes memory only while something is drawn this way.
+		*/
+		static void BeginWindowPass(std::int32_t width, std::int32_t height);
+		/** @brief Goes back to the logical resolution */
+		static void EndWindowPass();
 
 		/**
 			@brief Renders any draws the tile renderer has deferred into the current color buffer
@@ -293,6 +303,13 @@ namespace nCine::RHI::Software
 		static std::int32_t _defaultFbStride;
 		/** @brief Backend-owned pixel store for the screen back-buffer (only used by the present path) */
 		static std::vector<std::uint8_t> _screenPixels;
+		/** @brief Pixel store of the window pass, empty if the last frame had none */
+		static std::vector<std::uint8_t> _windowPixels;
+		static Framebuffer _windowFramebuffer;
+		/** @brief Default framebuffer the window pass goes back to, without pixels outside of it */
+		static Framebuffer _sceneFramebuffer;
+		static bool _windowPassDrawn;
+		static bool _windowPassPresented;
 
 		/** @brief One queued software-lighting/water combine, submitted by the compositor and applied at the next Combine draw */
 		struct PendingSoftwareLight
@@ -314,6 +331,8 @@ namespace nCine::RHI::Software
 		/** @brief Water queued by @ref SetPendingSoftwareWater(), one per viewport, only the viewport and the water fields are used */
 		static std::vector<PendingSoftwareLight> _pendingSoftwareWater;
 
+		/** @brief Returns the framebuffer used when no render target is bound */
+		static Framebuffer GetDefaultFramebuffer();
 		/** @brief Resolves the color framebuffer that draws and clears write into (RT color 0, else default) */
 		static bool ResolveFramebuffer(Framebuffer& out);
 		/** @brief Runs the correct C++ effect for the bound program over the given draw range (@p firstVertex indexes the bound vertex buffer; only the vertex-attribute mesh path consumes it) */

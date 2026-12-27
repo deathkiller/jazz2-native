@@ -527,6 +527,13 @@ namespace nCine
 					}
 				}
 			} else
+#else
+			// Only the chain is at the logical resolution, the rest is laid out in the pixels of the window
+			if (_type == Type::Screen) {
+				RHI::Device::BeginWindowPass(_width, _height);
+				_renderQueue.Draw();
+				RHI::Device::EndWindowPass();
+			} else
 #endif
 			{
 				_renderQueue.Draw();

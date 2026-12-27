@@ -707,6 +707,27 @@ namespace Jazz2::Tiles
 				tile.DestructType == TileDestructType::Special);
 	}
 
+	bool TileMap::IsTilePermanentlySolid(std::int32_t tx, std::int32_t ty)
+	{
+		if (_sprLayerIndex == -1) {
+			return false;
+		}
+
+		Vector2i layoutSize = _layers[_sprLayerIndex].LayoutSize;
+		if (tx < 0 || ty < 0 || tx >= layoutSize.X || ty >= layoutSize.Y) {
+			return false;
+		}
+
+		const LayerTile& tile = _layers[_sprLayerIndex].Layout[ty * layoutSize.X + tx];
+		if (tile.TileID >= _animatedTilesOffset || (tile.Flags & LayerTileFlags::OneWay) == LayerTileFlags::OneWay ||
+			tile.DestructAnimation >= 0 || tile.DestructType != TileDestructType::None || tile.HasSuspendType != SuspendType::None) {
+			return false;
+		}
+		std::int32_t tileId = ResolveTileID(tile);
+		TileSet* tileSet = ResolveTileSet(tileId);
+		return (tileSet != nullptr && tileSet->IsTileMaskFilled(tileId));
+	}
+
 	bool TileMap::IsTileDestroyed(std::int32_t tx, std::int32_t ty)
 	{
 		if (_sprLayerIndex == -1) {
@@ -1371,11 +1392,12 @@ namespace Jazz2::Tiles
 
 	bool TileMap::AdvanceDestructibleTileAnimation(LayerTile& tile, std::int32_t tx, std::int32_t ty, std::int32_t& amount, StringView soundName)
 	{
-		if (amount <= 0) {
+		// A server can name a tile that isn't destructible at all
+		if (amount <= 0 || tile.DestructAnimation < 0) {
 			return false;
 		}
 
-		if (tile.DestructAnimation >= _animatedTilesOffset) {
+		if (tile.DestructAnimation >= std::int32_t(_animatedTilesOffset)) {
 			const std::int32_t animIndex = tile.DestructAnimation - std::int32_t(_animatedTilesOffset);
 			if (animIndex >= std::int32_t(_animatedTiles.size())) {
 				// The animated tiles were replaced since (by a script or the editor), there is nothing to advance
@@ -4580,7 +4602,8 @@ namespace Jazz2::Tiles
 
 	std::int32_t TileMap::GetTileDestructibleFrameCount(const LayerTile& tile)
 	{
-		if (tile.DestructAnimation >= _animatedTilesOffset) {
+		// Compared as signed, -1 (not destructible) would be above any offset otherwise
+		if (tile.DestructAnimation >= std::int32_t(_animatedTilesOffset)) {
 			const std::int32_t animIndex = tile.DestructAnimation - std::int32_t(_animatedTilesOffset);
 			if (animIndex >= std::int32_t(_animatedTiles.size())) {
 				return 1;

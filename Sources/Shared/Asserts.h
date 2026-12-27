@@ -128,6 +128,8 @@ inline typename std::enable_if<(sizeof...(Args) > 0), void>::type
 #		if defined(__has_builtin)
 #			if __has_builtin(__builtin_debugtrap)
 #				define DEATH_ASSERT_BREAK() __builtin_debugtrap()
+#			elif defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+#				define DEATH_ASSERT_BREAK() __asm__ __volatile__("int3")
 #			elif __has_builtin(__builtin_trap)
 #				define DEATH_ASSERT_BREAK() __builtin_trap()
 #			endif

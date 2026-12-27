@@ -998,6 +998,8 @@ namespace nCine::RHI::GX
 	bool GxDevice::_gxInitialized = false;
 	std::int32_t GxDevice::_logicalWidth = 0;
 	std::int32_t GxDevice::_logicalHeight = 0;
+	std::int32_t GxDevice::_sceneWidth = 0;
+	std::int32_t GxDevice::_sceneHeight = 0;
 
 	GxTexture* GxDevice::_paletteTexture = nullptr;
 	std::uint32_t GxDevice::_paletteGeneration = 1;
@@ -1117,6 +1119,18 @@ namespace nCine::RHI::GX
 			// The logical size feeds both the ortho projection and the scissor scaling
 			InvalidateAppliedState();
 		}
+	}
+
+	void GxDevice::BeginWindowPass(std::int32_t width, std::int32_t height)
+	{
+		_sceneWidth = _logicalWidth;
+		_sceneHeight = _logicalHeight;
+		ResizeScreenFramebuffer(width, height);
+	}
+
+	void GxDevice::EndWindowPass()
+	{
+		ResizeScreenFramebuffer(_sceneWidth, _sceneHeight);
 	}
 
 	// ── State ────────────────────────────────────────────────────────────────────────────────────

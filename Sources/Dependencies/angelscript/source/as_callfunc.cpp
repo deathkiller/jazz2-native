@@ -825,6 +825,60 @@ asQWORD CallSystemFunctionNative(asCContext *context, asCScriptFunction *descr, 
 #endif
 
 
+// Death: calls a function with the generic calling convention with the hooks around it, see asSetSystemCallHook()
+static int CallGenericHooked(asCScriptFunction *descr, asCContext *context)
+{
+	asDWORD *args = context->m_regs.stackPointer;
+	asSSystemCall call = { descr, 0, args, 0 };
+	if( descr->objectType )
+	{
+		call.object = (void*)*(asPWORD*)args;
+		call.args += AS_PTR_SIZE;
+	}
+	if( descr->DoesReturnOnStack() )
+		call.args += AS_PTR_SIZE;
+
+	if( context->m_systemCallBefore && context->m_systemCallBefore(context, &call, context->m_systemCallParam) != asSYSTEMCALL_RUN )
+		context->SetException("The function isn't available here");
+
+	// The parameters are released by it, so it's called even then
+	int popSize = context->CallGeneric(descr);
+
+	if( context->m_systemCallAfter && context->m_status != asEXECUTION_EXCEPTION )
+	{
+		call.result = (descr->returnType.IsObjectHandle() && !descr->returnType.IsReference()
+			? (asQWORD)(asPWORD)context->m_regs.objectRegister : context->m_regs.valueRegister);
+		context->m_systemCallAfter(context, &call, context->m_systemCallParam);
+	}
+	return popSize;
+}
+
+// Death: releases the handles a skipped function would have taken over, the other parameters are released in any case
+static void ReleaseSkippedParameters(asCScriptFunction *descr, asCScriptEngine *engine, asDWORD *args)
+{
+	asSSystemFunctionInterface *sysFunc = descr->sysFuncIntf;
+	for( asUINT n = 0; n < descr->parameterTypes.GetLength(); n++ )
+	{
+		asCDataType &dt = descr->parameterTypes[n];
+		if( dt.IsObjectHandle() && !dt.IsReference() && !(sysFunc->paramAutoHandles.GetLength() > n && sysFunc->paramAutoHandles[n]) )
+		{
+			void *&handle = *(void**)args;
+			if( handle != 0 )
+			{
+				if( dt.IsFuncdef() )
+					((asIScriptFunction*)handle)->Release();
+				else if( !(dt.GetTypeInfo()->flags & asOBJ_NOCOUNT) && CastToObjectType(dt.GetTypeInfo())->beh.release )
+					engine->CallObjectMethod(handle, CastToObjectType(dt.GetTypeInfo())->beh.release);
+				handle = 0;
+			}
+		}
+		if( dt.IsObject() && !dt.IsObjectHandle() && !dt.IsReference() )
+			args += AS_PTR_SIZE;
+		else
+			args += dt.GetSizeOnStackDWords();
+	}
+}
+
 int CallSystemFunction(int id, asCContext *context)
 {
 	asCScriptEngine            *engine  = context->m_engine;
@@ -833,7 +887,11 @@ int CallSystemFunction(int id, asCContext *context)
 
 	int callConv = sysFunc->callConv;
 	if( callConv == ICC_GENERIC_FUNC || callConv == ICC_GENERIC_METHOD )
+	{
+		if( context->m_systemCallBefore || context->m_systemCallAfter )
+			return CallGenericHooked(descr, context);
 		return context->CallGeneric(descr);
+	}
 
 #ifndef RETURN_VALUE_MAX_SIZE
 	asQWORD retQW[2] = { 0 };
@@ -974,8 +1032,32 @@ int CallSystemFunction(int id, asCContext *context)
 		context->m_regs.objectType = descr->returnType.GetTypeInfo();
 	}
 
+	// Death: see asSetSystemCallHook()
+	asSSystemCall hookedCall = { descr, secondObj ? secondObj : obj, args, 0 };
+	asESystemCallAction action = asSYSTEMCALL_RUN;
+	if( context->m_systemCallBefore )
+	{
+		action = context->m_systemCallBefore(context, &hookedCall, context->m_systemCallParam);
+		if( action == asSYSTEMCALL_SKIP && retPointer != 0 )
+			action = asSYSTEMCALL_FAIL;
+	}
+
 	context->m_callingSystemFunction = descr;
 	bool cppException = false;
+	if( action != asSYSTEMCALL_RUN )
+	{
+		ReleaseSkippedParameters(descr, engine, args);
+		retQW[0] = hookedCall.result;
+		if( action == asSYSTEMCALL_FAIL )
+		{
+			// The returned object isn't initialized, as after an exception of the function
+			retQW[0] = 0;
+			cppException = true;
+			context->SetException("The function isn't available here");
+		}
+	}
+	else
+	{
 #ifdef AS_NO_EXCEPTIONS
 #ifndef RETURN_VALUE_MAX_SIZE
 	retQW[0] = CallSystemFunctionNative(context, descr, obj, args, sysFunc->hostReturnInMemory ? retPointer : 0, retQW[1], secondObj);
@@ -1005,7 +1087,13 @@ int CallSystemFunction(int id, asCContext *context)
 		context->HandleAppException();
 	}
 #endif
+	}
 	context->m_callingSystemFunction = 0;
+	if( context->m_systemCallAfter && action == asSYSTEMCALL_RUN && context->m_status != asEXECUTION_EXCEPTION )
+	{
+		hookedCall.result = retQW[0];
+		context->m_systemCallAfter(context, &hookedCall, context->m_systemCallParam);
+	}
 
 	// Store the returned value in our stack
 	if( (descr->returnType.IsObject() || descr->returnType.IsFuncdef()) && !descr->returnType.IsReference() )

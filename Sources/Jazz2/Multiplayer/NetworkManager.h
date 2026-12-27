@@ -193,6 +193,15 @@ namespace Jazz2::Multiplayer
 		/** @brief Clears the restorable state of all retained disconnected peers (e.g., when a new round starts) */
 		void ClearDisconnectedPeerStates();
 
+		/**
+		 * @brief Remembers the suspicion of cheating of a player, so it doesn't get rid of it by connecting again
+		 *
+		 * The player is recognized by its unique player ID or its IP address, unless many players can share the address. If
+		 * it was kicked for cheating repeatedly and @ref ServerConfiguration::AntiCheatBanTimeSecs is set, it can't connect
+		 * for that time.
+		 */
+		void RememberSuspicion(PeerDescriptor& peerDesc, float suspicion, bool kicked);
+
 		/** @brief Returns `true` if there are any inbound connections */
 		bool HasInboundConnections() const;
 
@@ -379,6 +388,16 @@ namespace Jazz2::Multiplayer
 		std::shared_ptr<AdminClient> _adminClient;				// See GetAdminClient(), created when it's needed
 		std::shared_ptr<WebhookClient> _webhook;
 		HashMap<Peer, std::shared_ptr<PeerDescriptor>> _peerDesc;
+		struct SuspicionRecord {
+			String UniquePlayerID;
+			String Address;
+			float Suspicion = 0.0f;
+			TimeStamp Since;
+			std::uint32_t KickCount = 0;
+			TimeStamp KickedSince;
+		};
+
+		SmallVector<SuspicionRecord, 0> _suspicionRecords;	// Players suspected of cheating, the most recent last
 		HashMap<String, std::shared_ptr<PeerDescriptor>> _disconnectedPeers; // Retained for reconnect, keyed by unique player ID
 		mutable Spinlock _lock;
 		// Held while a packet is encrypted and queued, so packets go out in the order they were encrypted in; never taken with another lock held
@@ -420,6 +439,10 @@ namespace Jazz2::Multiplayer
 		static bool IsPrivateAddress(StringView address);
 		// Limits how much a single peer can send, returns `false` if the packet should be dropped
 		bool CheckPacketRate(const Peer& peer, std::size_t size);
+		// Returns the record of the player ID, or `nullptr` if there's none, _lock has to be held
+		SuspicionRecord* FindSuspicionRecord(StringView uniquePlayerId);
+		// Applies what is remembered about a player that connects, returns `false` if it's temporarily banned
+		bool RestoreSuspicion(PeerDescriptor& peerDesc, StringView uniquePlayerId, bool isAdmin);
 
 		// Whether a disconnect for this reason removed the player from the game, which drops the progression
 		// retained for a reconnect

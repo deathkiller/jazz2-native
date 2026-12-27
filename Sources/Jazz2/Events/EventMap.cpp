@@ -827,6 +827,15 @@ namespace Jazz2::Events
 		return false;
 	}
 
+	void EventMap::GetWarpTargets(std::int32_t id, SmallVectorImpl<Vector2f>& targets) const
+	{
+		for (auto& target : _warpTargets) {
+			if (id < 0 || std::int32_t(target.Id) == id) {
+				targets.push_back(target.Pos);
+			}
+		}
+	}
+
 	std::uint8_t EventMap::GetEventDifficulty(std::int32_t x, std::int32_t y) const
 	{
 		if (_difficultyEvents.empty() || x < 0 || y < 0 || x >= _layoutSize.X || y >= _layoutSize.Y) {

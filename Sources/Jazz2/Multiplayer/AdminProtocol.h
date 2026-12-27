@@ -310,7 +310,7 @@ namespace Jazz2::Multiplayer
 		std::uint32_t PlaylistPosition;
 		/** @brief Number of entries of the playlist */
 		std::uint32_t PlaylistCount;
-		/** @brief Whether the server isn't in the list of servers */
+		/** @brief Whether the server isn't in the public list of servers */
 		bool IsPrivate;
 
 		/** @brief Creates an empty instance */

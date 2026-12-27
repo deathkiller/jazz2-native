@@ -1,7 +1,7 @@
 include(ncine_helpers)
 
 if(NOT TARGET Angelscript)
-	# Built from the bundled sources (2.39.0 WIP), add-ons are not included
+	# Built from the bundled sources (2.40.0 WIP), add-ons are not included
 	set(ANGELSCRIPT_DIR "${NCINE_SOURCE_DIR}/Dependencies/angelscript")
 	set(ANGELSCRIPT_INCLUDE_DIR "${ANGELSCRIPT_DIR}/include")
 
@@ -120,9 +120,15 @@ if(NOT TARGET Angelscript)
 
 	# Native calling conventions need a bit of assembly on some targets, the rest is chosen by `as_config.h`
 	if(MSVC)
-		if(ARCHFLAGS MATCHES "^(arm64|aarch64)")
+		# ARM64EC uses the x64 calling conventions
+		if(ARCHFLAGS MATCHES "^(arm64|aarch64)$")
 			enable_language(ASM_MARMASM)
-			list(APPEND ANGELSCRIPT_SOURCES ${ANGELSCRIPT_DIR}/source/as_callfunc_arm64.cpp ${ANGELSCRIPT_DIR}/source/as_callfunc_arm64_msvc.asm)
+			# It includes a header of Windows SDK, but ARMASM has no preprocessor
+			set(ANGELSCRIPT_ARM64_ASM "${CMAKE_CURRENT_BINARY_DIR}/as_callfunc_arm64_msvc.asm")
+			add_custom_command(OUTPUT "${ANGELSCRIPT_ARM64_ASM}"
+				COMMAND "${CMAKE_CXX_COMPILER}" /nologo /P /EP /TC "/Fi${ANGELSCRIPT_ARM64_ASM}" "${ANGELSCRIPT_DIR}/source/as_callfunc_arm64_msvc.asm"
+				DEPENDS "${ANGELSCRIPT_DIR}/source/as_callfunc_arm64_msvc.asm" VERBATIM)
+			list(APPEND ANGELSCRIPT_SOURCES ${ANGELSCRIPT_DIR}/source/as_callfunc_arm64.cpp ${ANGELSCRIPT_ARM64_ASM})
 		elseif(CMAKE_SIZEOF_VOID_P EQUAL 8)
 			enable_language(ASM_MASM)
 			if(CMAKE_ASM_MASM_COMPILER_WORKS)

@@ -166,7 +166,9 @@ namespace Jazz2::Actors::Solid
 	void Pole::OnPacketReceived(MemoryStream& packet)
 	{
 		FallDirection fall = (FallDirection)packet.ReadValue<std::uint8_t>();
-		Fall(fall);
+		if (fall == FallDirection::Left || fall == FallDirection::Right) {
+			Fall(fall);
+		}
 	}
 
 	bool Pole::OnHandleCollision(ActorBase* other)

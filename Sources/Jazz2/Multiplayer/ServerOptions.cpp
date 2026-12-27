@@ -385,6 +385,7 @@ namespace Jazz2::Multiplayer
 			Text<&ServerConfiguration::WsKeyPath>("WsKeyPath"_s, Restart),
 #endif
 			Bool<&ServerConfiguration::IsPrivate>("IsPrivate"_s, Restart),
+			Bool<&ServerConfiguration::AllowLocalDiscovery>("AllowLocalDiscovery"_s, Restart),
 			Bool<&ServerConfiguration::AllowAssetStreaming>("AllowAssetStreaming"_s),
 #if defined(WITH_LEVEL_PACKS)
 			Integer<&ServerConfiguration::MaxPackUploadSizeMB>("MaxPackUploadSizeMB"_s, None, 0, 1024),
@@ -396,7 +397,9 @@ namespace Jazz2::Multiplayer
 			Integer<&ServerConfiguration::IdleKickTimeSecs>("IdleKickTimeSecs"_s, None, INT32_MIN, INT32_MAX),
 			Integer<&ServerConfiguration::ReconnectWindowSecs>("ReconnectWindowSecs"_s, None, INT32_MIN, INT32_MAX),
 			Bool<&ServerConfiguration::AllowCheats>("AllowCheats"_s),
+			Integer<&ServerConfiguration::AntiCheat>("AntiCheat"_s, None, std::int64_t(AntiCheatMode::Disabled), std::int64_t(AntiCheatMode::Strict)),
 			Bool<&ServerConfiguration::AntiCheatKick>("AntiCheatKick"_s),
+			Integer<&ServerConfiguration::AntiCheatBanTimeSecs>("AntiCheatBanTimeSecs"_s, None, INT32_MIN, INT32_MAX),
 			With(Text<&ServerConfiguration::WebhookUrl>("WebhookUrl"_s, Secret), ReadWebhookUrl),
 			Events("WebhookEvents"_s),
 			Bool<&ServerConfiguration::RandomizePlaylist>("RandomizePlaylist"_s),
@@ -515,6 +518,7 @@ namespace Jazz2::Multiplayer
 		serverConfig.WelcomeMessage = DefaultWelcomeMessage;
 		serverConfig.MaxPlayerCount = NetworkManagerBase::MaxPeerCount;
 		serverConfig.ServerPort = NetworkManagerBase::DefaultPort;
+		serverConfig.AllowLocalDiscovery = true;
 		serverConfig.AllowAssetStreaming = true;
 #if defined(WITH_LEVEL_PACKS)
 		serverConfig.MaxPackUploadSizeMB = 128;
@@ -524,6 +528,7 @@ namespace Jazz2::Multiplayer
 		serverConfig.IdleSpectateTimeSecs = 15 * 60;
 		serverConfig.IdleKickTimeSecs = -1;
 		serverConfig.ReconnectWindowSecs = 300;
+		serverConfig.AntiCheat = AntiCheatMode::Basic;
 		serverConfig.AntiCheatKick = true;
 		serverConfig.WebhookEvents = WebhookEventType::Default;
 		serverConfig.TotalPlayerPoints = 50;

@@ -254,8 +254,8 @@ int asCCompiler::CompileDefaultCopyConstructor(asCBuilder* in_builder, asCScript
 	// Remove the variable scope
 	RemoveVariableScope();
 
-	// Pop the object pointer from the stack
-	byteCode.Ret(AS_PTR_SIZE);
+	// Pop the object pointer and the source reference
+	byteCode.Ret(2 * AS_PTR_SIZE);
 
 	// Count total variable size
 	int varSize = GetVariableOffset((int)variableAllocations.GetLength()) - 1;
@@ -1894,9 +1894,10 @@ int asCCompiler::PrepareArgument(asCDataType *paramType, asCExprContext *ctx, as
 					{
 						// Make a refCopy into a local handle variable
 						// Allocate a handle variable
-						dt.MakeHandle(true);
-						dt.MakeReadOnly(false);
-						offset = AllocateVariableNotIn(dt, true, false, ctx);
+						asCDataType varType = ctx->type.dataType;
+						varType.MakeHandle(true);
+						varType.MakeReadOnly(false);
+						offset = AllocateVariableNotIn(varType, true, false, ctx);
 
 						// Copy the handle
 						Dereference(ctx, true);
@@ -1912,7 +1913,7 @@ int asCCompiler::PrepareArgument(asCDataType *paramType, asCExprContext *ctx, as
 						if( ctx->type.isTemporary )
 							ReleaseTemporaryVariable(ctx->type.stackOffset, &ctx->bc);
 
-						ctx->type.SetVariable(dt, offset, true);
+						ctx->type.SetVariable(varType, offset, true);
 					}
 
 					// Even though the parameter expects a reference, it is only meant to be
@@ -3500,7 +3501,7 @@ bool asCCompiler::CompileInitializationWithAssignment(asCByteCode* bc, const asC
 	// TODO: This can probably be done for local variables as well
 	// TODO: For value types, stored inline the rexpr would have to be compiled already to initialize the value so the following cannot be used
 	if ((isVarGlobOrMem == asVGM_MEMBER || isVarGlobOrMem == asVGM_GLOBAL) &&
-		rexpr->type.isTemporary && type.GetTypeInfo() == rexpr->type.dataType.GetTypeInfo() && type.IsObject() && (type.IsObjectHandle() || type.SupportHandles()))
+		rexpr->type.isTemporary && type.GetTypeInfo() == rexpr->type.dataType.GetTypeInfo() && type.IsObject() && (type.GetTypeInfo()->GetFlags() & asOBJ_REF) &&(type.IsObjectHandle() || type.SupportHandles()))
 	{
 		// Add the rexpr to the bytecode
 		if( !(type.GetTypeInfo()->flags & asOBJ_SCOPED) )
@@ -14866,6 +14867,24 @@ int asCCompiler::CompileExpressionPostOp(asCScriptNode *node, asCExprContext *ct
 						else
 							msg.Format(TXT_PROTECTED_PROP_ACCESS_s, name.AddressOf());
 						Error(msg, node);
+					}
+					else if( prop->isPrivate && prop->isInherited && outFunc && outFunc->objectType == ctx->type.dataType.GetTypeInfo() )
+					{
+						if( engine->ep.privatePropAsProtected )
+						{
+							// The application is allowing inherited classes to access private properties of the parent
+							// class. This option is allowed to provide backwards compatibility with pre-2.30.0 versions
+							// as it was how the compiler behaved earlier.
+							asCString msg;
+							msg.Format(TXT_ACCESSING_PRIVATE_PROP_s, name.AddressOf());
+							Warning(msg, node);
+						}
+						else
+						{
+							asCString msg;
+							msg.Format(TXT_INHERITED_PRIVATE_PROP_ACCESS_s, name.AddressOf());
+							Error(msg, node);
+						}
 					}
 
 					// Adjust the pointer for composite member

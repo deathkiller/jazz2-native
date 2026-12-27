@@ -977,6 +977,8 @@ namespace Jazz2::Actors
 		static constexpr float BlastPushMaxSpeedX = 8.0f;
 		/** @brief Most vertical speed a blast throws the player at, in px per tick */
 		static constexpr float BlastPushMaxSpeedY = 12.0f;
+		/** @brief Vertical speed a player thrown off the ground doesn't lose in the first tick, in px per tick, measured in the original */
+		static constexpr float BlastPushGroundRise = 0.375f;
 		/** @brief How long a blast holds the thrown speed before friction resumes */
 		static constexpr float BlastPushHoldTime = 30.0f / LegacyFrameRateScale;
 		/** @brief Ticks of held fire between two shots without fast fire pickups, less one */
@@ -1005,6 +1007,8 @@ namespace Jazz2::Actors
 		static constexpr float LegacyOriginOffsetY = 3.0f;
 		/** @brief Pixels above the player's centre an upward shot starts */
 		static constexpr float UpShotSpawnOffsetY = 8.0f;
+		/** @brief How much higher than the other shots a flame of the Toaster fired up starts */
+		static constexpr float UpFlameSpawnOffsetY = 8.0f;
 		/** @brief Non-Reforged sidekick launch speed for Spaz */
 		static constexpr float LegacySpazSidekickSpeed = 16.0f * LegacyFrameRateScale;
 		/**

@@ -126,6 +126,7 @@ namespace Jazz2::Multiplayer
 		: _server(server), _observer(nullptr), _onlineSuccess(false)
 #if !defined(DEATH_TARGET_EMSCRIPTEN) && defined(WITH_ONLINE_MULTIPLAYER)
 			, _delayCount(30)	// Delay for 15 seconds before starting to send discovery responses
+			, _useLocalNetwork(server->GetServerConfiguration().AllowLocalDiscovery), _usePublicList(!server->GetServerConfiguration().IsPrivate)
 #endif
 	{
 		DEATH_DEBUG_ASSERT(server != nullptr, "server is null", );
@@ -149,7 +150,7 @@ namespace Jazz2::Multiplayer
 #if defined(DEATH_TARGET_EMSCRIPTEN)
 			, _pendingFetch(nullptr), _refreshTimerId(0)
 #elif defined(WITH_ONLINE_MULTIPLAYER)
-			, _delayCount(0)
+			, _delayCount(0), _useLocalNetwork(true), _usePublicList(true)
 #endif
 	{
 		DEATH_DEBUG_ASSERT(observer != nullptr, "observer is null", );
@@ -808,7 +809,9 @@ namespace Jazz2::Multiplayer
 			return false;
 		}
 
-		packet.Read(discoveredServer.UniqueServerID, sizeof(discoveredServer.UniqueServerID));
+		if DEATH_UNLIKELY(packet.Read(discoveredServer.UniqueServerID, sizeof(discoveredServer.UniqueServerID)) != sizeof(discoveredServer.UniqueServerID)) {
+			return false;
+		}
 
 		std::uint8_t versionLength = packet.ReadValue<std::uint8_t>();
 		discoveredServer.Version = ReadString(packet, versionLength);
@@ -885,7 +888,7 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
-		// If server name is empty, it's private and shouldn't respond to discovery messages
+		// If server name is empty, it's hidden and shouldn't respond to discovery messages
 		auto serverInfo = server->GetPublicServerInfo();
 		if (!serverInfo.Name.empty()) {
 			const auto& id = serverInfo.UniqueServerID;
@@ -1149,6 +1152,10 @@ namespace Jazz2::Multiplayer
 	{
 		NetworkManagerBase::InitializeBackend();
 
+		if (!_useLocalNetwork) {
+			return;
+		}
+
 #	if defined(DEATH_TARGET_DOS)
 		if (!Backends::DosNetwork::EnsureInitialized()) {
 			return;
@@ -1234,7 +1241,7 @@ namespace Jazz2::Multiplayer
 		}
 #	endif
 
-		if (_lastOnlineRequestTime.GetSecondsSince() > 300) {
+		if (_usePublicList && _lastOnlineRequestTime.GetSecondsSince() > 300) {
 			_lastOnlineRequestTime = TimeStamp::Now();
 			PublishToPublicServerList(server);
 		}

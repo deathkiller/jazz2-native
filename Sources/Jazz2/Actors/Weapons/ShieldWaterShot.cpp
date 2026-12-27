@@ -30,9 +30,9 @@ namespace Jazz2::Actors::Weapons
 
 		SetAnimation(AnimState::Idle);
 
-		// The bubble lasts as long as its animation
+		// The bubble lasts until the last frame of its animation
 		std::int32_t frameCount = (_currentAnimation != nullptr ? _currentAnimation->FrameCount : 0);
-		_timeLeft = (frameCount > 0 ? float(frameCount) * TicksPerAnimFrame : 35.0f) * TicksToFrames;
+		_timeLeft = (frameCount > 0 ? float(frameCount - 1) * TicksPerAnimFrame + 1.0f : 35.0f) * TicksToFrames;
 
 		_renderer.SetBlendingPreset(DrawableNode::BlendingPreset::Additive);
 

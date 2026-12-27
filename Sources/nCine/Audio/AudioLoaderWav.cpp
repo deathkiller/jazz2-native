@@ -63,6 +63,11 @@ namespace nCine
 		DEATH_ASSERT(_numChannels == 1 || _numChannels == 2, ("Unsupported number of channels: {}", _numChannels), );
 		DEATH_ASSERT(_bytesPerSample == 1 || _bytesPerSample == 2, ("Unsupported number of bytes per sample: {}", _bytesPerSample), );
 
+		// The assertions can be compiled out, but the file can come from anywhere
+		if DEATH_UNLIKELY(!hasFormat || !hasData || AsLE(format.audioFormat) != 1 || (_numChannels != 1 && _numChannels != 2) || (_bytesPerSample != 1 && _bytesPerSample != 2) || _frequency <= 0) {
+			return;
+		}
+
 		// A file that was cut short (or one that was being recorded) can say more than there is
 		std::int64_t fileSize = _fileHandle->GetSize();
 		if (fileSize >= 0 && _dataOffset + _dataSize > fileSize) {

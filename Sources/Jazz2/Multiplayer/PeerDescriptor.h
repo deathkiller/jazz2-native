@@ -5,6 +5,7 @@
 #include "AdminProtocol.h"
 #include "AdminRights.h"
 #include "Peer.h"
+#include "MovementValidator.h"
 #include "SecureChannel.h"
 #include "GameModes/MpPlayerState.h"
 #include "../LevelInitialization.h"
@@ -15,6 +16,7 @@
 #include <atomic>
 #include <memory>
 
+#include <Containers/SmallVector.h>
 #include <Containers/String.h>
 
 using namespace Death::Containers;
@@ -92,14 +94,79 @@ namespace Jazz2::Multiplayer
 		/** @brief Server time in milliseconds when an implausible speed was last counted (it's reported in every update) */
 		std::uint64_t SpeedViolationMs = 0;
 
-		/** @brief Last position reported by the client that was accepted */
-		Vector2f LastAcceptedPos;
-		/** @brief Whether @ref LastAcceptedPos is valid */
-		bool HasLastAcceptedPos = false;
-		/** @brief Remaining movement budget in pixels, refilled with the server time */
-		float MoveBudget = 0.0f;
-		/** @brief Server time in milliseconds when @ref MoveBudget was last refilled, @cpp 0 @ce to refill it completely */
-		std::uint64_t MoveBudgetUpdatedMs = 0;
+		/** @brief Checks the movement reported by the client */
+		MovementValidator Movement;
+		/** @brief Server time in milliseconds when a rejected move was last counted */
+		std::uint64_t MoveViolationMs = 0;
+		/** @brief Server time in milliseconds until which positions far from the spawned player are ignored, they were sent before it was spawned */
+		std::uint64_t SpawnGraceUntilMs = 0;
+		/** @brief Position where the player was spawned */
+		Vector2f SpawnPos;
+		/** @brief Server time in milliseconds until which the player can get back to @ref SpawnPos at once, the positions before it were still of the previous actor */
+		std::uint64_t SpawnReturnUntilMs = 0;
+		/** @brief Position the server moved the player to while the updates of the client are ignored, see @ref MpLevelHandler::SuspendPlayerUpdates() */
+		Vector2f SuspendedPos;
+		/** @brief Server time in milliseconds when the updates of the client started to be ignored */
+		std::uint64_t SuspendedMs = 0;
+
+		/** @brief Callback event the player was near to, so its client could call the function of the level script */
+		struct ScriptCallback
+		{
+			/** @brief ID of the callback */
+			std::int32_t CallbackId;
+			/** @brief Server time in milliseconds when the player was there the last time */
+			std::uint64_t TouchedMs;
+		};
+
+		/** @brief Move nothing explains yet, but the level script could still turn out to be the cause */
+		struct UnexplainedMove
+		{
+			/** @brief What is wrong with the move */
+			MovementVerdict Verdict;
+			/** @brief Position before the move */
+			Vector2f From;
+			/** @brief Position after the move */
+			Vector2f To;
+			/** @brief Server time in milliseconds when the move was reported */
+			std::uint64_t TimeMs;
+			/** @brief Whether the player can be still returned to @ref From */
+			bool CanBeReturned;
+			/** @brief Whether the level script can do such a move at all, so it depends on whether it did */
+			bool IsPossible;
+		};
+
+		/** @brief Callback events with an influence on the movement the player touched in the level */
+		SmallVector<ScriptCallback, 0> ScriptCallbacks;
+		/** @brief Moves waiting for @ref MpLevelHandler::ReviewUnexplainedMoves(), from the oldest one */
+		SmallVector<UnexplainedMove, 0> UnexplainedMoves;
+		/** @brief Server time in milliseconds when an object carried the player the last time */
+		std::uint64_t CarriedMs = 0;
+		/** @brief Server time in milliseconds when the first of @ref ScriptJumpCount was seen */
+		std::uint64_t ScriptJumpWindowMs = 0;
+		/** @brief Number of too long moves explained only by a script that can move the player anywhere */
+		std::uint32_t ScriptJumpCount = 0;
+
+		/** @brief Server time in milliseconds when the server froze the player, @cpp 0 @ce if it isn't frozen */
+		std::uint64_t FrozenSinceMs = 0;
+		/** @brief Whether the player was already reported for moving since it was frozen */
+		bool FrozenReported = false;
+		/** @brief Server time in milliseconds when running without keys was last logged */
+		std::uint64_t KeylessRunLoggedMs = 0;
+
+		/** @brief Server time in milliseconds when the last update of the player arrived, @cpp 0 @ce if none yet */
+		std::uint64_t UpdateArrivedMs = 0;
+		/** @brief Server time in milliseconds when keys arrived in a pause between updates, @cpp 0 @ce if none */
+		std::uint64_t KeysInGapMs = 0;
+		/** @brief Server time in milliseconds when the last long pause between updates ended */
+		std::uint64_t GapEndMs = 0;
+		/** @brief Length of the last long pause between updates in milliseconds, @cpp 0 @ce if already evaluated */
+		std::uint64_t GapLengthMs = 0;
+		/** @brief Position of the player before the last long pause */
+		Vector2f GapStartPos;
+		/** @brief Server time in milliseconds when the first of @ref GapCount was seen */
+		std::uint64_t GapWindowStartMs = 0;
+		/** @brief Number of long pauses the player moved in, see @ref MpLevelHandler::CheckConnectionGaps() */
+		std::uint32_t GapCount = 0;
 
 		/** @brief Server time in milliseconds when the current clock-drift window started, @cpp 0 @ce if not started yet */
 		std::uint64_t ClockWindowStartMs = 0;
@@ -107,18 +174,21 @@ namespace Jazz2::Multiplayer
 		std::int64_t ClockWindowMinOffset = INT64_MAX;
 		/** @brief Minimal difference between the server and the client time in the previous window, @cpp INT64_MAX @ce if none */
 		std::int64_t ClockPrevMinOffset = INT64_MAX;
+		/** @brief Difference that all later ones are compared with if not everything is checked, @cpp INT64_MAX @ce if none */
+		std::int64_t ClockBaseOffset = INT64_MAX;
+		/** @brief Server time in milliseconds when @ref ClockBaseOffset was taken */
+		std::uint64_t ClockBaseMs = 0;
 
-		/** @brief Forgets the movement history, the next update is checked only against the server position */
-		void ResetMovement() {
-			HasLastAcceptedPos = false;
-			MoveBudgetUpdatedMs = 0;
-		}
-
-		/** @brief Forgets the movement history and anchors it to the specified position with a full budget */
-		void ResetMovement(Vector2f pos) {
-			LastAcceptedPos = pos;
-			HasLastAcceptedPos = true;
-			MoveBudgetUpdatedMs = 0;
+		/** @brief Forgets everything that belongs to the previous level, the suspicion is kept */
+		void OnLevelChanged() {
+			Movement = {};
+			FrozenSinceMs = 0;
+			UpdateArrivedMs = 0;
+			GapLengthMs = 0;
+			ScriptCallbacks.clear();
+			UnexplainedMoves.clear();
+			CarriedMs = 0;
+			ScriptJumpCount = 0;
 		}
 	};
 
@@ -133,6 +203,9 @@ namespace Jazz2::Multiplayer
 	 */
 	struct PeerDescriptor : public MpPlayerState
 	{
+		/** @brief How much suspicion of the anti-cheat is forgiven each second */
+		static constexpr float SuspicionDecayPerSec = 0.1f;
+
 		/** @brief Remote peer if the peer is connected remotely */
 		Peer RemotePeer;
 		/** @brief Address the peer is connected from */

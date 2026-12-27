@@ -517,6 +517,8 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/WorldCanvas.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/DapChannel.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptLoader.h
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/PlayerMoveAnalyzer.h
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/PlayerScriptSandbox.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptStateSession.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterArray.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterDictionary.h

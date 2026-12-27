@@ -29,6 +29,8 @@ namespace Jazz2::Actors::Multiplayer
 
 namespace Jazz2::Scripting
 {
+	struct PlayerMoves;
+	class PlayerScriptSandbox;
 	struct ScriptedFire;
 
 	namespace Legacy
@@ -798,22 +800,51 @@ namespace Jazz2::Multiplayer
 		static constexpr std::uint8_t OverrideCameraViewModes = 0x40;
 
 		// Anti-cheat escalation, see AntiCheatState - a violation adds 0.5-4 points to the suspicion, which decays by
-		// AntiCheatDecayPerSec, so an honest player's occasional desync never comes close to the thresholds
-		static constexpr float AntiCheatDecayPerSec = 0.1f;
+		// PeerDescriptor::SuspicionDecayPerSec, so an honest player's occasional desync never comes close to the thresholds
 		static constexpr float AntiCheatNotifyThreshold = 5.0f;		// Server console and admins are notified
 		static constexpr float AntiCheatKickThreshold = 12.0f;		// The player is kicked, if the evidence is also sustained:
 		static constexpr std::uint32_t AntiCheatKickMinViolations = 5;	// - at least this many violations in the incident
 		static constexpr std::uint64_t AntiCheatKickMinIncidentMs = 10000;	// - spread over at least this time
 		static constexpr std::uint64_t AntiCheatNotifyIntervalMs = 30000;
-		static constexpr float AntiCheatBurstSecs = 1.5f;			// How much unused movement budget can be accumulated
-		static constexpr float AntiCheatMaxUncorrectedExcess = 128.0f;	// An excess up to this is tolerated without a snap back
+		static constexpr std::uint64_t AntiCheatMoveViolationIntervalMs = 500;	// Rejected moves are counted at most this often
+		static constexpr std::uint64_t AntiCheatSpawnGraceMs = 3000;	// How long updates from before a spawn can be coming
+		static constexpr float AntiCheatSpawnDistance = 400.0f;		// How far from the spawn point an update isn't one of them
+		static constexpr float AntiCheatSpawnReturnDistance = 128.0f;	// How far from the spawn point a player can start if one of them was accepted
+		static constexpr std::uint64_t AntiCheatSuspendTimeoutMs = 5000;	// How long a client has to acknowledge a warp or respawn
+		static constexpr std::uint64_t AntiCheatFrozenGraceMs = 700;	// How long it can take the client to freeze, in addition to the latency
+		static constexpr std::uint32_t AntiCheatKeylessRunMs = 4000;	// How long a player has to run without keys to be logged
+		static constexpr std::uint64_t AntiCheatGapMs = 700;			// Pause between updates that may be a lag switch
+		static constexpr std::uint64_t AntiCheatGapEvaluateMs = 200;	// How long updates from the pause can be coming after it
+		static constexpr std::uint64_t AntiCheatKeysInGapMs = 300;		// How far from both ends of the pause keys have to arrive
+		static constexpr float AntiCheatGapMinDistance = 240.0f;		// How far a player has to move in the pause
+		static constexpr std::uint32_t AntiCheatGapMaxRttMs = 200;		// Pauses are expected on a slower connection
+		static constexpr std::uint64_t AntiCheatGapWindowMs = 60000;	// Pauses are reported if there is
+		static constexpr std::uint32_t AntiCheatGapNotifyCount = 4;		// - this many of them in the time above
+		static constexpr float AntiCheatWarpOriginDistance = 640.0f;	// How far from a warp a client could be in its last update
 		static constexpr float AntiCheatWarpTargetDistance = 96.0f;	// How far from a warp target a client may already be
+		static constexpr float AntiCheatStrictWarpDistance = 960.0f;	// Most of the way since the last update added to these in the strict level
+		static constexpr std::uint64_t AntiCheatReviewMs = 1500;		// How long a script of the server has to make the same move as the client
+		static constexpr float AntiCheatReviewDistance = 256.0f;		// How far from each other both moves can end
+		static constexpr std::size_t AntiCheatMaxUnexplainedMoves = 4;
+		static constexpr std::uint64_t AntiCheatCallbackMs = 5000;		// How long after a callback event its function can move the player
+		static constexpr float AntiCheatCallbackDistance = 64.0f;		// How far from a callback event a player can touch it
+		static constexpr std::uint64_t AntiCheatCarriedMs = 2000;		// How long after a player left an object it could have been moved by it
+		static constexpr std::uint64_t AntiCheatScriptJumpWindowMs = 10000;	// A script that can move players anywhere isn't an explanation in the strict level
+		static constexpr std::int32_t ScriptInputsTicks = 70;			// Changes of keys are repeated for this long, updates can get lost
+		static constexpr std::size_t ScriptInputsCount = 12;
+		static constexpr std::uint64_t AntiCheatSandboxMissMs = 30000;	// If the sandbox can't explain more moves of a player in this time,
+		static constexpr std::uint32_t AntiCheatSandboxMissCount = 2;	// - and it's the same for the others, it's most likely wrong
+		static constexpr float AntiCheatScriptMoveWeight = 1.0f;		// Weight of a move the script can do, but the sandbox says it didn't
+		static constexpr std::uint32_t AntiCheatScriptJumpCount = 5;	// - if there are this many too long moves in the time above
 		static constexpr std::uint64_t AntiCheatClockWindowMs = 10000;
 		static constexpr std::int64_t AntiCheatClockDriftToleranceMs = 1000;	// Per window, i.e. a client clock 10% faster
 		// Timestamps of a client above this are refused, UINT64_MAX marks a player waiting for an acknowledgement of a warp
 		static constexpr std::uint64_t MaxClientTime = INT64_MAX;
 		// Most actors read from one update
 		static constexpr std::uint32_t MaxUpdatedActorCount = 65536;
+		// An honest client can never gain more than the lowest latency it had in a window, so this can't be caused by any connection
+		static constexpr std::int64_t AntiCheatClockMaxGainMs = 3000;
+		static constexpr std::uint64_t AntiCheatClockBaseMs = 300000;	// How long the gain is summed up, both clocks may slowly diverge
 
 		// Half extents of the box around a peer's player that is relevant to it, well over the default view (720x405)
 		// to cover latency and the camera look-ahead, and left only through the larger one, so nothing flickers on the edge;
@@ -847,6 +878,7 @@ namespace Jazz2::Multiplayer
 			bool HasPosition;
 			bool HasAnimation;
 			Vector2f Pos;
+			std::int64_t SentTime;	// When the position was sent, see StateInterpolationBuffer::Now()
 			Actors::Multiplayer::RemotedAnimation Animation;
 		};
 		HashMap<std::uint32_t, PendingActorUpdate> _pendingActorUpdates;
@@ -891,6 +923,23 @@ namespace Jazz2::Multiplayer
 			bool MovesPlayer;
 		};
 		HashMap<std::uint32_t, PendingScriptPlayerChanges> _pendingScriptPlayerChanges;
+		// Server: tiles with a callback event whose function influences the movement, see GetScriptPlayerMoves()
+		struct ScriptCallbackTile {
+			Vector2i Pos;
+			std::int32_t CallbackId;
+		};
+		SmallVector<ScriptCallbackTile, 0> _scriptCallbackTiles;
+		// Server: what the anti-cheat knows about the level script, `nullptr` if it has no influence on the movement
+		const Scripting::PlayerMoves* _scriptPlayerMoves = nullptr;
+		std::uint32_t _scriptPlayerMovesRevision = 0;
+		// Server: clients that made a move the script can do, but the sandbox says it didn't, see ReviewUnexplainedMoves()
+		struct ScriptSandboxMiss {
+			std::uint32_t ClientID;
+			std::uint32_t Count;
+			std::uint64_t LastMs;
+		};
+		SmallVector<ScriptSandboxMiss, 0> _scriptSandboxMisses;
+		bool _isScriptSandboxTrusted = true;
 		SmallVector<PlayerPositionInRound, 0> _positionsInRound; // Client: Actor ID -> Position In Round
 		SmallVector<std::uint32_t, 0> _teamScores;	// Server: computed each check; Client: mirrored for the HUD (index = team id)
 		SmallVector<std::int32_t, 0> _teamExtras;	// Server + Client: second number of each team the HUD shows, -1 for none
@@ -942,6 +991,12 @@ namespace Jazz2::Multiplayer
 		std::uint32_t _lastSpectatedUpdate;	// Client: last update whose positions of players were taken, used only by the network thread
 		std::uint32_t _lastObjectDrawsUpdate;	// Client: newest update of the script draws, older ones are dropped
 		std::uint64_t _lastSentPressedActions; // Client: input state last sent in PlayerKeyPress
+		// Client: last changes of keys with the tick of the level script they were seen in, see WriteScriptInputs()
+		SmallVector<std::pair<std::int32_t, std::uint32_t>, 0> _scriptKeyChanges;
+		// Client: changes of triggers from the server that wait for a tick of the level script, see ApplyServerTriggers()
+		SmallVector<std::pair<std::uint8_t, bool>, 0> _serverTriggers;
+		std::int32_t _serverTriggersTick;
+		std::uint32_t _serverTriggersInTick;
 		Threading::Spinlock _lock;
 		bool _suppressRemoting; // Server: if true, actor will not be automatically remoted to other players
 		std::atomic<bool> _ignorePackets;	// Also read by the network thread and by the threads that stream assets
@@ -963,7 +1018,8 @@ namespace Jazz2::Multiplayer
 		SmallVector<RequiredAsset, 0> _requiredAssets;
 
 #if defined(DEATH_DEBUG)
-		std::int32_t _debugAverageUpdatePacketSize;
+		// Server: compressed updates sent to all peers in a second on average, in bytes
+		float _debugUpdateBytesPerSec;
 #endif
 
 		std::unique_ptr<UI::Multiplayer::MpInGameCanvasLayer> _inGameCanvasLayer;
@@ -1147,6 +1203,10 @@ namespace Jazz2::Multiplayer
 		void ResolveSpecialTriggers();
 		/** @brief Returns the state of a trigger as the client of the peer has it */
 		bool GetTriggerStateForPeer(const PeerDescriptor& peerDesc, std::uint8_t triggerId, bool state);
+		/** @brief Sends the state of a trigger to the peer as its client should have it */
+		void SendTriggerToPeer(const Peer& peer, const PeerDescriptor& peerDesc, std::uint8_t triggerId, bool state);
+		/** @brief Applies changes of triggers from the server, at most one of each trigger before every tick of the level script */
+		void ApplyServerTriggers();
 		/** @brief Sends the state of the special triggers to the peer, which depend on its team */
 		void SendSpecialTriggersToPeer(const Peer& peer);
 
@@ -1167,6 +1227,11 @@ namespace Jazz2::Multiplayer
 		enum class CheatViolation : std::uint8_t {
 			ImplausibleSpeed,
 			ImplausibleMovement,
+			PassedThroughWall,
+			Flying,
+			ShortTeleport,
+			MovedFrozen,
+			WithheldUpdates,
 			ClockSpeedup,
 			WarpMismatch
 		};
@@ -1183,16 +1248,85 @@ namespace Jazz2::Multiplayer
 		 * sustained evidence is kicked (unless disabled or the peer is an admin).
 		 */
 		void ReportCheatViolation(const Peer& peer, PeerDescriptor& peerDesc, CheatViolation type, float weight, StringView details);
+		/** @brief Sends a message to the server console and all admins except the specified one */
+		void NotifyConsoleAndAdmins(const Peer& exceptPeer, StringView message);
+		/** @brief Records when an update of a player arrived, returns `true` if it's the first one after a long pause */
+		static bool TrackUpdateArrival(AntiCheatState& antiCheat, std::uint64_t arrivedMs);
+		/**
+		 * @brief Evaluates the last long pause in the updates of a player, if there was any
+		 *
+		 * A player who moves far in many of them while its ping is good may interrupt the connection on purpose. That's
+		 * only reported, because a bad connection looks the same, unless the client kept sending everything else.
+		 */
+		void CheckConnectionGaps(const Peer& peer, PeerDescriptor& peerDesc, Vector2f pos, std::uint64_t nowMs);
 		/** @brief Compares the progression of the client clock with the server clock to detect a speed hack */
 		void CheckClientClockDrift(const Peer& peer, PeerDescriptor& peerDesc, std::uint64_t clientNowMs, std::uint64_t serverNowMs);
+		/**
+		 * @brief Ignores position updates of a remote player until the client acknowledges that it was moved to @p pos
+		 *
+		 * The updates in flight still carry the previous position. If the acknowledgement doesn't come in
+		 * @ref AntiCheatSuspendTimeoutMs, the player is moved once more. If the client was at @p pos already and it's only a
+		 * correction (@p isCorrection), it explains none of its unexplained moves.
+		 */
+		void SuspendPlayerUpdates(PeerDescriptor& peerDesc, Vector2f pos, bool isCorrection = false);
+		/**
+		 * @brief Client: writes what the level script of this client knew in its last ticks, if there is any script
+		 *
+		 * Every client counts ticks of the script on its own and a short press of a key can be between two updates, so the
+		 * server needs it to repeat what the script did, see @ref Scripting::PlayerScriptSandbox.
+		 */
+		void WriteScriptInputs(MemoryStream& packet) const;
+		/** @brief Tells the client of a remote player to move it to the specified position */
+		void SendPlayerMoveInstantly(const Peer& peer, Actors::Multiplayer::MpPlayer* player, Vector2f pos, Vector2f speed);
+		/** @brief How a move can be explained by the level script, see @ref MatchScriptMove() */
+		enum class ScriptMoveMatch : std::uint8_t {
+			None,			// Script can't make such a move
+			AnyPosition,	// Script can move the player anywhere, so it says nothing
+			KnownPosition,	// Script can move the player exactly there
+			Triggered		// Script can move the player there and there was a reason for it, e.g., a callback event was touched
+		};
+
+		/** @brief Returns how the script of the current level can influence the movement of players, or `nullptr` if not at all */
+		const Scripting::PlayerMoves* GetScriptPlayerMoves();
+		/** @brief Remembers which callback events the player could touch on the way */
+		void TrackScriptCallbacks(AntiCheatState& antiCheat, Vector2f from, Vector2f to, std::uint64_t elapsedMs, std::uint64_t nowMs) const;
+		/**
+		 * @brief Returns whether the level script could move the player from @p from to @p to on its client
+		 *
+		 * Some functions of a script run only on the client, so the server can't see it. But it knows where the script can
+		 * move players and whether they have to touch a callback event for it.
+		 */
+		ScriptMoveMatch MatchScriptMove(const AntiCheatState& antiCheat, Vector2f from, Vector2f to, std::uint64_t elapsedMs, std::uint64_t nowMs) const;
+		/**
+		 * @brief Counts the oldest move that wasn't explained in time
+		 *
+		 * Returns `true` if the player should be returned to @p returnPos. A move the script of the level can do is compared with
+		 * what @ref GetScriptSandbox() did in the meantime.
+		 */
+		bool ReviewUnexplainedMoves(const Peer& peer, PeerDescriptor& peerDesc, std::uint64_t nowMs, Vector2f& returnPos);
+		/** @brief Counts a move that isn't possible, @p nowMs is the time when the update arrived */
+		void ReportMoveViolation(const Peer& peer, PeerDescriptor& peerDesc, const MovementVerdict& verdict, Vector2f from, Vector2f to, std::uint64_t nowMs, float maxWeight = FLT_MAX);
+		/**
+		 * @brief Returns the sandbox that repeats the level script for a player, or `nullptr` if it can't be or doesn't have to be used
+		 *
+		 * It's used only for what the script does at any time on the client, everything else is known without it.
+		 */
+		Scripting::PlayerScriptSandbox* GetScriptSandbox(const PeerDescriptor& peerDesc, Actors::Player* player);
+		/**
+		 * @brief Describes what is known about a remote player and its surroundings, see @ref MovementValidator::Check()
+		 *
+		 * Only what the server simulates or decides itself is used, never something the client could simply claim.
+		 */
+		MovementContext GetMovementContext(const Peer& peer, Actors::Multiplayer::RemotePlayerOnServer* player);
 		/**
 		 * @brief Returns `true` if a move from @p from to @p to can be explained by a warp
 		 *
 		 * The client handles warps on its own, so it may take a warp a moment before the server does. The move is
-		 * plausible if a warp origin lies within @p reach of @p from and one of its targets near @p to. The flags of the
-		 * warp are returned in @p flags.
+		 * plausible if a warp origin lies near @p from and one of its targets near @p to. The player could also run up to
+		 * @p distance since the last update, to the warp and from its target together. The flags of the warp are returned
+		 * in @p flags.
 		 */
-		bool IsPlausibleClientWarp(Vector2f from, Vector2f to, float reach, WarpFlags& flags);
+		bool IsPlausibleClientWarp(Vector2f from, Vector2f to, float distance, WarpFlags& flags);
 
 		static bool ActorShouldBeMirrored(Actors::ActorBase* actor);
 		// Server: remotes the actor to the clients, as any other object if @p noMirroring (see AddActor())
@@ -1212,7 +1346,7 @@ namespace Jazz2::Multiplayer
 		static void InitializeCreateRemoteActorPacket(MemoryStream& packet, std::uint32_t actorId, Actors::ActorBase* actor);
 
 		// Handlers of packets from clients, all of them run on the main thread and only for authenticated peers
-		bool HandleClientPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+		bool HandleClientPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data, std::uint64_t receivedMs);
 		bool HandleClientPacketAuth(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketLevelReady(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketChatMessage(const Peer& peer, ArrayView<const std::uint8_t> data);
@@ -1220,8 +1354,8 @@ namespace Jazz2::Multiplayer
 		bool HandleClientPacketValidateAssetsResponse(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketPlayerReady(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketForceResyncActors(const Peer& peer, ArrayView<const std::uint8_t> data);
-		bool HandleClientPacketPlayerUpdate(const Peer& peer, ArrayView<const std::uint8_t> data);
-		bool HandleClientPacketPlayerKeyPress(const Peer& peer, ArrayView<const std::uint8_t> data);
+		bool HandleClientPacketPlayerUpdate(const Peer& peer, ArrayView<const std::uint8_t> data, std::uint64_t serverNowMs);
+		bool HandleClientPacketPlayerKeyPress(const Peer& peer, ArrayView<const std::uint8_t> data, std::uint64_t serverNowMs);
 		bool HandleClientPacketPlayerChangeWeaponRequest(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketPlayerSpectateRequest(const Peer& peer, ArrayView<const std::uint8_t> data);
 		bool HandleClientPacketPlayerChangeCharacter(const Peer& peer, ArrayView<const std::uint8_t> data);

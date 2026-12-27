@@ -589,6 +589,8 @@ namespace nCine::RHI::PVR
 	bool PvrDevice::_pvrInitialized = false;
 	std::int32_t PvrDevice::_logicalWidth = 640;
 	std::int32_t PvrDevice::_logicalHeight = 480;
+	std::int32_t PvrDevice::_sceneWidth = 0;
+	std::int32_t PvrDevice::_sceneHeight = 0;
 	PvrDevice::SceneTarget PvrDevice::_sceneTarget = PvrDevice::SceneTarget::None;
 	std::uint32_t PvrDevice::_sceneCounter = 0;
 	PvrRenderTarget* PvrDevice::_sceneRenderTarget = nullptr;
@@ -763,6 +765,18 @@ namespace nCine::RHI::PVR
 			_logicalWidth = width;
 			_logicalHeight = height;
 		}
+	}
+
+	void PvrDevice::BeginWindowPass(std::int32_t width, std::int32_t height)
+	{
+		_sceneWidth = _logicalWidth;
+		_sceneHeight = _logicalHeight;
+		ResizeScreenFramebuffer(width, height);
+	}
+
+	void PvrDevice::EndWindowPass()
+	{
+		ResizeScreenFramebuffer(_sceneWidth, _sceneHeight);
 	}
 
 	bool PvrDevice::ScissorClipsScreen()

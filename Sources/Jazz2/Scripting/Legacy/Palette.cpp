@@ -474,7 +474,9 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::RegisterLegacyPalette(asIScriptEngine* engine)
 	{
-		engine->RegisterObjectType("jjPALCOLOR", sizeof(jjPALCOLOR), asOBJ_VALUE | asOBJ_POD | asGetTypeTraits<jjPALCOLOR>());
+		// All members are integers, the calling convention of 64-bit Linux has to know it to pass the color by value - without it
+		// the functions below are refused there, and no script can be compiled at all
+		engine->RegisterObjectType("jjPALCOLOR", sizeof(jjPALCOLOR), asOBJ_VALUE | asOBJ_POD | asOBJ_APP_CLASS_ALLINTS | asGetTypeTraits<jjPALCOLOR>());
 		engine->RegisterObjectBehaviour("jjPALCOLOR", asBEHAVE_CONSTRUCT, "void f()", asFUNCTION(jjPALCOLOR::Create), asCALL_CDECL_OBJLAST);
 		engine->RegisterObjectBehaviour("jjPALCOLOR", asBEHAVE_CONSTRUCT, "void f(uint8 red, uint8 green, uint8 blue)", asFUNCTION(jjPALCOLOR::CreateFromRgb), asCALL_CDECL_OBJLAST);
 		engine->RegisterObjectBehaviour("jjPALCOLOR", asBEHAVE_CONSTRUCT, "void f(uint8 red, uint8 green, uint8 blue, uint8 alpha)", asFUNCTION(jjPALCOLOR::CreateFromRgba), asCALL_CDECL_OBJLAST);

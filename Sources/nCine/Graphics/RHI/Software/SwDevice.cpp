@@ -1274,6 +1274,11 @@ namespace nCine::RHI::Software
 	std::int32_t SwDevice::_defaultFbHeight = 0;
 	std::int32_t SwDevice::_defaultFbStride = 0;
 	std::vector<std::uint8_t> SwDevice::_screenPixels;
+	std::vector<std::uint8_t> SwDevice::_windowPixels;
+	Framebuffer SwDevice::_windowFramebuffer;
+	Framebuffer SwDevice::_sceneFramebuffer;
+	bool SwDevice::_windowPassDrawn = false;
+	bool SwDevice::_windowPassPresented = false;
 	std::vector<SwDevice::PendingSoftwareLight> SwDevice::_pendingSoftwareLights;
 	std::vector<SwDevice::PendingSoftwareLight> SwDevice::_pendingSoftwareWater;
 
@@ -1537,7 +1542,7 @@ namespace nCine::RHI::Software
 		SetDefaultFramebuffer(fb);
 	}
 
-	Framebuffer SwDevice::GetScreenFramebuffer()
+	Framebuffer SwDevice::GetDefaultFramebuffer()
 	{
 		Framebuffer fb;
 		fb.pixels = _defaultFbPixels;
@@ -1545,6 +1550,67 @@ namespace nCine::RHI::Software
 		fb.height = _defaultFbHeight;
 		fb.strideBytes = _defaultFbStride;
 		return fb;
+	}
+
+	Framebuffer SwDevice::GetScreenFramebuffer()
+	{
+		return (_windowPassPresented ? _windowFramebuffer : GetDefaultFramebuffer());
+	}
+
+	void SwDevice::BeginWindowPass(std::int32_t width, std::int32_t height)
+	{
+#if defined(RHI_USE_FB16)
+		using ScreenPixel = std::uint16_t;
+#else
+		using ScreenPixel = std::uint32_t;
+#endif
+		const Framebuffer scene = GetDefaultFramebuffer();
+		if (scene.pixels == nullptr || width <= 0 || height <= 0 || (width == scene.width && height == scene.height)) {
+			return;
+		}
+
+		// The scene has to be complete before it's stretched
+		FlushSoftwareRenderer();
+
+		_windowPixels.resize(std::size_t(width) * std::size_t(height) * sizeof(ScreenPixel));
+		_windowFramebuffer.pixels = _windowPixels.data();
+		_windowFramebuffer.width = width;
+		_windowFramebuffer.height = height;
+		_windowFramebuffer.strideBytes = width * std::int32_t(sizeof(ScreenPixel));
+
+		// Every pixel takes the one under its center, as the window backend does when it stretches the scene itself
+		static std::vector<std::int32_t> sourceColumns;
+		sourceColumns.resize(std::size_t(width));
+		for (std::int32_t x = 0; x < width; x++) {
+			sourceColumns[x] = std::int32_t((std::int64_t(2 * x + 1) * scene.width) / (2 * width));
+		}
+		std::int32_t lastSourceY = -1;
+		for (std::int32_t y = 0; y < height; y++) {
+			std::uint8_t* row = _windowFramebuffer.pixels + std::size_t(y) * _windowFramebuffer.strideBytes;
+			const std::int32_t sourceY = std::int32_t((std::int64_t(2 * y + 1) * scene.height) / (2 * height));
+			if (sourceY == lastSourceY) {
+				std::memcpy(row, row - _windowFramebuffer.strideBytes, std::size_t(_windowFramebuffer.strideBytes));
+				continue;
+			}
+			lastSourceY = sourceY;
+			const ScreenPixel* DEATH_RESTRICT src = reinterpret_cast<const ScreenPixel*>(scene.pixels + std::size_t(sourceY) * scene.strideBytes);
+			ScreenPixel* DEATH_RESTRICT dst = reinterpret_cast<ScreenPixel*>(row);
+			for (std::int32_t x = 0; x < width; x++) {
+				dst[x] = src[sourceColumns[x]];
+			}
+		}
+
+		_sceneFramebuffer = scene;
+		_windowPassDrawn = true;
+		SetDefaultFramebuffer(_windowFramebuffer);
+	}
+
+	void SwDevice::EndWindowPass()
+	{
+		if (_sceneFramebuffer.pixels != nullptr) {
+			SetDefaultFramebuffer(_sceneFramebuffer);
+			_sceneFramebuffer = Framebuffer();
+		}
 	}
 
 	void SwDevice::FlushSoftwareRenderer()
@@ -1576,6 +1642,13 @@ namespace nCine::RHI::Software
 		}
 		// The water of a scene that wasn't drawn (or whose draw was culled) is simply dropped
 		_pendingSoftwareWater.clear();
+
+		_windowPassPresented = _windowPassDrawn;
+		_windowPassDrawn = false;
+		if (!_windowPassPresented && !_windowPixels.empty()) {
+			_windowFramebuffer = Framebuffer();
+			_windowPixels = std::vector<std::uint8_t>();
+		}
 	}
 
 	void SwDevice::SetPendingSoftwareWater(std::int32_t vpX, std::int32_t vpY, std::int32_t vpW, std::int32_t vpH,
@@ -2029,7 +2102,7 @@ namespace nCine::RHI::Software
 		// renderer; drain them so the buffer holds the finished scene before it is read back and modified here. The
 		// HUD is dispatched after this Combine draw, so it is not affected (it re-defers and is flushed at present).
 		FlushSoftwareRenderer();
-		const Framebuffer fb = GetScreenFramebuffer();
+		const Framebuffer fb = GetDefaultFramebuffer();
 		if (fb.pixels == nullptr) {
 			return;
 		}
@@ -2249,7 +2322,7 @@ namespace nCine::RHI::Software
 
 		// What is drawn so far has to be in the buffer, and what is drawn next goes over the water
 		FlushSoftwareRenderer();
-		const Framebuffer fb = GetScreenFramebuffer();
+		const Framebuffer fb = GetDefaultFramebuffer();
 		if (fb.pixels == nullptr) {
 			return;
 		}

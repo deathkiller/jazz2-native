@@ -48,10 +48,12 @@ namespace Jazz2::Actors::Weapons
 		void OnRicochet() override;
 
 	private:
-		/** @brief Ticks between a rocket reaching a wall and its blast moving anyone, the blast is a tick later and what it throws moves a tick after that */
-		static constexpr float BlastDelayTicks = 2.0f;
+		/** @brief Ticks between a rocket reaching a wall and its blast, what it throws moves a tick after that */
+		static constexpr float BlastDelayTicks = 1.0f;
 		/** @brief Ticks a rocket is hidden for after it starts */
 		static constexpr float HiddenTicks = 8.0f;
+		/** @brief Ticks a rocket stands still for after it's fired */
+		static constexpr float StartDelayTicks = 1.0f;
 		/** @brief @ref _blastDelayLeft when the fuse has not been lit, so reaching a wall twice cannot restart it */
 		static constexpr float BlastDelayUnarmed = -1.0f;
 		/** @brief Distance the blast throws players within, measured in the original */
@@ -62,6 +64,7 @@ namespace Jazz2::Actors::Weapons
 		float _smokeTimer;
 		/** @brief Counts @ref BlastDelayTicks down once a wall has been reached; @ref BlastDelayUnarmed until then */
 		float _blastDelayLeft;
+		float _startDelayLeft;
 		float _hiddenLeft;
 		float _spread;
 		bool _fromStandstill;

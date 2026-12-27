@@ -291,7 +291,7 @@ namespace Jazz2::UI::Multiplayer
 			if (mpLevelHandler->_isServer) {
 #if defined(DEATH_DEBUG)
 				char debugBuffer[64];
-				std::size_t length = formatInto(debugBuffer, "{} b |", mpLevelHandler->_debugAverageUpdatePacketSize);
+				std::size_t length = formatInto(debugBuffer, "{:.1f} KB/s |", mpLevelHandler->_debugUpdateBytesPerSec / 1024.0f);
 				_smallFont->DrawString(this, { debugBuffer, length }, debugCharOffset, debugX, debugY,
 					200, Alignment::TopRight, Font::DefaultColor, 0.8f);
 #endif
@@ -317,7 +317,7 @@ namespace Jazz2::UI::Multiplayer
 		char value[32];
 		if (mpLevelHandler->_isServer) {
 #if defined(DEATH_DEBUG)
-			overlay.AddRow("Update"_s, { value, formatInto(value, "{} B", mpLevelHandler->_debugAverageUpdatePacketSize) });
+			overlay.AddRow("Net sent"_s, { value, formatInto(value, "{:.1f} KB/s", mpLevelHandler->_debugUpdateBytesPerSec / 1024.0f) });
 #endif
 			return;
 		}

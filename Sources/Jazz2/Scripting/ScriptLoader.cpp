@@ -95,7 +95,7 @@ namespace Jazz2::Scripting
 			_watchdog(std::make_unique<Watchdog>(this)), _callSerial(0), _contextDepth(0), _timeLimitExceeded(false), _stopReported(false),
 #endif
 			_timedContextDepth(0), _gcObjectsSeen(0), _gcTick(INT32_MIN),
-			_messageSink(nullptr), _collecting(nullptr)
+			_messageSink(nullptr), _collecting(nullptr), _playerMovesRevision(0)
 #if defined(WITH_ANGELSCRIPT_HOT_RELOAD) && defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
 			, _watchNotificationsOpened(false), _watchCheckPending(false)
 #endif
@@ -103,6 +103,7 @@ namespace Jazz2::Scripting
 		_engine = asCreateScriptEngine();
 		_engine->SetEngineProperty(asEP_COPY_SCRIPT_SECTIONS, true);
 		_engine->SetEngineProperty(asEP_PROPERTY_ACCESSOR_MODE, 2); // Required to allow chained assignment to properties
+		_engine->SetEngineProperty(asEP_MAX_NESTED_CALLS, 32); // The default 100 wouldn't fit in a small stack, e.g. on the web
 #if ANGELSCRIPT_VERSION >= 23600
 		_engine->SetEngineProperty(asEP_IGNORE_DUPLICATE_SHARED_INTF, true);
 #endif
@@ -635,12 +636,20 @@ namespace Jazz2::Scripting
 		return ScriptBuildResult::Success;
 	}
 
+	void ScriptLoader::UpdatePlayerMoves()
+	{
+		_playerMoves = PlayerMoveAnalyzer::Analyze(_engine, _module);
+		_playerMovesRevision++;
+	}
+
 	ScriptBuildResult ScriptLoader::Build(ScriptBuildInput& input)
 	{
 		ScriptBuildResult r = BuildInto(_module, input);
 		if (r != ScriptBuildResult::Success) {
 			return r;
 		}
+
+		UpdatePlayerMoves();
 
 		// After the script has been built, the metadata strings should be stored for later lookup
 		for (auto& decl : _foundDeclarations) {
@@ -822,6 +831,30 @@ namespace Jazz2::Scripting
 		_messageSink = sink;
 	}
 
+	Array<std::uint8_t> ScriptLoader::SaveMainModule() const
+	{
+		class WriteStream : public asIBinaryStream
+		{
+		public:
+			Array<std::uint8_t> Data;
+
+			int Read(void* ptr, asUINT size) override {
+				return -1;
+			}
+
+			int Write(const void* ptr, asUINT size) override {
+				arrayAppend(Data, arrayView(static_cast<const std::uint8_t*>(ptr), size));
+				return 0;
+			}
+		};
+
+		WriteStream stream;
+		if (_module == nullptr || _module->SaveByteCode(&stream, false) < 0) {
+			return {};
+		}
+		return Death::move(stream.Data);
+	}
+
 #if defined(WITH_ANGELSCRIPT_BYTECODE_CACHE)
 	namespace
 	{
@@ -945,7 +978,7 @@ namespace Jazz2::Scripting
 
 		BytecodeHash hash;
 		// The format of the fork, changed when it saves something new
-		hash.AddText(ANGELSCRIPT_VERSION_STRING "/Jazz2-1"_s);
+		hash.AddText(ANGELSCRIPT_VERSION_STRING "/" ANGELSCRIPT_UPSTREAM_COMMIT "/Jazz2-1"_s);
 		hash.AddNumber(sizeof(void*));
 		for (std::int32_t prop = 1; prop < asEP_LAST_PROPERTY; prop++) {
 			hash.AddNumber(std::int64_t(_engine->GetEngineProperty(asEEngineProp(prop))));
@@ -1141,6 +1174,7 @@ namespace Jazz2::Scripting
 #endif
 			}
 			rebuilt->Discard();
+			UpdatePlayerMoves();
 			// What the module had is freed, the automatic collection did it in Discard()
 			_engine->GarbageCollect();
 		}
@@ -1686,6 +1720,7 @@ namespace Jazz2::Scripting
 #if defined(WITH_ANGELSCRIPT_DEBUGGER)
 		ScriptDebugger::OnContextRequested(ctx);
 #endif
+		_this->OnContextRequested(ctx);
 		return ctx;
 	}
 
@@ -1694,6 +1729,10 @@ namespace Jazz2::Scripting
 		auto _this = static_cast<ScriptLoader*>(param);
 #if defined(WITH_THREADS)
 		if DEATH_UNLIKELY(_this->_timeLimitExceeded.load(std::memory_order_relaxed)) {
+			// The script may see the request of the other thread half done and end only suspended
+			if (ctx->GetState() == asEXECUTION_SUSPENDED) {
+				ctx->Abort();
+			}
 			if (!_this->_stopReported && (_this->_contextDepth == 1 || ctx->GetState() == asEXECUTION_ABORTED)) {
 				_this->ReportStopped(ctx);
 			}
@@ -1707,6 +1746,7 @@ namespace Jazz2::Scripting
 #if defined(WITH_ANGELSCRIPT_DEBUGGER)
 		ScriptDebugger::OnContextReturned(ctx);
 #endif
+		_this->OnContextReturned(ctx);
 
 		// Place the context into the pool for when it will be needed again
 		_this->_contextPool.push_back(ctx);

@@ -195,6 +195,10 @@ namespace nCine::RHI::LegacyGL
 
 		/** @brief Sets the logical resolution the scene is rendered at (scaled to the drawable at submit) */
 		static void ResizeScreenFramebuffer(std::int32_t width, std::int32_t height);
+		/** @brief Draws onto the screen in the pixels of the window instead of the logical resolution, until @ref EndWindowPass() */
+		static void BeginWindowPass(std::int32_t width, std::int32_t height);
+		/** @brief Goes back to the logical resolution */
+		static void EndWindowPass();
 
 		// -- GL session, driven by the window backend that owns the context --
 
@@ -300,6 +304,9 @@ namespace nCine::RHI::LegacyGL
 		static bool _supportsNpot;
 		static std::int32_t _logicalWidth;
 		static std::int32_t _logicalHeight;
+		// The logical resolution while the window pass replaces it, see BeginWindowPass()
+		static std::int32_t _sceneWidth;
+		static std::int32_t _sceneHeight;
 		/** @brief Raster size of the drawable, which the screen pass renders into */
 		static std::int32_t _rasterWidth;
 		static std::int32_t _rasterHeight;

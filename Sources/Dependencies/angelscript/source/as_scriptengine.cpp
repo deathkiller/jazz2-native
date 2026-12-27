@@ -4131,7 +4131,12 @@ asCDataType asCScriptEngine::DetermineTypeForTemplate(bool &success, const asCDa
 
 			for( asUINT m = 0; m < templateSubTypes.GetLength(); m++ )
 				if( origType->templateSubTypes[n].GetTypeInfo() == templateSubTypes[m].GetTypeInfo() )
-					tmplSubTypes.PushLast(targetSubTypes[m]);
+				{
+					// Keep the const of the sub type, as for a sub type that isn't in a template
+					asCDataType subType = targetSubTypes[m];
+					subType.MakeReadOnly(subType.IsReadOnly() || origType->templateSubTypes[n].IsReadOnly());
+					tmplSubTypes.PushLast(subType);
+				}
 
 			if( tmplSubTypes.GetLength() != n+1 )
 			{
@@ -5527,15 +5532,37 @@ int asCScriptEngine::RefCastObject(void *obj, asITypeInfo *fromType, asITypeInfo
 		if( func->name == "opImplCast" ||
 			(!useOnlyImplicitCast && func->name == "opCast") )
 		{
-			if( func->returnType.GetTypeInfo() == toType )
+			if( func->returnType.GetTypeInfo() == toType &&
+			    func->parameterTypes.GetLength() == 0 )
 			{
-				*newPtr = CallObjectMethodRetPtr(obj, func->id);
-				// The ref cast behaviour returns a handle with incremented
-				// ref counter, so there is no need to call AddRef explicitly
-				// unless the function is registered with autohandle
-				if( func->sysFuncIntf->returnAutoHandle )
-					AddRefScriptObject(*newPtr, toType);
-				return asSUCCESS;
+				if( func->funcType == asFUNC_SCRIPT || func->funcType == asFUNC_VIRTUAL )
+				{
+					asIScriptContext *ctx = RequestContext();
+					if( ctx == 0 )
+						return asERROR;
+
+					ctx->Prepare(func);
+					ctx->SetObject(obj);
+					int r = ctx->Execute();
+					if( r == asEXECUTION_FINISHED )
+					{
+						*newPtr = ctx->GetReturnObject();
+						AddRefScriptObject(*newPtr, toType);
+					}
+					ReturnContext(ctx);
+
+					return r == asEXECUTION_FINISHED ? asSUCCESS : asERROR;
+				}
+				else
+				{
+					*newPtr = CallObjectMethodRetPtr(obj, func->id);
+					// The ref cast behaviour returns a handle with incremented
+					// ref counter, so there is no need to call AddRef explicitly
+					// unless the function is registered with autohandle
+					if( func->sysFuncIntf->returnAutoHandle )
+						AddRefScriptObject(*newPtr, toType);
+					return asSUCCESS;
+				}
 			}
 			else if( func->returnType.GetTokenType() == ttVoid &&
 					 func->parameterTypes.GetLength() == 1 &&
@@ -5549,17 +5576,19 @@ int asCScriptEngine::RefCastObject(void *obj, asITypeInfo *fromType, asITypeInfo
 	// One last chance if the object has a void opCast(?&out) behaviour
 	if( universalCastFunc )
 	{
-		// TODO: Add proper error handling
 		asIScriptContext *ctx = RequestContext();
+		if( ctx == 0 )
+			return asERROR;
+
 		ctx->Prepare(universalCastFunc);
 		ctx->SetObject(obj);
 		ctx->SetArgVarType(0, newPtr, toType->GetTypeId() | asTYPEID_OBJHANDLE);
-		ctx->Execute();
+		int r = ctx->Execute();
 		ReturnContext(ctx);
 
 		// The opCast(?&out) method already incremented the
 		// refCount so there is no need to do it manually
-		return asSUCCESS;
+		return r == asEXECUTION_FINISHED ? asSUCCESS : asERROR;
 	}
 
 	// For script classes and interfaces there is a quick route

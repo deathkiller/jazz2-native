@@ -33,10 +33,10 @@ namespace Jazz2::Actors::Weapons
 
 		SetAnimation(state);
 
-		// A flame lasts as long as its animation, which shows a frame every 8 ticks as measured in the original; at the
+		// A flame lasts until the last frame of its animation, which shows a frame every 8 ticks as measured in the original; at the
 		// frame rate of the metadata it ran out sooner and showed its first frame again just before the flame was gone
 		std::int32_t frameCount = (_currentAnimation != nullptr ? _currentAnimation->FrameCount : 0);
-		_timeLeft = (frameCount > 0 ? float(frameCount) * TicksPerAnimFrame : 35.0f) * TicksToFrames;
+		_timeLeft = (frameCount > 0 ? float(frameCount - 1) * TicksPerAnimFrame + 2.0f : 35.0f) * TicksToFrames;
 		if (frameCount > 0) {
 			_renderer.AnimDuration = float(frameCount) * TicksPerAnimFrame / 70.0f;
 			_renderer.LoopMode = AnimationLoopMode::Once;

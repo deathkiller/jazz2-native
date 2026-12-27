@@ -1473,8 +1473,9 @@ namespace nCine::RHI
 // backend-identity test like WITH_RHI_SOFTWARE, which would silently misroute a future fixed-function
 // console backend). Backends lacking either capability take the direct tier: the scene renders
 // straight into the screen buffer at the logical resolution (the backend's presentation stretches it
-// to the display - a backend without RHI_CAP_SHADERS must provide Device::ResizeScreenFramebuffer())
-// and lighting is composited by the CPU lightmap path in CombineRenderer.
+// to the display - a backend without RHI_CAP_SHADERS must provide Device::ResizeScreenFramebuffer(), and
+// Device::BeginWindowPass() with Device::EndWindowPass() for the interface that is drawn over the scene
+// in the pixels of the window) and lighting is composited by the CPU lightmap path in CombineRenderer.
 #if defined(RHI_CAP_SHADERS) && defined(RHI_CAP_FRAMEBUFFERS)
 #	define RHI_CAP_POSTPROCESSING
 #endif

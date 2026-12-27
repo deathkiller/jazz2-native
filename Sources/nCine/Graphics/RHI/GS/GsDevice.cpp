@@ -1276,6 +1276,8 @@ namespace nCine::RHI::GS
 	bool GsDevice::_gsInitialized = false;
 	std::int32_t GsDevice::_logicalWidth = DisplayWidth;
 	std::int32_t GsDevice::_logicalHeight = DisplayHeight;
+	std::int32_t GsDevice::_sceneWidth = 0;
+	std::int32_t GsDevice::_sceneHeight = 0;
 	std::int32_t GsDevice::_displayBufferIndex = 0;
 
 	GsTexture* GsDevice::_paletteTexture = nullptr;
@@ -1452,6 +1454,18 @@ namespace nCine::RHI::GS
 			_logicalWidth = width;
 			_logicalHeight = height;
 		}
+	}
+
+	void GsDevice::BeginWindowPass(std::int32_t width, std::int32_t height)
+	{
+		_sceneWidth = _logicalWidth;
+		_sceneHeight = _logicalHeight;
+		ResizeScreenFramebuffer(width, height);
+	}
+
+	void GsDevice::EndWindowPass()
+	{
+		ResizeScreenFramebuffer(_sceneWidth, _sceneHeight);
 	}
 
 	void GsDevice::GetTargetScale(float& scaleX, float& scaleY, float& offsetX, float& offsetY)

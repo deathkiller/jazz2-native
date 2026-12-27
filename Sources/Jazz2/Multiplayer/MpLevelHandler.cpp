@@ -28,6 +28,7 @@
 #endif
 
 #include "../../nCine/Application.h"
+#include "../../nCine/Base/FrameStatistics.h"
 #include "../../nCine/Base/Random.h"
 #include "../../nCine/Primitives/Half.h"
 
@@ -235,13 +236,13 @@ namespace Jazz2::Multiplayer
 	MpLevelHandler::MpLevelHandler(IRootController* root, NetworkManager* networkManager, MpLevelHandler::LevelState levelState)
 		: LevelHandler(root), _networkManager(networkManager), _updateTimeLeft(1.0f), _gameTimeLeft(0.0f),
 			_levelState(LevelState::InitialUpdatePending), _relevanceScale(1.0f, 1.0f), _forceResyncPending(true), _enableSpawning(true), _enqueuedPlaylistChange(false), _lastSpawnedActorId(-1), _spectateFollowActorId(SpectateFreeCamera), _spectateFocusActorId(SpectateFreeCamera), _waitingForPlayerCount(0),
-			_lastUpdated(0), _isHandlingDelayedPacket(false), _delaysPackets(false), _lastSpectatedUpdate(0), _lastObjectDrawsUpdate(0), _lastSentPressedActions(0), _suppressRemoting(false), _ignorePackets(false), _changingCharacterInLobby(false),
+			_lastUpdated(0), _isHandlingDelayedPacket(false), _delaysPackets(false), _lastSpectatedUpdate(0), _lastObjectDrawsUpdate(0), _lastSentPressedActions(0), _serverTriggersTick(-1), _serverTriggersInTick(0), _suppressRemoting(false), _ignorePackets(false), _changingCharacterInLobby(false),
 			_controllableExternal(true), _autoWeightTreasure(false), _activePoll(VoteType::None), _activePollTimeLeft(0.0f), _recalcPositionInRoundTime(0.0f),
 			_overtimeTimeLeft(0.0f), _overtimeStarted(false), _raceFinishedCount(0), _roundStartedFrames(0.0f),
 			_limitCameraLeft(0), _limitCameraWidth(0), _totalTreasureCount(0), _raceCheckpointsOrdered(false), _trackCheckpointsBuilt(false), _ctfCaptures{}, _teamKills{}, _lastGameModeObjectId(0), _overtimeScoreCap(0), _localClientID(0), _teamTriggerId(-1), _serverTriggerId(-1), _teamTriggerOnForBlue(false), _specialTriggersResolved(false), _killingPlayer(false), _silentKill(false), _modeOvertime(false), _scoreboardSyncTime(0.0f),
 			_activeBossHealth(-1), _activeBossMaxHealth(0)
 #if defined(DEATH_DEBUG)
-			, _debugAverageUpdatePacketSize(0)
+			, _debugUpdateBytesPerSec(0.0f)
 #endif
 #if defined(DEATH_DEBUG) && defined(WITH_IMGUI)
 			, _plotIndex(0), _actorsMaxCount(0.0f), _actorsCount{}, _remoteActorsCount{}, _remotingActorsCount{},
@@ -327,7 +328,7 @@ namespace Jazz2::Multiplayer
 					peerDesc->LevelState = PeerLevelState::ValidatingAssets;
 					peerDesc->LastUpdated = 0;
 					// The suspicion is kept across levels (it decays on its own), only the movement history is from the old level
-					peerDesc->AntiCheat.ResetMovement();
+					peerDesc->AntiCheat.OnLevelChanged();
 					if (peerDesc->RemotePeer) {
 						peerDesc->Player = nullptr;
 					}
@@ -513,6 +514,7 @@ namespace Jazz2::Multiplayer
 			_delaysPackets = (peerDesc != nullptr && (peerDesc->IsSpectating & SpectateMode::Mask) != SpectateMode::None);
 			HandleDelayedPackets();
 			HandleDelayedActors();
+			ApplyServerTriggers();
 		}
 
 		// Once per frame, every relevance test of the frame grows its box by it
@@ -564,6 +566,21 @@ namespace Jazz2::Multiplayer
 			// which freezes both at the Menu press edge, so that comparison stays true and would send every frame
 			auto& input = _playerInputs[0];
 			std::uint64_t pressedActions = (_console->IsVisible() ? 0 : input.PressedActions);
+#if defined(WITH_ANGELSCRIPT)
+			if (_scripts != nullptr) {
+				std::uint32_t pressedKeys = (std::uint32_t)input.PressedActions;
+				if (_scriptKeyChanges.empty() || _scriptKeyChanges.back().second != pressedKeys) {
+					std::int32_t tick = _scripts->GetNextTick();
+					if (!_scriptKeyChanges.empty() && _scriptKeyChanges.back().first == tick) {
+						// The script didn't see the previous one
+						_scriptKeyChanges.pop_back();
+					} else if (_scriptKeyChanges.size() >= ScriptInputsCount) {
+						_scriptKeyChanges.erase(_scriptKeyChanges.begin());
+					}
+					_scriptKeyChanges.push_back({ tick, pressedKeys });
+				}
+			}
+#endif
 			if (pressedActions != _lastSentPressedActions) {
 				_lastSentPressedActions = pressedActions;
 
@@ -601,9 +618,18 @@ namespace Jazz2::Multiplayer
 
 		LevelHandler::OnEndFrame();
 
-
-		if (_isServer && !_pendingScriptPlayerChanges.empty()) {
-			FlushScriptPlayerChanges();
+		if (_isServer) {
+			if (!_pendingScriptPlayerChanges.empty()) {
+				FlushScriptPlayerChanges();
+			}
+			// Before the events in the level can change
+			GetScriptPlayerMoves();
+#if defined(WITH_ANGELSCRIPT)
+			if (_scripts != nullptr) {
+				FrameStatistics::ScopedTimer timer("Anti-cheat");
+				_scripts->UpdatePlayerSandboxes(GetAntiCheatTimeMs());
+			}
+#endif
 		}
 
 		// The clock of the round, the countdowns and the polls go by the time of the level, which a play-test of the level
@@ -634,6 +660,18 @@ namespace Jazz2::Multiplayer
 
 				if (auto* remotePlayerOnServer = runtime_cast<RemotePlayerOnServer>(peerDesc->Player)) {
 					remotePlayerOnServer->PressedKeysLast = remotePlayerOnServer->PressedKeys;
+
+					if (peerDesc->LastUpdated == UINT64_MAX && remotePlayerOnServer->_health > 0) {
+						std::uint64_t nowMs = GetAntiCheatTimeMs();
+						if (nowMs - peerDesc->AntiCheat.SuspendedMs >= AntiCheatSuspendTimeoutMs) {
+							// A respawned player can't be hurt until its client acknowledges it, which a modified one could
+							// never do. It's moved once more, in case the client only couldn't do it before.
+							LOGD("[MP] Player {} \"{}\" didn't acknowledge a warp or respawn in time", remotePlayerOnServer->_playerIndex, peerDesc->PlayerName);
+							remotePlayerOnServer->_canTakeDamage = true;
+							SuspendPlayerUpdates(*peerDesc, remotePlayerOnServer->_pos, true);
+							SendPlayerMoveInstantly(peer, remotePlayerOnServer, remotePlayerOnServer->_pos, remotePlayerOnServer->_speed);
+						}
+					}
 
 					if (remotePlayerOnServer->PressedKeys == 0) {
 						// Both timeouts count from the last input, spectating doesn't reset it, so the kick still follows
@@ -1077,12 +1115,13 @@ namespace Jazz2::Multiplayer
 
 			if (_isServer) {
 				if (_networkManager->HasInboundConnections()) {
+					FrameStatistics::ScopedTimer timer("Net updates");
 					SendActorUpdates(timeMult);
 					SynchronizePeers(timeMult);
 				} else {
 					_peerReplication.clear();
 #if defined(DEATH_DEBUG)
-					_debugAverageUpdatePacketSize = 0;
+					_debugUpdateBytesPerSec = 0.0f;
 #endif
 				}
 			} else {
@@ -1115,7 +1154,7 @@ namespace Jazz2::Multiplayer
 						flags |= RemotePlayerOnServer::PlayerFlags::InConsole;
 					}
 
-					MemoryStream packet(20);
+					MemoryStream packet(64);
 					packet.WriteVariableUint32(_lastSpawnedActorId);
 					packet.WriteVariableUint64(now);
 					packet.WriteValueAsLE<std::int32_t>((std::int32_t)(player->_pos.X * 512.0f));
@@ -1123,6 +1162,7 @@ namespace Jazz2::Multiplayer
 					packet.WriteValueAsLE<std::int16_t>((std::int16_t)(player->_speed.X * 512.0f));
 					packet.WriteValueAsLE<std::int16_t>((std::int16_t)(player->_speed.Y * 512.0f));
 					packet.WriteVariableUint32((std::uint32_t)flags);
+					WriteScriptInputs(packet);
 
 #if defined(DEATH_DEBUG) && defined(WITH_IMGUI)
 					_updatePacketSize[_plotIndex] = packet.GetSize();
@@ -1766,7 +1806,7 @@ namespace Jazz2::Multiplayer
 							peerDesc->Player->Respawn(mpPlayer->_checkpointPos);
 
 							if (peerDesc->RemotePeer) {
-								peerDesc->LastUpdated = UINT64_MAX;
+								SuspendPlayerUpdates(*peerDesc, mpPlayer->_checkpointPos);
 								static_cast<PlayerOnServer*>(peerDesc->Player)->_canTakeDamage = false;
 
 								MemoryStream packet2(12);
@@ -1803,7 +1843,7 @@ namespace Jazz2::Multiplayer
 
 			if (_levelState != LevelState::Running) {
 				if (peerDesc->RemotePeer) {
-					peerDesc->LastUpdated = UINT64_MAX;
+					SuspendPlayerUpdates(*peerDesc, mpPlayer->_pos);
 					mpPlayer->_canTakeDamage = false;
 
 					MemoryStream packet2(12);
@@ -1824,7 +1864,7 @@ namespace Jazz2::Multiplayer
 			}
 
 			if (canRespawn && peerDesc->RemotePeer) {
-				peerDesc->LastUpdated = UINT64_MAX;
+				SuspendPlayerUpdates(*peerDesc, mpPlayer->_pos);
 				mpPlayer->_canTakeDamage = false;
 
 				MemoryStream packet2(12);
@@ -1898,7 +1938,7 @@ namespace Jazz2::Multiplayer
 				// updates (and thus the anti-cheat teleport check) until it acknowledges this warp. This is the same
 				// grace (LastUpdated parked at UINT64_MAX) the respawn paths use; without it every warp/round-start/
 				// boss-gather flags a false teleport because the flag that used to guard it was consumed a frame later.
-				peerDesc->LastUpdated = UINT64_MAX;
+				SuspendPlayerUpdates(*peerDesc, mpPlayer->_pos);
 
 				if ((flags & WarpFlags::IncrementLaps) == WarpFlags::IncrementLaps && _levelState == LevelState::Running) {
 					auto& serverConfig = _networkManager->GetServerConfiguration();
@@ -2344,12 +2384,23 @@ namespace Jazz2::Multiplayer
 				if (peerDesc->LevelState < PeerLevelState::LevelSynchronized) {
 					continue;
 				}
-				MemoryStream packet(2);
-				packet.WriteValue<std::uint8_t>(triggerId);
-				packet.WriteValue<std::uint8_t>(GetTriggerStateForPeer(*peerDesc, triggerId, newState));
-				_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::SetTrigger, packet);
+				SendTriggerToPeer(peer, *peerDesc, triggerId, newState);
 			}
 		}
+	}
+
+	void MpLevelHandler::SendTriggerToPeer(const Peer& peer, const PeerDescriptor& peerDesc, std::uint8_t triggerId, bool state)
+	{
+		bool peerState = GetTriggerStateForPeer(peerDesc, triggerId, state);
+		MemoryStream packet(2);
+		packet.WriteValue<std::uint8_t>(triggerId);
+		packet.WriteValue<std::uint8_t>(peerState);
+		_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::SetTrigger, packet);
+#if defined(WITH_ANGELSCRIPT)
+		if (_scripts != nullptr) {
+			_scripts->AddTriggerToSandbox(peerDesc.ClientID, triggerId, peerState);
+		}
+#endif
 	}
 
 	void MpLevelHandler::SetWeather(WeatherType type, std::uint8_t intensity)
@@ -3420,7 +3471,7 @@ namespace Jazz2::Multiplayer
 		} else if (line.hasPrefix("/set "_s)) {
 			auto [variableName, sep, value] = line.exceptPrefix("/set "_s).trimmedPrefix().partition(' ');
 			// The rest is only about the running round
-			bool isServerOption = (variableName == "welcome"_s || variableName == "name"_s || variableName == "cheats"_s || variableName == "anticheatkick"_s);
+			bool isServerOption = (variableName == "welcome"_s || variableName == "name"_s || variableName == "cheats"_s || variableName == "anticheat"_s || variableName == "anticheatkick"_s);
 			if (isAllowed(isServerOption ? AdminRights::Config : AdminRights::Rounds)) {
 				if (variableName == "mode"_s) {
 					MpGameMode gameMode = NetworkManager::StringToGameMode(value.trimmed());
@@ -3462,7 +3513,7 @@ namespace Jazz2::Multiplayer
 					std::size_t length = 0;
 					if (!serverConfig.ServerName.empty()) {
 						length = formatInto(infoBuffer, "Server name set to \f[w:80]\f[c:#707070]{}\f[/c]\f[/w]", serverConfig.ServerName);
-					} else if (!serverConfig.IsPrivate) {
+					} else if (!serverConfig.IsPrivate || serverConfig.AllowLocalDiscovery) {
 						length = formatInto(infoBuffer, "Server visibility to \f[w:80]\f[c:#707070]hidden\f[/c]\f[/w]");
 					}
 					SendMessage(peer, UI::MessageLevel::Confirm, { infoBuffer, length });
@@ -3493,6 +3544,34 @@ namespace Jazz2::Multiplayer
 					}
 
 					std::size_t length = formatInto(infoBuffer, "Cheats set to \f[w:80]\f[c:#707070]{}\f[/c]\f[/w]", serverConfig.AllowCheats ? "Enabled"_s : "Disabled"_s);
+					SendMessage(peer, UI::MessageLevel::Confirm, { infoBuffer, length });
+					return true;
+				} else if (variableName == "anticheat"_s) {
+					auto& serverConfig = _networkManager->GetServerConfiguration();
+
+					auto modeValue = StringUtils::lowercase(value.trimmed());
+					if (modeValue == "false"_s || modeValue == "off"_s || modeValue == "0"_s) {
+						serverConfig.AntiCheat = AntiCheatMode::Disabled;
+					} else if (modeValue == "true"_s || modeValue == "on"_s || modeValue == "basic"_s || modeValue == "1"_s) {
+						serverConfig.AntiCheat = AntiCheatMode::Basic;
+					} else if (modeValue == "balanced"_s || modeValue == "2"_s) {
+						serverConfig.AntiCheat = AntiCheatMode::Balanced;
+					} else if (modeValue == "strict"_s || modeValue == "3"_s) {
+						serverConfig.AntiCheat = AntiCheatMode::Strict;
+					} else {
+						return false;
+					}
+
+					StringView modeName;
+					switch (serverConfig.AntiCheat) {
+						default:
+						case AntiCheatMode::Disabled: modeName = "Disabled"_s; break;
+						case AntiCheatMode::Basic: modeName = "Basic"_s; break;
+						case AntiCheatMode::Balanced: modeName = "Balanced"_s; break;
+						case AntiCheatMode::Strict: modeName = "Strict"_s; break;
+					}
+
+					std::size_t length = formatInto(infoBuffer, "Anti-cheat set to \f[w:80]\f[c:#707070]{}\f[/c]\f[/w]", modeName);
 					SendMessage(peer, UI::MessageLevel::Confirm, { infoBuffer, length });
 					return true;
 				} else if (variableName == "anticheatkick"_s) {
@@ -4497,17 +4576,20 @@ namespace Jazz2::Multiplayer
 		packet.WriteVariableUint32((std::uint32_t)data.size());
 		packet.Write(data.data(), (std::uint32_t)data.size());
 		bool targetFound = false;
-		_networkManager->SendTo([this, toClientID, &targetFound](const Peer& peer) {
+		_networkManager->SendTo([this, toClientID, data, &targetFound](const Peer& peer) {
 			auto peerDesc = _networkManager->GetPeerDescriptor(peer);
 			if (peerDesc == nullptr || !peerDesc->IsAuthenticated || peerDesc->LevelState == PeerLevelState::Unknown) {
 				return false;
 			}
 			std::int64_t clientID = peerDesc->ClientID;
-			if (toClientID > 0) {
-				targetFound |= (clientID == toClientID);
-				return (clientID == toClientID);
+			if (toClientID > 0 ? clientID != toClientID : (toClientID < 0 && clientID == -std::int64_t(toClientID))) {
+				return false;
 			}
-			return (toClientID == 0 || clientID != -std::int64_t(toClientID));
+			targetFound |= (toClientID > 0);
+#if defined(WITH_ANGELSCRIPT)
+			_scripts->AddPacketToSandbox(peerDesc->ClientID, data);
+#endif
+			return true;
 		}, NetworkChannel::Main, (std::uint8_t)ServerPacketType::ScriptPacket, packet);
 		// A packet for one client fails when there's no such client
 		return (toClientID <= 0 || targetFound);
@@ -4868,6 +4950,7 @@ namespace Jazz2::Multiplayer
 		auto* mpPlayer = static_cast<MpPlayer*>(player);
 		auto peerDesc = mpPlayer->GetPeerDescriptor();
 		std::uint32_t playerIndex = mpPlayer->_playerIndex;
+
 		// A client that doesn't run the script of the level only watches it, by whatever way it would join
 		if ((mode & SpectateMode::Mask) == SpectateMode::None && IsScriptMissingFor(*peerDesc)) {
 			return;
@@ -4980,6 +5063,11 @@ namespace Jazz2::Multiplayer
 		}
 
 		peerDesc->Player = ptr;
+		// The last position is the one of the previous actor
+		peerDesc->AntiCheat.Movement.Reset();
+		for (auto& move : peerDesc->AntiCheat.UnexplainedMoves) {
+			move.CanBeReturned = false;
+		}
 		_players.push_back(ptr);
 
 		_suppressRemoting = true;
@@ -5656,6 +5744,13 @@ namespace Jazz2::Multiplayer
 	{
 		constexpr Vector2f OutOfBounds = Vector2f(-1000000.0f, -1000000.0f);
 
+		auto& antiCheat = peerDesc->AntiCheat;
+		if (wasAuthenticated && !antiCheat.Kicked && antiCheat.Suspicion > 0.0f) {
+			// Otherwise leaving and joining again would be enough to get rid of it
+			float elapsedSecs = (GetAntiCheatTimeMs() - antiCheat.SuspicionUpdatedMs) / 1000.0f;
+			_networkManager->RememberSuspicion(*peerDesc, antiCheat.Suspicion - elapsedSecs * PeerDescriptor::SuspicionDecayPerSec, false);
+		}
+
 		peerDesc->LevelState = PeerLevelState::Unknown;
 		if (wasAuthenticated && peerDesc->JoinAnnounced) {
 			if (auto* administration = _networkManager->GetAdministration()) {
@@ -5781,7 +5876,7 @@ namespace Jazz2::Multiplayer
 						otherPeerDesc->Player->Respawn(checkpointPos);
 
 						if (otherPeerDesc->RemotePeer) {
-							otherPeerDesc->LastUpdated = UINT64_MAX;
+							SuspendPlayerUpdates(*otherPeerDesc, checkpointPos);
 							static_cast<PlayerOnServer*>(otherPeerDesc->Player)->_canTakeDamage = false;
 
 							MemoryStream packet2(12);
@@ -5854,10 +5949,14 @@ namespace Jazz2::Multiplayer
 			if (!data.empty()) {
 				std::memcpy(buffer.data(), data.data(), data.size());
 			}
-			InvokeAsync([this, peer, peerDesc = Death::move(peerDesc), packetType, buffer = Death::move(buffer)]() {
+			// The main thread gets to all packets of a frame at once, by its time a slow frame of the server would look like
+			// a jump of the player to the anti-cheat
+			std::uint64_t receivedMs = GetAntiCheatTimeMs();
+			InvokeAsync([this, peer, peerDesc = Death::move(peerDesc), packetType, receivedMs, buffer = Death::move(buffer)]() {
 				// The peer can be gone by now, and its handle can already belong to somebody else
 				if (_networkManager->GetPeerDescriptor(peer) == peerDesc) {
-					HandleClientPacket(peer, packetType, buffer);
+					FrameStatistics::ScopedTimer timer("Net packets");
+					HandleClientPacket(peer, packetType, buffer, receivedMs);
 				}
 			});
 			return true;
@@ -6049,7 +6148,7 @@ namespace Jazz2::Multiplayer
 		return sentTime;
 	}
 
-	bool MpLevelHandler::HandleClientPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
+	bool MpLevelHandler::HandleClientPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data, std::uint64_t receivedMs)
 	{
 		switch ((ClientPacketType)packetType) {
 			case ClientPacketType::Auth: return HandleClientPacketAuth(peer, data);
@@ -6065,8 +6164,8 @@ namespace Jazz2::Multiplayer
 			case ClientPacketType::ValidateAssetsResponse: return HandleClientPacketValidateAssetsResponse(peer, data);
 			case ClientPacketType::PlayerReady: return HandleClientPacketPlayerReady(peer, data);
 			case ClientPacketType::ForceResyncActors: return HandleClientPacketForceResyncActors(peer, data);
-			case ClientPacketType::PlayerUpdate: return HandleClientPacketPlayerUpdate(peer, data);
-			case ClientPacketType::PlayerKeyPress: return HandleClientPacketPlayerKeyPress(peer, data);
+			case ClientPacketType::PlayerUpdate: return HandleClientPacketPlayerUpdate(peer, data, receivedMs);
+			case ClientPacketType::PlayerKeyPress: return HandleClientPacketPlayerKeyPress(peer, data, receivedMs);
 			case ClientPacketType::PlayerChangeWeaponRequest: return HandleClientPacketPlayerChangeWeaponRequest(peer, data);
 			case ClientPacketType::PlayerSpectateRequest: return HandleClientPacketPlayerSpectateRequest(peer, data);
 			case ClientPacketType::PlayerChangeCharacter: return HandleClientPacketPlayerChangeCharacter(peer, data);
@@ -6102,6 +6201,15 @@ namespace Jazz2::Multiplayer
 			RemovePeer(lostPeer, lostPeerDesc, Reason::ConnectionLost, true);
 			_networkManager->RestoreProgression(peer, peerDesc);
 			lostPeerDesc->HasCarryOver = false;
+
+			// The new peer authenticated before the suspicion of the lost one was remembered
+			const auto& lostAntiCheat = lostPeerDesc->AntiCheat;
+			if (lostAntiCheat.Suspicion > peerDesc.AntiCheat.Suspicion) {
+				peerDesc.AntiCheat.Suspicion = lostAntiCheat.Suspicion;
+				peerDesc.AntiCheat.SuspicionUpdatedMs = lostAntiCheat.SuspicionUpdatedMs;
+				peerDesc.AntiCheat.IncidentStartMs = lostAntiCheat.IncidentStartMs;
+				peerDesc.AntiCheat.IncidentViolations = lostAntiCheat.IncidentViolations;
+			}
 		}
 		_networkManager->Kick(lostPeer, Reason::ConnectionLost);
 	}
@@ -6521,7 +6629,29 @@ namespace Jazz2::Multiplayer
 		return true;
 	}
 
-	bool MpLevelHandler::HandleClientPacketPlayerUpdate(const Peer& peer, ArrayView<const std::uint8_t> data)
+	void MpLevelHandler::WriteScriptInputs(MemoryStream& packet) const
+	{
+#if defined(WITH_ANGELSCRIPT)
+		if (_scripts == nullptr) {
+			return;
+		}
+
+		std::int32_t lastTick = std::max<std::int32_t>(_scripts->GetNextTick() - 1, 0);
+		// The last change is always there, so it's known what is held
+		std::size_t first = _scriptKeyChanges.size();
+		while (first > 0 && (first == _scriptKeyChanges.size() || lastTick - _scriptKeyChanges[first].first < ScriptInputsTicks)) {
+			first--;
+		}
+		packet.WriteVariableUint32((std::uint32_t)lastTick);
+		packet.WriteValue<std::uint8_t>((std::uint8_t)(_scriptKeyChanges.size() - first));
+		for (std::size_t i = first; i < _scriptKeyChanges.size(); i++) {
+			packet.WriteVariableInt32(lastTick - _scriptKeyChanges[i].first);
+			packet.WriteVariableUint32(_scriptKeyChanges[i].second);
+		}
+#endif
+	}
+
+	bool MpLevelHandler::HandleClientPacketPlayerUpdate(const Peer& peer, ArrayView<const std::uint8_t> data, std::uint64_t serverNowMs)
 	{
 		MemoryStream packet(data);
 		std::uint32_t playerIndex = packet.ReadVariableUint32();
@@ -6534,9 +6664,30 @@ namespace Jazz2::Multiplayer
 
 		// TODO: Special move
 
+		// See WriteScriptInputs()
+		std::int32_t scriptTick = -1;
+		SmallVector<std::pair<std::int32_t, std::uint32_t>, 4> scriptKeys;
+		if (packet.GetPosition() < packet.GetSize()) {
+			scriptTick = (std::int32_t)std::min(packet.ReadVariableUint32(), (std::uint32_t)INT32_MAX);
+			std::size_t count = std::min((std::size_t)packet.ReadValue<std::uint8_t>(), ScriptInputsCount);
+			for (std::size_t i = 0; i < count && packet.GetPosition() < packet.GetSize(); i++) {
+				std::int64_t keysTick = (std::int64_t)scriptTick - packet.ReadVariableInt32();
+				std::uint32_t pressedKeys = packet.ReadVariableUint32();
+				scriptKeys.push_back({ (std::int32_t)std::clamp<std::int64_t>(keysTick, 0, INT32_MAX), pressedKeys });
+			}
+		}
+
 		auto peerDesc = _networkManager->GetPeerDescriptor(peer);
 		if DEATH_UNLIKELY(peerDesc == nullptr || peerDesc->Player == nullptr || peerDesc->Player->_playerIndex != playerIndex) {
 			return true;
+		}
+
+		if (TrackUpdateArrival(peerDesc->AntiCheat, serverNowMs)) {
+			if (peerDesc->LastUpdated != UINT64_MAX && peerDesc->AntiCheat.Movement.HasLastPos()) {
+				peerDesc->AntiCheat.GapStartPos = peerDesc->AntiCheat.Movement.GetLastPos();
+			} else {
+				peerDesc->AntiCheat.GapLengthMs = 0;
+			}
 		}
 
 		// Drop stale/out-of-order updates (unreliable channel), and everything sent before a
@@ -6551,17 +6702,20 @@ namespace Jazz2::Multiplayer
 			return true;
 		}
 
+		FrameStatistics::ScopedTimer timer("Anti-cheat");
+
 		// Anti-cheat: both the client and the server simulate this player, and their views of it always deviate a
 		// little (latency, jitter, a different frame rate), so nothing here is treated as cheating on its own -
 		// a violation only adds to a suspicion score that decays over time, see ReportCheatViolation(). Only a clear
 		// violation is also corrected, because a correction snaps the client back, and a bound below what the
 		// physics really produces would rubber-band honest players.
-		constexpr float MaxPlausibleStep = 600.0f;	// Base movement budget on top of the speed-based one (px)
 		const float maxPlausibleSpeed = GetMaxPlausibleSpeed();
-		std::uint64_t serverNowMs = GetAntiCheatTimeMs();
 		auto& antiCheat = peerDesc->AntiCheat;
 
 		peerDesc->LastUpdated = now;
+
+		AntiCheatMode antiCheatMode = _networkManager->GetServerConfiguration().AntiCheat;
+		bool isStrict = (antiCheatMode == AntiCheatMode::Strict);
 
 		CheckClientClockDrift(peer, *peerDesc, now, serverNowMs);
 
@@ -6579,7 +6733,8 @@ namespace Jazz2::Multiplayer
 		if (std::abs(acceptedSpeedX) > maxPlausibleSpeed || std::abs(acceptedSpeedY) > maxPlausibleSpeed) {
 			// The speed only drives the server-side simulation of this player until the next update, so clamping it
 			// is enough and the client isn't corrected. It's sent in every update, so it's counted once per second.
-			if (checkMovement && serverNowMs - antiCheat.SpeedViolationMs >= 1000) {
+			// A script can set any speed, it's limited only when the player moves by it.
+			if (checkMovement && serverNowMs - antiCheat.SpeedViolationMs >= 1000 && !GetMovementContext(peer, remotePlayerOnServer).HasScriptedSpeed) {
 				antiCheat.SpeedViolationMs = serverNowMs;
 				char details[64];
 				std::size_t length = formatInto(details, "speed {:.1f}, {:.1f}", acceptedSpeedX, acceptedSpeedY);
@@ -6590,77 +6745,163 @@ namespace Jazz2::Multiplayer
 		}
 
 		if (!checkMovement) {
-			antiCheat.ResetMovement(reportedPos);
+			antiCheat.Movement.Reset();
+			antiCheat.GapLengthMs = 0;
+			for (auto& move : antiCheat.UnexplainedMoves) {
+				move.CanBeReturned = false;
+			}
+		} else if (ReviewUnexplainedMoves(peer, *peerDesc, serverNowMs, acceptedPos)) {
+			corrected = true;
 		} else {
-			// The movement budget is refilled by the time elapsed on the server, not by the timestamps of the client,
-			// so a client can't earn a larger budget by lying about its clock. Unused budget accumulates (up to a
-			// limit), so a burst of updates after a network stall, which arrives as one large jump, is covered too.
-			float budgetPerSec = maxPlausibleSpeed * FrameTimer::FramesPerSecond;
-			float maxBudget = MaxPlausibleStep + budgetPerSec * AntiCheatBurstSecs;
-			if (antiCheat.MoveBudgetUpdatedMs == 0) {
-				antiCheat.MoveBudget = maxBudget;
-			} else {
-				float elapsedSecs = (serverNowMs - antiCheat.MoveBudgetUpdatedMs) / 1000.0f;
-				antiCheat.MoveBudget = std::min(antiCheat.MoveBudget + budgetPerSec * elapsedSecs, maxBudget);
-			}
-			antiCheat.MoveBudgetUpdatedMs = serverNowMs;
-
-			// Either the last position the client reported or the server's view of the player (simulated further
-			// between the updates, and possibly pushed by the server) can explain the move, whichever is closer
 			Vector2f serverPos = remotePlayerOnServer->_pos;
-			float step = (reportedPos - serverPos).Length();
-			if (antiCheat.HasLastAcceptedPos) {
-				step = std::min(step, (reportedPos - antiCheat.LastAcceptedPos).Length());
+			if (!antiCheat.Movement.HasLastPos()) {
+				// Just spawned, so it has to start where the server put it
+				antiCheat.Movement.Reset(serverPos, serverNowMs);
+				antiCheat.SpawnGraceUntilMs = serverNowMs + AntiCheatSpawnGraceMs;
+				antiCheat.SpawnReturnUntilMs = antiCheat.SpawnGraceUntilMs;
+				antiCheat.SpawnPos = serverPos;
+			}
+			if (antiCheat.SpawnGraceUntilMs != 0) {
+				if (serverNowMs < antiCheat.SpawnGraceUntilMs &&
+					(reportedPos - antiCheat.Movement.GetLastPos()).SqrLength() > AntiCheatSpawnDistance * AntiCheatSpawnDistance) {
+					return true;
+				}
+				antiCheat.SpawnGraceUntilMs = 0;
 			}
 
-			if (step <= antiCheat.MoveBudget) {
-				antiCheat.MoveBudget -= step;
-			} else {
+			// The server's own view of the player isn't an explanation of a move, because between the updates it's driven
+			// by the speed the client reported
+			Vector2f fromPos = antiCheat.Movement.GetLastPos();
+			bool isMoveKnown = antiCheat.Movement.HasLastPos();
+			const Scripting::PlayerMoves* scriptMoves = GetScriptPlayerMoves();
+			Scripting::PlayerScriptSandbox* scriptSandbox = GetScriptSandbox(*peerDesc, remotePlayerOnServer);
+			if (scriptMoves != nullptr) {
+				TrackScriptCallbacks(antiCheat, fromPos, reportedPos, antiCheat.Movement.GetElapsedMs(serverNowMs), serverNowMs);
+				if (remotePlayerOnServer->_carryingObject != nullptr) {
+					antiCheat.CarriedMs = serverNowMs;
+				}
+			}
+			MovementContext context = GetMovementContext(peer, remotePlayerOnServer);
+			MovementVerdict verdict = antiCheat.Movement.Check(context, reportedPos, serverNowMs, now);
+
+			if ((verdict.Violation != MovementViolation::None || verdict.MayBeWarp) && serverNowMs < antiCheat.SpawnReturnUntilMs &&
+				(reportedPos - antiCheat.SpawnPos).SqrLength() <= AntiCheatSpawnReturnDistance * AntiCheatSpawnReturnDistance) {
+				// The previous actor was near enough for its last updates to be accepted, only this one is from the spawned player
+				antiCheat.Movement.Reset(reportedPos, serverNowMs);
+				antiCheat.SpawnReturnUntilMs = 0;
+				isMoveKnown = false;
+				verdict = {};
+			}
+
+			if (verdict.IsRejected() || (!isStrict && verdict.MayBeWarp)) {
 				// The client takes warps on its own, so it may take a fast warp a moment before the server does - the
 				// server then performs the same warp instead, so a lap is counted and the other peers see a teleport.
 				// The warp parks the updates of this player until the client acknowledges it.
 				WarpFlags warpFlags;
-				Vector2f fromPos = (antiCheat.HasLastAcceptedPos ? antiCheat.LastAcceptedPos : serverPos);
-				if (IsPlausibleClientWarp(fromPos, reportedPos, antiCheat.MoveBudget, warpFlags)) {
+				// It could run to the warp and also continue from its target since the last update. Both clocks have to agree on
+				// the time, otherwise a pause would be enough to get to any warp.
+				float distance = maxPlausibleSpeed * FrameTimer::FramesPerSecond * std::min(verdict.ElapsedMs, verdict.ElapsedClientMs) / 1000.0f;
+				if (isStrict) {
+					distance = std::min(distance, AntiCheatStrictWarpDistance);
+				}
+				if (verdict.Violation != MovementViolation::InsideWall && IsPlausibleClientWarp(fromPos, reportedPos, distance, warpFlags)) {
 					LOGD("[MP] Player {} \"{}\" took a warp on the client first, warping on the server too", playerIndex, peerDesc->PlayerName);
+					antiCheat.Movement.Reset(reportedPos, serverNowMs);
 					remotePlayerOnServer->WarpToPosition(reportedPos, warpFlags | WarpFlags::Fast);
 					return true;
 				}
+			}
 
-				float budget = antiCheat.MoveBudget;
-				float excess = step - budget;
-				antiCheat.MoveBudget = 0.0f;
-
-				char details[64];
-				std::size_t length = formatInto(details, "moved {} px, budget {} px", (std::int32_t)step, (std::int32_t)budget);
-				ReportCheatViolation(peer, *peerDesc, CheatViolation::ImplausibleMovement, 1.0f + std::min(excess / 256.0f, 3.0f), { details, length });
-
-				if (excess > AntiCheatMaxUncorrectedExcess) {
-					acceptedPos = serverPos;
-					corrected = true;
+			// Before the verdict is changed below
+			bool isLongMove = (verdict.MayBeWarp || verdict.Violation == MovementViolation::TooFast || verdict.Violation == MovementViolation::Jump);
+			if (antiCheatMode == AntiCheatMode::Disabled) {
+				if (verdict.IsRejected()) {
+					antiCheat.Movement.Reset(reportedPos, serverNowMs);
+					verdict.Violation = MovementViolation::None;
 				}
+			}
+#if defined(WITH_ANGELSCRIPT)
+			else if (scriptMoves != nullptr && (verdict.MayBeWarp || verdict.Violation == MovementViolation::TooFast ||
+				verdict.Violation == MovementViolation::ThroughWall || verdict.Violation == MovementViolation::Jump ||
+				(verdict.Violation == MovementViolation::InsideWall && scriptSandbox != nullptr))) {
+				ScriptMoveMatch match = MatchScriptMove(antiCheat, fromPos, reportedPos, verdict.ElapsedMs, serverNowMs);
+				bool isUndecided = (scriptSandbox != nullptr && verdict.Violation != MovementViolation::None && match != ScriptMoveMatch::Triggered);
+				if (!isUndecided && match == ScriptMoveMatch::AnyPosition && isStrict && verdict.Violation == MovementViolation::TooFast) {
+					// A script teleports players from time to time, but a sped up player is too fast again and again
+					if (serverNowMs - antiCheat.ScriptJumpWindowMs > AntiCheatScriptJumpWindowMs) {
+						antiCheat.ScriptJumpWindowMs = serverNowMs;
+						antiCheat.ScriptJumpCount = 0;
+					}
+					antiCheat.ScriptJumpCount++;
+				}
+				if (!isUndecided && (match == ScriptMoveMatch::KnownPosition || match == ScriptMoveMatch::Triggered ||
+					(match == ScriptMoveMatch::AnyPosition && verdict.Violation != MovementViolation::None &&
+						(!isStrict || antiCheat.ScriptJumpCount < AntiCheatScriptJumpCount)))) {
+					antiCheat.Movement.Reset(reportedPos, serverNowMs);
+					verdict.Violation = MovementViolation::None;
+				} else if (isUndecided || (match == ScriptMoveMatch::None && verdict.Violation != MovementViolation::None && scriptMoves->CanChangePosition())) {
+					// The script isn't known to do it, but the client may be only ahead of the server, so it's accepted
+					// for now and judged a moment later
+					if (isUndecided && !verdict.MayBeWarp && verdict.Violation == MovementViolation::TooFast && !antiCheat.UnexplainedMoves.empty() &&
+						antiCheat.UnexplainedMoves.back().Verdict.Violation == MovementViolation::TooFast &&
+						serverNowMs - antiCheat.UnexplainedMoves.back().TimeMs < AntiCheatMoveViolationIntervalMs) {
+						// All of it has to be explained by the script, a player that is still too fast would make too many of them
+						antiCheat.UnexplainedMoves.back().Verdict.Amount += verdict.Amount;
+					} else if (antiCheat.UnexplainedMoves.size() < AntiCheatMaxUnexplainedMoves) {
+						bool isWall = (verdict.Violation == MovementViolation::ThroughWall || verdict.Violation == MovementViolation::InsideWall);
+						bool isPossible = (match != ScriptMoveMatch::None || (isWall &&
+							(scriptMoves->AllFlags & Scripting::PlayerMoveFlags::Walls) == Scripting::PlayerMoveFlags::Walls));
+						antiCheat.UnexplainedMoves.push_back({ verdict, fromPos, reportedPos, serverNowMs, true, isPossible });
+					}
+					antiCheat.Movement.ContinueAfterReject(reportedPos, verdict.Violation == MovementViolation::TooFast && !verdict.MayBeWarp);
+					verdict.Violation = MovementViolation::None;
+				}
+			}
+#endif
+			if (verdict.IsRejected()) {
+				acceptedPos = antiCheat.Movement.GetSafePos();
+				corrected = true;
+			}
+#if defined(WITH_ANGELSCRIPT)
+			if (scriptSandbox != nullptr) {
+				for (const auto& [tick, pressedKeys] : scriptKeys) {
+					scriptSandbox->AddKeys(tick, pressedKeys);
+				}
+				scriptSandbox->AddMove(isMoveKnown ? fromPos : reportedPos, reportedPos, now, scriptTick, isLongMove, serverNowMs);
+			}
+#endif
+
+			if (verdict.Violation == MovementViolation::MovedFrozen) {
+				// The key that thaws the player sooner may have been lost, so it's counted only once for every time it's frozen
+				if (antiCheat.FrozenReported) {
+					verdict.Violation = MovementViolation::None;
+				}
+				antiCheat.FrozenReported = true;
+			}
+
+			if (isStrict) {
+				CheckConnectionGaps(peer, *peerDesc, reportedPos, serverNowMs);
+			}
+
+			if (antiCheat.Movement.GetKeylessRunMs() >= AntiCheatKeylessRunMs && serverNowMs - antiCheat.KeylessRunLoggedMs >= AntiCheatNotifyIntervalMs) {
+				// Too weak to be counted, keys can get lost on the way and analog sticks don't have to use them at all
+				antiCheat.KeylessRunLoggedMs = serverNowMs;
+				LOGW("[AC] Player {} \"{}\" [{}] runs without holding any key for {} ms (not counted)", playerIndex, peerDesc->PlayerName,
+					peer, antiCheat.Movement.GetKeylessRunMs());
+			}
+
+			// Every rejected move is returned, but they aren't counted one by one - a single cause can make several of them
+			if (verdict.Violation != MovementViolation::None && serverNowMs - antiCheat.MoveViolationMs >= AntiCheatMoveViolationIntervalMs) {
+				ReportMoveViolation(peer, *peerDesc, verdict, fromPos, reportedPos, serverNowMs);
 			}
 		}
 
-		if (!corrected) {
-			antiCheat.LastAcceptedPos = acceptedPos;
-			antiCheat.HasLastAcceptedPos = true;
-		} else {
-			// Snap the client back to the server position. Its updates that are already in flight still carry the
+		if (corrected) {
+			// Snap the client back to its last accepted position. Its updates that are already in flight still carry the
 			// rejected position, so they're dropped until it acknowledges the correction (the same grace as for
 			// a warp) - otherwise each of them would count as another violation.
-			peerDesc->LastUpdated = UINT64_MAX;
-			antiCheat.ResetMovement(acceptedPos);
-
-			MemoryStream packet2(20);
-			packet2.WriteVariableUint32(remotePlayerOnServer->_playerIndex);
-			packet2.WriteValueAsLE<std::int32_t>((std::int32_t)(acceptedPos.X * 512.0f));
-			packet2.WriteValueAsLE<std::int32_t>((std::int32_t)(acceptedPos.Y * 512.0f));
-			packet2.WriteValueAsLE<std::int16_t>((std::int16_t)(acceptedSpeedX * 512.0f));
-			packet2.WriteValueAsLE<std::int16_t>((std::int16_t)(acceptedSpeedY * 512.0f));
-			packet2.WriteValueAsLE<std::int16_t>((std::int16_t)(remotePlayerOnServer->_externalForce.X * 512.0f));
-			packet2.WriteValueAsLE<std::int16_t>((std::int16_t)(remotePlayerOnServer->_externalForce.Y * 512.0f));
-			_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::PlayerMoveInstantly, packet2);
+			SuspendPlayerUpdates(*peerDesc, acceptedPos, true);
+			SendPlayerMoveInstantly(peer, remotePlayerOnServer, acceptedPos, Vector2f(acceptedSpeedX, acceptedSpeedY));
 		}
 
 		constexpr RemotePlayerOnServer::PlayerFlags IdleFlags = RemotePlayerOnServer::PlayerFlags::InMenu | RemotePlayerOnServer::PlayerFlags::InConsole;
@@ -6688,7 +6929,7 @@ namespace Jazz2::Multiplayer
 		return true;
 	}
 
-	bool MpLevelHandler::HandleClientPacketPlayerKeyPress(const Peer& peer, ArrayView<const std::uint8_t> data)
+	bool MpLevelHandler::HandleClientPacketPlayerKeyPress(const Peer& peer, ArrayView<const std::uint8_t> data, std::uint64_t serverNowMs)
 	{
 		MemoryStream packet(data);
 		std::uint32_t playerIndex = packet.ReadVariableUint32();
@@ -6701,6 +6942,11 @@ namespace Jazz2::Multiplayer
 
 		if (auto* remotePlayerOnServer = runtime_cast<RemotePlayerOnServer>(peerDesc->Player)) {
 			remotePlayerOnServer->PressedKeys = pressedKeys;
+
+			auto& antiCheat = peerDesc->AntiCheat;
+			if (antiCheat.UpdateArrivedMs != 0 && antiCheat.KeysInGapMs == 0 && serverNowMs >= antiCheat.UpdateArrivedMs + AntiCheatKeysInGapMs) {
+				antiCheat.KeysInGapMs = serverNowMs;
+			}
 		}
 
 		//LOGD("Player {} pressed 0x{:.8x}, last state was 0x{:.8x}", playerIndex, it->second.PressedKeys & 0xffffffffu, prevState);
@@ -6880,13 +7126,13 @@ namespace Jazz2::Multiplayer
 			return true;
 		}
 
-		// The client should acknowledge at (approximately) the position the server warped/respawned it to, which is
-		// the shadow's current authoritative position. The shadow is still simulated in the meantime (it may be
-		// falling), so the tolerance grows with the round-trip time.
+		// The client should acknowledge at (approximately) the position the server warped/respawned it to, or at the
+		// shadow's current authoritative position. The shadow is still simulated in the meantime (it may be falling), so
+		// the tolerance grows with the round-trip time, but a client that hanged for a moment is late by more than that.
 		std::uint32_t rttMs = _networkManager->GetRoundTripTimeMs(peer);
 		float maxAckDeviation = std::min(200.0f + GetMaxPlausibleSpeed() * FrameTimer::FramesPerSecond * (rttMs / 1000.0f), 800.0f);
 		Vector2f ackPos(posX, posY);
-		float ackDeviation = (ackPos - mpPlayer->_pos).Length();
+		float ackDeviation = std::min((ackPos - mpPlayer->_pos).Length(), (ackPos - peerDesc->AntiCheat.SuspendedPos).Length());
 		if (ackDeviation > maxAckDeviation && mpPlayer->_health <= 0) {
 			// A dead player is not synced from the client at all and its respawn is acknowledged separately, so just
 			// keep the server position
@@ -6896,17 +7142,14 @@ namespace Jazz2::Multiplayer
 			// that one again - the client value is never trusted
 			char details[64];
 			std::size_t length = formatInto(details, "acknowledged {} px away", (std::int32_t)ackDeviation);
-			ReportCheatViolation(peer, *peerDesc, CheatViolation::WarpMismatch, 1.0f, { details, length });
+			if (_networkManager->GetServerConfiguration().AntiCheat == AntiCheatMode::Strict &&
+				MatchScriptMove(peerDesc->AntiCheat, peerDesc->AntiCheat.SuspendedPos, ackPos, 0, GetAntiCheatTimeMs()) == ScriptMoveMatch::None) {
+				// A client that hanged for a moment can be late with it, and its script can move it again
+				ReportCheatViolation(peer, *peerDesc, CheatViolation::WarpMismatch, 1.0f, { details, length });
+			}
 
-			MemoryStream packet2(20);
-			packet2.WriteVariableUint32(mpPlayer->_playerIndex);
-			packet2.WriteValueAsLE<std::int32_t>((std::int32_t)(mpPlayer->_pos.X * 512.0f));
-			packet2.WriteValueAsLE<std::int32_t>((std::int32_t)(mpPlayer->_pos.Y * 512.0f));
-			packet2.WriteValueAsLE<std::int16_t>((std::int16_t)(mpPlayer->_speed.X * 512.0f));
-			packet2.WriteValueAsLE<std::int16_t>((std::int16_t)(mpPlayer->_speed.Y * 512.0f));
-			packet2.WriteValueAsLE<std::int16_t>((std::int16_t)(mpPlayer->_externalForce.X * 512.0f));
-			packet2.WriteValueAsLE<std::int16_t>((std::int16_t)(mpPlayer->_externalForce.Y * 512.0f));
-			_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::PlayerMoveInstantly, packet2);
+			SuspendPlayerUpdates(*peerDesc, mpPlayer->_pos, true);
+			SendPlayerMoveInstantly(peer, mpPlayer, mpPlayer->_pos, mpPlayer->_speed);
 			return true;
 		}
 
@@ -6914,8 +7157,13 @@ namespace Jazz2::Multiplayer
 			peer, playerIndex, seqNum, ackPos.X, ackPos.Y);
 
 		peerDesc->LastUpdated = seqNum;
-		// The movement check continues from the acknowledged position with a full budget
-		peerDesc->AntiCheat.ResetMovement(ackPos);
+		// The movement check continues from the acknowledged position, with a full budget if the server moved the player
+		auto& movement = peerDesc->AntiCheat.Movement;
+		if (movement.IsRejected() && (ackPos - movement.GetLastPos()).Length() <= maxAckDeviation) {
+			movement.ResumeAfterReject(ackPos);
+		} else {
+			movement.Reset(ackPos, GetAntiCheatTimeMs());
+		}
 		mpPlayer->ForceResyncWithServer(ackPos, Vector2f(speedX, speedY));
 		mpPlayer->_canTakeDamage = true;
 		mpPlayer->_justWarped = true;
@@ -7277,8 +7525,7 @@ namespace Jazz2::Multiplayer
 				LOGW("[MP] ServerPacketType::ShowInGameLobby - Malformed packet");
 				return true;
 			}
-			welcomeMessage = String(NoInit, welcomeMessageLength);
-			packet.Read(welcomeMessage.data(), welcomeMessageLength);
+			welcomeMessage = ReadString(packet, welcomeMessageLength);
 		}
 		if (flags & 0x08) {
 			// TODO: Welcome server logo
@@ -7909,8 +8156,8 @@ namespace Jazz2::Multiplayer
 			}
 			if (pending.MovesPlayer && player->_health > 0) {
 				// The updates of the client in flight still carry where it was, they'd take the player back
-				peerDesc->LastUpdated = UINT64_MAX;
-				peerDesc->AntiCheat.ResetMovement(player->_pos);
+				SuspendPlayerUpdates(*peerDesc, player->_pos);
+				peerDesc->AntiCheat.Movement.Reset(player->_pos, GetAntiCheatTimeMs());
 			}
 			MemoryStream packet(8 + pending.Changes.size() * sizeof(ScriptPlayerChangeData::Bytes));
 			packet.WriteVariableUint32(playerIndex);
@@ -8161,9 +8408,40 @@ namespace Jazz2::Multiplayer
 		LOGD("[MP] ServerPacketType::SetTrigger - id: {}, state: {}", triggerId, newState);
 
 		InvokeAsync([this, triggerId, newState]() {
-			TileMap()->SetTrigger(triggerId, newState);
+			_serverTriggers.push_back({ triggerId, newState });
+			ApplyServerTriggers();
 		});
 		return true;
+	}
+
+	void MpLevelHandler::ApplyServerTriggers()
+	{
+		if (_serverTriggers.empty()) {
+			return;
+		}
+
+		// A script on the server can turn a trigger off right after it's turned on, and both changes can come in the same frame.
+		// The script here has to see each of them for at least one tick, otherwise it would do something else than the server.
+#if defined(WITH_ANGELSCRIPT)
+		std::int32_t nextTick = (_scripts != nullptr ? _scripts->GetNextTick() : -1);
+#else
+		constexpr std::int32_t nextTick = -1;
+#endif
+		if (_serverTriggersTick != nextTick || nextTick < 0) {
+			_serverTriggersTick = nextTick;
+			_serverTriggersInTick = 0;
+		}
+		std::size_t count = 0;
+		for (std::pair<std::uint8_t, bool> trigger : _serverTriggers) {
+			std::uint32_t mask = (trigger.first < Tiles::TileMap::TriggerCount && nextTick >= 0 ? (1u << trigger.first) : 0u);
+			if ((_serverTriggersInTick & mask) != 0) {
+				_serverTriggers[count++] = trigger;
+				continue;
+			}
+			_serverTriggersInTick |= mask;
+			TileMap()->SetTrigger(trigger.first, trigger.second);
+		}
+		_serverTriggers.resize(count);
 	}
 
 	bool MpLevelHandler::HandleServerPacketAdvanceTileAnimation(const Peer& peer, ArrayView<const std::uint8_t> data)
@@ -8414,6 +8692,9 @@ namespace Jazz2::Multiplayer
 
 			remoteActor->AssignMetadata(flags, state, metadataPath, anim, rotation, scaleX, scaleY, rendererType, blendingPreset);
 			remoteActor->SyncLightsWithServer(lights);
+			if (!_delaysPackets) {
+				remoteActor->ShowAsShot(metadataPath);
+			}
 
 			{
 				std::unique_lock lock(_lock);
@@ -8426,7 +8707,7 @@ namespace Jazz2::Multiplayer
 					const PendingActorUpdate& pending = pendingIt->second;
 					if (_lastUpdated - pending.Update <= MaxPendingAge) {
 						if (pending.HasPosition) {
-							remoteActor->SyncPositionWithServer(pending.Pos, StateInterpolationBuffer::Now());
+							remoteActor->SyncPositionWithServer(pending.Pos, _delaysPackets ? StateInterpolationBuffer::Now() : pending.SentTime);
 						}
 						if (pending.HasAnimation) {
 							remoteActor->SyncAnimationWithServer(pending.Animation, (pending.Flags & 0x08) != 0);
@@ -8635,6 +8916,7 @@ namespace Jazz2::Multiplayer
 				break;
 			}
 			update.Update = now;
+			update.SentTime = sentTime;
 
 			auto it = _remoteActors.find(actorId);
 			if (it != _remoteActors.end()) {
@@ -8661,6 +8943,7 @@ namespace Jazz2::Multiplayer
 					if (!update.HasPosition && previous.HasPosition) {
 						pendingIt->second.HasPosition = true;
 						pendingIt->second.Pos = previous.Pos;
+						pendingIt->second.SentTime = previous.SentTime;
 					}
 					if (!update.HasAnimation && previous.HasAnimation) {
 						pendingIt->second.HasAnimation = true;
@@ -9008,8 +9291,7 @@ namespace Jazz2::Multiplayer
 				LOGW("[MP] ServerPacketType::SyncScoreboard - Malformed packet");
 				return true;
 			}
-			score.Name = String(NoInit, nameLength);
-			packet.Read(score.Name.data(), nameLength);
+			score.Name = ReadString(packet, nameLength);
 			score.IsLocal = false;
 			actorIds.push_back(actorId);
 			scoreboard.push_back(Death::move(score));
@@ -9054,8 +9336,7 @@ namespace Jazz2::Multiplayer
 				LOGW("[MP] ServerPacketType::SyncRoundResults - Malformed packet");
 				return true;
 			}
-			result.Name = String(NoInit, nameLength);
-			packet.Read(result.Name.data(), nameLength);
+			result.Name = ReadString(packet, nameLength);
 			result.IsLocal = false;
 			results.push_back(Death::move(result));
 		}
@@ -10357,11 +10638,12 @@ namespace Jazz2::Multiplayer
 
 	float MpLevelHandler::GetMaxPlausibleSpeed() const
 	{
-		// Per axis, and it depends on the physics: Reforged clamps the speed to 16 and boosted states stay well under 32.
+		// Per axis, and it depends on the physics: Reforged clamps the speed to 16 and boosted states stay well under 32,
+		// but a sucker tube is allowed up to the limit of the original in both modes.
 		// Outside Reforged, both axes are clamped to the original's own limit (37.33, which a blue spring reaches on either
 		// axis), a pole assigns its launch bonus on top of what the player arrived with for the one tick before that
 		// clamp, and Lori's sidekick (49.29) is exempt from it but stays under both.
-		constexpr float MaxPlausibleSpeedReforged = 32.0f;
+		constexpr float MaxPlausibleSpeedReforged = Actors::Player::LegacyVerticalSpeedLimit + 1.0f;
 		constexpr float MaxPlausibleSpeedLegacy = Actors::Player::LegacyVerticalSpeedLimit + Actors::Player::LegacyPoleLaunchBonus + 1.0f;
 		return (IsReforged() ? MaxPlausibleSpeedReforged : MaxPlausibleSpeedLegacy);
 	}
@@ -10369,14 +10651,14 @@ namespace Jazz2::Multiplayer
 	void MpLevelHandler::ReportCheatViolation(const Peer& peer, PeerDescriptor& peerDesc, CheatViolation type, float weight, StringView details)
 	{
 		auto& antiCheat = peerDesc.AntiCheat;
-		if (antiCheat.Kicked) {
+		if (antiCheat.Kicked || _networkManager->GetServerConfiguration().AntiCheat == AntiCheatMode::Disabled) {
 			return;
 		}
 
 		std::uint64_t nowMs = GetAntiCheatTimeMs();
 		if (antiCheat.SuspicionUpdatedMs != 0) {
 			float elapsedSecs = (nowMs - antiCheat.SuspicionUpdatedMs) / 1000.0f;
-			antiCheat.Suspicion = std::max(antiCheat.Suspicion - elapsedSecs * AntiCheatDecayPerSec, 0.0f);
+			antiCheat.Suspicion = std::max(antiCheat.Suspicion - elapsedSecs * PeerDescriptor::SuspicionDecayPerSec, 0.0f);
 		}
 		antiCheat.SuspicionUpdatedMs = nowMs;
 
@@ -10402,7 +10684,12 @@ namespace Jazz2::Multiplayer
 		switch (type) {
 			case CheatViolation::ImplausibleSpeed: typeName = "Implausible speed"_s; break;
 			case CheatViolation::ImplausibleMovement: typeName = "Implausible movement"_s; break;
+			case CheatViolation::PassedThroughWall: typeName = "Passed through a wall"_s; break;
+			case CheatViolation::Flying: typeName = "Flying"_s; break;
 			case CheatViolation::ClockSpeedup: typeName = "Sped up game clock"_s; break;
+			case CheatViolation::ShortTeleport: typeName = "Teleported a short distance"_s; break;
+			case CheatViolation::MovedFrozen: typeName = "Moved while frozen"_s; break;
+			case CheatViolation::WithheldUpdates: typeName = "Withheld its position"_s; break;
 			case CheatViolation::WarpMismatch: typeName = "Warp acknowledged at a wrong position"_s; break;
 			default: typeName = "Unknown violation"_s; break;
 		}
@@ -10414,15 +10701,6 @@ namespace Jazz2::Multiplayer
 		LOGW("[AC] {} from player {} \"{}\" [{}] ({}) - suspicion {:.1f}, {} violation(s) in {} s, ping {} ms",
 			typeName, playerIndex, peerDesc.PlayerName, peer, details, antiCheat.Suspicion, antiCheat.IncidentViolations,
 			incidentMs / 1000, rttMs);
-
-		auto notifyConsoleAndAdmins = [this, &peer](StringView message) {
-			SendMessage(Peer{}, UI::MessageLevel::Warning, message);
-			for (auto& [otherPeer, otherPeerDesc] : _networkManager->GetPeers()) {
-				if (otherPeerDesc->IsAdmin() && otherPeerDesc->RemotePeer && otherPeerDesc->RemotePeer != peer) {
-					SendMessage(otherPeerDesc->RemotePeer, UI::MessageLevel::Warning, message);
-				}
-			}
-		};
 
 		char message[256];
 
@@ -10438,8 +10716,9 @@ namespace Jazz2::Multiplayer
 					playerIndex, peerDesc.PlayerName, peer, typeName, antiCheat.Suspicion);
 
 				std::size_t length = formatInto(message, "\f[c:#d0705d]{}\f[/c] was kicked by the anti-cheat ({})", peerDesc.PlayerName, typeName);
-				notifyConsoleAndAdmins({ message, length });
+				NotifyConsoleAndAdmins(peer, { message, length });
 
+				_networkManager->RememberSuspicion(peerDesc, antiCheat.Suspicion, true);
 				_networkManager->Kick(peer, Reason::CheatingDetected);
 				return;
 			}
@@ -10452,7 +10731,7 @@ namespace Jazz2::Multiplayer
 
 			std::size_t length = formatInto(message, "\f[c:#d0705d]{}\f[/c] is suspected of cheating ({}, {} violations in {} s)",
 				peerDesc.PlayerName, typeName, antiCheat.IncidentViolations, incidentMs / 1000);
-			notifyConsoleAndAdmins({ message, length });
+			NotifyConsoleAndAdmins(peer, { message, length });
 		}
 	}
 
@@ -10476,7 +10755,22 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
-		if (antiCheat.ClockPrevMinOffset != INT64_MAX) {
+		if (_networkManager->GetServerConfiguration().AntiCheat != AntiCheatMode::Strict) {
+			// A connection that suddenly gets better looks the same for a moment, so only the time that can't be explained
+			// by any latency counts. The base is taken anew after that, so it has to be gained again every time.
+			if (antiCheat.ClockBaseOffset == INT64_MAX || serverNowMs - antiCheat.ClockBaseMs >= AntiCheatClockBaseMs) {
+				antiCheat.ClockBaseOffset = antiCheat.ClockWindowMinOffset;
+				antiCheat.ClockBaseMs = serverNowMs;
+			}
+			std::int64_t gainMs = antiCheat.ClockBaseOffset - antiCheat.ClockWindowMinOffset;
+			if (gainMs >= AntiCheatClockMaxGainMs) {
+				char details[64];
+				std::size_t length = formatInto(details, "client clock gained {} ms in {} s", gainMs, (serverNowMs - antiCheat.ClockBaseMs) / 1000);
+				antiCheat.ClockBaseOffset = antiCheat.ClockWindowMinOffset;
+				antiCheat.ClockBaseMs = serverNowMs;
+				ReportCheatViolation(peer, peerDesc, CheatViolation::ClockSpeedup, 4.0f, { details, length });
+			}
+		} else if (antiCheat.ClockPrevMinOffset != INT64_MAX) {
 			std::int64_t driftMs = antiCheat.ClockPrevMinOffset - antiCheat.ClockWindowMinOffset;
 			if (driftMs > AntiCheatClockDriftToleranceMs) {
 				char details[64];
@@ -10490,7 +10784,599 @@ namespace Jazz2::Multiplayer
 		antiCheat.ClockWindowStartMs = serverNowMs;
 	}
 
-	bool MpLevelHandler::IsPlausibleClientWarp(Vector2f from, Vector2f to, float reach, WarpFlags& flags)
+	void MpLevelHandler::ReportMoveViolation(const Peer& peer, PeerDescriptor& peerDesc, const MovementVerdict& verdict, Vector2f from, Vector2f to, std::uint64_t nowMs, float maxWeight)
+	{
+		// Not the current time, updates that already wait for the main thread arrived before it
+		peerDesc.AntiCheat.MoveViolationMs = nowMs;
+
+		CheatViolation type;
+		float weight;
+		char details[96];
+		std::size_t length;
+		switch (verdict.Violation) {
+			default:
+			case MovementViolation::TooFast:
+				type = CheatViolation::ImplausibleMovement;
+				weight = 1.0f + std::min(verdict.Amount / 256.0f, 3.0f);
+				length = formatInto(details, "moved {}, {} px, {} px over the limit", (std::int32_t)(to.X - from.X),
+					(std::int32_t)(to.Y - from.Y), (std::int32_t)verdict.Amount);
+				break;
+			case MovementViolation::ThroughWall:
+				type = CheatViolation::PassedThroughWall;
+				weight = 1.5f;
+				length = formatInto(details, "to {}, {}, distance {} px", (std::int32_t)to.X, (std::int32_t)to.Y,
+					(std::int32_t)verdict.Amount);
+				break;
+			case MovementViolation::InsideWall:
+				type = CheatViolation::PassedThroughWall;
+				weight = 1.0f;
+				length = formatInto(details, "at {}, {}, inside for {} ms", (std::int32_t)to.X, (std::int32_t)to.Y,
+					(std::int32_t)verdict.Amount);
+				break;
+			case MovementViolation::Flying:
+				type = CheatViolation::Flying;
+				weight = 0.5f;
+				length = formatInto(details, "at {}, {}, not falling for {} ms", (std::int32_t)to.X, (std::int32_t)to.Y,
+					(std::int32_t)verdict.Amount);
+				break;
+			case MovementViolation::Jump:
+				type = CheatViolation::ShortTeleport;
+				weight = 2.0f;
+				length = formatInto(details, "moved {}, {} px at once", (std::int32_t)(to.X - from.X),
+					(std::int32_t)(to.Y - from.Y));
+				break;
+			case MovementViolation::MovedFrozen:
+				type = CheatViolation::MovedFrozen;
+				weight = 2.0f;
+				length = formatInto(details, "moved {} px", (std::int32_t)verdict.Amount);
+				break;
+		}
+		if (verdict.IsAfterStall) {
+			weight *= 0.5f;
+		}
+		ReportCheatViolation(peer, peerDesc, type, std::min(weight, maxWeight), { details, length });
+	}
+
+	const Scripting::PlayerMoves* MpLevelHandler::GetScriptPlayerMoves()
+	{
+#if defined(WITH_ANGELSCRIPT)
+		if (_scripts == nullptr) {
+			return nullptr;
+		}
+
+		if (_scriptPlayerMovesRevision != _scripts->GetPlayerMovesRevision()) {
+			_scriptPlayerMovesRevision = _scripts->GetPlayerMovesRevision();
+			const Scripting::PlayerMoves& moves = _scripts->GetPlayerMoves();
+			_scriptPlayerMoves = (moves.IsEmpty() ? nullptr : &moves);
+			_scriptCallbackTiles.clear();
+			std::size_t callbackCount = 0;
+			for (const auto& source : moves.Sources) {
+				if (source.CallbackId != Scripting::PlayerMoveSource::AnyTime) {
+					callbackCount++;
+				}
+			}
+			if (callbackCount > 0 && _eventMap != nullptr) {
+				_eventMap->ForEachEvent([&](Events::EventMap::EventTile& event, std::int32_t x, std::int32_t y) {
+					if (event.Event == EventType::AreaCallback) {
+						for (const auto& source : moves.Sources) {
+							if (source.CallbackId == std::int32_t(event.EventParams[0])) {
+								_scriptCallbackTiles.push_back({ Vector2i(x, y), source.CallbackId });
+							}
+						}
+					}
+					return true;
+				}, true);
+			}
+			if (_scriptPlayerMoves != nullptr && _isServer && !_isLocalSession &&
+				_networkManager->GetServerConfiguration().AntiCheat != AntiCheatMode::Disabled) {
+				std::size_t targetCount = 0;
+				for (const auto& source : moves.Sources) {
+					targetCount += source.Targets.size();
+				}
+				LOGI("[AC] Level script influences the movement of players (flags: 0x{:.2x}, places: {}, callbacks: {}, tiles with them: {})",
+					(std::uint32_t)moves.AllFlags, targetCount, callbackCount, _scriptCallbackTiles.size());
+			}
+		}
+		return _scriptPlayerMoves;
+#else
+		return nullptr;
+#endif
+	}
+
+	void MpLevelHandler::TrackScriptCallbacks(AntiCheatState& antiCheat, Vector2f from, Vector2f to, std::uint64_t elapsedMs, std::uint64_t nowMs) const
+	{
+		constexpr float TileSize = (float)Tiles::TileSet::DefaultTileSize;
+		constexpr std::uint64_t MaxElapsedMs = 10000;
+
+		// The way isn't known, so any one that could be reached counts. A move longer than that isn't from the way to its end.
+		float reach = AntiCheatCallbackDistance + GetMaxPlausibleSpeed() * FrameTimer::FramesPerSecond * std::min(elapsedMs, MaxElapsedMs) / 1000.0f;
+		bool isReachable = ((to - from).SqrLength() <= reach * reach);
+		for (const auto& tile : _scriptCallbackTiles) {
+			auto isNear = [&](Vector2f pos, float distance) {
+				Vector2f nearest = Vector2f(std::clamp(pos.X, tile.Pos.X * TileSize, (tile.Pos.X + 1) * TileSize),
+					std::clamp(pos.Y, tile.Pos.Y * TileSize, (tile.Pos.Y + 1) * TileSize));
+				return ((nearest - pos).SqrLength() <= distance * distance);
+			};
+			if (!isNear(from, reach) && (!isReachable || !isNear(to, AntiCheatCallbackDistance))) {
+				continue;
+			}
+			bool found = false;
+			for (auto& callback : antiCheat.ScriptCallbacks) {
+				if (callback.CallbackId == tile.CallbackId) {
+					callback.TouchedMs = nowMs;
+					found = true;
+					break;
+				}
+			}
+			if (!found) {
+				antiCheat.ScriptCallbacks.push_back({ tile.CallbackId, nowMs });
+			}
+		}
+	}
+
+	MpLevelHandler::ScriptMoveMatch MpLevelHandler::MatchScriptMove(const AntiCheatState& antiCheat, Vector2f from, Vector2f to, std::uint64_t elapsedMs, std::uint64_t nowMs) const
+	{
+#if defined(WITH_ANGELSCRIPT)
+		using Scripting::PlayerMoveFlags;
+		using TargetType = Scripting::PlayerMoveTarget::TargetType;
+		constexpr float TileSize = (float)Tiles::TileSet::DefaultTileSize;
+
+		if (_scriptPlayerMoves == nullptr) {
+			return ScriptMoveMatch::None;
+		}
+
+		// The player could continue from the target in the meantime
+		float distance = AntiCheatWarpTargetDistance + GetMaxPlausibleSpeed() * FrameTimer::FramesPerSecond * elapsedMs / 1000.0f;
+		Vector2f diff = to - from;
+		bool hasSameX = (std::abs(diff.X) <= distance);
+		bool hasSameY = (std::abs(diff.Y) <= distance);
+
+		// Moves that end at a known place, and the ones that depend on where the player was before
+		struct KnownMove {
+			Scripting::PlayerMoveTarget Target;
+			ScriptMoveMatch Match;
+		};
+		SmallVector<KnownMove, 16> relativeMoves;
+		SmallVector<std::pair<Vector2f, ScriptMoveMatch>, 16> starts;
+		SmallVector<Vector2f, 16> warpTargets;
+		starts.push_back({ from, ScriptMoveMatch::Triggered });
+
+		ScriptMoveMatch result = ScriptMoveMatch::None;
+		for (const auto& source : _scriptPlayerMoves->Sources) {
+			ScriptMoveMatch known = ScriptMoveMatch::KnownPosition, any = ScriptMoveMatch::AnyPosition;
+			if (source.CallbackId != Scripting::PlayerMoveSource::AnyTime) {
+				bool isTouched = false;
+				for (const auto& callback : antiCheat.ScriptCallbacks) {
+					if (callback.CallbackId == source.CallbackId && nowMs - callback.TouchedMs <= AntiCheatCallbackMs) {
+						isTouched = true;
+						break;
+					}
+				}
+				if (!isTouched) {
+					continue;
+				}
+				known = any = ScriptMoveMatch::Triggered;
+			}
+
+			auto hasFlag = [&source](PlayerMoveFlags flag) {
+				return ((source.Flags & flag) == flag);
+			};
+			if (hasFlag(PlayerMoveFlags::Carries) && antiCheat.CarriedMs != 0 && nowMs - antiCheat.CarriedMs <= AntiCheatCarriedMs) {
+				return ScriptMoveMatch::Triggered;
+			}
+
+			// Each axis can be set separately
+			bool matchesX = false, matchesY = false, matches = false;
+			for (const auto& target : source.Targets) {
+				switch (target.Type) {
+					case TargetType::Tile:
+						starts.push_back({ Vector2f(target.X * TileSize, target.Y * TileSize), known });
+						break;
+					case TargetType::Warp:
+					case TargetType::AnyWarp:
+						warpTargets.clear();
+						_eventMap->GetWarpTargets(target.Type == TargetType::Warp ? std::int32_t(target.X) : -1, warpTargets);
+						for (Vector2f pos : warpTargets) {
+							starts.push_back({ pos, known });
+						}
+						break;
+					default:
+						relativeMoves.push_back({ target, known });
+						break;
+				}
+				switch (target.Type) {
+					case TargetType::Tile:
+						matches |= ((to - Vector2f(target.X * TileSize, target.Y * TileSize)).SqrLength() <= distance * distance);
+						break;
+					case TargetType::Warp:
+						matches |= _eventMap->IsNearWarpTarget(std::uint32_t(target.X), to, distance);
+						break;
+					case TargetType::AnyWarp:
+						for (std::uint32_t id = 0; id <= UINT8_MAX && !matches; id++) {
+							matches = _eventMap->IsNearWarpTarget(id, to, distance);
+						}
+						break;
+					case TargetType::Offset: {
+						// It could be done several times since the last update
+						constexpr std::int32_t MaxRepeats = 8;
+						for (std::int32_t i = 1; i <= MaxRepeats; i++) {
+							matches |= ((diff - Vector2f(target.X, target.Y) * float(i)).SqrLength() <= distance * distance);
+						}
+						break;
+					}
+					case TargetType::PositionX:
+						matchesX |= (std::abs(to.X - target.X) <= distance);
+						break;
+					case TargetType::PositionY:
+						matchesY |= (std::abs(to.Y - target.Y) <= distance);
+						break;
+				}
+			}
+			if (matches || (matchesX && (matchesY || hasSameY)) || (matchesY && hasSameX)) {
+				result = std::max(result, known);
+			}
+
+			bool hasAnyX = hasFlag(PlayerMoveFlags::AnyPositionX), hasAnyY = hasFlag(PlayerMoveFlags::AnyPositionY);
+			if (hasFlag(PlayerMoveFlags::AnyPosition) || (hasAnyX && (hasAnyY || matchesY || hasSameY)) || (hasAnyY && (matchesX || hasSameX))) {
+				result = std::max(result, any);
+			}
+		}
+		if (result != ScriptMoveMatch::None) {
+			return result;
+		}
+
+		// If an update gets lost, there can be several moves in the next one, for example a warp and a shift after it. It
+		// happens rarely and only something that would be a violation gets here, but the number of combinations is limited.
+		constexpr std::size_t MaxCombinations = 20000;
+		std::size_t combinations = 0;
+		auto apply = [](const Scripting::PlayerMoveTarget& target, Vector2f pos) {
+			return (target.Type == TargetType::PositionX ? Vector2f(target.X, pos.Y)
+				: (target.Type == TargetType::PositionY ? Vector2f(pos.X, target.Y) : pos + Vector2f(target.X, target.Y)));
+		};
+		for (const auto& [start, startMatch] : starts) {
+			for (const auto& first : relativeMoves) {
+				Vector2f pos = apply(first.Target, start);
+				ScriptMoveMatch match = std::min(startMatch, first.Match);
+				if ((to - pos).SqrLength() <= distance * distance) {
+					result = std::max(result, match);
+				}
+				for (const auto& second : relativeMoves) {
+					if ((to - apply(second.Target, pos)).SqrLength() <= distance * distance) {
+						result = std::max(result, std::min(match, second.Match));
+					}
+				}
+				combinations += relativeMoves.size() + 1;
+				if (result == ScriptMoveMatch::Triggered || combinations > MaxCombinations) {
+					return result;
+				}
+			}
+		}
+		return result;
+#else
+		return ScriptMoveMatch::None;
+#endif
+	}
+
+	bool MpLevelHandler::ReviewUnexplainedMoves(const Peer& peer, PeerDescriptor& peerDesc, std::uint64_t nowMs, Vector2f& returnPos)
+	{
+		auto& moves = peerDesc.AntiCheat.UnexplainedMoves;
+		if (moves.empty() || nowMs - moves[0].TimeMs < AntiCheatReviewMs) {
+			return false;
+		}
+
+		// The server had enough time to make the same move, see SuspendPlayerUpdates()
+		AntiCheatState::UnexplainedMove move = moves[0];
+		moves.erase(moves.begin());
+#if defined(WITH_ANGELSCRIPT)
+		if (Scripting::PlayerScriptSandbox* sandbox = GetScriptSandbox(peerDesc, peerDesc.Player)) {
+			bool isWall = (move.Verdict.Violation == MovementViolation::ThroughWall || move.Verdict.Violation == MovementViolation::InsideWall);
+			float distance = AntiCheatWarpTargetDistance + GetMaxPlausibleSpeed() * FrameTimer::FramesPerSecond * move.Verdict.ElapsedMs / 1000.0f;
+			float excess = (move.Verdict.Violation == MovementViolation::TooFast ? move.Verdict.Amount : -1.0f);
+			if (sandbox->ExplainsMove(move.From, move.To, distance, excess, move.TimeMs) || (isWall && sandbox->ExplainsWalls(move.TimeMs))) {
+				return false;
+			}
+			if (move.IsPossible) {
+				// The sandbox doesn't have to be right. If it can't explain moves of more players again and again, most likely
+				// it's wrong, but a single one can happen to anybody with a bad connection.
+				std::size_t missCount = 0;
+				bool isKnown = false;
+				for (std::size_t i = 0; i < _scriptSandboxMisses.size(); ) {
+					ScriptSandboxMiss& miss = _scriptSandboxMisses[i];
+					if (nowMs > miss.LastMs + AntiCheatSandboxMissMs) {
+						_scriptSandboxMisses.erase(&miss);
+						continue;
+					}
+					if (miss.ClientID == peerDesc.ClientID) {
+						miss.Count++;
+						miss.LastMs = nowMs;
+						isKnown = true;
+					}
+					if (miss.Count >= AntiCheatSandboxMissCount) {
+						missCount++;
+					}
+					i++;
+				}
+				if (!isKnown) {
+					_scriptSandboxMisses.push_back({ peerDesc.ClientID, 1, nowMs });
+				}
+				if (missCount >= 2 && missCount * 2 >= _players.size()) {
+					LOGI("[AC] Level script moves players in a different way than expected, it won't be checked anymore");
+					_isScriptSandboxTrusted = false;
+					return false;
+				}
+				ReportMoveViolation(peer, peerDesc, move.Verdict, move.From, move.To, nowMs, AntiCheatScriptMoveWeight);
+				if (_networkManager->GetServerConfiguration().AntiCheat != AntiCheatMode::Strict || !move.CanBeReturned ||
+					!move.Verdict.IsRejected() || peerDesc.AntiCheat.Suspicion < AntiCheatNotifyThreshold) {
+					// It may be a coincidence unless it happens again
+					return false;
+				}
+				moves.clear();
+				returnPos = move.From;
+				return true;
+			}
+		} else if (move.IsPossible) {
+			return false;
+		}
+#endif
+		ReportMoveViolation(peer, peerDesc, move.Verdict, move.From, move.To, nowMs);
+		if (!move.CanBeReturned || !move.Verdict.IsRejected()) {
+			return false;
+		}
+		// The other ones followed after this one
+		moves.clear();
+		returnPos = move.From;
+		return true;
+	}
+
+	Scripting::PlayerScriptSandbox* MpLevelHandler::GetScriptSandbox(const PeerDescriptor& peerDesc, Actors::Player* player)
+	{
+#if defined(WITH_ANGELSCRIPT)
+		AntiCheatMode antiCheatMode = _networkManager->GetServerConfiguration().AntiCheat;
+		if (antiCheatMode < AntiCheatMode::Balanced || !_isScriptSandboxTrusted || _scripts == nullptr || player == nullptr) {
+			return nullptr;
+		}
+		const Scripting::PlayerMoves* scriptMoves = GetScriptPlayerMoves();
+		if (scriptMoves == nullptr || !scriptMoves->CanBeRepeated || (scriptMoves->HasUnknownInputs && antiCheatMode != AntiCheatMode::Strict)) {
+			return nullptr;
+		}
+
+		using Scripting::PlayerMoveFlags;
+		constexpr PlayerMoveFlags PositionFlags = PlayerMoveFlags::AnyPosition | PlayerMoveFlags::AnyPositionX | PlayerMoveFlags::AnyPositionY;
+		bool isNeeded = false;
+		for (const auto& source : scriptMoves->Sources) {
+			if (source.CallbackId == Scripting::PlayerMoveSource::AnyTime) {
+				isNeeded |= (!source.Targets.empty() || (source.Flags & PositionFlags) != PlayerMoveFlags::None ||
+					(antiCheatMode == AntiCheatMode::Strict && (source.Flags & PlayerMoveFlags::Walls) == PlayerMoveFlags::Walls));
+			}
+		}
+		if (!isNeeded) {
+			return nullptr;
+		}
+		Scripting::PlayerScriptSandbox* sandbox = _scripts->GetPlayerSandbox(player, peerDesc.ClientID);
+		if (sandbox != nullptr && !sandbox->HasTriggers()) {
+			std::uint32_t triggers = 0;
+			for (std::int32_t id = 0; id < Tiles::TileMap::TriggerCount; id++) {
+				if (GetTriggerStateForPeer(peerDesc, (std::uint8_t)id, _tileMap->GetTrigger((std::uint8_t)id))) {
+					triggers |= (1u << id);
+				}
+			}
+			sandbox->SetTriggers(triggers);
+		}
+		return (sandbox != nullptr && sandbox->IsRunning() ? sandbox : nullptr);
+#else
+		return nullptr;
+#endif
+	}
+
+	MovementContext MpLevelHandler::GetMovementContext(const Peer& peer, RemotePlayerOnServer* player)
+	{
+		constexpr float MinExternalForce = 1.0f;
+
+		MovementContext context;
+		context.TileMap = _tileMap.get();
+		context.EventMap = _eventMap.get();
+		// A pole launch or Lori's sidekick are faster outside Reforged, but only for one frame or a short fixed distance, which is
+		// covered by what is allowed at once, so nothing can keep a higher speed than this one
+		context.MaxSpeed = Actors::Player::LegacyVerticalSpeedLimit + 1.0f;
+		context.WaterLevel = std::min(GetWaterLevel(), GetPlayerWaterLevel());
+		context.RoundTripTimeMs = _networkManager->GetRoundTripTimeMs(peer);
+		AntiCheatMode antiCheatMode = _networkManager->GetServerConfiguration().AntiCheat;
+		context.UseSurroundings = (antiCheatMode >= AntiCheatMode::Balanced);
+		context.IsStrict = (antiCheatMode == AntiCheatMode::Strict);
+#if defined(WITH_ANGELSCRIPT)
+		if (const Scripting::PlayerMoves* scriptMoves = GetScriptPlayerMoves()) {
+			// What a callback event changed can last, so it applies for the rest of the level
+			using Scripting::PlayerMoveFlags;
+			PlayerMoveFlags flags = PlayerMoveFlags::None;
+			Scripting::PlayerScriptSandbox* sandbox = (context.IsStrict ? GetScriptSandbox(*player->GetPeerDescriptor(), player) : nullptr);
+			for (const auto& source : scriptMoves->Sources) {
+				if (source.CallbackId == Scripting::PlayerMoveSource::AnyTime && sandbox != nullptr) {
+					// Long moves are compared with what the script did, see ReviewUnexplainedMoves()
+					flags |= (source.Flags & (PlayerMoveFlags::Speed | PlayerMoveFlags::Carries | PlayerMoveFlags::Water | PlayerMoveFlags::Events));
+					if (sandbox->ExplainsWalls(GetAntiCheatTimeMs())) {
+						flags |= (source.Flags & PlayerMoveFlags::Walls);
+					}
+					context.HasScriptedFall = true;
+					continue;
+				}
+				bool canHappen = (source.CallbackId == Scripting::PlayerMoveSource::AnyTime);
+				for (const auto& callback : player->GetPeerDescriptor()->AntiCheat.ScriptCallbacks) {
+					canHappen |= (callback.CallbackId == source.CallbackId);
+				}
+				if (canHappen) {
+					flags |= source.Flags;
+				}
+			}
+			constexpr PlayerMoveFlags PositionFlags = PlayerMoveFlags::AnyPosition | PlayerMoveFlags::AnyPositionX |
+				PlayerMoveFlags::AnyPositionY | PlayerMoveFlags::Carries;
+			context.HasScriptedSpeed = ((flags & (PositionFlags | PlayerMoveFlags::Speed)) != PlayerMoveFlags::None);
+			context.HasScriptedWalls = ((flags & (PositionFlags | PlayerMoveFlags::Walls)) != PlayerMoveFlags::None);
+			context.HasScriptedFall |= (flags != PlayerMoveFlags::None);
+		}
+#endif
+
+		bool isRiding = (player->_activeModifier != Actors::Player::Modifier::None || player->IsBird() || player->_flyCheatActive);
+		context.IsBoosted = (isRiding || player->_currentSpecialMove == Actors::Player::SpecialMoveType::Sidekick || player->_inTubeTime > 0.0f ||
+			player->_isAttachedToPole || player->_hPoleCarry || std::abs(player->_externalForce.X) > MinExternalForce ||
+			std::abs(player->_externalForce.Y) > MinExternalForce);
+		context.IsHeld = (isRiding || player->_suspendType != SuspendType::None || player->_carryingObject != nullptr || player->_inWater ||
+			player->_levelExiting != Actors::Player::LevelExitingState::None);
+		context.IsNoclip = (!player->GetState(Actors::ActorState::CollideWithTileset) || player->_noclipCarryLeft > 0.0f);
+
+		context.HasDirectionKey = (player->PressedKeys & ((1ull << (std::int32_t)PlayerAction::Left) | (1ull << (std::int32_t)PlayerAction::Right))) != 0;
+
+		// The client gets to know about it later and is ahead when it ends, and if it holds the key that thaws it sooner,
+		// it isn't known when exactly it did
+		auto& antiCheat = player->GetPeerDescriptor()->AntiCheat;
+		context.IsFrozen = (player->_frozenTimeLeft > 0.0f && antiCheat.FrozenSinceMs != 0 &&
+			(player->PressedKeys & (1ull << (std::int32_t)PlayerAction::Fire)) == 0 &&
+			GetAntiCheatTimeMs() - antiCheat.FrozenSinceMs >= AntiCheatFrozenGraceMs + 2 * context.RoundTripTimeMs);
+
+		context.HasObjectNear = [this, player](Vector2f pos) {
+			constexpr float Distance = 80.0f;
+			bool found = false;
+			FindCollisionActorsByAABB(player, AABBf(pos.X - Distance, pos.Y - Distance, pos.X + Distance, pos.Y + Distance), [&](Actors::ActorBase* actor) {
+				if (runtime_cast<Actors::Weapons::ShotBase>(actor) != nullptr || runtime_cast<Actors::Collectibles::CollectibleBase>(actor) != nullptr) {
+					return true;
+				}
+				if (runtime_cast<Actors::Player>(actor) != nullptr) {
+					// Players can only be stood on
+					Vector2f diff = actor->GetPos() - pos;
+					if (std::abs(diff.X) > 40.0f || diff.Y < 0.0f) {
+						return true;
+					}
+				}
+				found = true;
+				return false;
+			});
+			return found;
+		};
+		return context;
+	}
+
+	void MpLevelHandler::NotifyConsoleAndAdmins(const Peer& exceptPeer, StringView message)
+	{
+		SendMessage(Peer{}, UI::MessageLevel::Warning, message);
+		for (auto& [otherPeer, otherPeerDesc] : _networkManager->GetPeers()) {
+			if (otherPeerDesc->IsAdmin() && otherPeerDesc->RemotePeer && otherPeerDesc->RemotePeer != exceptPeer) {
+				SendMessage(otherPeerDesc->RemotePeer, UI::MessageLevel::Warning, message);
+			}
+		}
+	}
+
+	bool MpLevelHandler::TrackUpdateArrival(AntiCheatState& antiCheat, std::uint64_t arrivedMs)
+	{
+		std::uint64_t elapsedMs = (antiCheat.UpdateArrivedMs != 0 && arrivedMs > antiCheat.UpdateArrivedMs ? arrivedMs - antiCheat.UpdateArrivedMs : 0);
+		bool isAfterGap = (elapsedMs >= AntiCheatGapMs);
+		if (isAfterGap) {
+			antiCheat.GapEndMs = arrivedMs;
+			antiCheat.GapLengthMs = elapsedMs;
+			// Everything held up by the connection arrives at once, so the keys have to be from the middle of the gap
+			if (antiCheat.KeysInGapMs != 0 && arrivedMs < antiCheat.KeysInGapMs + AntiCheatKeysInGapMs) {
+				antiCheat.KeysInGapMs = 0;
+			}
+		} else if (antiCheat.GapLengthMs == 0) {
+			antiCheat.KeysInGapMs = 0;
+		}
+		antiCheat.UpdateArrivedMs = std::max(antiCheat.UpdateArrivedMs, arrivedMs);
+		return isAfterGap;
+	}
+
+	void MpLevelHandler::CheckConnectionGaps(const Peer& peer, PeerDescriptor& peerDesc, Vector2f pos, std::uint64_t nowMs)
+	{
+		auto& antiCheat = peerDesc.AntiCheat;
+		if (antiCheat.GapLengthMs == 0 || nowMs < antiCheat.GapEndMs + AntiCheatGapEvaluateMs) {
+			// The updates from the gap may be still coming one after another
+			return;
+		}
+
+		std::uint64_t gapLengthMs = antiCheat.GapLengthMs;
+		bool isWithheld = (antiCheat.KeysInGapMs != 0);
+		antiCheat.GapLengthMs = 0;
+		antiCheat.KeysInGapMs = 0;
+
+		float distance = (pos - antiCheat.GapStartPos).Length();
+		if (distance < AntiCheatGapMinDistance) {
+			return;
+		}
+
+		if (isWithheld) {
+			// Both are sent by the same thread and through the same channel, so an unmodified client always sends both
+			char details[64];
+			std::size_t length = formatInto(details, "moved {} px in {} ms, but sent only keys", (std::int32_t)distance, gapLengthMs);
+			ReportCheatViolation(peer, peerDesc, CheatViolation::WithheldUpdates, 2.0f, { details, length });
+			return;
+		}
+
+		std::uint32_t rttMs = _networkManager->GetRoundTripTimeMs(peer);
+		if (rttMs >= AntiCheatGapMaxRttMs) {
+			return;
+		}
+		for (auto& [otherPeer, otherPeerDesc] : _networkManager->GetPeers()) {
+			if (otherPeerDesc.get() != &peerDesc && otherPeerDesc->AntiCheat.GapEndMs != 0) {
+				std::int64_t diffMs = (std::int64_t)otherPeerDesc->AntiCheat.GapEndMs - (std::int64_t)antiCheat.GapEndMs;
+				if (diffMs > -(std::int64_t)AntiCheatGapMs && diffMs < (std::int64_t)AntiCheatGapMs) {
+					// More players at once, so it's rather the server or its connection
+					return;
+				}
+			}
+		}
+
+		if (antiCheat.GapCount == 0 || nowMs - antiCheat.GapWindowStartMs > AntiCheatGapWindowMs) {
+			antiCheat.GapWindowStartMs = nowMs;
+			antiCheat.GapCount = 0;
+		}
+		antiCheat.GapCount++;
+		if (antiCheat.GapCount < AntiCheatGapNotifyCount) {
+			return;
+		}
+
+		// It can't be told apart from a bad connection, so it never adds to the suspicion, only a human can judge it
+		LOGW("[AC] Player {} \"{}\" [{}] keeps moving in connection dropouts, {} in {} s, ping {} ms (not counted)", peerDesc.Player->_playerIndex,
+			peerDesc.PlayerName, peer, antiCheat.GapCount, (nowMs - antiCheat.GapWindowStartMs) / 1000, rttMs);
+		char message[256];
+		std::size_t length = formatInto(message, "\f[c:#d0705d]{}\f[/c] has a bad connection or uses a lag switch ({} dropouts in {} s, ping {} ms)",
+			peerDesc.PlayerName, antiCheat.GapCount, (nowMs - antiCheat.GapWindowStartMs) / 1000, rttMs);
+		NotifyConsoleAndAdmins(peer, { message, length });
+		antiCheat.GapCount = 0;
+	}
+
+	void MpLevelHandler::SuspendPlayerUpdates(PeerDescriptor& peerDesc, Vector2f pos, bool isCorrection)
+	{
+		peerDesc.LastUpdated = UINT64_MAX;
+		peerDesc.AntiCheat.SuspendedPos = pos;
+		peerDesc.AntiCheat.SuspendedMs = GetAntiCheatTimeMs();
+		peerDesc.AntiCheat.GapLengthMs = 0;
+		if (isCorrection) {
+			return;
+		}
+
+		// If the server moves the player to the same place, the client only did it sooner
+		auto& moves = peerDesc.AntiCheat.UnexplainedMoves;
+		for (std::size_t i = 0; i < moves.size(); ) {
+			if ((moves[i].To - pos).SqrLength() <= AntiCheatReviewDistance * AntiCheatReviewDistance) {
+				moves.erase(moves.begin() + i);
+			} else {
+				moves[i].CanBeReturned = false;
+				i++;
+			}
+		}
+	}
+
+	void MpLevelHandler::SendPlayerMoveInstantly(const Peer& peer, MpPlayer* player, Vector2f pos, Vector2f speed)
+	{
+		MemoryStream packet(20);
+		packet.WriteVariableUint32(player->_playerIndex);
+		packet.WriteValueAsLE<std::int32_t>((std::int32_t)(pos.X * 512.0f));
+		packet.WriteValueAsLE<std::int32_t>((std::int32_t)(pos.Y * 512.0f));
+		packet.WriteValueAsLE<std::int16_t>((std::int16_t)(speed.X * 512.0f));
+		packet.WriteValueAsLE<std::int16_t>((std::int16_t)(speed.Y * 512.0f));
+		packet.WriteValueAsLE<std::int16_t>((std::int16_t)(player->_externalForce.X * 512.0f));
+		packet.WriteValueAsLE<std::int16_t>((std::int16_t)(player->_externalForce.Y * 512.0f));
+		_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::PlayerMoveInstantly, packet);
+	}
+
+	bool MpLevelHandler::IsPlausibleClientWarp(Vector2f from, Vector2f to, float distance, WarpFlags& flags)
 	{
 		if (_eventMap == nullptr) {
 			return false;
@@ -10499,7 +11385,9 @@ namespace Jazz2::Multiplayer
 		// The warp origin may lie anywhere the client could have reached since the last accepted update, but it's
 		// limited, so this stays a short scan of the event map around the position
 		constexpr float TileSize = (float)Tiles::TileSet::DefaultTileSize;
-		reach = std::clamp(reach, 64.0f, 640.0f);
+		constexpr float MaxReach = 8192.0f;
+		distance = std::clamp(distance, 0.0f, MaxReach - AntiCheatWarpOriginDistance);
+		float reach = AntiCheatWarpOriginDistance + distance;
 
 		Vector2i layoutSize = _eventMap->GetSize();
 		std::int32_t tx1 = std::max<std::int32_t>((std::int32_t)((from.X - reach) / TileSize), 0);
@@ -10517,11 +11405,14 @@ namespace Jazz2::Multiplayer
 				// Distance to the nearest point of the tile
 				float nearestX = std::clamp(from.X, tx * TileSize, (tx + 1) * TileSize);
 				float nearestY = std::clamp(from.Y, ty * TileSize, (ty + 1) * TileSize);
-				if ((Vector2f(nearestX, nearestY) - from).SqrLength() > reach * reach) {
+				float originDistance = (Vector2f(nearestX, nearestY) - from).Length();
+				if (originDistance > reach) {
 					continue;
 				}
 
-				if (!_eventMap->IsNearWarpTarget(eventParams[0], to, AntiCheatWarpTargetDistance)) {
+				// Only what is left after the way to the origin
+				float distanceLeft = distance - std::max(originDistance - AntiCheatWarpOriginDistance, 0.0f);
+				if (!_eventMap->IsNearWarpTarget(eventParams[0], to, AntiCheatWarpTargetDistance + distanceLeft)) {
 					continue;
 				}
 
@@ -10563,6 +11454,16 @@ namespace Jazz2::Multiplayer
 			_scripts->ForgetBullet(actor);
 		}
 #endif
+		if (_isServer) {
+			if (auto* player = runtime_cast<PlayerOnServer>(actor)) {
+				// Players that hit each other hold each other, so a removed one stays alive for as long as the other
+				// remembers it. It mustn't be updated anymore then (two removed ones would release each other from
+				// their own update and be destroyed in the middle of it), and it has nobody to remember itself.
+				player->SetParent(nullptr);
+				auto lastAttacker = Death::move(player->_lastAttacker);
+				player->_lastAttacker = nullptr;
+			}
+		}
 		if (!_isServer || _isLocalSession) {
 			// Nothing is remoted in a local session, so there is nothing to unregister or announce
 			return;
@@ -10652,6 +11553,8 @@ namespace Jazz2::Multiplayer
 			auto peerDesc = mpPlayer->GetPeerDescriptor();
 
 			if (peerDesc->RemotePeer) {
+				peerDesc->AntiCheat.Movement.GrantBoost(GetAntiCheatTimeMs());
+
 				MemoryStream packet(8);
 				packet.WriteVariableUint32(mpPlayer->_playerIndex);
 				packet.WriteValueAsLE<std::int32_t>((std::int32_t)(pushSpeedX * 512.0f));
@@ -10670,6 +11573,8 @@ namespace Jazz2::Multiplayer
 			auto peerDesc = mpPlayer->GetPeerDescriptor();
 
 			if (peerDesc->RemotePeer) {
+				peerDesc->AntiCheat.Movement.GrantBoost(GetAntiCheatTimeMs());
+
 				std::uint8_t flags = 0;
 				if (keepSpeedX) {
 					flags |= 0x01;
@@ -10796,6 +11701,9 @@ namespace Jazz2::Multiplayer
 			auto peerDesc = mpPlayer->GetPeerDescriptor();
 
 			if (peerDesc->RemotePeer) {
+				peerDesc->AntiCheat.FrozenSinceMs = (timeLeft > 0.0f ? GetAntiCheatTimeMs() : 0);
+				peerDesc->AntiCheat.FrozenReported = false;
+
 				MemoryStream packet(9);
 				packet.WriteValue<std::uint8_t>((std::uint8_t)PlayerPropertyType::Freeze);
 				packet.WriteVariableUint32(mpPlayer->_playerIndex);
@@ -10902,6 +11810,10 @@ namespace Jazz2::Multiplayer
 			auto peerDesc = mpPlayer->GetPeerDescriptor();
 
 			if (peerDesc->RemotePeer) {
+				if (pushForce != 0.0f) {
+					peerDesc->AntiCheat.Movement.GrantBoost(GetAntiCheatTimeMs());
+				}
+
 				MemoryStream packet(10);
 				packet.WriteVariableUint32(player->_playerIndex);
 				packet.WriteVariableInt32(player->_health);
@@ -11059,6 +11971,8 @@ namespace Jazz2::Multiplayer
 			// The owning client simulates its own physics, so resync the post-bump position and velocity;
 			// reuses the existing PlayerMoveInstantly packet.
 			if (peerDesc->RemotePeer) {
+				peerDesc->AntiCheat.Movement.GrantBoost(GetAntiCheatTimeMs());
+
 				MemoryStream packet(24);
 				packet.WriteVariableUint32(mpPlayer->_playerIndex);
 				packet.WriteValueAsLE<std::int32_t>((std::int32_t)(mpPlayer->_pos.X * 512.0f));
@@ -11919,7 +12833,7 @@ namespace Jazz2::Multiplayer
 		}
 
 #if defined(DEATH_DEBUG)
-		_debugAverageUpdatePacketSize = lerp(_debugAverageUpdatePacketSize, (std::int32_t)(totalSize * UpdatesPerSecond), 0.04f * timeMult);
+		_debugUpdateBytesPerSec = lerp(_debugUpdateBytesPerSec, (float)totalCompressedSize * UpdatesPerSecond, 0.04f * timeMult);
 #endif
 #if defined(DEATH_DEBUG) && defined(WITH_IMGUI)
 		_updatePacketSize[_plotIndex] = (float)totalSize;
@@ -12773,7 +13687,7 @@ namespace Jazz2::Multiplayer
 			player->Respawn(spawnPos);
 
 			if (peerDesc->RemotePeer) {
-				peerDesc->LastUpdated = UINT64_MAX;
+				SuspendPlayerUpdates(*peerDesc, spawnPos);
 				static_cast<PlayerOnServer*>(player)->_canTakeDamage = false;
 
 				MemoryStream packet(12);
@@ -15061,21 +15975,14 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
-		auto send = [&](std::uint8_t id) {
-			MemoryStream packet(2);
-			packet.WriteValue<std::uint8_t>(id);
-			packet.WriteValue<std::uint8_t>(GetTriggerStateForPeer(*peerDesc, id, false));
-			_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::SetTrigger, packet);
-		};
-
 		if (_teamTriggerId >= 0) {
-			send((std::uint8_t)_teamTriggerId);
+			SendTriggerToPeer(peer, *peerDesc, (std::uint8_t)_teamTriggerId, false);
 		}
 		if (_serverTriggerId >= 0) {
-			send((std::uint8_t)_serverTriggerId);
+			SendTriggerToPeer(peer, *peerDesc, (std::uint8_t)_serverTriggerId, false);
 		}
 		for (std::uint8_t id : _clientOffTriggers) {
-			send(id);
+			SendTriggerToPeer(peer, *peerDesc, id, false);
 		}
 	}
 

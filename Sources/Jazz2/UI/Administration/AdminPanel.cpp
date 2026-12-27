@@ -45,7 +45,7 @@ namespace Jazz2::UI::Administration
 
 	AdminPanel::AdminPanel(Jazz2::Multiplayer::NetworkManager& networkManager)
 		: _client(networkManager.GetAdminClient()), _surface(std::make_unique<Surface>()), _page(nullptr),
-			_window(nullptr), _pageContainer(nullptr), _settings{}, _savedSettings{}, _isOpenedDetached(false), _isDetached(false), _snapshotVersion(0), _markedPlayer(0), _wantedPlayer(0), _wantedPlayerTime(0.0f), _idleTime(0.0f), _hasLevels(false), _wantsLevels(false), _isWaitingForLevels(false), _areLevelsOutdated(false), _levelsTime(0.0f), _isClosed(false), _alive(std::make_shared<bool>(true))
+			_window(nullptr), _pageContainer(nullptr), _settings{}, _savedSettings{}, _isUnmovedDetached(false), _isDetached(false), _snapshotVersion(0), _markedPlayer(0), _wantedPlayer(0), _wantedPlayerTime(0.0f), _idleTime(0.0f), _hasLevels(false), _wantsLevels(false), _isWaitingForLevels(false), _areLevelsOutdated(false), _levelsTime(0.0f), _isClosed(false), _alive(std::make_shared<bool>(true))
 	{
 		LoadSettings();
 
@@ -192,7 +192,9 @@ namespace Jazz2::UI::Administration
 
 		OverlayOptions options;
 		options.Centered = !_settings.HasPosition;
-		options.Position = _settings.Position * _surface->GetScale();
+		// On whole pixels, its text could be blurred otherwise
+		Vector2f position = _settings.Position * _surface->GetScale();
+		options.Position = Vector2f(std::round(position.X), std::round(position.Y));
 		options.CloseOnOutsideClick = false;
 		options.CloseWhileTyping = false;
 		options.RestoreDetached = _settings.IsDetached;
@@ -415,12 +417,12 @@ namespace Jazz2::UI::Administration
 			OpenPage(*_pages[0]);
 		}
 
-		if (_openedSize.X == 0.0f && _window != nullptr && _window->Bounds.W > 0.0f) {
-			// Known only once it was placed
+		if (_window != nullptr && _window->Bounds.W > 0.0f && !_surface->IsOverlayMoved(_window)) {
+			// It's placed again when the size of the game window changes
 			float scale = _surface->GetScale();
-			_openedSize = Vector2f(std::round(_window->Bounds.W / scale), std::round(_window->Bounds.H / scale));
-			_openedPosition = Vector2f(std::round(_window->Bounds.X / scale), std::round(_window->Bounds.Y / scale));
-			_isOpenedDetached = IsDetached();
+			_unmovedSize = Vector2f(std::round(_window->Bounds.W / scale), std::round(_window->Bounds.H / scale));
+			_unmovedPosition = Vector2f(std::round(_window->Bounds.X / scale), std::round(_window->Bounds.Y / scale));
+			_isUnmovedDetached = IsDetached();
 		}
 		if (_isDetached != IsDetached()) {
 			// The game window limits the size of the interface only while it's there
@@ -495,8 +497,11 @@ namespace Jazz2::UI::Administration
 
 	void AdminPanel::ChangeScale(std::int32_t direction)
 	{
-		_settings.UiScale = (direction == 0 ? 0.0f : InterfaceScale::GetNext(_surface->GetScale(), direction));
+		float previousScale = _surface->GetScale();
+		_settings.UiScale = (direction == 0 ? 0.0f : InterfaceScale::GetNext(previousScale, direction));
 		UpdateScale();
+		// The window stays at the same pixels, so its position in units changes
+		_settings.Position *= previousScale / _surface->GetScale();
 		// TRANSLATORS: Message after the size of the interface was changed, {} is number of percents
 		_surface->ShowToast(_fx("admin", "Interface size: {}%", std::int32_t(std::round(_surface->GetScale() * 100.0f))));
 	}
@@ -608,13 +613,14 @@ namespace Jazz2::UI::Administration
 
 	void AdminPanel::SaveSettings()
 	{
-		if (_window != nullptr && _window->Bounds.W > 0.0f) {
+		// A window that the user didn't move is where it was the next time too, or centered, whatever the size of the screen is
+		// then, also one that was out of the game window before the game was in fullscreen
+		if (_window != nullptr && _window->Bounds.W > 0.0f && _surface->IsOverlayMoved(_window)) {
 			float scale = _surface->GetScale();
 			Vector2f size(std::round(_window->Bounds.W / scale), std::round(_window->Bounds.H / scale));
 			Vector2f position(std::round(_window->Bounds.X / scale), std::round(_window->Bounds.Y / scale));
-			if (size != _openedSize || position != _openedPosition || IsDetached() != _isOpenedDetached) {
-				// A window that wasn't touched is where it was the next time too, or centered, whatever the size of the screen is
-				// then, also one that was out of the game window before the game was in fullscreen
+			// Not if its title or edge was only clicked
+			if (size != _unmovedSize || position != _unmovedPosition || IsDetached() != _isUnmovedDetached) {
 				_settings.Size = size;
 				_settings.Position = position;
 				_settings.HasPosition = true;

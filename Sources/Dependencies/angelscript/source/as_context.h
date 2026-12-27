@@ -45,6 +45,7 @@
 #include "as_string.h"
 #include "as_objecttype.h"
 #include "as_callfunc.h"
+#include "../include/angelscript_death.h"
 
 BEGIN_AS_NAMESPACE
 
@@ -236,6 +237,11 @@ public:
 	bool                       m_lineCallback;
 	asSSystemFunctionInterface m_lineCallbackFunc;
 	void *                     m_lineCallbackObj;
+
+	// Death: see asSetSystemCallHook()
+	asSYSTEMCALLBEFOREFUNC_t   m_systemCallBefore;
+	asSYSTEMCALLAFTERFUNC_t    m_systemCallAfter;
+	void *                     m_systemCallParam;
 
 	bool                       m_exceptionCallback;
 	asSSystemFunctionInterface m_exceptionCallbackFunc;

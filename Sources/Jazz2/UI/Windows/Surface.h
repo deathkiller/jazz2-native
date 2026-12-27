@@ -153,6 +153,8 @@ namespace Jazz2::UI::Windows
 		bool HasStackedModal() const;
 		/** @brief Returns `true` if an element is shown over the interface and isn't closing */
 		bool IsOverlayShown(const Element* element) const;
+		/** @brief Returns `true` if an element shown over the interface was moved by @ref MoveOverlay(), as when the user drags it or its edges */
+		bool IsOverlayMoved(const Element* element) const;
 		/**
 		 * @brief Returns `true` if an element is in a window of its own, outside of the main window
 		 *

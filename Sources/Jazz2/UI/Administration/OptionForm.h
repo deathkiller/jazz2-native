@@ -67,6 +67,7 @@ namespace Jazz2::UI::Administration
 		static void ShowSecretDialog(IPanelContext& context, const ServerOption& option, const std::shared_ptr<Source>& source);
 		static void ShowEventsDialog(IPanelContext& context, const ServerOption& option, const std::shared_ptr<Source>& source);
 		static String DescribeNumber(const ServerOption& option, std::int64_t value);
+		static StringView GetUnit(const ServerOption& option, std::int64_t value);
 	};
 }
 

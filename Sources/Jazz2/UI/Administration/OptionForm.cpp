@@ -48,11 +48,11 @@ namespace Jazz2::UI::Administration
 			ArrayView<const StringView> Names;
 		};
 
-		constexpr StringView ServerNames[] = { "ServerName"_s, "WelcomeMessage"_s, "IsPrivate"_s, "ServerPassword"_s, "MaxPlayerCount"_s, "MinPlayerCount"_s,
+		constexpr StringView ServerNames[] = { "ServerName"_s, "WelcomeMessage"_s, "IsPrivate"_s, "AllowLocalDiscovery"_s, "ServerPassword"_s, "MaxPlayerCount"_s, "MinPlayerCount"_s,
 			"ServerPort"_s, "WsPort"_s, "WsCertPath"_s, "WsKeyPath"_s, "ServerAddressOverride"_s };
 		constexpr StringView PlayersNames[] = { "AllowedPlayerTypes"_s, "AllowJoinDuringRound"_s, "JoinCooldownSecs"_s, "ReconnectWindowSecs"_s, "IdleSpectateTimeSecs"_s,
 			"IdleKickTimeSecs"_s, "EnableSpectate"_s, "EnableFreeCamera"_s, "RequiresDiscordAuth"_s, "AllowAssetStreaming"_s, "MaxPackUploadSizeMB"_s, "KickPlayersWithoutScripts"_s,
-			"AllowCheats"_s, "AntiCheatKick"_s };
+			"AllowCheats"_s, "AntiCheat"_s, "AntiCheatKick"_s, "AntiCheatBanTimeSecs"_s };
 		constexpr StringView RoundNames[] = { "GameMode"_s, "RandomizePlaylist"_s, "ReforgedGameplay"_s, "AllowLedgeClimb"_s, "MaxGameTimeSecs"_s, "PreGameSecs"_s, "OvertimeSecs"_s,
 			"TotalPlayerPoints"_s, "AllowMinimap"_s, "AllowExtendedView"_s };
 		constexpr StringView GoalNames[] = { "TotalKills"_s, "TotalLaps"_s, "TotalTreasureCollected"_s, "Elimination"_s, "PlayerLives"_s, "TeamLives"_s,
@@ -116,7 +116,8 @@ namespace Jazz2::UI::Administration
 			// TRANSLATORS: Options of a server in the administration panel, each with a short name and an explanation, keep {PlayerName} and \\n as they are
 			if (name == "ServerName"_s) set(_x("admin", "Name"), _x("admin", "Shown in the list of servers, {PlayerName} is replaced by your name"));
 			else if (name == "WelcomeMessage"_s) set(_x("admin", "Welcome message"), _x("admin", "Shown to players when they join, \\n starts a new line"));
-			else if (name == "IsPrivate"_s) set(_x("admin", "Private"), _x("admin", "A private server isn't in the list of servers, players have to know its address"));
+			else if (name == "IsPrivate"_s) set(_x("admin", "Private"), _x("admin", "A private server isn't in the public list of servers, players from the internet have to know its address"));
+			else if (name == "AllowLocalDiscovery"_s) set(_x("admin", "Visible on the local network"), _x("admin", "Players on the same network see the server in the list, even if it's private"));
 			else if (name == "ServerPassword"_s) set(_x("admin", "Password"), _x("admin", "Players have to know it to join"));
 			else if (name == "MaxPlayerCount"_s) set(_x("admin", "Most players"));
 			else if (name == "MinPlayerCount"_s) set(_x("admin", "Fewest players"), _x("admin", "A round doesn't start without them"));
@@ -138,7 +139,9 @@ namespace Jazz2::UI::Administration
 		else if (name == "MaxPackUploadSizeMB"_s) set(_x("admin", "Largest uploaded level pack"), _x("admin", "Megabytes, 0 doesn't let admins upload level packs"));
 			else if (name == "KickPlayersWithoutScripts"_s) set(_x("admin", "Kick players without scripts"), _x("admin", "Otherwise players whose game can't run scripts only watch levels with a script"));
 			else if (name == "AllowCheats"_s) set(_x("admin", "Cheats"), _x("admin", "Admins can use them in any game mode, other players only in Cooperation"));
+			else if (name == "AntiCheat"_s) set(_x("admin", "Check of cheating"), _x("admin", "Basic - only what is impossible\nBalanced - also what breaks the rules of the level\nStrict - everything, but honest players can be suspected by mistake"));
 			else if (name == "AntiCheatKick"_s) set(_x("admin", "Kick cheaters"), _x("admin", "Otherwise players who move in an impossible way are only reported to admins"));
+			else if (name == "AntiCheatBanTimeSecs"_s) set(_x("admin", "Ban of cheaters"), _x("admin", "Seconds in which a player kicked for cheating twice within an hour can't come back, 0 turns it off"));
 			else if (name == "GameMode"_s) set(_x("admin", "Game mode"));
 			else if (name == "RandomizePlaylist"_s) set(_x("admin", "Playlist in random order"));
 			else if (name == "ReforgedGameplay"_s) set(_x("admin", "Reforged gameplay"));
@@ -236,8 +239,15 @@ namespace Jazz2::UI::Administration
 		if (value <= 0 && (option.Name == "IdleSpectateTimeSecs"_s || option.Name == "IdleKickTimeSecs"_s || option.Name == "ReconnectWindowSecs"_s)) {
 			return _x("admin", "Never");
 		}
-		if (value == 0 && (option.Name == "WsPort"_s || option.Name == "TotalPlayerPoints"_s || option.Name == "MaxPackUploadSizeMB"_s)) {
+		if (value == 0 && (option.Name == "WsPort"_s || option.Name == "TotalPlayerPoints"_s || option.Name == "MaxPackUploadSizeMB"_s || option.Name == "AntiCheat"_s)) {
 			return _x("admin", "Turned off");
+		}
+		if (value <= 0 && option.Name == "AntiCheatBanTimeSecs"_s) {
+			return _x("admin", "Turned off");
+		}
+		if (option.Name == "AntiCheat"_s) {
+			// TRANSLATORS: How strictly players are checked for cheating
+			return (value == 1 ? _x("admin", "Basic") : value == 2 ? _x("admin", "Balanced") : _x("admin", "Strict"));
 		}
 		if (value == 0 && option.Name == "TotalTreasureCollected"_s) {
 			return _x("admin", "By the level");
@@ -246,7 +256,30 @@ namespace Jazz2::UI::Administration
 			return _x("admin", "By the game mode");
 		}
 		if (option.Name.hasSuffix("Secs"_s)) {
-			return (value == 0 ? String(_x("admin", "None")) : value >= 60 ? DurationToString(TimeSpan::FromSeconds(value)) : String());
+			return (value >= 60 ? DurationToString(TimeSpan::FromSeconds(value)) : String());
+		}
+		return {};
+	}
+
+	StringView OptionForm::GetUnit(const ServerOption& option, std::int64_t value)
+	{
+		std::int32_t count = std::int32_t(std::clamp<std::int64_t>(value, -1, INT32_MAX));
+		if (option.Name.hasSuffix("Secs"_s)) {
+			// TRANSLATORS: Units shown after a number in options of a server, the number isn't a part of the text
+			return _nx("admin", "second", "seconds", count);
+		}
+		if (option.Name == "MaxPackUploadSizeMB"_s) {
+			return _x("admin", "MB");
+		}
+		if (option.Name == "MaxTeamSizeDiff"_s) {
+			return _nx("admin", "player", "players", count);
+		}
+		// These two have a special meaning if they aren't positive
+		if (option.Name == "InitialPlayerHealth"_s && value > 0) {
+			return _nx("admin", "heart", "hearts", count);
+		}
+		if (option.Name == "TotalTreasureCollected"_s && value > 0) {
+			return _nx("admin", "gem", "gems", count);
 		}
 		return {};
 	}
@@ -272,7 +305,11 @@ namespace Jazz2::UI::Administration
 					return {};
 				}
 				String meaning = DescribeNumber(option, number);
-				return (meaning.empty() ? format("{}", number) : meaning);
+				if (!meaning.empty()) {
+					return meaning;
+				}
+				StringView unit = GetUnit(option, number);
+				return (unit.empty() ? format("{}", number) : format("{} {}", number, unit));
 			}
 			case ServerOptionType::GameMode: return String(GetGameModeTitle(ServerOption::NameToGameMode(ToText(value))));
 			case ServerOptionType::PlayerTypes: {
@@ -390,6 +427,26 @@ namespace Jazz2::UI::Administration
 				break;
 			}
 			case ServerOptionType::Integer: {
+				if (option.Name == "AntiCheat"_s) {
+					// Every value has its own name
+					auto* dropdown = row.Add<Dropdown>(getText, [o, source](SmallVectorImpl<MenuEntry>& entries) {
+						for (std::int64_t choice = o->Min; choice <= o->Max; choice++) {
+							MenuEntry entry;
+							entry.Label = DescribeNumber(*o, choice);
+							entry.Execute = [o, source, choice]() { source->SetValue(*o, Json::Value(Json::Value::Int64(choice))); };
+							entry.IsChecked = [o, source, choice]() {
+								Json::Value value;
+								std::int64_t number;
+								source->GetValue(*o, value);
+								return (value.get(number) == Json::SUCCESS && number == choice);
+							};
+							entries.push_back(Death::move(entry));
+						}
+					});
+					dropdown->Flex = 1.0f;
+					break;
+				}
+
 				// Larger numbers can be written only into the file by hand, a float doesn't hold them exactly
 				constexpr std::int64_t MaxNumber = 1000000;
 
@@ -410,7 +467,12 @@ namespace Jazz2::UI::Administration
 					Json::Value value;
 					std::int64_t result = 0;
 					source->GetValue(*o, value);
-					return (value.get(result) == Json::SUCCESS ? DescribeNumber(*o, result) : String());
+					if (value.get(result) != Json::SUCCESS) {
+						return String();
+					}
+					StringView unit = GetUnit(*o, result);
+					String meaning = DescribeNumber(*o, result);
+					return (unit.empty() ? meaning : meaning.empty() ? String(unit) : String(unit + " - "_s + meaning));
 				};
 				break;
 			}

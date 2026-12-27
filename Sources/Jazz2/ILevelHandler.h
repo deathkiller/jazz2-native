@@ -251,6 +251,8 @@ namespace Jazz2
 		virtual void HandleLevelChange(LevelInitialization&& levelInit) = 0;
 		/** @brief Called when the game is over */
 		virtual void HandleGameOver(Actors::Player* player) = 0;
+		/** @brief Returns `true` if cheats are enabled for the specified player, `nullptr` refers to the local console */
+		virtual bool IsCheatingAllowed(Actors::Player* player) = 0;
 		/** @brief Called when a player dies */
 		virtual bool HandlePlayerDied(Actors::Player* player) = 0;
 		/** @brief Called when a player warps */

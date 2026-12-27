@@ -215,25 +215,15 @@ namespace Jazz2::Collisions
 			_tree.Query(this, fatAABB);
 		}
 
-		// Sort the pair buffer to expose duplicates
+		// There are no duplicates, but the order must not depend on the structure of the tree
 		std::sort(_pairBuffer, _pairBuffer + _pairCount, [](const CollisionPair& a, const CollisionPair& b) {
 			return (a.ProxyIdA < b.ProxyIdA || (a.ProxyIdA == b.ProxyIdA && a.ProxyIdB < b.ProxyIdB));
 		});
 
 		// Send pairs to caller
-		std::int32_t i = 0;
-		while (i < _pairCount) {
-			CollisionPair* primaryPair = &_pairBuffer[i];
-			void* userDataA = _tree.GetUserData(primaryPair->ProxyIdA);
-			void* userDataB = _tree.GetUserData(primaryPair->ProxyIdB);
-
-			callback->OnPairAdded(userDataA, userDataB);
-			++i;
-
-			// Skip any duplicate pairs
-			while (i < _pairCount && _pairBuffer[i].ProxyIdA == primaryPair->ProxyIdA && _pairBuffer[i].ProxyIdB == primaryPair->ProxyIdB) {
-				++i;
-			}
+		for (std::int32_t i = 0; i < _pairCount; ++i) {
+			CollisionPair pair = _pairBuffer[i];
+			callback->OnPairAdded(_tree.GetUserData(pair.ProxyIdA), _tree.GetUserData(pair.ProxyIdB));
 		}
 
 		// Clear move flags

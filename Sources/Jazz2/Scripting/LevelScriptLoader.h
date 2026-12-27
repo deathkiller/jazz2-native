@@ -3,6 +3,7 @@
 #if defined(WITH_ANGELSCRIPT) || defined(DOXYGEN_GENERATING_OUTPUT)
 
 #include "ScriptLoader.h"
+#include "PlayerScriptSandbox.h"
 #include "ScriptStateSerializer.h"
 #include "Legacy/Definitions.h"
 #include "../ILevelHandler.h"
@@ -198,6 +199,7 @@ namespace Jazz2::Scripting
 		friend class Legacy::jjPIXELMAP;
 		friend class Legacy::jjCOLORMAP;
 		friend class Legacy::ScriptObjectHost;
+		friend class PlayerScriptSandbox;
 
 	public:
 		/**
@@ -947,6 +949,33 @@ namespace Jazz2::Scripting
 		void SetLayerSpeedSeamlessly(Legacy::jjLAYER& layer, bool vertical, float newSpeed, bool newSpeedIsAnAutoSpeed);
 		/** @brief Called when a level callback is triggered */
 		void OnLevelCallback(Actors::ActorBase* initiator, std::uint8_t* eventParams);
+		/**
+		 * @brief Returns the tick that will run next, see `jjGameTicks`
+		 *
+		 * It's counted by every machine on its own, see also @ref PlayerScriptSandbox::AddMove().
+		 */
+		std::int32_t GetNextTick() const {
+			return _onLevelUpdateLastFrame;
+		}
+		/**
+		 * @brief Returns the sandbox that repeats the script for a player of another machine, it's created if needed
+		 *
+		 * @param player	Player on the server
+		 * @param ownerId	ID of the client the player belongs to, another one starts from the beginning
+		 *
+		 * Returns `nullptr` if the script can't be repeated, see @ref PlayerScriptSandbox.
+		 */
+		PlayerScriptSandbox* GetPlayerSandbox(Actors::Player* player, std::uint64_t ownerId);
+		/** @brief Runs all sandboxes for what happened since the last time, must be called once per frame if any is used */
+		void UpdatePlayerSandboxes(std::uint64_t nowMs);
+		/** @brief Adds a packet the server sent to a client to the sandbox of its player, if there is any */
+		void AddPacketToSandbox(std::uint64_t ownerId, ArrayView<const std::uint8_t> data);
+		/** @brief Adds a change of a trigger the server told a client about to the sandbox of its player, if there is any */
+		void AddTriggerToSandbox(std::uint64_t ownerId, std::uint8_t triggerId, bool state);
+		/** @brief Returns `true` while a sandbox runs, nothing of the level may be changed then */
+		bool IsInSandbox() const {
+			return (_activeSandbox != nullptr);
+		}
 		/** @brief Called when a part of viewport or HUD is drawn */
 		bool OnDraw(UI::HUD* hud, Actors::Player* player, const Rectf& view, DrawType type);
 		/** @brief Returns the seconds left on the timer a script started for a player (`jjPLAYER::timerStart()`), `false` if it's stopped */
@@ -955,6 +984,8 @@ namespace Jazz2::Scripting
 		void OnPlayerDied(Actors::Player* player, Actors::ActorBase* collider);
 
 	protected:
+		void OnContextRequested(asIScriptContext* ctx) override;
+		void OnContextReturned(asIScriptContext* ctx) override;
 		String OnProcessInclude(StringView includePath, StringView scriptPath) override;
 		void OnProcessPragma(StringView content, ScriptContextType& contextType) override;
 		bool OnReadScript(StringView absolutePath, String& content) override;
@@ -1025,6 +1056,15 @@ namespace Jazz2::Scripting
 		HashMap<std::int32_t, asITypeInfo*> _eventTypeToTypeInfo;
 		BitArray _enabledCallbacks;
 		HashMap<std::uint8_t, std::unique_ptr<jjPLAYER>> _playerBackingStore;
+		// See GetPlayerSandbox(), by the index of the player
+		HashMap<std::uint8_t, std::unique_ptr<PlayerScriptSandbox>> _playerSandboxes;
+		PlayerScriptSandbox* _activeSandbox = nullptr;
+		Array<std::uint8_t> _sandboxBytecode;
+		std::uint32_t _sandboxRevision = 0;
+		// Time the sandboxes take in a frame on average
+		float _sandboxFrameMs = 0.0f;
+		// The script can't be repeated at all, or it takes too long
+		bool _areSandboxesDisabled = false;
 		// On a client, `jjPlayers` of the players of other machines, read from their actors (see jjPLAYER::GetRemoteActor())
 		HashMap<std::uint8_t, std::unique_ptr<jjPLAYER>> _remotePlayerBackingStore;
 		// How many behaviors of objects are running, a player's speed they set moves the player from the next tick

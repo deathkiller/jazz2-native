@@ -274,7 +274,10 @@ namespace Jazz2
 
 		// Remove nodes from UpscaleRenderPass
 		for (auto& viewport : _assignedViewports) {
-			viewport->_combineRenderer->SetParent(nullptr);
+			// Not created in a headless run
+			if (viewport->_combineRenderer != nullptr) {
+				viewport->_combineRenderer->SetParent(nullptr);
+			}
 		}
 		// Not created if the level failed to load
 		if (_hud != nullptr) {
@@ -1454,7 +1457,8 @@ namespace Jazz2
 				_hudUpscalePass.SetParent(_upscalePass.GetNode());
 			}
 		} else {
-			_hudUpscalePass.SetParent(nullptr);
+			// Also its antialiasing, which would go on showing the last image of the HUD
+			_hudUpscalePass.Detach();
 		}
 
 		// The view eases from the size shown before, or when it's allowed to be of another size, a resized window doesn't

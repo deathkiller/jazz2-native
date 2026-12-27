@@ -379,6 +379,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				GetEngine()->SetEngineProperty(asEP_ALLOW_NONCONST_IMPLICIT_THIS_CALL, true);
 				GetEngine()->SetEngineProperty(asEP_MEMBER_INIT_MODE, 0);
 				GetEngine()->SetEngineProperty(asEP_FOREACH_SUPPORT, false);
+				// JJ2+ allows `this.x` of a private `x` of the parent class, so it's only a warning
+				GetEngine()->SetEngineProperty(asEP_PRIVATE_PROP_AS_PROTECTED, true);
 				// SE weapons name a variable `using`
 				GetEngine()->SetEngineProperty(asEP_USING_KEYWORD, false);
 				break;
@@ -490,6 +492,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	{
 		// Destructors of the script would use the level that's going away
 		StopScript();
+		_playerSandboxes.clear();
 		// Release the reference each cached jjLAYER proxy holds (the script side may still hold its own references)
 		for (auto& pair : _layerProxies) {
 			if (pair.second != nullptr) {
@@ -1492,6 +1495,15 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			_enabledCallbacks.reset(callbackId);
 		}
 
+		if (!_playerSandboxes.empty()) {
+			if (auto* player = runtime_cast<Actors::Player>(initiator)) {
+				auto it = _playerSandboxes.find(player->GetPlayerIndex());
+				if (it != _playerSandboxes.end()) {
+					it->second->AddCallback(std::uint8_t(callbackId), eventParams[1]);
+				}
+			}
+		}
+
 		char funcName[32];
 		std::size_t length = formatInto(funcName, "onFunction{}", callbackId);
 		funcName[length] = '\0';
@@ -1541,6 +1553,123 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		}
 
 		LOGW("Callback function \"{}\" was not found in the script", funcName);
+	}
+
+	void LevelScriptLoader::OnContextRequested(asIScriptContext* ctx)
+	{
+		if (_activeSandbox != nullptr) {
+			_activeSandbox->Attach(ctx);
+		}
+	}
+
+	void LevelScriptLoader::OnContextReturned(asIScriptContext* ctx)
+	{
+		if (_activeSandbox != nullptr) {
+			PlayerScriptSandbox::Detach(ctx);
+		}
+	}
+
+	PlayerScriptSandbox* LevelScriptLoader::GetPlayerSandbox(Actors::Player* player, std::uint64_t ownerId)
+	{
+		if (_areSandboxesDisabled || GetContextType() != ScriptContextType::Legacy || !GetPlayerMoves().CanBeRepeated) {
+			return nullptr;
+		}
+		if (_sandboxRevision != GetPlayerMovesRevision()) {
+			// The script was reloaded
+			_sandboxRevision = GetPlayerMovesRevision();
+			_sandboxBytecode = {};
+			_sandboxFrameMs = 0.0f;
+			_playerSandboxes.clear();
+		}
+		auto it = _playerSandboxes.find(player->GetPlayerIndex());
+		if (it != _playerSandboxes.end() && it->second->GetOwnerId() == ownerId) {
+			return it->second.get();
+		}
+
+		if (_sandboxBytecode.empty()) {
+			_sandboxBytecode = SaveMainModule();
+			if (_sandboxBytecode.empty()) {
+				LOGW("[AC] Level script cannot be repeated for players");
+				_areSandboxesDisabled = true;
+				return nullptr;
+			}
+		}
+		if (it != _playerSandboxes.end()) {
+			_playerSandboxes.erase(it);
+		}
+		auto sandbox = std::make_unique<PlayerScriptSandbox>(this, ownerId, _sandboxBytecode, GetPlayerMoves().HasUnknownInputs);
+		if (!sandbox->IsRunning()) {
+			// Nothing of the player was used yet, so it would fail for everybody and every time
+			_areSandboxesDisabled = true;
+			return nullptr;
+		}
+		return _playerSandboxes.emplace(player->GetPlayerIndex(), Death::move(sandbox)).first->second.get();
+	}
+
+	void LevelScriptLoader::UpdatePlayerSandboxes(std::uint64_t nowMs)
+	{
+		// Time in every frame that would already slow the server down, and for how many frames it's averaged
+		constexpr float MaxFrameMs = 4.0f;
+		constexpr float MaxCountedFrameMs = 40.0f;
+		constexpr float AveragedFrames = 240.0f;
+		constexpr std::uint64_t UnusedMs = 60000;
+
+		if (_playerSandboxes.empty()) {
+			return;
+		}
+
+		TimeStamp start = TimeStamp::Now();
+		bool isSynced = false;
+		for (auto it = _playerSandboxes.begin(); it != _playerSandboxes.end(); ) {
+			PlayerScriptSandbox& sandbox = *it->second;
+			Actors::Player* player = nullptr;
+			for (auto* otherPlayer : _levelHandler->_players) {
+				if (otherPlayer->GetPlayerIndex() == it->first) {
+					player = otherPlayer;
+					break;
+				}
+			}
+			// One that failed stays until the player leaves, otherwise it would be created over and over
+			bool isUnused = (sandbox.IsRunning() && sandbox.GetLastMoveMs() != 0 && nowMs > sandbox.GetLastMoveMs() + UnusedMs);
+			if (player == nullptr || isUnused) {
+				it = _playerSandboxes.erase(it);
+				continue;
+			}
+			if (sandbox.HasPendingWork()) {
+				if (!isSynced) {
+					isSynced = true;
+					OnBeforeScriptCall();
+				}
+				sandbox.Update(player, nowMs);
+			}
+			++it;
+		}
+
+		// A single player who catches up after a dropout isn't a reason, it has to be slow all the time
+		_sandboxFrameMs += (std::min(start.GetMillisecondsSince(), MaxCountedFrameMs) - _sandboxFrameMs) / AveragedFrames;
+		if (_sandboxFrameMs > MaxFrameMs) {
+			LOGW("[AC] Level script is too slow to be repeated for all players");
+			_areSandboxesDisabled = true;
+			_playerSandboxes.clear();
+		}
+	}
+
+	void LevelScriptLoader::AddTriggerToSandbox(std::uint64_t ownerId, std::uint8_t triggerId, bool state)
+	{
+		for (auto& pair : _playerSandboxes) {
+			if (pair.second->GetOwnerId() == ownerId) {
+				pair.second->AddTrigger(triggerId, state);
+			}
+		}
+	}
+
+	void LevelScriptLoader::AddPacketToSandbox(std::uint64_t ownerId, ArrayView<const std::uint8_t> data)
+	{
+		for (auto& pair : _playerSandboxes) {
+			if (pair.second->GetOwnerId() == ownerId) {
+				pair.second->AddPacket(data);
+			}
+		}
 	}
 
 	bool LevelScriptLoader::OnDraw(UI::HUD* hud, Actors::Player* player, const Rectf& view, DrawType type)

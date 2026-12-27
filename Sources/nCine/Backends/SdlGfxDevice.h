@@ -159,15 +159,15 @@ namespace nCine::Backends
 		SDL_Renderer* _softwareRenderer = nullptr;
 		/** @brief Streaming texture the software backend's screen framebuffer is uploaded into each frame */
 		SDL_Texture* _softwareTexture = nullptr;
-		/** @brief Current width of @ref _softwareTexture and the backend screen framebuffer */
+		/** @brief Current width of @ref _softwareTexture */
 		std::int32_t _softwareTextureWidth = 0;
-		/** @brief Current height of @ref _softwareTexture and the backend screen framebuffer */
+		/** @brief Current height of @ref _softwareTexture */
 		std::int32_t _softwareTextureHeight = 0;
 
-		/** @brief Creates the SDL2 renderer and the initial streaming target for the software present path */
+		/** @brief Creates the SDL2 renderer and the initial screen framebuffer for the software present path */
 		void InitSoftwarePresent(bool hasVSync);
-		/** @brief (Re)creates the streaming texture and resizes the backend screen framebuffer to match */
-		void ResizeSoftwareTarget(int width, int height);
+		/** @brief (Re)creates the streaming texture in the size of the framebuffer to present */
+		void ResizeSoftwareTexture(int width, int height);
 		/** @brief Uploads and blits the backend screen framebuffer to the window (replaces the GL buffer swap) */
 		void PresentSoftware();
 #endif

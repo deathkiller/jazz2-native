@@ -190,6 +190,21 @@ namespace Jazz2::Multiplayer
 	};
 
 	/**
+		@brief How strictly the anti-cheat checks players, see @ref ServerConfiguration::AntiCheat
+	*/
+	enum class AntiCheatMode : std::uint8_t
+	{
+		/** @brief Nothing is checked */
+		Disabled = 0,
+		/** @brief Only what an unmodified client can't do is checked, regardless of the level and the connection (default) */
+		Basic = 1,
+		/** @brief Also walls and speed by the surroundings of the player with a reserve, only unusual levels may look like cheating */
+		Balanced = 2,
+		/** @brief Everything is checked with tight limits, but unusual levels or a bad connection may look like cheating too */
+		Strict = 3
+	};
+
+	/**
 		@brief Server events that can be broadcast to a webhook
 
 		Selects which events are posted to the webhook configured in @ref ServerConfiguration::WebhookUrl.
@@ -248,7 +263,9 @@ namespace Jazz2::Multiplayer
 		-   @cpp "WsCertPath" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Path to TLS certificate for WebSocket server
 		-   @cpp "WsKeyPath" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Path to TLS private key for WebSocket server
 			-   If specified, the WebSocket server will use secure connections (wss://) and require clients to support TLS
-		-   @cpp "IsPrivate" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the server is private and hidden in the server list (default is **false**)
+		-   @cpp "IsPrivate" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the server is private and hidden in the public server list (default is **false**)
+			-   It can still be found on the local network, see @cpp "AllowLocalDiscovery" @ce
+		-   @cpp "AllowLocalDiscovery" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players on the same local network can find the server in the server list, regardless of @cpp "IsPrivate" @ce (default is **true**)
 		-   @cpp "AllowAssetStreaming" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether clients are allowed to download assets from the server (default is **true**)
 		-   @cpp "MaxPackUploadSizeMB" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Largest archive with a level pack that an admin with the right `packs` can upload in megabytes, at most @cpp 1024 @ce, @cpp 0 @ce doesn't allow uploads (default is **128**), see @ref level-packs-server
 		-   @cpp "KickPlayersWithoutScripts" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether clients that don't run level scripts are kicked in a level with a script, otherwise they can only spectate it (default is **false**)
@@ -264,9 +281,17 @@ namespace Jazz2::Multiplayer
 		-   @cpp "AllowCheats" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether cheats can be used on the server (default is **false**)
 			-   Admins can use cheats in any game mode, other players only in Cooperation
 			-   Cheats are applied only to the player that invoked them
+		-   @cpp "AntiCheat" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan How strictly players are checked for cheating (default is **1**), see also @ref multiplayer-config-anticheat
+			-   @cpp 0 @ce - Disabled, nothing is checked
+			-   @cpp 1 @ce - Basic, only what an unmodified client can't do is checked: teleports, impossible speed and a sped up game
+			-   @cpp 2 @ce - Balanced, also passing through walls, short teleports and running much faster, mistakes are unlikely
+			-   @cpp 3 @ce - Strict, also running slightly faster, flying, moving while frozen, connection dropouts, etc., but honest players can be suspected by mistake
 		-   @cpp "AntiCheatKick" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the anti-cheat may kick players who keep sending implausible movement (default is **true**)
 			-   Suspicious players are always logged and reported to the server console and admins first, only a sustained pattern leads to a kick
 			-   Admins are never kicked by the anti-cheat
+		-   @cpp "AntiCheatBanTimeSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Time in seconds for which a player kicked by the anti-cheat for the second time within an hour can't connect again, @cpp 0 @ce or less to disable (default is **disabled**)
+			-   Applies to the player ID and the IP address, so also to other players in the same network, except admins
+			-   It's not written to the file, a restart of the server ends it
 		-   @cpp "AdminGroups" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Map of admin groups
 			-   Key specifies name of the group, at most 32 characters, value is an object with the following properties
 			-   @cpp "Rights" @ce : @m_span{m-label m-danger m-flat} string @m_endspan What the admins of the group are allowed to do, separated by commas, see @ref AdminRights
@@ -475,8 +500,10 @@ namespace Jazz2::Multiplayer
 		/** @brief Path to the TLS private key file for secure WebSocket (WSS) */
 		String WsKeyPath;
 #endif
-		/** @brief Whether the server is private (i.e. not visible in the server list) */
+		/** @brief Whether the server is private (i.e. not visible in the public server list) */
 		bool IsPrivate;
+		/** @brief Whether the server can be found on the local network, even if it's private */
+		bool AllowLocalDiscovery;
 		/** @brief Whether clients are allowed to automatically download missing assets from the server */
 		bool AllowAssetStreaming;
 #if defined(WITH_LEVEL_PACKS) || defined(DOXYGEN_GENERATING_OUTPUT)
@@ -497,8 +524,12 @@ namespace Jazz2::Multiplayer
 		std::int32_t ReconnectWindowSecs;
 		/** @brief Whether cheats can be used, admins in any game mode, other players only in Cooperation */
 		bool AllowCheats;
+		/** @brief How strictly players are checked for cheating */
+		AntiCheatMode AntiCheat;
 		/** @brief Whether the anti-cheat may kick players, otherwise it only logs them and notifies the console and admins */
 		bool AntiCheatKick;
+		/** @brief Time for which a player repeatedly kicked for cheating can't connect again, in seconds, 0 or less to disable */
+		std::int32_t AntiCheatBanTimeSecs;
 		/** @brief Groups of admins, see @ref ServerAdministration */
 		SmallVector<AdminGroup, 0> AdminGroups;
 		/** @brief List of unique player IDs with admin rights, value contains a list of rights or name of a group, or `*` for all rights */

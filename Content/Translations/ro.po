@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: jazz2-resurrection\n"
-"POT-Creation-Date: 2026-12-23 23:39+0100\n"
-"PO-Revision-Date: 2026-12-23 23:48+0100\n"
+"POT-Creation-Date: 2026-12-27 02:00+0100\n"
+"PO-Revision-Date: 2026-12-27 02:01+0100\n"
 "Last-Translator: Dan R.\n"
 "Language-Team: 1NSH4N3 & Akfiz\n"
 "Language: ro_RO\n"
@@ -2231,7 +2231,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:574
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:214
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:217
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:186
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:262
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:71
@@ -2242,7 +2242,7 @@ msgstr "Cooperare"
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:575
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:207
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:210
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:172
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:208
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:248
@@ -2254,7 +2254,7 @@ msgstr "Bătălie"
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:576
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:208
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:211
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:174
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:250
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:75
@@ -2265,7 +2265,7 @@ msgstr "Bătălie în Echipă"
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:577
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:209
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:212
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:176
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:252
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:77
@@ -2276,7 +2276,7 @@ msgstr "Cursa"
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:578
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:210
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:213
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:178
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:254
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:79
@@ -2287,7 +2287,7 @@ msgstr "Cursa în echipă"
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:579
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:211
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:214
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:180
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:256
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:81
@@ -2298,7 +2298,7 @@ msgstr "Vânătoare de Comori"
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:580
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:212
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:215
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:182
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:258
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:83
@@ -2309,7 +2309,7 @@ msgstr "Vânătoare de comori în echipă"
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:581
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:213
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:216
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:184
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:260
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:85
@@ -2320,7 +2320,7 @@ msgstr "Capturați Steagul"
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (only the player who is "it" can be roasted and scores)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:582
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:215
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:218
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:188
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:264
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:87
@@ -2331,7 +2331,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (every player has limited lives, the last one alive wins)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:583
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:216
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:219
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:190
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:266
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:89
@@ -2342,7 +2342,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (Last Rabbit Standing where roasts also score points)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:584
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:217
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:220
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:192
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:268
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:91
@@ -2353,7 +2353,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (roasted players become zombies that infect the others)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:585
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:218
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:221
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:194
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:270
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:93
@@ -2364,7 +2364,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (every team has limited lives, the last team alive wins)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:586
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:219
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:222
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:196
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:272
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:95
@@ -2375,7 +2375,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (roasted players go to jail, teammates free them)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:587
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:220
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:223
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:198
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:274
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:97
@@ -2386,7 +2386,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (Capture The Flag where roasts also score points)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:588
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:221
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:224
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:200
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:276
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:99
@@ -2397,7 +2397,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (a single flag has to be carried to the own base)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:589
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:222
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:225
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:202
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:278
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:101
@@ -2408,7 +2408,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (teams score by holding control points)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:590
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:223
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:226
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:204
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:280
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:103
@@ -2419,7 +2419,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (roasted players drop gems that are brought to the own base)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:591
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:224
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:227
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:206
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:282
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:105
@@ -17116,26 +17116,26 @@ msgid "Measure: Jumps Stop at Solid Tiles"
 msgstr ""
 
 #. TRANSLATORS: Debug message in the console when a level is loaded, {} is level name
-#: Sources/Jazz2/LevelHandler.cpp:357
+#: Sources/Jazz2/LevelHandler.cpp:360
 #, c++-format
 msgid "Level \"{}\" initialized"
 msgstr "Nivelul \"{}\" inițializat"
 
 #. TRANSLATORS: Reply to the /help command in the console, followed by a link to the website
 #. TRANSLATORS: Link to website under header text in About section
-#: Sources/Jazz2/LevelHandler.cpp:1601
-#: Sources/Jazz2/UI/Menu/AboutSection.cpp:242
+#: Sources/Jazz2/LevelHandler.cpp:1605
+#: Sources/Jazz2/UI/Menu/AboutSection.cpp:246
 msgid "For more information, visit the official website:"
 msgstr "Pentru mai multe informații, vizitați site-ul oficial:"
 
 #. TRANSLATORS: Debug message in the console when a level is restored from a saved state, {} is level name
-#: Sources/Jazz2/LevelHandler.cpp:3281
+#: Sources/Jazz2/LevelHandler.cpp:3285
 #, c++-format
 msgid "Level \"{}\" restored"
 msgstr "Nivelul \"{}” a fost restabilit"
 
-#: Sources/Jazz2/LevelHandler.cpp:4501
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4708
+#: Sources/Jazz2/LevelHandler.cpp:4505
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4775
 msgid "Cheats are not allowed in current context"
 msgstr "Codurile nu sunt permise în contextul actual"
 
@@ -17251,7 +17251,7 @@ msgid "Find exit!"
 msgstr "Găsiți ieșirea!"
 
 #. TRANSLATORS: Reply in the console to the /admin command, {} is a list of rights that isn't translated, or * for all of them, keep /admin logout as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4096
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4160
 #, c++-format
 msgid ""
 "You are an admin of this server with rights \"{}\", type /admin logout to "
@@ -17259,66 +17259,66 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /admin logout command
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4106
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4170
 msgid "You aren't an admin of this server"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console if a player typed something after the /admin command, keep /admin as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4111
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4175
 msgid "Type only /admin, you'll be asked for the password then"
 msgstr ""
 
 #. TRANSLATORS: Message in the console after a successful login, {} is a list of rights that isn't translated, or * for all of them
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4124
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4188
 #, c++-format
 msgid "You are an admin of this server now, your rights are \"{}\""
 msgstr ""
 
 #. TRANSLATORS: Message in the console after the /admin logout command, keep /admin as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4135
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4199
 msgid "You aren't an admin of this server anymore, type /admin to log in again"
 msgstr ""
 
 #. TRANSLATORS: Message in the console before a password is typed
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4141
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4205
 msgid ""
 "Type the admin password and press Enter, only stars are shown instead of it"
 msgstr ""
 
 #. TRANSLATORS: Message in the console if the password is too long or there isn't enough memory
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4145
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4209
 msgid "This password can't be used"
 msgstr ""
 
 #. TRANSLATORS: Message in the console after a wrong password of an admin was typed
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4154
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4218
 msgid "Invalid admin password"
 msgstr ""
 
 #. TRANSLATORS: Message in the console if a password of an admin was typed too many times
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4160
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4224
 msgid "Too many attempts to log in, try it again in a minute"
 msgstr ""
 
 #. TRANSLATORS: Message in the console if somebody changed rights of the player, {} is a list of rights that isn't translated, or * for all of them
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4166
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4230
 #, c++-format
 msgid "Your admin rights were changed to \"{}\""
 msgstr ""
 
 #. TRANSLATORS: Message in the console if somebody took all admin rights from the player
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4169
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4233
 msgid "Your admin rights were removed"
 msgstr ""
 
 #. TRANSLATORS: Warning in the console if the password of an admin was changed on the server, keep /admin as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4450
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4514
 msgid ""
 "Your saved admin password isn't valid anymore, type /admin to log in again"
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer when the pre-game phase of a round starts, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4599
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4666
 msgid ""
 "\n"
 "\n"
@@ -17329,7 +17329,7 @@ msgstr ""
 "Jocul va începe în scurt timp!"
 
 #. TRANSLATORS: Message shown to all players in multiplayer when a player reaches the target points of the whole playlist, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4602
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4669
 #, c++-format
 msgid ""
 "\n"
@@ -17341,7 +17341,7 @@ msgstr ""
 "{} a câștigat campionatul!"
 
 #. TRANSLATORS: Message shown to all players when the overtime starts, {} is the score that wins it, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4605
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4672
 #, c++-format
 msgid ""
 "\n"
@@ -17350,7 +17350,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer when players were moved between teams to even them out, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4608
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4675
 msgid ""
 "\n"
 "\n"
@@ -17361,7 +17361,7 @@ msgstr ""
 "Echipele au fost reechilibrate"
 
 #. TRANSLATORS: Message shown to all players in Capture the Flag, first {} is player name, second {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4611
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4678
 #, c++-format
 msgid ""
 "\n"
@@ -17373,7 +17373,7 @@ msgstr ""
 "{} a luat steagul {}!"
 
 #. TRANSLATORS: Message shown to all players in Capture the Flag when the flag carrier dies or leaves, which returns the flag to its base, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4614
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4681
 #, c++-format
 msgid ""
 "\n"
@@ -17385,7 +17385,7 @@ msgstr ""
 "A fost returnat steagul {}"
 
 #. TRANSLATORS: Message shown to all players in Capture the Flag, both {} are team color names in English (Blue, Red, Green or Yellow), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4617
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4684
 #, c++-format
 msgid ""
 "\n"
@@ -17397,7 +17397,7 @@ msgstr ""
 "Echipa {} a capturat steagul {}!"
 
 #. TRANSLATORS: Message shown to all players in a multiplayer race when the first player finishes, first {} is player name, second {} is number of seconds left for the others, keep the line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4620
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4687
 #, c++-format
 msgid ""
 "\n"
@@ -17411,7 +17411,7 @@ msgstr ""
 "{} secunde rămase"
 
 #. TRANSLATORS: Message shown to all players in a multiplayer race, first {} is player name, second {} is the finishing position as a number followed by the dot (e.g. "2." for second), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4623
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4690
 #, c++-format
 msgid ""
 "\n"
@@ -17423,7 +17423,7 @@ msgstr ""
 "{} a terminat {}."
 
 #. TRANSLATORS: Message shown to all players in multiplayer at the end of a round, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4626
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4693
 #, c++-format
 msgid ""
 "\n"
@@ -17435,7 +17435,7 @@ msgstr ""
 "Câștigătorul este {}"
 
 #. TRANSLATORS: Message shown to all players in multiplayer at the end of a round in team game modes, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4629
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4696
 #, c++-format
 msgid ""
 "\n"
@@ -17447,7 +17447,7 @@ msgstr ""
 "{} Echipa câștigă!"
 
 #. TRANSLATORS: Message shown to all players when the time limit runs out and nobody won yet, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4632
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4699
 msgid ""
 "\n"
 "\n"
@@ -17455,7 +17455,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer when the time runs out in team game modes and no team leads, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4635
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4702
 msgid ""
 "\n"
 "\n"
@@ -17466,8 +17466,8 @@ msgstr ""
 "Runda s-a încheiat la egalitate"
 
 #. TRANSLATORS: Message shown to all players in Domination when a team captured a control point, first {} is the team color name in English (Blue, Red, Green or Yellow), second {} is the name of the control point, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4639
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4643
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4706
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4710
 #, c++-format
 msgid ""
 "\n"
@@ -17476,13 +17476,13 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Default name of a control point in Domination, {} is its number
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4642
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4709
 #, c++-format
 msgid "Control Point {}"
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when a player took the flag, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4647
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4714
 #, c++-format
 msgid ""
 "\n"
@@ -17491,7 +17491,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when the flag carrier ran out of time, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4650
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4717
 #, c++-format
 msgid ""
 "\n"
@@ -17500,7 +17500,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when an injured carrier passed the flag, first {} is name of the carrier, second {} name of the teammate, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4653
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4720
 #, c++-format
 msgid ""
 "\n"
@@ -17509,7 +17509,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when the flag was delivered, first {} is player name, second {} is number of points, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4656
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4723
 #, c++-format
 msgid ""
 "\n"
@@ -17518,7 +17518,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when a player stole the flag, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4659
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4726
 #, c++-format
 msgid ""
 "\n"
@@ -17527,7 +17527,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Head Hunters when gems were delivered, first {} is player name, second {} is number of gems, third {} is number of points, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4662
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4729
 #, c++-format
 msgid ""
 "\n"
@@ -17536,7 +17536,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Last Rabbit Standing modes when a player lost all lives, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4665
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4732
 #, c++-format
 msgid ""
 "\n"
@@ -17545,18 +17545,18 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in Last Rabbit Standing modes when a player didn't roast anybody for 2 minutes, first {} is player name, the others are tile coordinates of the player
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4668
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4735
 #, c++-format
 msgid "*** {} is currently at position {}, {}"
 msgstr ""
 
 #. TRANSLATORS: Chat message in Pestilence when no zombie roasted anybody for 2 minutes and a random player becomes a zombie
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4671
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4738
 msgid "*** No kills by zombies for 2 minutes means random new zombie"
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Pestilence when the last human was infected, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4674
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4741
 #, c++-format
 msgid ""
 "\n"
@@ -17565,7 +17565,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Pestilence when a player was infected, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4677
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4744
 #, c++-format
 msgid ""
 "\n"
@@ -17574,18 +17574,18 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in Jailbreak when the jails open
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4680
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4747
 msgid "*** All prisoners have been released"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in Jailbreak when all enemies are jailed, {} is the team color name in English (Blue, Red, Green or Yellow)
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4683
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4750
 #, c++-format
 msgid "*** {} Team scored a point"
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Roast Tag when the player holding the ring roasted nobody for too long, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4686
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4753
 #, c++-format
 msgid ""
 "\n"
@@ -17594,7 +17594,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Roast Tag when a player takes the ring, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4689
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4756
 #, c++-format
 msgid ""
 "\n"
@@ -17603,7 +17603,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Alert in multiplayer, shown to a player who was moved to spectate mode for inactivity
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4693
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4760
 msgid ""
 "\n"
 "\n"
@@ -17611,14 +17611,14 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer, shown to a player who was moved to spectate mode for inactivity, "Fire" is the name of the action
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4696
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4763
 msgid ""
 "You were idle for too long, so you are spectating now. Hold Fire or choose "
 "\"Join Game\" in the pause menu to play again."
 msgstr ""
 
 #. TRANSLATORS: Alert in multiplayer, shown to a player who can only spectate because the level needs scripts, which are disabled in the options
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4699
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4766
 msgid ""
 "\n"
 "\n"
@@ -17626,202 +17626,202 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer, shown to a player who can only spectate because the level needs scripts
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4702
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4769
 msgid ""
 "This level requires scripting, which is disabled in your options. You can "
 "only spectate until a level without a script is played."
 msgstr ""
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4704
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4771
 msgid ""
 "You have already finished the race, you can play again in the next round"
 msgstr "Ai terminat deja cursa; poți juca din nou în runda următoare"
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4706
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4773
 msgid "You cannot join the game right now"
 msgstr "Nu te poți alătura jocului în acest moment"
 
 #. TRANSLATORS: Message in the console after the player changed team, {} is the team color name in English (Blue, Red, Green or Yellow)
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4711
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4778
 #, c++-format
 msgid "You joined the {} team"
 msgstr "Te-ai alăturat echipei {}"
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4713
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4780
 msgid "Cannot change team right now"
 msgstr "Nu pot schimba echipa în acest moment"
 
 #. TRANSLATORS: Help for the /team command in the console, keep the command and the words in <> as they are
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4716
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4783
 msgid "Usage: /team <blue|red|green|yellow|auto>"
 msgstr "Mod de utilizare: /team <blue|red|green|yellow|auto>"
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4718
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4785
 msgid "Teams are only used in team game modes"
 msgstr "Echipele sunt folosite doar în modurile de joc pe echipe"
 
 #. TRANSLATORS: Reply in the console to the /balance command of a server admin
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4721
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4788
 msgid "Teams rebalanced"
 msgstr "Echipele au fost reechilibrate"
 
 #. TRANSLATORS: Help for the /setteam command in the console, keep the command and the team names as they are, <player#> stands for the player number
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4724
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4791
 msgid "Usage: /setteam <player#> <blue|red|green|yellow>"
 msgstr "Mod de utilizare: /setteam <player#> <blue|red|green|yellow>"
 
 #. TRANSLATORS: Reply in the console to the /setteam command of a server admin, first {} is player number, second {} is the team color name in English (Blue, Red, Green or Yellow)
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4727
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4794
 #, c++-format
 msgid "Player {} moved to the {} team"
 msgstr "Jucătorul {} s-a transferat la echipa {}"
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4729
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4796
 msgid "Player not found"
 msgstr "Jucătorul nu a fost găsit"
 
 #. TRANSLATORS: Reply in the console to the /set teamcount command of a server admin, {} is the maximum number of teams
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4732
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4799
 #, c++-format
 msgid "Value out of range (2-{})"
 msgstr "Valoare în afara intervalului (2-{})"
 
 #. TRANSLATORS: Help for the /focus command in the console, keep the command, "#" and "off" as they are, <#player|name|off> stands for the player number or name
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4735
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4802
 msgid "Usage: /focus <#player|name|off>"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin locked the camera of all spectators onto a player, {} is player name
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4738
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4805
 #, c++-format
 msgid "An admin locked the camera of all spectators onto {}"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin released the camera of the spectators
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4741
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4808
 msgid "Spectators can watch anyone again"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the player all spectators watched left the game, {} is player name
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4744
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4811
 #, c++-format
 msgid "{} left the game, spectators can watch anyone again"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /focus command of a server admin, {} is player name
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4747
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4814
 #, c++-format
 msgid "{} is not in the game, spectators can only watch players"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to a command that only some admins can use
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4750
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4817
 msgid "You aren't allowed to use this command"
 msgstr ""
 
 #. TRANSLATORS: Message in the console an admin sent only to this player, first {} is name of the admin, second {} is the message, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4753
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4820
 #, c++-format
 msgid "\f[c:#907060]{} (only to you):\f[/c] {}"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console if an admin doesn't let the player write messages, {} is the time left (e.g. "1h 30m")
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4758
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4825
 msgid "You aren't allowed to write messages here"
 msgstr ""
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4758
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4825
 #, c++-format
 msgid "You aren't allowed to write messages here for another {}"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4764
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4831
 msgid ""
 "Poll started to \f[c:#777777]restart playlist\f[/c], type \f[c:#587050]/"
 "yes\f[/c] to vote"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4767
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4834
 msgid ""
 "Poll started to \f[c:#777777]reset points\f[/c], type \f[c:#587050]/yes\f[/"
 "c] to vote"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4770
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4837
 msgid ""
 "Poll started to \f[c:#777777]skip current level\f[/c], type \f[c:#587050]/"
 "yes\f[/c] to vote"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /vote command in multiplayer, {} is number of seconds
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4773
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4840
 #, c++-format
 msgid "Another poll is already active, please wait {} seconds"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /vote command in multiplayer, {} is the poll type the player typed
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4776
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4843
 #, c++-format
 msgid "Unsupported poll type \"{}\""
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin cancelled the poll
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4779
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4846
 msgid "Active poll has been cancelled"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4782
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4849
 msgid "Successfully voted"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4785
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4852
 msgid "Already voted"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4788
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4855
 msgid "No poll is active"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the poll passed
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4791
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4858
 msgid "Poll accepted, the majority of players voted yes"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the poll didn't pass
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4794
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4861
 msgid "Not enough votes to pass the poll"
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer, {} is player name, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5670
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6982
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5750
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7212
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] disconnected"
 msgstr "\f[c:#d0705d]{}\f[/c] deconectat"
 
 #. TRANSLATORS: Message in the console in multiplayer, {} is player name, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6124
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6979
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6216
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7209
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] connected"
 msgstr "\f[c:#d0705d]{}\f[/c] conectat"
 
 #. TRANSLATORS: Message in the console in multiplayer when a player is killed by another player, first {} is victim name, second {} is attacker name, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7002
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:10991
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7232
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:11845
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] was roasted by \f[c:#d0705d]{}\f[/c]"
 msgstr "\f[c:#d0705d]{}\f[/c] a fost prăjit de \f[c:#d0705d]{}\f[/c]"
 
 #. TRANSLATORS: Message in the console in multiplayer when a player is killed by an enemy or a hazard (not by another player), {} is player name, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7006
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:11023
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7236
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:11877
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] was roasted by environment"
 msgstr "\f[c:#d0705d]{}\f[/c] a fost prăjit de mediul înconjurător"
@@ -17845,39 +17845,39 @@ msgctxt "admin"
 msgid "Larger interface ({})"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:225
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:227
 msgctxt "admin"
 msgid "Unsaved Changes"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:225
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:227
 msgctxt "admin"
 msgid "The configuration was changed, but the changes weren't applied."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:226
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:246
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:301
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:228
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:248
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:303
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:105
 msgctxt "admin"
 msgid "Apply"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:226
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:248
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:228
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:250
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:107
 msgctxt "admin"
 msgid "Discard"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:226
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:305
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:228
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:307
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:201
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:265
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:390
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:279
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:131
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:574
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:636
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:180
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:44
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:287
@@ -17889,7 +17889,7 @@ msgid "Cancel"
 msgstr ""
 
 #. TRANSLATORS: {} is number of options that were changed, but not applied yet
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:244
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:246
 #, c++-format
 msgctxt "admin"
 msgid "{} change"
@@ -17898,25 +17898,25 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:259
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:261
 msgctxt "admin"
 msgid "Apply Changes"
 msgstr ""
 
 #. TRANSLATORS: The option was removed from the configuration, {} is the value that is used instead
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:274
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:276
 msgctxt "admin"
 msgid "Removed"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:274
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:276
 #, c++-format
 msgctxt "admin"
 msgid "{} (not set anymore)"
 msgstr ""
 
 #. TRANSLATORS: Page of the administration panel
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:278
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:280
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:57
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:36
 msgctxt "admin"
@@ -17924,13 +17924,13 @@ msgid "Playlist"
 msgstr ""
 
 #. TRANSLATORS: Page of the administration panel with messages the server shows by itself
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:278
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:280
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:35
 msgctxt "admin"
 msgid "Announcements"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:280
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:282
 #, c++-format
 msgctxt "admin"
 msgid "{} round"
@@ -17939,7 +17939,7 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:280
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:282
 #, c++-format
 msgctxt "admin"
 msgid "{} message"
@@ -17948,20 +17948,20 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:288
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:290
 msgctxt "admin"
 msgid ""
 "Somebody else changed the highlighted ones meanwhile, your changes will "
 "replace theirs."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:291
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:293
 msgctxt "admin"
 msgid "Some of them are used only after the server is restarted."
 msgstr ""
 
 #. TRANSLATORS: Notice before the playlist from an included file is written into the main one for the first time
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:296
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:298
 #, c++-format
 msgctxt "admin"
 msgid ""
@@ -17969,7 +17969,7 @@ msgid ""
 "file, later changes of the included one won't be used."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:314
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:316
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:199
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:263
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:263
@@ -17977,12 +17977,12 @@ msgctxt "admin"
 msgid "The changes were saved"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:319
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:321
 msgctxt "admin"
 msgid "Restart the Round?"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:319
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:321
 msgctxt "admin"
 msgid ""
 "The rules of the running round were changed too. They're used from the next "
@@ -17990,95 +17990,95 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Buttons that control the running round
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:320
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:322
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:60
 msgctxt "admin"
 msgid "Restart"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:321
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:323
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:60
 msgctxt "admin"
 msgid "The round was restarted"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:374
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:376
 msgctxt "admin"
 msgid "The archive can't be sent to the server"
 msgstr ""
 
 #. TRANSLATORS: Message after the size of the interface was changed, {} is number of percents
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:501
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:506
 #, c++-format
 msgctxt "admin"
 msgid "Interface size: {}%"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:507
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:512
 msgctxt "admin"
 msgid "This is too large to be sent to the server"
 msgstr ""
 
 #. TRANSLATORS: Messages after an action of an admin that couldn't be done
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:531
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:536
 msgctxt "admin"
 msgid "You don't have the right to do this"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:532
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:537
 msgctxt "admin"
 msgid "It isn't there anymore"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:533
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:538
 msgctxt "admin"
 msgid "What was entered isn't valid"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:534
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:539
 msgctxt "admin"
 msgid "This would affect you too"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:535
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:540
 msgctxt "admin"
 msgid "This would affect an admin with rights you don't have"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:536
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:541
 msgctxt "admin"
 msgid "There's already one with this name"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:537
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:542
 msgctxt "admin"
 msgid ""
 "Somebody else changed the same thing meanwhile, check it and apply it again"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:538
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:543
 msgctxt "admin"
 msgid "One of its levels is being played right now"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:539
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:544
 msgctxt "admin"
 msgid "Another level pack is being uploaded, installed or removed"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:540
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:545
 msgctxt "admin"
 msgid "Another admin cancelled it"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:541
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:546
 msgctxt "admin"
 msgid ""
 "The configuration file can't be changed, the reason is in the log of the "
 "server"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:542
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:547
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:82
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:217
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:161
@@ -18135,7 +18135,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:60
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:66
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:174
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:568
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:630
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:97
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:283
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:300
@@ -18223,6 +18223,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:182
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:249
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:237
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:623
 msgctxt "admin"
 msgid "Save"
 msgstr ""
@@ -18321,7 +18322,7 @@ msgid "Copied"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:318
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:613
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:675
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:495
 msgctxt "admin"
 msgid "Close"
@@ -18768,7 +18769,7 @@ msgid "Loading..."
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:113
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:142
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
 msgctxt "admin"
 msgid "Game mode"
 msgstr ""
@@ -18989,650 +18990,739 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:119
 msgctxt "admin"
 msgid ""
-"A private server isn't in the list of servers, players have to know its "
-"address"
+"A private server isn't in the public list of servers, players from the "
+"internet have to know its address"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:120
 msgctxt "admin"
-msgid "Password"
+msgid "Visible on the local network"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:120
 msgctxt "admin"
-msgid "Players have to know it to join"
+msgid ""
+"Players on the same network see the server in the list, even if it's private"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:121
 msgctxt "admin"
-msgid "Most players"
+msgid "Password"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:121
+msgctxt "admin"
+msgid "Players have to know it to join"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:122
+msgctxt "admin"
+msgid "Most players"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
 msgctxt "admin"
 msgid "Fewest players"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:122
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
 msgctxt "admin"
 msgid "A round doesn't start without them"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
 msgctxt "admin"
 msgid "Port"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
 msgctxt "admin"
 msgid "UDP port of the server"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
 msgctxt "admin"
 msgid "WebSocket port"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
 msgctxt "admin"
 msgid "For players in a web browser, 0 turns it off"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
 msgctxt "admin"
 msgid "TLS certificate"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
 msgctxt "admin"
 msgid "Path to the certificate for secure WebSocket connections"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
 msgctxt "admin"
 msgid "TLS private key"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
 msgctxt "admin"
 msgid "Path to the private key for secure WebSocket connections"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
 msgctxt "admin"
 msgid "Public addresses"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
 msgctxt "admin"
 msgid ""
 "Shown in the list of servers instead of the found ones, separated by commas"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
 msgctxt "admin"
 msgid "Characters"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
 msgctxt "admin"
 msgid "Characters players can choose"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
 msgctxt "admin"
 msgid "Join a running round"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
 msgctxt "admin"
 msgid "Otherwise players who join wait for the next round"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
 msgctxt "admin"
 msgid "Wait after joining"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
 msgctxt "admin"
 msgid ""
 "Seconds in which a player who joins a running round can't move nor shoot"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
 msgctxt "admin"
 msgid "Time to reconnect"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
 msgctxt "admin"
 msgid ""
 "Seconds in which a disconnected player can come back and go on where they "
 "were"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
 msgctxt "admin"
 msgid "Idle players spectate after"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
 msgctxt "admin"
 msgid "Seconds without any input, the player can come back at any time"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
 msgctxt "admin"
 msgid "Idle players are kicked after"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
 msgctxt "admin"
 msgid "Seconds without any input"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:220
 msgctxt "admin"
 msgid "Spectating"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
 msgctxt "admin"
 msgid "Players can watch the others instead of playing"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
 msgctxt "admin"
 msgid "Free camera"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
 msgctxt "admin"
 msgid "Spectators can look around the whole level"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
 msgctxt "admin"
 msgid "Discord is required"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
 msgctxt "admin"
 msgid "Only players with running Discord can join"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
 msgctxt "admin"
 msgid "Download levels from the server"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
 msgctxt "admin"
 msgid "Players who don't have a level get it from the server"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:139
 msgctxt "admin"
 msgid "Largest uploaded level pack"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:139
 msgctxt "admin"
 msgid "Megabytes, 0 doesn't let admins upload level packs"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:139
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:140
 msgctxt "admin"
 msgid "Kick players without scripts"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:139
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:140
 msgctxt "admin"
 msgid ""
 "Otherwise players whose game can't run scripts only watch levels with a "
 "script"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:140
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:141
 msgctxt "admin"
 msgid "Cheats"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:140
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:141
 msgctxt "admin"
 msgid "Admins can use them in any game mode, other players only in Cooperation"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:141
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:142
+msgctxt "admin"
+msgid "Check of cheating"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:142
+msgctxt "admin"
+msgid ""
+"Basic - only what is impossible\n"
+"Balanced - also what breaks the rules of the level\n"
+"Strict - everything, but honest players can be suspected by mistake"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:143
 msgctxt "admin"
 msgid "Kick cheaters"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:141
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:143
 msgctxt "admin"
 msgid ""
 "Otherwise players who move in an impossible way are only reported to admins"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:143
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:144
 msgctxt "admin"
-msgid "Playlist in random order"
+msgid "Ban of cheaters"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:144
 msgctxt "admin"
+msgid ""
+"Seconds in which a player kicked for cheating twice within an hour can't "
+"come back, 0 turns it off"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:146
+msgctxt "admin"
+msgid "Playlist in random order"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
+msgctxt "admin"
 msgid "Reforged gameplay"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
 msgctxt "admin"
 msgid "Ledge climbing"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
 msgctxt "admin"
 msgid "Follows the reforged gameplay if it isn't set"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:146
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
 msgctxt "admin"
 msgid "Time limit"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:146
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
 msgctxt "admin"
 msgid "Seconds, 0 for no limit"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:150
 msgctxt "admin"
 msgid "Time before the round"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:150
 msgctxt "admin"
 msgid "Seconds before the countdown"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
 msgctxt "admin"
 msgid "Overtime"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
 msgctxt "admin"
 msgid ""
 "Seconds, in Race it's the time the others get to finish, -1 lets the game "
 "mode decide"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
 msgctxt "admin"
 msgid "Points to win the championship"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
 msgctxt "admin"
 msgid ""
 "A player gets at most 20 points in a round, 0 turns the championship off"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:150
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:153
 msgctxt "admin"
 msgid "Minimap"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
 msgctxt "admin"
 msgid "Larger view"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
 msgctxt "admin"
 msgid "Players with a large enough display see more of the level"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
 msgctxt "admin"
 msgid "Score to win"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
 msgctxt "admin"
 msgid ""
 "Kills, or points in modes that count them, with elimination it's the number "
 "of lives"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:153
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:156
 msgctxt "admin"
 msgid "Laps to win"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:157
 msgctxt "admin"
 msgid "Treasure to win"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:157
 msgctxt "admin"
 msgid "0 chooses it by how much there is in the level"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
 msgctxt "admin"
 msgid "Elimination"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
 msgctxt "admin"
 msgid "Every player has a limited number of lives, the last one standing wins"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:156
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
 msgctxt "admin"
 msgid "Lives of a player"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:157
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:160
 msgctxt "admin"
 msgid "Lives of a team"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
 msgctxt "admin"
 msgid "Team players with lives"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
 msgctxt "admin"
 msgid "How many players of a team can have lives at once"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
 msgctxt "admin"
 msgid "Late players can play"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
 msgctxt "admin"
 msgid ""
 "Otherwise players who join a running round are out, or zombies in Pestilence"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:160
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
 msgctxt "admin"
 msgid "Health"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:160
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
 msgctxt "admin"
 msgid "-1 lets the game mode decide"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:164
 msgctxt "admin"
 msgid "Invulnerable after spawning"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:164
 msgctxt "admin"
 msgid "Seconds in which nobody can hurt the player"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
 msgctxt "admin"
 msgid "Amplified damage"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
 msgctxt "admin"
 msgid "Every shot takes one more heart"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
 msgctxt "admin"
 msgid "Players bump into each other"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
 msgctxt "admin"
 msgid "Otherwise they pass through each other"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:164
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:167
 msgctxt "admin"
 msgid "Players can stand on others"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:168
 msgctxt "admin"
 msgid "Own deaths cost a point"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:168
 msgctxt "admin"
 msgid "Also on spikes or by an enemy"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
 msgctxt "admin"
 msgid "Own death takes a team point"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:167
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
 msgctxt "admin"
 msgid "Otherwise the other teams get one"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:167
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
 msgctxt "admin"
 msgid "Killing a teammate takes a team point"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:168
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:171
 msgctxt "admin"
 msgid "Number of teams"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
 msgctxt "admin"
 msgid "Balance teams"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
 msgctxt "admin"
 msgid "Players are moved to another team when the teams become uneven"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
 msgctxt "admin"
 msgid "Allowed difference of teams"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
 msgctxt "admin"
 msgid "How many more players a team can have before the teams are balanced"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:171
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
 msgctxt "admin"
 msgid "Players choose their team"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
 msgctxt "admin"
 msgid "Friendly fire"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
 msgctxt "admin"
 msgid "Players of the same team can hurt each other"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
 msgctxt "admin"
 msgid "Team colors"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
 msgctxt "admin"
 msgid "Players have the color of their team"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:177
 msgctxt "admin"
 msgid "All teams start over"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:177
 msgctxt "admin"
 msgid ""
 "After a capture in Death Capture The Flag, or a point in Jailbreak, "
 "otherwise only the losing ones"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:178
 msgctxt "admin"
 msgid "Pass to teammates"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:178
 msgctxt "admin"
 msgid ""
 "An injured player passes the flag or the gems to a nearby teammate with full "
 "health"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:179
 msgctxt "admin"
 msgid "Flag can't be taken after spawning"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:179
 msgctxt "admin"
 msgid "Seconds"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:177
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:180
 msgctxt "admin"
 msgid "Extra dropped gems"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:177
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:180
 msgctxt "admin"
 msgid "How many gems a roasted player drops on top of the carried ones"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:178
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:181
 msgctxt "admin"
 msgid "Gems go to the attacker"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:178
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:181
 msgctxt "admin"
 msgid "Dropped gems go straight to the player who roasted the other one"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:179
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:182
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:338
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:354
 msgctxt "admin"
 msgid "Address"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:179
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:182
 msgctxt "admin"
 msgid "Events are posted there, e.g. into a Discord channel"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:180
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:183
 msgctxt "admin"
 msgid "Events"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:225
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:228
 msgid "Unknown"
 msgstr ""
 
 #. TRANSLATORS: Meanings of a number in options of a server
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:234
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:237
 msgctxt "admin"
 msgid "No limit"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:237
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:240
 msgctxt "admin"
 msgid "Never"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:240
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:243
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:246
 msgctxt "admin"
 msgid "Turned off"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:243
+#. TRANSLATORS: How strictly players are checked for cheating
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:250
+msgctxt "admin"
+msgid "Basic"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:250
+msgctxt "admin"
+msgid "Balanced"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:250
+msgctxt "admin"
+msgid "Strict"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:253
 msgctxt "admin"
 msgid "By the level"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:246
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:267
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:256
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:300
 msgctxt "admin"
 msgid "By the game mode"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:249
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:258
+#. TRANSLATORS: Units shown after a number in options of a server, the number isn't a part of the text
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:269
 msgctxt "admin"
-msgid "None"
+msgid "second"
+msgid_plural "seconds"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:272
+msgctxt "admin"
+msgid "MB"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:258
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:275
+msgctxt "admin"
+msgid "player"
+msgid_plural "players"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:279
+msgctxt "admin"
+msgid "heart"
+msgid_plural "hearts"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:282
+msgctxt "admin"
+msgid "gem"
+msgid_plural "gems"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:291
 msgctxt "admin"
 msgid "New one"
 msgstr ""
 
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:291
+msgctxt "admin"
+msgid "None"
+msgstr ""
+
 #. TRANSLATORS: Number of events that are posted to a webhook
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:293
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:330
 #, c++-format
 msgctxt "admin"
 msgid "{} of {}"
 msgstr ""
 
 #. TRANSLATORS: Whether a password or an address of a webhook is set, its value is never shown
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:347
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:561
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:384
 msgctxt "admin"
 msgid "Set"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:347
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:384
 msgctxt "admin"
 msgid "Not set"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:350
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:387
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:416
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:47
 msgctxt "admin"
 msgid "Change..."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:453
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:515
 msgctxt "admin"
 msgid "Choose..."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:477
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:539
 msgctxt "admin"
 msgid "This isn't a valid address"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:557
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:619
 msgctxt "admin"
 msgid "New value"
 msgstr ""
@@ -20586,7 +20676,7 @@ msgid "Unknown command"
 msgstr "Comandă necunoscută"
 
 #. TRANSLATORS: Header text in About section
-#: Sources/Jazz2/UI/Menu/AboutSection.cpp:240
+#: Sources/Jazz2/UI/Menu/AboutSection.cpp:244
 msgid ""
 "Reimplementation of the game \f[c:#9e7056]Jazz Jackrabbit 2\f[/c] released "
 "in 1998. Supports various versions of the game (Shareware Demo, Holiday Hare "
@@ -20599,22 +20689,22 @@ msgstr ""
 "unele caracteristici ale extensiei JJ2+."
 
 #. TRANSLATORS: Label in About section
-#: Sources/Jazz2/UI/Menu/AboutSection.cpp:244
+#: Sources/Jazz2/UI/Menu/AboutSection.cpp:248
 msgid "Developers"
 msgstr "Dezvoltatori"
 
 #. TRANSLATORS: Label in About section
-#: Sources/Jazz2/UI/Menu/AboutSection.cpp:246
+#: Sources/Jazz2/UI/Menu/AboutSection.cpp:250
 msgid "Contributors"
 msgstr "Contribuitori"
 
 #. TRANSLATORS: Label in About section
-#: Sources/Jazz2/UI/Menu/AboutSection.cpp:248
+#: Sources/Jazz2/UI/Menu/AboutSection.cpp:252
 msgid "Translators"
 msgstr "Traducatori"
 
 #. TRANSLATORS: Footer text in About section
-#: Sources/Jazz2/UI/Menu/AboutSection.cpp:250
+#: Sources/Jazz2/UI/Menu/AboutSection.cpp:254
 msgid ""
 "This project uses modified \f[c:#9e7056]nCine\f[/c] game engine and "
 "following libraries:"
@@ -22174,7 +22264,7 @@ msgctxt "editor"
 msgid "Drag to resize"
 msgstr ""
 
-#: Sources/Main.cpp:1229
+#: Sources/Main.cpp:1230
 msgid ""
 "\f[c:#704a4a]Cannot open the level in the editor!\f[/c]\n"
 "\n"
@@ -22183,7 +22273,7 @@ msgid ""
 "are accessible and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:1305 Sources/Main.cpp:1380
+#: Sources/Main.cpp:1306 Sources/Main.cpp:1381
 msgid ""
 "\f[c:#704a4a]Cannot load specified level!\f[/c]\n"
 "\n"
@@ -22197,7 +22287,7 @@ msgstr ""
 "Asigură-te că toate fișierele necesare\n"
 "sunt accesibile și încearcă din nou."
 
-#: Sources/Main.cpp:1476
+#: Sources/Main.cpp:1477
 msgid ""
 "\f[c:#704a4a]Cannot resume saved state!\f[/c]\n"
 "\n"
@@ -22212,11 +22302,11 @@ msgstr ""
 "sunt accesibile și încercați din nou."
 
 #. TRANSLATORS: Default name of a multiplayer server created without a name, shown in the server list
-#: Sources/Main.cpp:1826
+#: Sources/Main.cpp:1827
 msgid "Untitled server"
 msgstr "Server fără nume"
 
-#: Sources/Main.cpp:1964
+#: Sources/Main.cpp:1965
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22228,7 +22318,7 @@ msgstr ""
 "\n"
 "Parolă specificată nevalidă."
 
-#: Sources/Main.cpp:1965
+#: Sources/Main.cpp:1966
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22240,7 +22330,7 @@ msgstr ""
 "\n"
 "Versiunea clientului dvs. nu este compatibilă cu serverul."
 
-#: Sources/Main.cpp:1966
+#: Sources/Main.cpp:1967
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22252,7 +22342,7 @@ msgstr ""
 "\n"
 "Clientul a fost respins din cauza unui protocol de comunicare incorect."
 
-#: Sources/Main.cpp:1967
+#: Sources/Main.cpp:1968
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22266,7 +22356,7 @@ msgstr ""
 "Conexiunea a fost refuzată de browserul web.\n"
 "Unul dintre motive ar putea fi conectarea la un WebSocket nesecurizat."
 
-#: Sources/Main.cpp:1968
+#: Sources/Main.cpp:1969
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22280,7 +22370,7 @@ msgstr ""
 "Autentificarea a eșuat.\n"
 "Contactați administratorii serverului pentru mai multe informații."
 
-#: Sources/Main.cpp:1969
+#: Sources/Main.cpp:1970
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22292,7 +22382,7 @@ msgstr ""
 "\n"
 "Parolă specificată nevalidă."
 
-#: Sources/Main.cpp:1970
+#: Sources/Main.cpp:1971
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22306,7 +22396,7 @@ msgstr ""
 "Nume de jucător specificat nevalid.\n"
 "Te rugăm să verifici profilul și să încerci din nou."
 
-#: Sources/Main.cpp:1971
+#: Sources/Main.cpp:1972
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22320,7 +22410,7 @@ msgstr ""
 "Acest client nu este în lista albă a serverului.\n"
 "Contactați administratorii serverului pentru mai multe informații."
 
-#: Sources/Main.cpp:1972
+#: Sources/Main.cpp:1973
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22334,7 +22424,7 @@ msgstr ""
 "Serverul necesită furnizorul de autentificare 3rd party.\n"
 "Contactați administratorii serverului pentru mai multe informații."
 
-#: Sources/Main.cpp:1973
+#: Sources/Main.cpp:1974
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22348,7 +22438,7 @@ msgstr ""
 "Capacitatea serverului este completă.\n"
 "Vă rugăm să încercați mai târziu."
 
-#: Sources/Main.cpp:1974
+#: Sources/Main.cpp:1975
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22363,7 +22453,7 @@ msgstr ""
 "dumneavoastră.\n"
 "Vă rugăm să încercați din nou în câteva secunde."
 
-#: Sources/Main.cpp:1975
+#: Sources/Main.cpp:1976
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22377,7 +22467,7 @@ msgstr ""
 "Serverul se închide.\n"
 "Vă rugăm să încercați mai târziu."
 
-#: Sources/Main.cpp:1976
+#: Sources/Main.cpp:1977
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22391,7 +22481,7 @@ msgstr ""
 "Serverul se oprește pentru întreținere.\n"
 "Vă rugăm să încercați mai târziu."
 
-#: Sources/Main.cpp:1977
+#: Sources/Main.cpp:1978
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22405,7 +22495,7 @@ msgstr ""
 "Serverul se oprește pentru reconfigurare.\n"
 "Vă rugăm să încercați mai târziu."
 
-#: Sources/Main.cpp:1978
+#: Sources/Main.cpp:1979
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22420,7 +22510,7 @@ msgstr ""
 "Vă rugăm să verificați versiunea clientului dvs. și să încercați din nou "
 "într-un minut."
 
-#: Sources/Main.cpp:1979
+#: Sources/Main.cpp:1980
 msgid ""
 "\f[c:#704a4a]Connection has been lost!\f[/c]\n"
 "\n"
@@ -22434,7 +22524,7 @@ msgstr ""
 "Vă rugăm să încercați din nou și dacă problema persistă,\n"
 "verificați conexiunea de rețea."
 
-#: Sources/Main.cpp:1980
+#: Sources/Main.cpp:1981
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22446,7 +22536,7 @@ msgstr ""
 "\n"
 "Serverul nu răspunde la cererea de conectare."
 
-#: Sources/Main.cpp:1981
+#: Sources/Main.cpp:1982
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22460,7 +22550,7 @@ msgstr ""
 "Ați fost \f[c:#90705050]dat afară\f[/c] de pe server.\n"
 "Contactați administratorii serverului pentru mai multe informații."
 
-#: Sources/Main.cpp:1982
+#: Sources/Main.cpp:1983
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22474,7 +22564,7 @@ msgstr ""
 "Ați fost \f[c:#725040]banat\f[/c] de pe server.\n"
 "Contactați administratorii serverului pentru mai multe informații."
 
-#: Sources/Main.cpp:1983
+#: Sources/Main.cpp:1984
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22486,7 +22576,7 @@ msgstr ""
 "\n"
 "S-a detectat trișare."
 
-#: Sources/Main.cpp:1984
+#: Sources/Main.cpp:1985
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22500,7 +22590,7 @@ msgstr ""
 "Clientul dvs. nu conține resursele necesare.\n"
 "Vă rugăm să descărcați fișierele necesare și să încercați din nou."
 
-#: Sources/Main.cpp:1985
+#: Sources/Main.cpp:1986
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22513,7 +22603,7 @@ msgstr ""
 "Serverul v-a deconectat din cauza inactivității."
 
 #. TRANSLATORS: Question when a player connects to an address where another server was before
-#: Sources/Main.cpp:1989
+#: Sources/Main.cpp:1990
 msgid ""
 "\f[c:#704a4a]Another server is at this address now!\f[/c]\n"
 "\n"
@@ -22523,13 +22613,13 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Hint below the question, "Fire" and "Menu" are names of actions, keep the color tags as they are
-#: Sources/Main.cpp:1991
+#: Sources/Main.cpp:1992
 msgid ""
 "Press \f[c:#d0705d]Fire\f[/c] to connect anyway, or \f[c:#d0705d]Menu\f[/c] "
 "to go back"
 msgstr ""
 
-#: Sources/Main.cpp:2000
+#: Sources/Main.cpp:2001
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22538,7 +22628,7 @@ msgid ""
 "Please refresh the server list and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:2003
+#: Sources/Main.cpp:2004
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22547,7 +22637,7 @@ msgid ""
 "Please enable it in the options and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:2328
+#: Sources/Main.cpp:2329
 #, c++-format
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"

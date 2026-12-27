@@ -890,6 +890,8 @@ namespace nCine::RHI::GU
 	bool GuDevice::_listOpen = false;
 	std::int32_t GuDevice::_logicalWidth = ScreenWidth;
 	std::int32_t GuDevice::_logicalHeight = ScreenHeight;
+	std::int32_t GuDevice::_sceneWidth = 0;
+	std::int32_t GuDevice::_sceneHeight = 0;
 	std::uint32_t GuDevice::_sceneCounter = 0;
 
 	GuTexture* GuDevice::_paletteTexture = nullptr;
@@ -1144,6 +1146,18 @@ namespace nCine::RHI::GU
 			_logicalWidth = width;
 			_logicalHeight = height;
 		}
+	}
+
+	void GuDevice::BeginWindowPass(std::int32_t width, std::int32_t height)
+	{
+		_sceneWidth = _logicalWidth;
+		_sceneHeight = _logicalHeight;
+		ResizeScreenFramebuffer(width, height);
+	}
+
+	void GuDevice::EndWindowPass()
+	{
+		ResizeScreenFramebuffer(_sceneWidth, _sceneHeight);
 	}
 
 	// ── Video Memory ─────────────────────────────────────────────────────────────────────────────

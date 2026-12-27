@@ -2,6 +2,7 @@
 
 #if defined(WITH_ANGELSCRIPT) || defined(DOXYGEN_GENERATING_OUTPUT)
 
+#include "PlayerMoveAnalyzer.h"
 #include "../../Main.h"
 #include "../../nCine/Base/HashMap.h"
 #include "../../nCine/Base/TimeStamp.h"
@@ -11,6 +12,7 @@
 #include <atomic>
 #include <memory>
 
+#include <Containers/Array.h>
 #include <Containers/SmallVector.h>
 #include <Containers/String.h>
 #include <Containers/StringView.h>
@@ -211,6 +213,20 @@ namespace Jazz2::Scripting
 		/** @brief Returns a path for comparisons, real and absolute with forward slashes, without letter case on Windows and Apple */
 		static String NormalizePath(StringView path);
 
+		/**
+		 * @brief Returns how the script can influence the movement of players
+		 *
+		 * Decided from the compiled code, so it includes also calls the script never gets to. Used by the anti-cheat of
+		 * a server, see @ref PlayerMoveAnalyzer.
+		 */
+		const PlayerMoves& GetPlayerMoves() const {
+			return _playerMoves;
+		}
+		/** @brief Returns a number that changes with @ref GetPlayerMoves(), the script can be reloaded */
+		std::uint32_t GetPlayerMovesRevision() const {
+			return _playerMovesRevision;
+		}
+
 	protected:
 		/**
 		 * @brief Reads a script file and the files it includes, preprocessed, into @p input
@@ -223,6 +239,8 @@ namespace Jazz2::Scripting
 		bool AddScriptSection(const char* name, StringView code);
 		/** @brief Builds the main module from @p input and extracts metadata, the sections of the game are added to it first */
 		ScriptBuildResult Build(ScriptBuildInput& input);
+		/** @brief Returns the compiled code of the main module, which can be loaded into another one, or an empty array */
+		Array<std::uint8_t> SaveMainModule() const;
 		/** @brief Sets context type */
 		void SetContextType(ScriptContextType value);
 
@@ -245,6 +263,10 @@ namespace Jazz2::Scripting
 		virtual bool OnReadScript(StringView absolutePath, String& content);
 		/** @brief Called with the preprocessed text of each script file just before it's collected */
 		virtual void OnScriptSectionAdded(StringView content) {}
+		/** @brief Called when a context is taken for a call of a script */
+		virtual void OnContextRequested(asIScriptContext* ctx) {}
+		/** @brief Called when a context isn't needed anymore */
+		virtual void OnContextReturned(asIScriptContext* ctx) {}
 		/** @brief Adds the code the game declares for the context of @p input into its sections, called on every build */
 		virtual void OnAddGameSections(ScriptBuildInput& input) {}
 #if defined(WITH_ANGELSCRIPT_HOT_RELOAD) || defined(DOXYGEN_GENERATING_OUTPUT)
@@ -301,6 +323,9 @@ namespace Jazz2::Scripting
 #endif
 
 	private:
+		/** @brief Updates the value returned by @ref GetPlayerMoves() after the main module was built */
+		void UpdatePlayerMoves();
+
 		enum class MetadataType {
 			Unknown,
 			Type,
@@ -370,6 +395,9 @@ namespace Jazz2::Scripting
 		SmallVectorImpl<ScriptMessage>* _messageSink;
 		// The input Collect() reads the files into
 		ScriptBuildInput* _collecting;
+		// See GetPlayerMoves()
+		PlayerMoves _playerMoves;
+		std::uint32_t _playerMovesRevision;
 #if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
 		// What the main module was collected from, HotReload() collects it again
 		String _collectedPath;

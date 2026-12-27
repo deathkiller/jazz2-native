@@ -507,6 +507,8 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/Stream.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/DapChannel.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptLoader.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/PlayerMoveAnalyzer.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/PlayerScriptSandbox.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptStateSections.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptStateSession.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/LevelScriptTools.cpp

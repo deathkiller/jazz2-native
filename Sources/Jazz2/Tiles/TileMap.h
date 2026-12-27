@@ -664,6 +664,13 @@ namespace Jazz2::Tiles
 		bool IsTileDestroyed(std::int32_t tx, std::int32_t ty);
 		/** @brief Returns `true` if the tile on the main (sprite) layer is a one-way platform (passable from below) */
 		bool IsTileOneWay(std::int32_t tx, std::int32_t ty);
+		/**
+		 * @brief Returns `true` if the tile on the main (sprite) layer is completely solid and always stays so
+		 *
+		 * A tile that is animated, one-way, destructible, collapsing or controlled by a trigger isn't, whatever its
+		 * current state is, nor is any tile outside of the level.
+		 */
+		bool IsTilePermanentlySolid(std::int32_t tx, std::int32_t ty);
 		/** @brief Returns `true` if the given ~1/3 corner of the tile's collision mask is empty (cornerX/cornerY: -1 = left/top, +1 = right/bottom) */
 		bool IsTileCornerEmpty(std::int32_t tx, std::int32_t ty, std::int32_t cornerX, std::int32_t cornerY);
 		/** @brief Returns `true` if the tile's collision mask is neither fully empty nor fully filled (e.g., a slope or a thin solid band) */

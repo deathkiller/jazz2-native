@@ -1575,7 +1575,9 @@ contact. Its size doesn't matter, for a wall as for a ricochet tile.
 @par The ground lift comes from the same rule
 On the floor the original throws up by −0.75 at 0.6 px, −2.75 at 11.7, −4.25 at 20.6 and −4.75 at 23.7, none at 35.7.
 The lower of the two rockets sinks a pixel a tick, so the farther it flies, the lower it blows up. Jammed against the
-wall it throws at 6.3125 rather than 8.0, which is half of the 12.6 px to the blast.
+wall it throws at 6.3125 rather than 8.0, which is half of the 12.6 px to the blast. These are the speeds after the
+first tick, which slows a player thrown <b>off the ground</b> by 0.5 px/tick and every other one by 0.875. A rocket
+fired 40 px from the wall throws up by 15.4 px, ours by 15.0.
 
 @m_class{m-block m-info}
 

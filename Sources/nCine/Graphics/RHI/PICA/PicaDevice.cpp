@@ -949,6 +949,8 @@ namespace nCine::RHI::PICA
 	bool PicaDevice::_frameOpen = false;
 	std::int32_t PicaDevice::_logicalWidth = PicaDevice::ScreenWidth;
 	std::int32_t PicaDevice::_logicalHeight = PicaDevice::ScreenHeight;
+	std::int32_t PicaDevice::_sceneWidth = 0;
+	std::int32_t PicaDevice::_sceneHeight = 0;
 	std::uint32_t PicaDevice::_sceneCounter = 0;
 
 	PicaTexture* PicaDevice::_paletteTexture = nullptr;
@@ -1358,6 +1360,18 @@ namespace nCine::RHI::PICA
 			_logicalWidth = width;
 			_logicalHeight = height;
 		}
+	}
+
+	void PicaDevice::BeginWindowPass(std::int32_t width, std::int32_t height)
+	{
+		_sceneWidth = _logicalWidth;
+		_sceneHeight = _logicalHeight;
+		ResizeScreenFramebuffer(width, height);
+	}
+
+	void PicaDevice::EndWindowPass()
+	{
+		ResizeScreenFramebuffer(_sceneWidth, _sceneHeight);
 	}
 
 	// ── State ────────────────────────────────────────────────────────────────────────────────────

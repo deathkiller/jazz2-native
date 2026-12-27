@@ -5102,6 +5102,11 @@ void asCBuilder::GetParsedFunctionDetails(asCScriptNode *node, asCScriptCode *fi
 	asCScriptNode *c = n->next->firstChild;
 	while( c )
 	{
+		if( c->nodeType == snVariadic )
+		{
+			WriteError(TXT_VARIADIC_NOT_SUPPORTED_IN_SCRIPT, file, c);
+			break;
+		}
 		count++;
 		c = c->next->next;
 		if( c && c->nodeType == snIdentifier )
@@ -5118,6 +5123,8 @@ void asCBuilder::GetParsedFunctionDetails(asCScriptNode *node, asCScriptCode *fi
 	n = n->next->firstChild;
 	while( n )
 	{
+		if( n->nodeType == snVariadic )
+			break;
 		asETypeModifiers inOutFlag;
 		asCDataType type = CreateDataTypeFromNode(n, file, implicitNamespace, false, objType);
 		type = ModifyDataTypeFromNode(type, n->next, file, &inOutFlag, 0);
@@ -6334,7 +6341,7 @@ asSNameSpace *asCBuilder::GetNameSpaceFromNode(asCScriptNode *node, asCScriptCod
 			}
 
 			if (objType)
-				*objType = GetTemplateInstanceFromNode(sn, script, templateType, implicitNs, 0);
+				*objType = GetTemplateInstanceFromNode(sn, script, templateType, implicitNs, 0, 0);
 
 			// Return no namespace, since this is an object type
 			return 0;
@@ -6399,7 +6406,6 @@ asSNameSpace *asCBuilder::GetNameSpaceByString(const asCString &nsName, asSNameS
 
 					// Split the scope with at the inner most ::
 					int pos = nsName.FindLast("::");
-					bool recursive = false;
 					if( pos >= 0 )
 					{
 						// Fully qualified namespace
@@ -6411,7 +6417,6 @@ asSNameSpace *asCBuilder::GetNameSpaceByString(const asCString &nsName, asSNameS
 						// Partially qualified, use the implicit namespace and then search recursively for the type
 						typeName = nsName;
 						searchNs = implicitNs->name;
-						recursive = true;
 					}
 
 					asSNameSpace *nsTmp = searchNs == "::" ? engine->nameSpaces[0] : engine->FindNameSpace(searchNs.AddressOf());
@@ -6607,7 +6612,7 @@ asCDataType asCBuilder::CreateDataTypeFromNode(asCScriptNode *node, asCScriptCod
 							if (ti->flags & asOBJ_TEMPLATE || ti->GetSubTypeCount() )
 							{
 								// For template types, find the template instance. For already instantiated template types, match the subtypes
-								ti = GetTemplateInstanceFromNode(n, file, CastToObjectType(ti), implicitNamespace, currentType, &n);
+								ti = GetTemplateInstanceFromNode(n, file, CastToObjectType(ti), implicitNamespace, currentType, templSubTypes, &n);
 								if (ti == 0)
 								{
 									if (isValid)
@@ -6831,7 +6836,7 @@ asCDataType asCBuilder::CreateDataTypeFromNode(asCScriptNode *node, asCScriptCod
 	return dt;
 }
 
-asCObjectType *asCBuilder::GetTemplateInstanceFromNode(asCScriptNode *node, asCScriptCode *file, asCObjectType *templateType, asSNameSpace *implicitNamespace, asCObjectType *currentType, asCScriptNode **next)
+asCObjectType *asCBuilder::GetTemplateInstanceFromNode(asCScriptNode *node, asCScriptCode *file, asCObjectType *templateType, asSNameSpace *implicitNamespace, asCObjectType *currentType, asCArray<asCDataType> *templSubTypes, asCScriptNode **next)
 {
 	// Check if the subtype is a type or the template's subtype
 	// if it is the template's subtype then this is the actual template type,
@@ -6848,7 +6853,7 @@ asCObjectType *asCBuilder::GetTemplateInstanceFromNode(asCScriptNode *node, asCS
 		// When parsing function definitions for template registrations (currentType != 0) it is necessary
 		// to pass in the current template type to the recursive call since it is this ones sub-template types
 		// that should be allowed.
-		asCDataType subType = CreateDataTypeFromNode(n, file, implicitNamespace, false, module ? 0 : (currentType ? currentType : templateType));
+		asCDataType subType = CreateDataTypeFromNode(n, file, implicitNamespace, false, module ? 0 : (currentType ? currentType : templateType), true, 0, templSubTypes);
 		subTypes.PushLast(subType);
 	}
 
@@ -6869,7 +6874,7 @@ asCObjectType *asCBuilder::GetTemplateInstanceFromNode(asCScriptNode *node, asCS
 	bool isDifferent = false;
 	for (subtypeIndex = 0; subtypeIndex < subTypes.GetLength(); subtypeIndex++)
 	{
-		if (subTypes[subtypeIndex].GetTypeInfo() != templateType->templateSubTypes[subtypeIndex].GetTypeInfo())
+		if (subTypes[subtypeIndex] != templateType->templateSubTypes[subtypeIndex])
 		{
 			isDifferent = true;
 			break;

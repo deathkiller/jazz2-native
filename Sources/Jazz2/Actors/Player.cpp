@@ -468,7 +468,7 @@ namespace Jazz2::Actors
 		ZoneScoped;
 
 #if defined(DEATH_DEBUG)
-		if (PreferencesCache::AllowCheats && _levelHandler->PlayerActionPressed(this, PlayerAction::ChangeWeapon)) {
+		if (_levelHandler->IsCheatingAllowed(this) && _levelHandler->PlayerActionPressed(this, PlayerAction::ChangeWeapon)) {
 			float moveDistance = (_levelHandler->PlayerActionPressed(this, PlayerAction::Run) ? 400.0f : 100.0f);
 			if (_levelHandler->PlayerActionHit(this, PlayerAction::Left)) {
 				MoveInstantly(Vector2f(-moveDistance, 0.0f), MoveType::Relative | MoveType::Force);
@@ -6435,6 +6435,9 @@ namespace Jazz2::Actors
 		float angle;
 		GetFirePointAndAngle(initialPos, gunspotPos, angle);
 		ApplyShotSpawnPoint(initialPos, gunspotPos);
+		if (weaponType == WeaponType::Toaster && (_currentAnimation->State & AnimState::Lookup) == AnimState::Lookup) {
+			initialPos.Y -= (std::int32_t)UpFlameSpawnOffsetY;
+		}
 
 		std::uint8_t shotParams[1] = { _inventory.WeaponUpgrades[(std::int32_t)weaponType] };
 		// The second bird fires another shot a bit lower for the same ammo, as in the original
@@ -6961,6 +6964,11 @@ namespace Jazz2::Actors
 			return;
 		}
 
+		// It's an index to the ammo everywhere
+		if DEATH_UNLIKELY(weaponType >= WeaponType::Count) {
+			return;
+		}
+
 		_currentWeapon = weaponType;
 	}
 
@@ -7248,7 +7256,7 @@ namespace Jazz2::Actors
 		_score = carryOver.Score;
 		_inventory.FoodEaten = (std::int32_t)carryOver.FoodEaten;
 		_inventoryCheckpoint.FoodEaten = _inventory.FoodEaten;
-		_currentWeapon = carryOver.CurrentWeapon;
+		_currentWeapon = (carryOver.CurrentWeapon < WeaponType::Count ? carryOver.CurrentWeapon : WeaponType::Blaster);
 
 		std::memcpy(_gemsTotal, carryOver.Gems, sizeof(_gemsTotal));
 		std::memcpy(_inventory.WeaponAmmo, carryOver.Ammo, sizeof(_inventory.WeaponAmmo));
@@ -8815,6 +8823,11 @@ namespace Jazz2::Actors
 
 		_speed.X = std::clamp(delta.X * 0.5f, -BlastPushMaxSpeedX, BlastPushMaxSpeedX) * LegacyFrameRateScale;
 		_speed.Y = speedY;
+		if (speedY < 0.0f && GetState(ActorState::CanJump)) {
+			// It rises at once, the ground would hold it for a frame, and the first tick slows it less than the others
+			_speed.Y -= BlastPushGroundRise * LegacyFrameRateScale;
+			SetState(ActorState::CanJump, false);
+		}
 		HoldBlastSpeed(BlastPushHoldTime);
 		return true;
 	}

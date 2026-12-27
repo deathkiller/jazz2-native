@@ -781,7 +781,14 @@ namespace Jazz2::Scripting
 
 			// As in JJ2+, no layers at all if one of them can't be had
 			SmallVector<jjLAYER*, 8> layers;
-			owner->CreateLayersFromLevel(filename, layerNumbers, tileIDAdjustmentFactor, layers);
+			if (owner->IsInSandbox()) {
+				// Only so the script can go on, see CreateLayer()
+				for (std::size_t i = 0; i < layerNumbers.size(); i++) {
+					layers.push_back(CreateFromSize(1, 1));
+				}
+			} else {
+				owner->CreateLayersFromLevel(filename, layerNumbers, tileIDAdjustmentFactor, layers);
+			}
 
 			CScriptArray* arr = CScriptArray::Create(owner->GetCachedTypeInfo("array<jjLAYER@>"), std::uint32_t(layers.size()));
 			for (std::size_t i = 0; i < layers.size(); i++) {
@@ -1580,7 +1587,8 @@ namespace Jazz2::Scripting
 	Legacy::jjLAYER* LevelScriptLoader::CreateLayer(std::int32_t width, std::int32_t height)
 	{
 		auto tileMap = _levelHandler->_tileMap.get();
-		if (tileMap == nullptr || tileMap->_sprLayerIndex < 0) {
+		// Nothing a sandbox creates can be a part of the level
+		if (tileMap == nullptr || tileMap->_sprLayerIndex < 0 || IsInSandbox()) {
 			return nullptr;
 		}
 
@@ -1601,7 +1609,7 @@ namespace Jazz2::Scripting
 	Legacy::jjLAYER* LevelScriptLoader::CopyLayer(const Legacy::jjLAYER& source)
 	{
 		auto tileMap = _levelHandler->_tileMap.get();
-		if (tileMap == nullptr || source._layerIndex < 0 || source._layerIndex >= std::int32_t(tileMap->_layers.size())) {
+		if (tileMap == nullptr || source._layerIndex < 0 || source._layerIndex >= std::int32_t(tileMap->_layers.size()) || IsInSandbox()) {
 			return nullptr;
 		}
 

@@ -1317,6 +1317,12 @@
     <ClInclude Include="Jazz2\Scripting\LevelScriptLoader.h">
       <Filter>Header Files\Jazz2\Scripting</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Scripting\PlayerMoveAnalyzer.h">
+      <Filter>Header Files\Jazz2\Scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Scripting\PlayerScriptSandbox.h">
+      <Filter>Header Files\Jazz2\Scripting</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Scripting\RegisterString.h">
       <Filter>Header Files\Jazz2\Scripting</Filter>
     </ClInclude>
@@ -1690,6 +1696,9 @@
       <Filter>Header Files\Jazz2\Multiplayer</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Multiplayer\ServerMessage.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\MovementValidator.h">
       <Filter>Header Files\Jazz2\Multiplayer</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Multiplayer\RaceRouteGenerator.h">
@@ -3632,6 +3641,12 @@
     <ClCompile Include="Jazz2\Scripting\LevelScriptLoader.cpp">
       <Filter>Source Files\Jazz2\Scripting</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\PlayerMoveAnalyzer.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\PlayerScriptSandbox.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Scripting\LevelScriptTools.cpp">
       <Filter>Source Files\Jazz2\Scripting</Filter>
     </ClCompile>
@@ -3948,6 +3963,9 @@
       <Filter>Source Files\Shared\Containers</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Multiplayer\MpLevelHandler.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\MovementValidator.cpp">
       <Filter>Source Files\Jazz2\Multiplayer</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Multiplayer\RaceRouteGenerator.cpp">

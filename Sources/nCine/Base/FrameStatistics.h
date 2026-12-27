@@ -62,7 +62,7 @@ namespace nCine
 		/** @{ @name Constants */
 
 		/** @brief Maximum number of distinct counters, further ones are dropped */
-		static constexpr std::uint32_t MaxCounters = 8;
+		static constexpr std::uint32_t MaxCounters = 16;
 		/** @brief Interval in seconds the values are averaged over */
 		static constexpr float AveragingInterval = 0.5f;
 
@@ -98,6 +98,35 @@ namespace nCine
 			Counter Counters[MaxCounters];
 			/** @brief Number of valid entries in @ref Counters */
 			std::uint32_t CounterCount;
+		};
+
+		/**
+			@brief Adds the time from its construction to its destruction to a counter
+
+			Measures nothing while the statistics are not being collected.
+		*/
+		class ScopedTimer
+		{
+		public:
+			/** @brief Starts measuring, the name must be a string literal, see @ref AddCounter() */
+			explicit ScopedTimer(const char* name)
+				: _name(_enabled ? name : nullptr) {
+				if (_name != nullptr) {
+					_start = TimeStamp::Now();
+				}
+			}
+			~ScopedTimer() {
+				if (_name != nullptr) {
+					AddCounter(_name, _start.GetMillisecondsSince(), Unit::Milliseconds);
+				}
+			}
+
+			ScopedTimer(const ScopedTimer&) = delete;
+			ScopedTimer& operator=(const ScopedTimer&) = delete;
+
+		private:
+			const char* _name;
+			TimeStamp _start;
 		};
 
 		FrameStatistics() = delete;
