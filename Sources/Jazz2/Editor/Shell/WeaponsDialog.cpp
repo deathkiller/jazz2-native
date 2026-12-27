@@ -29,10 +29,9 @@
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 #include <Core/I18n.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
 #include <Utf8.h>
-
-#include <jsoncpp/json.h>
 
 #include <algorithm>
 #include <cmath>
@@ -41,6 +40,7 @@
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Editor
 {
@@ -1826,7 +1826,7 @@ namespace Jazz2::Editor
 				String baseName = fs::GetFileNameWithoutExtension(path);
 				bool failed = false;
 				SmallVector<std::pair<std::int32_t, String>, 4> images;
-				Json::Value item;
+				JsonValue item;
 				WriteCustomWeaponTemplate(weapon, weapons, [&](std::int32_t index) -> String {
 					for (const auto& written : images) {
 						if (written.first == index) {
@@ -1849,9 +1849,9 @@ namespace Jazz2::Editor
 					}
 					return fileName;
 				}, item);
-				Json::Value file(Json::objectValue);
-				file["Weapons"].append(Death::move(item));
-				std::string text = WriteWeaponTemplateFile(file);
+				JsonValue file;
+				file.GetOrAdd("Weapons"_s).Append(Death::move(item));
+				String text = WriteWeaponTemplateFile(file);
 				if (failed || !Utils::AtomicFile::Write(path, text.data(), std::int64_t(text.size()))) {
 					s->ShowMessage(_x("editor", "The file couldn't be written"));
 					return;

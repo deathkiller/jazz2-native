@@ -377,6 +377,10 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 		std::uint32_t number = scheduler.AddOnce(message, isAlert, now + delay);
+		if (number == 0) {
+			Reply(UI::MessageLevel::Error, "Too many announcements are waiting already"_s);
+			return;
+		}
 		_networkManager.GetAdministration()->LogAction(_actor, format("planned announcement #{} in {}: {}", number, DurationToString(delay), message));
 		Reply(UI::MessageLevel::Confirm, format("Announcement #{} will be shown in {}", number, DurationToString(delay)));
 	}

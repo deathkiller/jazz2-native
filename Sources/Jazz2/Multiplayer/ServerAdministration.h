@@ -129,6 +129,8 @@ namespace Jazz2::Multiplayer
 		static constexpr std::size_t MaxGroupNameLength = 32;
 		/** @brief How many players who left are remembered */
 		static constexpr std::size_t MaxRecentPlayers = 50;
+		/** @brief How many players can be muted until the server is stopped */
+		static constexpr std::size_t MaxSessionMutes = 1000;
 
 		/** @brief Creates a new instance */
 		explicit ServerAdministration(NetworkManager& networkManager);
@@ -267,7 +269,7 @@ namespace Jazz2::Multiplayer
 		std::shared_ptr<PeerDescriptor> FindConnectedPlayer(StringView uniquePlayerId, Peer& peer);
 		String GetKnownName(StringView uniquePlayerId);
 		void ExecuteRequest(const Peer& peer, PeerDescriptor& peerDesc, ArrayView<const std::uint8_t> data);
-		void SendResult(const Peer& peer, std::uint32_t number, AdminActionResult result, StringView output);
+		void SendResult(const Peer& peer, const PeerDescriptor& peerDesc, std::uint32_t number, AdminActionResult result, StringView output);
 		void SendSnapshot(const Peer& peer, PeerDescriptor& peerDesc, AdminPage page);
 		void FillPlayers(AdminRights rights, AdminSnapshot& snapshot);
 		void FillBans(AdminSnapshot& snapshot);
@@ -304,7 +306,7 @@ namespace Jazz2::Multiplayer
 		// Whether the admin could still manage admins with the changed groups and listed admins
 		bool WouldStayAdmin(const AdminActor& actor, Function<void(ServerConfiguration&)>&& change);
 		// Changes the file and drops what already ended in it
-		bool ChangeAccess(Function<void(Json::Value&)>&& change);
+		bool ChangeAccess(Function<void(JsonValue&)>&& change);
 		// Removes an entry, also one that comes from an included file
 		bool RemoveEntry(StringView list, StringView key, Function<bool()>&& isStillThere);
 		void Login(const Peer& peer, PeerDescriptor& peerDesc, ArrayView<const std::uint8_t> data);

@@ -4,19 +4,19 @@
 
 #include "AtomicFile.h"
 
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
+#include <Core/Json/JsonWriter.h>
 #include <IO/FileSystem.h>
 
-#include <jsoncpp/json.h>
-
-#include <memory>
-
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Utils
 {
-	JsonFile::ReadResult JsonFile::Read(StringView path, Json::Value& value, std::int64_t maxSize, StringView what)
+	JsonFile::ReadResult JsonFile::Read(StringView path, JsonDocument& document, std::int64_t maxSize, StringView what)
 	{
-		value = Json::Value(Json::objectValue);
+		document.Clear();
 		if (path.empty() || !fs::FileExists(path)) {
 			return ReadResult::Missing;
 		}
@@ -25,55 +25,44 @@ namespace Jazz2::Utils
 			LOGW("{} cannot be opened", what);
 			return ReadResult::Unreadable;
 		}
-		std::int64_t size = s->GetSize();
-		if (size == 0) {
+		if (s->GetSize() == 0) {
 			// Nothing in it, as an empty file left behind, there's nothing to lose
 			return ReadResult::Missing;
 		}
-		if (size < 0 || size > maxSize) {
-			LOGW("{} cannot be read, the file has a wrong size", what);
+		if (!document.Load(*s, JsonReadFlags::Relaxed, maxSize)) {
+			LOGW("{} cannot be read: {}", what, document.GetError().ToString());
 			return ReadResult::Unreadable;
 		}
-		std::unique_ptr<char[]> buffer = std::make_unique<char[]>(std::size_t(size));
-		if (s->Read(buffer.get(), size) != size) {
-			LOGW("{} cannot be read", what);
-			return ReadResult::Unreadable;
-		}
-		std::string errors;
-		if (!Parse(StringView(buffer.get(), std::size_t(size)), value, &errors) || !value.isObject()) {
-			LOGW("{} cannot be read: {}", what, errors.c_str());
-			value = Json::Value(Json::objectValue);
+		if (!document.GetRoot().IsObject()) {
+			LOGW("{} cannot be read, it isn't an object", what);
+			document.Clear();
 			return ReadResult::Unreadable;
 		}
 		return ReadResult::Ok;
 	}
 
-	bool JsonFile::Parse(StringView text, Json::Value& value, std::string* errors)
+	JsonFile::ReadResult JsonFile::Read(StringView path, JsonValue& value, std::int64_t maxSize, StringView what)
 	{
-		Json::CharReaderBuilder builder;
-		auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-		return reader->parse(text.data(), text.data() + text.size(), &value, errors);
+		JsonDocument document;
+		ReadResult result = Read(path, document, maxSize, what);
+		value = (result == ReadResult::Ok ? JsonValue(document.GetRoot()) : JsonValue::MakeObject());
+		return result;
 	}
 
-	std::string JsonFile::ToString(const Json::Value& value, bool compact, bool keepNull)
+	bool JsonFile::Write(StringView path, const JsonValue& value, bool keepBackup, bool isPrivate)
 	{
-		Json::StreamWriterBuilder builder;
-		builder["indentation"] = (compact ? "" : "\t");
-		builder["dropNullPlaceholders"] = !keepNull;
-		return Json::writeString(builder, value);
-	}
-
-	bool JsonFile::Write(StringView path, const Json::Value& value, bool keepBackup, bool isPrivate)
-	{
-		std::string text = ToString(value);
+		JsonWriter writer{JsonWriteFlags::Indented};
+		value.WriteTo(writer);
+		StringView text = writer.GetText();
 		return AtomicFile::Write(path, text.data(), std::int64_t(text.size()), keepBackup, isPrivate);
 	}
 
-	bool JsonFile::Stage(StringView path, const Json::Value& value)
+	bool JsonFile::Stage(StringView path, const JsonValue& value)
 	{
-		std::string text = ToString(value);
-		return AtomicFile::Stage(path, [&text](Stream& s) {
-			return (text.empty() || s.Write(text.data(), std::int64_t(text.size())) == std::int64_t(text.size()));
+		return AtomicFile::Stage(path, [&value](Stream& s) {
+			JsonWriter writer{s, JsonWriteFlags::Indented};
+			value.WriteTo(writer);
+			return writer.Flush();
 		});
 	}
 }

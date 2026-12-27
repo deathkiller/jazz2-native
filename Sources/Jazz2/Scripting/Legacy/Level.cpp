@@ -97,16 +97,26 @@ namespace Jazz2::Scripting
 		return _this->_waterLayer;
 	}
 	std::int32_t LevelScriptLoader::set_waterLayer(std::int32_t value) {
-		// A number of no layer hides the water as in JJ2+, the actors are still in it then; 0 is in front of all (measured)
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		_this->_waterLayer = value;
-		if (value == 0) {
-			_this->_levelHandler->SetWaterLayer(Formats::LevelSettingsChunk::WaterInFront);
-			return value;
-		}
-		std::int32_t index = _this->GetLayerIndex(value);
-		_this->_levelHandler->SetWaterLayer(index >= 0 ? index : Formats::LevelSettingsChunk::WaterHidden);
+		_this->_waterLayerPending = true;
+		_this->ApplyViewChanges(false);
 		return value;
+	}
+	void LevelScriptLoader::ApplyViewChanges(bool isBetweenFrames) {
+		if (!isBetweenFrames && !_inLevelTick && _levelLoadDone) {
+			return;
+		}
+		if (_maxResolutionPending) {
+			_maxResolutionPending = false;
+			_levelHandler->SetMaxViewSize(_maxResolution);
+		}
+		if (_waterLayerPending) {
+			_waterLayerPending = false;
+			// A number of no layer hides the water as in JJ2+, the actors are still in it then; 0 is in front of all (measured)
+			std::int32_t index = (_waterLayer != 0 ? GetLayerIndex(_waterLayer) : -1);
+			_levelHandler->SetWaterLayer(index >= 0 ? index : (_waterLayer != 0 ? Formats::LevelSettingsChunk::WaterHidden : Formats::LevelSettingsChunk::WaterInFront));
+		}
 	}
 	void LevelScriptLoader::setWaterGradient(std::uint8_t red1, std::uint8_t green1, std::uint8_t blue1, std::uint8_t red2, std::uint8_t green2, std::uint8_t blue2) {
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();

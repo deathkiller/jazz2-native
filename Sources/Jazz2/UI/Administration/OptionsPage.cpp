@@ -4,6 +4,7 @@
 
 #include <Containers/StringConcatenable.h>
 #include <Core/I18n.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
 
 using namespace Death;
@@ -49,8 +50,8 @@ namespace Jazz2::UI::Administration
 				list->IsVisibleFunc = [this]() { return (_context.GetDraft().GetRevision() != 0); };
 
 				auto source = std::make_shared<OptionForm::Source>();
-				source->GetValue = [this](const ServerOption& option, Json::Value& value) { value = _context.GetDraft().GetValue(option.Name); };
-				source->SetValue = [this](const ServerOption& option, const Json::Value& value) { _context.GetDraft().SetValue(option.Name, value); };
+				source->GetValue = [this](const ServerOption& option, JsonValue& value) { value = _context.GetDraft().GetValue(option.Name); };
+				source->SetValue = [this](const ServerOption& option, const JsonValue& value) { _context.GetDraft().SetValue(option.Name, value); };
 				source->IsOwn = [this](const ServerOption& option) {
 					// One that is the same as without it has nothing to go back to
 					const auto& draft = _context.GetDraft();
@@ -58,7 +59,7 @@ namespace Jazz2::UI::Administration
 				};
 				source->ResetValue = [this](const ServerOption& option) { _context.GetDraft().ResetValue(option.Name); };
 				source->UnsetValue = [this](const ServerOption& option) { _context.GetDraft().ResetValue(option.Name); };
-				source->CanUnset = [this](const ServerOption& option) { return _context.GetDraft().GetInheritedValue(option.Name).isNull(); };
+				source->CanUnset = [this](const ServerOption& option) { return _context.GetDraft().GetInheritedValue(option.Name).IsNull(); };
 				source->IsSecretSet = [this](const ServerOption& option) { return _context.GetDraft().IsSecretSet(option.Name); };
 				source->GetNote = [this](const ServerOption& option) {
 					const auto& draft = _context.GetDraft();

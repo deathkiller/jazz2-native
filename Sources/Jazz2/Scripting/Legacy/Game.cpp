@@ -270,7 +270,8 @@ namespace Jazz2::Scripting
 				_maxResolution = Vector2i(std::int32_t(w), std::int32_t(h));
 				checkedMaxSubVideoWidth = _maxResolution.X;
 				checkedMaxSubVideoHeight = _maxResolution.Y;
-				_levelHandler->SetMaxViewSize(_maxResolution);
+				_maxResolutionPending = true;
+				ApplyViewChanges(false);
 			}
 		} else if (command == "difficulty"_s) {
 			std::int32_t value = -1;
@@ -540,8 +541,9 @@ namespace Jazz2::Scripting
 		/**
 		 * @brief Checks whether a string is a valid regular expression
 		 *
-		 * Expressions follow the ECMAScript grammar. Unlike the other regex functions, an invalid expression is not
-		 * reported as an error here, so call this first whenever the expression comes from user input.
+		 * Expressions follow the ECMAScript grammar, `^` and `$` also match at the beginning and the end of every line.
+		 * Unlike the other regex functions, an invalid expression is not reported as an error here, so call this first
+		 * whenever the expression comes from user input.
 		 */
 		engine->RegisterGlobalFunction("bool jjRegexIsValid(const string &in expression)", asFUNCTION(jjRegexIsValid), asCALL_CDECL);
 		/**
@@ -572,9 +574,9 @@ namespace Jazz2::Scripting
 		/**
 		 * @brief Replaces every match of a regular expression in the text
 		 *
-		 * The replacement may refer to captured groups as `$1`, `$2` and so on, `$0` being the whole match. If
-		 * `ignoreCase` is `true`, letter case is ignored. An invalid expression logs an error and returns the text
-		 * unchanged.
+		 * The replacement may refer to captured groups as `$1`, `$2` and so on, `$&` is the whole match and `$$` a
+		 * dollar sign. If `ignoreCase` is `true`, letter case is ignored. An invalid expression logs an error and
+		 * returns the text unchanged.
 		 */
 		engine->RegisterGlobalFunction("string jjRegexReplace(const string &in text, const string &in expression, const string &in replacement, bool ignoreCase= false)", asFUNCTION(jjRegexReplace), asCALL_CDECL);
 

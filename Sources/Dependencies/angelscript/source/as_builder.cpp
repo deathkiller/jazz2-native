@@ -87,6 +87,8 @@ asCBuilder::asCBuilder(asCScriptEngine *_engine, asCModule *_module)
 	silent = false;
 	numWarnings = 0;
 	numErrors = 0;
+	stackBase = 0;     // Death™
+	isStopped = false; // Death™
 #ifndef AS_NO_COMPILER
 	hasCachedKnownTypes = false;
 #endif
@@ -200,6 +202,11 @@ asCBuilder::~asCBuilder()
 
 void asCBuilder::Reset()
 {
+	// Death™: every build starts here
+	char base = 0;
+	stackBase = asPWORD(&base);
+	isStopped = false;
+
 	numErrors = 0;
 	numWarnings = 0;
 	engine->preMessage.isSet = false;
@@ -1009,6 +1016,8 @@ void asCBuilder::CompileFunctions()
 	// Compile each function
 	for( asUINT n = 0; n < functions.GetLength(); n++ )
 	{
+		if( IsStopped() ) return; // Death™
+
 		sFunctionDescription *current = functions[n];
 		if( current == 0 ) continue;
 
@@ -3470,6 +3479,8 @@ void asCBuilder::CompileClasses(asUINT numTempl)
 	// This will allow the derived classes to copy properties and methods in the next step.
 	for( n = 0; n < classDeclarations.GetLength(); n++ )
 	{
+		if( IsStopped() ) return; // Death™
+
 		sClassDeclaration *decl = classDeclarations[n];
 		asCObjectType *derived = CastToObjectType(decl->typeInfo);
 		asCObjectType *base = derived->derivedFrom;
@@ -3495,6 +3506,8 @@ void asCBuilder::CompileClasses(asUINT numTempl)
 	// Go through each of the classes and register the object type descriptions
 	for( n = 0; n < classDeclarations.GetLength(); n++ )
 	{
+		if( IsStopped() ) return; // Death™
+
 		sClassDeclaration *decl = classDeclarations[n];
 		asCObjectType *ot = CastToObjectType(decl->typeInfo);
 		if( decl->isExistingShared )
@@ -3540,6 +3553,8 @@ void asCBuilder::CompileClasses(asUINT numTempl)
 			// Copy methods from base class to derived class
 			for( asUINT m = 0; m < baseType->methods.GetLength(); m++ )
 			{
+				if( IsStopped() ) return; // Death™
+
 				// If the derived class implements the same method, then don't add the base class' method
 				asCScriptFunction *baseFunc = GetFunctionDescription(baseType->methods[m]);
 				asCScriptFunction *derivedFunc = 0;
@@ -3829,6 +3844,8 @@ void asCBuilder::CompileClasses(asUINT numTempl)
 	// doesn't contain a member of its own type directly or indirectly
 	while( toValidate.GetLength() > 0 )
 	{
+		if( IsStopped() ) return; // Death™
+
 		asUINT numClasses = (asUINT)toValidate.GetLength();
 
 		asCArray<sClassDeclaration*> toValidateNext((int)toValidate.GetLength());

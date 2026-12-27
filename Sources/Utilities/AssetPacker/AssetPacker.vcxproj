@@ -202,9 +202,10 @@
     <ClCompile Include="..\..\Shared\IO\Compression\ZstdStream.cpp" />
     <ClCompile Include="..\..\Shared\Threading\Implementation\WaitOnAddress.cpp" />
     <!-- Reads the JSON font descriptions, the same library the game parses its own JSON with -->
-    <ClCompile Include="..\..\Dependencies\jsoncpp\reader.cpp" />
-    <ClCompile Include="..\..\Dependencies\jsoncpp\value.cpp" />
-    <ClCompile Include="..\..\Dependencies\jsoncpp\writer.cpp" />
+    <ClCompile Include="..\..\Shared\Core\Json\JsonDocument.cpp" />
+    <ClCompile Include="..\..\Shared\Core\Json\Implementation\JsonNumbers.cpp" />
+    <ClCompile Include="..\..\Shared\Core\Json\Implementation\JsonParser.cpp" />
+    <ClCompile Include="..\..\Shared\Core\Json\Implementation\JsonScanner.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CartridgeImage.h" />
@@ -248,18 +249,14 @@
     <ClInclude Include="..\..\Jazz2\Compatibility\JJ2Strings.h" />
     <ClInclude Include="..\..\Jazz2\Compatibility\JJ2Tileset.h" />
     <ClInclude Include="..\..\Jazz2\Compatibility\JJ2Version.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\allocator.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\assertions.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\config.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\forwards.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\json.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\json_features.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\json_tool.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\json_valueiterator.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\reader.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\value.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\version.h" />
-    <ClInclude Include="..\..\Dependencies\jsoncpp\writer.h" />
+    <ClInclude Include="..\..\Shared\Core\Json\Json.h" />
+    <ClInclude Include="..\..\Shared\Core\Json\JsonDocument.h" />
+    <ClInclude Include="..\..\Shared\Core\Json\Implementation\JsonBuffer.h" />
+    <ClInclude Include="..\..\Shared\Core\Json\Implementation\JsonGetters.h" />
+    <ClInclude Include="..\..\Shared\Core\Json\Implementation\JsonNumbers.h" />
+    <ClInclude Include="..\..\Shared\Core\Json\Implementation\JsonParser.h" />
+    <ClInclude Include="..\..\Shared\Core\Json\Implementation\JsonScanner.h" />
+    <ClInclude Include="..\..\Shared\Core\Json\Implementation\JsonScanner.inl" />
   </ItemGroup>
   <ItemGroup>
     <None Include="CMakeLists.txt" />

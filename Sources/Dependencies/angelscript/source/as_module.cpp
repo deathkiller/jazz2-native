@@ -297,6 +297,9 @@ int asCModule::Build()
 
 	// Compile the script
 	r = m_builder->Build();
+	// Death™
+	if( m_builder->isStopped )
+		m_engine->WriteMessage("", 0, 0, asMSGTYPE_ERROR, TXT_BUILD_WAS_STOPPED);
 	asDELETE(m_builder,asCBuilder);
 	m_builder = 0;
 

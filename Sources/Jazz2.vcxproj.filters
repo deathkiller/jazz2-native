@@ -109,7 +109,7 @@
     <Filter Include="Header Files\Jazz2\Editor\Shell">
       <UniqueIdentifier>{15b862d1-0c0e-40c7-8dae-51f45b5c69a3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\Jazz2\Editor\Tests">
+    <Filter Include="Header Files\Jazz2\Tests">
       <UniqueIdentifier>{dd203f5b-d658-41ac-bedb-2f2eab5d4119}</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\Jazz2\Editor\Tools">
@@ -121,7 +121,7 @@
     <Filter Include="Source Files\Jazz2\Editor\Shell">
       <UniqueIdentifier>{88992149-30c3-42c7-926e-aa0c9f6659f5}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source Files\Jazz2\Editor\Tests">
+    <Filter Include="Source Files\Jazz2\Tests">
       <UniqueIdentifier>{e16bfee1-983d-418a-8670-77b760cbb1ca}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\Jazz2\Editor\Tools">
@@ -394,26 +394,38 @@
     <Filter Include="Source Files\Shared\Cryptography">
       <UniqueIdentifier>{2fdc883a-97b8-463f-a9d4-accf54c50825}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source Files\Shared\Core\Json">
+      <UniqueIdentifier>{473da3bb-fd73-422e-9d3f-df2455a5fd7f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Shared\Core\Json\Implementation">
+      <UniqueIdentifier>{3a51d838-67e9-4c3c-891e-33f56fdf67f3}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Header Files\Shared\Cryptography">
       <UniqueIdentifier>{ed3ea44b-0e5e-4811-b0a3-a1303a3f4fa6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\Shared\Core\Json">
+      <UniqueIdentifier>{f0996657-a6b3-4b1e-97b2-b2dbde4e0f03}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\Shared\Core\Json\Implementation">
+      <UniqueIdentifier>{222cfe87-49e6-4c58-b770-0e80a7d4947c}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\Dependencies">
       <UniqueIdentifier>{39ab7099-e80d-4821-8e65-6a364cf2c412}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source Files\Dependencies\jsoncpp">
-      <UniqueIdentifier>{fb17beb5-a46a-47c8-a04e-af8c49fc7eb4}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Header Files\Dependencies">
       <UniqueIdentifier>{9fe36551-aadf-42df-8996-3a356771eabf}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Header Files\Dependencies\jsoncpp">
-      <UniqueIdentifier>{a03646cd-077d-46ce-84d2-8d0023de9b50}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\Dependencies\monocypher">
       <UniqueIdentifier>{26393de7-2077-4f07-8cec-e66a1f813f18}</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\Dependencies\monocypher">
       <UniqueIdentifier>{bbefd299-61e5-4440-be01-5e52b7ff8d7d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Dependencies\pcre2">
+      <UniqueIdentifier>{5d0b6c1e-7a42-4c0f-9b53-2f1e8a6d4c97}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\Dependencies\pcre2">
+      <UniqueIdentifier>{c83f2a6b-14d9-4e75-8f0a-6b7d95e3a1f4}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\Jazz2\UI\Administration">
       <UniqueIdentifier>{bdab131f-7773-4ff3-a393-6393712a899e}</UniqueIdentifier>
@@ -1326,6 +1338,9 @@
     <ClInclude Include="Jazz2\Scripting\RegisterString.h">
       <Filter>Header Files\Jazz2\Scripting</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Scripting\RegularExpression.h">
+      <Filter>Header Files\Jazz2\Scripting</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Actors\Enemies\Doggy.h">
       <Filter>Header Files\Jazz2\Actors\Enemies</Filter>
     </ClInclude>
@@ -1806,13 +1821,34 @@
     <ClInclude Include="Dependencies\monocypher\monocypher.h">
       <Filter>Header Files\Dependencies\monocypher</Filter>
     </ClInclude>
-    <ClInclude Include="Jazz2\Utils\JsonTextUpdater.h">
-      <Filter>Header Files\Jazz2\Utils</Filter>
+    <ClInclude Include="Dependencies\pcre2\src\config.h">
+      <Filter>Header Files\Dependencies\pcre2</Filter>
+    </ClInclude>
+    <ClInclude Include="Dependencies\pcre2\src\pcre2.h">
+      <Filter>Header Files\Dependencies\pcre2</Filter>
+    </ClInclude>
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_compile.h">
+      <Filter>Header Files\Dependencies\pcre2</Filter>
+    </ClInclude>
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_internal.h">
+      <Filter>Header Files\Dependencies\pcre2</Filter>
+    </ClInclude>
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_intmodedep.h">
+      <Filter>Header Files\Dependencies\pcre2</Filter>
+    </ClInclude>
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_ucp.h">
+      <Filter>Header Files\Dependencies\pcre2</Filter>
+    </ClInclude>
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_util.h">
+      <Filter>Header Files\Dependencies\pcre2</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\UI\Windows\InterfaceScale.h">
       <Filter>Header Files\Jazz2\UI\Windows</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Multiplayer\ConnectionHandshake.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\ConnectionLimiter.h">
       <Filter>Header Files\Jazz2\Multiplayer</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Multiplayer\KnownServers.h">
@@ -2073,9 +2109,6 @@
     <ClInclude Include="Jazz2\Editor\EditorInitialization.h">
       <Filter>Header Files\Jazz2\Editor</Filter>
     </ClInclude>
-    <ClInclude Include="Jazz2\Editor\EditorSelfTest.h">
-      <Filter>Header Files\Jazz2\Editor</Filter>
-    </ClInclude>
     <ClInclude Include="Jazz2\Editor\EditorSession.h">
       <Filter>Header Files\Jazz2\Editor</Filter>
     </ClInclude>
@@ -2255,12 +2288,6 @@
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Smart\TileShapes.h">
       <Filter>Header Files\Jazz2\Editor\Smart</Filter>
-    </ClInclude>
-    <ClInclude Include="Jazz2\Editor\Tests\FakeToolHost.h">
-      <Filter>Header Files\Jazz2\Editor\Tests</Filter>
-    </ClInclude>
-    <ClInclude Include="Jazz2\Editor\Tests\ToolTests.h">
-      <Filter>Header Files\Jazz2\Editor\Tests</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Tools\BlockGrab.h">
       <Filter>Header Files\Jazz2\Editor\Tools</Filter>
@@ -2478,14 +2505,44 @@
     <ClInclude Include="$(ExtensionLibraryPath)\Cryptography\xxHash.h">
       <Filter>Header Files\Shared\Cryptography</Filter>
     </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\allocator.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Json.h">
+      <Filter>Header Files\Shared\Core\Json</Filter>
     </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\assertions.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonDocument.h">
+      <Filter>Header Files\Shared\Core\Json</Filter>
     </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\config.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonEditor.h">
+      <Filter>Header Files\Shared\Core\Json</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonLinesReader.h">
+      <Filter>Header Files\Shared\Core\Json</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonReader.h">
+      <Filter>Header Files\Shared\Core\Json</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonValue.h">
+      <Filter>Header Files\Shared\Core\Json</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonWriter.h">
+      <Filter>Header Files\Shared\Core\Json</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonBuffer.h">
+      <Filter>Header Files\Shared\Core\Json\Implementation</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonGetters.h">
+      <Filter>Header Files\Shared\Core\Json\Implementation</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonNumbers.h">
+      <Filter>Header Files\Shared\Core\Json\Implementation</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonParser.h">
+      <Filter>Header Files\Shared\Core\Json\Implementation</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonScanner.h">
+      <Filter>Header Files\Shared\Core\Json\Implementation</Filter>
+    </ClInclude>
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonScanner.inl">
+      <Filter>Header Files\Shared\Core\Json\Implementation</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Actors\Multiplayer\CtfBase.h">
       <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
@@ -2531,9 +2588,6 @@
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Files\EpisodeFile.h">
       <Filter>Header Files\Jazz2\Editor\Files</Filter>
-    </ClInclude>
-    <ClInclude Include="Jazz2\Utils\JsonAccess.h">
-      <Filter>Header Files\Jazz2\Utils</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Utils\JsonFile.h">
       <Filter>Header Files\Jazz2\Utils</Filter>
@@ -2649,21 +2703,6 @@
     <ClInclude Include="Jazz2\Formats\VarUint.h">
       <Filter>Header Files\Jazz2\Formats</Filter>
     </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\forwards.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
-    </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\json.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
-    </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\json_features.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
-    </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\json_tool.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
-    </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\json_valueiterator.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
-    </ClInclude>
     <ClInclude Include="Dependencies\pdqsort\pdqsort.h">
       <Filter>Header Files\Dependencies\pdqsort</Filter>
     </ClInclude>
@@ -2688,23 +2727,11 @@
     <ClInclude Include="Dependencies\parallel_hashmap\phmap_utils.h">
       <Filter>Header Files\Dependencies\parallel_hashmap</Filter>
     </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\reader.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
-    </ClInclude>
     <ClInclude Include="Jazz2\UI\Menu\ScoreboardSection.h">
       <Filter>Header Files\Jazz2\UI\Menu</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Multiplayer\Teams.h">
       <Filter>Header Files\Jazz2\Multiplayer</Filter>
-    </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\version.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
-    </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\value.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
-    </ClInclude>
-    <ClInclude Include="Dependencies\jsoncpp\writer.h">
-      <Filter>Header Files\Dependencies\jsoncpp</Filter>
     </ClInclude>
     <ClInclude Include="Dependencies\enet\ifaddrs-android.h">
       <Filter>Header Files\Dependencies\enet</Filter>
@@ -2712,7 +2739,16 @@
     <ClInclude Include="Dependencies\enet\enet.h">
       <Filter>Header Files\Dependencies\enet</Filter>
     </ClInclude>
-    <ClInclude Include="Jazz2\Tests\PhysicsProbe.h">
+    <ClInclude Include="Jazz2\Tests\Editor\EditorSelfTest.h">
+      <Filter>Header Files\Jazz2\Tests</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Tests\Editor\FakeToolHost.h">
+      <Filter>Header Files\Jazz2\Tests</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Tests\Editor\ToolTests.h">
+      <Filter>Header Files\Jazz2\Tests</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Tests\Physics\PhysicsProbe.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Tiles\LayerTypes.h">
@@ -2776,9 +2812,6 @@
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Document\TerrainSplines.cpp">
       <Filter>Source Files\Jazz2\Editor\Document</Filter>
-    </ClCompile>
-    <ClCompile Include="Jazz2\Editor\EditorSelfTest.cpp">
-      <Filter>Source Files\Jazz2\Editor</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\EditorSession.cpp">
       <Filter>Source Files\Jazz2\Editor</Filter>
@@ -2983,12 +3016,6 @@
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Smart\TileShapes.cpp">
       <Filter>Source Files\Jazz2\Editor\Smart</Filter>
-    </ClCompile>
-    <ClCompile Include="Jazz2\Editor\Tests\FakeToolHost.cpp">
-      <Filter>Source Files\Jazz2\Editor\Tests</Filter>
-    </ClCompile>
-    <ClCompile Include="Jazz2\Editor\Tests\ToolTests.cpp">
-      <Filter>Source Files\Jazz2\Editor\Tests</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Tools\BlockGrab.cpp">
       <Filter>Source Files\Jazz2\Editor\Tools</Filter>
@@ -3653,6 +3680,9 @@
     <ClCompile Include="Jazz2\Scripting\RegisterString.cpp">
       <Filter>Source Files\Jazz2\Scripting</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Scripting\RegularExpression.cpp">
+      <Filter>Source Files\Jazz2\Scripting</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Actors\Enemies\Doggy.cpp">
       <Filter>Source Files\Jazz2\Actors\Enemies</Filter>
     </ClCompile>
@@ -4082,13 +4112,76 @@
     <ClCompile Include="Dependencies\monocypher\monocypher.c">
       <Filter>Source Files\Dependencies\monocypher</Filter>
     </ClCompile>
-    <ClCompile Include="Jazz2\Utils\JsonTextUpdater.cpp">
-      <Filter>Source Files\Jazz2\Utils</Filter>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_auto_possess.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_chartables.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_chkdint.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_compile.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_compile_cgroup.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_compile_class.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_context.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_error.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_find_bracket.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_match.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_match_data.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_match_next.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_newline.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_pattern_info.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_script_run.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_string_utils.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_study.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_tables.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_ucd.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_valid_utf.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
+    </ClCompile>
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_xclass.c">
+      <Filter>Source Files\Dependencies\pcre2</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\UI\Windows\InterfaceScale.cpp">
       <Filter>Source Files\Jazz2\UI\Windows</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Multiplayer\ConnectionHandshake.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\ConnectionLimiter.cpp">
       <Filter>Source Files\Jazz2\Multiplayer</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Multiplayer\KnownServers.cpp">
@@ -4358,6 +4451,33 @@
     <ClCompile Include="$(ExtensionLibraryPath)\Cryptography\xxHash.cpp">
       <Filter>Source Files\Shared\Cryptography</Filter>
     </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonDocument.cpp">
+      <Filter>Source Files\Shared\Core\Json</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonEditor.cpp">
+      <Filter>Source Files\Shared\Core\Json</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonLinesReader.cpp">
+      <Filter>Source Files\Shared\Core\Json</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonReader.cpp">
+      <Filter>Source Files\Shared\Core\Json</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonValue.cpp">
+      <Filter>Source Files\Shared\Core\Json</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonWriter.cpp">
+      <Filter>Source Files\Shared\Core\Json</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonNumbers.cpp">
+      <Filter>Source Files\Shared\Core\Json\Implementation</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonParser.cpp">
+      <Filter>Source Files\Shared\Core\Json\Implementation</Filter>
+    </ClCompile>
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonScanner.cpp">
+      <Filter>Source Files\Shared\Core\Json\Implementation</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\UI\Menu\IMenuContainer.cpp">
       <Filter>Source Files\Jazz2\UI\Menu</Filter>
     </ClCompile>
@@ -4526,15 +4646,6 @@
     <ClCompile Include="Jazz2\Formats\WeaponsChunk.cpp">
       <Filter>Source Files\Jazz2\Formats</Filter>
     </ClCompile>
-    <ClCompile Include="Dependencies\jsoncpp\reader.cpp">
-      <Filter>Source Files\Dependencies\jsoncpp</Filter>
-    </ClCompile>
-    <ClCompile Include="Dependencies\jsoncpp\value.cpp">
-      <Filter>Source Files\Dependencies\jsoncpp</Filter>
-    </ClCompile>
-    <ClCompile Include="Dependencies\jsoncpp\writer.cpp">
-      <Filter>Source Files\Dependencies\jsoncpp</Filter>
-    </ClCompile>
     <ClCompile Include="Jazz2\Multiplayer\Peer.cpp">
       <Filter>Source Files\Jazz2\Multiplayer</Filter>
     </ClCompile>
@@ -4619,7 +4730,16 @@
     <ClCompile Include="nCine\Graphics\RHI\GL\GLViewport.cpp">
       <Filter>Source Files\nCine\Graphics\RHI\GL</Filter>
     </ClCompile>
-    <ClCompile Include="Jazz2\Tests\PhysicsProbe.cpp">
+    <ClCompile Include="Jazz2\Tests\Editor\EditorSelfTest.cpp">
+      <Filter>Source Files\Jazz2\Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Tests\Editor\FakeToolHost.cpp">
+      <Filter>Source Files\Jazz2\Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Tests\Editor\ToolTests.cpp">
+      <Filter>Source Files\Jazz2\Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Tests\Physics\PhysicsProbe.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Tiles\LayerTypes.cpp">

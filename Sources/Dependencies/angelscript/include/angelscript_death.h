@@ -46,6 +46,15 @@ typedef void (*asSYSTEMCALLAFTERFUNC_t)(asIScriptContext *ctx, const asSSystemCa
 // convention can't be skipped, it fails then.
 AS_API int asSetSystemCallHook(asIScriptContext *ctx, asSYSTEMCALLBEFOREFUNC_t before, asSYSTEMCALLAFTERFUNC_t after, void *param);
 
+// Called from time to time while a script is being built, returns true if the build should be stopped
+typedef bool (*asSTOPBUILDFUNC_t)(void *param);
+
+// Limits all builds of the engine, because even a short script can take forever to compile or exhaust the stack. When it
+// reaches one, the build fails with an error. maxStackSize is the number of bytes of the stack the build can take, 0 for
+// no limit - functions called between two places where it's checked need some more. shouldStop can be 0, otherwise the
+// build is also stopped after too many errors.
+AS_API int asSetBuildLimits(asIScriptEngine *engine, asUINT maxStackSize, asSTOPBUILDFUNC_t shouldStop, void *param);
+
 END_AS_NAMESPACE
 
 #endif

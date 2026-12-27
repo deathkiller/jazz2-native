@@ -231,6 +231,13 @@ namespace nCine
 		_numChannels = audioLoader.GetChannelCount();
 		_frequency = audioLoader.GetFrequency();
 
+		// It's decoded as a whole, and a small file can be hours long
+		constexpr std::int64_t MaxBufferSize = 32 * 1024 * 1024;
+		if DEATH_UNLIKELY(std::int64_t(audioLoader.GetSampleCount()) * _numChannels * _bytesPerSample > MaxBufferSize) {
+			LOGE("Cannot decode audio buffer: {} samples are too many", audioLoader.GetSampleCount());
+			return false;
+		}
+
 		// Buffer size calculated as samples * channels * bytes per samples
 		const std::int32_t bufferSize = std::int32_t(audioLoader.GetBufferSize());
 		// No-throw, a large sound may not fit into a fragmented heap mid-level and stays silent then

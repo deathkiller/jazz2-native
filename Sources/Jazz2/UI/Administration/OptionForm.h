@@ -20,9 +20,9 @@ namespace Jazz2::UI::Administration
 		struct Source
 		{
 			/** @brief Returns the value that is used, null if the game mode decides */
-			Function<void(const ServerOption&, Json::Value&)> GetValue;
+			Function<void(const ServerOption&, JsonValue&)> GetValue;
 			/** @brief Changes the value */
-			Function<void(const ServerOption&, const Json::Value&)> SetValue;
+			Function<void(const ServerOption&, const JsonValue&)> SetValue;
 			/** @brief Returns `true` if the value isn't inherited, so it can be reset */
 			Function<bool(const ServerOption&)> IsOwn;
 			/** @brief Inherits the value again */
@@ -54,7 +54,7 @@ namespace Jazz2::UI::Administration
 		/** @brief Returns what an option does */
 		static StringView GetDescription(const ServerOption& option);
 		/** @brief Returns the value of an option for people */
-		static String DescribeValue(const ServerOption& option, const Json::Value& value);
+		static String DescribeValue(const ServerOption& option, const JsonValue& value);
 		/** @brief Returns the localized name of a game mode */
 		static StringView GetGameModeTitle(MpGameMode gameMode);
 		/** @brief Adds game modes to a menu */

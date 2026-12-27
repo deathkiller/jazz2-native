@@ -30,7 +30,18 @@ namespace Jazz2::Compatibility
 		float ReadFiniteFloat(JJ2Block& block)
 		{
 			float value = block.ReadFloat();
-			return (std::isfinite(value) ? value : 0.0f);
+			return (isFinite(value) ? value : 0.0f);
+		}
+
+		// Files are looked up by the names, a crafted level could use one of a file outside of the directory, or on another computer
+		String ReadFileName(JJ2Block& block, std::int32_t length, bool trimToNull)
+		{
+			String name = block.ReadString(length, trimToNull);
+			if (!name.empty() && !Formats::LevelFile::IsSafeTileSetPath(name)) {
+				LOGW("File name \"{}\" in the level is ignored, because it's not allowed", name);
+				return {};
+			}
+			return name;
 		}
 	}
 
@@ -190,11 +201,11 @@ namespace Jazz2::Compatibility
 		String secondLevelName = block.ReadString(32, true);
 		//DEATH_ASSERT(!strictParser || DisplayName == secondLevelName, "Level name mismatch", );
 
-		Tileset = block.ReadString(32, true);
+		Tileset = ReadFileName(block, 32, true);
 		BonusLevel = block.ReadString(32, true);
 		NextLevel = block.ReadString(32, true);
 		SecretLevel = block.ReadString(32, true);
-		Music = block.ReadString(32, true);
+		Music = ReadFileName(block, 32, true);
 
 		for (std::int32_t i = 0; i < TextEventStringsCount; ++i) {
 			_textEventStrings[i] = block.ReadString(512, true);
@@ -591,7 +602,7 @@ namespace Jazz2::Compatibility
 			auto& tileset = ExtraTilesets.emplace_back();
 
 			std::int32_t tilesetNameLength = block.ReadUint7bitEncoded();
-			tileset.Name = block.ReadString(tilesetNameLength, false);
+			tileset.Name = ReadFileName(block, tilesetNameLength, false);
 
 			tileset.Offset = block.ReadUInt16();
 			tileset.Count = block.ReadUInt16();

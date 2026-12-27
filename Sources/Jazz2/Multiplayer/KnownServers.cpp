@@ -6,13 +6,14 @@
 #include "../Utils/JsonFile.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
 #include <Threading/Spinlock.h>
 
-#include <jsoncpp/json.h>
-
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 using namespace Death::Threading;
 
 namespace Jazz2::Multiplayer
@@ -30,49 +31,44 @@ namespace Jazz2::Multiplayer
 			return fs::CombinePath(PreferencesCache::GetDirectory(), "Jazz2.Servers.json"_s);
 		}
 
-		bool Load(Json::Value& doc)
+		template<class T> bool Load(T& doc)
 		{
 			// A file that can't be read is kept as it is, the logins in it would be lost
 			return (Utils::JsonFile::Read(GetFilePath(), doc, MaxFileSize, "Known servers"_s) != Utils::JsonFile::ReadResult::Unreadable);
 		}
 
-		void Save(const Json::Value& doc)
+		void Save(const JsonValue& doc)
 		{
 			if (!Utils::JsonFile::Write(GetFilePath(), doc, false, true)) {
 				LOGW("Known servers cannot be saved");
 			}
 		}
 
-		std::string ToKey(StringView value)
+		String ToKey(const Uuid& serverId)
 		{
-			return std::string(value.data(), value.size());
+			return NetworkManager::UuidToString(StaticArrayView<Uuid::Size, Uuid::Type>(const_cast<Uuid&>(serverId)));
 		}
 
-		std::string ToKey(const Uuid& serverId)
+		void Remember(JsonValue& doc, StringView address, StringView serverId)
 		{
-			return ToKey(StringView(NetworkManager::UuidToString(StaticArrayView<Uuid::Size, Uuid::Type>(const_cast<Uuid&>(serverId)))));
-		}
-
-		void Remember(Json::Value& doc, const std::string& address, const std::string& serverId)
-		{
-			const Json::Value& endpoints = static_cast<const Json::Value&>(doc)["Endpoints"];
-			std::size_t count = (endpoints.isArray() ? endpoints.size() : 0);
+			const JsonValue& endpoints = doc["Endpoints"_s];
+			std::size_t count = (endpoints.IsArray() ? endpoints.Size() : 0);
 
 			// The last used one is at the end
-			Json::Value updated(Json::arrayValue);
+			JsonValue updated = JsonValue::MakeArray();
 			for (std::size_t i = 0; i < count; i++) {
-				const Json::Value& item = endpoints[Json::ArrayIndex(i)];
-				std::string_view otherAddress;
-				if (i + MaxEndpoints > count && item["Address"].get(otherAddress) == Json::SUCCESS && otherAddress != address) {
-					updated.append(item);
+				const JsonValue& item = endpoints[i];
+				StringView otherAddress;
+				if (i + MaxEndpoints > count && item.TryGet("Address"_s, otherAddress) && otherAddress != address) {
+					updated.Append(item);
 				}
 			}
 
-			Json::Value current(Json::objectValue);
-			current["Address"] = address;
-			current["ServerId"] = serverId;
-			updated.append(current);
-			doc["Endpoints"] = updated;
+			JsonValue current = JsonValue::MakeObject();
+			current.Set("Address"_s, address);
+			current.Set("ServerId"_s, serverId);
+			updated.Append(Death::move(current));
+			doc.Set("Endpoints"_s, Death::move(updated));
 			Save(doc);
 		}
 	}
@@ -80,22 +76,21 @@ namespace Jazz2::Multiplayer
 	ServerIdentityState KnownServers::CheckIdentity(StringView endpoint, const Uuid& serverId)
 	{
 		std::unique_lock<Spinlock> l(_lock);
-		Json::Value doc;
+		JsonValue doc;
 		if (!Load(doc)) {
 			return ServerIdentityState::New;
 		}
 
-		std::string key = ToKey(endpoint);
-		std::string id = ToKey(serverId);
+		String id = ToKey(serverId);
 		ServerIdentityState state = ServerIdentityState::New;
-		for (const Json::Value& item : static_cast<const Json::Value&>(doc)["Endpoints"]) {
-			std::string_view address, previousId;
-			if (item["Address"].get(address) == Json::SUCCESS && address == key && item["ServerId"].get(previousId) == Json::SUCCESS) {
+		for (const JsonValue& item : doc["Endpoints"_s].GetElements()) {
+			StringView address, previousId;
+			if (item.TryGet("Address"_s, address) && address == endpoint && item.TryGet("ServerId"_s, previousId)) {
 				state = (previousId == id ? ServerIdentityState::Same : ServerIdentityState::Changed);
 			}
 		}
 		if (state != ServerIdentityState::Changed) {
-			Remember(doc, key, id);
+			Remember(doc, endpoint, id);
 		}
 		return state;
 	}
@@ -103,35 +98,28 @@ namespace Jazz2::Multiplayer
 	void KnownServers::SetIdentity(StringView endpoint, const Uuid& serverId)
 	{
 		std::unique_lock<Spinlock> l(_lock);
-		Json::Value doc;
+		JsonValue doc;
 		if (Load(doc)) {
-			Remember(doc, ToKey(endpoint), ToKey(serverId));
+			Remember(doc, endpoint, ToKey(serverId));
 		}
 	}
 
 	bool KnownServers::TryGetAdminKey(const Uuid& serverId, IdentitySeed& seed)
 	{
 		std::unique_lock<Spinlock> l(_lock);
-		Json::Value doc;
-		if (!Load(doc)) {
-			return false;
-		}
-
-		const Json::Value& admins = doc["Admins"];
-		std::string id = ToKey(serverId);
-		std::string_view key;
-		return (admins.isObject() && admins.isMember(id) && admins[id].isObject() && admins[id]["Key"].get(key) == Json::SUCCESS &&
-			IdentityKey::TryParseKey(StringView(key.data(), key.size()), seed));
+		JsonDocument doc;
+		StringView key;
+		return (Load(doc) && doc["Admins"_s][ToKey(serverId)].TryGet("Key"_s, key) && IdentityKey::TryParseKey(key, seed));
 	}
 
 	void KnownServers::SetAdminKey(const Uuid& serverId, const IdentitySeed& seed)
 	{
 		std::unique_lock<Spinlock> l(_lock);
-		Json::Value doc;
+		JsonValue doc;
 		if (Load(doc)) {
-			Json::Value admin(Json::objectValue);
-			admin["Key"] = ToKey(StringView(IdentityKey::KeyToString(seed)));
-			doc["Admins"][ToKey(serverId)] = admin;
+			JsonValue admin = JsonValue::MakeObject();
+			admin.Set("Key"_s, IdentityKey::KeyToString(seed));
+			doc.GetOrAdd("Admins"_s).Set(ToKey(serverId), Death::move(admin));
 			Save(doc);
 		}
 	}
@@ -139,10 +127,12 @@ namespace Jazz2::Multiplayer
 	void KnownServers::RemoveAdminKey(const Uuid& serverId)
 	{
 		std::unique_lock<Spinlock> l(_lock);
-		Json::Value doc;
-		std::string id = ToKey(serverId);
-		if (Load(doc) && doc["Admins"].isObject() && doc["Admins"].isMember(id)) {
-			doc["Admins"].removeMember(id);
+		JsonValue doc;
+		if (!Load(doc)) {
+			return;
+		}
+		JsonValue* admins = doc.Find("Admins"_s);
+		if (admins != nullptr && admins->Remove(ToKey(serverId))) {
 			Save(doc);
 		}
 	}
@@ -150,34 +140,30 @@ namespace Jazz2::Multiplayer
 	bool KnownServers::IsAdminRefused(const Uuid& serverId)
 	{
 		std::unique_lock<Spinlock> l(_lock);
-		Json::Value doc;
-		if (!Load(doc)) {
-			return false;
-		}
-
-		const Json::Value& admins = doc["Admins"];
-		std::string id = ToKey(serverId);
-		bool refused = false;
-		return (admins.isObject() && admins.isMember(id) && admins[id].isObject() && admins[id]["LoggedOut"].get(refused) == Json::SUCCESS && refused);
+		JsonDocument doc;
+		return (Load(doc) && doc["Admins"_s][ToKey(serverId)].GetBool("LoggedOut"_s));
 	}
 
 	void KnownServers::SetAdminRefused(const Uuid& serverId, bool refused)
 	{
 		std::unique_lock<Spinlock> l(_lock);
-		Json::Value doc;
+		JsonValue doc;
 		if (!Load(doc)) {
 			return;
 		}
 
-		std::string id = ToKey(serverId);
+		String id = ToKey(serverId);
 		if (refused) {
-			Json::Value admin(Json::objectValue);
-			admin["LoggedOut"] = true;
-			doc["Admins"][id] = admin;
-		} else if (doc["Admins"].isObject() && doc["Admins"].isMember(id)) {
-			doc["Admins"][id].removeMember("LoggedOut");
+			JsonValue admin = JsonValue::MakeObject();
+			admin.Set("LoggedOut"_s, true);
+			doc.GetOrAdd("Admins"_s).Set(id, Death::move(admin));
 		} else {
-			return;
+			JsonValue* admins = doc.Find("Admins"_s);
+			JsonValue* admin = (admins != nullptr ? admins->Find(id) : nullptr);
+			if (admin == nullptr) {
+				return;
+			}
+			admin->Remove("LoggedOut"_s);
 		}
 		Save(doc);
 	}

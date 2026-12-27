@@ -361,7 +361,7 @@ if(NOT DEDICATED_SERVER AND NOT NCINE_BUILD_LIBRETRO)
 			# that level loads spend their time in. Per-source options come after the target's -O2, so they win.
 			file(GLOB_RECURSE _n64ColdSources CONFIGURE_DEPENDS
 				"${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/*.cpp"
-				"${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/*.cpp")
+				"${NCINE_SOURCE_DIR}/Shared/Core/Json/*.cpp" "${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/*.cpp")
 			list(APPEND _n64ColdSources
 				"${NCINE_SOURCE_DIR}/Main.cpp"
 				"${NCINE_SOURCE_DIR}/Jazz2/Events/EventSpawner.cpp"
@@ -859,6 +859,38 @@ if(ANGELSCRIPT_FOUND)
 		if(WIN32)
 			target_link_libraries(${NCINE_APP} PRIVATE ws2_32)
 		endif()
+	endif()
+
+	# Regular expressions of scripts, the library has its own "config.h" (HAVE_CONFIG_H)
+	set(PCRE2_SOURCES
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_auto_possess.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_chartables.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_chkdint.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_compile.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_compile_cgroup.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_compile_class.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_context.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_error.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_find_bracket.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_match.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_match_data.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_match_next.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_newline.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_pattern_info.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_script_run.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_string_utils.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_study.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_tables.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_ucd.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_valid_utf.c
+		${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2_xclass.c
+	)
+	set_source_files_properties(${PCRE2_SOURCES} PROPERTIES COMPILE_DEFINITIONS "HAVE_CONFIG_H")
+	list(APPEND HEADERS ${NCINE_SOURCE_DIR}/Dependencies/pcre2/src/pcre2.h)
+	list(APPEND SOURCES ${PCRE2_SOURCES})
+	if(EMSCRIPTEN)
+		# The library never waits for the page, and its matcher instrumented for waiting has more locals than browsers compile
+		target_link_options(${NCINE_APP} PRIVATE "SHELL:-s ASYNCIFY_REMOVE=match,pcre2_*,_pcre2_*")
 	endif()
 
 	target_link_libraries(${NCINE_APP} PRIVATE Angelscript)
@@ -2102,14 +2134,18 @@ if(TILEMAP_USE_SINGLE_DRAW)
 endif()
 
 if(WITH_PHYSICS_PROBE)
+	if(NOT EXISTS "${NCINE_SOURCE_DIR}/Jazz2/Tests/Physics/PhysicsProbe.cpp")
+		message(FATAL_ERROR "WITH_PHYSICS_PROBE needs the tests in Sources/Jazz2/Tests, which are in a repository of their own")
+	endif()
+
 	message(STATUS "Building the game with the movement trajectory probe")
 	target_compile_definitions(${NCINE_APP} PUBLIC "WITH_PHYSICS_PROBE")
 
 	list(APPEND HEADERS
-		${NCINE_SOURCE_DIR}/Jazz2/Tests/PhysicsProbe.h
+		${NCINE_SOURCE_DIR}/Jazz2/Tests/Physics/PhysicsProbe.h
 	)
 	list(APPEND SOURCES
-		${NCINE_SOURCE_DIR}/Jazz2/Tests/PhysicsProbe.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Tests/Physics/PhysicsProbe.cpp
 	)
 endif()
 
@@ -2139,6 +2175,22 @@ if(WITH_EDITOR)
 	message(STATUS "Building the game with the level editor")
 	target_compile_definitions(${NCINE_APP} PUBLIC "WITH_EDITOR")
 
+	# The tests are in a repository of their own, debug builds have the self-test of the editor only if they are here
+	if(EXISTS "${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/EditorSelfTest.cpp")
+		target_compile_definitions(${NCINE_APP} PUBLIC "WITH_EDITOR_TESTS")
+
+		list(APPEND HEADERS
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/EditorSelfTest.h
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/FakeToolHost.h
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/ToolTests.h
+		)
+		list(APPEND SOURCES
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/EditorSelfTest.cpp
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/FakeToolHost.cpp
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/ToolTests.cpp
+		)
+	endif()
+
 	list(APPEND HEADERS
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BackgroundJob.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/EventStamp.h
@@ -2158,7 +2210,6 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/LevelDocument.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/TerrainSplines.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorInitialization.h
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSelfTest.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSession.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSessionPrivate.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Events/EventCatalog.h
@@ -2244,8 +2295,6 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainRules.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TilePrefabs.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TileShapes.h
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tests/FakeToolHost.h
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tests/ToolTests.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/BlockGrab.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/EditorContext.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/EditorTool.h
@@ -2278,7 +2327,6 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/DocumentViewState.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/LevelDocument.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/TerrainSplines.cpp
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSelfTest.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSession.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSessionActions.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSessionEditing.cpp
@@ -2372,8 +2420,6 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainRules.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TilePrefabs.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TileShapes.cpp
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tests/FakeToolHost.cpp
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tests/ToolTests.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/BlockGrab.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/EventTools.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/GroundLineTool.cpp
@@ -2491,6 +2537,7 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AddressRange.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminRights.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionHandshake.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionLimiter.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionResult.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/IdentityKey.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/INetworkHandler.h
@@ -2576,6 +2623,7 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AddressRange.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/AdminRights.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionHandshake.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionLimiter.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ConnectionResult.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/IdentityKey.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/KnownServers.cpp

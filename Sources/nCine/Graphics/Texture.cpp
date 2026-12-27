@@ -321,15 +321,8 @@ namespace nCine
 		// Specify texture storage because it's either the very first time or there have been a change in size or format
 		if (_dataSize == 0 || (_width != texLoader.GetWidth() || _height != texLoader.GetHeight() || _format != pixelFormat)) {
 			if (withTexStorage) {
-				if (_dataSize > 0) {
-					// The texture needs to be recreated as its storage is immutable
-					_rhiTexture = std::make_unique<RHI::Texture>(TextureTarget::Texture2D);
-					_dataSize = 0;
-				}
-
-				if (_dataSize == 0) {
-					_rhiTexture->TexStorage2D(texLoader.GetMipMapCount(), pixelFormat, texLoader.GetWidth(), texLoader.GetHeight());
-				}
+				// The object stays also when the storage is made again, commands of the current frame may already refer to it
+				_rhiTexture->TexStorage2D(texLoader.GetMipMapCount(), pixelFormat, texLoader.GetWidth(), texLoader.GetHeight());
 			} else if (!texFormat.IsCompressed()) {
 				std::int32_t levelWidth = texLoader.GetWidth();
 				std::int32_t levelHeight = texLoader.GetHeight();

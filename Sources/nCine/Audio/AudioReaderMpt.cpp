@@ -488,7 +488,8 @@ namespace nCine
 	std::size_t AudioReaderMpt::StreamRead(void* stream, void* dst, std::size_t bytes)
 	{
 		AudioReaderMpt* _this = static_cast<AudioReaderMpt*>(stream);
-		return _this->_fileHandle->Read(dst, (unsigned long)bytes);
+		std::int64_t bytesRead = _this->_fileHandle->Read(dst, std::int64_t(bytes));
+		return (bytesRead > 0 ? std::size_t(bytesRead) : 0);
 	}
 
 	int AudioReaderMpt::StreamSeek(void* stream, std::int64_t offset, int whence)

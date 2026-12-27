@@ -82,9 +82,10 @@ namespace nCine
 			// Reset the static variable at the end of a decoding process
 			if (bytes <= 0) {
 				bitStream = 0;
+				break;
 			}
 			bufferSeek += bytes;
-		} while (bytes > 0 && bufferSize - bufferSeek > 0);
+		} while (bufferSize - bufferSeek > 0);
 
 		return bufferSeek;
 	}

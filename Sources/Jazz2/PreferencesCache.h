@@ -371,7 +371,7 @@ namespace Jazz2
 		 *
 		 * Set with `/physics-probe`. The player is driven through a fixed list of scenarios with scripted input
 		 * and its position and speed are logged every tick, so the result can be compared against the same run
-		 * in the original game (see @ref Tests::PhysicsProbe). Combine with `/log:file:` to get the trace into
+		 * in the original game (see `Tests::PhysicsProbe`). Combine with `/log:file:` to get the trace into
 		 * a file and `/max-fps:` to pin the tick rate being measured.
 		 */
 		static bool PhysicsProbe;

@@ -2,18 +2,18 @@
 
 #if defined(WITH_LEVEL_PACKS)
 
-#include "../Utils/JsonAccess.h"
 #include "../Utils/JsonFile.h"
 
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
-
-#include <jsoncpp/json.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 
 #include <iterator>
 
 using namespace Death::Containers;
 using namespace Death::Containers::Literals;
+using namespace Death::Json;
 using namespace Jazz2::Utils;
 
 namespace Jazz2::LevelPacks
@@ -25,21 +25,6 @@ namespace Jazz2::LevelPacks
 		static const StringView FileKindNames[] = {
 			"Other"_s, "Level"_s, "TileSet"_s, "Episode"_s, "Script"_s, "Music"_s
 		};
-
-		Json::Value ToJson(StringView value)
-		{
-			return Json::Value(value.data(), value.data() + value.size());
-		}
-
-		std::uint64_t ToUInt64(const Json::Value& value)
-		{
-			return (value.isUInt64() ? value.asUInt64() : 0);
-		}
-
-		std::int64_t ToInt64(const Json::Value& value)
-		{
-			return (value.isInt64() ? value.asInt64() : 0);
-		}
 
 		LevelPackFileKind ParseFileKind(StringView name)
 		{
@@ -54,39 +39,40 @@ namespace Jazz2::LevelPacks
 
 	bool LevelPackManifest::Read(StringView path)
 	{
-		Json::Value doc;
-		if (JsonFile::Read(path, doc, MaxManifestSize, "Level pack"_s) != JsonFile::ReadResult::Ok) {
+		JsonDocument document;
+		if (JsonFile::Read(path, document, MaxManifestSize, "Level pack"_s) != JsonFile::ReadResult::Ok) {
 			return false;
 		}
-		if (JsonAccess::GetInt(doc, "Version", 0) != FormatVersion) {
+		JsonElement doc = document;
+		if (doc.GetInt32("Version"_s, 0) != FormatVersion) {
 			LOGW("Level pack \"{}\" has an unsupported version", path);
 			return false;
 		}
 
-		Id = JsonAccess::GetString(doc, "Id");
+		Id = doc.GetString("Id"_s);
 		if (Id.empty()) {
 			return false;
 		}
-		Source = JsonAccess::GetString(doc, "Source");
-		Title = JsonAccess::GetString(doc, "Title");
-		Authors = JsonAccess::GetString(doc, "Authors");
-		Description = JsonAccess::GetString(doc, "Description");
-		Version = JsonAccess::GetString(doc, "PackVersion");
-		ArchiveName = JsonAccess::GetString(doc, "ArchiveName");
-		ArchiveSha256 = JsonAccess::GetString(doc, "ArchiveSha256");
-		InstalledAt = ToInt64(JsonAccess::Member(doc, "InstalledAt"));
-		CacheVersion = JsonAccess::GetUInt(doc, "CacheVersion", 0);
+		Source = doc.GetString("Source"_s);
+		Title = doc.GetString("Title"_s);
+		Authors = doc.GetString("Authors"_s);
+		Description = doc.GetString("Description"_s);
+		Version = doc.GetString("PackVersion"_s);
+		ArchiveName = doc.GetString("ArchiveName"_s);
+		ArchiveSha256 = doc.GetString("ArchiveSha256"_s);
+		InstalledAt = doc.GetInt64("InstalledAt"_s);
+		CacheVersion = doc.GetUInt32("CacheVersion"_s, 0);
 
 		Files.clear();
-		const Json::Value& files = JsonAccess::Member(doc, "Files");
-		if (files.isArray()) {
-			for (const Json::Value& item : files) {
+		JsonElement files = doc["Files"_s];
+		if (files.IsArray()) {
+			for (JsonElement item : files.GetElements()) {
 				LevelPackFile& file = Files.emplace_back();
-				file.Name = JsonAccess::GetString(item, "Name");
-				file.Key = JsonAccess::GetString(item, "Key");
-				file.Sha256 = JsonAccess::GetString(item, "Sha256");
-				file.Size = ToUInt64(JsonAccess::Member(item, "Size"));
-				file.Kind = ParseFileKind(JsonAccess::GetString(item, "Kind"));
+				file.Name = item.GetString("Name"_s);
+				file.Key = item.GetString("Key"_s);
+				file.Sha256 = item.GetString("Sha256"_s);
+				file.Size = item.GetUInt64("Size"_s);
+				file.Kind = ParseFileKind(item.GetString("Kind"_s));
 				if (file.Name.empty()) {
 					Files.pop_back();
 				}
@@ -94,12 +80,12 @@ namespace Jazz2::LevelPacks
 		}
 
 		Levels.clear();
-		const Json::Value& levels = JsonAccess::Member(doc, "Levels");
-		if (levels.isArray()) {
-			for (const Json::Value& item : levels) {
+		JsonElement levels = doc["Levels"_s];
+		if (levels.IsArray()) {
+			for (JsonElement item : levels.GetElements()) {
 				LevelPackLevel& level = Levels.emplace_back();
-				level.Name = JsonAccess::GetString(item, "Name");
-				level.DisplayName = JsonAccess::GetString(item, "DisplayName");
+				level.Name = item.GetString("Name"_s);
+				level.DisplayName = item.GetString("DisplayName"_s);
 				if (level.Name.empty()) {
 					Levels.pop_back();
 				}
@@ -107,13 +93,13 @@ namespace Jazz2::LevelPacks
 		}
 
 		Episodes.clear();
-		const Json::Value& episodes = JsonAccess::Member(doc, "Episodes");
-		if (episodes.isArray()) {
-			for (const Json::Value& item : episodes) {
+		JsonElement episodes = doc["Episodes"_s];
+		if (episodes.IsArray()) {
+			for (JsonElement item : episodes.GetElements()) {
 				LevelPackEpisode& episode = Episodes.emplace_back();
-				episode.Name = JsonAccess::GetString(item, "Name");
-				episode.DisplayName = JsonAccess::GetString(item, "DisplayName");
-				episode.FirstLevel = JsonAccess::GetString(item, "FirstLevel");
+				episode.Name = item.GetString("Name"_s);
+				episode.DisplayName = item.GetString("DisplayName"_s);
+				episode.FirstLevel = item.GetString("FirstLevel"_s);
 				if (episode.Name.empty()) {
 					Episodes.pop_back();
 				}
@@ -121,12 +107,12 @@ namespace Jazz2::LevelPacks
 		}
 
 		MissingAssets.clear();
-		const Json::Value& missing = JsonAccess::Member(doc, "MissingAssets");
-		if (missing.isArray()) {
-			for (const Json::Value& item : missing) {
-				String name = JsonAccess::ToString(item);
+		JsonElement missing = doc["MissingAssets"_s];
+		if (missing.IsArray()) {
+			for (JsonElement item : missing.GetElements()) {
+				StringView name = item.AsString();
 				if (!name.empty()) {
-					MissingAssets.push_back(Death::move(name));
+					MissingAssets.push_back(name);
 				}
 			}
 		}
@@ -135,55 +121,55 @@ namespace Jazz2::LevelPacks
 
 	bool LevelPackManifest::Write(StringView path) const
 	{
-		Json::Value doc(Json::objectValue);
-		doc["Version"] = Json::Int(FormatVersion);
-		doc["Id"] = ToJson(Id);
-		doc["Source"] = ToJson(Source);
-		doc["Title"] = ToJson(Title);
-		doc["Authors"] = ToJson(Authors);
-		doc["Description"] = ToJson(Description);
-		doc["PackVersion"] = ToJson(Version);
-		doc["ArchiveName"] = ToJson(ArchiveName);
-		doc["ArchiveSha256"] = ToJson(ArchiveSha256);
-		doc["InstalledAt"] = Json::Int64(InstalledAt);
-		doc["CacheVersion"] = Json::UInt(CacheVersion);
+		JsonValue doc = JsonValue::MakeObject();
+		doc.Set("Version"_s, FormatVersion);
+		doc.Set("Id"_s, Id);
+		doc.Set("Source"_s, Source);
+		doc.Set("Title"_s, Title);
+		doc.Set("Authors"_s, Authors);
+		doc.Set("Description"_s, Description);
+		doc.Set("PackVersion"_s, Version);
+		doc.Set("ArchiveName"_s, ArchiveName);
+		doc.Set("ArchiveSha256"_s, ArchiveSha256);
+		doc.Set("InstalledAt"_s, InstalledAt);
+		doc.Set("CacheVersion"_s, CacheVersion);
 
-		Json::Value& files = doc["Files"];
-		files = Json::Value(Json::arrayValue);
+		JsonValue files = JsonValue::MakeArray();
 		for (const LevelPackFile& file : Files) {
-			Json::Value item(Json::objectValue);
-			item["Name"] = ToJson(file.Name);
-			item["Key"] = ToJson(file.Key);
-			item["Sha256"] = ToJson(file.Sha256);
-			item["Size"] = Json::UInt64(file.Size);
-			item["Kind"] = ToJson(FileKindNames[std::size_t(file.Kind)]);
-			files.append(Death::move(item));
+			JsonValue item = JsonValue::MakeObject();
+			item.Set("Name"_s, file.Name);
+			item.Set("Key"_s, file.Key);
+			item.Set("Sha256"_s, file.Sha256);
+			item.Set("Size"_s, file.Size);
+			item.Set("Kind"_s, FileKindNames[std::size_t(file.Kind)]);
+			files.Append(Death::move(item));
 		}
+		doc.Set("Files"_s, Death::move(files));
 
-		Json::Value& levels = doc["Levels"];
-		levels = Json::Value(Json::arrayValue);
+		JsonValue levels = JsonValue::MakeArray();
 		for (const LevelPackLevel& level : Levels) {
-			Json::Value item(Json::objectValue);
-			item["Name"] = ToJson(level.Name);
-			item["DisplayName"] = ToJson(level.DisplayName);
-			levels.append(Death::move(item));
+			JsonValue item = JsonValue::MakeObject();
+			item.Set("Name"_s, level.Name);
+			item.Set("DisplayName"_s, level.DisplayName);
+			levels.Append(Death::move(item));
 		}
+		doc.Set("Levels"_s, Death::move(levels));
 
-		Json::Value& episodes = doc["Episodes"];
-		episodes = Json::Value(Json::arrayValue);
+		JsonValue episodes = JsonValue::MakeArray();
 		for (const LevelPackEpisode& episode : Episodes) {
-			Json::Value item(Json::objectValue);
-			item["Name"] = ToJson(episode.Name);
-			item["DisplayName"] = ToJson(episode.DisplayName);
-			item["FirstLevel"] = ToJson(episode.FirstLevel);
-			episodes.append(Death::move(item));
+			JsonValue item = JsonValue::MakeObject();
+			item.Set("Name"_s, episode.Name);
+			item.Set("DisplayName"_s, episode.DisplayName);
+			item.Set("FirstLevel"_s, episode.FirstLevel);
+			episodes.Append(Death::move(item));
 		}
+		doc.Set("Episodes"_s, Death::move(episodes));
 
-		Json::Value& missing = doc["MissingAssets"];
-		missing = Json::Value(Json::arrayValue);
+		JsonValue missing = JsonValue::MakeArray();
 		for (const String& name : MissingAssets) {
-			missing.append(ToJson(name));
+			missing.Append(name);
 		}
+		doc.Set("MissingAssets"_s, Death::move(missing));
 
 		return JsonFile::Write(path, doc);
 	}

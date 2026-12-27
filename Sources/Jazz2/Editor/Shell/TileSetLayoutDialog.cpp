@@ -13,7 +13,6 @@
 #include "../Document/DocumentSnapshot.h"
 #include "../../Utils/AtomicFile.h"
 #include "../Files/ContentTileSetLibrary.h"
-#include "../../Utils/JsonAccess.h"
 #include "../Imaging/TileImages.h"
 #include "../Runtime/TileDrawing.h"
 #include "../Smart/RulesFile.h"
@@ -28,6 +27,8 @@
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 #include <Core/I18n.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
 
 #include <algorithm>
@@ -40,6 +41,7 @@
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Editor
 {
@@ -398,13 +400,10 @@ namespace Jazz2::Editor
 		 * The tiles the rules of a tile set keep of tile set @p tileSet follow its new order, the removed ones are
 		 * left out. The rules of the tile set itself refer to it without a name, and have its slope tags too.
 		 */
-		bool RemapRules(Json::Value& doc, bool ownTileSet, StringView tileSet, ArrayView<const std::int32_t> newIndex)
+		bool RemapRules(JsonValue& doc, bool ownTileSet, StringView tileSet, ArrayView<const std::int32_t> newIndex)
 		{
-			if (!doc.isObject()) {
-				return false;
-			}
-			auto isTarget = [ownTileSet, tileSet](const Json::Value& item, const char* key) {
-				String name = Utils::JsonAccess::GetString(item, key);
+			auto isTarget = [ownTileSet, tileSet](const JsonValue& item, StringView key) {
+				StringView name = item.GetString(key);
 				return (name.empty() ? ownTileSet : IsSameTileSet(name, tileSet));
 			};
 			auto remapIndex = [newIndex](std::uint32_t index) {
@@ -412,32 +411,31 @@ namespace Jazz2::Editor
 			};
 
 			bool changed = false;
-			if (doc.isMember("terrains") && doc["terrains"].isArray()) {
-				for (Json::Value& terrain : doc["terrains"]) {
-					if (!terrain.isObject() || !terrain.isMember("patterns") || !terrain["patterns"].isObject()) {
+			if (JsonValue* terrains = doc.Find("terrains"_s)) {
+				for (JsonValue& terrain : terrains->GetElements()) {
+					JsonValue* patterns = terrain.Find("patterns"_s);
+					if (patterns == nullptr) {
 						continue;
 					}
-					Json::Value& patterns = terrain["patterns"];
-					for (const std::string& name : patterns.getMemberNames()) {
-						Json::Value& list = patterns[name];
-						if (!list.isArray()) {
+					for (auto [name, list] : patterns->GetMembers()) {
+						if (!list.IsArray()) {
 							continue;
 						}
-						Json::Value kept(Json::arrayValue);
-						for (Json::Value& item : list) {
-							if (item.isObject() && isTarget(item, "s")) {
-								std::uint32_t index = Utils::JsonAccess::GetUInt(item, "i", 0);
+						JsonValue kept = JsonValue::MakeArray(list.Size());
+						for (JsonValue& item : list.GetElements()) {
+							if (item.IsObject() && isTarget(item, "s"_s)) {
+								std::uint32_t index = item.GetUInt32("i"_s, 0);
 								std::int32_t newPosition = remapIndex(index);
 								if (newPosition <= 0) {
 									changed = true;
 									continue;
 								}
 								if (std::uint32_t(newPosition) != index) {
-									item["i"] = Json::Int(newPosition);
+									item.Set("i"_s, newPosition);
 									changed = true;
 								}
 							}
-							kept.append(item);
+							kept.Append(Death::move(item));
 						}
 						list = Death::move(kept);
 					}
@@ -445,58 +443,51 @@ namespace Jazz2::Editor
 			}
 
 			// The tiles of a prefab, of its own layer and of the other layers it has
-			auto remapTiles = [&](Json::Value& tiles) {
-				if (!tiles.isArray()) {
+			auto remapTiles = [&](JsonValue* tiles) {
+				if (tiles == nullptr) {
 					return;
 				}
-				for (Json::Value& tile : tiles) {
-					if (!tile.isObject() || !isTarget(tile, "set")) {
+				for (JsonValue& tile : tiles->GetElements()) {
+					if (!tile.IsObject() || !isTarget(tile, "set"_s)) {
 						continue;
 					}
-					std::uint32_t index = Utils::JsonAccess::GetUInt(tile, "i", 0);
+					std::uint32_t index = tile.GetUInt32("i"_s, 0);
 					std::int32_t newPosition = remapIndex(index);
 					if (newPosition <= 0) {
 						// Not painted anymore, as a removed tile isn't in the level either
-						tile = Json::Value(Json::nullValue);
+						tile = nullptr;
 						changed = true;
 					} else if (std::uint32_t(newPosition) != index) {
-						tile["i"] = Json::Int(newPosition);
+						tile.Set("i"_s, newPosition);
 						changed = true;
 					}
 				}
 			};
-			if (doc.isMember("prefabs") && doc["prefabs"].isArray()) {
-				for (Json::Value& prefab : doc["prefabs"]) {
-					if (!prefab.isObject()) {
-						continue;
-					}
-					if (prefab.isMember("tiles")) {
-						remapTiles(prefab["tiles"]);
-					}
-					if (prefab.isMember("layers") && prefab["layers"].isArray()) {
-						for (Json::Value& layer : prefab["layers"]) {
-							if (layer.isObject() && layer.isMember("tiles")) {
-								remapTiles(layer["tiles"]);
-							}
+			if (JsonValue* prefabs = doc.Find("prefabs"_s)) {
+				for (JsonValue& prefab : prefabs->GetElements()) {
+					remapTiles(prefab.Find("tiles"_s));
+					if (JsonValue* layers = prefab.Find("layers"_s)) {
+						for (JsonValue& layer : layers->GetElements()) {
+							remapTiles(layer.Find("tiles"_s));
 						}
 					}
 				}
 			}
 
-			if (ownTileSet && doc.isMember("slopes") && doc["slopes"].isObject()) {
-				Json::Value& slopes = doc["slopes"];
-				Json::Value moved(Json::objectValue);
-				for (const std::string& name : slopes.getMemberNames()) {
-					std::int32_t index = std::atoi(name.c_str());
+			JsonValue* slopes = (ownTileSet ? doc.Find("slopes"_s) : nullptr);
+			if (slopes != nullptr && slopes->IsObject()) {
+				JsonValue moved = JsonValue::MakeObject(slopes->Size());
+				for (auto [name, slope] : slopes->GetMembers()) {
+					std::int32_t index = std::atoi(String::nullTerminatedView(name).data());
 					std::int32_t newPosition = (index > 0 ? remapIndex(std::uint32_t(index)) : -1);
 					if (newPosition != index) {
 						changed = true;
 					}
 					if (newPosition > 0) {
-						moved[std::to_string(newPosition)] = slopes[name];
+						moved.Set(Death::format("{}", newPosition), Death::move(slope));
 					}
 				}
-				slopes = Death::move(moved);
+				*slopes = Death::move(moved);
 			}
 			return changed;
 		}
@@ -536,10 +527,10 @@ namespace Jazz2::Editor
 		}
 
 		// Whether the rules of tile set @p name refer to any tile of tile set @p tileSet
-		bool RulesReferTo(const Json::Value& doc, StringView name, StringView tileSet)
+		bool RulesReferTo(const JsonValue& doc, StringView name, StringView tileSet)
 		{
 			// Every tile is gone by an empty new order, so anything that refers to one would change
-			Json::Value copy = doc;
+			JsonValue copy = doc;
 			return RemapRules(copy, IsSameTileSet(name, tileSet), tileSet, {});
 		}
 
@@ -553,7 +544,7 @@ namespace Jazz2::Editor
 			SmallVector<String, 0> names;
 			CollectRulesNames(names);
 			for (const String& name : names) {
-				Json::Value doc;
+				JsonValue doc;
 				RulesFile::ReadResult result = RulesFile::TryRead(name, doc);
 				if (result == RulesFile::ReadResult::Unreadable && IsSameTileSet(name, tileSet)) {
 					// Its prefabs would refer to other tiles once the file is fixed
@@ -976,7 +967,7 @@ namespace Jazz2::Editor
 		}
 
 		template<class Mark>
-		void MarkRulesUsage(const Json::Value& rules, bool ownTileSet, StringView tileSet, Mark& mark);
+		void MarkRulesUsage(JsonElement rules, bool ownTileSet, StringView tileSet, Mark& mark);
 
 		// Marks the tiles of the tile set the level being edited shows and its brush has, and those the prefabs and rules
 		// of all tile sets keep
@@ -1029,7 +1020,7 @@ namespace Jazz2::Editor
 			SmallVector<String, 0> names;
 			CollectRulesNames(names);
 			for (const String& name : names) {
-				Json::Value rules;
+				JsonDocument rules;
 				if (RulesFile::Read(name, rules)) {
 					MarkRulesUsage(rules, IsSameTileSet(name, tileSet), tileSet, mark);
 				}
@@ -1039,61 +1030,31 @@ namespace Jazz2::Editor
 		// Marks the tiles of tile set @p tileSet the rules of a tile set keep, the rules of the tile set itself refer to it
 		// without a name and have its slope tags too, as RemapRules() changes them
 		template<class Mark>
-		void MarkRulesUsage(const Json::Value& rules, bool ownTileSet, StringView tileSet, Mark& mark)
+		void MarkRulesUsage(JsonElement rules, bool ownTileSet, StringView tileSet, Mark& mark)
 		{
-			if (rules.isObject()) {
-				auto isOwn = [ownTileSet, tileSet](const Json::Value& item, const char* key) {
-					String name = Utils::JsonAccess::GetString(item, key);
-					return (name.empty() ? ownTileSet : IsSameTileSet(name, tileSet));
-				};
-				const Json::Value& terrains = Utils::JsonAccess::Member(rules, "terrains");
-				if (terrains.isArray()) {
-					for (const Json::Value& terrain : terrains) {
-						const Json::Value& patterns = Utils::JsonAccess::Member(terrain, "patterns");
-						if (!patterns.isObject()) {
-							continue;
-						}
-						for (const std::string& name : patterns.getMemberNames()) {
-							const Json::Value& list = patterns[name];
-							if (!list.isArray()) {
-								continue;
-							}
-							for (const Json::Value& item : list) {
-								if (item.isObject() && isOwn(item, "s")) {
-									mark(std::int32_t(Utils::JsonAccess::GetUInt(item, "i", 0)));
-								}
-							}
-						}
+			auto markTiles = [&](JsonElement tiles, StringView key) {
+				for (JsonElement tile : tiles.GetElements()) {
+					StringView name = tile.GetString(key);
+					if (tile.IsObject() && (name.empty() ? ownTileSet : IsSameTileSet(name, tileSet))) {
+						mark(std::int32_t(tile.GetUInt32("i"_s, 0)));
 					}
 				}
-				// The tiles of a prefab, of its own layer and of the other layers it has
-				auto markTiles = [&](const Json::Value& tiles) {
-					if (!tiles.isArray()) {
-						return;
-					}
-					for (const Json::Value& tile : tiles) {
-						if (tile.isObject() && isOwn(tile, "set")) {
-							mark(std::int32_t(Utils::JsonAccess::GetUInt(tile, "i", 0)));
-						}
-					}
-				};
-				const Json::Value& prefabs = Utils::JsonAccess::Member(rules, "prefabs");
-				if (prefabs.isArray()) {
-					for (const Json::Value& prefab : prefabs) {
-						markTiles(Utils::JsonAccess::Member(prefab, "tiles"));
-						const Json::Value& layers = Utils::JsonAccess::Member(prefab, "layers");
-						if (layers.isArray()) {
-							for (const Json::Value& layer : layers) {
-								markTiles(Utils::JsonAccess::Member(layer, "tiles"));
-							}
-						}
-					}
+			};
+			for (JsonElement terrain : rules["terrains"_s].GetElements()) {
+				for (JsonMember pattern : terrain["patterns"_s].GetMembers()) {
+					markTiles(pattern.Value, "s"_s);
 				}
-				const Json::Value& slopes = Utils::JsonAccess::Member(rules, "slopes");
-				if (ownTileSet && slopes.isObject()) {
-					for (const std::string& name : slopes.getMemberNames()) {
-						mark(std::atoi(name.c_str()));
-					}
+			}
+			// The tiles of a prefab, of its own layer and of the other layers it has
+			for (JsonElement prefab : rules["prefabs"_s].GetElements()) {
+				markTiles(prefab["tiles"_s], "set"_s);
+				for (JsonElement layer : prefab["layers"_s].GetElements()) {
+					markTiles(layer["tiles"_s], "set"_s);
+				}
+			}
+			if (ownTileSet) {
+				for (JsonMember slope : rules["slopes"_s].GetMembers()) {
+					mark(std::atoi(String::nullTerminatedView(slope.Name).data()));
 				}
 			}
 		}
@@ -1418,7 +1379,7 @@ namespace Jazz2::Editor
 			CollectRulesNames(names);
 			SmallVector<FileLine, 0> rulesLines;
 			for (const String& name : names) {
-				Json::Value doc;
+				JsonValue doc;
 				if (RulesFile::Read(name, doc) && RemapRules(doc, IsSameTileSet(name, state.TileSet), state.TileSet, newIndex)) {
 					String path = RulesFile::GetWritablePath(name, false);
 					if (!path.empty()) {
@@ -1472,7 +1433,7 @@ namespace Jazz2::Editor
 			CollectRulesNames(rulesNames);
 			for (const String& name : rulesNames) {
 				String path = RulesFile::GetWritablePath(name, false);
-				Json::Value doc;
+				JsonValue doc;
 				if (!path.empty() && fs::FileExists(String(path + ".bak"_s)) && RulesFile::Read(name, doc) && RulesReferTo(doc, name, state->TileSet)) {
 					files.push_back(Death::move(path));
 				}
@@ -1850,7 +1811,7 @@ namespace Jazz2::Editor
 				return;
 			}
 			// The prefabs and terrain rules of the tile set go with the new one, in its order
-			Json::Value rules;
+			JsonValue rules;
 			if (RulesFile::Read(state->TileSet, rules)) {
 				SmallVector<std::int32_t, 0> newIndex;
 				MakeNewIndex(state->Order, state->MergedInto, newIndex);

@@ -1,5 +1,6 @@
 ﻿#include "LayerTypes.h"
 #include "../Formats/LevelFile.h"
+#include "../../nCine/Base/Algorithms.h"
 
 #include <algorithm>
 
@@ -219,9 +220,11 @@ namespace Jazz2::Tiles
 	Vector2f LayerDescription::GetViewCoordinates(Vector2i layoutSize, Vector2i spriteLayoutSize, const Rectf& placementRect,
 		float loX, float loY) const
 	{
-		return Vector2f(
+		Vector2f coords(
 			GetViewCoordinate(SpeedModelX, placementRect.X, placementRect.W, SpeedX, AutoSpeedX, loX, layoutSize.X, spriteLayoutSize.X, false),
 			GetViewCoordinate(SpeedModelY, placementRect.Y, placementRect.H, SpeedY, AutoSpeedY, loY, layoutSize.Y, spriteLayoutSize.Y, true));
+		// Speeds of a crafted level or a script can be so high that there is no such place, and tiles can't be drawn from there
+		return Vector2f(isFinite(coords.X) ? coords.X : 0.0f, isFinite(coords.Y) ? coords.Y : 0.0f);
 	}
 
 	float LayerDescription::TranslateCoordinate(float coordinate, float speed, float offset, std::int32_t viewSize, bool isY)

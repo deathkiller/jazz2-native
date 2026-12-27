@@ -2,14 +2,10 @@
 
 #if defined(WITH_MULTIPLAYER)
 
-#include <string>
-
 #include <Base/Format.h>
 #include <Containers/StaticArray.h>
-#include <Containers/StringStlView.h>
 #include <Containers/StringUtils.h>
-
-#include <jsoncpp/json.h>
+#include <Core/Json/JsonValue.h>
 
 using namespace Death;
 using namespace Death::Containers::Literals;
@@ -60,27 +56,27 @@ namespace Jazz2::Multiplayer
 	{
 	}
 
-	bool Announcement::TryRead(const Json::Value& value, Announcement& announcement, String& error)
+	bool Announcement::TryRead(const JsonValue& value, Announcement& announcement, String& error)
 	{
 		announcement = Announcement();
-		if (!value.isObject()) {
+		if (!value.IsObject()) {
 			error = "it is not an object"_s;
 			return false;
 		}
 
-		std::string_view text;
-		if (!value.isMember("Message") || value["Message"].get(text) != Json::SUCCESS || StringView(text).trimmed().empty()) {
+		StringView text = value.GetString("Message"_s).trimmed();
+		if (text.empty()) {
 			error = "it has no message"_s;
 			return false;
 		}
-		announcement.Message = StringView(text).trimmed();
+		announcement.Message = text;
 		if (announcement.Message.size() > MaxMessageLength) {
 			error = format("the message is longer than {} bytes", std::uint32_t(MaxMessageLength));
 			return false;
 		}
 
-		if (value.isMember("Display")) {
-			String display = (value["Display"].get(text) == Json::SUCCESS ? StringUtils::lowercase(StringView(text)) : String());
+		if (value.Contains("Display"_s)) {
+			String display = StringUtils::lowercase(value.GetString("Display"_s));
 			if (display != "alert"_s && display != "chat"_s) {
 				error = "\"Display\" has to be \"Chat\" or \"Alert\""_s;
 				return false;
@@ -89,13 +85,13 @@ namespace Jazz2::Multiplayer
 		}
 
 		std::int64_t intervalSecs;
-		bool hasInterval = value.isMember("IntervalSecs");
-		if (hasInterval == value.isMember("Time")) {
+		bool hasInterval = value.Contains("IntervalSecs"_s);
+		if (hasInterval == value.Contains("Time"_s)) {
 			error = "it needs either \"IntervalSecs\" or \"Time\""_s;
 			return false;
 		}
 		if (hasInterval) {
-			if (value["IntervalSecs"].get(intervalSecs) != Json::SUCCESS || intervalSecs < MinIntervalSecs || intervalSecs > INT32_MAX) {
+			if (!value.TryGet("IntervalSecs"_s, intervalSecs) || intervalSecs < MinIntervalSecs || intervalSecs > INT32_MAX) {
 				error = format("\"IntervalSecs\" has to be at least {}", MinIntervalSecs);
 				return false;
 			}
@@ -104,15 +100,15 @@ namespace Jazz2::Multiplayer
 		}
 
 		std::int32_t time[2];
-		if (value["Time"].get(text) != Json::SUCCESS || !TryReadNumbers(StringView(text).trimmed(), ':', time) || time[0] > 23 || time[1] > 59) {
+		if (!value.TryGet("Time"_s, text) || !TryReadNumbers(text.trimmed(), ':', time) || time[0] > 23 || time[1] > 59) {
 			error = "\"Time\" has to be a time of day like \"19:45\""_s;
 			return false;
 		}
 		announcement.MinuteOfDay = time[0] * 60 + time[1];
 
-		if (value.isMember("Date")) {
+		if (value.Contains("Date"_s)) {
 			std::int32_t date[3];
-			if (value["Date"].get(text) != Json::SUCCESS || !TryReadNumbers(StringView(text).trimmed(), '-', date) || date[0] < 1970 ||
+			if (!value.TryGet("Date"_s, text) || !TryReadNumbers(text.trimmed(), '-', date) || date[0] < 1970 ||
 				date[1] < 1 || date[1] > 12 || date[2] < 1 || date[2] > 31) {
 				error = "\"Date\" has to be a date like \"2026-12-24\""_s;
 				return false;
@@ -120,11 +116,11 @@ namespace Jazz2::Multiplayer
 			announcement.Year = date[0];
 			announcement.Month = date[1];
 			announcement.Day = date[2];
-		} else if (value.isMember("Days")) {
-			const Json::Value& days = value["Days"];
-			bool success = days.isArray();
-			for (std::uint32_t i = 0; success && i < days.size(); i++) {
-				success = (days[Json::ArrayIndex(i)].get(text) == Json::SUCCESS && TryReadDay(StringView(text), announcement.Days));
+		} else if (value.Contains("Days"_s)) {
+			const JsonValue& days = value["Days"_s];
+			bool success = days.IsArray();
+			for (std::size_t i = 0; success && i < days.Size(); i++) {
+				success = (days[i].TryGet(text) && TryReadDay(text, announcement.Days));
 			}
 			if (!success) {
 				error = "\"Days\" has to be a list like [ \"Mon\", \"Fri\" ]"_s;
@@ -134,32 +130,28 @@ namespace Jazz2::Multiplayer
 		return true;
 	}
 
-	void Announcement::Write(Json::Value& value) const
+	void Announcement::Write(JsonValue& value) const
 	{
-		auto toString = [](StringView text) {
-			return std::string(text.data(), text.size());
-		};
-
-		value = Json::Value(Json::objectValue);
-		value["Message"] = toString(Message);
+		value = JsonValue::MakeObject();
+		value.Set("Message"_s, Message);
 		if (Interval.GetValue() > 0) {
-			value["IntervalSecs"] = Json::Value::Int64(Interval.GetTotalSeconds());
+			value.Set("IntervalSecs"_s, std::int64_t(Interval.GetTotalSeconds()));
 		} else {
-			value["Time"] = toString(format("{:.2}:{:.2}", MinuteOfDay / 60, MinuteOfDay % 60));
+			value.Set("Time"_s, format("{:.2}:{:.2}", MinuteOfDay / 60, MinuteOfDay % 60));
 			if (Year != 0) {
-				value["Date"] = toString(format("{:.4}-{:.2}-{:.2}", Year, Month, Day));
+				value.Set("Date"_s, format("{:.4}-{:.2}-{:.2}", Year, Month, Day));
 			} else if (Days != 0) {
-				Json::Value days(Json::arrayValue);
+				JsonValue days = JsonValue::MakeArray();
 				for (std::size_t i = 0; i < 7; i++) {
 					if ((Days & (1 << i)) != 0) {
-						days.append(toString(DayNames[i]));
+						days.Append(DayNames[i]);
 					}
 				}
-				value["Days"] = days;
+				value.Set("Days"_s, Death::move(days));
 			}
 		}
 		if (IsAlert) {
-			value["Display"] = "Alert";
+			value.Set("Display"_s, "Alert"_s);
 		}
 	}
 
@@ -229,6 +221,14 @@ namespace Jazz2::Multiplayer
 
 	std::uint32_t AnnouncementScheduler::AddOnce(StringView message, bool isAlert, DateTime time)
 	{
+		std::size_t waitingCount = 0;
+		for (const Item& item : _items) {
+			waitingCount += (item.Number != 0 ? 1 : 0);
+		}
+		if (waitingCount >= MaxWaitingCount) {
+			return 0;
+		}
+
 		Item item;
 		item.Content.Message = message;
 		item.Content.IsAlert = isAlert;

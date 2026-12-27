@@ -16,12 +16,13 @@
 
 #include <Containers/StringConcatenable.h>
 #include <Core/I18n.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
-
-#include <jsoncpp/json.h>
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::UI::Administration
 {
@@ -267,18 +268,18 @@ namespace Jazz2::UI::Administration
 		for (const ServerConfigChange& change : changes) {
 			String text;
 			StringView label;
-			const Json::Value& value = _draft.GetValue(change.Name);
+			const JsonValue& value = _draft.GetValue(change.Name);
 			if (const ServerOption* option = ServerOption::Find(change.Name)) {
 				label = OptionForm::GetLabel(*option);
 				text = OptionForm::DescribeValue(*option, value);
-				if (change.Value.isNull()) {
+				if (change.Value.IsNull()) {
 					// TRANSLATORS: The option was removed from the configuration, {} is the value that is used instead
 					text = (option->HasFlag(ServerOptionFlags::Secret) ? String(_x("admin", "Removed")) : _fx("admin", "{} (not set anymore)", text));
 				}
 				needsRestart |= option->HasFlag(ServerOptionFlags::Restart);
 			} else {
 				label = (change.Name == ServerConfigDraft::Playlist ? _x("admin", "Playlist") : _x("admin", "Announcements"));
-				std::uint32_t count = std::uint32_t(value.isArray() ? value.size() : 0);
+				std::uint32_t count = std::uint32_t(value.IsArray() ? value.Size() : 0);
 				text = (change.Name == ServerConfigDraft::Playlist ? _fnx("admin", "{} round", "{} rounds", count, count) : _fnx("admin", "{} message", "{} messages", count, count));
 			}
 			bool isConflict = _draft.HasConflict(change.Name);
@@ -590,24 +591,23 @@ namespace Jazz2::UI::Administration
 
 	void AdminPanel::LoadSettings()
 	{
-		Json::Value doc;
+		JsonDocument doc;
 		if (Utils::JsonFile::Read(GetSettingsPath(), doc, 64 * 1024, "Settings of the administration panel"_s) != Utils::JsonFile::ReadResult::Ok) {
 			return;
 		}
-		auto read = [&doc](const char* name, float minValue, float maxValue, float& value) {
+		auto read = [&doc](StringView name, float minValue, float maxValue, float& value) {
 			double number;
-			if (doc[name].get(number) != Json::SUCCESS || !(number >= minValue && number <= maxValue)) {
+			if (!doc[name].TryGet(number) || !(number >= minValue && number <= maxValue)) {
 				return false;
 			}
 			value = float(number);
 			return true;
 		};
-		read("UiScale", 0.0f, InterfaceScale::Max, _settings.UiScale);
-		read("Width", MinWidth, 10000.0f, _settings.Size.X);
-		read("Height", MinHeight, 10000.0f, _settings.Size.Y);
-		_settings.HasPosition = (read("X", -10000.0f, 10000.0f, _settings.Position.X) && read("Y", -10000.0f, 10000.0f, _settings.Position.Y));
-		bool isDetached;
-		_settings.IsDetached = (_settings.HasPosition && doc["Detached"].get(isDetached) == Json::SUCCESS && isDetached);
+		read("UiScale"_s, 0.0f, InterfaceScale::Max, _settings.UiScale);
+		read("Width"_s, MinWidth, 10000.0f, _settings.Size.X);
+		read("Height"_s, MinHeight, 10000.0f, _settings.Size.Y);
+		_settings.HasPosition = (read("X"_s, -10000.0f, 10000.0f, _settings.Position.X) && read("Y"_s, -10000.0f, 10000.0f, _settings.Position.Y));
+		_settings.IsDetached = (_settings.HasPosition && doc["Detached"_s].AsBool());
 		_savedSettings = _settings;
 	}
 
@@ -632,14 +632,14 @@ namespace Jazz2::UI::Administration
 			return;
 		}
 
-		Json::Value doc(Json::objectValue);
-		doc["UiScale"] = double(_settings.UiScale);
+		JsonValue doc = JsonValue::MakeObject();
+		doc.Set("UiScale"_s, _settings.UiScale);
 		if (_settings.HasPosition) {
-			doc["Width"] = double(_settings.Size.X);
-			doc["Height"] = double(_settings.Size.Y);
-			doc["X"] = double(_settings.Position.X);
-			doc["Y"] = double(_settings.Position.Y);
-			doc["Detached"] = _settings.IsDetached;
+			doc.Set("Width"_s, _settings.Size.X);
+			doc.Set("Height"_s, _settings.Size.Y);
+			doc.Set("X"_s, _settings.Position.X);
+			doc.Set("Y"_s, _settings.Position.Y);
+			doc.Set("Detached"_s, _settings.IsDetached);
 		}
 		Utils::JsonFile::Write(GetSettingsPath(), doc);
 	}

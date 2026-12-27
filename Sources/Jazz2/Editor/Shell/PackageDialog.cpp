@@ -9,8 +9,6 @@
 #include "../../Utils/AtomicFile.h"
 #include "../Files/ContentTileSetLibrary.h"
 #include "../Files/EpisodeFile.h"
-#include "../../Utils/JsonAccess.h"
-#include "../../Utils/JsonFile.h"
 #include "../../Utils/ZipWriter.h"
 #include "../Imaging/LevelThumbnail.h"
 #include "../Imaging/PngCodec.h"
@@ -24,16 +22,17 @@
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 #include <Core/I18n.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonWriter.h>
 #include <IO/FileSystem.h>
 #include <IO/MemoryStream.h>
-
-#include <jsoncpp/json.h>
 
 #include <cstring>
 #include <memory>
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Editor
 {
@@ -83,31 +82,34 @@ namespace Jazz2::Editor
 			if (chunk == nullptr || chunk->Data.size() < 2 || chunk->Data[0] == 0) {
 				return;
 			}
-			Json::Value info;
+			JsonDocument json;
 			StringView text(reinterpret_cast<const char*>(chunk->Data.data()) + 1, chunk->Data.size() - 1);
-			if (!Utils::JsonFile::Parse(text, info) || !info.isObject()) {
+			if (!json.Parse(text, JsonReadFlags::Relaxed)) {
 				return;
 			}
-			state.Name = Utils::JsonAccess::GetString(info, "name", state.Name);
-			state.Author = Utils::JsonAccess::GetString(info, "author", state.Author);
-			state.Version = Utils::JsonAccess::GetString(info, "version", state.Version);
-			state.Description = Utils::JsonAccess::GetString(info, "description", state.Description);
-			state.Tags = Utils::JsonAccess::GetString(info, "tags", state.Tags);
-			state.WholeEpisode = Utils::JsonAccess::GetBool(info, "wholeEpisode", state.WholeEpisode);
-			state.EditorData = Utils::JsonAccess::GetBool(info, "editorData", state.EditorData);
+			JsonElement info = json;
+			info.TryGet("name"_s, state.Name);
+			info.TryGet("author"_s, state.Author);
+			info.TryGet("version"_s, state.Version);
+			info.TryGet("description"_s, state.Description);
+			info.TryGet("tags"_s, state.Tags);
+			info.TryGet("wholeEpisode"_s, state.WholeEpisode);
+			info.TryGet("editorData"_s, state.EditorData);
 		}
 
 		void StorePackageInfo(IEditorContext& session, const PackageState& state)
 		{
-			Json::Value info(Json::objectValue);
-			info["name"] = state.Name.data();
-			info["author"] = state.Author.data();
-			info["version"] = state.Version.data();
-			info["description"] = state.Description.data();
-			info["tags"] = state.Tags.data();
-			info["wholeEpisode"] = state.WholeEpisode;
-			info["editorData"] = state.EditorData;
-			std::string text = Utils::JsonFile::ToString(info, true);
+			JsonWriter writer;
+			writer.BeginObject();
+			writer.Write("name"_s, state.Name);
+			writer.Write("author"_s, state.Author);
+			writer.Write("version"_s, state.Version);
+			writer.Write("description"_s, state.Description);
+			writer.Write("tags"_s, state.Tags);
+			writer.Write("wholeEpisode"_s, state.WholeEpisode);
+			writer.Write("editorData"_s, state.EditorData);
+			writer.EndObject();
+			StringView text = writer.GetText();
 
 			SmallVector<std::uint8_t, 0> data;
 			data.push_back(PackageInfoVersion);
@@ -318,37 +320,39 @@ namespace Jazz2::Editor
 				return false;
 			}
 
-			Json::Value manifest(Json::objectValue);
-			manifest["format"] = 1;
-			manifest["game"] = "Jazz\xC2\xB2 Resurrection";
-			manifest["name"] = state.Name.data();
-			manifest["author"] = state.Author.data();
-			manifest["version"] = state.Version.data();
-			manifest["description"] = state.Description.data();
-			Json::Value& tags = manifest["tags"];
-			tags = Json::Value(Json::arrayValue);
+			JsonWriter manifest{JsonWriteFlags::Indented};
+			manifest.BeginObject();
+			manifest.Write("format"_s, 1);
+			manifest.Write("game"_s, "Jazz\xC2\xB2 Resurrection"_s);
+			manifest.Write("name"_s, state.Name);
+			manifest.Write("author"_s, state.Author);
+			manifest.Write("version"_s, state.Version);
+			manifest.Write("description"_s, state.Description);
+			manifest.BeginArray("tags"_s);
 			for (StringView tag : state.Tags.split(',')) {
 				tag = tag.trimmed();
 				if (!tag.empty()) {
-					tags.append(Json::Value(tag.data(), tag.data() + tag.size()));
+					manifest.Write(tag);
 				}
 			}
-			Json::Value& levels = manifest["levels"];
-			levels = Json::Value(Json::arrayValue);
+			manifest.EndArray();
+			manifest.BeginArray("levels"_s);
 			for (const String& name : state.Levels) {
-				levels.append(name.data());
+				manifest.Write(name);
 			}
+			manifest.EndArray();
 			if (state.WholeEpisode && HasEpisode(session)) {
-				manifest["episode"] = GetEpisodeName(session).data();
+				manifest.Write("episode"_s, GetEpisodeName(session));
 			}
-			Json::Value& files = manifest["files"];
-			files = Json::Value(Json::arrayValue);
+			manifest.BeginArray("files"_s);
 			for (const PackageItem& item : state.Items) {
 				if (item.Problem.empty()) {
-					files.append(item.ArchivePath.data());
+					manifest.Write(item.ArchivePath);
 				}
 			}
-			std::string manifestText = Utils::JsonFile::ToString(manifest);
+			manifest.EndArray();
+			manifest.EndObject();
+			StringView manifestText = manifest.GetText();
 
 			bool missing = false;
 			bool written = Utils::AtomicFile::Write(path, [&](Stream& s) {

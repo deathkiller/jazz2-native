@@ -7,11 +7,9 @@
 #include <algorithm>
 
 #include <Containers/StringConcatenable.h>
-#include <Containers/StringStlView.h>
 #include <Containers/StringUtils.h>
 #include <Core/I18n.h>
-
-#include <jsoncpp/json.h>
+#include <Core/Json/JsonValue.h>
 
 using namespace Death;
 using namespace Death::Containers::Literals;
@@ -20,17 +18,6 @@ namespace Jazz2::UI::Administration
 {
 	namespace
 	{
-		std::string ToStdString(StringView value)
-		{
-			return std::string(value.data(), value.size());
-		}
-
-		String ToText(const Json::Value& value)
-		{
-			std::string_view text;
-			return (value.get(text) == Json::SUCCESS ? String(StringView(text)) : String());
-		}
-
 		// Formatting codes and new lines can't be typed as they are
 		String EscapeText(StringView text)
 		{
@@ -284,24 +271,23 @@ namespace Jazz2::UI::Administration
 		return {};
 	}
 
-	String OptionForm::DescribeValue(const ServerOption& option, const Json::Value& value)
+	String OptionForm::DescribeValue(const ServerOption& option, const JsonValue& value)
 	{
 		if (option.HasFlag(ServerOptionFlags::Secret)) {
-			std::string_view text;
-			return String(value.get(text) == Json::SUCCESS && !text.empty() ? _x("admin", "New one") : _x("admin", "None"));
+			return String(!value.AsString().empty() ? _x("admin", "New one") : _x("admin", "None"));
 		}
 		switch (option.Type) {
 			case ServerOptionType::Bool: {
 				bool isSet;
-				return String(DescribeBool(value.get(isSet) == Json::SUCCESS && isSet));
+				return String(DescribeBool(ServerOption::TryGetBool(value, isSet) && isSet));
 			}
 			case ServerOptionType::OptionalBool: {
 				bool isSet;
-				return String(value.get(isSet) == Json::SUCCESS ? DescribeBool(isSet) : _x("admin", "By the game mode"));
+				return String(ServerOption::TryGetBool(value, isSet) ? DescribeBool(isSet) : _x("admin", "By the game mode"));
 			}
 			case ServerOptionType::Integer: {
 				std::int64_t number;
-				if (value.get(number) != Json::SUCCESS) {
+				if (!ServerOption::TryGetInteger(value, number)) {
 					return {};
 				}
 				String meaning = DescribeNumber(option, number);
@@ -311,11 +297,11 @@ namespace Jazz2::UI::Administration
 				StringView unit = GetUnit(option, number);
 				return (unit.empty() ? format("{}", number) : format("{} {}", number, unit));
 			}
-			case ServerOptionType::GameMode: return String(GetGameModeTitle(ServerOption::NameToGameMode(ToText(value))));
+			case ServerOptionType::GameMode: return String(GetGameModeTitle(ServerOption::NameToGameMode(value.AsString())));
 			case ServerOptionType::PlayerTypes: {
 				std::int64_t bits;
 				String result;
-				if (value.get(bits) == Json::SUCCESS) {
+				if (ServerOption::TryGetInteger(value, bits)) {
 					for (std::int32_t i = 0; i < 3; i++) {
 						if ((bits & (std::int64_t(1) << i)) != 0) {
 							StringView name = (i == 0 ? "Jazz"_s : i == 1 ? "Spaz"_s : "Lori"_s);
@@ -327,19 +313,19 @@ namespace Jazz2::UI::Administration
 			}
 			case ServerOptionType::Events: {
 				// TRANSLATORS: Number of events that are posted to a webhook
-				return _fx("admin", "{} of {}", std::uint32_t(value.isArray() ? value.size() : 0), std::uint32_t(arraySize(EventNames)));
+				return _fx("admin", "{} of {}", std::uint32_t(value.IsArray() ? value.Size() : 0), std::uint32_t(arraySize(EventNames)));
 			}
 			case ServerOptionType::Addresses: {
-				if (!value.isArray()) {
-					return ToText(value);
+				if (!value.IsArray()) {
+					return value.AsString();
 				}
 				String result;
-				for (const Json::Value& item : value) {
-					result = (result.empty() ? ToText(item) : String(result + ", "_s + ToText(item)));
+				for (const JsonValue& item : value.GetElements()) {
+					result = (result.empty() ? String(item.AsString()) : String(result + ", "_s + item.AsString()));
 				}
 				return result;
 			}
-			default: return EscapeText(ToText(value));
+			default: return EscapeText(value.AsString());
 		}
 	}
 
@@ -371,7 +357,7 @@ namespace Jazz2::UI::Administration
 	{
 		const ServerOption* o = &option;
 		auto getText = [o, source]() {
-			Json::Value value;
+			JsonValue value;
 			source->GetValue(*o, value);
 			return DescribeValue(*o, value);
 		};
@@ -391,22 +377,22 @@ namespace Jazz2::UI::Administration
 		switch (option.Type) {
 			case ServerOptionType::Bool: {
 				auto* checkBox = row.Add<CheckBox>(StringView(), [o, source]() {
-					Json::Value value;
+					JsonValue value;
 					bool isSet = false;
 					source->GetValue(*o, value);
-					return (value.get(isSet) == Json::SUCCESS && isSet);
-				}, [o, source](bool isSet) { source->SetValue(*o, Json::Value(isSet)); });
+					return (ServerOption::TryGetBool(value, isSet) && isSet);
+				}, [o, source](bool isSet) { source->SetValue(*o, JsonValue(isSet)); });
 				checkBox->Flex = 1.0f;
 				break;
 			}
 			case ServerOptionType::OptionalBool: {
 				auto* dropdown = row.Add<Dropdown>(getText, [o, source](SmallVectorImpl<MenuEntry>& entries) {
 					for (std::int32_t choice : { -1, 1, 0 }) {
-						Json::Value choiceValue = (choice < 0 ? Json::Value() : Json::Value(choice != 0));
+						JsonValue choiceValue = (choice < 0 ? JsonValue() : JsonValue(choice != 0));
 						MenuEntry entry;
 						entry.Label = DescribeValue(*o, choiceValue);
 						entry.Execute = [o, source, choiceValue]() {
-							if (choiceValue.isNull()) {
+							if (choiceValue.IsNull()) {
 								source->UnsetValue(*o);
 							} else {
 								source->SetValue(*o, choiceValue);
@@ -416,7 +402,7 @@ namespace Jazz2::UI::Administration
 							entry.IsEnabled = [o, source]() { return (!source->CanUnset || source->CanUnset(*o)); };
 						}
 						entry.IsChecked = [o, source, choiceValue]() {
-							Json::Value value;
+							JsonValue value;
 							source->GetValue(*o, value);
 							return (value == choiceValue);
 						};
@@ -433,12 +419,12 @@ namespace Jazz2::UI::Administration
 						for (std::int64_t choice = o->Min; choice <= o->Max; choice++) {
 							MenuEntry entry;
 							entry.Label = DescribeNumber(*o, choice);
-							entry.Execute = [o, source, choice]() { source->SetValue(*o, Json::Value(Json::Value::Int64(choice))); };
+							entry.Execute = [o, source, choice]() { source->SetValue(*o, JsonValue(choice)); };
 							entry.IsChecked = [o, source, choice]() {
-								Json::Value value;
+								JsonValue value;
 								std::int64_t number;
 								source->GetValue(*o, value);
-								return (value.get(number) == Json::SUCCESS && number == choice);
+								return (ServerOption::TryGetInteger(value, number) && number == choice);
 							};
 							entries.push_back(Death::move(entry));
 						}
@@ -451,23 +437,23 @@ namespace Jazz2::UI::Administration
 				constexpr std::int64_t MaxNumber = 1000000;
 
 				auto* number = row.Add<NumberBox>([o, source]() {
-					Json::Value value;
+					JsonValue value;
 					std::int64_t result = 0;
 					source->GetValue(*o, value);
-					value.get(result);
+					ServerOption::TryGetInteger(value, result);
 					return float(result);
 				}, [o, source](float result, bool) {
-					source->SetValue(*o, Json::Value(Json::Value::Int64(result)));
+					source->SetValue(*o, JsonValue(std::int64_t(result)));
 				}, float(std::max<std::int64_t>(option.Min, -1)), float(std::min(option.Max, MaxNumber)));
 				number->Width = 60.0f;
 				row.Add<Element>()->Width = 6.0f;
 				auto* meaning = row.Add<Label>(StringView(), Theme::TextDim);
 				meaning->Flex = 1.0f;
 				meaning->TextFunc = [o, source]() {
-					Json::Value value;
+					JsonValue value;
 					std::int64_t result = 0;
 					source->GetValue(*o, value);
-					if (value.get(result) != Json::SUCCESS) {
+					if (!ServerOption::TryGetInteger(value, result)) {
 						return String();
 					}
 					StringView unit = GetUnit(*o, result);
@@ -478,11 +464,11 @@ namespace Jazz2::UI::Administration
 			}
 			case ServerOptionType::GameMode: {
 				AddGameMode(row, [o, source]() {
-					Json::Value value;
+					JsonValue value;
 					source->GetValue(*o, value);
-					return ServerOption::NameToGameMode(ToText(value));
+					return ServerOption::NameToGameMode(value.AsString());
 				}, [o, source](MpGameMode gameMode) {
-					source->SetValue(*o, Json::Value(ToStdString(ServerOption::GameModeToName(gameMode))));
+					source->SetValue(*o, JsonValue(ServerOption::GameModeToName(gameMode)));
 				});
 				break;
 			}
@@ -491,17 +477,17 @@ namespace Jazz2::UI::Administration
 				choices->Flex = 1.0f;
 				for (std::int32_t i = 0; i < 3; i++) {
 					auto getBits = [o, source]() {
-						Json::Value value;
+						JsonValue value;
 						std::int64_t bits = 0;
 						source->GetValue(*o, value);
-						value.get(bits);
+						ServerOption::TryGetInteger(value, bits);
 						return bits;
 					};
 					choices->Add<CheckBox>(i == 0 ? "Jazz"_s : i == 1 ? "Spaz"_s : "Lori"_s, [getBits, i]() { return ((getBits() & (std::int64_t(1) << i)) != 0); }, [getBits, i, o, source](bool isSet) {
 						std::int64_t bits = (getBits() & 0x07 & ~(std::int64_t(1) << i)) | (isSet ? std::int64_t(1) << i : 0);
 						if (bits != 0) {
 							// Somebody has to be left
-							source->SetValue(*o, Json::Value(Json::Value::Int64(bits)));
+							source->SetValue(*o, JsonValue(bits));
 						}
 					});
 				}
@@ -523,24 +509,24 @@ namespace Jazz2::UI::Administration
 				bool isList = (option.Type == ServerOptionType::Addresses);
 				IPanelContext* c = &context;
 				textBox->OnCommit = [c, o, source, isList](StringView text) {
-					Json::Value value;
+					JsonValue value;
 					if (isList) {
-						value = Json::Value(Json::arrayValue);
+						value = JsonValue::MakeArray();
 						StringView rest = text;
 						while (!rest.empty()) {
 							auto parts = rest.partition(',');
 							if (!parts[0].trimmed().empty()) {
-								value.append(ToStdString(parts[0].trimmed()));
+								value.Append(parts[0].trimmed());
 							}
 							rest = parts[2];
 						}
 						ServerConfiguration checkedConfig{};
-						if (!o->Read(value, checkedConfig) || checkedConfig.ServerAddressOverrides.size() != value.size()) {
+						if (!o->Read(value, checkedConfig) || checkedConfig.ServerAddressOverrides.size() != value.Size()) {
 							c->GetSurface().ShowToast(_x("admin", "This isn't a valid address"), StockIcon::Warning);
 							return;
 						}
 					} else {
-						value = Json::Value(ToStdString(UnescapeText(text.trimmed())));
+						value = UnescapeText(text.trimmed());
 					}
 					source->SetValue(*o, value);
 				};
@@ -623,13 +609,13 @@ namespace Jazz2::UI::Administration
 		dialog->AddButton(_x("admin", "Save"), [dialogPtr, textBox, o, source]() {
 			String text = textBox->Text.trimmed();
 			if (!text.empty()) {
-				source->SetValue(*o, Json::Value(ToStdString(text)));
+				source->SetValue(*o, JsonValue(text));
 				dialogPtr->Close();
 			}
 		}, true);
 		auto* remove = dialog->AddButton(_x("admin", "Remove"), [dialogPtr, o, source]() {
 			// Also if it's set by an included file
-			source->SetValue(*o, Json::Value(""));
+			source->SetValue(*o, JsonValue(""_s));
 			dialogPtr->Close();
 		});
 		remove->IsEnabledFunc = [o, source]() { return (source->IsSecretSet && source->IsSecretSet(*o)); };
@@ -644,30 +630,30 @@ namespace Jazz2::UI::Administration
 		const ServerOption* o = &option;
 		for (StringView name : EventNames) {
 			auto isSet = [o, source, name]() {
-				Json::Value value;
+				JsonValue value;
 				source->GetValue(*o, value);
 				ServerConfiguration serverConfig{};
-				Json::Value single(Json::arrayValue);
-				single.append(ToStdString(name));
+				JsonValue single = JsonValue::MakeArray();
+				single.Append(name);
 				ServerConfiguration wanted{};
 				o->Read(value, serverConfig);
 				o->Read(single, wanted);
 				return ((serverConfig.WebhookEvents & wanted.WebhookEvents) == wanted.WebhookEvents);
 			};
 			dialog->GetContent()->Add<CheckBox>(GetEventTitle(name), isSet, [o, source, name](bool isChecked) {
-				Json::Value value, result(Json::arrayValue);
+				JsonValue value, result = JsonValue::MakeArray();
 				source->GetValue(*o, value);
 				// Written by names of the events, without the ones that stand for more of them
 				ServerConfiguration serverConfig{};
 				o->Read(value, serverConfig);
 				o->Write(serverConfig, value);
-				for (const Json::Value& item : value) {
-					if (ToText(item) != name) {
-						result.append(item);
+				for (const JsonValue& item : value.GetElements()) {
+					if (item.AsString() != name) {
+						result.Append(item);
 					}
 				}
 				if (isChecked) {
-					result.append(ToStdString(name));
+					result.Append(name);
 				}
 				source->SetValue(*o, result);
 			});

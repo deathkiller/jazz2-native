@@ -74,6 +74,17 @@ namespace ix
 		 */
 		void setConnectionStateFactory(const ConnectionStateFactory& connectionStateFactory);
 
+		/**
+		 * @brief Callback that decides whether a new connection is accepted, called on the accepting thread
+		 *
+		 * It's given the address and how many other connections from it are open, also those that did not finish the
+		 * handshake yet.
+		 */
+		using ConnectionFilterCallback = std::function<bool(const std::string& remoteIp, size_t connectionCount)>;
+
+		/** @brief Sets the callback that decides which connections are accepted, has to be set before the server starts */
+		void setConnectionFilterCallback(const ConnectionFilterCallback& connectionFilterCallback);
+
 		/** @brief Default port number. */
 		const static int kDefaultPort;
 		/** @brief Default host address. */
@@ -174,6 +185,8 @@ namespace ix
 
 		/** @brief Factory for creating @ref ConnectionState objects. */
 		ConnectionStateFactory _connectionStateFactory;
+		/** @brief Decides which connections are accepted, all of them if it's empty. */
+		ConnectionFilterCallback _connectionFilterCallback;
 
 		/**
 		 * @brief Handle a new client connection (to be implemented by derived classes).
@@ -189,6 +202,8 @@ namespace ix
 		void closeTerminatedThreads();
 		/** @brief Get the number of connection threads. */
 		size_t getConnectionsThreadsCount();
+		/** @brief Get the number of open connections from an address. */
+		size_t getConnectionsCount(const std::string& remoteIp);
 
 		/** @brief TLS options for secure connections. */
 		SocketTLSOptions _socketTLSOptions;

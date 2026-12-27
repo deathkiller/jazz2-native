@@ -96,13 +96,18 @@ namespace nCine::RHI::GL
 	}
 
 	GLTexture::GLTexture(TextureTarget target)
-		: _glHandle(0), _target(TextureTargetToGL(target)), _textureUnit(0)
+		: _glHandle(0), _target(TextureTargetToGL(target)), _textureUnit(0), _hasStorage(false)
 	{
 		glGenTextures(1, &_glHandle);
 		GL_LOG_ERRORS();
 	}
 
 	GLTexture::~GLTexture()
+	{
+		DeleteHandle();
+	}
+
+	void GLTexture::DeleteHandle()
 	{
 		// Remove this texture from the bound-texture tracking on every unit it may be bound to, not just the
 		// currently active one - otherwise the freed handle lingers in the cache and a later texture that reuses
@@ -195,6 +200,11 @@ namespace nCine::RHI::GL
 	{
 		TracyGpuZone("glTexStorage2D");
 		GLTextureFormat::CheckSupport(format);
+		if (_hasStorage) {
+			DeleteHandle();
+			glGenTextures(1, &_glHandle);
+		}
+		_hasStorage = true;
 		Bind();
 #if !defined(RHI_GL_PROFILE_ES2)
 		// glTexStorage2D() is ES 3.0 (and strict ES 2.0 headers such as vitaGL's declare none of it); the ES2

@@ -1,5 +1,7 @@
 ﻿#include "FreeCamera.h"
 
+#include "../../nCine/Base/Algorithms.h"
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -272,7 +274,7 @@ namespace Jazz2::Rendering
 			_flyLength = (r1 - _flyR0) / rho;
 		}
 
-		if (!(_flyLength > 0.0001f) || !std::isfinite(_flyLength)) {
+		if (!(_flyLength > 0.0001f) || !isFinite(_flyLength)) {
 			JumpTo(center, scale);
 			return;
 		}

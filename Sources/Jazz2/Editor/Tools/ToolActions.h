@@ -57,11 +57,6 @@ namespace Jazz2::Editor
 		bool SelectSameTiles(IEditorContext& session);
 		/** @brief Shows a dialog with how often each tile of the brush is chosen when it paints at random */
 		void ShowStampWeights(IEditorContext& session);
-
-#if defined(DEATH_DEBUG) || defined(DOXYGEN_GENERATING_OUTPUT)
-		/** @brief Tests what the tools do that doesn't need a level, returns the number of problems */
-		std::int32_t SelfTest();
-#endif
 	}
 }
 

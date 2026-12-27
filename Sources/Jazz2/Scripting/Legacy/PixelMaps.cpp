@@ -4,7 +4,6 @@
 #include "AnimationTables.h"
 #include "Internal.h"
 
-#include "../../../nCine/Graphics/ITextureLoader.h"
 #include "../../../nCine/Graphics/PngCodec.h"
 #include "../../../nCine/Base/Algorithms.h"
 
@@ -22,6 +21,8 @@ namespace Jazz2::Scripting
 	{
 		// The largest pixel map, big enough for any area of a level a script takes in practice and small enough to allocate
 		static constexpr std::uint64_t MaxPixelMapPixels = 8192ull * 8192ull;
+		// A map with one side of zero has no pixels, but its rows are still gone through
+		static constexpr std::uint32_t MaxPixelMapSide = 1024 * 1024;
 
 		// Reads a tile as a layer holds it and `jjPIXELMAP(uint16)` takes it - its index, its flip flags and whether it's
 		// animated, in which case it's the frame shown now - into 32 × 32 palette indices, transparent if it has none
@@ -65,7 +66,7 @@ namespace Jazz2::Scripting
 		}
 
 		jjPIXELMAP* jjPIXELMAP::Create(std::uint32_t width, std::uint32_t height) {
-			if (std::uint64_t(width) * height > MaxPixelMapPixels) {
+			if (width > MaxPixelMapSide || height > MaxPixelMapSide || std::uint64_t(width) * height > MaxPixelMapPixels) {
 				asIScriptContext* ctx = asGetActiveContext();
 				if (ctx != nullptr) {
 					ctx->SetException("Pixel map is too large");
@@ -164,18 +165,17 @@ namespace Jazz2::Scripting
 		jjPIXELMAP* jjPIXELMAP::CreateFromFilename(const String& filename, const jjPAL* palette, std::uint8_t threshold) {
 			// An image of a palette gives its indices as they are, 0 is transparent (a burger booth was a black
 			// square otherwise)
-			if (IsScriptFileNameSafe(filename)) {
-				auto stream = OpenScriptFile(filename);
-				PngImage image;
-				PngDecodeOptions options;
-				options.VerifyCrc = true;
-				if (stream != nullptr && stream->IsValid() && PngCodec::Decode(*stream, image, options) == PngError::None && image.Indexed) {
-					jjPIXELMAP* map = Create(std::uint32_t(image.Width), std::uint32_t(image.Height));
-					if (map != nullptr) {
-						std::memcpy(map->_pixels.get(), image.Pixels.data(), std::size_t(image.Width) * image.Height);
-					}
-					return map;
+			auto stream = OpenScriptFile(filename);
+			PngImage image;
+			PngDecodeOptions options;
+			options.VerifyCrc = true;
+			options.MaxPixels = MaxPixelMapPixels;
+			if (stream != nullptr && stream->IsValid() && PngCodec::Decode(*stream, image, options) == PngError::None && image.Indexed) {
+				jjPIXELMAP* map = Create(std::uint32_t(image.Width), std::uint32_t(image.Height));
+				if (map != nullptr) {
+					std::memcpy(map->_pixels.get(), image.Pixels.data(), std::size_t(image.Width) * image.Height);
 				}
+				return map;
 			}
 
 			// The colors of the image become the nearest ones of the palette, a pixel of less alpha than `threshold` is
@@ -450,7 +450,7 @@ namespace Jazz2::Scripting
 		}
 
 		jjCOLORMAP* jjCOLORMAP::Create(std::uint32_t width, std::uint32_t height) {
-			if (std::uint64_t(width) * height > MaxPixelMapPixels) {
+			if (width > MaxPixelMapSide || height > MaxPixelMapSide || std::uint64_t(width) * height > MaxPixelMapPixels) {
 				asIScriptContext* ctx = asGetActiveContext();
 				if (ctx != nullptr) {
 					ctx->SetException("Color map is too large");
@@ -602,36 +602,26 @@ namespace Jazz2::Scripting
 			return CreateColorMapFromEngineLayer(Create(width, height), left, top, layer._layerIndex, palette);
 		}
 		jjCOLORMAP* jjCOLORMAP::CreateFromFilename(const String& filename) {
-			// The real colors and alpha of the file, whatever kind of image it is; JJ2+ gives a 1 × 1 map for a file it can't read
-			std::unique_ptr<ITextureLoader> loader;
-			if (IsScriptFileNameSafe(filename)) {
-				auto stream = OpenScriptFile(filename);
-				if (stream != nullptr && stream->IsValid()) {
-					loader = ITextureLoader::CreateFromStream(Death::move(stream), filename);
-				}
-			}
-			if (loader == nullptr || !loader->HasLoaded() || loader->GetPixels() == nullptr) {
+			// The real colors and alpha of the file, whatever kind of PNG it is; JJ2+ gives a 1 × 1 map for a file it can't read.
+			// The loaders of the other formats trust the files, which are those of the game there
+			auto stream = OpenScriptFile(filename);
+			PngRgbaImage image;
+			PngDecodeOptions options;
+			options.MaxPixels = MaxPixelMapPixels;
+			if (stream == nullptr || !stream->IsValid() || PngCodec::DecodeRgba(*stream, image, options) != PngError::None) {
 				return Create(1, 1);
 			}
 
-			const std::uint32_t channels = loader->GetTexFormat().GetChannelCount();
-			const bool bgr = loader->GetTexFormat().IsBgr();
-			jjCOLORMAP* map = Create(std::uint32_t(loader->GetWidth()), std::uint32_t(loader->GetHeight()));
-			if (map == nullptr || channels < 1 || channels > 4) {
-				return map;
-			}
-			const std::uint8_t* src = loader->GetPixels();
-			std::size_t count = std::size_t(map->width) * map->height;
-			for (std::size_t i = 0; i < count; i++, src += channels) {
-				jjPALCOLOR& color = map->_pixels[i];
-				if (channels <= 2) {
-					color.red = color.green = color.blue = src[0];
-					color.alpha = (channels == 2 ? src[1] : 255);
-				} else {
-					color.red = src[bgr ? 2 : 0];
+			jjCOLORMAP* map = Create(std::uint32_t(image.Width), std::uint32_t(image.Height));
+			if (map != nullptr) {
+				const std::uint8_t* src = image.Pixels.get();
+				std::size_t count = std::size_t(map->width) * map->height;
+				for (std::size_t i = 0; i < count; i++, src += 4) {
+					jjPALCOLOR& color = map->_pixels[i];
+					color.red = src[0];
 					color.green = src[1];
-					color.blue = src[bgr ? 0 : 2];
-					color.alpha = (channels == 4 ? src[3] : 255);
+					color.blue = src[2];
+					color.alpha = src[3];
 				}
 			}
 			return map;

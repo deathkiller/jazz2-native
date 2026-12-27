@@ -265,6 +265,12 @@ namespace ix
 		_connectionStateFactory = connectionStateFactory;
 	}
 
+	void SocketServer::setConnectionFilterCallback(
+		const ConnectionFilterCallback& connectionFilterCallback)
+	{
+		_connectionFilterCallback = connectionFilterCallback;
+	}
+
 	//
 	// join the threads for connections that have been closed
 	//
@@ -455,6 +461,16 @@ namespace ix
 				remoteIp = remoteIp6;
 			}
 
+			// A single address could take all the connections there are otherwise, just by never finishing the handshake
+			if (_connectionFilterCallback &&
+				!_connectionFilterCallback(remoteIp, getConnectionsCount(remoteIp)))
+			{
+				logErrorThrottled("too many connections from " + remoteIp + ". Not accepting connection");
+				Socket::closeSocket(clientFd);
+
+				continue;
+			}
+
 			std::shared_ptr<ConnectionState> connectionState;
 			if (_connectionStateFactory)
 			{
@@ -543,6 +559,14 @@ namespace ix
 	{
 		std::lock_guard<std::mutex> lock(_connectionsThreadsMutex);
 		return _connectionsThreads.size();
+	}
+
+	size_t SocketServer::getConnectionsCount(const std::string& remoteIp)
+	{
+		std::lock_guard<std::mutex> lock(_connectionsThreadsMutex);
+		return size_t(std::count_if(_connectionsThreads.begin(), _connectionsThreads.end(), [&](const auto& connection) {
+			return !connection.first->isTerminated() && connection.first->getRemoteIp() == remoteIp;
+		}));
 	}
 
 	void SocketServer::runGC()

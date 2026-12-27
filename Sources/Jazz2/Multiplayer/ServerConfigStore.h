@@ -6,13 +6,16 @@
 
 #include <Containers/Function.h>
 #include <Containers/StringView.h>
-
-#include <jsoncpp/value.h>
+#include <Core/Json/JsonValue.h>
 
 using namespace Death::Containers;
 
 namespace Jazz2::Multiplayer
 {
+#ifndef DOXYGEN_GENERATING_OUTPUT
+	using Death::Json::JsonValue;
+#endif
+
 	/** @brief Result of a change of the configuration file, see @ref ServerConfigStore::Change() */
 	enum class ServerConfigResult : std::uint8_t
 	{
@@ -28,7 +31,7 @@ namespace Jazz2::Multiplayer
 		/** @brief Path as it's written in @cpp "$include" @ce */
 		String Path;
 		/** @brief What the file holds */
-		Json::Value Content;
+		JsonValue Content;
 	};
 
 	/** @brief What the configuration files of a server say, the running configuration can be changed until it's restarted */
@@ -69,7 +72,7 @@ namespace Jazz2::Multiplayer
 		 *
 		 * The previous file is kept as `.bak`.
 		 */
-		static ServerConfigResult Change(StringView path, Function<void(Json::Value&)>&& change);
+		static ServerConfigResult Change(StringView path, Function<void(JsonValue&)>&& change);
 	};
 }
 

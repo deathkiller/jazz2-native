@@ -8,6 +8,9 @@
    Mixin functions (asEP_ALLOW_MIXIN_FUNCTIONS): `mixin void f(T@ self, ...)` is called as obj.f(...) when the type
    of obj has no member f.
 
+   Limits of a build (asSetBuildLimits()): every function that calls itself for the nested parts of a script checks how
+   much of the stack is already taken, and how long the build takes.
+
    Upstream files only call these and declare them, the calls are marked "Death™" there.
 */
 
@@ -15,8 +18,21 @@
 #include "as_scriptengine.h"
 #include "as_tokenizer.h"
 #include "as_tokendef.h"
+#include "../include/angelscript_death.h"
 
 BEGIN_AS_NAMESPACE
+
+int asSetBuildLimits(asIScriptEngine *engine, asUINT maxStackSize, asSTOPBUILDFUNC_t shouldStop, void *param)
+{
+	if( engine == 0 )
+		return asINVALID_ARG;
+
+	asCScriptEngine *e = reinterpret_cast<asCScriptEngine*>(engine);
+	e->buildMaxStackSize    = maxStackSize;
+	e->buildShouldStop      = shouldStop;
+	e->buildShouldStopParam = param;
+	return asSUCCESS;
+}
 
 // The fields of a format string may hold strings, comments and braces of their own, also used without the compiler
 size_t asCTokenizer::ScanFormatString(const char *source, size_t sourceLength) const
@@ -103,6 +119,63 @@ END_AS_NAMESPACE
 #define TXT_FORMAT_STRING_NO_FORMAT_s      "No function '%s' to format the value with, a format specification needs one"
 
 BEGIN_AS_NAMESPACE
+
+// See asSetBuildLimits(), the stack is measured from the place where the build started
+bool asCBuilder::IsTooDeep() const
+{
+	char top = 0;
+	asPWORD here = asPWORD(&top);
+	asPWORD size = (here < stackBase ? stackBase - here : here - stackBase);
+	return (engine->buildMaxStackSize != 0 && size > engine->buildMaxStackSize);
+}
+
+// Once it returns true, everything that is left is skipped and the build fails
+bool asCBuilder::IsStopped()
+{
+	// Reporting of errors is slow, and nobody reads that many of them
+	enum { MaxErrors = 1000 };
+
+	if( !isStopped && engine->buildShouldStop && (numErrors >= MaxErrors || engine->buildShouldStop(engine->buildShouldStopParam)) )
+		isStopped = true;
+
+	// The error is written only once at the end
+	if( isStopped )
+		numErrors++;
+	return isStopped;
+}
+
+bool asCParser::IsOverLimit()
+{
+	if( builder->IsTooDeep() )
+	{
+		sToken t;
+		GetToken(&t);
+		Error(TXT_NESTED_TOO_DEEP, &t);
+		return true;
+	}
+	if( builder->IsStopped() )
+	{
+		isSyntaxError     = true;
+		errorWhileParsing = true;
+		return true;
+	}
+	return false;
+}
+
+bool asCCompiler::IsOverLimit(asCScriptNode *node)
+{
+	if( builder->IsTooDeep() )
+	{
+		Error(TXT_NESTED_TOO_DEEP, node);
+		return true;
+	}
+	if( builder->IsStopped() )
+	{
+		hasCompileErrors = true;
+		return true;
+	}
+	return false;
+}
 
 // The function that formats a field with a specification, or of a type that isn't a primitive nor a string
 static const char *const FORMAT_FUNCTION_NAME = "format";

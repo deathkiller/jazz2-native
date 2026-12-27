@@ -2,13 +2,11 @@
 
 #if defined(WITH_MULTIPLAYER)
 
-#include <string>
+#include <algorithm>
 
 #include <Base/Format.h>
 #include <Containers/StringConcatenable.h>
-#include <Containers/StringStlView.h>
-
-#include <jsoncpp/json.h>
+#include <Core/Json/JsonValue.h>
 
 using namespace Death;
 using namespace Death::Containers::Literals;
@@ -23,12 +21,6 @@ namespace Jazz2::Multiplayer
 		constexpr std::int64_t SecsPerWeek = 7 * SecsPerDay;
 		// Longer than anybody needs, and far from an overflow
 		constexpr std::int64_t MaxDurationSecs = 100 * 366 * SecsPerDay;
-
-		String ReadMember(const Json::Value& value, const char* name)
-		{
-			std::string_view text;
-			return (value.isMember(name) && value[name].get(text) == Json::SUCCESS ? String(text) : String());
-		}
 
 		// Reads exactly the given number of digits
 		bool TryReadDigits(StringView& value, std::size_t count, std::int32_t& number)
@@ -64,47 +56,42 @@ namespace Jazz2::Multiplayer
 		}
 	}
 
-	AccessEntry AccessEntry::Read(const Json::Value& value)
+	AccessEntry AccessEntry::Read(const JsonValue& value)
 	{
 		AccessEntry entry;
-		std::string_view text;
-		if (value.isObject()) {
-			entry.Name = ReadMember(value, "Name");
-			entry.Reason = ReadMember(value, "Reason");
-			entry.By = ReadMember(value, "By");
-			String until = ReadMember(value, "Until");
+		if (value.IsObject()) {
+			entry.Name = value.GetString("Name"_s);
+			entry.Reason = value.GetString("Reason"_s);
+			entry.By = value.GetString("By"_s);
+			StringView until = value.GetString("Until"_s);
 			if (!until.empty() && !TryParseTime(until, entry.Until)) {
 				LOGW("\"{}\" is not a valid date and time, the entry never ends", until);
 			}
-		} else if (value.get(text) == Json::SUCCESS) {
-			entry.Reason = text;
+		} else {
+			entry.Reason = value.AsString();
 		}
 		return entry;
 	}
 
-	void AccessEntry::Write(Json::Value& value) const
+	void AccessEntry::Write(JsonValue& value) const
 	{
-		auto toString = [](StringView text) {
-			return std::string(text.data(), text.size());
-		};
-
 		if (Name.empty() && By.empty() && !Until.IsValid()) {
-			value = toString(Reason);
+			value = Reason;
 			return;
 		}
 
-		value = Json::Value(Json::objectValue);
+		value = JsonValue::MakeObject();
 		if (!Name.empty()) {
-			value["Name"] = toString(Name);
+			value.Set("Name"_s, Name);
 		}
 		if (!Reason.empty()) {
-			value["Reason"] = toString(Reason);
+			value.Set("Reason"_s, Reason);
 		}
 		if (!By.empty()) {
-			value["By"] = toString(By);
+			value.Set("By"_s, By);
 		}
 		if (Until.IsValid()) {
-			value["Until"] = toString(TimeToString(Until));
+			value.Set("Until"_s, TimeToString(Until));
 		}
 	}
 

@@ -525,6 +525,11 @@ namespace Jazz2::Compatibility
 	void JJ2Anims::ReadAnimations(std::int32_t setIndex, std::uint8_t animCount, JJ2Block& infoBlock, JJ2Block& frameDataBlock,
 		JJ2Block& imageDataBlock, SmallVectorImpl<AnimSection>& anims)
 	{
+		// No sheet could hold a larger frame, and no set of the game has nearly so many pixels
+		constexpr std::int32_t MaxFrameSize = 4096;
+		constexpr std::int64_t MaxSetPixels = 64 * 1024 * 1024;
+		std::int64_t setPixels = 0;
+
 		for (std::uint16_t j = 0; j < animCount; j++) {
 			AnimSection& anim = anims.emplace_back();
 			anim.Set = setIndex;
@@ -553,10 +558,12 @@ namespace Jazz2::Compatibility
 					frame.MaskAddr = frameDataBlock.ReadInt32();
 
 					// A file that isn't the game's own can say anything, a frame of no size is only an empty one
-					if (frame.SizeX <= 0 || frame.SizeY <= 0) {
+					if (frame.SizeX <= 0 || frame.SizeY <= 0 || frame.SizeX > MaxFrameSize || frame.SizeY > MaxFrameSize ||
+						setPixels + std::int64_t(frame.SizeX) * frame.SizeY > MaxSetPixels) {
 						frame.SizeX = 0;
 						frame.SizeY = 0;
 					}
+					setPixels += std::int64_t(frame.SizeX) * frame.SizeY;
 
 					std::int32_t dpos = (frame.ImageAddr + 4);
 
@@ -570,13 +577,15 @@ namespace Jazz2::Compatibility
 					std::int32_t pxRead = 0;
 					std::int32_t pxTotal = (frame.SizeX * frame.SizeY);
 					bool lastOpEmpty = true;
+					// An op can skip nothing at all, an image has no more of them than its pixels and ends of lines
+					std::int32_t opsLeft = 2 * (pxTotal + frame.SizeY);
 
 					frame.ImageData = std::make_unique<std::uint8_t[]>(pxTotal);
 
 					imageDataBlock.SeekTo(dpos);
 
 					// The end of the block ends the image too, the rest stays transparent
-					while (pxRead < pxTotal && !imageDataBlock.ReachedEndOfStream()) {
+					while (pxRead < pxTotal && opsLeft-- > 0 && !imageDataBlock.ReachedEndOfStream()) {
 						std::uint8_t op = imageDataBlock.ReadByte();
 						if (op < 0x80) {
 							// Skip the given number of pixels, writing them with the transparent color 0, array should be already zeroed

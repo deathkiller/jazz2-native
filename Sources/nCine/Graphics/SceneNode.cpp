@@ -302,8 +302,9 @@ namespace nCine
 			const bool incrementIndex = ((rendered && _type != ObjectType::Particle) || _type == ObjectType::ParticleSystem);
 			_visitOrderIndex = incrementIndex ? visitOrderIndex++ : visitOrderIndex;
 
-			for (SceneNode* child : _children) {
-				child->OnVisit(renderQueue, visitOrderIndex);
+			// By index, a node may add others while it's drawn
+			for (std::size_t i = 0; i < _children.size(); i++) {
+				_children[i]->OnVisit(renderQueue, visitOrderIndex);
 			}
 		}
 	}

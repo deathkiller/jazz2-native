@@ -10,6 +10,7 @@
 
 #include <Base/Format.h>
 #include <Containers/DateTime.h>
+#include <Core/Json/JsonWriter.h>
 #include <IO/WebRequest.h>
 #include <Utf8.h>
 #include "../PlatformWebRequest.h"
@@ -17,6 +18,7 @@
 using namespace Death;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Multiplayer
 {
@@ -42,43 +44,25 @@ namespace Jazz2::Multiplayer
 			out.append(text.begin(), text.end());
 		}
 
-		void AppendJsonEscaped(SmallVectorImpl<char>& out, StringView text)
+		// Texts of players could otherwise inject Discord markdown into notifications, also links that look like something
+		// else, mentions are already suppressed by "allowed_mentions" in the payload envelope
+		void AppendSanitizedText(SmallVectorImpl<char>& out, StringView text)
 		{
 			for (char c : text) {
-				switch (c) {
-					case '"': AppendRaw(out, "\\\""_s); break;
-					case '\\': AppendRaw(out, "\\\\"_s); break;
-					case '\n': AppendRaw(out, "\\n"_s); break;
-					case '\t': AppendRaw(out, "\\t"_s); break;
-					case '\r': break;
-					default: {
-						if ((unsigned char)c < 0x20) {
-							char buffer[8];
-							std::size_t length = formatInto(buffer, "\\u{:.4x}", (std::uint32_t)(unsigned char)c);
-							AppendRaw(out, { buffer, length });
-						} else {
-							out.push_back(c);
-						}
-						break;
-					}
-				}
-			}
-		}
-
-		// Player-supplied names could otherwise inject Discord markdown into notifications, mentions
-		// are already suppressed by "allowed_mentions" in the payload envelope
-		void AppendSanitizedName(SmallVectorImpl<char>& out, StringView name)
-		{
-			String stripped = UI::Font::StripFormatting(name);
-			for (char c : stripped.trimmed()) {
 				if (c == '\n' || c == '\r') {
 					continue;
 				}
-				if (c == '\\' || c == '*' || c == '_' || c == '~' || c == '`' || c == '|') {
+				if ("\\*_~`|[]()<>#"_s.contains(c)) {
 					out.push_back('\\');
 				}
 				out.push_back(c);
 			}
+		}
+
+		void AppendSanitizedName(SmallVectorImpl<char>& out, StringView name)
+		{
+			String stripped = UI::Font::StripFormatting(name);
+			AppendSanitizedText(out, stripped.trimmed());
 		}
 
 		// "12 kills" but "1 kill"
@@ -181,7 +165,7 @@ namespace Jazz2::Multiplayer
 
 	WebhookClient::~WebhookClient()
 	{
-		// The delivery thread still drains the queue (with reduced retries) before it exits
+		// The delivery thread still sends the last events (with reduced retries) before it exits
 		_queueMutex.Lock();
 		_shuttingDown = true;
 		_queueMutex.Unlock();
@@ -469,7 +453,7 @@ namespace Jazz2::Multiplayer
 			: "\xF0\x9F\x92\xAC" "\xE2\x80\x83" "**"_s /* 💬 + em space */);
 		AppendSanitizedName(description, playerName);
 		AppendRaw(description, ":** "_s);
-		AppendRaw(description, text);
+		AppendSanitizedText(description, text);
 		if (text.size() < trimmed.size()) {
 			AppendRaw(description, "\xE2\x80\xA6"_s /* … */);
 		}
@@ -575,40 +559,33 @@ namespace Jazz2::Multiplayer
 		serverIdentity = _serverIdentity;
 		_queueMutex.Unlock();
 
-		SmallVector<char, 512> out;
-		AppendRaw(out, "{"_s);
+		JsonWriter out;
+		out.BeginObject();
 		if (!description.empty()) {
-			AppendRaw(out, "\"description\":\""_s);
-			AppendJsonEscaped(out, description);
-			AppendRaw(out, "\","_s);
+			out.Write("description"_s, description);
 		}
 		if (!fields.empty()) {
-			AppendRaw(out, "\"fields\":["_s);
-			for (std::size_t i = 0; i < fields.size(); i++) {
-				if (i > 0) {
-					out.push_back(',');
-				}
-				AppendRaw(out, "{\"name\":\""_s);
-				AppendJsonEscaped(out, fields[i].Name);
-				AppendRaw(out, "\",\"value\":\""_s);
-				AppendJsonEscaped(out, fields[i].Value);
-				AppendRaw(out, "\",\"inline\":true}"_s);
+			out.BeginArray("fields"_s);
+			for (const EmbedField& field : fields) {
+				out.BeginObject();
+				out.Write("name"_s, field.Name);
+				out.Write("value"_s, field.Value);
+				out.Write("inline"_s, true);
+				out.EndObject();
 			}
-			AppendRaw(out, "],"_s);
+			out.EndArray();
 		}
 		if (!serverIdentity.empty()) {
-			AppendRaw(out, "\"footer\":{\"text\":\""_s);
-			AppendJsonEscaped(out, serverIdentity);
-			AppendRaw(out, "\"},"_s);
+			out.BeginObject("footer"_s);
+			out.Write("text"_s, serverIdentity);
+			out.EndObject();
 		}
 
 		auto now = DateTime::UtcNow().Partitioned(DateTime::UTC);
-		char buffer[64];
-		std::size_t length = formatInto(buffer, "\"timestamp\":\"{:.4}-{:.2}-{:.2}T{:.2}:{:.2}:{:.2}Z\",\"color\":{}}}",
-			now.Year, now.Month + 1, now.Day, now.Hour, now.Minute, now.Second, color);
-		AppendRaw(out, { buffer, length });
-
-		return String(out.data(), out.size());
+		out.Write("timestamp"_s, format("{:.4}-{:.2}-{:.2}T{:.2}:{:.2}:{:.2}Z", now.Year, now.Month + 1, now.Day, now.Hour, now.Minute, now.Second));
+		out.Write("color"_s, color);
+		out.EndObject();
+		return out.ToString();
 	}
 
 	void WebhookClient::SendBatch(ArrayView<const String> embeds)
@@ -623,27 +600,31 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
-		SmallVector<char, 0> payload;
-		AppendRaw(payload, "{\"username\":\""_s);
-		AppendJsonEscaped(payload, serverIdentity);
+		JsonWriter payload;
+		payload.BeginObject();
+		payload.Write("username"_s, serverIdentity);
 		// Player-controlled content must never ping anyone in the channel
-		AppendRaw(payload, "\",\"allowed_mentions\":{\"parse\":[]},\"embeds\":["_s);
-		for (std::size_t i = 0; i < embeds.size(); i++) {
-			if (i > 0) {
-				payload.push_back(',');
-			}
-			AppendRaw(payload, embeds[i]);
+		payload.BeginObject("allowed_mentions"_s);
+		payload.BeginArray("parse"_s);
+		payload.EndArray();
+		payload.EndObject();
+		payload.BeginArray("embeds"_s);
+		for (const String& embed : embeds) {
+			payload.WriteRaw(embed);
 		}
-		AppendRaw(payload, "]}"_s);
+		payload.EndArray();
+		payload.EndObject();
 
-		StringView payloadView(payload.data(), payload.size());
-		std::int32_t maxAttempts = (_shuttingDown ? 1 : MaxSendAttempts);
+		StringView payloadView = payload.GetText();
 
-		for (std::int32_t attempt = 0; attempt < maxAttempts; attempt++) {
+		// The server waits for the thread when it's stopping, also if that happens after the first attempt
+		for (std::int32_t attempt = 0; attempt < (_shuttingDown ? 1 : MaxSendAttempts); attempt++) {
 			auto request = WebSession::GetDefault().CreateRequest(url);
 			ApplyPlatformWebRequestOptions(request);
 			request.SetMethod("POST"_s);
 			request.SetData(payloadView, "application/json"_s);
+			// Only the status is needed, whatever comes with it would be kept in the memory
+			request.SetStorage(WebRequest::Storage::None);
 
 			auto result = request.Execute();
 			auto response = request.GetResponse();
@@ -656,7 +637,8 @@ namespace Jazz2::Multiplayer
 				if (!retryAfter.empty()) {
 					retryAfterSecs = strtof(retryAfter.data(), nullptr);
 				}
-				if (retryAfterSecs < 1.0f) retryAfterSecs = 1.0f;
+				// Also if it's not a number
+				if (!(retryAfterSecs >= 1.0f)) retryAfterSecs = 1.0f;
 				if (retryAfterSecs > 30.0f) retryAfterSecs = 30.0f;
 				SleepInterruptible((std::uint32_t)(retryAfterSecs * 1000.0f));
 				continue;
@@ -674,7 +656,7 @@ namespace Jazz2::Multiplayer
 			SleepInterruptible(RetryDelayMs);
 		}
 
-		LOGW("Dropped {} webhook event(s) after {} failed attempt(s)", embeds.size(), maxAttempts);
+		LOGW("Dropped {} webhook event(s) that cannot be delivered", embeds.size());
 	}
 
 	void WebhookClient::SleepInterruptible(std::uint32_t milliseconds)
@@ -701,13 +683,15 @@ namespace Jazz2::Multiplayer
 			shuttingDown = _this->_shuttingDown;
 			std::size_t count = _this->_queue.size();
 			if (count > MaxEmbedsPerMessage) {
+				if (shuttingDown) {
+					_this->_queue.erase(_this->_queue.begin(), _this->_queue.end() - MaxEmbedsPerMessage);
+				}
 				count = MaxEmbedsPerMessage;
 			}
 			for (std::size_t i = 0; i < count; i++) {
 				batch.push_back(Death::move(_this->_queue[i]));
 			}
 			_this->_queue.erase(_this->_queue.begin(), _this->_queue.begin() + count);
-			bool drained = _this->_queue.empty();
 			_this->_queueMutex.Unlock();
 
 			if (!batch.empty()) {
@@ -715,12 +699,10 @@ namespace Jazz2::Multiplayer
 			}
 
 			if (shuttingDown) {
-				if (drained) {
-					break;
-				}
-			} else {
-				_this->SleepInterruptible(RequestIntervalMs);
+				// The server waits for it, so only the last events are sent and the rest is dropped
+				break;
 			}
+			_this->SleepInterruptible(RequestIntervalMs);
 		}
 	}
 }

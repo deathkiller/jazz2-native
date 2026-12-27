@@ -9,32 +9,28 @@
 #include "../../nCine/Base/Algorithms.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/Json/JsonValue.h>
 
-#include <jsoncpp/json.h>
+using namespace Death::Json;
 
 namespace Jazz2::Scripting
 {
 	namespace
 	{
-		Json::Value Text(StringView value)
-		{
-			return Json::Value(value.data(), value.data() + value.size());
-		}
-
 		// The namespace of a declaration, only if it's in one
-		void SetNamespace(Json::Value& entry, const char* nameSpace)
+		void SetNamespace(JsonValue& entry, const char* nameSpace)
 		{
 			if (nameSpace != nullptr && nameSpace[0] != '\0') {
-				entry["namespace"] = nameSpace;
+				entry.Set("namespace"_s, nameSpace);
 			}
 		}
 
-		Json::Value DescribeFunction(asIScriptEngine* engine, asIScriptFunction* func)
+		JsonValue DescribeFunction(asIScriptEngine* engine, asIScriptFunction* func)
 		{
-			Json::Value entry(Json::objectValue);
-			entry["name"] = Text(func->GetName());
+			JsonValue entry = JsonValue::MakeObject();
+			entry.Set("name"_s, func->GetName());
 			SetNamespace(entry, func->GetNamespace());
-			entry["declaration"] = Text(func->GetDeclaration(false, false, true));
+			entry.Set("declaration"_s, func->GetDeclaration(false, false, true));
 
 			asDWORD returnFlags = 0;
 			std::int32_t returnTypeId = func->GetReturnTypeId(&returnFlags);
@@ -45,9 +41,9 @@ namespace Jazz2::Scripting
 			if ((returnFlags & asTM_INOUTREF) != 0) {
 				returnType += "&"_s;
 			}
-			entry["returnType"] = Text(returnType);
+			entry.Set("returnType"_s, returnType);
 
-			Json::Value& params = (entry["params"] = Json::Value(Json::arrayValue));
+			JsonValue& params = entry.Set("params"_s, JsonValue::MakeArray());
 			for (asUINT i = 0; i < func->GetParamCount(); i++) {
 				int typeId = 0;
 				asDWORD flags = 0;
@@ -64,162 +60,162 @@ namespace Jazz2::Scripting
 					case asTM_OUTREF: type += " &out"_s; break;
 					case asTM_INOUTREF: type += " &"_s; break;
 				}
-				Json::Value param(Json::objectValue);
-				param["type"] = Text(type);
+				JsonValue param = JsonValue::MakeObject();
+				param.Set("type"_s, type);
 				if (name != nullptr && name[0] != '\0') {
-					param["name"] = name;
+					param.Set("name"_s, name);
 				}
 				if (defaultArg != nullptr && defaultArg[0] != '\0') {
-					param["default"] = defaultArg;
+					param.Set("default"_s, defaultArg);
 				}
-				params.append(Death::move(param));
+				params.Append(Death::move(param));
 			}
 
 			if (func->IsReadOnly()) {
-				entry["const"] = true;
+				entry.Set("const"_s, true);
 			}
 			if (func->IsProperty()) {
-				entry["property"] = true;
+				entry.Set("property"_s, true);
 			}
 			return entry;
 		}
 
-		Json::Value DescribeObjectType(asIScriptEngine* engine, asITypeInfo* type, bool fromScript)
+		JsonValue DescribeObjectType(asIScriptEngine* engine, asITypeInfo* type, bool fromScript)
 		{
 			asQWORD flags = type->GetFlags();
-			Json::Value entry(Json::objectValue);
-			entry["name"] = Text(type->GetName());
+			JsonValue entry = JsonValue::MakeObject();
+			entry.Set("name"_s, type->GetName());
 			SetNamespace(entry, type->GetNamespace());
 			const char* kind = ((flags & asOBJ_VALUE) != 0 ? "value" : "class");
 			if (fromScript && (flags & asOBJ_SCRIPT_OBJECT) != 0 && type->GetSize() == 0) {
 				kind = "interface";
 			}
-			entry["kind"] = kind;
+			entry.Set("kind"_s, kind);
 			if (fromScript) {
-				entry["script"] = true;
+				entry.Set("script"_s, true);
 			}
 
 			if ((flags & asOBJ_TEMPLATE) != 0 && type->GetSubTypeCount() > 0) {
-				Json::Value& subTypes = (entry["subTypes"] = Json::Value(Json::arrayValue));
+				JsonValue& subTypes = entry.Set("subTypes"_s, JsonValue::MakeArray());
 				for (asUINT i = 0; i < type->GetSubTypeCount(); i++) {
 					asITypeInfo* subType = type->GetSubType(i);
-					subTypes.append(Text(subType != nullptr ? subType->GetName() : "T"));
+					subTypes.Append(subType != nullptr ? subType->GetName() : "T");
 				}
 			}
 			if (asITypeInfo* baseType = type->GetBaseType()) {
-				entry["base"] = Text(baseType->GetName());
+				entry.Set("base"_s, baseType->GetName());
 			}
 			if (type->GetInterfaceCount() > 0) {
-				Json::Value& interfaces = (entry["interfaces"] = Json::Value(Json::arrayValue));
+				JsonValue& interfaces = entry.Set("interfaces"_s, JsonValue::MakeArray());
 				for (asUINT i = 0; i < type->GetInterfaceCount(); i++) {
-					interfaces.append(Text(type->GetInterface(i)->GetName()));
+					interfaces.Append(type->GetInterface(i)->GetName());
 				}
 			}
 
-			Json::Value& properties = (entry["properties"] = Json::Value(Json::arrayValue));
+			JsonValue& properties = entry.Set("properties"_s, JsonValue::MakeArray());
 			for (asUINT i = 0; i < type->GetPropertyCount(); i++) {
 				const char* name = nullptr;
 				int typeId = 0;
 				bool isPrivate = false, isProtected = false, isReference = false, isConst = false;
 				type->GetProperty(i, &name, &typeId, &isPrivate, &isProtected, nullptr, &isReference, nullptr, nullptr, nullptr, &isConst);
-				Json::Value property(Json::objectValue);
-				property["name"] = Text(name);
+				JsonValue property = JsonValue::MakeObject();
+				property.Set("name"_s, name);
 				String propertyType = engine->GetTypeDeclaration(typeId, true);
 				if (isReference) {
 					propertyType += "&"_s;
 				}
-				property["type"] = Text(propertyType);
+				property.Set("type"_s, propertyType);
 				if (isConst) {
-					property["readOnly"] = true;
+					property.Set("readOnly"_s, true);
 				}
 				if (isPrivate || isProtected) {
-					property["access"] = (isPrivate ? "private" : "protected");
+					property.Set("access"_s, isPrivate ? "private"_s : "protected"_s);
 				}
-				properties.append(Death::move(property));
+				properties.Append(Death::move(property));
 			}
 
-			Json::Value& methods = (entry["methods"] = Json::Value(Json::arrayValue));
+			JsonValue& methods = entry.Set("methods"_s, JsonValue::MakeArray());
 			for (asUINT i = 0; i < type->GetMethodCount(); i++) {
 				// Operators too, an editor tells by `opIndex` what indexing gives
 				if (asIScriptFunction* method = type->GetMethodByIndex(i, false)) {
-					methods.append(DescribeFunction(engine, method));
+					methods.Append(DescribeFunction(engine, method));
 				}
 			}
 
-			Json::Value& constructors = (entry["constructors"] = Json::Value(Json::arrayValue));
+			JsonValue& constructors = entry.Set("constructors"_s, JsonValue::MakeArray());
 			for (asUINT i = 0; i < type->GetFactoryCount(); i++) {
-				constructors.append(DescribeFunction(engine, type->GetFactoryByIndex(i)));
+				constructors.Append(DescribeFunction(engine, type->GetFactoryByIndex(i)));
 			}
 			for (asUINT i = 0; i < type->GetBehaviourCount(); i++) {
 				asEBehaviours behaviour;
 				asIScriptFunction* func = type->GetBehaviourByIndex(i, &behaviour);
 				if (behaviour == asBEHAVE_CONSTRUCT || behaviour == asBEHAVE_LIST_CONSTRUCT || behaviour == asBEHAVE_LIST_FACTORY) {
-					constructors.append(DescribeFunction(engine, func));
+					constructors.Append(DescribeFunction(engine, func));
 				}
 			}
 
 			if (type->GetChildFuncdefCount() > 0) {
-				Json::Value& funcdefs = (entry["funcdefs"] = Json::Value(Json::arrayValue));
+				JsonValue& funcdefs = entry.Set("funcdefs"_s, JsonValue::MakeArray());
 				for (asUINT i = 0; i < type->GetChildFuncdefCount(); i++) {
-					funcdefs.append(DescribeFunction(engine, type->GetChildFuncdef(i)->GetFuncdefSignature()));
+					funcdefs.Append(DescribeFunction(engine, type->GetChildFuncdef(i)->GetFuncdefSignature()));
 				}
 			}
 			return entry;
 		}
 
-		Json::Value DescribeEnum(asITypeInfo* type, bool fromScript)
+		JsonValue DescribeEnum(asITypeInfo* type, bool fromScript)
 		{
-			Json::Value entry(Json::objectValue);
-			entry["name"] = Text(type->GetName());
+			JsonValue entry = JsonValue::MakeObject();
+			entry.Set("name"_s, type->GetName());
 			SetNamespace(entry, type->GetNamespace());
-			entry["kind"] = "enum";
+			entry.Set("kind"_s, "enum"_s);
 			if (fromScript) {
-				entry["script"] = true;
+				entry.Set("script"_s, true);
 			}
-			Json::Value& values = (entry["values"] = Json::Value(Json::arrayValue));
+			JsonValue& values = entry.Set("values"_s, JsonValue::MakeArray());
 			for (asUINT i = 0; i < type->GetEnumValueCount(); i++) {
 				asINT64 value = 0;
 				const char* name = type->GetEnumValueByIndex(i, &value);
-				Json::Value item(Json::objectValue);
-				item["name"] = Text(name);
-				item["value"] = Json::Int64(value);
-				values.append(Death::move(item));
+				JsonValue item = JsonValue::MakeObject();
+				item.Set("name"_s, name);
+				item.Set("value"_s, value);
+				values.Append(Death::move(item));
 			}
 			return entry;
 		}
 
-		Json::Value DescribeVariable(asIScriptEngine* engine, const char* name, const char* nameSpace, std::int32_t typeId, bool isConst, bool fromScript)
+		JsonValue DescribeVariable(asIScriptEngine* engine, const char* name, const char* nameSpace, std::int32_t typeId, bool isConst, bool fromScript)
 		{
-			Json::Value entry(Json::objectValue);
-			entry["name"] = Text(name);
+			JsonValue entry = JsonValue::MakeObject();
+			entry.Set("name"_s, name);
 			SetNamespace(entry, nameSpace);
-			entry["type"] = Text(engine->GetTypeDeclaration(typeId, true));
+			entry.Set("type"_s, engine->GetTypeDeclaration(typeId, true));
 			if (isConst) {
-				entry["const"] = true;
+				entry.Set("const"_s, true);
 			}
 			if (fromScript) {
-				entry["script"] = true;
+				entry.Set("script"_s, true);
 			}
 			return entry;
 		}
 
 		// What the engine has registered and what the game declared in the module in script code
-		Json::Value DescribeContext(asIScriptEngine* engine, asIScriptModule* module)
+		JsonValue DescribeContext(asIScriptEngine* engine, asIScriptModule* module)
 		{
-			Json::Value context(Json::objectValue);
+			JsonValue context = JsonValue::MakeObject();
 
-			Json::Value& types = (context["types"] = Json::Value(Json::arrayValue));
+			JsonValue& types = context.Set("types"_s, JsonValue::MakeArray());
 			for (asUINT i = 0; i < engine->GetObjectTypeCount(); i++) {
-				types.append(DescribeObjectType(engine, engine->GetObjectTypeByIndex(i), false));
+				types.Append(DescribeObjectType(engine, engine->GetObjectTypeByIndex(i), false));
 			}
 			for (asUINT i = 0; i < module->GetObjectTypeCount(); i++) {
-				types.append(DescribeObjectType(engine, module->GetObjectTypeByIndex(i), true));
+				types.Append(DescribeObjectType(engine, module->GetObjectTypeByIndex(i), true));
 			}
 			for (asUINT i = 0; i < engine->GetEnumCount(); i++) {
-				types.append(DescribeEnum(engine->GetEnumByIndex(i), false));
+				types.Append(DescribeEnum(engine->GetEnumByIndex(i), false));
 			}
 			for (asUINT i = 0; i < module->GetEnumCount(); i++) {
-				types.append(DescribeEnum(module->GetEnumByIndex(i), true));
+				types.Append(DescribeEnum(module->GetEnumByIndex(i), true));
 			}
 			for (asUINT i = 0; i < engine->GetFuncdefCount(); i++) {
 				asITypeInfo* type = engine->GetFuncdefByIndex(i);
@@ -227,42 +223,42 @@ namespace Jazz2::Scripting
 				if (type->GetParentType() != nullptr) {
 					continue;
 				}
-				Json::Value entry(Json::objectValue);
-				entry["name"] = Text(type->GetName());
+				JsonValue entry = JsonValue::MakeObject();
+				entry.Set("name"_s, type->GetName());
 				SetNamespace(entry, type->GetNamespace());
-				entry["kind"] = "funcdef";
-				entry["signature"] = DescribeFunction(engine, type->GetFuncdefSignature());
-				types.append(Death::move(entry));
+				entry.Set("kind"_s, "funcdef"_s);
+				entry.Set("signature"_s, DescribeFunction(engine, type->GetFuncdefSignature()));
+				types.Append(Death::move(entry));
 			}
 			for (asUINT i = 0; i < engine->GetTypedefCount(); i++) {
 				asITypeInfo* type = engine->GetTypedefByIndex(i);
-				Json::Value entry(Json::objectValue);
-				entry["name"] = Text(type->GetName());
-				entry["kind"] = "typedef";
-				entry["aliasOf"] = Text(engine->GetTypeDeclaration(type->GetUnderlyingTypeId(), true));
-				types.append(Death::move(entry));
+				JsonValue entry = JsonValue::MakeObject();
+				entry.Set("name"_s, type->GetName());
+				entry.Set("kind"_s, "typedef"_s);
+				entry.Set("aliasOf"_s, engine->GetTypeDeclaration(type->GetUnderlyingTypeId(), true));
+				types.Append(Death::move(entry));
 			}
 
-			Json::Value& functions = (context["functions"] = Json::Value(Json::arrayValue));
+			JsonValue& functions = context.Set("functions"_s, JsonValue::MakeArray());
 			for (asUINT i = 0; i < engine->GetGlobalFunctionCount(); i++) {
-				functions.append(DescribeFunction(engine, engine->GetGlobalFunctionByIndex(i)));
+				functions.Append(DescribeFunction(engine, engine->GetGlobalFunctionByIndex(i)));
 			}
 			for (asUINT i = 0; i < module->GetFunctionCount(); i++) {
 				asIScriptFunction* func = module->GetFunctionByIndex(i);
 				// Anonymous functions of the code of the game
 				if (func->GetName()[0] != '$') {
-					functions.append(DescribeFunction(engine, func));
+					functions.Append(DescribeFunction(engine, func));
 				}
 			}
 
-			Json::Value& variables = (context["variables"] = Json::Value(Json::arrayValue));
+			JsonValue& variables = context.Set("variables"_s, JsonValue::MakeArray());
 			for (asUINT i = 0; i < engine->GetGlobalPropertyCount(); i++) {
 				const char* name = nullptr;
 				const char* nameSpace = nullptr;
 				int typeId = 0;
 				bool isConst = false;
 				engine->GetGlobalPropertyByIndex(i, &name, &nameSpace, &typeId, &isConst);
-				variables.append(DescribeVariable(engine, name, nameSpace, typeId, isConst, false));
+				variables.Append(DescribeVariable(engine, name, nameSpace, typeId, isConst, false));
 			}
 			for (asUINT i = 0; i < module->GetGlobalVarCount(); i++) {
 				const char* name = nullptr;
@@ -270,7 +266,7 @@ namespace Jazz2::Scripting
 				int typeId = 0;
 				bool isConst = false;
 				module->GetGlobalVar(i, &name, &nameSpace, &typeId, &isConst);
-				variables.append(DescribeVariable(engine, name, nameSpace, typeId, isConst, true));
+				variables.Append(DescribeVariable(engine, name, nameSpace, typeId, isConst, true));
 			}
 			return context;
 		}
@@ -320,9 +316,9 @@ namespace Jazz2::Scripting
 
 	bool LevelScriptLoader::WriteScriptApi(StringView outputPath)
 	{
-		Json::Value root(Json::objectValue);
-		root["format"] = 1;
-		Json::Value& contexts = (root["contexts"] = Json::Value(Json::objectValue));
+		JsonValue root = JsonValue::MakeObject();
+		root.Set("format"_s, 1);
+		JsonValue& contexts = root.Set("contexts"_s, JsonValue::MakeObject());
 		for (ScriptContextType contextType : { ScriptContextType::Legacy, ScriptContextType::Standard }) {
 			LevelScriptLoader loader(nullptr);
 			loader.PrepareEngine(contextType);
@@ -333,7 +329,7 @@ namespace Jazz2::Scripting
 				LOGE("Cannot build the code of the game for \"{}\" context", contextType == ScriptContextType::Legacy ? "Legacy" : "Standard");
 				return false;
 			}
-			contexts[contextType == ScriptContextType::Legacy ? "legacy" : "resurrection"] = DescribeContext(loader.GetEngine(), loader.GetMainModule());
+			contexts.Set(contextType == ScriptContextType::Legacy ? "legacy"_s : "resurrection"_s, DescribeContext(loader.GetEngine(), loader.GetMainModule()));
 		}
 
 		if (!Utils::JsonFile::Write(outputPath, root)) {
@@ -363,19 +359,19 @@ namespace Jazz2::Scripting
 			loader.SetMessageSink(nullptr);
 		}
 
-		Json::Value root(Json::objectValue);
-		root["format"] = 1;
-		root["context"] = (contextType == ScriptContextType::Standard ? "resurrection" : "legacy");
-		root["success"] = success;
-		Json::Value& entries = (root["messages"] = Json::Value(Json::arrayValue));
+		JsonValue root = JsonValue::MakeObject();
+		root.Set("format"_s, 1);
+		root.Set("context"_s, contextType == ScriptContextType::Standard ? "resurrection"_s : "legacy"_s);
+		root.Set("success"_s, success);
+		JsonValue& entries = root.Set("messages"_s, JsonValue::MakeArray());
 		for (const ScriptMessage& message : messages) {
-			Json::Value entry(Json::objectValue);
-			entry["section"] = Text(message.Section);
-			entry["row"] = message.Row;
-			entry["column"] = message.Column;
-			entry["type"] = (message.Type == asMSGTYPE_ERROR ? "error" : message.Type == asMSGTYPE_WARNING ? "warning" : "information");
-			entry["text"] = Text(message.Text);
-			entries.append(Death::move(entry));
+			JsonValue entry = JsonValue::MakeObject();
+			entry.Set("section"_s, message.Section);
+			entry.Set("row"_s, message.Row);
+			entry.Set("column"_s, message.Column);
+			entry.Set("type"_s, message.Type == asMSGTYPE_ERROR ? "error"_s : message.Type == asMSGTYPE_WARNING ? "warning"_s : "information"_s);
+			entry.Set("text"_s, message.Text);
+			entries.Append(Death::move(entry));
 		}
 
 		if (!Utils::JsonFile::Write(outputPath, root)) {

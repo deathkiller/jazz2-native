@@ -4,10 +4,14 @@
 
 #include "AdminProtocol.h"
 
-#include <jsoncpp/forwards.h>
+#include <Core/Json/Json.h>
 
 namespace Jazz2::Multiplayer
 {
+#ifndef DOXYGEN_GENERATING_OUTPUT
+	using Death::Json::JsonValue;
+#endif
+
 	/**
 		@brief Playlists saved for later
 
@@ -32,9 +36,9 @@ namespace Jazz2::Multiplayer
 		static void GetAll(SmallVectorImpl<AdminPreset>& presets);
 
 		/** @brief Reads a playlist, @p content has only `Playlist` and `RandomizePlaylist` then */
-		static AdminActionResult Load(StringView name, Json::Value& content);
+		static AdminActionResult Load(StringView name, JsonValue& content);
 		/** @brief Saves a playlist, @p content is the same as in @ref Load() */
-		static AdminActionResult Save(StringView name, const Json::Value& content, bool replaces);
+		static AdminActionResult Save(StringView name, const JsonValue& content, bool replaces);
 		/** @brief Changes the name */
 		static AdminActionResult Rename(StringView name, StringView newName);
 		/** @brief Removes a playlist */

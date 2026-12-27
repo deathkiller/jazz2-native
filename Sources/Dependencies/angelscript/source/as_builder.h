@@ -201,6 +201,12 @@ protected:
 	int numWarnings;
 	bool silent;
 
+	// Death™: in as_death_lang.cpp, see asSetBuildLimits()
+	bool    IsTooDeep() const;
+	bool    IsStopped();
+	asPWORD stackBase;
+	bool    isStopped;
+
 	asCScriptEngine *engine;
 	asCModule       *module;
 	asCMap< asSNameSpace*, asCArray<asSNameSpace*> >    namespaceVisibility;

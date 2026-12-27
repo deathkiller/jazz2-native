@@ -75,9 +75,10 @@ set(SOURCES
 	${ASSET_PACKER_SHARED_SOURCES}
 	${CONVERTER_SOURCES}
 	# Reads the JSON font descriptions, the same library the game parses its own JSON with
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/reader.cpp
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/value.cpp
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/writer.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonDocument.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonNumbers.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonParser.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonScanner.cpp
 )
 
 if(ASSETPACKER_WITH_N64_ENCODERS)

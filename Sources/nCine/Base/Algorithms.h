@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
 
 #include <Containers/ArrayView.h>
@@ -611,6 +612,22 @@ namespace nCine
 #else
 		return std::sqrt(x);
 #endif
+	}
+
+	/** @brief Returns `true` if the value is neither infinite nor NaN, `std::isfinite()` can be always `true` with fast math */
+	inline bool isFinite(float value)
+	{
+		std::uint32_t bits;
+		std::memcpy(&bits, &value, sizeof(bits));
+		return ((bits & 0x7F800000u) != 0x7F800000u);
+	}
+
+	/** @overload */
+	inline bool isFinite(double value)
+	{
+		std::uint64_t bits;
+		std::memcpy(&bits, &value, sizeof(bits));
+		return ((bits & 0x7FF0000000000000ull) != 0x7FF0000000000000ull);
 	}
 
 	/** @brief Linearly interpolates between two values by the given ratio */

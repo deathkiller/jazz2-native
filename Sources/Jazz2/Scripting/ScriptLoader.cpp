@@ -9,6 +9,7 @@
 
 #include <angelscript_death.h>
 
+#include <Environment.h>
 #include <Base/Format.h>
 #include <Containers/GrowableArray.h>
 #include <Containers/StringConcatenable.h>
@@ -21,8 +22,13 @@
 #endif
 
 #include <algorithm>
+#include <cstdlib>
 #include <cwchar>
 #include <mutex>
+
+#if defined(DEATH_TARGET_EMSCRIPTEN)
+#	include <emscripten/stack.h>
+#endif
 
 using namespace Death::IO;
 #if defined(WITH_THREADS)
@@ -31,6 +37,14 @@ using namespace Death::Threading;
 
 namespace Jazz2::Scripting
 {
+	namespace
+	{
+		// Limits of what is collected from a script before it's compiled, it can come from any server
+		constexpr std::size_t MaxNamespaceLength = 1024;
+		constexpr std::size_t MaxDeclarationLength = 4096;
+		constexpr std::int32_t MaxIncludeDepth = 64;
+	}
+
 	asIScriptEngine* ScriptLoader::_lastEngine = nullptr;
 	void* ScriptLoader::_lastOwner = nullptr;
 
@@ -95,15 +109,22 @@ namespace Jazz2::Scripting
 			_watchdog(std::make_unique<Watchdog>(this)), _callSerial(0), _contextDepth(0), _timeLimitExceeded(false), _stopReported(false),
 #endif
 			_timedContextDepth(0), _gcObjectsSeen(0), _gcTick(INT32_MIN),
-			_messageSink(nullptr), _collecting(nullptr), _playerMovesRevision(0)
+			_messageSink(nullptr), _messageCount(0), _collecting(nullptr), _includeDepth(0), _playerMovesRevision(0)
 #if defined(WITH_ANGELSCRIPT_HOT_RELOAD) && defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
 			, _watchNotificationsOpened(false), _watchCheckPending(false)
 #endif
 	{
+		// A script can read variables and objects nobody wrote to yet, and send it to its server. What the game had in that
+		// memory before must not be there.
+		static const std::int32_t memoryResult = asSetGlobalMemoryFunctions([](std::size_t size) -> void* { return std::calloc(1, size); }, std::free);
+		static_cast<void>(memoryResult);
+
 		_engine = asCreateScriptEngine();
 		_engine->SetEngineProperty(asEP_COPY_SCRIPT_SECTIONS, true);
 		_engine->SetEngineProperty(asEP_PROPERTY_ACCESSOR_MODE, 2); // Required to allow chained assignment to properties
 		_engine->SetEngineProperty(asEP_MAX_NESTED_CALLS, 32); // The default 100 wouldn't fit in a small stack, e.g. on the web
+		_engine->SetEngineProperty(asEP_MAX_STACK_SIZE, 16 * 1024 * 1024); // Endless recursion would take all the memory
+		_engine->SetEngineProperty(asEP_MAX_CALL_STACK_SIZE, 100000);
 #if ANGELSCRIPT_VERSION >= 23600
 		_engine->SetEngineProperty(asEP_IGNORE_DUPLICATE_SHARED_INTF, true);
 #endif
@@ -481,10 +502,13 @@ namespace Jazz2::Scripting
 					t = ParseToken(scriptContent, pos, len);
 				} while (t == asTC_COMMENT || t == asTC_WHITESPACE);
 
-				if (!currentNamespace.empty()) {
-					currentNamespace += "::"_s;
+				// The compiler refuses much fewer nested ones
+				if (currentNamespace.size() < MaxNamespaceLength) {
+					if (!currentNamespace.empty()) {
+						currentNamespace += "::"_s;
+					}
+					currentNamespace += scriptContent.slice(pos, pos + len);
 				}
-				currentNamespace += scriptContent.slice(pos, pos + len);
 
 				// Search until first { is encountered
 				while (pos < scriptSize) {
@@ -594,12 +618,20 @@ namespace Jazz2::Scripting
 		_collecting->Sections.push_back({ path, Death::move(scriptContent) });
 
 		if (includes.size() > 0) {
+			if (_includeDepth >= MaxIncludeDepth) {
+				LOGE("Too many nested includes in \"{}\"", path);
+				return ScriptContextType::Unknown;
+			}
+
 			// Load all included scripts
+			_includeDepth++;
 			for (auto& include : includes) {
 				if (AddScriptFromFile(include, definedSymbols) == ScriptContextType::Unknown) {
+					_includeDepth--;
 					return ScriptContextType::Unknown;
 				}
 			}
+			_includeDepth--;
 		}
 
 		return contextType;
@@ -624,7 +656,27 @@ namespace Jazz2::Scripting
 		for (const ScriptBuildInput::Section& section : input.Sections) {
 			target->AddScriptSection(section.Name.data(), section.Code.data(), section.Code.size(), 0);
 		}
+
+		// A script of a hostile server could exhaust the stack or never finish
+		constexpr std::uint64_t MaxBuildTimeMs = 120 * 1000;
+		constexpr std::size_t MaxBuildStackSize = 1024 * 1024;
+		std::size_t stackRemaining = 256 * 1024;
+#if defined(WITH_THREADS)
+		std::size_t stackSize;
+		if (!Thread::GetCurrentStackInfo(stackSize, stackRemaining)) {
+			stackRemaining = 256 * 1024;
+		}
+#elif defined(DEATH_TARGET_EMSCRIPTEN)
+		stackRemaining = emscripten_stack_get_free();
+#endif
+		std::uint64_t endTime = Environment::QueryCoarseInterruptTimeAsMs() + MaxBuildTimeMs;
+		asSetBuildLimits(_engine, asUINT(std::min(stackRemaining / 4 * 3, MaxBuildStackSize)), [](void* param) {
+			return (Environment::QueryCoarseInterruptTimeAsMs() > *static_cast<std::uint64_t*>(param));
+		}, &endTime);
+		_messageCount = 0;
+		_exceptionCounts.clear();
 		std::int32_t r = target->Build();
+		asSetBuildLimits(_engine, 0, nullptr, nullptr);
 		if (r < 0) {
 			return (ScriptBuildResult)r;
 		}
@@ -1452,7 +1504,7 @@ namespace Jazz2::Scripting
 				std::int32_t nestedParenthesis = 0;
 				declaration += scriptContent.slice(pos, pos + len);
 				pos += len;
-				for (; pos < scriptSize;) {
+				for (; pos < scriptSize && declaration.size() < MaxDeclarationLength;) {
 					t = ParseToken(scriptContent, pos, len);
 					token = scriptContent.sliceSize(pos, len);
 					if (t == asTC_KEYWORD) {
@@ -1768,6 +1820,12 @@ namespace Jazz2::Scripting
 		if (_messageSink != nullptr) {
 			_messageSink->push_back({ msg.section != nullptr ? String(msg.section) : String(), msg.row, msg.col, msg.type, msg.message });
 		}
+
+		// The log is written to the disk after every error, a script can have any number of them
+		constexpr std::uint32_t MaxLoggedMessages = 1000;
+		if (++_messageCount > MaxLoggedMessages) {
+			return;
+		}
 #if defined(WITH_ANGELSCRIPT_DEBUGGER)
 		if (ScriptDebugger::IsEnabled()) {
 			const char* kind = (msg.type == asMSGTYPE_ERROR ? "error" : msg.type == asMSGTYPE_WARNING ? "warning" : "info");
@@ -1791,6 +1849,27 @@ namespace Jazz2::Scripting
 		}
 #else
 		static_cast<void>(msg);
+#endif
+	}
+
+	void ScriptLoader::LogException(asIScriptContext* ctx)
+	{
+#if defined(DEATH_TRACE)
+		// The log is written to the disk after every error, and a function can fail in every tick
+		constexpr std::uint32_t MaxLoggedPerLine = 20;
+
+		int column = 0; const char* sectionName = nullptr;
+		std::int32_t line = ctx->GetExceptionLineNumber(&column, &sectionName);
+		asIScriptFunction* function = ctx->GetExceptionFunction();
+		auto _this = static_cast<ScriptLoader*>(ctx->GetEngine()->GetUserData(EngineToOwner));
+		std::uint32_t count = ++_this->_exceptionCounts[(std::uint64_t(std::uint32_t(function->GetId())) << 32) | std::uint32_t(line)];
+		if (count <= MaxLoggedPerLine) {
+			__DEATH_TRACE(TraceLevel::Error, "AngelScript!", "An exception \"{}\" occurred in \"{}\" (called from \"{}:{}({})\"){}",
+				ctx->GetExceptionString(), function->GetDeclaration(), sectionName, line, column,
+				count == MaxLoggedPerLine ? ", more of them there aren't logged" : "");
+		}
+#else
+		static_cast<void>(ctx);
 #endif
 	}
 

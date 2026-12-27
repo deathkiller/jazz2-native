@@ -6,8 +6,6 @@
 #include "DapChannel.h"
 #include "LevelScriptLoader.h"
 #include "ScriptInspector.h"
-#include "../Utils/JsonAccess.h"
-#include "../Utils/JsonFile.h"
 
 #include "../../nCine/Application.h"
 #include "../../nCine/Base/HashMap.h"
@@ -15,9 +13,10 @@
 
 #include <Base/Format.h>
 #include <Containers/String.h>
+#include <Containers/StringConcatenable.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
-
-#include <jsoncpp/json.h>
 
 #include <algorithm>
 #include <atomic>
@@ -30,7 +29,7 @@
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
-using namespace Jazz2::Utils;
+using namespace Death::Json;
 using namespace nCine;
 
 namespace Jazz2::Scripting
@@ -50,11 +49,6 @@ namespace Jazz2::Scripting
 			String Normalized;
 			String CopyNormalized;
 		};
-
-		std::string ToStd(StringView text)
-		{
-			return std::string(text.data(), text.size());
-		}
 
 		// The Debug Adapter Protocol session with an editor, on the main thread only
 		class DebuggerSession
@@ -97,18 +91,18 @@ namespace Jazz2::Scripting
 			asUINT _lastDepth;
 			std::uint32_t _linesSincePoll;
 
-			void Send(const Json::Value& message);
-			void SendResponse(const Json::Value& request, Json::Value body, bool success = true, StringView message = {});
-			void SendEvent(StringView name, Json::Value body);
-			void Handle(const Json::Value& request);
+			void Send(const JsonValue& message);
+			void SendResponse(JsonElement request, JsonValue body, bool success = true, StringView message = {});
+			void SendEvent(StringView name, JsonValue body);
+			void Handle(JsonElement request);
 
 			void StopAt(asIScriptContext* ctx, StringView reason, StringView text);
 			const SectionPaths& PathOfSection(const char* section);
 			bool HasBreakpoint(const char* section, std::int32_t line);
 
-			Json::Value StackTrace(const Json::Value& args);
-			Json::Value Scopes(const Json::Value& args);
-			Json::Value Variables(const Json::Value& args);
+			JsonValue StackTrace(JsonElement args);
+			JsonValue Scopes(JsonElement args);
+			JsonValue Variables(JsonElement args);
 		};
 
 		// Read by other threads, only the main thread starts and stops the session
@@ -116,7 +110,7 @@ namespace Jazz2::Scripting
 		// Only scripts of the main thread are debugged, the output of others waits for it
 		std::thread::id _mainThread;
 		std::mutex _queuedOutputLock;
-		std::vector<std::pair<std::string, bool>> _queuedOutput;
+		std::vector<std::pair<String, bool>> _queuedOutput;
 
 		bool IsMainThread()
 		{
@@ -168,8 +162,8 @@ namespace Jazz2::Scripting
 
 		std::string message;
 		while (_channel.Receive(message)) {
-			Json::Value request;
-			if (JsonFile::Parse(StringView(message.data(), message.size()), request) && request.isObject()) {
+			JsonDocument request;
+			if (request.Parse(StringView(message.data(), message.size()), JsonReadFlags::Relaxed) && request.GetRoot().IsObject()) {
 				Handle(request);
 			} else if (!_initialized) {
 				_channel.Disconnect();
@@ -177,46 +171,45 @@ namespace Jazz2::Scripting
 		}
 	}
 
-	void DebuggerSession::Send(const Json::Value& message)
+	void DebuggerSession::Send(const JsonValue& message)
 	{
 		if (_channel.IsConnected()) {
-			std::string text = JsonFile::ToString(message, true);
-			_channel.Send(StringView(text.data(), text.size()));
+			_channel.Send(message.ToString());
 		}
 	}
 
-	void DebuggerSession::SendResponse(const Json::Value& request, Json::Value body, bool success, StringView message)
+	void DebuggerSession::SendResponse(JsonElement request, JsonValue body, bool success, StringView message)
 	{
-		Json::Value response(Json::objectValue);
-		response["seq"] = Json::Int64(_outgoingSeq++);
-		response["type"] = "response";
-		response["request_seq"] = JsonAccess::Member(request, "seq");
-		response["command"] = JsonAccess::Member(request, "command");
-		response["success"] = success;
+		JsonValue response = JsonValue::MakeObject();
+		response.Set("seq"_s, _outgoingSeq++);
+		response.Set("type"_s, "response"_s);
+		response.Set("request_seq"_s, request.GetInt64("seq"_s));
+		response.Set("command"_s, request.GetString("command"_s));
+		response.Set("success"_s, success);
 		if (!message.empty()) {
-			response["message"] = ToStd(message);
+			response.Set("message"_s, message);
 		}
-		if (!body.isNull()) {
-			response["body"] = Death::move(body);
+		if (!body.IsNull()) {
+			response.Set("body"_s, Death::move(body));
 		}
 		Send(response);
 	}
 
-	void DebuggerSession::SendEvent(StringView name, Json::Value body)
+	void DebuggerSession::SendEvent(StringView name, JsonValue body)
 	{
-		Json::Value event(Json::objectValue);
-		event["seq"] = Json::Int64(_outgoingSeq++);
-		event["type"] = "event";
-		event["event"] = ToStd(name);
-		if (!body.isNull()) {
-			event["body"] = Death::move(body);
+		JsonValue event = JsonValue::MakeObject();
+		event.Set("seq"_s, _outgoingSeq++);
+		event.Set("type"_s, "event"_s);
+		event.Set("event"_s, name);
+		if (!body.IsNull()) {
+			event.Set("body"_s, Death::move(body));
 		}
 		Send(event);
 	}
 
 	void DebuggerSession::FlushOutput()
 	{
-		std::vector<std::pair<std::string, bool>> queued;
+		std::vector<std::pair<String, bool>> queued;
 		{
 			std::unique_lock lock(_queuedOutputLock);
 			queued.swap(_queuedOutput);
@@ -225,9 +218,9 @@ namespace Jazz2::Scripting
 			return;
 		}
 		for (auto& [text, isError] : queued) {
-			Json::Value body(Json::objectValue);
-			body["category"] = (isError ? "stderr" : "console");
-			body["output"] = text + "\n";
+			JsonValue body = JsonValue::MakeObject();
+			body.Set("category"_s, isError ? "stderr"_s : "console"_s);
+			body.Set("output"_s, String(text + "\n"_s));
 			SendEvent("output"_s, Death::move(body));
 		}
 	}
@@ -237,18 +230,18 @@ namespace Jazz2::Scripting
 		if (!_channel.IsConnected()) {
 			return;
 		}
-		SendEvent("terminated"_s, Json::Value());
-		Json::Value exited(Json::objectValue);
-		exited["exitCode"] = 0;
+		SendEvent("terminated"_s, JsonValue());
+		JsonValue exited = JsonValue::MakeObject();
+		exited.Set("exitCode"_s, 0);
 		SendEvent("exited"_s, Death::move(exited));
 	}
 
 	// ------------------------------------------------------------------ requests
 
-	void DebuggerSession::Handle(const Json::Value& request)
+	void DebuggerSession::Handle(JsonElement request)
 	{
-		String command = JsonAccess::GetString(request, "command");
-		const Json::Value& args = JsonAccess::Member(request, "arguments");
+		String command = request.GetString("command"_s);
+		JsonElement args = request["arguments"_s];
 
 		// An editor starts with `initialize`, a connection that doesn't isn't one
 		if (!_initialized) {
@@ -260,35 +253,35 @@ namespace Jazz2::Scripting
 		}
 
 		if (command == "initialize"_s) {
-			Json::Value body(Json::objectValue);
-			body["supportsConfigurationDoneRequest"] = true;
-			body["supportsEvaluateForHovers"] = true;
-			body["supportsTerminateRequest"] = true;
-			body["supportsDelayedStackTraceLoading"] = true;
-			Json::Value filter(Json::objectValue);
-			filter["filter"] = "exceptions";
-			filter["label"] = "Script exceptions";
-			filter["description"] = "Stops where a script raises an exception, e.g. a null handle or an index out of range";
-			filter["default"] = true;
-			body["exceptionBreakpointFilters"].append(filter);
+			JsonValue body = JsonValue::MakeObject();
+			body.Set("supportsConfigurationDoneRequest"_s, true);
+			body.Set("supportsEvaluateForHovers"_s, true);
+			body.Set("supportsTerminateRequest"_s, true);
+			body.Set("supportsDelayedStackTraceLoading"_s, true);
+			JsonValue filter = JsonValue::MakeObject();
+			filter.Set("filter"_s, "exceptions"_s);
+			filter.Set("label"_s, "Script exceptions"_s);
+			filter.Set("description"_s, "Stops where a script raises an exception, e.g. a null handle or an index out of range"_s);
+			filter.Set("default"_s, true);
+			body.GetOrAdd("exceptionBreakpointFilters"_s).Append(Death::move(filter));
 			SendResponse(request, Death::move(body));
-			SendEvent("initialized"_s, Json::Value());
+			SendEvent("initialized"_s, JsonValue());
 		} else if (command == "launch"_s || command == "attach"_s) {
-			SendResponse(request, Json::Value());
+			SendResponse(request, JsonValue());
 		} else if (command == "setBreakpoints"_s) {
-			String path = ScriptLoader::NormalizePath(JsonAccess::GetString(JsonAccess::Member(args, "source"), "path"));
+			String path = ScriptLoader::NormalizePath(args["source"_s].GetString("path"_s));
 			std::vector<std::int32_t> lines;
-			Json::Value body(Json::objectValue);
-			Json::Value& verified = (body["breakpoints"] = Json::Value(Json::arrayValue));
-			const Json::Value& breakpoints = JsonAccess::Member(args, "breakpoints");
-			if (breakpoints.isArray()) {
-				for (const Json::Value& breakpoint : breakpoints) {
-					std::int32_t line = JsonAccess::GetInt(breakpoint, "line", 0);
+			JsonValue body = JsonValue::MakeObject();
+			JsonValue& verified = body.Set("breakpoints"_s, JsonValue::MakeArray());
+			JsonElement breakpoints = args["breakpoints"_s];
+			if (breakpoints.IsArray()) {
+				for (JsonElement breakpoint : breakpoints.GetElements()) {
+					std::int32_t line = breakpoint.GetInt32("line"_s, 0);
 					lines.push_back(line);
-					Json::Value entry(Json::objectValue);
-					entry["verified"] = true;
-					entry["line"] = line;
-					verified.append(Death::move(entry));
+					JsonValue entry = JsonValue::MakeObject();
+					entry.Set("verified"_s, true);
+					entry.Set("line"_s, line);
+					verified.Append(Death::move(entry));
 				}
 			}
 			if (lines.empty()) {
@@ -300,22 +293,22 @@ namespace Jazz2::Scripting
 			SendResponse(request, Death::move(body));
 		} else if (command == "setExceptionBreakpoints"_s) {
 			_breakOnExceptions = false;
-			const Json::Value& filters = JsonAccess::Member(args, "filters");
-			if (filters.isArray()) {
-				for (const Json::Value& filter : filters) {
-					_breakOnExceptions |= (JsonAccess::ToString(filter) == "exceptions"_s);
+			JsonElement filters = args["filters"_s];
+			if (filters.IsArray()) {
+				for (JsonElement filter : filters.GetElements()) {
+					_breakOnExceptions |= (filter.AsString() == "exceptions"_s);
 				}
 			}
-			SendResponse(request, Json::Value());
+			SendResponse(request, JsonValue());
 		} else if (command == "configurationDone"_s) {
 			_configured = true;
-			SendResponse(request, Json::Value());
+			SendResponse(request, JsonValue());
 		} else if (command == "threads"_s) {
-			Json::Value thread(Json::objectValue);
-			thread["id"] = 1;
-			thread["name"] = "Scripts";
-			Json::Value body(Json::objectValue);
-			body["threads"].append(thread);
+			JsonValue thread = JsonValue::MakeObject();
+			thread.Set("id"_s, 1);
+			thread.Set("name"_s, "Scripts"_s);
+			JsonValue body = JsonValue::MakeObject();
+			body.GetOrAdd("threads"_s).Append(Death::move(thread));
 			SendResponse(request, Death::move(body));
 		} else if (command == "stackTrace"_s) {
 			SendResponse(request, StackTrace(args));
@@ -325,40 +318,40 @@ namespace Jazz2::Scripting
 			SendResponse(request, Variables(args));
 		} else if (command == "evaluate"_s) {
 			InspectedValue result;
-			if (_inspector.Evaluate(JsonAccess::GetString(args, "expression"), asUINT(JsonAccess::GetInt(args, "frameId", 0)), result)) {
-				Json::Value body(Json::objectValue);
-				body["result"] = ToStd(result.Value);
-				body["type"] = ToStd(result.Type);
-				body["variablesReference"] = result.ChildRef;
+			if (_inspector.Evaluate(args.GetString("expression"_s), asUINT(args.GetInt32("frameId"_s, 0)), result)) {
+				JsonValue body = JsonValue::MakeObject();
+				body.Set("result"_s, result.Value);
+				body.Set("type"_s, result.Type);
+				body.Set("variablesReference"_s, result.ChildRef);
 				if (result.IndexedCount > 0) {
-					body["indexedVariables"] = result.IndexedCount;
+					body.Set("indexedVariables"_s, result.IndexedCount);
 				}
 				SendResponse(request, Death::move(body));
 			} else {
-				SendResponse(request, Json::Value(), false, "Not available"_s);
+				SendResponse(request, JsonValue(), false, "Not available"_s);
 			}
 		} else if (command == "continue"_s) {
-			Json::Value body(Json::objectValue);
-			body["allThreadsContinued"] = true;
+			JsonValue body = JsonValue::MakeObject();
+			body.Set("allThreadsContinued"_s, true);
 			SendResponse(request, Death::move(body));
 			_stepMode = StepMode::None;
 			_paused = false;
 		} else if (command == "next"_s || command == "stepIn"_s || command == "stepOut"_s) {
-			SendResponse(request, Json::Value());
+			SendResponse(request, JsonValue());
 			_stepMode = (command == "next"_s ? StepMode::Over : command == "stepIn"_s ? StepMode::Into : StepMode::Out);
 			_paused = false;
 		} else if (command == "pause"_s) {
 			_pauseRequested = true;
-			SendResponse(request, Json::Value());
+			SendResponse(request, JsonValue());
 		} else if (command == "disconnect"_s || command == "terminate"_s) {
-			bool terminate = (command == "terminate"_s || JsonAccess::GetBool(args, "terminateDebuggee", false));
-			SendResponse(request, Json::Value());
+			bool terminate = (command == "terminate"_s || args.GetBool("terminateDebuggee"_s, false));
+			SendResponse(request, JsonValue());
 			_channel.Disconnect();
 			if (terminate) {
 				theApplication().Quit();
 			}
 		} else {
-			SendResponse(request, Json::Value(), false, "Not supported"_s);
+			SendResponse(request, JsonValue(), false, "Not supported"_s);
 		}
 	}
 
@@ -488,13 +481,13 @@ namespace Jazz2::Scripting
 		_stepMode = StepMode::None;
 		_inspector.SetContext(ctx);
 
-		Json::Value body(Json::objectValue);
-		body["reason"] = ToStd(reason);
-		body["threadId"] = 1;
-		body["allThreadsStopped"] = true;
+		JsonValue body = JsonValue::MakeObject();
+		body.Set("reason"_s, reason);
+		body.Set("threadId"_s, 1);
+		body.Set("allThreadsStopped"_s, true);
 		if (!text.empty()) {
-			body["text"] = ToStd(text);
-			body["description"] = ToStd(text);
+			body.Set("text"_s, text);
+			body.Set("description"_s, text);
 		}
 		SendEvent("stopped"_s, Death::move(body));
 
@@ -543,17 +536,17 @@ namespace Jazz2::Scripting
 
 	// ------------------------------------------------------------------ inspection
 
-	Json::Value DebuggerSession::StackTrace(const Json::Value& args)
+	JsonValue DebuggerSession::StackTrace(JsonElement args)
 	{
-		Json::Value body(Json::objectValue);
-		Json::Value& frames = (body["stackFrames"] = Json::Value(Json::arrayValue));
+		JsonValue body = JsonValue::MakeObject();
 		asIScriptContext* ctx = _inspector.GetContext();
 		asUINT count = (ctx != nullptr ? ctx->GetCallstackSize() : 0);
-		body["totalFrames"] = std::int32_t(count);
+		body.Set("totalFrames"_s, count);
+		JsonValue& frames = body.Set("stackFrames"_s, JsonValue::MakeArray());
 
 		// An editor asks for the frames of a deep stack by pages
-		std::uint32_t start = JsonAccess::GetUInt(args, "startFrame", 0);
-		std::uint32_t levels = JsonAccess::GetUInt(args, "levels", 0);
+		std::uint32_t start = args.GetUInt32("startFrame"_s, 0);
+		std::uint32_t levels = args.GetUInt32("levels"_s, 0);
 		std::uint64_t end = (levels > 0 ? std::min<std::uint64_t>(std::uint64_t(start) + levels, count) : count);
 		for (std::uint64_t i = start; i < end; i++) {
 			asIScriptFunction* func = ctx->GetFunction(asUINT(i));
@@ -563,24 +556,24 @@ namespace Jazz2::Scripting
 			int column = 0;
 			const char* section = nullptr;
 			std::int32_t line = ctx->GetLineNumber(asUINT(i), &column, &section);
-			Json::Value frame(Json::objectValue);
-			frame["id"] = std::int32_t(i);
-			frame["name"] = func->GetDeclaration(true, true, false);
-			frame["line"] = line;
-			frame["column"] = (column > 0 ? column : 1);
+			JsonValue frame = JsonValue::MakeObject();
+			frame.Set("id"_s, std::int32_t(i));
+			frame.Set("name"_s, func->GetDeclaration(true, true, false));
+			frame.Set("line"_s, line);
+			frame.Set("column"_s, column > 0 ? column : 1);
 			if (section != nullptr && section[0] != '\0') {
 				const String& path = PathOfSection(section).Display;
-				Json::Value source(Json::objectValue);
-				source["name"] = ToStd(fs::GetFileName(path));
-				source["path"] = ToStd(path);
-				frame["source"] = Death::move(source);
+				JsonValue source = JsonValue::MakeObject();
+				source.Set("name"_s, fs::GetFileName(path));
+				source.Set("path"_s, path);
+				frame.Set("source"_s, Death::move(source));
 			}
-			frames.append(Death::move(frame));
+			frames.Append(Death::move(frame));
 		}
 		return body;
 	}
 
-	Json::Value DebuggerSession::Scopes(const Json::Value& args)
+	JsonValue DebuggerSession::Scopes(JsonElement args)
 	{
 		static const struct {
 			const char* Name;
@@ -593,43 +586,43 @@ namespace Jazz2::Scripting
 			{ "Game globals", ScriptInspector::Scope::GameGlobals, true }
 		};
 
-		Json::Value body(Json::objectValue);
-		Json::Value& scopes = (body["scopes"] = Json::Value(Json::arrayValue));
-		asUINT frame = asUINT(JsonAccess::GetInt(args, "frameId", -1));
+		JsonValue body = JsonValue::MakeObject();
+		JsonValue& scopes = body.Set("scopes"_s, JsonValue::MakeArray());
+		asUINT frame = asUINT(args.GetInt32("frameId"_s, -1));
 		for (const auto& scope : ScopesOfFrame) {
 			std::int32_t reference = _inspector.GetScope(frame, scope.Kind);
 			if (reference > 0) {
-				Json::Value entry(Json::objectValue);
-				entry["name"] = scope.Name;
-				entry["variablesReference"] = reference;
-				entry["expensive"] = scope.Expensive;
-				scopes.append(Death::move(entry));
+				JsonValue entry = JsonValue::MakeObject();
+				entry.Set("name"_s, scope.Name);
+				entry.Set("variablesReference"_s, reference);
+				entry.Set("expensive"_s, scope.Expensive);
+				scopes.Append(Death::move(entry));
 			}
 		}
 		return body;
 	}
 
-	Json::Value DebuggerSession::Variables(const Json::Value& args)
+	JsonValue DebuggerSession::Variables(JsonElement args)
 	{
-		Json::Value body(Json::objectValue);
-		Json::Value& variables = (body["variables"] = Json::Value(Json::arrayValue));
+		JsonValue body = JsonValue::MakeObject();
+		JsonValue& variables = body.Set("variables"_s, JsonValue::MakeArray());
 		// An editor asks for the items of a large array by pages
-		String filterName = JsonAccess::GetString(args, "filter");
+		String filterName = args.GetString("filter"_s);
 		ScriptInspector::ChildFilter filter = (filterName == "indexed"_s ? ScriptInspector::ChildFilter::Indexed
 			: filterName == "named"_s ? ScriptInspector::ChildFilter::Named : ScriptInspector::ChildFilter::All);
 		SmallVector<InspectedValue, 0> children;
-		_inspector.GetChildren(JsonAccess::GetInt(args, "variablesReference", 0), filter, JsonAccess::GetUInt(args, "start", 0),
-			JsonAccess::GetUInt(args, "count", 0), children);
+		_inspector.GetChildren(args.GetInt32("variablesReference"_s, 0), filter, args.GetUInt32("start"_s, 0),
+			args.GetUInt32("count"_s, 0), children);
 		for (const InspectedValue& child : children) {
-			Json::Value entry(Json::objectValue);
-			entry["name"] = ToStd(child.Name);
-			entry["type"] = ToStd(child.Type);
-			entry["value"] = ToStd(child.Value);
-			entry["variablesReference"] = child.ChildRef;
+			JsonValue entry = JsonValue::MakeObject();
+			entry.Set("name"_s, child.Name);
+			entry.Set("type"_s, child.Type);
+			entry.Set("value"_s, child.Value);
+			entry.Set("variablesReference"_s, child.ChildRef);
 			if (child.IndexedCount > 0) {
-				entry["indexedVariables"] = child.IndexedCount;
+				entry.Set("indexedVariables"_s, child.IndexedCount);
 			}
-			variables.append(Death::move(entry));
+			variables.Append(Death::move(entry));
 		}
 		return body;
 	}
@@ -745,7 +738,7 @@ namespace Jazz2::Scripting
 		{
 			std::unique_lock lock(_queuedOutputLock);
 			if (_queuedOutput.size() < 1000) {
-				_queuedOutput.emplace_back(ToStd(text), isError);
+				_queuedOutput.emplace_back(String(text), isError);
 			}
 		}
 		// Only the main thread talks to the editor, the output of others waits for it

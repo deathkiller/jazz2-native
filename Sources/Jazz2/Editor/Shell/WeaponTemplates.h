@@ -8,16 +8,16 @@
 #include <Containers/SmallVector.h>
 #include <Containers/String.h>
 #include <Containers/StringView.h>
-
-#include <jsoncpp/forwards.h>
+#include <Core/Json/Json.h>
 
 #include <memory>
-#include <string>
 
 namespace Jazz2::Editor
 {
 #ifndef DOXYGEN_GENERATING_OUTPUT
 	using Death::Containers::Function;
+	using Death::Json::JsonElement;
+	using Death::Json::JsonValue;
 #endif
 
 	/** @brief An image a template of a custom weapon takes from a PNG file next to it, with how its frames are laid out */
@@ -59,7 +59,7 @@ namespace Jazz2::Editor
 		/** @brief Weapon of the game it's made from */
 		WeaponType BasedOn = WeaponType::Blaster;
 		/** @brief The item of the file as it is */
-		std::shared_ptr<const Json::Value> Description;
+		std::shared_ptr<const JsonValue> Description;
 	};
 
 	/**
@@ -67,7 +67,7 @@ namespace Jazz2::Editor
 	 *
 	 * Returns `false` if it isn't one, an item without `"Kind": "Custom"`.
 	 */
-	bool ReadCustomWeaponTemplate(const Json::Value& value, StringView sourcePath, CustomWeaponTemplate& result);
+	bool ReadCustomWeaponTemplate(JsonElement value, StringView sourcePath, CustomWeaponTemplate& result);
 
 	/**
 	 * @brief Makes a weapon as a template describes it
@@ -86,10 +86,10 @@ namespace Jazz2::Editor
 	 * return its name, empty if it can't be saved.
 	 */
 	void WriteCustomWeaponTemplate(const WeaponDefinition& weapon, const WeaponsDescription& weapons,
-		Function<String(std::int32_t)>&& imageFile, Function<String(std::int32_t)>&& soundFile, Json::Value& result);
+		Function<String(std::int32_t)>&& imageFile, Function<String(std::int32_t)>&& soundFile, JsonValue& result);
 
 	/** @brief Returns the text of a template file, tab-indented, numbers as short as they're typed */
-	std::string WriteWeaponTemplateFile(const Json::Value& value);
+	String WriteWeaponTemplateFile(const JsonValue& value);
 }
 
 #endif

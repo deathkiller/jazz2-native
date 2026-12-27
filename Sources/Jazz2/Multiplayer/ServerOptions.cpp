@@ -5,10 +5,8 @@
 #include "NetworkManagerBase.h"
 #include "Teams.h"
 
-#include <Containers/StringStlView.h>
 #include <Containers/StringUtils.h>
-
-#include <jsoncpp/json.h>
+#include <Core/Json/JsonValue.h>
 
 using namespace Death;
 using namespace Death::Containers::Literals;
@@ -52,9 +50,9 @@ namespace Jazz2::Multiplayer
 			return (Get<Member>(a) == Get<Member>(b));
 		}
 
-		bool ReadInteger(const ServerOption& option, const Json::Value& value, std::int64_t& result)
+		bool ReadInteger(const ServerOption& option, const JsonValue& value, std::int64_t& result)
 		{
-			return (value.get(result) == Json::SUCCESS && result >= option.Min && result <= option.Max);
+			return (ServerOption::TryGetInteger(value, result) && result >= option.Min && result <= option.Max);
 		}
 
 		constexpr std::uint32_t AllModes = UINT32_MAX;
@@ -142,8 +140,8 @@ namespace Jazz2::Multiplayer
 		constexpr ServerOption Bool(StringView name, ServerOptionFlags flags = ServerOptionFlags::None, std::uint32_t gameModes = AllModes)
 		{
 			return { name, ServerOptionType::Bool, flags, 0, 1, gameModes,
-				[](const ServerOption&, const Json::Value& value, void* target) { return (value.get(Get<Member>(target)) == Json::SUCCESS); },
-				[](const void* source, Json::Value& value) { value = Json::Value(Get<Member>(source)); },
+				[](const ServerOption&, const JsonValue& value, void* target) { return ServerOption::TryGetBool(value, Get<Member>(target)); },
+				[](const void* source, JsonValue& value) { value = Get<Member>(source); },
 				CopyValue<Member>, AreEqual<Member> };
 		}
 
@@ -151,14 +149,14 @@ namespace Jazz2::Multiplayer
 		constexpr ServerOption OptionalBool(StringView name, ServerOptionFlags flags, std::uint32_t gameModes = AllModes)
 		{
 			return { name, ServerOptionType::OptionalBool, flags, 0, 1, gameModes,
-				[](const ServerOption&, const Json::Value& value, void* target) {
-					if (value.get(Get<Member>(target)) != Json::SUCCESS) {
+				[](const ServerOption&, const JsonValue& value, void* target) {
+					if (!ServerOption::TryGetBool(value, Get<Member>(target))) {
 						return false;
 					}
 					Get<IsSetMember>(target) = true;
 					return true;
 				},
-				[](const void* source, Json::Value& value) { value = (Get<IsSetMember>(source) ? Json::Value(Get<Member>(source)) : Json::Value()); },
+				[](const void* source, JsonValue& value) { value = (Get<IsSetMember>(source) ? JsonValue(Get<Member>(source)) : JsonValue()); },
 				[](const void* source, void* target) { CopyValue<Member>(source, target); CopyValue<IsSetMember>(source, target); },
 				[](const void* a, const void* b) { return (AreEqual<IsSetMember>(a, b) && (!Get<IsSetMember>(a) || AreEqual<Member>(a, b))); } };
 		}
@@ -167,7 +165,7 @@ namespace Jazz2::Multiplayer
 		constexpr ServerOption Integer(StringView name, ServerOptionFlags flags, std::int64_t min, std::int64_t max, std::uint32_t gameModes = AllModes)
 		{
 			return { name, ServerOptionType::Integer, flags, min, max, gameModes,
-				[](const ServerOption& option, const Json::Value& value, void* target) {
+				[](const ServerOption& option, const JsonValue& value, void* target) {
 					std::int64_t number;
 					if (!ReadInteger(option, value, number)) {
 						return false;
@@ -176,7 +174,7 @@ namespace Jazz2::Multiplayer
 					result = std::remove_reference_t<decltype(result)>(number);
 					return true;
 				},
-				[](const void* source, Json::Value& value) { value = Json::Value(Json::Value::Int64(Get<Member>(source))); },
+				[](const void* source, JsonValue& value) { value = std::int64_t(Get<Member>(source)); },
 				CopyValue<Member>, AreEqual<Member> };
 		}
 
@@ -184,22 +182,12 @@ namespace Jazz2::Multiplayer
 		constexpr ServerOption Text(StringView name, ServerOptionFlags flags = ServerOptionFlags::None)
 		{
 			return { name, ServerOptionType::Text, flags, 0, 0, AllModes,
-				[](const ServerOption&, const Json::Value& value, void* target) {
-					std::string_view text;
-					if (value.get(text) != Json::SUCCESS) {
-						return false;
-					}
-					Get<Member>(target) = String(StringView(text));
-					return true;
-				},
-				[](const void* source, Json::Value& value) {
-					const String& text = Get<Member>(source);
-					value = Json::Value(std::string(text.data(), text.size()));
-				},
+				[](const ServerOption&, const JsonValue& value, void* target) { return value.TryGet(Get<Member>(target)); },
+				[](const void* source, JsonValue& value) { value = Get<Member>(source); },
 				CopyValue<Member>, AreEqual<Member> };
 		}
 
-		constexpr ServerOption With(ServerOption option, bool (*readFunc)(const ServerOption&, const Json::Value&, void*))
+		constexpr ServerOption With(ServerOption option, bool (*readFunc)(const ServerOption&, const JsonValue&, void*))
 		{
 			option.ReadFunc = readFunc;
 			return option;
@@ -211,10 +199,10 @@ namespace Jazz2::Multiplayer
 			return option;
 		}
 
-		bool ReadReforgedGameplay(const ServerOption&, const Json::Value& value, void* target)
+		bool ReadReforgedGameplay(const ServerOption&, const JsonValue& value, void* target)
 		{
 			auto* round = static_cast<RoundOptions*>(target);
-			if (value.get(round->ReforgedGameplay) != Json::SUCCESS) {
+			if (!ServerOption::TryGetBool(value, round->ReforgedGameplay)) {
 				return false;
 			}
 			// Ledge climbing is a part of reforged gameplay, so it follows it unless it's specified explicitly
@@ -222,43 +210,45 @@ namespace Jazz2::Multiplayer
 			return true;
 		}
 
-		bool ReadTotalLaps(const ServerOption&, const Json::Value& value, void* target)
+		bool ReadTotalLaps(const ServerOption&, const JsonValue& value, void* target)
 		{
 			std::int64_t laps;
-			if (value.get(laps) != Json::SUCCESS || laps <= 0 || laps > INT32_MAX) {
+			if (!ServerOption::TryGetInteger(value, laps) || laps <= 0 || laps > INT32_MAX) {
 				return false;
 			}
 			static_cast<RoundOptions*>(target)->TotalLaps = std::min(std::uint32_t(laps), MaxLapCount);
 			return true;
 		}
 
-		bool ReadOvertimeSecs(const ServerOption&, const Json::Value& value, void* target)
+		bool ReadOvertimeSecs(const ServerOption&, const JsonValue& value, void* target)
 		{
 			std::int64_t secs;
-			if (value.get(secs) != Json::SUCCESS || secs > INT32_MAX) {
+			if (!ServerOption::TryGetInteger(value, secs) || secs > INT32_MAX) {
 				return false;
 			}
 			static_cast<RoundOptions*>(target)->OvertimeSecs = (secs >= 0 ? std::int32_t(secs) : -1);
 			return true;
 		}
 
-		bool ReadWebhookUrl(const ServerOption&, const Json::Value& value, void* target)
+		bool ReadWebhookUrl(const ServerOption&, const JsonValue& value, void* target)
 		{
-			std::string_view text;
-			if (value.get(text) != Json::SUCCESS) {
+			StringView url;
+			if (!value.TryGet(url)) {
 				return false;
 			}
-			static_cast<ServerConfiguration*>(target)->WebhookUrl = StringView(text).trimmed();
+			url = url.trimmed();
+			String lowercaseUrl = StringUtils::lowercase(url);
+			if (!url.empty() && !lowercaseUrl.hasPrefix("https://"_s) && !lowercaseUrl.hasPrefix("http://"_s)) {
+				LOGW("Specified webhook URL is ignored, it has to start with \"https://\"");
+				return false;
+			}
+			static_cast<ServerConfiguration*>(target)->WebhookUrl = url;
 			return true;
 		}
 
-		void AddAddress(const Json::Value& value, SmallVector<String, 0>& addresses)
+		void AddAddress(const JsonValue& value, SmallVector<String, 0>& addresses)
 		{
-			std::string_view text;
-			if (value.get(text) != Json::SUCCESS) {
-				return;
-			}
-			StringView trimmed = StringView(text).trimmed();
+			StringView trimmed = value.AsString().trimmed();
 			if (trimmed.empty()) {
 				return;
 			}
@@ -275,15 +265,15 @@ namespace Jazz2::Multiplayer
 		constexpr ServerOption Addresses(StringView name)
 		{
 			return { name, ServerOptionType::Addresses, ServerOptionFlags::None, 0, 0, AllModes,
-				[](const ServerOption&, const Json::Value& value, void* target) {
+				[](const ServerOption&, const JsonValue& value, void* target) {
 					// A single address is still accepted, because that's what most servers need
-					if (!value.isArray() && !value.isString()) {
+					if (!value.IsArray() && !value.IsString()) {
 						return false;
 					}
 					auto& addresses = static_cast<ServerConfiguration*>(target)->ServerAddressOverrides;
 					addresses.clear();
-					if (value.isArray()) {
-						for (const Json::Value& item : value) {
+					if (value.IsArray()) {
+						for (const JsonValue& item : value.GetElements()) {
 							AddAddress(item, addresses);
 						}
 					} else {
@@ -291,10 +281,10 @@ namespace Jazz2::Multiplayer
 					}
 					return true;
 				},
-				[](const void* source, Json::Value& value) {
-					value = Json::Value(Json::arrayValue);
+				[](const void* source, JsonValue& value) {
+					value = JsonValue::MakeArray();
 					for (const String& address : static_cast<const ServerConfiguration*>(source)->ServerAddressOverrides) {
-						value.append(std::string(address.data(), address.size()));
+						value.Append(address);
 					}
 				},
 				CopyValue<&ServerConfiguration::ServerAddressOverrides>,
@@ -316,49 +306,46 @@ namespace Jazz2::Multiplayer
 		constexpr ServerOption GameMode(StringView name, ServerOptionFlags flags)
 		{
 			return { name, ServerOptionType::GameMode, flags, 0, 0, AllModes,
-				[](const ServerOption&, const Json::Value& value, void* target) {
-					std::string_view text;
-					if (value.get(text) != Json::SUCCESS) {
+				[](const ServerOption&, const JsonValue& value, void* target) {
+					StringView text;
+					if (!value.TryGet(text)) {
 						return false;
 					}
 					MpGameMode gameMode = ServerOption::NameToGameMode(text);
 					if (gameMode == MpGameMode::Unknown) {
-						LOGW("Unknown game mode \"{}\" in server configuration, ignoring", StringView(text));
+						LOGW("Unknown game mode \"{}\" in server configuration, ignoring", text);
 						return false;
 					}
 					static_cast<RoundOptions*>(target)->GameMode = gameMode;
 					return true;
 				},
-				[](const void* source, Json::Value& value) {
-					StringView gameMode = ServerOption::GameModeToName(static_cast<const RoundOptions*>(source)->GameMode);
-					value = Json::Value(std::string(gameMode.data(), gameMode.size()));
-				},
+				[](const void* source, JsonValue& value) { value = ServerOption::GameModeToName(static_cast<const RoundOptions*>(source)->GameMode); },
 				CopyValue<&RoundOptions::GameMode>, AreEqual<&RoundOptions::GameMode> };
 		}
 
 		constexpr ServerOption Events(StringView name)
 		{
 			return { name, ServerOptionType::Events, ServerOptionFlags::None, 0, 0, AllModes,
-				[](const ServerOption&, const Json::Value& value, void* target) {
-					if (!value.isArray()) {
+				[](const ServerOption&, const JsonValue& value, void* target) {
+					if (!value.IsArray()) {
 						return false;
 					}
 					WebhookEventType events = WebhookEventType::None;
-					for (const Json::Value& item : value) {
-						std::string_view eventName;
-						if (item.get(eventName) == Json::SUCCESS) {
+					for (const JsonValue& item : value.GetElements()) {
+						StringView eventName;
+						if (item.TryGet(eventName)) {
 							events |= NameToWebhookEvent(eventName);
 						}
 					}
 					static_cast<ServerConfiguration*>(target)->WebhookEvents = events;
 					return true;
 				},
-				[](const void* source, Json::Value& value) {
+				[](const void* source, JsonValue& value) {
 					WebhookEventType events = static_cast<const ServerConfiguration*>(source)->WebhookEvents;
-					value = Json::Value(Json::arrayValue);
+					value = JsonValue::MakeArray();
 					for (const WebhookEventName& item : WebhookEventNames) {
 						if (item.Event != WebhookEventType::Default && item.Event != WebhookEventType::All && (events & item.Event) == item.Event) {
-							value.append(std::string(item.Name.data(), item.Name.size()));
+							value.Append(item.Name);
 						}
 					}
 				},
@@ -463,22 +450,22 @@ namespace Jazz2::Multiplayer
 		return nullptr;
 	}
 
-	bool ServerOption::Read(const Json::Value& value, ServerConfiguration& serverConfig) const
+	bool ServerOption::Read(const JsonValue& value, ServerConfiguration& serverConfig) const
 	{
 		return ReadFunc(*this, value, IsRound() ? static_cast<void*>(static_cast<RoundOptions*>(&serverConfig)) : &serverConfig);
 	}
 
-	bool ServerOption::Read(const Json::Value& value, RoundOptions& round) const
+	bool ServerOption::Read(const JsonValue& value, RoundOptions& round) const
 	{
 		return (IsRound() && ReadFunc(*this, value, &round));
 	}
 
-	void ServerOption::Write(const ServerConfiguration& serverConfig, Json::Value& value) const
+	void ServerOption::Write(const ServerConfiguration& serverConfig, JsonValue& value) const
 	{
 		WriteFunc(IsRound() ? static_cast<const void*>(static_cast<const RoundOptions*>(&serverConfig)) : &serverConfig, value);
 	}
 
-	void ServerOption::Write(const RoundOptions& round, Json::Value& value) const
+	void ServerOption::Write(const RoundOptions& round, JsonValue& value) const
 	{
 		if (IsRound()) {
 			WriteFunc(&round, value);
@@ -566,22 +553,22 @@ namespace Jazz2::Multiplayer
 		serverConfig.AllowExtendedView = true;
 	}
 
-	void ServerOption::ReadAll(const Json::Value& source, ServerConfiguration& serverConfig)
+	void ServerOption::ReadAll(const JsonValue& source, ServerConfiguration& serverConfig)
 	{
 		for (const ServerOption& option : Options) {
-			const Json::Value& value = source[std::string_view(option.Name)];
-			if (!value.isNull()) {
+			const JsonValue& value = source[option.Name];
+			if (!value.IsNull()) {
 				option.Read(value, serverConfig);
 			}
 		}
 	}
 
-	void ServerOption::ReadPlaylist(const Json::Value& source, ServerConfiguration& serverConfig)
+	void ServerOption::ReadPlaylist(const JsonValue& source, ServerConfiguration& serverConfig)
 	{
-		const Json::Value& playlist = source["Playlist"];
-		if (playlist.isArray()) {
+		const JsonValue& playlist = source["Playlist"_s];
+		if (playlist.IsArray()) {
 			serverConfig.Playlist.clear();
-			for (Json::ArrayIndex i = 0; i < playlist.size(); i++) {
+			for (std::uint32_t i = 0; i < playlist.Size(); i++) {
 				PlaylistEntry entry{};
 				if (ReadPlaylistEntry(playlist[i], serverConfig, entry)) {
 					entry.FileIndex = i;
@@ -591,32 +578,57 @@ namespace Jazz2::Multiplayer
 		}
 
 		std::int64_t playlistIndex;
-		if (source["PlaylistIndex"].get(playlistIndex) == Json::SUCCESS && playlistIndex >= -1 && playlistIndex < std::int64_t(serverConfig.Playlist.size())) {
+		if (TryGetInteger(source["PlaylistIndex"_s], playlistIndex) && playlistIndex >= -1 && playlistIndex < std::int64_t(serverConfig.Playlist.size())) {
 			serverConfig.PlaylistIndex = std::int32_t(playlistIndex);
 		}
 	}
 
-	bool ServerOption::ReadPlaylistEntry(const Json::Value& source, const RoundOptions& inherited, PlaylistEntry& entry)
+	bool ServerOption::ReadPlaylistEntry(const JsonValue& source, const RoundOptions& inherited, PlaylistEntry& entry)
 	{
 		static_cast<RoundOptions&>(entry) = inherited;
-		if (!source.isObject()) {
+		StringView levelName = source.GetString("LevelName"_s);
+		if (levelName.empty()) {
 			return false;
 		}
-
-		std::string_view levelName;
-		if (source["LevelName"].get(levelName) != Json::SUCCESS || levelName.empty()) {
-			return false;
-		}
-		entry.LevelName = String(StringView(levelName));
+		entry.LevelName = levelName;
 
 		for (const ServerOption& option : Options) {
 			if (option.IsRound()) {
-				const Json::Value& value = source[std::string_view(option.Name)];
-				if (!value.isNull()) {
+				const JsonValue& value = source[option.Name];
+				if (!value.IsNull()) {
 					option.Read(value, entry);
 				}
 			}
 		}
+		return true;
+	}
+
+	bool ServerOption::TryGetBool(const JsonValue& value, bool& result)
+	{
+		double number;
+		if (value.TryGet(number)) {
+			result = (number != 0.0);
+			return true;
+		}
+		return value.TryGet(result);
+	}
+
+	bool ServerOption::TryGetInteger(const JsonValue& value, std::int64_t& result)
+	{
+		bool isSet;
+		double number;
+		if (value.TryGet(result)) {
+			return true;
+		}
+		if (value.TryGet(isSet)) {
+			result = (isSet ? 1 : 0);
+			return true;
+		}
+		// Larger numbers can't be converted
+		if (!value.TryGet(number) || number <= double(INT64_MIN) || number >= -double(INT64_MIN)) {
+			return false;
+		}
+		result = std::int64_t(number);
 		return true;
 	}
 

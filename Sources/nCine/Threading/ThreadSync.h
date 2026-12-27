@@ -59,9 +59,8 @@ namespace nCine
 	/**
 		@brief Condition variable for thread synchronization
 		
-		The Windows implementation is based on the *TinyThread++* library; see
-		http://www.cs.wustl.edu/~schmidt/win32-cv-1.html for the underlying technique.
-		Non-copyable.
+		Wraps a native condition variable on Windows and a `pthread_cond_t` otherwise. A thread can also wake up on its own,
+		so the condition has to be checked again after every wait. Non-copyable.
 	*/
 	class CondVariable
 	{
@@ -81,11 +80,7 @@ namespace nCine
 
 	private:
 #if defined(DEATH_TARGET_WINDOWS)
-		HANDLE _events[2];
-		unsigned int _waitersCount;
-		CRITICAL_SECTION _waitersCountLock;
-
-		void WaitEvents();
+		CONDITION_VARIABLE _handle;
 #else
 		pthread_cond_t _cond;
 #endif

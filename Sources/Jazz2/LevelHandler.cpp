@@ -32,7 +32,7 @@
 #include "Actors/Environment/IceBlock.h"
 
 #if defined(WITH_PHYSICS_PROBE)
-#	include "Tests/PhysicsProbe.h"
+#	include "Tests/Physics/PhysicsProbe.h"
 #endif
 #if defined(WITH_EDITOR)
 #	include "Editor/Runtime/PlayTestDebug.h"

@@ -37,6 +37,19 @@ set(HEADERS
 	${NCINE_SOURCE_DIR}/Shared/Core/I18n.h
 	${NCINE_SOURCE_DIR}/Shared/Core/ITraceSink.h
 	${NCINE_SOURCE_DIR}/Shared/Core/Logger.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Json.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonDocument.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonEditor.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonLinesReader.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonReader.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonValue.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonWriter.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonBuffer.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonGetters.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonNumbers.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonParser.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonScanner.h
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonScanner.inl
 	${NCINE_SOURCE_DIR}/Shared/Cryptography/Sha256.h
 	${NCINE_SOURCE_DIR}/Shared/Cryptography/xxHash.h
 	${NCINE_SOURCE_DIR}/Shared/IO/AndroidAssetStream.h
@@ -59,18 +72,6 @@ set(HEADERS
 )
 
 list(APPEND HEADERS
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/allocator.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/assertions.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/config.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/forwards.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/json.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/json_features.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/json_tool.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/json_valueiterator.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/reader.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/value.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/version.h
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/writer.h
 	${NCINE_SOURCE_DIR}/Dependencies/parallel_hashmap/phmap.h
 	${NCINE_SOURCE_DIR}/Dependencies/parallel_hashmap/phmap_base.h
 	${NCINE_SOURCE_DIR}/Dependencies/parallel_hashmap/phmap_bits.h
@@ -526,6 +527,7 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterMath.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterRef.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterString.h
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegularExpression.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptActorWrapper.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptDebugger.h
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptInspector.h
@@ -585,9 +587,7 @@ list(APPEND HEADERS
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/Tweening.h
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/WidgetSection.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/AtomicFile.h
-	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonAccess.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonFile.h
-	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonTextUpdater.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipArchive.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipFormat.h
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipWriter.h

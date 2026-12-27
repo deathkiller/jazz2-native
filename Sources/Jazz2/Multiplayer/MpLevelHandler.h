@@ -999,7 +999,7 @@ namespace Jazz2::Multiplayer
 		std::uint32_t _serverTriggersInTick;
 		Threading::Spinlock _lock;
 		bool _suppressRemoting; // Server: if true, actor will not be automatically remoted to other players
-		std::atomic<bool> _ignorePackets;	// Also read by the network thread and by the threads that stream assets
+		std::shared_ptr<std::atomic<bool>> _ignorePackets;	// Also read by the network thread, and by the threads that stream assets, which can outlive the level
 		bool _controllableExternal;
 		bool _autoWeightTreasure;
 		VoteType _activePoll;

@@ -100,6 +100,8 @@ asCCompiler::asCCompiler(asCScriptEngine *_engine) : byteCode(_engine)
 	isCompilingDefaultArg      = false;
 	isProcessingDeferredParams = false;
 	noCodeOutput               = 0;
+	defaultArgDepth            = 0; // Death™
+	numNestedDefaultArgs       = 0; // Death™
 }
 
 asCCompiler::~asCCompiler()
@@ -2629,6 +2631,15 @@ int asCCompiler::CompileDefaultAndNamedArgs(asCScriptNode *node, asCArray<asCExp
 		if (n >= (int)func->defaultArgs.GetLength()) { asASSERT(func->IsVariadic()); continue; }
 		if( func->defaultArgs[n] == 0 ) { anyErrors = true; continue; }
 
+		// Death™
+		numNestedDefaultArgs = (defaultArgDepth == 0 ? 0 : numNestedDefaultArgs + 1);
+		if( numNestedDefaultArgs > MaxNestedDefaultArgs )
+		{
+			Error(TXT_NESTED_TOO_DEEP, node);
+			anyErrors = true;
+			break;
+		}
+
 		// Parse the default arg string
 		asCParser parser(builder);
 		asCScriptCode *code = builder->FindOrAddCode("default arg", func->defaultArgs[n]->AddressOf(), func->defaultArgs[n]->GetLength());
@@ -2657,7 +2668,9 @@ int asCCompiler::CompileDefaultAndNamedArgs(asCScriptNode *node, asCArray<asCExp
 		outFunc->nameSpace = func->nameSpace;
 
 		asCExprContext expr(engine);
+		defaultArgDepth++; // Death™
 		r = CompileExpression(arg, &expr);
+		defaultArgDepth--; // Death™
 
 		// Restore the namespace
 		outFunc->nameSpace = origNameSpace;
@@ -4480,6 +4493,8 @@ void asCCompiler::CompileStatement(asCScriptNode *statement, bool *hasReturn, as
 	if( statement->nodeType != snExpressionStatement || statement->firstChild )
 		*hasReturn = false;
 
+	if( IsOverLimit(statement) ) return; // Death™
+
 	if (statement->nodeType == snStatementBlock)
 		CompileStatementBlock(statement, true, hasReturn, bc);
 	else if (statement->nodeType == snIf)
@@ -6212,6 +6227,17 @@ void asCCompiler::CompileReturnStatement(asCScriptNode *rnode, asCByteCode *bc)
 			for( asUINT n = 0; n < usedVars.GetLength(); n++ )
 			{
 				int var = GetVariableSlot(usedVars[n]);
+
+				// Death™: The same goes for objects and handles in parameters, they are released before the expression is evaluated too
+				sVariable *param = (var == -1 && usedVars[n] <= 0 ? variables->GetVariableByOffset(usedVars[n]) : 0);
+				if( param && !param->type.IsReference() && (param->type.IsObject() || param->type.IsFuncdef()) &&
+					!(param->type.GetTypeInfo()->flags & asOBJ_NOCOUNT) )
+				{
+					ProcessDeferredParams(&expr);
+					Error(TXT_REF_CANT_BE_RETURNED_LOCAL_VARS, rnode);
+					return;
+				}
+
 				if( var != -1 )
 				{
 					asCDataType dt = variableAllocations[var];
@@ -10275,6 +10301,13 @@ int asCCompiler::DoAssignment(asCExprContext *ctx, asCExprContext *lctx, asCExpr
 
 int asCCompiler::CompileAssignment(asCScriptNode *expr, asCExprContext *ctx)
 {
+	// Death™
+	if( IsOverLimit(expr) )
+	{
+		ctx->type.SetDummy();
+		return -1;
+	}
+
 	asASSERT(expr->nodeType == snAssignment);
 
 	asCScriptNode *lexpr = expr->firstChild;
@@ -10881,6 +10914,13 @@ int asCCompiler::CompileExpressionTerm(asCScriptNode *node, asCExprContext *ctx)
 {
 	// Shouldn't send any byte code
 	asASSERT(ctx->bc.GetLastInstr() == -1);
+
+	// Death™
+	if( IsOverLimit(node) )
+	{
+		ctx->type.SetDummy();
+		return -1;
+	}
 
 	// Check if this is an initialization of a temp object with an initialization list
 	if (node->firstChild )

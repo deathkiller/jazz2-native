@@ -22,8 +22,6 @@
 #include "../../nCine/Base/Algorithms.h"
 #include "../../nCine/Base/Random.h"
 
-#include <jsoncpp/json.h>
-
 #include <float.h>
 #include <cstring>
 
@@ -56,75 +54,116 @@ namespace Jazz2::Multiplayer
 {
 	namespace
 	{
-		void ReadAccessList(const Json::Value& source, HashMap<String, String>& list)
+		// IDs are only compared as they are, one typed in lowercase wouldn't ban anybody
+		String ToPlayerId(StringView key)
 		{
-			for (auto it = source.begin(); it != source.end(); ++it) {
-				std::string_view key = it.name();
-				if (key.empty()) {
+			String uniquePlayerId;
+			if (!ServerAdministration::TryParsePlayerId(key.trimmed(), uniquePlayerId)) {
+				LOGW("\"{}\" is not an ID of a player, it has no effect", key);
+				uniquePlayerId = key;
+			}
+			return uniquePlayerId;
+		}
+
+		// The same in the file itself, so an entry can be changed or removed by its ID
+		void NormalizePlayerIds(JsonValue& root)
+		{
+			for (StringView listName : { "AdminUniquePlayerIDs"_s, "WhitelistedUniquePlayerIDs"_s, "BannedUniquePlayerIDs"_s, "MutedUniquePlayerIDs"_s }) {
+				JsonValue* list = root.Find(listName);
+				if (list == nullptr || !list->IsObject()) {
 					continue;
 				}
-				if (it->isNull()) {
-					// Cancels an entry of an included file
-					list.erase(String(key));
-				} else {
-					std::string_view value;
-					it->get(value);
-					list[String(key)] = String(value);
+				// The last entry of a player counts, the same as when the list is read
+				JsonValue normalized = JsonValue::MakeObject(list->Size());
+				bool isChanged = false;
+				for (auto [name, value] : list->GetMembers()) {
+					String uniquePlayerId;
+					if (!ServerAdministration::TryParsePlayerId(name.trimmed(), uniquePlayerId)) {
+						uniquePlayerId = name;
+					}
+					isChanged |= (name != uniquePlayerId);
+					normalized.Set(uniquePlayerId, value);
+				}
+				if (isChanged) {
+					*list = Death::move(normalized);
 				}
 			}
 		}
 
-		void ReadListedAdmins(const Json::Value& source, HashMap<String, String>& list)
+		void ReadAccessList(const JsonValue& source, HashMap<String, String>& list)
 		{
-			for (auto it = source.begin(); it != source.end(); ++it) {
-				std::string_view key = it.name();
+			for (auto [key, value] : source.GetMembers()) {
 				if (key.empty()) {
 					continue;
 				}
-				std::string_view rights;
-				if (it->get(rights) == Json::SUCCESS) {
-					list[String(key)] = String(rights);
+				if (value.IsNull()) {
+					// Cancels an entry of an included file
+					list.erase(ToPlayerId(key));
+				} else {
+					list[ToPlayerId(key)] = value.AsString();
+				}
+			}
+		}
+
+		void ReadListedAdmins(const JsonValue& source, HashMap<String, String>& list)
+		{
+			for (auto [key, value] : source.GetMembers()) {
+				if (key.empty()) {
+					continue;
+				}
+				StringView rights;
+				if (value.TryGet(rights)) {
+					list[ToPlayerId(key)] = rights;
 					continue;
 				}
 				// Null cancels an entry of an included file
-				list.erase(String(key));
-				if (!it->isNull()) {
+				list.erase(ToPlayerId(key));
+				if (!value.IsNull()) {
 					// An empty text means all rights, nobody can get them by a mistake
-					LOGW("Admin \"{}\" is ignored, because the rights aren't a text", StringView(key));
+					LOGW("Admin \"{}\" is ignored, because the rights aren't a text", key);
 				}
 			}
 		}
 
-		void ReadAccessList(const Json::Value& source, HashMap<String, AccessEntry>& list)
+		void ReadAccessList(const JsonValue& source, HashMap<String, AccessEntry>& list)
 		{
-			for (auto it = source.begin(); it != source.end(); ++it) {
-				std::string_view key = it.name();
-				if (it->isNull()) {
-					list.erase(String(key));
-				} else if (!key.empty()) {
-					list[String(key)] = AccessEntry::Read(*it);
+			for (auto [key, value] : source.GetMembers()) {
+				if (key.empty()) {
+					continue;
+				}
+				if (value.IsNull()) {
+					list.erase(ToPlayerId(key));
+				} else {
+					list[ToPlayerId(key)] = AccessEntry::Read(value);
 				}
 			}
 		}
 
-		void ReadBannedAddresses(const Json::Value& source, SmallVector<BannedAddress, 0>& list)
+		void ReadBannedAddresses(const JsonValue& source, SmallVector<BannedAddress, 0>& list)
 		{
-			for (auto it = source.begin(); it != source.end(); ++it) {
-				String key = StringView(std::string_view(it.name())).trimmed();
-				for (std::size_t i = 0; i < list.size(); i++) {
+			// Only an included file can have the same address, thousands of them would take a while otherwise
+			std::size_t includedCount = list.size();
+			for (auto [name, value] : source.GetMembers()) {
+				if (source.Find(name) != &value) {
+					// The last one counts if it's there more times
+					continue;
+				}
+				String key = name.trimmed();
+				for (std::size_t i = 0; i < includedCount; i++) {
 					if (list[i].Key == key) {
 						list.erase(&list[i]);
+						includedCount--;
 						break;
 					}
 				}
-				if (key.empty() || it->isNull()) {
+				if (key.empty() || value.IsNull()) {
 					continue;
 				}
 
 				BannedAddress address;
 				address.Key = key;
 				address.IsValid = AddressRange::TryParse(key, address.Range);
-				address.Entry = AccessEntry::Read(*it);
+				address.Entry = AccessEntry::Read(value);
 				if (!address.IsValid) {
 					LOGW("Banned address \"{}\" is not an address nor a range of them, nobody is banned by it", key);
 				}
@@ -132,16 +171,16 @@ namespace Jazz2::Multiplayer
 			}
 		}
 
-		void ReadAnnouncements(const Json::Value& source, SmallVector<Announcement, 0>& list)
+		void ReadAnnouncements(const JsonValue& source, SmallVector<Announcement, 0>& list)
 		{
-			if (!source.isArray()) {
+			if (!source.IsArray()) {
 				return;
 			}
 			list.clear();
-			for (std::uint32_t i = 0; i < source.size(); i++) {
+			for (std::uint32_t i = 0; i < source.Size(); i++) {
 				Announcement announcement;
 				String error;
-				if (Announcement::TryRead(source[Json::ArrayIndex(i)], announcement, error)) {
+				if (Announcement::TryRead(source[i], announcement, error)) {
 					list.push_back(Death::move(announcement));
 				} else {
 					LOGW("Announcement {} is ignored, because {}", i + 1, error);
@@ -149,10 +188,10 @@ namespace Jazz2::Multiplayer
 			}
 		}
 
-		void ReadAdminGroups(const Json::Value& source, SmallVector<AdminGroup, 0>& groups)
+		void ReadAdminGroups(const JsonValue& source, SmallVector<AdminGroup, 0>& groups)
 		{
-			for (auto it = source.begin(); it != source.end(); ++it) {
-				String name = StringView(std::string_view(it.name())).trimmed();
+			for (auto [key, groupValue] : source.GetMembers()) {
+				String name = key.trimmed();
 				if (name.empty() || name.size() > ServerAdministration::MaxGroupNameLength || IsAdminRightName(name)) {
 					LOGW("Admin group \"{}\" is ignored, because its name is not allowed", name);
 					continue;
@@ -165,24 +204,24 @@ namespace Jazz2::Multiplayer
 						break;
 					}
 				}
-				if (!it->isObject()) {
+				if (!groupValue.IsObject()) {
 					continue;
 				}
 
 				AdminGroup group;
 				group.Name = name;
-				std::string_view value;
-				if ((*it)["Rights"].get(value) == Json::SUCCESS && !TryParseAdminRights(value, group.Rights)) {
-					LOGW("Admin group \"{}\" has unknown rights \"{}\"", name, StringView(value));
+				StringView value;
+				if (groupValue.TryGet("Rights"_s, value) && !TryParseAdminRights(value, group.Rights)) {
+					LOGW("Admin group \"{}\" has unknown rights \"{}\"", name, value);
 				}
-				if ((*it)["Password"].get(value) == Json::SUCCESS && !value.empty()) {
+				if (groupValue.TryGet("Password"_s, value) && !value.empty()) {
 					if (value.size() >= IdentityKey::MinPasswordLength && value.size() <= IdentityKey::MaxPasswordLength) {
 						group.Password = value;
 					} else {
 						LOGW("Password of admin group \"{}\" is ignored, it has to have {} to {} characters", name,
 							std::uint32_t(IdentityKey::MinPasswordLength), std::uint32_t(IdentityKey::MaxPasswordLength));
 					}
-				} else if ((*it)["Key"].get(value) == Json::SUCCESS && !value.empty()) {
+				} else if (groupValue.TryGet("Key"_s, value) && !value.empty()) {
 					group.HasKey = IdentityKey::TryParseKey(value, group.Key);
 					if (!group.HasKey) {
 						LOGW("Key of admin group \"{}\" is not valid", name);
@@ -211,16 +250,28 @@ namespace Jazz2::Multiplayer
 		: IsAuthenticated(false), JoinAnnounced(false), Rights(AdminRights::None), RefusesAdmin(false), HasAdminKey(false),
 			AdminKey{}, AdminLoginMs(0), OpenAdminPage(AdminPage::None), WantsAdminPlayers(false), AdminSnapshotMs(0), AdminConfigRevision(0), AdminNextActionMs(0), EnableLedgeClimb(false), ScriptsDisabled(false), VotedYes(false),
 			PreferredPlayerType(PlayerType::None), FurColor(0), Points(0), ClientID(0), LevelState(PeerLevelState::Unknown), Player(nullptr),
-			LastUpdated(0), LastReceivedMs(0), PacketRateBytes(0), PacketRateHasUpload(false), IsUploading(false), FloodedSeconds(0), ChatTokens(0.0f), ChatUpdatedMs(0),
-			IdleElapsedFrames(0.0f), JoinCooldownFrames(0.0f), RespawnCooldownFrames(0.0f), IsSpectating(SpectateMode::None),
+			LastUpdated(0), LastReceivedMs(0), PacketRateBytes(0), PacketRateHasUpload(false), IsUploading(false), FloodedSeconds(0),
+			IdleElapsedFrames(0.0f), LoadingElapsedFrames(0.0f), JoinCooldownFrames(0.0f), RespawnCooldownFrames(0.0f), IsSpectating(SpectateMode::None),
 			CarryOver{}, HasCarryOver(false)
 	{
 		// The per-round game-mode statistics and team assignment are initialized by the MpPlayerState base constructor
 	}
 
+	bool PacketBudget::TryTake(float max, float perSec, std::uint64_t nowMs)
+	{
+		std::uint64_t elapsedMs = (nowMs > UpdatedMs ? nowMs - UpdatedMs : 0);
+		Tokens = (UpdatedMs == 0 ? max : std::min(Tokens + elapsedMs * perSec / 1000.0f, max));
+		UpdatedMs = std::max(UpdatedMs, nowMs);
+		if (Tokens < 1.0f) {
+			return false;
+		}
+		Tokens -= 1.0f;
+		return true;
+	}
+
 	NetworkManager::NetworkManager()
 		: _expectedServerId{}, _unconfirmedServerId{}, _hasExpectedServerId(false), _hasUnconfirmedServer(false), _connectionNotices(ConnectionNotices::None),
-			_serverPublicKey{}, _pendingAdminSeed{}, _hasPendingAdminSeed(false), _defaultPort(0), _lastClientID(0), _levelScriptOffered(false)
+			_serverPublicKey{}, _pendingAdminSeed{}, _hasPendingAdminSeed(false), _wantsAdminLogin(false), _defaultPort(0), _lastClientID(0), _levelScriptOffered(false)
 	{
 	}
 
@@ -236,9 +287,8 @@ namespace Jazz2::Multiplayer
 
 	NetworkManager::~NetworkManager()
 	{
-		if (_adminClient != nullptr) {
-			_adminClient->Detach();
-		}
+		// The base class does it too, but only its own part
+		NetworkManager::Dispose();
 
 		auto& resolver = ContentResolver::Get();
 		resolver.OverridePathHandler(nullptr);
@@ -350,6 +400,14 @@ namespace Jazz2::Multiplayer
 		}
 
 		NetworkManagerBase::Dispose();
+
+#if defined(WITH_THREADS)
+		// They finish by themselves, because the server doesn't listen anymore
+		for (Thread& thread : _threads) {
+			thread.Join();
+		}
+		_threads.clear();
+#endif
 	}
 
 	ServerConfiguration& NetworkManager::GetServerConfiguration() const
@@ -506,13 +564,16 @@ namespace Jazz2::Multiplayer
 		return true;
 	}
 
-	bool NetworkManager::ChangeAccess(Function<void(Json::Value&)>&& change)
+	bool NetworkManager::ChangeAccess(Function<void(JsonValue&)>&& change)
 	{
 		// Nothing is written if it couldn't be used then
 		if (_serverConfig->FilePath.empty() || (fs::FileExists(fs::CombinePath(PreferencesCache::GetDirectory(), _serverConfig->FilePath)) && ReloadConfigurationFiles() == nullptr)) {
 			return false;
 		}
-		ServerConfigResult result = ServerConfigStore::Change(_serverConfig->FilePath, Death::move(change));
+		ServerConfigResult result = ServerConfigStore::Change(_serverConfig->FilePath, [&change](JsonValue& root) {
+			NormalizePlayerIds(root);
+			change(root);
+		});
 		if (result != ServerConfigResult::Saved && result != ServerConfigResult::Unchanged) {
 			return false;
 		}
@@ -524,7 +585,7 @@ namespace Jazz2::Multiplayer
 		return true;
 	}
 
-	ServerConfigResult NetworkManager::ChangeConfiguration(Function<void(Json::Value&)>&& change, bool& isRoundAffected)
+	ServerConfigResult NetworkManager::ChangeConfiguration(Function<void(JsonValue&)>&& change, bool& isRoundAffected)
 	{
 		isRoundAffected = false;
 		if (_serverConfig->FilePath.empty()) {
@@ -683,17 +744,13 @@ namespace Jazz2::Multiplayer
 		}
 
 		// Apply webhook-related changes
-		if (_webhook != nullptr && !_serverConfig->WebhookUrl.empty()) {
+		if (_webhook != nullptr) {
+			// It stays also without an address, because releasing it waits until what it's sending right now is sent
 			_webhook->UpdateConfiguration();
-		} else {
-			std::shared_ptr<WebhookClient> webhook;
-			if (!_serverConfig->WebhookUrl.empty() && GetState() == NetworkState::Listening) {
-				webhook = std::make_shared<WebhookClient>(this);
-			}
-			// The previous one is released after the lock, it waits for its thread
+		} else if (!_serverConfig->WebhookUrl.empty() && GetState() == NetworkState::Listening) {
+			auto webhook = std::make_shared<WebhookClient>(this);
 			std::unique_lock<Spinlock> l(_lock);
-			std::swap(_webhook, webhook);
-			l.unlock();
+			_webhook = Death::move(webhook);
 		}
 
 		KickBannedPeers();
@@ -851,15 +908,15 @@ namespace Jazz2::Multiplayer
 		bool result = ServerConfigStore::Load(path, saved.Files, serverConfig.IsIncomplete);
 		for (const ConfigurationFile& file : saved.Files) {
 			LOGI("Loaded configuration from \"{}\"{}", file.Path, &file == &saved.Files.back() ? "" : " because of $include directive");
-			const Json::Value& content = file.Content;
+			const JsonValue& content = file.Content;
 			ServerOption::ReadAll(content, serverConfig);
-			ReadAdminGroups(content["AdminGroups"], serverConfig.AdminGroups);
-			ReadListedAdmins(content["AdminUniquePlayerIDs"], serverConfig.AdminUniquePlayerIDs);
-			ReadAccessList(content["WhitelistedUniquePlayerIDs"], serverConfig.WhitelistedUniquePlayerIDs);
-			ReadAccessList(content["BannedUniquePlayerIDs"], serverConfig.BannedUniquePlayerIDs);
-			ReadBannedAddresses(content["BannedIPAddresses"], serverConfig.BannedIPAddresses);
-			ReadAccessList(content["MutedUniquePlayerIDs"], serverConfig.MutedUniquePlayerIDs);
-			ReadAnnouncements(content["Announcements"], serverConfig.Announcements);
+			ReadAdminGroups(content["AdminGroups"_s], serverConfig.AdminGroups);
+			ReadListedAdmins(content["AdminUniquePlayerIDs"_s], serverConfig.AdminUniquePlayerIDs);
+			ReadAccessList(content["WhitelistedUniquePlayerIDs"_s], serverConfig.WhitelistedUniquePlayerIDs);
+			ReadAccessList(content["BannedUniquePlayerIDs"_s], serverConfig.BannedUniquePlayerIDs);
+			ReadBannedAddresses(content["BannedIPAddresses"_s], serverConfig.BannedIPAddresses);
+			ReadAccessList(content["MutedUniquePlayerIDs"_s], serverConfig.MutedUniquePlayerIDs);
+			ReadAnnouncements(content["Announcements"_s], serverConfig.Announcements);
 		}
 		// Only then, so it inherits the options of the root file also if it comes from an included one
 		for (const ConfigurationFile& file : saved.Files) {
@@ -1240,36 +1297,16 @@ namespace Jazz2::Multiplayer
 
 	bool NetworkManager::CheckLoginAllowed(StringView address)
 	{
-		constexpr std::uint32_t MaxFailedLogins = 5;
-		constexpr std::uint64_t FailedLoginsWindowMs = 60 * 1000;
-
 		std::uint64_t nowMs = TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency();
 		std::unique_lock<Spinlock> l(_lock);
-		SmallVector<String, 0> expired;
-		for (auto& [failedAddress, failedLogins] : _failedLogins) {
-			if (nowMs - failedLogins.WindowStartMs >= FailedLoginsWindowMs) {
-				expired.push_back(failedAddress);
-			}
-		}
-		for (const String& failedAddress : expired) {
-			_failedLogins.erase(failedAddress);
-		}
-
-		auto it = _failedLogins.find(String::nullTerminatedView(address));
-		return (it == _failedLogins.end() || it->second.Count < MaxFailedLogins);
+		return _connectionLimiter.IsLoginAllowed(address, nowMs);
 	}
 
 	void NetworkManager::ReportFailedLogin(StringView address)
 	{
-		if (IsPrivateAddress(address)) {
-			// It can belong to all players, see IsPrivateAddress()
-			return;
-		}
-
 		std::uint64_t nowMs = TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency();
 		std::unique_lock<Spinlock> l(_lock);
-		auto [it, inserted] = _failedLogins.emplace(String(address), FailedLogins{ nowMs, 0 });
-		it->second.Count++;
+		_connectionLimiter.AddFailedLogin(address, nowMs);
 	}
 
 	bool NetworkManager::IsSecurePacket(bool fromServer, std::uint8_t packetType)
@@ -1362,6 +1399,25 @@ namespace Jazz2::Multiplayer
 			SendSecure({}, _serverChannel, packetType, data);
 		}
 	}
+
+	void NetworkManager::SendPrivate(const Peer& peer, const PeerDescriptor& peerDesc, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
+	{
+		if (GetPeerDescriptor(peer).get() == &peerDesc) {
+			SendSecure(peer, peerDesc.Channel, packetType, data);
+		}
+	}
+
+#if defined(WITH_THREADS)
+	void NetworkManager::AddThread(Thread&& thread)
+	{
+		for (std::size_t i = _threads.size(); i > 0; i--) {
+			if (!_threads[i - 1].IsRunning()) {
+				_threads.eraseUnordered(i - 1);
+			}
+		}
+		_threads.push_back(Death::move(thread));
+	}
+#endif
 
 	bool NetworkManager::DecryptPacket(bool fromServer, SecureChannel* channel, std::uint8_t& packetType, ArrayView<const std::uint8_t>& data, Array<std::uint8_t>& buffer)
 	{
@@ -1488,6 +1544,7 @@ namespace Jazz2::Multiplayer
 			_hasPendingAdminSeed = true;
 			ConnectionHandshake::WriteAdminLogin(packet, *_serverChannel, IdentityKey(_pendingAdminSeed));
 		}
+		_wantsAdminLogin = true;
 		SendTo(AllPeers, NetworkChannel::Main, (std::uint8_t)ClientPacketType::AdminRequest, packet);
 		return true;
 	}
@@ -1514,6 +1571,14 @@ namespace Jazz2::Multiplayer
 		AdminRights rights = AdminRights(packet.ReadVariableUint32()) & AdminRights::All;
 		if (auto peerDesc = GetPeerDescriptor(LocalPeer)) {
 			peerDesc->Rights = rights;
+		}
+
+		if (result == AdminLoginResult::NotAdmin && !_wantsAdminLogin) {
+			// The player is asked for the password then, a server can't do that by itself
+			return false;
+		}
+		if (result != AdminLoginResult::Unknown) {
+			_wantsAdminLogin = false;
 		}
 
 		const Uuid& serverId = _serverConfig->UniqueServerID;
@@ -1551,18 +1616,9 @@ namespace Jazz2::Multiplayer
 		return DecryptPacket(true, _serverChannel.get(), packetType, data, buffer);
 	}
 
-	bool NetworkManager::IsPrivateAddress(StringView address)
+	String NetworkManager::GetSuspectNetwork(StringView address)
 	{
-		// Behind a proxy or in a container, all players can have the same one of these
-		if (address.hasPrefix("127."_s) || address.hasPrefix("10."_s) || address.hasPrefix("192.168."_s) || address.hasPrefix("169.254."_s)) {
-			return true;
-		}
-		if (address.hasPrefix("172."_s)) {
-			std::uint32_t second = stou32(address.data() + 4, address.exceptPrefix(4).partition('.')[0].size());
-			return (second >= 16 && second <= 31);
-		}
-		StringView address6 = (address.hasPrefix('[') ? address.exceptPrefix(1) : address);
-		return (address6.hasPrefix("::1"_s) || address6.hasPrefix("fe80:"_s) || address6.hasPrefix("fc"_s) || address6.hasPrefix("fd"_s));
+		return (ConnectionLimiter::IsPrivateAddress(address) ? String{} : ConnectionLimiter::GetNetwork(address));
 	}
 
 	bool NetworkManager::IsKickedOff(Reason reason)
@@ -1594,17 +1650,26 @@ namespace Jazz2::Multiplayer
 				return Reason::Banned;
 			}
 
-			// Enough for everybody behind a shared address, but nobody can take all the places alone
-			constexpr std::uint32_t MaxPeersPerAddress = 16;
-			std::uint32_t sameAddressCount = 0;
-			for (auto& [otherPeer, otherPeerDesc] : GetPeers()) {
-				if (otherPeerDesc->RemotePeer && otherPeerDesc->RemoteAddress == address) {
-					sameAddressCount++;
+			if (!ConnectionLimiter::IsPrivateAddress(address)) {
+				// Enough for everybody behind a shared address, but nobody can take all the places alone
+				constexpr std::uint32_t MaxPeersPerNetwork = 16;
+				String network = ConnectionLimiter::GetNetwork(address);
+				std::uint32_t sameNetworkCount = 0;
+				for (auto& [otherPeer, otherPeerDesc] : GetPeers()) {
+					if (otherPeerDesc->RemotePeer && ConnectionLimiter::GetNetwork(otherPeerDesc->RemoteAddress) == network) {
+						sameNetworkCount++;
+					}
 				}
-			}
-			if (sameAddressCount >= MaxPeersPerAddress && !IsPrivateAddress(address)) {
-				LOGW("Peer kicked \"<unknown>\" [{}] ({}): Too many connections from the same address", peer, address);
-				return Reason::ServerIsFull;
+				std::uint64_t nowMs = TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency();
+				l.lock();
+				ConnectionLimit limit = _connectionLimiter.AddConnection(address, nowMs);
+				l.unlock();
+				if (limit != ConnectionLimit::Allowed || sameNetworkCount >= MaxPeersPerNetwork) {
+					if (limit != ConnectionLimit::RefusedAgain) {
+						LOGW("Peer kicked \"<unknown>\" [{}] ({}): Too many connections from the same address", peer, address);
+					}
+					return Reason::ServerIsFull;
+				}
 			}
 		}
 
@@ -1791,8 +1856,7 @@ namespace Jazz2::Multiplayer
 
 		float retentionSecs = std::max(KickWindowSecs, (float)(_serverConfig != nullptr ? _serverConfig->AntiCheatBanTimeSecs : 0));
 		String uniquePlayerId = UuidToString(peerDesc.UniquePlayerID);
-		// It can belong to all players, see IsPrivateAddress()
-		StringView address = (IsPrivateAddress(peerDesc.RemoteAddress) ? StringView{} : StringView{peerDesc.RemoteAddress});
+		String network = GetSuspectNetwork(peerDesc.RemoteAddress);
 
 		std::unique_lock<Spinlock> l(_lock);
 
@@ -1811,7 +1875,7 @@ namespace Jazz2::Multiplayer
 		// Another player ID is easy to get, so previous kicks from the same address count too
 		std::uint32_t kickCount = 0;
 		for (const auto& record : _suspicionRecords) {
-			if ((record.UniquePlayerID == uniquePlayerId || (!address.empty() && record.Address == address)) &&
+			if ((record.UniquePlayerID == uniquePlayerId || (!network.empty() && record.Network == network)) &&
 				record.KickCount > 0 && record.KickedSince.GetSecondsSince() <= KickWindowSecs) {
 				kickCount = std::max(kickCount, record.KickCount);
 			}
@@ -1825,7 +1889,7 @@ namespace Jazz2::Multiplayer
 			record = &_suspicionRecords.emplace_back();
 		}
 		record->UniquePlayerID = Death::move(uniquePlayerId);
-		record->Address = address;
+		record->Network = Death::move(network);
 		record->Suspicion = suspicion;
 		record->Since = TimeStamp::Now();
 		if (kicked) {
@@ -1848,12 +1912,11 @@ namespace Jazz2::Multiplayer
 		}
 
 		std::int32_t banTimeSecs = _serverConfig->AntiCheatBanTimeSecs;
-		// It can belong to all players, see IsPrivateAddress()
-		StringView address = (IsPrivateAddress(peerDesc.RemoteAddress) ? StringView{} : StringView{peerDesc.RemoteAddress});
+		String network = GetSuspectNetwork(peerDesc.RemoteAddress);
 		float suspicion = 0.0f;
 		for (const auto& record : _suspicionRecords) {
 			bool isSamePlayer = (record.UniquePlayerID == uniquePlayerId);
-			if (!isSamePlayer && (address.empty() || record.Address != address)) {
+			if (!isSamePlayer && (network.empty() || record.Network != network)) {
 				continue;
 			}
 			if (banTimeSecs > 0 && record.KickCount >= BanKickCount && record.KickedSince.GetSecondsSince() < banTimeSecs) {

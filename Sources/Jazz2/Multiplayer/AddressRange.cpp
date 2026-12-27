@@ -167,6 +167,12 @@ namespace Jazz2::Multiplayer
 		} else {
 			// The scope is only a name of an interface of this machine
 			if (StringView scope = value.find('%')) {
+				for (char c : value.suffix(scope.end())) {
+					bool isAllowed = ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' || c == '_' || c == '.');
+					if (!isAllowed) {
+						return false;
+					}
+				}
 				value = value.prefix(scope.begin());
 			}
 			if (!TryParseIPv6(value, result._bytes.data())) {

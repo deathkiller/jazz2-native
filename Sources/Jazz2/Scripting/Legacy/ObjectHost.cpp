@@ -3513,21 +3513,6 @@ namespace Jazz2::Scripting::Legacy
 		return anyPlayer;
 	}
 
-	namespace
-	{
-		void LogBehaviorException(asIScriptContext* ctx)
-		{
-#if defined(DEATH_TRACE)
-			int column = 0; const char* sectionName = nullptr;
-			std::int32_t line = ctx->GetExceptionLineNumber(&column, &sectionName);
-			__DEATH_TRACE(TraceLevel::Error, "AngelScript!", "An exception \"{}\" occurred in \"{}\" (called from \"{}:{}({})\")",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration(), sectionName, line, column);
-#else
-			static_cast<void>(ctx);
-#endif
-		}
-	}
-
 	bool ScriptObjectHost::PrepareBehavior(asIScriptContext* ctx, asIScriptFunction* function)
 	{
 		std::int32_t r = ctx->Prepare(function);
@@ -3602,7 +3587,7 @@ namespace Jazz2::Scripting::Legacy
 			canvas->DrawShift = previousDrawShift;
 		}
 		if (r == asEXECUTION_EXCEPTION) {
-			LogBehaviorException(ctx);
+			ScriptLoader::LogException(ctx);
 		}
 		if (watched) {
 			ctx->ClearLineCallback();
@@ -3633,7 +3618,7 @@ namespace Jazz2::Scripting::Legacy
 			if (r == asEXECUTION_FINISHED) {
 				solid = (ctx->GetReturnByte() != 0);
 			} else if (r == asEXECUTION_EXCEPTION) {
-				LogBehaviorException(ctx);
+				ScriptLoader::LogException(ctx);
 			}
 		}
 		instance->Release();
@@ -3675,7 +3660,7 @@ namespace Jazz2::Scripting::Legacy
 				std::int32_t r = ctx->Execute();
 				bool handled = (r == asEXECUTION_FINISHED && ctx->GetReturnByte() != 0);
 				if (r == asEXECUTION_EXCEPTION) {
-					LogBehaviorException(ctx);
+					ScriptLoader::LogException(ctx);
 				}
 				if (handled) {
 					instance->Release();
@@ -3695,7 +3680,7 @@ namespace Jazz2::Scripting::Legacy
 			ctx->SetArgObject(2, player);
 			ctx->SetArgDWord(3, std::uint32_t(force));
 			if (ctx->Execute() == asEXECUTION_EXCEPTION) {
-				LogBehaviorException(ctx);
+				ScriptLoader::LogException(ctx);
 			}
 			called = true;
 		}
@@ -4153,7 +4138,8 @@ namespace Jazz2::Scripting
 	{
 		if (slot >= 1 && slot <= 9) {
 			_weaponSprites[slot - 1][powered ? 1 : 0][0] = firstFrame;
-			_weaponSprites[slot - 1][powered ? 1 : 0][1] = frameCount;
+			// All of them are gone through whenever the icon is drawn, no animation has nearly so many
+			_weaponSprites[slot - 1][powered ? 1 : 0][1] = std::min<std::uint32_t>(frameCount, 256);
 		}
 	}
 

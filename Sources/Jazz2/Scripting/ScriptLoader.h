@@ -173,6 +173,8 @@ namespace Jazz2::Scripting
 			}
 			return static_cast<T*>(_lastOwner);
 		}
+		/** @brief Logs the exception a call of a script ended with, only a few times for each line of the script */
+		static void LogException(asIScriptContext* ctx);
 
 		ScriptLoader();
 		virtual ~ScriptLoader();
@@ -393,8 +395,12 @@ namespace Jazz2::Scripting
 		HashMap<std::int32_t, Array<String>> _varMetadataMap;
 		HashMap<std::int32_t, ClassMetadata> _classMetadataMap;
 		SmallVectorImpl<ScriptMessage>* _messageSink;
+		std::uint32_t _messageCount;
+		// Number of exceptions by the function and the line, see LogException()
+		HashMap<std::uint64_t, std::uint32_t> _exceptionCounts;
 		// The input Collect() reads the files into
 		ScriptBuildInput* _collecting;
+		std::int32_t _includeDepth;
 		// See GetPlayerMoves()
 		PlayerMoves _playerMoves;
 		std::uint32_t _playerMovesRevision;

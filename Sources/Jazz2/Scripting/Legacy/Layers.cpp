@@ -1834,6 +1834,11 @@ namespace Jazz2::Scripting
 		if (_firstScriptLayer < 0) {
 			_firstScriptLayer = layerCount;
 		}
+		// Many times the largest layer of any level, each tile takes memory once it's set
+		constexpr std::int64_t MaxLayerTiles = 16 * 1024 * 1024;
+		if (std::int64_t(size.X) * size.Y > MaxLayerTiles) {
+			return -1;
+		}
 
 		// A layer of a script that no script refers to and that isn't drawn can't be drawn ever again, so it's used again
 		for (std::int32_t i = _firstScriptLayer; i < layerCount; i++) {
@@ -1846,6 +1851,10 @@ namespace Jazz2::Scripting
 				_layerProxies.erase(it);
 				return i;
 			}
+		}
+		constexpr std::int32_t MaxScriptLayers = 1024;
+		if (layerCount - _firstScriptLayer >= MaxScriptLayers) {
+			return -1;
 		}
 		return tileMap->AddLayer(size, description);
 	}
@@ -2499,6 +2508,13 @@ namespace Jazz2::Scripting
 	}
 	// The first masked pixel of a line, by steps of one pixel, false if there's none
 	static bool FindMaskedPixel(std::int32_t xPixel, std::int32_t yPixel, std::int32_t stepX, std::int32_t stepY, std::int32_t lineLength, std::int32_t& found) {
+		auto tileMap = ScriptLoader::FromActiveContext<LevelScriptLoader>()->GetLevelHandler()->TileMap();
+		if (tileMap == nullptr) {
+			return false;
+		}
+		// There's nothing past the level, the line may start a level before it
+		Vector2i levelSize = tileMap->GetLevelBounds();
+		lineLength = std::min<std::int32_t>(lineLength, std::max<std::int32_t>(levelSize.X, levelSize.Y) * 2);
 		for (std::int32_t i = 0; i < lineLength; i++) {
 			if (IsPixelMasked(xPixel + i * stepX, yPixel + i * stepY)) {
 				found = i;
@@ -2524,7 +2540,7 @@ namespace Jazz2::Scripting
 		return jjMaskedPixel(xPixel, yPixel);
 	}
 	bool jjMaskedHLine(std::int32_t xPixel, std::int32_t lineLength, std::int32_t yPixel) {
-		if (lineLength <= 0 || !IsRegionMasked(AABBf((float)xPixel, (float)yPixel, (float)(xPixel + lineLength - 1), (float)yPixel))) {
+		if (lineLength <= 0 || !IsRegionMasked(AABBf((float)xPixel, (float)yPixel, (float)xPixel + float(lineLength - 1), (float)yPixel))) {
 			return false;
 		}
 		std::int32_t found;
@@ -2535,7 +2551,7 @@ namespace Jazz2::Scripting
 		return jjMaskedHLine(xPixel, lineLength, yPixel);
 	}
 	bool jjMaskedVLine(std::int32_t xPixel, std::int32_t yPixel, std::int32_t lineLength) {
-		if (lineLength <= 0 || !IsRegionMasked(AABBf((float)xPixel, (float)yPixel, (float)xPixel, (float)(yPixel + lineLength - 1)))) {
+		if (lineLength <= 0 || !IsRegionMasked(AABBf((float)xPixel, (float)yPixel, (float)xPixel, (float)yPixel + float(lineLength - 1)))) {
 			return false;
 		}
 		std::int32_t found;
@@ -2548,7 +2564,7 @@ namespace Jazz2::Scripting
 	std::int32_t jjMaskedTopVLine(std::int32_t xPixel, std::int32_t yPixel, std::int32_t lineLength) {
 		// As measured in JJ2+, the topmost masked pixel of the line counted from 1, `lineLength + 1` if there's none
 		std::int32_t found;
-		if (lineLength <= 0 || !IsRegionMasked(AABBf((float)xPixel, (float)yPixel, (float)xPixel, (float)(yPixel + lineLength - 1))) ||
+		if (lineLength <= 0 || !IsRegionMasked(AABBf((float)xPixel, (float)yPixel, (float)xPixel, (float)yPixel + float(lineLength - 1))) ||
 			!FindMaskedPixel(xPixel, yPixel, 0, 1, lineLength, found)) {
 			return std::max<std::int32_t>(lineLength, 0) + 1;
 		}

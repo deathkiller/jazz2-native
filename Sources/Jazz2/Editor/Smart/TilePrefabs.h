@@ -7,14 +7,15 @@
 
 #include <Containers/SmallVector.h>
 #include <Containers/String.h>
-
-#include <jsoncpp/forwards.h>
+#include <Core/Json/Json.h>
 
 namespace Jazz2::Editor
 {
 #ifndef DOXYGEN_GENERATING_OUTPUT
 	using Death::Containers::SmallVector;
 	using Death::Containers::String;
+	using Death::Json::JsonElement;
+	using Death::Json::JsonValue;
 #endif
 
 	/**
@@ -107,11 +108,11 @@ namespace Jazz2::Editor
 		LayeredStamp ToLayered(const LevelDocument& document, std::int32_t mainLayer) const;
 
 	private:
-		static bool ReadTiles(const Json::Value& tiles, std::int32_t count, SmallVectorImpl<Tile>& result);
-		static Json::Value WriteTiles(const SmallVectorImpl<Tile>& tiles);
+		static bool ReadTiles(JsonElement tiles, std::int32_t count, SmallVectorImpl<Tile>& result);
+		static JsonValue WriteTiles(const SmallVectorImpl<Tile>& tiles);
 		// Reads events whose offsets are below the limits, those that aren't are left out
-		static void ReadEvents(const Json::Value& events, Vector2i limit, SmallVectorImpl<PrefabEvent>& result);
-		static Json::Value WriteEvents(const SmallVectorImpl<PrefabEvent>& events);
+		static void ReadEvents(JsonElement events, Vector2i limit, SmallVectorImpl<PrefabEvent>& result);
+		static JsonValue WriteEvents(const SmallVectorImpl<PrefabEvent>& events);
 		// Returns the number of tiles left out, of a tile set the level has in itself
 		static std::int32_t TilesFromStamp(const LevelDocument& document, const TileStamp& stamp, SmallVectorImpl<Tile>& result);
 		static TileStamp TilesToStamp(const LevelDocument& document, const SmallVectorImpl<Tile>& tiles, std::int32_t width, std::int32_t height);

@@ -7,6 +7,7 @@
 #include "RegisterRef.h"
 #include "../ILevelHandler.h"
 #include "../Events/EventSpawner.h"
+#include "../Formats/LevelFile.h"
 #include "../Actors/Explosion.h"
 #include "../Actors/Player.h"
 #include "../Actors/Weapons/ShotBase.h"
@@ -248,8 +249,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		std::int32_t r = ctx->Execute();
 		bool result;
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 			result = true;
 		} else {
 			result = (ctx->GetReturnByte() != 0);
@@ -275,8 +275,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		std::int32_t r = ctx->Execute();
 		bool result;
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 			result = true;
 		} else {
 			result = (ctx->GetReturnByte() != 0);
@@ -300,8 +299,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		ctx->SetObject(_obj);
 		std::int32_t r = ctx->Execute();
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 		}
 
 		engine->ReturnContext(ctx);
@@ -326,8 +324,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		std::int32_t r = ctx->Execute();
 		bool result;
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 			result = true;
 		} else {
 			result = (ctx->GetReturnByte() != 0);
@@ -352,8 +349,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		ctx->SetArgFloat(0, timeMult);
 		std::int32_t r = ctx->Execute();
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 		}
 
 		engine->ReturnContext(ctx);
@@ -374,8 +370,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		ctx->SetObject(_obj);
 		std::int32_t r = ctx->Execute();
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 		}
 
 		engine->ReturnContext(ctx);
@@ -383,8 +378,11 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 
 	bool ScriptActorWrapper::OnHandleCollision(ActorBase* other)
 	{
-		if (_onHandleCollision != nullptr) {
+		if (_onHandleCollision != nullptr && !_isDead->Get()) {
 			if (auto* otherWrapper = runtime_cast<ScriptActorWrapper>(other)) {
+				if (otherWrapper->_isDead->Get()) {
+					return ActorBase::OnHandleCollision(other);
+				}
 				asIScriptEngine* engine = _obj->GetEngine();
 				asITypeInfo* typeInfo = _levelScripts->GetMainModule()->GetTypeInfoByName(AsClassName);
 				if (typeInfo != nullptr) {
@@ -397,8 +395,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 					std::int32_t r = ctx->Execute();
 					bool result;
 					if (r == asEXECUTION_EXCEPTION) {
-						LOGE("An exception \"{}\" occurred in \"{}\"",
-							ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+						ScriptLoader::LogException(ctx);
 						result = true;
 					} else {
 						result = (ctx->GetReturnByte() != 0);
@@ -426,8 +423,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 					std::int32_t r = ctx->Execute();
 					bool result;
 					if (r == asEXECUTION_EXCEPTION) {
-						LOGE("An exception \"{}\" occurred in \"{}\"",
-							ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+						ScriptLoader::LogException(ctx);
 						result = true;
 					} else {
 						result = (ctx->GetReturnByte() != 0);
@@ -467,8 +463,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		ctx->SetArgFloat(0, timeMult);
 		std::int32_t r = ctx->Execute();
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 		}
 
 		engine->ReturnContext(ctx);
@@ -488,8 +483,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		ctx->SetArgFloat(0, timeMult);
 		std::int32_t r = ctx->Execute();
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 		}
 
 		engine->ReturnContext(ctx);
@@ -509,8 +503,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		ctx->SetArgFloat(0, timeMult);
 		std::int32_t r = ctx->Execute();
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 		}
 
 		engine->ReturnContext(ctx);
@@ -529,8 +522,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		ctx->SetObject(_obj);
 		std::int32_t r = ctx->Execute();
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 		}
 
 		engine->ReturnContext(ctx);
@@ -552,8 +544,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		ctx->SetObject(_obj);
 		std::int32_t r = ctx->Execute();
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 		}
 
 		engine->ReturnContext(ctx);
@@ -609,7 +600,9 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 
 	void ScriptActorWrapper::asRequestMetadata(const String& path)
 	{
-		RequestMetadata(path);
+		if (Formats::LevelFile::IsSafeTileSetPath(path)) {
+			RequestMetadata(path);
+		}
 	}
 
 	void ScriptActorWrapper::asPlaySfx(const String& identifier, float gain, float pitch)
@@ -697,8 +690,7 @@ shared abstract class CollectibleBase : )" AsClassName R"(
 		std::int32_t r = ctx->Execute();
 		bool result;
 		if (r == asEXECUTION_EXCEPTION) {
-			LOGE("An exception \"{}\" occurred in \"{}\"",
-				ctx->GetExceptionString(), ctx->GetExceptionFunction()->GetDeclaration());
+			ScriptLoader::LogException(ctx);
 			result = true;
 		} else {
 			result = (ctx->GetReturnByte() != 0);

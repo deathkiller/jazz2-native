@@ -5,11 +5,14 @@
 #include "ServerInitialization.h"
 
 #include <Containers/ArrayView.h>
-
-#include <jsoncpp/forwards.h>
+#include <Core/Json/Json.h>
 
 namespace Jazz2::Multiplayer
 {
+#ifndef DOXYGEN_GENERATING_OUTPUT
+	using Death::Json::JsonValue;
+#endif
+
 	/** @brief Type of the value of a @ref ServerOption */
 	enum class ServerOptionType : std::uint8_t
 	{
@@ -82,13 +85,13 @@ namespace Jazz2::Multiplayer
 		}
 
 		/** @brief Reads the value, returns `false` and changes nothing if it isn't valid */
-		bool Read(const Json::Value& value, ServerConfiguration& serverConfig) const;
+		bool Read(const JsonValue& value, ServerConfiguration& serverConfig) const;
 		/** @brief Reads the value, only if @ref IsRound() */
-		bool Read(const Json::Value& value, RoundOptions& round) const;
+		bool Read(const JsonValue& value, RoundOptions& round) const;
 		/** @brief Writes the value, null if the game mode decides */
-		void Write(const ServerConfiguration& serverConfig, Json::Value& value) const;
+		void Write(const ServerConfiguration& serverConfig, JsonValue& value) const;
 		/** @brief Writes the value, only if @ref IsRound() */
-		void Write(const RoundOptions& round, Json::Value& value) const;
+		void Write(const RoundOptions& round, JsonValue& value) const;
 		/** @brief Copies the value */
 		void Copy(const ServerConfiguration& source, ServerConfiguration& target) const;
 		/** @brief Copies the value, only if @ref IsRound() */
@@ -101,11 +104,16 @@ namespace Jazz2::Multiplayer
 		/** @brief Sets every option to the value it has if it's not in the configuration */
 		static void SetDefaults(ServerConfiguration& serverConfig, bool reforgedGameplay);
 		/** @brief Reads all options of a configuration file, what isn't there stays as it was */
-		static void ReadAll(const Json::Value& source, ServerConfiguration& serverConfig);
+		static void ReadAll(const JsonValue& source, ServerConfiguration& serverConfig);
 		/** @brief Reads the playlist of a configuration file if it has any, its entries inherit options that were read before */
-		static void ReadPlaylist(const Json::Value& source, ServerConfiguration& serverConfig);
+		static void ReadPlaylist(const JsonValue& source, ServerConfiguration& serverConfig);
 		/** @brief Reads an entry of a playlist, what isn't there is inherited, returns `false` if it can't be used */
-		static bool ReadPlaylistEntry(const Json::Value& source, const RoundOptions& inherited, PlaylistEntry& entry);
+		static bool ReadPlaylistEntry(const JsonValue& source, const RoundOptions& inherited, PlaylistEntry& entry);
+
+		/** @brief Reads yes or no, also written as a number, returns `false` and changes nothing if it's something else */
+		static bool TryGetBool(const JsonValue& value, bool& result);
+		/** @brief Reads a number without its fractional part, also from yes or no, returns `false` and changes nothing if it's something else */
+		static bool TryGetInteger(const JsonValue& value, std::int64_t& result);
 
 		/** @brief Returns the name of the game mode as it's written in the configuration file */
 		static StringView GameModeToName(MpGameMode gameMode);
@@ -114,8 +122,8 @@ namespace Jazz2::Multiplayer
 
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		// All of them are given RoundOptions or ServerConfiguration, by IsRound()
-		bool (*ReadFunc)(const ServerOption& option, const Json::Value& value, void* target);
-		void (*WriteFunc)(const void* source, Json::Value& value);
+		bool (*ReadFunc)(const ServerOption& option, const JsonValue& value, void* target);
+		void (*WriteFunc)(const void* source, JsonValue& value);
 		void (*CopyFunc)(const void* source, void* target);
 		bool (*IsEqualFunc)(const void* a, const void* b);
 #endif

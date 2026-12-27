@@ -9,12 +9,16 @@
 #include <Containers/SmallVector.h>
 #include <Containers/String.h>
 
-#include <jsoncpp/forwards.h>
+#include <Core/Json/Json.h>
 
 using namespace Death::Containers;
 
 namespace Jazz2::Multiplayer
 {
+#ifndef DOXYGEN_GENERATING_OUTPUT
+	using Death::Json::JsonValue;
+#endif
+
 	/**
 		@brief Message a server shows to its players by itself
 
@@ -48,9 +52,9 @@ namespace Jazz2::Multiplayer
 		Announcement();
 
 		/** @brief Reads the announcement from the configuration, returns `false` and why if it's not valid */
-		static bool TryRead(const Json::Value& value, Announcement& announcement, String& error);
+		static bool TryRead(const JsonValue& value, Announcement& announcement, String& error);
 		/** @brief Writes the announcement into the configuration */
-		void Write(Json::Value& value) const;
+		void Write(JsonValue& value) const;
 
 		/** @brief Returns when it should be shown for the first time after the given time, invalid if never */
 		DateTime GetNextTime(DateTime after) const;
@@ -68,6 +72,9 @@ namespace Jazz2::Multiplayer
 	class AnnouncementScheduler
 	{
 	public:
+		/** @brief Most messages shown only once that can wait at the same time */
+		static constexpr std::size_t MaxWaitingCount = 100;
+
 		/** @brief Announcement waiting to be shown */
 		struct Item
 		{
@@ -84,7 +91,7 @@ namespace Jazz2::Multiplayer
 
 		/** @brief Sets announcements of the configuration, the ones that were there already keep their time */
 		void SetAnnouncements(ArrayView<const Announcement> announcements, DateTime now);
-		/** @brief Adds a message shown only once, returns the number it can be cancelled by */
+		/** @brief Adds a message shown only once, returns the number it can be cancelled by, zero if too many of them are waiting already */
 		std::uint32_t AddOnce(StringView message, bool isAlert, DateTime time);
 		/** @brief Cancels a message shown only once, returns `false` if there's none with the number */
 		bool Cancel(std::uint32_t number);

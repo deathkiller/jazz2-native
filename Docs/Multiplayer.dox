@@ -568,14 +568,16 @@ Joining goes through these steps:
 3.  Authentication against the whitelist, ban lists and password. A connection not authenticated within
     20 seconds is dropped.
 4.  Missing assets (levels, tilesets, music) are downloaded if @cpp "AllowAssetStreaming" @ce is on.
-    Otherwise the player must install them manually.
+    Otherwise the player must install them manually. A player who has everything but doesn't load the level within
+    10 minutes is disconnected.
 5.  An in-game lobby offers character selection and shows the welcome message.
 
 @m_class{m-noindent}
 
 The ID and the password of the player, chat, commands and messages of the server are encrypted, on both UDP and
 WebSocket. The gameplay itself and downloaded assets aren't. After several failed logins from one address, further
-ones are refused for a minute.
+ones are refused for a minute, and so are connections that come too often. All addresses of a /64 network of IPv6
+count as one, those of a local network aren't limited.
 
 @m_class{m-noindent}
 

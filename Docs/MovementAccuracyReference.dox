@@ -2141,7 +2141,7 @@ Outside that band:
 -   <b>Twenty-five of the twenty-eight do not measure the same thing on both sides.</b> The original's frozen spring never
     fires without a Freezer shot. @cpp sp_spaz_side @ce has a held-jump re-jump at the end that this engine does
     not do. The pushable sits at a different spot in the two copies of the level. Seven wall- or slope-contact
-    scenarios differ only in where in the tick each probe samples the speed. @cpp Sources/Jazz2/Tests/README.md @ce
+    scenarios differ only in where in the tick each probe samples the speed. The @cpp README.md @ce of the harness
     lists all of these under <em>scenarios that do not measure the same thing on both sides</em>.
     <b>Check that list before treating a new outlier as a regression.</b> The remaining three (the uppercut, the copter and the standing
     jump's 3%) are in the gaps tables.
@@ -2355,17 +2355,17 @@ These changes are most likely to <em>feel</em> wrong even though they measure ri
 @section movement-accuracy-method How this was measured
 
 A trajectory probe drives the player through a fixed matrix of ~145 scenarios with scripted input. It logs
-position, speed and input every tick in <b>both</b> games, so runs can be compared row for row. The whole harness
-lives in @cpp Sources/Jazz2/Tests @ce: both probes, the test level, captured runs of each game, and the scripts that
-extract and compare them. Its @cpp README.md @ce is the practical entry point.
+position, speed and input every tick in <b>both</b> games, so runs can be compared row for row. The harness
+has both probes, the test level, captured runs of each game, and the scripts that extract and compare them. It isn't a
+part of the public repository.
 
--   <b>Original JJ2</b>: @cpp Tests/Level/_pt.j2as @ce, a JJ2+ AngelScript.
+-   <b>Original JJ2</b>: a JJ2+ AngelScript of the test level.
     @cpp jjPLAYER.keyLeft @ce / @cpp keyRight @ce / @cpp keyRun @ce / @cpp keyJump @ce / @cpp keyFire @ce
     are writable, @cpp onPlayerInput @ce runs before movement, and @cpp jjSTREAM::write @ce +
     @cpp save @ce writes the log to disk.
--   <b>This engine</b>: native C++, @ref Jazz2::Tests::PhysicsProbe. It is gated behind the `WITH_PHYSICS_PROBE`
-    build option @m_span{m-text m-dim} (on in the Debug configurations of @cpp Sources/Jazz2.vcxproj @ce)
-    @m_endspan and enabled at run time with `/physics-probe`. It logs one CSV line per tick. Its tick counter runs
+-   <b>This engine</b>: native C++, `Jazz2::Tests::PhysicsProbe`. It is gated behind the `WITH_PHYSICS_PROBE`
+    build option @m_span{m-text m-dim} (on in the Debug configurations of @cpp Sources/Jazz2.vcxproj @ce if the
+    harness is there) @m_endspan and enabled at run time with `/physics-probe`. It logs one CSV line per tick. Its tick counter runs
     at the original's 70 Hz, so every scenario step lands at the same <em>real</em> time at any frame rate. This is
     what makes a 24 FPS run comparable to a 144 FPS one.
 

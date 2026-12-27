@@ -236,7 +236,7 @@ namespace Jazz2::Multiplayer
 	MpLevelHandler::MpLevelHandler(IRootController* root, NetworkManager* networkManager, MpLevelHandler::LevelState levelState)
 		: LevelHandler(root), _networkManager(networkManager), _updateTimeLeft(1.0f), _gameTimeLeft(0.0f),
 			_levelState(LevelState::InitialUpdatePending), _relevanceScale(1.0f, 1.0f), _forceResyncPending(true), _enableSpawning(true), _enqueuedPlaylistChange(false), _lastSpawnedActorId(-1), _spectateFollowActorId(SpectateFreeCamera), _spectateFocusActorId(SpectateFreeCamera), _waitingForPlayerCount(0),
-			_lastUpdated(0), _isHandlingDelayedPacket(false), _delaysPackets(false), _lastSpectatedUpdate(0), _lastObjectDrawsUpdate(0), _lastSentPressedActions(0), _serverTriggersTick(-1), _serverTriggersInTick(0), _suppressRemoting(false), _ignorePackets(false), _changingCharacterInLobby(false),
+			_lastUpdated(0), _isHandlingDelayedPacket(false), _delaysPackets(false), _lastSpectatedUpdate(0), _lastObjectDrawsUpdate(0), _lastSentPressedActions(0), _serverTriggersTick(-1), _serverTriggersInTick(0), _suppressRemoting(false), _ignorePackets(std::make_shared<std::atomic<bool>>(false)), _changingCharacterInLobby(false),
 			_controllableExternal(true), _autoWeightTreasure(false), _activePoll(VoteType::None), _activePollTimeLeft(0.0f), _recalcPositionInRoundTime(0.0f),
 			_overtimeTimeLeft(0.0f), _overtimeStarted(false), _raceFinishedCount(0), _roundStartedFrames(0.0f),
 			_limitCameraLeft(0), _limitCameraWidth(0), _totalTreasureCount(0), _raceCheckpointsOrdered(false), _trackCheckpointsBuilt(false), _ctfCaptures{}, _teamKills{}, _lastGameModeObjectId(0), _overtimeScoreCap(0), _localClientID(0), _teamTriggerId(-1), _serverTriggerId(-1), _teamTriggerOnForBlue(false), _specialTriggersResolved(false), _killingPlayer(false), _silentKill(false), _modeOvertime(false), _scoreboardSyncTime(0.0f),
@@ -685,6 +685,20 @@ namespace Jazz2::Multiplayer
 						}
 					} else {
 						peerDesc->IdleElapsedFrames = 0.0f;
+					}
+				} else if (peerDesc->RemotePeer) {
+					// It takes a place of somebody else also without a player
+					constexpr std::int32_t MaxLoadingSecs = 10 * 60;
+					bool isLoading = (peerDesc->LevelState < PeerLevelState::LevelLoaded);
+					if (!isLoading) {
+						peerDesc->IdleElapsedFrames += timeMult;
+					}
+					peerDesc->LoadingElapsedFrames = (isLoading && _networkManager->GetUndeliveredBytes(peer) == 0 ? peerDesc->LoadingElapsedFrames + timeMult : 0.0f);
+					if ((serverConfig.IdleKickTimeSecs > 0 && peerDesc->IdleElapsedFrames * FrameTimer::SecondsPerFrame >= serverConfig.IdleKickTimeSecs) ||
+						peerDesc->LoadingElapsedFrames * FrameTimer::SecondsPerFrame >= MaxLoadingSecs) {
+						peerDesc->IdleElapsedFrames = 0.0f;
+						peerDesc->LoadingElapsedFrames = 0.0f;
+						_networkManager->Kick(peer, Reason::Idle);
 					}
 				}
 			}
@@ -3331,8 +3345,25 @@ namespace Jazz2::Multiplayer
 	{
 		char infoBuffer[256];
 
-		auto isAllowed = [this, &peer, rights](AdminRights required) {
-			if (HasAdminRights(rights, required)) {
+		auto* administration = _networkManager->GetAdministration();
+		AdminActor actor{ "Server"_s, rights, {} };
+		if (peer) {
+			auto peerDesc = _networkManager->GetPeerDescriptor(peer);
+			if (peerDesc == nullptr) {
+				// Whoever typed it left meanwhile, and without an ID it would come from whoever runs the server
+				return true;
+			}
+			actor.Name = peerDesc->PlayerName;
+			actor.UniquePlayerId = ServerAdministration::GetPlayerId(*peerDesc);
+		}
+
+		bool isLogged = false;
+		auto isAllowed = [this, &peer, &actor, &isLogged, administration, line](AdminRights required) {
+			if (HasAdminRights(actor.Rights, required)) {
+				if (peer && administration != nullptr && !isLogged) {
+					isLogged = true;
+					administration->LogAction(actor, format("used {}", line));
+				}
 				return true;
 			}
 			SendMessage(peer, UI::MessageLevel::Warning, ServerMessage(ServerMessageType::CommandNotAllowed));
@@ -3347,22 +3378,36 @@ namespace Jazz2::Multiplayer
 			return false;
 		};
 
+		// By a name or # and a number, the name can belong to more players, maybe on purpose
+		auto findPlayer = [this, &peer](StringView value) {
+			std::shared_ptr<PeerDescriptor> result;
+			StringView number = value.exceptPrefix(value.hasPrefix('#') ? 1 : 0);
+			bool isNumber = (value.hasPrefix('#') && !number.empty() && std::all_of(number.begin(), number.end(), [](char c) { return (c >= '0' && c <= '9'); }));
+			std::int32_t playerIndex = (isNumber ? std::int32_t(stou32(number.data(), number.size())) : -1);
+			for (auto& [playerPeer, peerDesc] : _networkManager->GetPeers()) {
+				if (playerIndex >= 0 ? (peerDesc->Player == nullptr || peerDesc->Player->_playerIndex != playerIndex) : (peerDesc->PlayerName != value)) {
+					continue;
+				}
+				if (result != nullptr) {
+					SendMessage(peer, UI::MessageLevel::Error, "There are more players with this name, use # and the number from /players"_s);
+					return std::shared_ptr<PeerDescriptor>{};
+				}
+				result = peerDesc;
+			}
+			if (result == nullptr) {
+				SendMessage(peer, UI::MessageLevel::Warning, ServerMessage(ServerMessageType::PlayerNotFound));
+			}
+			return result;
+		};
+
 		// Commands of the game mode itself, e.g. /release in Jailbreak
 		if (HasAdminRights(rights, AdminRights::Rounds) && _gameMode != nullptr && line.hasPrefix('/') && _gameMode->ProcessCommand(*this, line.exceptPrefix(1))) {
+			isAllowed(AdminRights::Rounds);
 			return true;
 		}
 
-		if (auto* administration = _networkManager->GetAdministration()) {
-			AdminActor actor{ "Server"_s, rights, {} };
-			if (peer) {
-				if (auto peerDesc = _networkManager->GetPeerDescriptor(peer)) {
-					actor.Name = peerDesc->PlayerName;
-					actor.UniquePlayerId = ServerAdministration::GetPlayerId(*peerDesc);
-				}
-			}
-			if (AdminCommands(*this, *_networkManager, peer, actor).Process(line)) {
-				return true;
-			}
+		if (administration != nullptr && AdminCommands(*this, *_networkManager, peer, actor).Process(line)) {
+			return true;
 		}
 
 		if (line == "/endpoints"_s) {
@@ -3878,40 +3923,23 @@ namespace Jazz2::Multiplayer
 			return true;
 		} else if (line.hasPrefix("/ip "_s)) {
 			if (isAllowed(AdminRights::Bans)) {
-				if (auto playerName = line.exceptPrefix("/ip "_s)) {
-					std::int32_t playerIndex = (playerName.hasPrefix('#') ? stou32(&playerName[1], playerName.size() - 1) : -1);
-
-					for (auto& [playerPeer, peerDesc] : _networkManager->GetPeers()) {
-						if (playerIndex >= 0 ? (peerDesc->Player && peerDesc->Player->_playerIndex == playerIndex) : (peerDesc->PlayerName == playerName)) {
-							std::size_t length;
-							if (peerDesc->RemotePeer) {
-								length = formatInto(infoBuffer, "{} ({}) is connected from {}", peerDesc->PlayerName,
-									NetworkManager::UuidToString(peerDesc->UniquePlayerID), _networkManager->AddressToString(peerDesc->RemotePeer));
-							} else {
-								length = formatInto(infoBuffer, "{} is connected locally", peerDesc->PlayerName);
-							}
-							SendMessage(peer, UI::MessageLevel::Confirm, { infoBuffer, length });
-							break;
-						}
+				if (auto peerDesc = findPlayer(line.exceptPrefix("/ip "_s).trimmed())) {
+					std::size_t length;
+					if (peerDesc->RemotePeer) {
+						length = formatInto(infoBuffer, "{} ({}) is connected from {}", peerDesc->PlayerName,
+							NetworkManager::UuidToString(peerDesc->UniquePlayerID), _networkManager->AddressToString(peerDesc->RemotePeer));
+					} else {
+						length = formatInto(infoBuffer, "{} is connected locally", peerDesc->PlayerName);
 					}
+					SendMessage(peer, UI::MessageLevel::Confirm, { infoBuffer, length });
 				}
 			}
 			return true;
 		} else if (line.hasPrefix("/kick "_s)) {
 			if (isAllowed(AdminRights::Players)) {
-				if (auto playerName = line.exceptPrefix("/kick "_s)) {
-					std::int32_t playerIndex = (playerName.hasPrefix('#') ? stou32(&playerName[1], playerName.size() - 1) : -1);
-
-					for (auto& [playerPeer, peerDesc] : _networkManager->GetPeers()) {
-						if (peerDesc->RemotePeer) {
-							if (playerIndex >= 0 ? (peerDesc->Player && peerDesc->Player->_playerIndex == playerIndex) : (peerDesc->PlayerName == playerName)) {
-								if (canActAgainst(*peerDesc)) {
-									_networkManager->Kick(peerDesc->RemotePeer, Reason::Kicked);
-								}
-								break;
-							}
-						}
-					}
+				auto peerDesc = findPlayer(line.exceptPrefix("/kick "_s).trimmed());
+				if (peerDesc != nullptr && peerDesc->RemotePeer && canActAgainst(*peerDesc)) {
+					_networkManager->Kick(peerDesc->RemotePeer, Reason::Kicked);
 				}
 			}
 			return true;
@@ -3923,23 +3951,12 @@ namespace Jazz2::Multiplayer
 			return true;
 		} else if (line.hasPrefix("/kill "_s)) {
 			if (isAllowed(AdminRights::Players)) {
-				if (auto playerName = line.exceptPrefix("/kill "_s)) {
-					std::int32_t playerIndex = (playerName.hasPrefix('#') ? stou32(&playerName[1], playerName.size() - 1) : -1);
-
-					for (auto& [playerPeer, peerDesc] : _networkManager->GetPeers()) {
-						if (peerDesc->Player) {
-							if (playerIndex >= 0 ? (peerDesc->Player->_playerIndex == playerIndex) : (peerDesc->PlayerName == playerName)) {
-								if (!canActAgainst(*peerDesc)) {
-									break;
-								}
-								// TODO: Don't count it as a death
-								std::uint32_t prevDeaths = peerDesc->Deaths;
-								peerDesc->Player->TakeDamage(INT32_MAX, 0.0f, true);
-								peerDesc->Deaths = prevDeaths;
-								break;
-							}
-						}
-					}
+				auto peerDesc = findPlayer(line.exceptPrefix("/kill "_s).trimmed());
+				if (peerDesc != nullptr && peerDesc->Player != nullptr && canActAgainst(*peerDesc)) {
+					// TODO: Don't count it as a death
+					std::uint32_t prevDeaths = peerDesc->Deaths;
+					peerDesc->Player->TakeDamage(INT32_MAX, 0.0f, true);
+					peerDesc->Deaths = prevDeaths;
 				}
 			}
 			return true;
@@ -4111,6 +4128,9 @@ namespace Jazz2::Multiplayer
 			StringView rightsList = nameParts[2].trimmed();
 
 			auto peerDesc = _networkManager->GetPeerDescriptor(peer);
+			if (peer && peerDesc == nullptr) {
+				return;
+			}
 			AdminActor actor = (peerDesc != nullptr ? ServerAdministration::GetActor(*peerDesc) : AdminActor{ "Server"_s, AdminRights::All, {} });
 			AdminGroupResult result;
 			String password;
@@ -4138,7 +4158,8 @@ namespace Jazz2::Multiplayer
 
 			switch (result) {
 				case AdminGroupResult::Success: {
-					if (!password.empty()) {
+					// Writing the file takes a while, somebody else could get the same peer meanwhile
+					if (!password.empty() && _networkManager->GetPeerDescriptor(peer) == peerDesc) {
 						SendPrivateMessage(peer, format("New password of admin group \"{}\", it won't be shown again: {}", name, password));
 					}
 					break;
@@ -4280,6 +4301,9 @@ namespace Jazz2::Multiplayer
 		}
 
 		auto peerDesc = (peer ? _networkManager->GetPeerDescriptor(peer) : nullptr);
+		if (peer && peerDesc == nullptr) {
+			return;
+		}
 		AdminActor actor = (peerDesc != nullptr ? ServerAdministration::GetActor(*peerDesc) : AdminActor{ "Server"_s, AdminRights::All, {} });
 		AdminActionResult result = (isLoad ? administration->LoadPreset(actor, name) : administration->SaveCurrentPlaylist(actor, name));
 		switch (result) {
@@ -5925,14 +5949,29 @@ namespace Jazz2::Multiplayer
 	void MpLevelHandler::OnReplacing()
 	{
 		// Also stops the streaming of assets, whose packets would otherwise mix with those of the next level
-		_ignorePackets = true;
+		*_ignorePackets = true;
 
 		LevelHandler::OnReplacing();
+
+		// The next level releases the graphics used here, but another thread can still hold this one for a while, so nothing
+		// of it can be updated or drawn anymore
+		_rootNode->SetParent(nullptr);
+		for (auto& viewport : _assignedViewports) {
+			if (viewport->_combineRenderer != nullptr) {
+				viewport->_combineRenderer->SetParent(nullptr);
+			}
+		}
+		if (_hud != nullptr) {
+			_hud->SetParent(nullptr);
+		}
+		if (_console != nullptr) {
+			_console->SetParent(nullptr);
+		}
 	}
 
 	bool MpLevelHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId, std::uint8_t packetType, ArrayView<const std::uint8_t> data)
 	{
-		if DEATH_UNLIKELY(_ignorePackets) {
+		if DEATH_UNLIKELY(*_ignorePackets) {
 			// IRootController is probably going to load a new level in a moment, so ignore all packets now
 			return false;
 		}
@@ -6073,7 +6112,7 @@ namespace Jazz2::Multiplayer
 		}
 
 		for (const DelayedPacket& packet : packets) {
-			if (!_ignorePackets) {
+			if (!*_ignorePackets) {
 				HandleServerPacket(packet.Sender, packet.Type, packet.Data, packet.SentTime, packet.IsDelayed);
 			}
 		}
@@ -6150,6 +6189,32 @@ namespace Jazz2::Multiplayer
 
 	bool MpLevelHandler::HandleClientPacket(const Peer& peer, std::uint8_t packetType, ArrayView<const std::uint8_t> data, std::uint64_t receivedMs)
 	{
+		// Far above what any client sends, CheckPacketRate() limits only all packets together
+		constexpr float MaxRequestsAtOnce = 20.0f, RequestsPerSec = 4.0f;
+		constexpr float MaxUpdatesAtOnce = 180.0f, UpdatesPerSec = 90.0f;
+
+		if (auto peerDesc = _networkManager->GetPeerDescriptor(peer)) {
+			bool isAllowed = true;
+			switch ((ClientPacketType)packetType) {
+				case ClientPacketType::ValidateAssetsResponse:
+				case ClientPacketType::LevelReady:
+				case ClientPacketType::PlayerReady:
+				case ClientPacketType::PlayerChangeCharacter:
+				case ClientPacketType::PlayerChangeTeamRequest:
+				case ClientPacketType::PlayerSpectateRequest:
+					isAllowed = peerDesc->RequestBudget.TryTake(MaxRequestsAtOnce, RequestsPerSec, receivedMs);
+					break;
+				case ClientPacketType::PlayerUpdate:
+					isAllowed = peerDesc->UpdateBudget.TryTake(MaxUpdatesAtOnce, UpdatesPerSec, receivedMs);
+					break;
+				default: break;
+			}
+			if DEATH_UNLIKELY(!isAllowed) {
+				LOGD("[MP] Dropped packet type {} [{}] - Too many of them", packetType, peer);
+				return true;
+			}
+		}
+
 		switch ((ClientPacketType)packetType) {
 			case ClientPacketType::Auth: return HandleClientPacketAuth(peer, data);
 			case ClientPacketType::LevelReady: return HandleClientPacketLevelReady(peer, data);
@@ -6311,7 +6376,8 @@ namespace Jazz2::Multiplayer
 	{
 		// The limit of the message a client accepts includes the name of the player and its formatting
 		constexpr std::uint32_t MaxLineLength = 1024 - 128;
-		constexpr float MaxChatTokens = 6.0f;
+		constexpr float MaxLinesAtOnce = 6.0f;
+		constexpr float LinesPerSec = 1.0f;
 
 		MemoryStream packet(data);
 		std::uint32_t playerIndex = packet.ReadVariableUint32();
@@ -6331,15 +6397,10 @@ namespace Jazz2::Multiplayer
 		}
 
 		// A few messages at once are fine, then one per second, everybody else would get all of them
-		std::uint64_t nowMs = GetAntiCheatTimeMs();
-		peerDesc->ChatTokens = (peerDesc->ChatUpdatedMs == 0 ? MaxChatTokens
-			: std::min(peerDesc->ChatTokens + (nowMs - peerDesc->ChatUpdatedMs) / 1000.0f, MaxChatTokens));
-		peerDesc->ChatUpdatedMs = nowMs;
-		if DEATH_UNLIKELY(peerDesc->ChatTokens < 1.0f) {
+		if DEATH_UNLIKELY(!peerDesc->ChatBudget.TryTake(MaxLinesAtOnce, LinesPerSec, GetAntiCheatTimeMs())) {
 			LOGD("[MP] ClientPacketType::ChatMessage [{}] - Too many messages", peer);
 			return true;
 		}
-		peerDesc->ChatTokens -= 1.0f;
 
 		String line{NoInit, lineLength};
 		packet.Read(line.data(), lineLength);
@@ -6417,7 +6478,7 @@ namespace Jazz2::Multiplayer
 
 		peerDesc->LevelState = PeerLevelState::StreamingMissingAssets;
 
-		bool success = true;
+		bool success = true, isOutdated = false;
 		SmallVector<RequiredAsset*> missingAssets;
 
 		MemoryStream packet(data);
@@ -6445,9 +6506,11 @@ namespace Jazz2::Multiplayer
 				bool found = false;
 				for (std::size_t j = 0; j < _requiredAssets.size(); j++) {
 					if (type == _requiredAssets[j].Type && path == _requiredAssets[j].Path) {
-						// Each one only once, a repeated one would be streamed again
-						found = (std::find(missingAssets.begin(), missingAssets.end(), &_requiredAssets[j]) == missingAssets.end());
-						if (found && (size != _requiredAssets[j].Size || crc32 != _requiredAssets[j].Crc32)) {
+						found = true;
+						if (std::find(missingAssets.begin(), missingAssets.end(), &_requiredAssets[j]) != missingAssets.end()) {
+							// Each one only once, a repeated one would be streamed again
+							success = false;
+						} else if (size != _requiredAssets[j].Size || crc32 != _requiredAssets[j].Crc32) {
 							LOGD("[MP] ClientPacketType::ValidateAssetsResponse [{}] - \"{}\":{:.8x} is missing",
 								peer, _requiredAssets[j].Path, _requiredAssets[j].Crc32);
 							missingAssets.push_back(&_requiredAssets[j]);
@@ -6456,20 +6519,24 @@ namespace Jazz2::Multiplayer
 					}
 				}
 
-				if DEATH_UNLIKELY(!found) {
-					// This asset wasn't requested, something went wrong
-					success = false;
-				}
+				// This asset wasn't requested
+				isOutdated |= !found;
 			}
 		} else {
-			// Asset count mismatch, something went wrong
-			success = false;
+			isOutdated = true;
 		}
 
 		if DEATH_UNLIKELY(!success) {
 			// Peer response is corrupted
 			LOGW("[MP] ClientPacketType::ValidateAssetsResponse [{}] - Malformed packet", peer);
 			_networkManager->Kick(peer, Reason::InvalidParameter);
+			return true;
+		}
+
+		if (isOutdated) {
+			// The answer to the previous level was still on its way when the level changed, the right one comes after it
+			LOGI("[MP] ClientPacketType::ValidateAssetsResponse [{}] - Assets of another level", peer);
+			peerDesc->LevelState = PeerLevelState::ValidatingAssets;
 			return true;
 		}
 
@@ -6498,22 +6565,28 @@ namespace Jazz2::Multiplayer
 			_networkManager->Kick(peer, Reason::AssetStreamingNotAllowed);
 			return true;
 		}
-		
-#if defined(WITH_THREADS)
-		Thread streamingThread([_this = runtime_cast<MpLevelHandler>(shared_from_this()), peer, peerDesc = Death::move(peerDesc), missingAssets = Death::move(missingAssets)]() mutable {
-#else
-		auto _this = runtime_cast<MpLevelHandler>(shared_from_this());
-#endif
-			LOGI("Started streaming {} assets to peer \"{}\" [{}]", missingAssets.size(), peerDesc->PlayerName, peer);
+
+		SmallVector<RequiredAsset, 0> assets;
+		assets.reserve(missingAssets.size());
+		for (const RequiredAsset* asset : missingAssets) {
+			assets.push_back(*asset);
+		}
+
+		// The level can be gone before everything is sent, so only the callback at the end can use it
+		auto streamAssets = [this, root = _root, reference = weak_from_this(), networkManager = _networkManager, ignorePackets = _ignorePackets,
+			peer, peerDesc = Death::move(peerDesc), assets = Death::move(assets)]() mutable {
+			LOGI("Started streaming {} assets to peer \"{}\" [{}]", assets.size(), peerDesc->PlayerName, peer);
 			TimeStamp begin = TimeStamp::Now();
 
-			for (std::uint32_t i = 0; i < (std::uint32_t)missingAssets.size(); i++) {
-				if (!peerDesc->IsAuthenticated || _this->_ignorePackets) {
-					// Stop streaming if peer disconnects or handler has changed
+			// Stop streaming if peer disconnects, handler has changed or the server stops
+			auto shouldStop = [&peerDesc, &ignorePackets, networkManager]() {
+				return (!peerDesc->IsAuthenticated || *ignorePackets || networkManager->GetState() != NetworkState::Listening);
+			};
+
+			for (const RequiredAsset& asset : assets) {
+				if (shouldStop()) {
 					break;
 				}
-
-				const RequiredAsset& asset = *missingAssets[i];
 
 				MemoryStream packetBegin(14 + asset.Path.size());
 				packetBegin.WriteValue<std::uint8_t>(1);	// Begin
@@ -6521,21 +6594,20 @@ namespace Jazz2::Multiplayer
 				packetBegin.WriteVariableUint32((std::uint32_t)asset.Path.size());
 				packetBegin.Write(asset.Path.data(), (std::int64_t)asset.Path.size());
 				packetBegin.WriteVariableInt64(asset.Size);
-				_this->_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::StreamAsset, packetBegin);
+				networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::StreamAsset, packetBegin);
 
 				auto s = fs::Open(asset.FullPath, FileAccess::Read);
 				if (s->IsValid()) {
 					char buffer[8192];
 					while (true) {
-						if DEATH_UNLIKELY(!peerDesc->IsAuthenticated || _this->_ignorePackets) {
-							// Stop streaming if peer disconnects or handler has changed
+						if DEATH_UNLIKELY(shouldStop()) {
 							break;
 						}
 
 #if defined(WITH_THREADS)
 						// Paced by what the peer already has, otherwise all the files would wait for it in memory
 						constexpr std::size_t MaxUndeliveredBytes = 1024 * 1024;
-						if (_this->_networkManager->GetUndeliveredBytes(peer) > MaxUndeliveredBytes) {
+						if (networkManager->GetUndeliveredBytes(peer) > MaxUndeliveredBytes) {
 							Thread::Sleep(5);
 							continue;
 						}
@@ -6550,28 +6622,41 @@ namespace Jazz2::Multiplayer
 						packetChunk.WriteValue<std::uint8_t>(2);	// Chunk
 						packetChunk.WriteVariableInt64(bytesRead);
 						packetChunk.Write(buffer, bytesRead);
-						_this->_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::StreamAsset, packetChunk);
+						networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::StreamAsset, packetChunk);
 					}
 				}
 
 				MemoryStream packetEnd(1);
 				packetEnd.WriteValue<std::uint8_t>(3);	// End
-				_this->_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::StreamAsset, packetEnd);
+				networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::StreamAsset, packetEnd);
+			}
+
+			if (shouldStop()) {
+				LOGI("Stopped streaming assets to peer \"{}\" [{}] after {:.1f} ms", peerDesc->PlayerName, peer, begin.GetMillisecondsSince());
+				return;
 			}
 
 			LOGI("Finished streaming {} assets to peer \"{}\" [{}] - took {:.1f} ms",
-			missingAssets.size(), peerDesc->PlayerName, peer, begin.GetMillisecondsSince());
-			// Finished on the main thread, which has to be also the one that releases the handler if this is the last reference
-			auto* handler = _this.get();
-			handler->InvokeAsync([_this = Death::move(_this), peer, peerDesc = Death::move(peerDesc)]() {
-				if (peerDesc->IsAuthenticated && !_this->_ignorePackets) {
+				assets.size(), peerDesc->PlayerName, peer, begin.GetMillisecondsSince());
+			root->InvokeAsync(reference, [this, peer, peerDesc = Death::move(peerDesc)]() {
+				if (peerDesc->IsAuthenticated && !*_ignorePackets) {
 					MemoryStream packet;
-					_this->InitializeLoadLevelPacket(packet);
-					_this->_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::LoadLevel, packet);
+					InitializeLoadLevelPacket(packet);
+					_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::LoadLevel, packet);
 				}
 			});
+		};
+
 #if defined(WITH_THREADS)
-		});
+		Thread streamingThread(Death::move(streamAssets));
+		if DEATH_UNLIKELY(!streamingThread) {
+			LOGE("Failed to stream assets to peer [{}], because a thread cannot be created", peer);
+			_networkManager->Kick(peer, Reason::AssetStreamingNotAllowed);
+			return true;
+		}
+		_networkManager->AddThread(Death::move(streamingThread));
+#else
+		streamAssets();
 #endif
 
 		return true;
@@ -6603,6 +6688,7 @@ namespace Jazz2::Multiplayer
 		}
 
 		peerDesc->PreferredPlayerType = preferredPlayerType;
+		peerDesc->IdleElapsedFrames = 0.0f;
 		// Honor the requested team unless it was forced by the server (admin/rebalance); ResolveTeam()
 		// applies it (balanced) when the player is spawned in ApplyGameModeToPlayer()
 		if (!peerDesc->TeamLocked) {
@@ -7272,7 +7358,7 @@ namespace Jazz2::Multiplayer
 	bool MpLevelHandler::HandleServerPacketLoadLevel(const Peer& peer, ArrayView<const std::uint8_t> data)
 	{
 		// Start to ignore all incoming packets, because they no longer belong to this handler
-		_ignorePackets = true;
+		*_ignorePackets = true;
 
 		LOGD("[MP] ServerPacketType::LoadLevel");
 		return false;
@@ -7815,14 +7901,6 @@ namespace Jazz2::Multiplayer
 		packet.WriteValueAsLE<float>(fire.Angle);
 	}
 
-	// The compilers take std::isfinite() for always true with fast math
-	static bool IsFiniteNumber(float value)
-	{
-		std::uint32_t bits;
-		std::memcpy(&bits, &value, sizeof(bits));
-		return ((bits & 0x7F800000u) != 0x7F800000u);
-	}
-
 	static bool ReadScriptedFire(MemoryStream& packet, Scripting::ScriptedFire& fire)
 	{
 		fire.Weapon = (WeaponType)packet.ReadValue<std::uint8_t>();
@@ -7841,9 +7919,9 @@ namespace Jazz2::Multiplayer
 		fire.GunspotPos.Y = packet.ReadValueAsLE<float>();
 		fire.Angle = packet.ReadValueAsLE<float>();
 		// Nothing a client made up may get through as a number that isn't one
-		return (fire.Weapon < WeaponType::Count && IsFiniteNumber(fire.AimAngle) && IsFiniteNumber(fire.OwnerPos.X) && IsFiniteNumber(fire.OwnerPos.Y) &&
-			IsFiniteNumber(fire.OwnerSpeed.X) && IsFiniteNumber(fire.OwnerSpeed.Y) && IsFiniteNumber(fire.GunspotPos.X) &&
-			IsFiniteNumber(fire.GunspotPos.Y) && IsFiniteNumber(fire.Angle) && packet.GetPosition() <= packet.GetSize());
+		return (fire.Weapon < WeaponType::Count && isFinite(fire.AimAngle) && isFinite(fire.OwnerPos.X) && isFinite(fire.OwnerPos.Y) &&
+			isFinite(fire.OwnerSpeed.X) && isFinite(fire.OwnerSpeed.Y) && isFinite(fire.GunspotPos.X) &&
+			isFinite(fire.GunspotPos.Y) && isFinite(fire.Angle) && packet.GetPosition() <= packet.GetSize());
 	}
 
 	void MpLevelHandler::HandleScriptedFire(Actors::Player* player, const Scripting::ScriptedFire& fire, bool fromBehavior)
@@ -8477,7 +8555,7 @@ namespace Jazz2::Multiplayer
 			float elasticity = 0.8f;
 			if (packet.GetSize() - packet.GetPosition() >= std::int64_t(sizeof(float))) {
 				float value = packet.ReadValueAsLE<float>();
-				if (std::isfinite(value)) {
+				if (isFinite(value)) {
 					elasticity = std::clamp(value, 0.0f, 1.0f);
 				}
 			}
@@ -8867,8 +8945,10 @@ namespace Jazz2::Multiplayer
 	{
 		MemoryStream packetCompressed(data);
 		DeflateStream packet(packetCompressed);
+		// No level gets further, the time has no precision left there, and swinging vines count every tick since the beginning
+		constexpr std::uint64_t MaxElapsedFrames = 1 << 24;
 		std::uint32_t now = packet.ReadVariableUint32();
-		float elapsedFrames = (float)packet.ReadVariableUint64();
+		float elapsedFrames = (float)std::min(packet.ReadVariableUint64(), MaxElapsedFrames);
 		std::int64_t serverTime = (std::int64_t)packet.ReadVariableUint64();
 		std::uint32_t actorCount = packet.ReadVariableUint32();
 
@@ -10109,9 +10189,9 @@ namespace Jazz2::Multiplayer
 
 	String MpLevelHandler::GetAssetFullPath(AssetType type, StringView path, StaticArrayView<Uuid::Size, Uuid::Type> remoteServerId, bool forWrite)
 	{
-		if (remoteServerId && !Formats::LevelFile::IsSafeTileSetPath(path)) {
-			// A path the server names has to stay inside the directory of its downloads
-			LOGW("Refused asset \"{}\" of the server with unsafe path", path);
+		if (!Formats::LevelFile::IsSafeTileSetPath(path)) {
+			// A client has to stay inside the directory of the downloads, and a server would send any of its files to everybody
+			LOGW("Refused asset \"{}\" with unsafe path", path);
 			return {};
 		}
 
@@ -10249,8 +10329,17 @@ namespace Jazz2::Multiplayer
 		if (_isServer) {
 			return {};
 		}
-		return GetScriptAssetFullPath(_levelName, GetScriptAssetPath(_levelName, fileName), _networkManager->GetServerConfiguration().UniqueServerID,
-			false, downloadedOnly);
+		auto& serverId = _networkManager->GetServerConfiguration().UniqueServerID;
+		String assetPath = GetScriptAssetPath(_levelName, fileName);
+		String fullPath = GetScriptAssetFullPath(_levelName, assetPath, serverId, false, true);
+		if (fullPath.empty()) {
+			// A sound in a format of music is offered as music, which isn't downloaded to the directory of the level
+			fullPath = GetScriptAssetFullPath({}, GetScriptAssetPath({}, fileName), serverId, false, true);
+		}
+		if (fullPath.empty() && !downloadedOnly) {
+			fullPath = GetScriptAssetFullPath(_levelName, assetPath, serverId);
+		}
+		return fullPath;
 	}
 
 	void MpLevelHandler::LoadLevelScripts(StringView fullPath)
@@ -12434,7 +12523,8 @@ namespace Jazz2::Multiplayer
 					String tileSetPath = StringUtils::lowercase(file.Name.exceptSuffix(extension.size() + 1));
 					addAsset(AssetType::TileSet, tileSetPath, GetAssetFullPath(AssetType::TileSet, tileSetPath), file.Optional);
 				} else if (isMusic) {
-					addAsset(AssetType::Music, file.Name, GetAssetFullPath(AssetType::Music, file.Name), file.Optional);
+					String fullPath = GetAssetFullPath(AssetType::Music, file.Name);
+					addAsset(AssetType::Music, file.Name, !fullPath.empty() ? fullPath : file.FullPath, file.Optional);
 				} else {
 					addAsset(AssetType::Script, GetScriptAssetPath(_levelName, file.Name), file.FullPath, file.Optional);
 				}

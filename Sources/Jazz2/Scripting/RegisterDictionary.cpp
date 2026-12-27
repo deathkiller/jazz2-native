@@ -251,8 +251,21 @@ namespace Jazz2::Scripting
 
 	CScriptDictionary& CScriptDictionary::operator=(const CScriptDictionary& other)
 	{
+		// A dictionary stored by value is copied by this too, so the stack would be the only limit of how deep they can be
+		constexpr std::int32_t MaxCopyDepth = 32;
+		static std::int32_t copyDepth = 0;
+
 		// Clear everything we had before
 		DeleteAll();
+
+		if (copyDepth >= MaxCopyDepth) {
+			asIScriptContext* ctx = asGetActiveContext();
+			if (ctx != nullptr) {
+				ctx->SetException("Too many nested dictionaries");
+			}
+			return *this;
+		}
+		copyDepth++;
 
 		// Do a shallow copy of the dictionary
 		dictMap_t::const_iterator it;
@@ -266,6 +279,7 @@ namespace Jazz2::Scripting
 			}
 		}
 
+		copyDepth--;
 		return *this;
 	}
 
@@ -748,14 +762,14 @@ namespace Jazz2::Scripting
 
 	static std::int64_t CScriptDictValue_opConvInt(CScriptDictValue* obj)
 	{
-		std::int64_t value;
+		std::int64_t value = 0;
 		CScriptDictValue_opCast(&value, asTYPEID_INT64, obj);
 		return value;
 	}
 
 	static double CScriptDictValue_opConvDouble(CScriptDictValue* obj)
 	{
-		double value;
+		double value = 0.0;
 		CScriptDictValue_opCast(&value, asTYPEID_DOUBLE, obj);
 		return value;
 	}

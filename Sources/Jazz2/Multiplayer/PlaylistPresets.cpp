@@ -9,10 +9,12 @@
 
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/Json/JsonDocument.h>
 #include <IO/FileSystem.h>
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Multiplayer
 {
@@ -20,19 +22,36 @@ namespace Jazz2::Multiplayer
 	{
 		constexpr std::int64_t MaxFileSize = 16 * 1024 * 1024;
 
-		bool ReadContent(StringView path, Json::Value& content)
+		// Copies only what belongs to a playlist, returns `false` if it isn't valid
+		bool CopyContent(JsonValue playlist, const JsonValue& isRandom, JsonValue& content)
 		{
-			Json::Value source;
-			if (Utils::JsonFile::Read(path, source, MaxFileSize, "Saved playlist"_s) != Utils::JsonFile::ReadResult::Ok ||
-				!ServerConfigChange::IsValueValid(ServerConfigDraft::Playlist, source["Playlist"])) {
+			if (!ServerConfigChange::IsValueValid(ServerConfigDraft::Playlist, playlist)) {
 				return false;
 			}
-			content = Json::Value(Json::objectValue);
-			content["Playlist"] = source["Playlist"];
-			if (source["RandomizePlaylist"].isBool()) {
-				content["RandomizePlaylist"] = source["RandomizePlaylist"];
+			JsonValue entries = JsonValue::MakeArray(playlist.Size());
+			for (const JsonValue& source : playlist.GetElements()) {
+				JsonValue entry = JsonValue::MakeObject(source.Size());
+				for (auto [name, value] : source.GetMembers()) {
+					// Null is the same as if it wasn't there
+					if (!source[name].IsNull()) {
+						entry.Set(name, value);
+					}
+				}
+				entries.Append(Death::move(entry));
+			}
+			content = JsonValue::MakeObject();
+			content.Set("Playlist"_s, Death::move(entries));
+			if (isRandom.IsBool()) {
+				content.Set("RandomizePlaylist"_s, isRandom);
 			}
 			return true;
+		}
+
+		bool ReadContent(StringView path, JsonValue& content)
+		{
+			JsonDocument source;
+			return (Utils::JsonFile::Read(path, source, MaxFileSize, "Saved playlist"_s) == Utils::JsonFile::ReadResult::Ok &&
+				CopyContent(source["Playlist"_s], source["RandomizePlaylist"_s], content));
 		}
 	}
 
@@ -73,18 +92,18 @@ namespace Jazz2::Multiplayer
 		presets.clear();
 		for (auto item : fs::Directory(fs::CombinePath(PreferencesCache::GetDirectory(), "Playlists"_s), fs::EnumerationOptions::SkipDirectories)) {
 			StringView name = fs::GetFileNameWithoutExtension(item);
-			Json::Value content;
+			JsonValue content;
 			if (fs::GetExtension(item) != "json"_s || !IsValidName(name) || !ReadContent(item, content)) {
 				continue;
 			}
-			presets.push_back(AdminPreset{ name, content["Playlist"].size(), false });
+			presets.push_back(AdminPreset{ name, std::uint32_t(content["Playlist"_s].Size()), false });
 		}
 		nCine::sort(presets.begin(), presets.end(), [](const AdminPreset& a, const AdminPreset& b) {
 			return (StringUtils::lowercase(a.Name) < StringUtils::lowercase(b.Name));
 		});
 	}
 
-	AdminActionResult PlaylistPresets::Load(StringView name, Json::Value& content)
+	AdminActionResult PlaylistPresets::Load(StringView name, JsonValue& content)
 	{
 		if (!IsValidName(name)) {
 			return AdminActionResult::Invalid;
@@ -93,9 +112,10 @@ namespace Jazz2::Multiplayer
 		return (!fs::FileExists(path) ? AdminActionResult::NotFound : ReadContent(path, content) ? AdminActionResult::Success : AdminActionResult::Invalid);
 	}
 
-	AdminActionResult PlaylistPresets::Save(StringView name, const Json::Value& content, bool replaces)
+	AdminActionResult PlaylistPresets::Save(StringView name, const JsonValue& content, bool replaces)
 	{
-		if (!IsValidName(name) || !content.isObject() || !ServerConfigChange::IsValueValid(ServerConfigDraft::Playlist, content["Playlist"]) || content["Playlist"].empty()) {
+		JsonValue target;
+		if (!IsValidName(name) || !CopyContent(content["Playlist"_s], content["RandomizePlaylist"_s], target) || target["Playlist"_s].IsEmpty()) {
 			return AdminActionResult::Invalid;
 		}
 		String path = GetFullPath(name);
@@ -113,11 +133,6 @@ namespace Jazz2::Multiplayer
 			}
 		}
 
-		Json::Value target(Json::objectValue);
-		target["Playlist"] = content["Playlist"];
-		if (content["RandomizePlaylist"].isBool()) {
-			target["RandomizePlaylist"] = content["RandomizePlaylist"];
-		}
 		fs::CreateDirectories(fs::GetDirectoryName(path));
 		return (Utils::JsonFile::Write(path, target) ? AdminActionResult::Success : AdminActionResult::NotSaved);
 	}

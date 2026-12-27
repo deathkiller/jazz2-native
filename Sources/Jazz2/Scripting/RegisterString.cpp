@@ -473,6 +473,13 @@ namespace Jazz2::Scripting
 	// void string::resize(uint l)
 	static void StringResize(std::uint32_t l, String& str)
 	{
+		constexpr std::uint32_t MaxLength = 256 * 1024 * 1024;
+		if (l > MaxLength) {
+			asIScriptContext* ctx = asGetActiveContext();
+			ctx->SetException("Out of range");
+			return;
+		}
+
 		// As std::string::resize(), new characters are zeros
 		String resized{NoInit, l};
 		std::size_t kept = std::min(std::size_t(l), str.size());

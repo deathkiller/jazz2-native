@@ -4,18 +4,15 @@
 
 #include "../PreferencesCache.h"
 #include "../Utils/AtomicFile.h"
-#include "../Utils/JsonFile.h"
-#include "../Utils/JsonTextUpdater.h"
 
 #include <Containers/String.h>
 #include <Containers/StringConcatenable.h>
-#include <Containers/StringStlView.h>
+#include <Core/Json/JsonEditor.h>
 #include <IO/FileSystem.h>
-
-#include <jsoncpp/json.h>
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Multiplayer
 {
@@ -77,48 +74,49 @@ namespace Jazz2::Multiplayer
 			ConfigurationFile file;
 			file.Path = nextPath;
 			String text;
-			std::string errors;
-			if (!fs::FileExists(fullPath) || !ReadText(fullPath, text) || !Utils::JsonFile::Parse(text, file.Content, &errors) || !file.Content.isObject()) {
-				if (errors.empty()) {
+			JsonError error;
+			if (!fs::FileExists(fullPath) || !ReadText(fullPath, text) || !JsonValue::Parse(text, file.Content, JsonReadFlags::Relaxed, &error) || !file.Content.IsObject()) {
+				if (!error) {
 					LOGE("Configuration file \"{}\" cannot be opened", fullPath);
 				} else {
-					LOGE("Configuration from \"{}\" cannot be parsed: {}", fullPath, errors.c_str());
+					LOGE("Configuration from \"{}\" cannot be parsed: {}", fullPath, error.ToString());
 				}
 				isIncomplete = !files.empty();
 				break;
 			}
-			std::string_view includedPath;
-			nextPath = {};
-			if (static_cast<const Json::Value&>(file.Content)["$include"].get(includedPath) == Json::SUCCESS) {
-				nextPath = String(StringView(includedPath));
-			}
+			nextPath = file.Content.GetString("$include"_s);
 			fullPaths.push_back(Death::move(fullPath));
 			files.insert(files.begin(), Death::move(file));
 		}
 		return !files.empty();
 	}
 
-	ServerConfigResult ServerConfigStore::Change(StringView path, Function<void(Json::Value&)>&& change)
+	ServerConfigResult ServerConfigStore::Change(StringView path, Function<void(JsonValue&)>&& change)
 	{
 		String fullPath = fs::CombinePath(PreferencesCache::GetDirectory(), path);
 
 		String text;
-		Json::Value previous;
-		std::string errors;
-		if (!ReadText(fullPath, text) || !Utils::JsonFile::Parse(text, previous, &errors) || !previous.isObject()) {
-			LOGE("Configuration file \"{}\" cannot be changed, because it cannot be read: {}", fullPath, errors.c_str());
+		JsonEditor editor;
+		editor.SetNameOrder(KeyOrder);
+		if (!ReadText(fullPath, text) || !editor.Open(text) || !editor.GetValue().IsObject()) {
+			LOGE("Configuration file \"{}\" cannot be changed, because it cannot be read: {}", fullPath, editor.GetError().ToString());
 			return ServerConfigResult::Unreadable;
 		}
 
-		Json::Value current = previous;
+		JsonValue current = editor.GetValue();
 		change(current);
-		if (current == previous) {
+		if (current == editor.GetValue()) {
 			return ServerConfigResult::Unchanged;
 		}
 
-		String changedText;
-		if (!Utils::JsonTextUpdater::Update(text, current, KeyOrder, changedText)) {
+		if (!editor.Update(current)) {
 			LOGE("Configuration file \"{}\" cannot be changed", fullPath);
+			return ServerConfigResult::NotWritable;
+		}
+		StringView changedText = editor.GetText();
+		if (std::int64_t(changedText.size()) > MaxFileSize) {
+			// It couldn't be read anymore
+			LOGE("Configuration file \"{}\" cannot be changed, because it would be too large", fullPath);
 			return ServerConfigResult::NotWritable;
 		}
 

@@ -63,6 +63,8 @@ asCGarbageCollector::asCGarbageCollector()
 
 	circularRefDetectCallbackFunc  = 0;
 	circularRefDetectCallbackParam = 0;
+
+	enumeratedReferences = 0; // Death™
 }
 
 asCGarbageCollector::~asCGarbageCollector()
@@ -211,6 +213,8 @@ int asCGarbageCollector::GarbageCollect(asDWORD flags, asUINT iterations)
 				// Now destroy all known garbage
 				if( doDestroy )
 				{
+					DestroyUnreferenced(); // Death™
+
 					if( !doDetect )
 						while( DestroyNewGarbage() == 1 ) {}
 					while( DestroyOldGarbage() == 1 ) {}
@@ -356,6 +360,74 @@ void asCGarbageCollector::MoveAllObjectsToOldList()
 	if( gcOldObjects.Concatenate(gcNewObjects) )
 		gcNewObjects.SetLength(0);
 	LEAVECRITICALSECTION(gcCritical);
+}
+
+// Death™: Destroys the old objects nothing references anymore, and then everything only they kept alive. DestroyOldGarbage()
+// would need another pass through all objects for each one that is before the object it kept alive, so a long chain of them
+// would take hours.
+void asCGarbageCollector::DestroyUnreferenced()
+{
+	// This function will only be called within the critical section gcCollecting
+	asASSERT(isProcessing);
+
+	asCArray<asUINT> pending;
+	asUINT n;
+	for( n = 0; n < gcOldObjects.GetLength(); n++ )
+	{
+		const asSObjTypePair &gcObj = gcOldObjects[n];
+		if( gcObj.type->beh.gcGetRefCount && engine->CallObjectMethodRetInt(gcObj.obj, gcObj.type->beh.gcGetRefCount) == 1 )
+			pending.PushLast(n);
+	}
+	if( pending.GetLength() == 0 )
+		return;
+
+	asCMap<void*, asUINT> indices;
+	for( n = 0; n < gcOldObjects.GetLength(); n++ )
+		if( gcOldObjects[n].type->beh.gcGetRefCount )
+			indices.Insert(gcOldObjects[n].obj, n);
+
+	asCArray<void*> references;
+	while( pending.GetLength() )
+	{
+		asUINT idx = pending.PopLast();
+		asSObjTypePair gcObj = gcOldObjects[idx];
+		if( gcObj.obj == 0 || engine->CallObjectMethodRetInt(gcObj.obj, gcObj.type->beh.gcGetRefCount) != 1 )
+			continue;
+
+		references.SetLength(0);
+		enumeratedReferences = &references;
+		engine->CallObjectMethod(gcObj.obj, engine, gcObj.type->beh.gcEnumReferences);
+		enumeratedReferences = 0;
+
+		if( gcObj.type->flags & asOBJ_SCRIPT_OBJECT )
+		{
+			// Script objects may actually be resurrected in the destructor
+			if( ((asCScriptObject*)gcObj.obj)->Release() > 0 )
+			{
+				engine->CallObjectMethod(gcObj.obj, gcObj.type->beh.addref);
+				continue;
+			}
+		}
+		else
+			engine->CallObjectMethod(gcObj.obj, gcObj.type->beh.release);
+
+		numDestroyed++;
+		gcOldObjects[idx].obj = 0;
+
+		for( n = 0; n < references.GetLength(); n++ )
+		{
+			asSMapNode<void*, asUINT> *cursor = 0;
+			if( indices.MoveTo(&cursor, references[n]) )
+				pending.PushLast(indices.GetValue(cursor));
+		}
+	}
+
+	// Remove the destroyed ones from the list
+	asUINT count = 0;
+	for( n = 0; n < gcOldObjects.GetLength(); n++ )
+		if( gcOldObjects[n].obj )
+			gcOldObjects[count++] = gcOldObjects[n];
+	gcOldObjects.SetLength(count);
 }
 
 int asCGarbageCollector::DestroyNewGarbage()
@@ -970,6 +1042,13 @@ void asCGarbageCollector::GCEnumCallback(void *reference)
 {
 	// This function will only be called within the critical section gcCollecting
 	asASSERT(isProcessing);
+
+	// Death™
+	if( enumeratedReferences )
+	{
+		enumeratedReferences->PushLast(reference);
+		return;
+	}
 
 	if( detectState == countReferences_loop )
 	{

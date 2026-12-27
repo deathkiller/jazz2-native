@@ -84,8 +84,8 @@ namespace nCine
 
 	AudioLoaderOgg::~AudioLoaderOgg()
 	{
-		// Checking if the ownership of the `Stream` pointer has been transferred to a reader
-		if (_fileHandle != nullptr) {
+		// Checking if the ownership of the `Stream` pointer has been transferred to a reader, it's closed if it couldn't be opened
+		if (_fileHandle != nullptr && _fileHandle->IsValid()) {
 #if defined(WITH_VORBIS_DYNAMIC)
 			AudioReaderOgg::_ov_clear(&_oggFile);
 #else

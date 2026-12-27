@@ -46,7 +46,9 @@ namespace Jazz2::Scripting
 {
 	namespace Legacy
 	{
+		struct jjCANVAS;
 		class jjPLAYER;
+		struct jjPLAYERDRAW;
 		class ScriptObjectHost;
 		class EventTranslator;
 		class ScriptWorldCanvas;
@@ -1013,6 +1015,9 @@ namespace Jazz2::Scripting
 		std::int32_t _waterTick = -1;
 		// The layer number `jjWaterLayer` puts the water in front of (see LevelHandler::SetWaterLayer())
 		std::int32_t _waterLayer = 1;
+		// Whether the layer above and `_maxResolution` still have to be given to the level, see ApplyViewChanges()
+		bool _waterLayerPending = false;
+		bool _maxResolutionPending = false;
 
 		// `WATERLIGHT::wl` of JJ2+
 		static constexpr std::int32_t LegacyWaterLightingNone = 0;
@@ -1049,6 +1054,9 @@ namespace Jazz2::Scripting
 		asIScriptFunction* _onObjectHit = nullptr;
 		// The same for the classes of behaviors, see GetBehaviorMethods()
 		HashMap<asITypeInfo*, BehaviorMethods> _behaviorMethods;
+		// What the drawing hooks get, always the same ones, because a script can keep their handles
+		std::unique_ptr<Legacy::jjCANVAS> _hookCanvas;
+		std::unique_ptr<Legacy::jjPLAYERDRAW> _hookPlayerDraw;
 		// The draws of the canvases of the HUD drawn last and the frame of it, see jjCANVAS::NextLayer()
 		std::uint32_t _canvasFrame = UINT32_MAX;
 		UI::HUD* _canvasHud = nullptr;
@@ -1415,6 +1423,9 @@ namespace Jazz2::Scripting
 		void SyncLayerProperties();
 		// Sets jjResolutionWidth/Height and jjSubscreenWidth/Height to the size of the view, every frame
 		void UpdateViewSize();
+		// Gives the level the layer of the water and the largest view a script asked for. The views can be set up again by that, so
+		// unless it's between frames, it waits for the next one if a hook or a behavior asked for it
+		void ApplyViewChanges(bool isBetweenFrames);
 		// Sets jjGameMode and jjGameCustom to the multiplayer game mode, every frame
 		void UpdateGameMode();
 		// Control points of Domination as jjControlPoints shows them

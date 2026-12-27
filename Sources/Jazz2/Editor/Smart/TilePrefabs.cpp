@@ -4,11 +4,15 @@
 
 #include "RulesFile.h"
 #include "../Common/TileSource.h"
-#include "../../Utils/JsonAccess.h"
+
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 
 #include <algorithm>
 #include <cstring>
-#include <string>
+
+using namespace Death::Containers::Literals;
+using namespace Death::Json;
 
 namespace Jazz2::Editor
 {
@@ -34,41 +38,41 @@ namespace Jazz2::Editor
 	bool TilePrefab::Load(StringView tileSet, SmallVectorImpl<TilePrefab>& prefabs)
 	{
 		prefabs.clear();
-		Json::Value doc;
+		JsonDocument doc;
 		if (!RulesFile::Read(tileSet, doc)) {
 			return false;
 		}
 		// The file can be written by hand or come with a tile set, a value of another type than expected is left out
-		const Json::Value& list = Utils::JsonAccess::Member(doc, "prefabs");
-		if (!list.isArray()) {
+		JsonElement list = doc["prefabs"_s];
+		if (!list.IsArray()) {
 			return true;
 		}
-		for (const Json::Value& item : list) {
-			if (!item.isObject()) {
+		for (JsonElement item : list.GetElements()) {
+			if (!item.IsObject()) {
 				continue;
 			}
 			TilePrefab prefab;
-			prefab.Name = Utils::JsonAccess::GetString(item, "name");
-			prefab.Width = Utils::JsonAccess::GetInt(item, "width", 0);
-			prefab.Height = Utils::JsonAccess::GetInt(item, "height", 0);
+			prefab.Name = item.GetString("name"_s);
+			prefab.Width = item.GetInt32("width"_s, 0);
+			prefab.Height = item.GetInt32("height"_s, 0);
 			if (prefab.Width <= 0 || prefab.Height <= 0 || prefab.Width > 256 || prefab.Height > 256 ||
-				!ReadTiles(Utils::JsonAccess::Member(item, "tiles"), prefab.Width * prefab.Height, prefab.Tiles)) {
+				!ReadTiles(item["tiles"_s], prefab.Width * prefab.Height, prefab.Tiles)) {
 				continue;
 			}
 			// Tiles of other layers and events, by newer versions
-			const Json::Value& layers = Utils::JsonAccess::Member(item, "layers");
-			if (layers.isArray()) {
-				for (const Json::Value& value : layers) {
+			JsonElement layers = item["layers"_s];
+			if (layers.IsArray()) {
+				for (JsonElement value : layers.GetElements()) {
 					LayerTiles layer;
-					layer.FromLayer = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(value, "o", 0), -255, 255);
-					if (layer.FromLayer != 0 && ReadTiles(Utils::JsonAccess::Member(value, "tiles"), prefab.Width * prefab.Height, layer.Tiles)) {
+					layer.FromLayer = std::clamp<std::int32_t>(value.GetInt32("o"_s, 0), -255, 255);
+					if (layer.FromLayer != 0 && ReadTiles(value["tiles"_s], prefab.Width * prefab.Height, layer.Tiles)) {
 						prefab.ExtraLayers.push_back(Death::move(layer));
 					}
 				}
 			}
-			ReadEvents(Utils::JsonAccess::Member(item, "events"), Vector2i(prefab.Width, prefab.Height), prefab.Events);
+			ReadEvents(item["events"_s], Vector2i(prefab.Width, prefab.Height), prefab.Events);
 			// Those off the grid by pixels, by even newer versions
-			ReadEvents(Utils::JsonAccess::Member(item, "offgrid"), Vector2i(prefab.Width * 32, prefab.Height * 32), prefab.OffGridEvents);
+			ReadEvents(item["offgrid"_s], Vector2i(prefab.Width * 32, prefab.Height * 32), prefab.OffGridEvents);
 			prefabs.push_back(Death::move(prefab));
 		}
 		return true;
@@ -77,48 +81,48 @@ namespace Jazz2::Editor
 	bool TilePrefab::Save(StringView tileSet, const SmallVectorImpl<TilePrefab>& prefabs)
 	{
 		// The other rules stay as they are, rules that can't be read aren't written over, all would be lost
-		Json::Value doc;
+		JsonValue doc;
 		if (RulesFile::TryRead(tileSet, doc) == RulesFile::ReadResult::Unreadable) {
 			LOGW("Prefabs of tile set \"{}\" aren't saved, the rules there can't be read, fix or remove the file first", tileSet);
 			return false;
 		}
-		Json::Value& list = doc["prefabs"];
-		list = Json::Value(Json::arrayValue);
+		JsonValue list = JsonValue::MakeArray();
 		for (const TilePrefab& prefab : prefabs) {
-			Json::Value item(Json::objectValue);
-			item["name"] = std::string(prefab.Name.data(), prefab.Name.size());
-			item["width"] = Json::Int(prefab.Width);
-			item["height"] = Json::Int(prefab.Height);
-			item["tiles"] = WriteTiles(prefab.Tiles);
+			JsonValue item = JsonValue::MakeObject();
+			item.Set("name"_s, prefab.Name);
+			item.Set("width"_s, prefab.Width);
+			item.Set("height"_s, prefab.Height);
+			item.Set("tiles"_s, WriteTiles(prefab.Tiles));
 			if (!prefab.ExtraLayers.empty()) {
-				Json::Value layers(Json::arrayValue);
+				JsonValue layers = JsonValue::MakeArray();
 				for (const LayerTiles& layer : prefab.ExtraLayers) {
-					Json::Value value(Json::objectValue);
-					value["o"] = Json::Int(layer.FromLayer);
-					value["tiles"] = WriteTiles(layer.Tiles);
-					layers.append(value);
+					JsonValue value = JsonValue::MakeObject();
+					value.Set("o"_s, layer.FromLayer);
+					value.Set("tiles"_s, WriteTiles(layer.Tiles));
+					layers.Append(Death::move(value));
 				}
-				item["layers"] = layers;
+				item.Set("layers"_s, Death::move(layers));
 			}
 			if (!prefab.Events.empty()) {
-				item["events"] = WriteEvents(prefab.Events);
+				item.Set("events"_s, WriteEvents(prefab.Events));
 			}
 			if (!prefab.OffGridEvents.empty()) {
-				item["offgrid"] = WriteEvents(prefab.OffGridEvents);
+				item.Set("offgrid"_s, WriteEvents(prefab.OffGridEvents));
 			}
-			list.append(item);
+			list.Append(Death::move(item));
 		}
+		doc.Set("prefabs"_s, Death::move(list));
 		return RulesFile::Write(tileSet, doc);
 	}
 
-	void TilePrefab::ReadEvents(const Json::Value& events, Vector2i limit, SmallVectorImpl<PrefabEvent>& result)
+	void TilePrefab::ReadEvents(JsonElement events, Vector2i limit, SmallVectorImpl<PrefabEvent>& result)
 	{
-		if (!events.isArray()) {
+		if (!events.IsArray()) {
 			return;
 		}
-		for (const Json::Value& value : events) {
-			std::int32_t x = Utils::JsonAccess::GetInt(value, "x", -1), y = Utils::JsonAccess::GetInt(value, "y", -1);
-			std::uint32_t type = Utils::JsonAccess::GetUInt(value, "type", 0);
+		for (JsonElement value : events.GetElements()) {
+			std::int32_t x = value.GetInt32("x"_s, -1), y = value.GetInt32("y"_s, -1);
+			std::uint32_t type = value.GetUInt32("type"_s, 0);
 			if (x < 0 || y < 0 || x >= limit.X || y >= limit.Y || type == 0 || type > UINT16_MAX) {
 				continue;
 			}
@@ -126,75 +130,77 @@ namespace Jazz2::Editor
 			event.Offset = Vector2i(x, y);
 			std::memset(&event.Event, 0, sizeof(event.Event));
 			event.Event.Type = std::uint16_t(type);
-			event.Event.Flags = std::uint8_t(Utils::JsonAccess::GetUInt(value, "flags", 0) & 0xFF);
-			event.Event.GeneratorFlags = std::uint8_t(Utils::JsonAccess::GetUInt(value, "gen", 0) & 0xFF);
-			event.Event.GeneratorDelay = std::uint8_t(Utils::JsonAccess::GetUInt(value, "delay", 0) & 0xFF);
-			const Json::Value& params = Utils::JsonAccess::Member(value, "p");
-			if (params.isArray()) {
-				for (Json::ArrayIndex j = 0; j < params.size() && j < Json::ArrayIndex(Formats::LevelFile::EventParamsSize); j++) {
-					event.Event.Params[j] = std::uint8_t(Utils::JsonAccess::ToUInt(params[j], 0) & 0xFF);
+			event.Event.Flags = std::uint8_t(value.GetUInt32("flags"_s, 0) & 0xFF);
+			event.Event.GeneratorFlags = std::uint8_t(value.GetUInt32("gen"_s, 0) & 0xFF);
+			event.Event.GeneratorDelay = std::uint8_t(value.GetUInt32("delay"_s, 0) & 0xFF);
+			JsonElement params = value["p"_s];
+			std::int32_t count = 0;
+			for (JsonElement param : params.GetElements()) {
+				if (count >= Formats::LevelFile::EventParamsSize) {
+					break;
 				}
+				event.Event.Params[count++] = std::uint8_t(param.AsUInt32() & 0xFF);
 			}
 		}
 	}
 
-	Json::Value TilePrefab::WriteEvents(const SmallVectorImpl<PrefabEvent>& events)
+	JsonValue TilePrefab::WriteEvents(const SmallVectorImpl<PrefabEvent>& events)
 	{
-		Json::Value list(Json::arrayValue);
+		JsonValue list = JsonValue::MakeArray();
 		for (const PrefabEvent& event : events) {
-			Json::Value value(Json::objectValue);
-			value["x"] = Json::Int(event.Offset.X);
-			value["y"] = Json::Int(event.Offset.Y);
-			value["type"] = Json::UInt(event.Event.Type);
-			value["flags"] = Json::UInt(event.Event.Flags);
-			value["gen"] = Json::UInt(event.Event.GeneratorFlags);
-			value["delay"] = Json::UInt(event.Event.GeneratorDelay);
-			Json::Value params(Json::arrayValue);
+			JsonValue value = JsonValue::MakeObject();
+			value.Set("x"_s, event.Offset.X);
+			value.Set("y"_s, event.Offset.Y);
+			value.Set("type"_s, event.Event.Type);
+			value.Set("flags"_s, event.Event.Flags);
+			value.Set("gen"_s, event.Event.GeneratorFlags);
+			value.Set("delay"_s, event.Event.GeneratorDelay);
+			JsonValue params = JsonValue::MakeArray();
 			for (std::int32_t j = 0; j < Formats::LevelFile::EventParamsSize; j++) {
-				params.append(Json::UInt(event.Event.Params[j]));
+				params.Append(event.Event.Params[j]);
 			}
-			value["p"] = params;
-			list.append(value);
+			value.Set("p"_s, Death::move(params));
+			list.Append(Death::move(value));
 		}
 		return list;
 	}
 
-	bool TilePrefab::ReadTiles(const Json::Value& tiles, std::int32_t count, SmallVectorImpl<Tile>& result)
+	bool TilePrefab::ReadTiles(JsonElement tiles, std::int32_t count, SmallVectorImpl<Tile>& result)
 	{
-		if (!tiles.isArray() || tiles.size() != Json::ArrayIndex(count)) {
+		if (!tiles.IsArray() || tiles.Size() != std::size_t(count)) {
 			return false;
 		}
-		for (const Json::Value& value : tiles) {
+		for (JsonElement value : tiles.GetElements()) {
 			Tile& tile = result.emplace_back();
-			std::uint32_t index = Utils::JsonAccess::GetUInt(value, "i", 0);
-			if (!value.isObject() || index > UINT16_MAX) {
+			std::uint32_t index = value.GetUInt32("i"_s, 0);
+			if (!value.IsObject() || index > UINT16_MAX) {
 				continue;
 			}
 			tile.Present = true;
-			tile.TileSet = Utils::JsonAccess::GetString(value, "set");
+			tile.TileSet = value.GetString("set"_s);
 			tile.Index = std::uint16_t(index);
-			tile.Flags = std::uint8_t(Utils::JsonAccess::GetUInt(value, "f", 0) & 0xFF);
+			tile.Flags = std::uint8_t(value.GetUInt32("f"_s, 0) & 0xFF);
 		}
 		return true;
 	}
 
-	Json::Value TilePrefab::WriteTiles(const SmallVectorImpl<Tile>& tiles)
+	JsonValue TilePrefab::WriteTiles(const SmallVectorImpl<Tile>& tiles)
 	{
-		Json::Value list(Json::arrayValue);
+		JsonValue list = JsonValue::MakeArray();
 		for (const Tile& tile : tiles) {
 			if (!tile.Present) {
-				list.append(Json::Value(Json::nullValue));
+				list.Append(nullptr);
 				continue;
 			}
-			Json::Value value(Json::objectValue);
+			JsonValue value = JsonValue::MakeObject();
 			if (!tile.TileSet.empty()) {
-				value["set"] = std::string(tile.TileSet.data(), tile.TileSet.size());
+				value.Set("set"_s, tile.TileSet);
 			}
-			value["i"] = tile.Index;
+			value.Set("i"_s, tile.Index);
 			if (tile.Flags != 0) {
-				value["f"] = tile.Flags;
+				value.Set("f"_s, tile.Flags);
 			}
-			list.append(value);
+			list.Append(Death::move(value));
 		}
 		return list;
 	}

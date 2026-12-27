@@ -10,7 +10,6 @@
 #include "ServerOptions.h"
 #include "../ContentResolver.h"
 #include "../PreferencesCache.h"
-#include "../Utils/JsonFile.h"
 #include "../../nCine/Base/Clock.h"
 #include "../../nCine/Base/TimeStamp.h"
 
@@ -19,26 +18,20 @@
 #include <Base/Format.h>
 #include <Containers/StaticArray.h>
 #include <Containers/StringConcatenable.h>
-#include <Containers/StringStlView.h>
 #include <Containers/StringUtils.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
 #include <IO/MemoryStream.h>
-
-#include <jsoncpp/json.h>
 
 using namespace Death;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Multiplayer
 {
 	namespace
 	{
-		std::string ToKey(StringView value)
-		{
-			return std::string(value.data(), value.size());
-		}
-
 		std::uint64_t GetNowMs()
 		{
 			return TimeStamp::Now().GetTicks() * 1000 / nCine::clock().GetFrequency();
@@ -65,16 +58,15 @@ namespace Jazz2::Multiplayer
 
 		String DescribeRound(const RoundOptions& round)
 		{
-			Json::Value object(Json::objectValue);
+			JsonValue object = JsonValue::MakeObject();
 			for (const ServerOption& option : ServerOption::GetAll()) {
-				Json::Value value;
+				JsonValue value;
 				option.Write(round, value);
-				if (!value.isNull()) {
-					object[ToKey(option.Name)] = value;
+				if (!value.IsNull()) {
+					object.Set(option.Name, Death::move(value));
 				}
 			}
-			std::string text = Utils::JsonFile::ToString(object, true);
-			return String(text.data(), text.size());
+			return object.ToString();
 		}
 
 		AdminActionResult ToActionResult(AccessResult result)
@@ -225,7 +217,17 @@ namespace Jazz2::Multiplayer
 			}
 		}
 		if (_recentPlayers.size() >= MaxRecentPlayers) {
-			_recentPlayers.erase(&_recentPlayers[0]);
+			// Admins are kept the longest, somebody else could push them out by joining over and over (see CheckTargets())
+			const auto& serverConfig = _networkManager.GetServerConfiguration();
+			std::size_t index = 0;
+			for (std::size_t i = 0; i < _recentPlayers.size(); i++) {
+				const RecentPlayer& other = _recentPlayers[i];
+				if (ResolveRights(serverConfig, other.UniquePlayerId, other.HasAdminKey ? &other.AdminKey : nullptr) == AdminRights::None) {
+					index = i;
+					break;
+				}
+			}
+			_recentPlayers.erase(&_recentPlayers[index]);
 		}
 		_recentPlayers.push_back(Death::move(player));
 	}
@@ -277,21 +279,28 @@ namespace Jazz2::Multiplayer
 		});
 	}
 
-	bool ServerAdministration::ChangeAccess(Function<void(Json::Value&)>&& change)
+	bool ServerAdministration::ChangeAccess(Function<void(JsonValue&)>&& change)
 	{
-		return _networkManager.ChangeAccess([&change](Json::Value& root) {
+		return _networkManager.ChangeAccess([&change](JsonValue& root) {
 			change(root);
 
 			DateTime now = DateTime::UtcNow();
-			for (const char* listName : { "BannedUniquePlayerIDs", "BannedIPAddresses", "MutedUniquePlayerIDs" }) {
-				if (!root.isMember(listName) || !root[listName].isObject()) {
+			for (StringView listName : { "BannedUniquePlayerIDs"_s, "BannedIPAddresses"_s, "MutedUniquePlayerIDs"_s }) {
+				JsonValue* list = root.Find(listName);
+				if (list == nullptr || !list->IsObject()) {
 					continue;
 				}
-				Json::Value& list = root[listName];
-				for (const std::string& key : list.getMemberNames()) {
-					if (list[key].isObject() && AccessEntry::Read(list[key]).IsExpired(now)) {
-						list.removeMember(key);
+				// Removing them one by one would take a while if there are thousands of them
+				JsonValue kept = JsonValue::MakeObject(list->Size());
+				for (auto [key, value] : list->GetMembers()) {
+					// The last one counts if a key is there more times
+					const JsonValue& entry = (*list)[key];
+					if (!entry.IsObject() || !AccessEntry::Read(entry).IsExpired(now)) {
+						kept.Add(key, value);
 					}
+				}
+				if (kept.Size() != list->Size()) {
+					*list = Death::move(kept);
 				}
 			}
 		});
@@ -299,18 +308,16 @@ namespace Jazz2::Multiplayer
 
 	bool ServerAdministration::RemoveEntry(StringView list, StringView key, Function<bool()>&& isStillThere)
 	{
-		std::string listName = ToKey(list);
-		std::string keyName = ToKey(key);
-		if (!ChangeAccess([&](Json::Value& root) {
-			if (root.isMember(listName) && root[listName].isObject()) {
-				root[listName].removeMember(keyName);
+		if (!ChangeAccess([&](JsonValue& root) {
+			if (JsonValue* entries = root.Find(list)) {
+				entries->Remove(key);
 			}
 		})) {
 			return false;
 		}
 		// An included file is never written, the entry is only cancelled
-		return (!isStillThere() || ChangeAccess([&](Json::Value& root) {
-			root[listName][keyName] = Json::Value(Json::nullValue);
+		return (!isStillThere() || ChangeAccess([&](JsonValue& root) {
+			root.GetOrAdd(list).Set(key, JsonValue());
 		}));
 	}
 
@@ -320,8 +327,8 @@ namespace Jazz2::Multiplayer
 		if (result != AccessResult::Success) {
 			return result;
 		}
-		if (!ChangeAccess([&](Json::Value& root) {
-			entry.Write(root["BannedUniquePlayerIDs"][ToKey(uniquePlayerId)]);
+		if (!ChangeAccess([&](JsonValue& root) {
+			entry.Write(root.GetOrAdd("BannedUniquePlayerIDs"_s).GetOrAdd(uniquePlayerId));
 		})) {
 			return AccessResult::NotSaved;
 		}
@@ -342,8 +349,8 @@ namespace Jazz2::Multiplayer
 		if (result != AccessResult::Success) {
 			return result;
 		}
-		if (!ChangeAccess([&](Json::Value& root) {
-			entry.Write(root["BannedIPAddresses"][ToKey(range)]);
+		if (!ChangeAccess([&](JsonValue& root) {
+			entry.Write(root.GetOrAdd("BannedIPAddresses"_s).GetOrAdd(range));
 		})) {
 			return AccessResult::NotSaved;
 		}
@@ -374,11 +381,6 @@ namespace Jazz2::Multiplayer
 				return AccessResult::Success;
 			}
 		}
-		if (const BannedAddress* address = FindAddressBan(serverConfig, value, now)) {
-			removed = address->Key;
-			return AccessResult::NotFound;
-		}
-
 		String uniquePlayerId;
 		if (!TryParsePlayerId(value, uniquePlayerId)) {
 			// The player isn't connected, only the name written with the ban can be used
@@ -393,6 +395,10 @@ namespace Jazz2::Multiplayer
 			}
 		}
 		if (uniquePlayerId.empty() || !serverConfig.BannedUniquePlayerIDs.contains(uniquePlayerId)) {
+			// An ID of a player looks like an IPv6 address, so ranges are the last
+			if (const BannedAddress* address = FindAddressBan(serverConfig, value, now)) {
+				removed = address->Key;
+			}
 			return AccessResult::NotFound;
 		}
 		removed = uniquePlayerId;
@@ -413,10 +419,13 @@ namespace Jazz2::Multiplayer
 		}
 
 		if (!entry.Until.IsValid()) {
+			if (_sessionMutes.size() >= MaxSessionMutes && !_sessionMutes.contains(String(uniquePlayerId))) {
+				return AccessResult::NotSaved;
+			}
 			_sessionMutes[String(uniquePlayerId)] = entry;
 		} else {
-			if (!ChangeAccess([&](Json::Value& root) {
-				entry.Write(root["MutedUniquePlayerIDs"][ToKey(uniquePlayerId)]);
+			if (!ChangeAccess([&](JsonValue& root) {
+				entry.Write(root.GetOrAdd("MutedUniquePlayerIDs"_s).GetOrAdd(uniquePlayerId));
 			})) {
 				return AccessResult::NotSaved;
 			}
@@ -575,10 +584,10 @@ namespace Jazz2::Multiplayer
 		if (isSessionMute) {
 			_sessionMutes[newKey] = entry;
 		} else {
-			if (!ChangeAccess([&](Json::Value& root) {
-				Json::Value& value = root[ToKey(newList)][ToKey(newKey)];
+			if (!ChangeAccess([&](JsonValue& root) {
+				JsonValue& value = root.GetOrAdd(newList).GetOrAdd(newKey);
 				if (kind == AdminListItem::Kind::Whitelisted) {
-					value = ToKey(text);
+					value = text;
 				} else {
 					entry.Write(value);
 				}
@@ -644,7 +653,9 @@ namespace Jazz2::Multiplayer
 
 	void ServerAdministration::LogAction(const AdminActor& actor, StringView action)
 	{
-		LOGI("Admin \"{}\" {}", actor.Name, action);
+		// Parts of it are typed by admins, none of them can add another line
+		String text = NetworkManager::SanitizeText(action);
+		LOGI("Admin \"{}\" {}", actor.Name, text);
 
 		String path = GetLogPath();
 		constexpr std::int64_t MaxLogSize = 1024 * 1024;
@@ -659,7 +670,7 @@ namespace Jazz2::Multiplayer
 		}
 		s->Seek(0, SeekOrigin::End);
 		String line = format("{} {} ({}) {}\n", TimeToString(DateTime::UtcNow()), actor.Name,
-			actor.UniquePlayerId.empty() ? String("console"_s) : actor.UniquePlayerId, action);
+			actor.UniquePlayerId.empty() ? String("console"_s) : actor.UniquePlayerId, text);
 		s->Write(line.data(), std::int64_t(line.size()));
 	}
 
@@ -702,13 +713,18 @@ namespace Jazz2::Multiplayer
 				break;
 			}
 			case AdminRequestType::OpenPage: {
+				// Some pages are read from the disk again when they're opened, the others at least right away
+				constexpr float MaxPagesAtOnce = 10.0f, PagesPerSec = 4.0f;
+
 				AdminPage page = (data.size() >= 2 && data[1] < std::uint8_t(AdminPage::Count) ? AdminPage(data[1]) : AdminPage::None);
 				peerDesc->OpenAdminPage = (peerDesc->IsAdmin() && HasAdminRights(peerDesc->Rights, GetRequiredRights(page)) ? page : AdminPage::None);
-				peerDesc->AdminSnapshotMs = 0;
 				MemoryStream request(data.exceptPrefix(std::min<std::size_t>(data.size(), 2)));
 				peerDesc->AdminConfigRevision = (request.GetSize() > 0 ? request.ReadVariableUint64() : 0);
 				peerDesc->WantsAdminPlayers = (request.GetPosition() < request.GetSize() && request.ReadValue<std::uint8_t>() != 0);
-				OnPageOpened(peerDesc->OpenAdminPage);
+				if (peerDesc->PageBudget.TryTake(MaxPagesAtOnce, PagesPerSec, GetNowMs())) {
+					peerDesc->AdminSnapshotMs = 0;
+					OnPageOpened(peerDesc->OpenAdminPage);
+				}
 				break;
 			}
 			case AdminRequestType::Execute: {
@@ -722,14 +738,14 @@ namespace Jazz2::Multiplayer
 				if (!peerDesc->IsAdmin()) {
 					// Everybody can send it, so nothing of it is kept
 					MemoryStream request(data.exceptPrefix(1));
-					SendResult(peer, request.ReadVariableUint32(), AdminActionResult::NotAllowed, {});
+					SendResult(peer, *peerDesc, request.ReadVariableUint32(), AdminActionResult::NotAllowed, {});
 				} else if (waitingCount < MaxWaitingRequests) {
 					Array<std::uint8_t> copy{NoInit, data.size() - 1};
 					std::memcpy(copy.data(), data.data() + 1, copy.size());
 					_requests.push_back(ActionRequest{ peer, peerDesc, Death::move(copy) });
 				} else {
 					MemoryStream request(data.exceptPrefix(1));
-					SendResult(peer, request.ReadVariableUint32(), AdminActionResult::Unavailable, {});
+					SendResult(peer, *peerDesc, request.ReadVariableUint32(), AdminActionResult::Unavailable, {});
 				}
 				break;
 			}
@@ -814,7 +830,7 @@ namespace Jazz2::Multiplayer
 		packet.WriteValue<std::uint8_t>((std::uint8_t)AdminResponseType::Status);
 		packet.WriteValue<std::uint8_t>((std::uint8_t)result);
 		packet.WriteVariableUint32((std::uint32_t)peerDesc.Rights);
-		_networkManager.SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::AdminResponse, packet);
+		_networkManager.SendPrivate(peer, peerDesc, (std::uint8_t)ServerPacketType::AdminResponse, packet);
 	}
 
 	void ServerAdministration::SetHost(IAdministrationHost* host, std::weak_ptr<void> reference)
@@ -924,7 +940,7 @@ namespace Jazz2::Multiplayer
 		MemoryStream packet(512);
 		packet.WriteValue<std::uint8_t>((std::uint8_t)AdminResponseType::Snapshot);
 		snapshot.Write(packet);
-		_networkManager.SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::AdminResponse, packet);
+		_networkManager.SendPrivate(peer, peerDesc, (std::uint8_t)ServerPacketType::AdminResponse, packet);
 	}
 
 	void ServerAdministration::ExecuteRequest(const Peer& peer, PeerDescriptor& peerDesc, ArrayView<const std::uint8_t> data)
@@ -940,10 +956,10 @@ namespace Jazz2::Multiplayer
 		}
 		// What changed is shown right away
 		peerDesc.AdminSnapshotMs = 0;
-		SendResult(peer, number, result, output);
+		SendResult(peer, peerDesc, number, result, output);
 	}
 
-	void ServerAdministration::SendResult(const Peer& peer, std::uint32_t number, AdminActionResult result, StringView output)
+	void ServerAdministration::SendResult(const Peer& peer, const PeerDescriptor& peerDesc, std::uint32_t number, AdminActionResult result, StringView output)
 	{
 		MemoryStream packet(16);
 		packet.WriteValue<std::uint8_t>((std::uint8_t)AdminResponseType::ActionResult);
@@ -953,7 +969,8 @@ namespace Jazz2::Multiplayer
 		if (!output.empty()) {
 			packet.Write(output.data(), std::int64_t(output.size()));
 		}
-		_networkManager.SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::AdminResponse, packet);
+		// It can be the new password of a group
+		_networkManager.SendPrivate(peer, peerDesc, (std::uint8_t)ServerPacketType::AdminResponse, packet);
 	}
 
 	AdminActionResult ServerAdministration::Execute(const AdminActor& actor, const AdminAction& action, String& output)
@@ -1051,7 +1068,9 @@ namespace Jazz2::Multiplayer
 					return AdminActionResult::Invalid;
 				}
 				if (action.DurationSecs > 0) {
-					_announcements.AddOnce(text, action.Value != 0, DateTime::UtcNow() + TimeSpan::FromSeconds(action.DurationSecs));
+					if (_announcements.AddOnce(text, action.Value != 0, DateTime::UtcNow() + TimeSpan::FromSeconds(action.DurationSecs)) == 0) {
+						return AdminActionResult::Unavailable;
+					}
 				} else if (host != nullptr) {
 					host->ShowAnnouncement(text, action.Value != 0);
 				} else {
@@ -1075,8 +1094,8 @@ namespace Jazz2::Multiplayer
 					return AdminActionResult::Invalid;
 				}
 				String comment = (text.empty() ? GetKnownName(uniquePlayerId) : text);
-				if (!ChangeAccess([&](Json::Value& root) {
-					root["WhitelistedUniquePlayerIDs"][ToKey(uniquePlayerId)] = ToKey(comment);
+				if (!ChangeAccess([&](JsonValue& root) {
+					root.GetOrAdd("WhitelistedUniquePlayerIDs"_s).Set(uniquePlayerId, comment);
 				})) {
 					return AdminActionResult::NotSaved;
 				}
@@ -1229,24 +1248,31 @@ namespace Jazz2::Multiplayer
 		if (changes.empty()) {
 			return AdminActionResult::Invalid;
 		}
+		for (const ServerConfigChange& change : changes) {
+			// A file on another computer would be opened as the user the server runs as, only who can edit the file can do that
+			StringView path = change.Value.AsString();
+			if ((change.Name == "WsCertPath"_s || change.Name == "WsKeyPath"_s) &&
+				path.size() >= 2 && (path[0] == '/' || path[0] == '\\') && (path[1] == '/' || path[1] == '\\')) {
+				return AdminActionResult::Invalid;
+			}
+		}
 
 		bool hasConflict = false, isRoundAffected = false;
-		ServerConfigResult result = _networkManager.ChangeConfiguration([&](Json::Value& root) {
-			const Json::Value& current = root;
+		ServerConfigResult result = _networkManager.ChangeConfiguration([&](JsonValue& root) {
 			for (const ServerConfigChange& change : changes) {
 				const ServerOption* option = ServerOption::Find(change.Name);
 				// Nobody knows what a secret one was before
 				if ((option == nullptr || !option->HasFlag(ServerOptionFlags::Secret)) &&
-					ServerConfigChange::GetRevision(change.Name, current[std::string_view(change.Name)]) != change.BaseRevision) {
+					ServerConfigChange::GetRevision(change.Name, root[change.Name]) != change.BaseRevision) {
 					hasConflict = true;
 					return;
 				}
 			}
 			for (const ServerConfigChange& change : changes) {
-				if (change.Value.isNull()) {
-					root.removeMember(ToKey(change.Name));
+				if (change.Value.IsNull()) {
+					root.Remove(change.Name);
 				} else {
-					root[ToKey(change.Name)] = change.Value;
+					root.Set(change.Name, change.Value);
 				}
 			}
 		}, isRoundAffected);
@@ -1274,8 +1300,8 @@ namespace Jazz2::Multiplayer
 
 	AdminActionResult ServerAdministration::ChangeRound(const AdminActor& actor, StringView levelName, StringView text)
 	{
-		Json::Value changes;
-		if (!Utils::JsonFile::Parse(text.empty() ? "{}"_s : text, changes) || !changes.isObject()) {
+		JsonValue changes;
+		if (!JsonValue::Parse(text.empty() ? "{}"_s : text, changes, JsonReadFlags::Relaxed) || !changes.IsObject()) {
 			return AdminActionResult::Invalid;
 		}
 		IAdministrationHost* host = GetHost();
@@ -1289,22 +1315,28 @@ namespace Jazz2::Multiplayer
 		RoundOptions nextRound = (waitingRound != nullptr ? *waitingRound : round);
 		bool isLive = levelName.empty();
 		String names;
-		for (auto it = changes.begin(); it != changes.end(); ++it) {
-			std::string_view name = it.name();
-			const ServerOption* option = ServerOption::Find(name);
+		for (auto change : changes.GetMembers()) {
+			const ServerOption* option = ServerOption::Find(change.Name);
 			if (option == nullptr || !option->IsRound()) {
 				return AdminActionResult::Invalid;
 			}
-			if (it->isNull() && option->Type == ServerOptionType::OptionalBool) {
+		}
+		// In the order they have to be read in, whatever the order of the changes is
+		for (const ServerOption& option : ServerOption::GetAll()) {
+			const JsonValue* value = changes.Find(option.Name);
+			if (value == nullptr) {
+				continue;
+			}
+			if (value->IsNull() && option.Type == ServerOptionType::OptionalBool) {
 				// The game mode decides again
 				RoundOptions unset{};
-				option->Copy(unset, round);
-			} else if (!option->Read(*it, round)) {
+				option.Copy(unset, round);
+			} else if (!option.Read(*value, round)) {
 				return AdminActionResult::Invalid;
 			}
-			option->Copy(round, nextRound);
-			isLive &= option->HasFlag(ServerOptionFlags::Live);
-			names = (names.empty() ? String(option->Name) : String(names + ", "_s + option->Name));
+			option.Copy(round, nextRound);
+			isLive &= option.HasFlag(ServerOptionFlags::Live);
+			names = (names.empty() ? String(option.Name) : String(names + ", "_s + option.Name));
 		}
 		if (names.empty() && levelName.empty()) {
 			return AdminActionResult::Success;
@@ -1337,11 +1369,10 @@ namespace Jazz2::Multiplayer
 			return AdminActionResult::Invalid;
 		}
 		if (action.Type == AdminActionType::GetPreset) {
-			Json::Value content;
+			JsonValue content;
 			AdminActionResult result = PlaylistPresets::Load(action.Target, content);
 			if (result == AdminActionResult::Success) {
-				std::string text = Utils::JsonFile::ToString(content, true);
-				output = String(text.data(), text.size());
+				output = content.ToString();
 			}
 			return result;
 		}
@@ -1359,8 +1390,8 @@ namespace Jazz2::Multiplayer
 		String description;
 		switch (action.Type) {
 			case AdminActionType::SavePreset: {
-				Json::Value content;
-				if (!Utils::JsonFile::Parse(action.Text, content)) {
+				JsonValue content;
+				if (!JsonValue::Parse(action.Text, content, JsonReadFlags::Relaxed)) {
 					return AdminActionResult::Invalid;
 				}
 				result = PlaylistPresets::Save(action.Target, content, action.Value != 0);
@@ -1404,9 +1435,9 @@ namespace Jazz2::Multiplayer
 		if (!draft.Load(_configText, _configRevision)) {
 			return AdminActionResult::Invalid;
 		}
-		Json::Value content(Json::objectValue);
-		content["Playlist"] = draft.GetValue(ServerConfigDraft::Playlist);
-		content["RandomizePlaylist"] = draft.GetValue("RandomizePlaylist"_s);
+		JsonValue content = JsonValue::MakeObject();
+		content.Set("Playlist"_s, draft.GetValue(ServerConfigDraft::Playlist));
+		content.Set("RandomizePlaylist"_s, draft.GetValue("RandomizePlaylist"_s));
 		AdminActionResult result = PlaylistPresets::Save(name, content, false);
 		if (result == AdminActionResult::Success) {
 			UpdatePresets(true);
@@ -1417,16 +1448,16 @@ namespace Jazz2::Multiplayer
 
 	AdminActionResult ServerAdministration::LoadPreset(const AdminActor& actor, StringView name)
 	{
-		Json::Value content;
+		JsonValue content;
 		AdminActionResult result = PlaylistPresets::Load(name, content);
 		if (result != AdminActionResult::Success) {
 			return result;
 		}
 		bool isRoundAffected;
-		ServerConfigResult configResult = _networkManager.ChangeConfiguration([&content](Json::Value& root) {
-			root["Playlist"] = content["Playlist"];
-			if (content.isMember("RandomizePlaylist")) {
-				root["RandomizePlaylist"] = content["RandomizePlaylist"];
+		ServerConfigResult configResult = _networkManager.ChangeConfiguration([&content](JsonValue& root) {
+			root.Set("Playlist"_s, content["Playlist"_s]);
+			if (content.Contains("RandomizePlaylist"_s)) {
+				root.Set("RandomizePlaylist"_s, content["RandomizePlaylist"_s]);
 			}
 		}, isRoundAffected);
 		result = ToActionResult(configResult);
@@ -1503,7 +1534,7 @@ namespace Jazz2::Multiplayer
 		bool isIncomplete;
 		if (!ServerConfigStore::Load(_networkManager.GetServerConfiguration().FilePath, files, isIncomplete)) {
 			// It doesn't have to exist yet
-			files.push_back(ConfigurationFile{ _networkManager.GetServerConfiguration().FilePath, Json::Value(Json::objectValue) });
+			files.push_back(ConfigurationFile{ _networkManager.GetServerConfiguration().FilePath, JsonValue::MakeObject() });
 		}
 		_configText = ServerConfigDraft::Describe(files, PreferencesCache::EnableReforgedGameplay);
 		if (_configText.size() > AdminSnapshot::MaxConfigLength) {
@@ -1891,11 +1922,11 @@ namespace Jazz2::Multiplayer
 		if (!CreateGroupPassword(password, key)) {
 			return AdminGroupResult::Unavailable;
 		}
-		return (_networkManager.ChangeAccess([name, rights, &key](Json::Value& root) {
-			Json::Value group(Json::objectValue);
-			group["Key"] = ToKey(key);
-			group["Rights"] = ToKey(AdminRightsToString(rights));
-			root["AdminGroups"][ToKey(name)] = group;
+		return (_networkManager.ChangeAccess([name, rights, &key](JsonValue& root) {
+			JsonValue group = JsonValue::MakeObject();
+			group.Set("Key"_s, key);
+			group.Set("Rights"_s, AdminRightsToString(rights));
+			root.GetOrAdd("AdminGroups"_s).Set(name, Death::move(group));
 		}) ? AdminGroupResult::Success : AdminGroupResult::NotSaved);
 	}
 
@@ -1924,15 +1955,15 @@ namespace Jazz2::Multiplayer
 				}
 			}
 		}
-		if (_networkManager.ChangeAccess([groupName = group->Name, rights = group->Rights, &key](Json::Value& root) {
+		if (_networkManager.ChangeAccess([groupName = group->Name, rights = group->Rights, &key](JsonValue& root) {
 			// A group of an included file is written whole, it replaces the included one
-			Json::Value& value = root["AdminGroups"][ToKey(groupName)];
-			if (!value.isObject()) {
-				value = Json::Value(Json::objectValue);
-				value["Rights"] = ToKey(AdminRightsToString(rights));
+			JsonValue& value = root.GetOrAdd("AdminGroups"_s).GetOrAdd(groupName);
+			if (!value.IsObject()) {
+				value = JsonValue::MakeObject();
+				value.Set("Rights"_s, AdminRightsToString(rights));
 			}
-			value["Key"] = ToKey(key);
-			value.removeMember("Password");
+			value.Set("Key"_s, key);
+			value.Remove("Password"_s);
 		})) {
 			return AdminGroupResult::Success;
 		}
@@ -1965,13 +1996,13 @@ namespace Jazz2::Multiplayer
 		// Those listed in it would get the rights of any other group with the same name later
 		SmallVector<String, 0> members;
 		GetGroupMembers(groupName, members);
-		if (!_networkManager.ChangeAccess([&](Json::Value& root) {
-			if (root.isMember("AdminGroups")) {
-				root["AdminGroups"].removeMember(ToKey(groupName));
+		if (!_networkManager.ChangeAccess([&](JsonValue& root) {
+			if (JsonValue* groups = root.Find("AdminGroups"_s)) {
+				groups->Remove(groupName);
 			}
-			if (root.isMember("AdminUniquePlayerIDs")) {
+			if (JsonValue* admins = root.Find("AdminUniquePlayerIDs"_s)) {
 				for (const String& uniquePlayerId : members) {
-					root["AdminUniquePlayerIDs"].removeMember(ToKey(uniquePlayerId));
+					admins->Remove(uniquePlayerId);
 				}
 			}
 		})) {
@@ -1984,12 +2015,12 @@ namespace Jazz2::Multiplayer
 		if (!isStillThere && members.empty()) {
 			return AdminGroupResult::Success;
 		}
-		return (_networkManager.ChangeAccess([&](Json::Value& root) {
+		return (_networkManager.ChangeAccess([&](JsonValue& root) {
 			if (isStillThere) {
-				root["AdminGroups"][ToKey(groupName)] = Json::Value(Json::nullValue);
+				root.GetOrAdd("AdminGroups"_s).Set(groupName, JsonValue());
 			}
 			for (const String& uniquePlayerId : members) {
-				root["AdminUniquePlayerIDs"][ToKey(uniquePlayerId)] = Json::Value(Json::nullValue);
+				root.GetOrAdd("AdminUniquePlayerIDs"_s).Set(uniquePlayerId, JsonValue());
 			}
 		}) ? AdminGroupResult::Success : AdminGroupResult::NotSaved);
 	}
@@ -2028,24 +2059,24 @@ namespace Jazz2::Multiplayer
 		if (isRenamed) {
 			GetGroupMembers(oldName, members);
 		}
-		if (!_networkManager.ChangeAccess([&](Json::Value& root) {
-			Json::Value& groups = root["AdminGroups"];
-			Json::Value value = (groups.isObject() && groups.isMember(ToKey(oldName)) ? groups[ToKey(oldName)] : Json::Value());
-			if (!value.isObject()) {
+		if (!_networkManager.ChangeAccess([&](JsonValue& root) {
+			JsonValue& groups = root.GetOrAdd("AdminGroups"_s);
+			JsonValue value = groups[oldName];
+			if (!value.IsObject()) {
 				// A group of an included file is written whole, it replaces the included one
-				value = Json::Value(Json::objectValue);
+				value = JsonValue::MakeObject();
 				if (!groupKey.empty()) {
-					value["Key"] = ToKey(groupKey);
+					value.Set("Key"_s, groupKey);
 				}
 			}
-			value["Rights"] = ToKey(AdminRightsToString(rights));
-			if (isRenamed && groups.isObject()) {
-				groups.removeMember(ToKey(oldName));
+			value.Set("Rights"_s, AdminRightsToString(rights));
+			if (isRenamed) {
+				groups.Remove(oldName);
 			}
-			groups[ToKey(newName)] = value;
+			groups.Set(newName, Death::move(value));
 			// Those who are listed with the name of the group stay in it
 			for (const String& uniquePlayerId : members) {
-				root["AdminUniquePlayerIDs"][ToKey(uniquePlayerId)] = ToKey(newName);
+				root.GetOrAdd("AdminUniquePlayerIDs"_s).Set(uniquePlayerId, newName);
 			}
 		})) {
 			return AdminGroupResult::NotSaved;
@@ -2058,8 +2089,8 @@ namespace Jazz2::Multiplayer
 			return AdminGroupResult::Success;
 		}
 		// It's still there because of an included file, which is never written
-		return (_networkManager.ChangeAccess([&oldName](Json::Value& root) {
-			root["AdminGroups"][ToKey(oldName)] = Json::Value(Json::nullValue);
+		return (_networkManager.ChangeAccess([&oldName](JsonValue& root) {
+			root.GetOrAdd("AdminGroups"_s).Set(oldName, JsonValue());
 		}) ? AdminGroupResult::Success : AdminGroupResult::NotSaved);
 	}
 
@@ -2141,8 +2172,8 @@ namespace Jazz2::Multiplayer
 		if (!WouldStayAdmin(actor, [&](ServerConfiguration& changed) { changed.AdminUniquePlayerIDs[uniquePlayerId] = newValue; })) {
 			return AdminActionResult::Yourself;
 		}
-		if (!_networkManager.ChangeAccess([&](Json::Value& root) {
-			root["AdminUniquePlayerIDs"][ToKey(uniquePlayerId)] = ToKey(newValue);
+		if (!_networkManager.ChangeAccess([&](JsonValue& root) {
+			root.GetOrAdd("AdminUniquePlayerIDs"_s).Set(uniquePlayerId, newValue);
 		})) {
 			return AdminActionResult::NotSaved;
 		}

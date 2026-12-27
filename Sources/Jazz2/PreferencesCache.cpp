@@ -1604,7 +1604,7 @@ namespace
 			}
 #	if defined(WITH_PHYSICS_PROBE)
 			else if (arg == "/physics-probe"_s) {
-				// Runs movement scenarios and logs each tick (see Tests/PhysicsProbe.h), use with /log:file: and /max-fps:
+				// Runs movement scenarios and logs each tick (see Tests::PhysicsProbe), use with /log:file: and /max-fps:
 				PhysicsProbe = true;
 			} else if (arg.hasPrefix("/physics-probe:"_s)) {
 				PhysicsProbe = true;

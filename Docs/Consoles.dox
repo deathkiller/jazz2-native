@@ -505,8 +505,8 @@ a level frame takes about 14--31 ms in ares depending on the level.
     chunks of at most 256 KB, and direct-colour textures are converted straight into their RDP store.
     A level that does not fit returns to the menu with a message. All animations are deferred (sheets
     read on first use). The few that would hitch are read behind the loading screen.
--   <b>The executable (1.9 MB) comes out of the same 8 MB as the heap.</b> To keep it small, the bundled
-    JSON library formats with @cpp fputs() @ce and parses with @cpp strtod() @ce (string streams pull
+-   <b>The executable (1.9 MB) comes out of the same 8 MB as the heap.</b> To keep it small, the
+    JSON library converts numbers with integers only, without the C library (string streams pull
     in ~350 KB of @cpp <locale> @ce), the port defines its own @cpp std::terminate @ce handler
     @m_span{m-text m-dim} (@cpp "nCine/MainApplication.cpp" @ce, avoids linking the demangler)
     @m_endspan, and the game target is built without RTTI on every platform, since casts use
@@ -1497,7 +1497,7 @@ so the console always has a way out.
     64 KB streaming vertex buffer may fail. With `-fno-exceptions` a failed `operator new` is a bare
     `abort()`. The `std::set_new_handler` from @ref nCine::Application::InitCommon() logs a fatal line
     first (on every console). Large true-colour tilesets do not fit: the LayerFX test level
-    @m_span{m-text m-dim} (`Sources/Jazz2/Tests/LayerEffects`, a 9.6 MB 32-bit tileset) @m_endspan loses
+    @m_span{m-text m-dim} (a 9.6 MB 32-bit tileset) @m_endspan loses
     tiles from its green screen on, as 512 KB atlas-page stores fail to allocate. PPSSPP's allocator leaves
     more room --- check memory on hardware.
 -   <b>Palette-indexed fonts are kept on a palette change</b> (with `RHI_CAP_PALETTED_TEXTURES` they
@@ -2182,7 +2182,7 @@ On-console compilation costs about 3.3 s of a cold start, so
 -   The pack holds 65 binaries: 53 load at startup, the other 12 are the x-ray and blur-behind
     stages compiled only when a level uses them @m_span{m-text m-dim} (see
     @ref Jazz2::ContentResolver::CompileLayerEffectShaders()) @m_endspan. The refresh run must
-    therefore play such a level --- the LayerFX test level in `Sources/Jazz2/Tests` does.
+    therefore play such a level --- the LayerFX test level does.
 
 @subsection consoles-vita-batching Sprite batching
 

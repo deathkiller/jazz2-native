@@ -31,7 +31,7 @@ namespace Jazz2::Editor
 		constexpr double Pi = 3.14159265358979323846;
 		constexpr std::int32_t TileSize = 32;
 
-		// As the generator of the test level of the effects, Tests/LayerEffects/LevelGen.Core.cs
+		// As the generator of the test level of the effects
 		std::int32_t Clamp(double v)
 		{
 			return (v < 0.0 ? 0 : (v > 255.0 ? 255 : std::int32_t(std::round(v))));

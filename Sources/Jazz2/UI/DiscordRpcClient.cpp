@@ -4,9 +4,7 @@
 
 #include "../../nCine/Base/Algorithms.h"
 
-#include <jsoncpp/json.h>
-
-#include <Containers/StringStlView.h>
+#include <Core/Json/JsonDocument.h>
 
 #if defined(DEATH_TARGET_UNIX)
 #	include <unistd.h>
@@ -15,9 +13,8 @@
 #endif
 
 using namespace Death::Containers::Literals;
+using namespace Death::Json;
 using namespace nCine;
-
-using namespace std::string_view_literals;
 
 namespace Jazz2::UI
 {
@@ -258,22 +255,14 @@ namespace Jazz2::UI
 	{
 		LOGD("{}", StringView(json, length));
 
-		Json::CharReaderBuilder builder;
-		auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-		Json::Value doc; std::string errors;
-		if (reader->parse(json, json + length, &doc, &errors)) {
-			std::string_view cmd;
-			if (doc["cmd"].get(cmd) == Json::SUCCESS && cmd == "DISPATCH"sv) {
-				const auto& data = doc["data"];
-				if (data.isObject()) {
-					const auto& user = data["user"]; // {"id":"123456789","username":"nick.name","discriminator":"0","global_name":"Display Name","avatar":"123456789abcdef","avatar_decoration_data":null,"bot":false,"flags":32,"premium_type":0}
-					std::string_view userId, userGlobalName;
-					if (user.isObject() && user["id"].get(userId) == Json::SUCCESS && user["global_name"].get(userGlobalName) == Json::SUCCESS) {
-						_userId = stou64(userId.data(), userId.size());
-						_userDisplayName = userGlobalName;
-						LOGD("Connected to Discord as user \"{}\" ({})", _userDisplayName, _userId);
-					}
-				}
+		JsonDocument doc;
+		if (doc.Parse(StringView(json, length), JsonReadFlags::Relaxed) && doc["cmd"_s].AsString() == "DISPATCH"_s) {
+			JsonElement user = doc["data"_s]["user"_s]; // {"id":"123456789","username":"nick.name","discriminator":"0","global_name":"Display Name","avatar":"123456789abcdef","avatar_decoration_data":null,"bot":false,"flags":32,"premium_type":0}
+			StringView userId, userGlobalName;
+			if (user.TryGet("id"_s, userId) && user.TryGet("global_name"_s, userGlobalName)) {
+				_userId = stou64(userId.data(), userId.size());
+				_userDisplayName = userGlobalName;
+				LOGD("Connected to Discord as user \"{}\" ({})", _userDisplayName, _userId);
 			}
 		}
 	}

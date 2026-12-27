@@ -301,14 +301,16 @@ namespace Jazz2::Effects
 		} else if (a->Type == AttachmentType::Trail) {
 			Vector2f diff = pos - a->Pos;
 			float distance = diff.Length();
-			if (distance < 0.01f) {
+			if (distance < 0.01f || !isFinite(distance)) {
 				return;
 			}
 			a->Dir = diff / distance;
 			a->Pos = pos;
 
+			// Farther than anything flies in a frame, it was moved there
+			constexpr float MaxTrailStep = 512.0f;
 			std::int32_t quality = ScaleCount(2);
-			if (quality == 0) {
+			if (quality == 0 || distance > MaxTrailStep) {
 				return;
 			}
 			// Sparse enough that the puffs stay apart, uneven so the trail billows

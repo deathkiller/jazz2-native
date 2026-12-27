@@ -109,6 +109,7 @@ protected:
 	void           RemoveOldObjectAtIdx(int idx);
 	void           MoveObjectToOldList(int idx);
 	void           MoveAllObjectsToOldList();
+	void           DestroyUnreferenced(); // Death™
 
 	// Holds all the objects known by the garbage collector
 	asCArray<asSObjTypePair>           gcNewObjects;
@@ -116,6 +117,9 @@ protected:
 
 	// This array temporarily holds references to objects known to be live objects
 	asCArray<void*>                    liveObjects;
+
+	// Death™: GCEnumCallback() only adds references here if it's set
+	asCArray<void*>                   *enumeratedReferences;
 
 	// This map holds objects currently being searched for cyclic references, it also holds a 
 	// counter that gives the number of references to the object that the GC can't reach

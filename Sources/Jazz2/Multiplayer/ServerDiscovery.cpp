@@ -12,9 +12,9 @@
 
 #include <Containers/String.h>
 #include <Containers/StringConcatenable.h>
-#include <Containers/StringStl.h>
-#include <Containers/StringStlView.h>
 #include <Containers/StringUtils.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonWriter.h>
 #include <IO/MemoryStream.h>
 
 #if !defined(DEATH_TARGET_EMSCRIPTEN) && defined(WITH_ONLINE_MULTIPLAYER)
@@ -48,10 +48,8 @@ struct ipv6_mreq {
 #	include "../../nCine/Backends/Dos/DosNetwork.h"
 #endif
 
-#include <jsoncpp/json.h>
-
-using namespace std::string_view_literals;
 using namespace Death::Containers::Literals;
+using namespace Death::Json;
 #if !defined(DEATH_TARGET_EMSCRIPTEN) && defined(WITH_ONLINE_MULTIPLAYER)
 using namespace Death::IO;
 #endif
@@ -312,39 +310,28 @@ namespace Jazz2::Multiplayer
 
 		IServerObserver* observer = _this->_observer;
 		if (observer != nullptr && fetch->numBytes > 0) {
-			Json::CharReaderBuilder builder;
-			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-			Json::Value doc; std::string errors;
-			if (reader->parse(fetch->data, fetch->data + fetch->numBytes, &doc, &errors) && doc.isObject() && doc["s"].isArray()) {
+			JsonDocument doc;
+			if (doc.Parse(StringView(fetch->data, (std::size_t)fetch->numBytes), JsonReadFlags::Relaxed) && doc["s"_s].IsArray()) {
 				LOGI("Downloaded public server list with {} entries ({} bytes)",
-					(std::uint32_t)doc["s"].size(), (std::uint32_t)fetch->numBytes);
+					(std::uint32_t)doc["s"_s].Size(), (std::uint32_t)fetch->numBytes);
 
-				for (auto serverItem : doc["s"]) {
-					if (!serverItem.isObject()) {
-						continue;
-					}
-					std::string_view serverName, serverUuid, serverEndpoints;
-					if (serverItem["n"].get(serverName) == Json::SUCCESS && !serverName.empty() &&
-						serverItem["u"].get(serverUuid) == Json::SUCCESS && !serverUuid.empty() &&
-						serverItem["e"].get(serverEndpoints) == Json::SUCCESS && !serverEndpoints.empty()) {
-
-						std::int64_t currentPlayers = 0, maxPlayers = 0;
-						serverItem["c"].get(currentPlayers);
-						serverItem["m"].get(maxPlayers);
-
-						std::string_view version, minVersion, maxVersion;
-						serverItem["v"].get(version);
-						serverItem["vmin"].get(minVersion);
-						serverItem["vmax"].get(maxVersion);
-
-						std::int64_t serverFlags = 0;
-						serverItem["h"].get(serverFlags);
+				for (JsonElement serverItem : doc["s"_s].GetElements()) {
+					StringView serverName = serverItem.GetString("n"_s);
+					StringView serverUuid = serverItem.GetString("u"_s);
+					StringView serverEndpoints = serverItem.GetString("e"_s);
+					if (!serverName.empty() && !serverUuid.empty() && !serverEndpoints.empty()) {
+						std::int64_t currentPlayers = serverItem.GetInt64("c"_s);
+						std::int64_t maxPlayers = serverItem.GetInt64("m"_s);
+						StringView version = serverItem.GetString("v"_s);
+						StringView minVersion = serverItem.GetString("vmin"_s);
+						StringView maxVersion = serverItem.GetString("vmax"_s);
+						std::int64_t serverFlags = serverItem.GetInt64("h"_s);
 
 						ServerDescription discoveredServer {};
 						discoveredServer.Version = version;
 						if (!minVersion.empty() && !maxVersion.empty()) {
-							discoveredServer.MinSupportedVersion = parseVersion(StringView(minVersion));
-							discoveredServer.MaxSupportedVersion = parseVersion(StringView(maxVersion));
+							discoveredServer.MinSupportedVersion = parseVersion(minVersion);
+							discoveredServer.MaxSupportedVersion = parseVersion(maxVersion);
 						}
 						discoveredServer.Name = serverName;
 						discoveredServer.EndpointString = serverEndpoints;
@@ -352,19 +339,16 @@ namespace Jazz2::Multiplayer
 						discoveredServer.CurrentPlayerCount = (std::uint32_t)currentPlayers;
 						discoveredServer.MaxPlayerCount = (std::uint32_t)maxPlayers;
 
-						std::int64_t wsPort = 0;
-						serverItem["w"].get(wsPort);
-						discoveredServer.WsPort = (std::uint16_t)wsPort;
-						bool wsSecure = false;
-						serverItem["wss"].get(wsSecure);
-						discoveredServer.WsSecure = wsSecure;
+						discoveredServer.WsPort = (std::uint16_t)serverItem.GetInt64("w"_s);
+						// It can be a number too
+						discoveredServer.WsSecure = (serverItem.GetBool("wss"_s) || serverItem.GetInt64("wss"_s) != 0);
 
 						LOGD("-\tFound server \"{}\" at {}", discoveredServer.Name, discoveredServer.EndpointString);
 						observer->OnServerFound(Death::move(discoveredServer));
 					}
 				}
 			} else {
-				LOGE("Failed to parse public server list: {}", StringView(errors));
+				LOGE("Failed to parse public server list: {}", doc.GetError().ToString());
 			}
 		} else if (fetch->numBytes == 0) {
 			LOGE("Failed to download public server list (empty response)");
@@ -698,42 +682,27 @@ namespace Jazz2::Multiplayer
 		auto result = request.Execute();
 		if (result) {
 			auto s = request.GetResponse().GetStream();
-			auto size = s->GetSize();
-			auto buffer = std::make_unique<char[]>(size);
-			s->Read(buffer.get(), size);
+			JsonDocument doc;
+			if (doc.Load(*s, JsonReadFlags::Relaxed) && doc["s"_s].IsArray()) {
+				LOGI("Downloaded public server list with {} entries ({} bytes)", (std::uint32_t)doc["s"_s].Size(), (std::uint32_t)s->GetSize());
 
-			Json::CharReaderBuilder builder;
-			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-			Json::Value doc; std::string errors;
-			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors) && doc.isObject() && doc["s"].isArray()) {
-				LOGI("Downloaded public server list with {} entries ({} bytes)", (std::uint32_t)doc["s"].size(), (std::uint32_t)size);
-
-				for (auto serverItem : doc["s"]) {
-					if (!serverItem.isObject()) {
-						continue;
-					}
-					std::string_view serverName, serverUuid, serverEndpoints;
-					if (serverItem["n"].get(serverName) == Json::SUCCESS && !serverName.empty() &&
-						serverItem["u"].get(serverUuid) == Json::SUCCESS && !serverUuid.empty() &&
-						serverItem["e"].get(serverEndpoints) == Json::SUCCESS && !serverEndpoints.empty()) {
-
-						std::int64_t currentPlayers = 0, maxPlayers = 0;
-						serverItem["c"].get(currentPlayers);
-						serverItem["m"].get(maxPlayers);
-
-						std::string_view version, minVersion, maxVersion;
-						serverItem["v"].get(version);
-						serverItem["vmin"].get(minVersion);
-						serverItem["vmax"].get(maxVersion);
-
-						std::int64_t serverFlags = 0;
-						serverItem["h"].get(serverFlags);
+				for (JsonElement serverItem : doc["s"_s].GetElements()) {
+					StringView serverName = serverItem.GetString("n"_s);
+					StringView serverUuid = serverItem.GetString("u"_s);
+					StringView serverEndpoints = serverItem.GetString("e"_s);
+					if (!serverName.empty() && !serverUuid.empty() && !serverEndpoints.empty()) {
+						std::int64_t currentPlayers = serverItem.GetInt64("c"_s);
+						std::int64_t maxPlayers = serverItem.GetInt64("m"_s);
+						StringView version = serverItem.GetString("v"_s);
+						StringView minVersion = serverItem.GetString("vmin"_s);
+						StringView maxVersion = serverItem.GetString("vmax"_s);
+						std::int64_t serverFlags = serverItem.GetInt64("h"_s);
 
 						ServerDescription discoveredServer{};
 						discoveredServer.Version = version;
 						if (!minVersion.empty() && !maxVersion.empty()) {
-							discoveredServer.MinSupportedVersion = parseVersion(StringView(minVersion));
-							discoveredServer.MaxSupportedVersion = parseVersion(StringView(maxVersion));
+							discoveredServer.MinSupportedVersion = parseVersion(minVersion);
+							discoveredServer.MaxSupportedVersion = parseVersion(maxVersion);
 						}
 						discoveredServer.Name = serverName;
 						discoveredServer.EndpointString = serverEndpoints;
@@ -742,19 +711,16 @@ namespace Jazz2::Multiplayer
 						discoveredServer.CurrentPlayerCount = (std::uint32_t)currentPlayers;
 						discoveredServer.MaxPlayerCount = (std::uint32_t)maxPlayers;
 #	if defined(WITH_WEBSOCKET)
-						std::int64_t wsPort = 0;
-						serverItem["w"].get(wsPort);
-						discoveredServer.WsPort = (std::uint16_t)wsPort;
-						bool wsSecure = false;
-						serverItem["wss"].get(wsSecure);
-						discoveredServer.WsSecure = wsSecure;
+						discoveredServer.WsPort = (std::uint16_t)serverItem.GetInt64("w"_s);
+						// It can be a number too
+						discoveredServer.WsSecure = (serverItem.GetBool("wss"_s) || serverItem.GetInt64("wss"_s) != 0);
 #	endif
 						LOGD("-\tFound server \"{}\" at {}", discoveredServer.Name, discoveredServer.EndpointString);
 						observer->OnServerFound(Death::move(discoveredServer));
 					}
 				}
 			} else {
-				LOGE("Failed to parse public server list: {}", StringView(errors));
+				LOGE("Failed to parse public server list: {}", doc.GetError().ToString());
 			}
 		} else {
 			LOGE("Failed to download public server list: {}", result.error);
@@ -970,61 +936,36 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
-		String serverName = StringUtils::replaceAll(StringUtils::replaceAll(StringUtils::replaceAll(serverInfo.Name,
-			"\\"_s, "\\\\"_s), "\""_s, "\\\""_s), "\f"_s, "\\f"_s);
+		JsonWriter input;
+		input.BeginObject();
+		input.Write("n"_s, serverInfo.Name);
+		input.Write("u"_s, NetworkManager::UuidToString(serverInfo.UniqueServerID));
 
-		char input[2048];
-		std::size_t length = formatInto(input, "{{\"n\":\"{}\",\"u\":\"", serverName);
-
-		const auto& id = serverInfo.UniqueServerID;
-		length += formatInto({ input + length, sizeof(input) - length },
-			"{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}",
-			id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7], id[8], id[9], id[10], id[11], id[12], id[13], id[14], id[15]);
-
-		length += formatInto({ input + length, sizeof(input) - length }, "\",\"e\":\"");
-
+		// It's usually enough for all of them
+		constexpr std::size_t MaxLength = 1228;
+		std::size_t length = input.GetText().size();
+		String endpoints;
 		if (!serverInfo.AddressOverrides.empty()) {
-			bool isFirst = true;
 			for (const auto& addressOverride : serverInfo.AddressOverrides) {
 				StringView address; std::uint16_t port;
 				if (!NetworkManagerBase::TrySplitAddressAndPort(addressOverride, address, port)) {
 					continue;
 				}
-				if (length > 1228) { // It's usually enough for all the overrides
+				if (length + endpoints.size() > MaxLength) {
 					break;
 				}
-				if (isFirst) {
-					isFirst = false;
-				} else {
-					length += formatInto({ input + length, sizeof(input) - length }, "|");
-				}
-
-				String addressEscaped = StringUtils::replaceAll(StringUtils::replaceAll(address,
-					"\\"_s, "\\\\"_s), "\""_s, "\\\""_s);
 				if (port == 0) {
 					port = server->GetServerPort();
 				}
 				// Bare IPv6 address must be enclosed in brackets, otherwise the appended port can't be told apart from it
-				if (address.contains(':')) {
-					length += formatInto({ input + length, sizeof(input) - length }, "[{}]:{}", addressEscaped, port);
-				} else {
-					length += formatInto({ input + length, sizeof(input) - length }, "{}:{}", addressEscaped, port);
-				}
+				endpoints = format(address.contains(':') ? "{}{}[{}]:{}" : "{}{}{}:{}", endpoints, endpoints.empty() ? ""_s : "|"_s, address, port);
 			}
 		} else {
-			bool isFirst = true;
-			auto endpoints = server->GetServerEndpoints();
-			for (auto& endpoint : endpoints) {
-				if (length > 1228) { // It's usually enough for all the endpoints
+			for (const String& endpoint : server->GetServerEndpoints()) {
+				if (length + endpoints.size() > MaxLength) {
 					break;
 				}
-				if (isFirst) {
-					isFirst = false;
-				} else {
-					length += formatInto({ input + length, sizeof(input) - length }, "|");
-				}
-
-				length += formatInto({ input + length, sizeof(input) - length }, "{}", endpoint);
+				endpoints = (endpoints.empty() ? endpoint : String(endpoints + "|"_s + endpoint));
 			}
 		}
 
@@ -1035,49 +976,47 @@ namespace Jazz2::Multiplayer
 
 		String levelDisplayName;
 		if (auto statusProvider = GetStatusProvider()) {
-			levelDisplayName = StringUtils::replaceAll(StringUtils::replaceAll(StringUtils::replaceAll(statusProvider->GetLevelDisplayName().trimmed(),
-				"\\"_s, "\\\\"_s), "\""_s, "\\\""_s), "\f"_s, "\\f"_s);
+			levelDisplayName = statusProvider->GetLevelDisplayName().trimmed();
 		}
 
-		length += formatInto({ input + length, sizeof(input) - length },
-			"\",\"v\":\"{}\",\"vmin\":\"{}\",\"vmax\":\"{}\",\"d\":\"{}\",\"p\":{},\"m\":{},\"s\":{},\"l\":{},\"g\":{},\"h\":{},\"f\":\"{}\"",
-			NCINE_PROTOCOL_VERSION, NCINE_PROTOCOL_VERSION_MIN, NCINE_PROTOCOL_VERSION_MAX, PreferencesCache::GetDeviceID(),
-			server->GetPeerCount(), serverInfo.MaxPlayerCount, serverInfo.StartUnixTimestamp, serverLoad,
-			serverInfo.GameMode, serverInfo.Flags, levelDisplayName);
-
+		input.Write("e"_s, endpoints);
+		input.Write("v"_s, NCINE_PROTOCOL_VERSION_s);
+		input.Write("vmin"_s, NCINE_PROTOCOL_VERSION_MIN_s);
+		input.Write("vmax"_s, NCINE_PROTOCOL_VERSION_MAX_s);
+		input.Write("d"_s, PreferencesCache::GetDeviceID());
+		input.Write("p"_s, server->GetPeerCount());
+		input.Write("m"_s, serverInfo.MaxPlayerCount);
+		input.Write("s"_s, serverInfo.StartUnixTimestamp);
+		input.Write("l"_s, serverLoad);
+		input.Write("g"_s, (std::uint32_t)serverInfo.GameMode);
+		input.Write("h"_s, serverInfo.Flags);
+		input.Write("f"_s, levelDisplayName);
 #	if defined(WITH_WEBSOCKET)
 		if (serverInfo.WsPort != 0) {
-			length += formatInto({ input + length, sizeof(input) - length },
-				",\"w\":{},\"wss\":{}", serverInfo.WsPort, serverInfo.WsSecure ? "true" : "false");
+			input.Write("w"_s, serverInfo.WsPort);
+			input.Write("wss"_s, serverInfo.WsSecure);
 		}
 #	endif
-
-		length += formatInto({ input + length, sizeof(input) - length }, "}}");
+		input.EndObject();
 
 		auto request = WebSession::GetDefault().CreateRequest("https://de4th.dev/jazz2/servers"_s);
 		ApplyPlatformWebRequestOptions(request);
 		request.SetMethod("POST"_s);
-		request.SetData(StringView(input, length), "application/json"_s);
+		request.SetData(input.GetText(), "application/json"_s);
 		if (auto result = request.Execute()) {
 			auto s = request.GetResponse().GetStream();
-			auto size = s->GetSize();
-			auto buffer = std::make_unique<char[]>(size);
-			s->Read(buffer.get(), size);
-
-			Json::CharReaderBuilder builder;
-			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-			Json::Value doc; std::string errors;
-			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors) && doc.isObject()) {
-				std::int64_t result = -1; std::string_view endpoints;
-				if (doc["r"].get(result) == Json::SUCCESS && result == 0 &&
-					doc["e"].get(endpoints) == Json::SUCCESS && !endpoints.empty()) {
+			JsonDocument doc;
+			if (doc.Load(*s, JsonReadFlags::Relaxed) && doc.GetRoot().IsObject()) {
+				std::int64_t result = doc["r"_s].AsInt64(-1);
+				StringView endpoints = doc["e"_s].AsString();
+				if (result == 0 && !endpoints.empty()) {
 					_onlineSuccess = true;
-					LOGD("Server published with following endpoints: {}", StringView(endpoints));
+					LOGD("Server published with following endpoints: {}", endpoints);
 				} else {
 					LOGE("Failed to publish the server: Request rejected ({})", result);
 				}
 			} else {
-				LOGE("Failed to publish the server: Response cannot be parsed: {}", StringView(errors));
+				LOGE("Failed to publish the server: Response cannot be parsed: {}", doc.GetError().ToString());
 			}
 		} else {
 			LOGE("Failed to publish the server: {}", result.error);
@@ -1102,42 +1041,32 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
-		String serverName = StringUtils::replaceAll(StringUtils::replaceAll(StringUtils::replaceAll(serverInfo.Name,
-			"\\"_s, "\\\\"_s), "\""_s, "\\\""_s), "\f"_s, "\\f"_s);
-
-		char input[2048];
-		std::size_t length = formatInto(input, "{{\"n\":\"{}\",\"u\":\"", serverName);
-
-		const auto& id = serverInfo.UniqueServerID;
-		length += formatInto({ input + length, sizeof(input) - length },
-			"{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}:{:.2X}{:.2X}",
-			id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7], id[8], id[9], id[10], id[11], id[12], id[13], id[14], id[15]);
-
-		length += formatInto({ input + length, sizeof(input) - length }, "\",\"e\":null,\"v\":\"{}\",\"d\":\"{}\"}}",
-			NCINE_PROTOCOL_VERSION_s, PreferencesCache::GetDeviceID());
+		JsonWriter input;
+		input.BeginObject();
+		input.Write("n"_s, serverInfo.Name);
+		input.Write("u"_s, NetworkManager::UuidToString(serverInfo.UniqueServerID));
+		input.WriteName("e"_s);
+		input.WriteNull();
+		input.Write("v"_s, NCINE_PROTOCOL_VERSION_s);
+		input.Write("d"_s, PreferencesCache::GetDeviceID());
+		input.EndObject();
 
 		auto request = WebSession::GetDefault().CreateRequest("https://de4th.dev/jazz2/servers"_s);
 		ApplyPlatformWebRequestOptions(request);
 		request.SetMethod("POST"_s);
-		request.SetData(StringView(input, length), "application/json"_s);
+		request.SetData(input.GetText(), "application/json"_s);
 		if (auto result = request.Execute()) {
 			auto s = request.GetResponse().GetStream();
-			auto size = s->GetSize();
-			auto buffer = std::make_unique<char[]>(size);
-			s->Read(buffer.get(), size);
-
-			Json::CharReaderBuilder builder;
-			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-			Json::Value doc; std::string errors;
-			if (reader->parse(buffer.get(), buffer.get() + size, &doc, &errors) && doc.isObject()) {
-				std::int64_t result = -1;
-				if (doc["r"].get(result) == Json::SUCCESS && result == 0) {
+			JsonDocument doc;
+			if (doc.Load(*s, JsonReadFlags::Relaxed) && doc.GetRoot().IsObject()) {
+				std::int64_t result = doc["r"_s].AsInt64(-1);
+				if (result == 0) {
 					LOGD("Server delisted successfully");
 				} else {
 					LOGE("Failed to delist the server: Request rejected ({})", result);
 				}
 			} else {
-				LOGE("Failed to delist the server: Response cannot be parsed: {}", StringView(errors));
+				LOGE("Failed to delist the server: Response cannot be parsed: {}", doc.GetError().ToString());
 			}
 		} else {
 			LOGE("Failed to delist the server: {}", result.error);

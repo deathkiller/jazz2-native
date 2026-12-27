@@ -23,6 +23,9 @@ namespace Jazz2::Scripting
 	bool LevelScriptLoader::jjMusicLoad(const String& filename, bool forceReload, bool temporary) {
 
 #if defined(WITH_AUDIO)
+		if (!IsScriptFileNameSafe(filename)) {
+			return false;
+		}
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		if (!forceReload && StringUtils::equalsIgnoreCase(fs::GetFileName(filename), fs::GetFileName(_this->_levelHandler->_musicDefaultPath))) {
 			// The music of the level already, nothing happens and it doesn't count as loaded, as in JJ2+ (scripts load it in every

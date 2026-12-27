@@ -952,6 +952,8 @@ namespace Death { namespace IO {
 			}
 			case WebRequest::Storage::None: {
 				if (!_request.IsAsync()) {
+					// Nobody would ever get the data
+					_readBuffer.clear();
 					break;
 				}
 
@@ -2774,8 +2776,10 @@ namespace Death { namespace IO {
 	std::int32_t WebResponseCURL::CURLOnProgress(curl_off_t total)
 	{
 		if (_knownDownloadSize != total) {
-			if (_request.GetStorage() == WebRequest::Storage::Memory) {
-				PreAllocateBuffer(static_cast<std::size_t>(total));
+			if (_request.GetStorage() == WebRequest::Storage::Memory && total > 0) {
+				// The size is only what the server claims, the buffer grows if there's really more
+				constexpr curl_off_t MaxPreAllocatedSize = 8 * 1024 * 1024;
+				PreAllocateBuffer(static_cast<std::size_t>(total < MaxPreAllocatedSize ? total : MaxPreAllocatedSize));
 			}
 			_knownDownloadSize = total;
 		}
@@ -2899,14 +2903,16 @@ namespace Death { namespace IO {
 		CURLSetOpt(_handle, CURLOPT_LOW_SPEED_TIME, (long)WebRequestStalledTimeoutSecs);
 		// Enable redirection handling
 		CURLSetOpt(_handle, CURLOPT_FOLLOWLOCATION, 1L);
-		// Limit redirect to HTTP
+		// Limit also redirects to HTTP, the library supports many other protocols including local files
 #	if CURL_AT_LEAST_VERSION(7, 85, 0)
 		if (WebSessionCURL::CurlRuntimeAtLeastVersion(7, 85, 0)) {
+			CURLSetOpt(_handle, CURLOPT_PROTOCOLS_STR, "http,https");
 			CURLSetOpt(_handle, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
 		} else
 #	endif
 		{
 			DEATH_IGNORE_DEPRECATED_PUSH
+			CURLSetOpt(_handle, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 			CURLSetOpt(_handle, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 			DEATH_IGNORE_DEPRECATED_POP
 		}

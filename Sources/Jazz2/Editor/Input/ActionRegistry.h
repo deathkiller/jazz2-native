@@ -198,9 +198,6 @@ namespace Jazz2::Editor
 		/** @brief Returns `true` if a key runs an action that works while a text is typed, which is in the editor */
 		bool MatchesWhileTyping(const KeyboardEvent& event) const;
 
-		/** @brief Tests reading and writing shortcuts and the presets, returns the number of problems found */
-		static std::int32_t SelfTest();
-
 	private:
 		SmallVector<std::unique_ptr<EditorAction>, 0> _actions;
 		// Identifiers looked up that no action has, each is logged only once

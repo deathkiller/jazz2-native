@@ -68,8 +68,8 @@
 
 #if defined(WITH_EDITOR)
 #	include "Jazz2/Editor/EditorSession.h"
-#	if defined(DEATH_DEBUG)
-#		include "Jazz2/Editor/EditorSelfTest.h"
+#	if defined(WITH_EDITOR_TESTS) && defined(DEATH_DEBUG)
+#		include "Jazz2/Tests/Editor/EditorSelfTest.h"
 #	endif
 #endif
 
@@ -694,7 +694,7 @@ void GameEventHandler::OnInitialize()
 				return;
 			}
 		}
-#			if defined(WITH_EDITOR)
+#			if defined(WITH_EDITOR) && defined(WITH_EDITOR_TESTS)
 		if (arg == "/editor-selftest"_s) {
 			WaitForVerify();
 			// With "--unit" only the tests that need no game data, otherwise the levels of a directory too
@@ -792,6 +792,13 @@ void GameEventHandler::OnBeginFrame()
 			std::weak_ptr<void> emptyRef;
 			Function<void()> callbackFunc;
 			std::size_t i = 0;
+#if defined(WITH_MULTIPLAYER)
+			// Clients can send packets faster than a slow server handles them, the frame has to go on anyway. Only what was
+			// added since the frame began is limited, the rest can also load a level, which takes much longer.
+			constexpr float MaxCallbacksTimeMs = 100.0f;
+			std::size_t initialCount = _pendingCallbacks.size();
+			TimeStamp startTime;
+#endif
 
 			while (true) {
 				if (i >= _pendingCallbacks.size()) {
@@ -801,6 +808,15 @@ void GameEventHandler::OnBeginFrame()
 					_pendingCallbacks.clear();
 					break;
 				}
+#if defined(WITH_MULTIPLAYER)
+				if (i == initialCount) {
+					startTime = TimeStamp::Now();
+				} else if DEATH_UNLIKELY(i > initialCount && startTime.GetMillisecondsSince() > MaxCallbacksTimeMs) {
+					// The rest is left for the next frame
+					_pendingCallbacks.erase(_pendingCallbacks.begin(), _pendingCallbacks.begin() + i);
+					break;
+				}
+#endif
 
 				auto& callback = _pendingCallbacks[i];
 				auto& callbackRef = callback.first();
@@ -1922,6 +1938,10 @@ void GameEventHandler::OnPeerDisconnected(const Peer& peer, Reason reason)
 	if (auto peerDesc = _networkManager->GetPeerDescriptor(peer)) {
 		LOGI("Peer disconnected \"{}\" ({}) [{}]: {} ({})", peerDesc->PlayerName.data(),
 			_networkManager->AddressToString(peer), peer, NetworkManagerBase::ReasonToString(reason), reason);
+	} else if (peer && _networkManager->GetState() == NetworkState::Listening) {
+		// It was refused right after it connected, which is already in the log
+		LOGD("Peer disconnected ({}) [{}]: {} ({})", _networkManager->AddressToString(peer), peer,
+			NetworkManagerBase::ReasonToString(reason), reason);
 	} else if (peer) {
 		LOGI("Peer disconnected ({}) [{}]: {} ({})", _networkManager->AddressToString(peer), peer,
 			NetworkManagerBase::ReasonToString(reason), reason);
@@ -2041,6 +2061,11 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 			// It doesn't belong to a level, so it can't be lost while the next one is loading
 			auto peerDesc = _networkManager->GetPeerDescriptor(peer);
 			if DEATH_UNLIKELY(peerDesc == nullptr || !peerDesc->IsAuthenticated) {
+				return;
+			}
+			// Everybody else can only ask for being one, all requests wait in memory until the level is loaded
+			constexpr std::size_t MaxLoginSize = 256;
+			if DEATH_UNLIKELY(data.size() > MaxLoginSize && !peerDesc->IsAdmin() && !peerDesc->IsUploading) {
 				return;
 			}
 			Array<std::uint8_t> request{NoInit, data.size()};

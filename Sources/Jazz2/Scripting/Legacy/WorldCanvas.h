@@ -113,22 +113,33 @@ namespace Jazz2::Scripting::Legacy
 		void AddSprite(SpriteDraw draw);
 		/** @brief Draws a rectangle in the level until the next @ref Clear() */
 		void AddSolid(SolidDraw draw) {
+			if (_solids.size() >= MaxDraws) {
+				return;
+			}
 			draw.X += DrawShift.X;
 			draw.Y += DrawShift.Y;
 			_solids.push_back(draw);
 		}
 		/** @brief Draws a tile in the level until the next @ref Clear() */
 		void AddTile(TileDraw draw) {
+			if (_tiles.size() >= MaxDraws) {
+				return;
+			}
 			draw.X += DrawShift.X;
 			draw.Y += DrawShift.Y;
 			_tiles.push_back(draw);
 		}
 		/** @brief Draws text in the level until the next @ref Clear() */
 		void AddText(TextDraw draw) {
+			if (_texts.size() >= MaxDraws) {
+				return;
+			}
 			draw.X += DrawShift.X;
 			draw.Y += DrawShift.Y;
 			_texts.push_back(Death::move(draw));
 		}
+		/** @brief Leaves the sprites that follow an object where they are, before the object is destroyed */
+		void ReleaseAnchor(const Actors::ActorBase* actor);
 		/**
 		 * @brief Moves what's drawn by it, while a behavior of a bullet of a player of a client runs on the server
 		 *
@@ -149,6 +160,9 @@ namespace Jazz2::Scripting::Legacy
 		bool OnDraw(RenderQueue& renderQueue) override;
 
 	private:
+		// Of each kind until the next Clear(), a script can call the functions in an endless loop
+		static constexpr std::size_t MaxDraws = 65536;
+
 		SmallVector<SpriteDraw, 0> _sprites;
 		SmallVector<SolidDraw, 0> _solids;
 		SmallVector<TileDraw, 0> _tiles;

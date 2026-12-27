@@ -8,12 +8,16 @@
 #include <Containers/String.h>
 #include <Containers/StringView.h>
 
-#include <jsoncpp/forwards.h>
+#include <Core/Json/Json.h>
 
 using namespace Death::Containers;
 
 namespace Jazz2::Multiplayer
 {
+#ifndef DOXYGEN_GENERATING_OUTPUT
+	using Death::Json::JsonValue;
+#endif
+
 	/**
 		@brief Ban or mute of a player or an address
 
@@ -37,9 +41,9 @@ namespace Jazz2::Multiplayer
 		}
 
 		/** @brief Reads the entry from the configuration, a value of a wrong type is as if it wasn't there */
-		static AccessEntry Read(const Json::Value& value);
+		static AccessEntry Read(const JsonValue& value);
 		/** @brief Writes the entry into the configuration, as a text if there's only a reason */
-		void Write(Json::Value& value) const;
+		void Write(JsonValue& value) const;
 	};
 
 	/** @brief Banned range of addresses */

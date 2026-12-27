@@ -398,16 +398,19 @@ namespace Jazz2::Scripting
 #if defined(WITH_ZLIB) || defined(WITH_MINIZ)
 			Death::IO::MemoryStream ms(input._data.data() + input._readPos, input.getSize());
 			Death::IO::Compression::DeflateStream ds(ms, std::int32_t(input.getSize()), false);
+			// The size is what the script allows, there may be much less
 			SmallVector<std::uint8_t, 0> result;
-			result.resize_for_overwrite(size);
-			std::int64_t read = (size > 0 ? ds.Read(result.data(), size) : 0);
-			std::uint8_t extra;
+			std::uint8_t buffer[4096];
+			std::int64_t read = 0;
+			while (result.size() < size && (read = ds.Read(buffer, std::min<std::int64_t>(size - result.size(), sizeof(buffer)))) > 0) {
+				result.append(buffer, buffer + read);
+			}
 			// Like zlib's uncompress(), the data must fit into the given size
-			if (read < 0 || !ds.IsValid() || ds.Read(&extra, 1) > 0) {
+			if (read < 0 || !ds.IsValid() || ds.Read(buffer, 1) > 0) {
 				return false;
 			}
 			output.clear();
-			output.Append(result.data(), (std::uint32_t)read);
+			output.Append(result.data(), (std::uint32_t)result.size());
 			return true;
 #else
 			return false;

@@ -1187,25 +1187,11 @@ AssetPacker text-to-level <level.txt> <level.j2l>
 
 @section editor-testing Testing the editor
 
-Debug builds have an editor self-test. `/editor-selftest` loads every level in @cpp "Cache/Episodes/" @ce (or a given
-directory) into an @ref Editor::LevelDocument and checks that saving gives the same file, that editor data survives
-saving and loading while export drops it, that random changes undone and redone give the original and the changed
-level, and that <b>Check Level</b> runs. It also validates the @ref editor-events-catalog "event catalog" and tests
-the parts of the editor on their own --- from the PNG codec and the quantizer to the history, recovery copies, the tools
-and the shortcuts. Results go to the log, then the game quits.
+`Sources/Jazz2/Editor/CheckIncludes.ps1` checks that the folders of the editor include each other only in the allowed
+directions, CI runs it before the build.
 
-@code{.sh}
-Jazz2 /editor-selftest
-Jazz2 /editor-selftest --unit
-@endcode
-
-With `--unit` only the tests that need no game data run, so no converted game is needed: the tools are driven through
-a host of their own over a document (`Editor/Tests/FakeToolHost.h`), and the level shown is checked to follow the
-document by its layers only. `Sources/Jazz2/Editor/Tests/CheckIncludes.ps1` checks that the folders of the editor
-include each other only in the allowed directions, CI runs it before the build.
-
-Debug builds also run `/console` commands once the editor is open, in order, so it can be driven without input ---
-such as to take screenshots. Positions are in window pixels.
+Debug builds run `/console` commands once the editor is open, in order, so it can be driven without input --- such as to
+take screenshots. Positions are in window pixels.
 
 Command | What it does
 ------- | ------------

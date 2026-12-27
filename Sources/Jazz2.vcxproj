@@ -106,6 +106,11 @@
     </Otherwise>
   </Choose>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <!-- The tests are in a repository of their own, those built into the game are a part of debug builds only if they are here -->
+    <PhysicsProbeDefinition Condition="Exists('Jazz2\Tests\Physics\PhysicsProbe.cpp')">WITH_PHYSICS_PROBE</PhysicsProbeDefinition>
+    <EditorTestsDefinition Condition="Exists('Jazz2\Tests\Editor\EditorSelfTest.cpp')">WITH_EDITOR_TESTS</EditorTestsDefinition>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
     <TargetName>Jazz2</TargetName>
@@ -138,7 +143,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_LEVEL_PACKS;DEATH_DEBUG;WITH_PHYSICS_PROBE;DEATH_TRACE;WITH_GLEW;WITH_GLFW;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WIN32;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_LEVEL_PACKS;DEATH_DEBUG;$(PhysicsProbeDefinition);$(EditorTestsDefinition);DEATH_TRACE;WITH_GLEW;WITH_GLFW;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WIN32;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -187,7 +192,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>TILEMAP_USE_SINGLE_DRAW=1;_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_ADMIN_PANEL;WITH_LEVEL_PACKS;DEATH_DEBUG;WITH_PHYSICS_PROBE;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;__WITH_GLFW;WITH_SDL2;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>TILEMAP_USE_SINGLE_DRAW=1;_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_ADMIN_PANEL;WITH_LEVEL_PACKS;DEATH_DEBUG;$(PhysicsProbeDefinition);$(EditorTestsDefinition);DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;__WITH_GLFW;WITH_SDL2;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -209,7 +214,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_ADMIN_PANEL;WITH_LEVEL_PACKS;DEATH_DEBUG;WITH_PHYSICS_PROBE;DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;WITH_GLFW;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;WITH_EDITOR;WITH_UI_WINDOWS;WITH_ADMIN_PANEL;WITH_LEVEL_PACKS;DEATH_DEBUG;$(PhysicsProbeDefinition);$(EditorTestsDefinition);DEATH_TRACE;DEATH_TRACE_ASYNC;DEATH_TRACE_VERBOSE_IO;WITH_GLEW;WITH_GLFW;WITH_RHI_GL;RHI_GL_PROFILE_CORE;WITH_AUDIO;WITH_OPENAL;WITH_THREADS;WITH_VORBIS;WITH_VORBIS_DYNAMIC;WITH_MPG123;WITH_MPG123_DYNAMIC;WITH_OPENMPT;WITH_ZLIB;WITH_BACKWARD;WITH_ANGELSCRIPT;WITH_ANGELSCRIPT_MIXINS;WITH_ANGELSCRIPT_HOT_RELOAD;WITH_ANGELSCRIPT_TOOLS;WITH_ANGELSCRIPT_DEBUGGER;WITH_MULTIPLAYER;WITH_ONLINE_MULTIPLAYER;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -329,21 +334,29 @@
     <ClInclude Include="$(ExtensionLibraryPath)\Base\Format.h" />
     <ClInclude Include="$(ExtensionLibraryPath)\Cryptography\Sha256.h" />
     <ClInclude Include="$(ExtensionLibraryPath)\Cryptography\xxHash.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Json.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonDocument.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonEditor.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonLinesReader.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonReader.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonValue.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\JsonWriter.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonBuffer.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonGetters.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonNumbers.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonParser.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonScanner.h" />
+    <ClInclude Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonScanner.inl" />
     <ClInclude Include="Dependencies\enet\enet.h" />
     <ClInclude Include="Dependencies\enet\ifaddrs-android.h" />
-    <ClInclude Include="Dependencies\jsoncpp\allocator.h" />
-    <ClInclude Include="Dependencies\jsoncpp\assertions.h" />
-    <ClInclude Include="Dependencies\jsoncpp\config.h" />
-    <ClInclude Include="Dependencies\jsoncpp\forwards.h" />
-    <ClInclude Include="Dependencies\jsoncpp\json.h" />
-    <ClInclude Include="Dependencies\jsoncpp\json_features.h" />
-    <ClInclude Include="Dependencies\jsoncpp\json_tool.h" />
-    <ClInclude Include="Dependencies\jsoncpp\json_valueiterator.h" />
-    <ClInclude Include="Dependencies\jsoncpp\reader.h" />
-    <ClInclude Include="Dependencies\jsoncpp\value.h" />
-    <ClInclude Include="Dependencies\jsoncpp\version.h" />
-    <ClInclude Include="Dependencies\jsoncpp\writer.h" />
     <ClInclude Include="Dependencies\monocypher\monocypher.h" />
+    <ClInclude Include="Dependencies\pcre2\src\config.h" />
+    <ClInclude Include="Dependencies\pcre2\src\pcre2.h" />
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_compile.h" />
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_internal.h" />
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_intmodedep.h" />
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_ucp.h" />
+    <ClInclude Include="Dependencies\pcre2\src\pcre2_util.h" />
     <ClInclude Include="Dependencies\parallel_hashmap\phmap.h" />
     <ClInclude Include="Dependencies\parallel_hashmap\phmap_base.h" />
     <ClInclude Include="Dependencies\parallel_hashmap\phmap_bits.h" />
@@ -363,6 +376,7 @@
     <ClInclude Include="Jazz2\Multiplayer\AdminRights.h" />
     <ClInclude Include="Jazz2\Multiplayer\KnownServers.h" />
     <ClInclude Include="Jazz2\Multiplayer\ConnectionHandshake.h" />
+    <ClInclude Include="Jazz2\Multiplayer\ConnectionLimiter.h" />
     <ClInclude Include="Jazz2\Multiplayer\IdentityKey.h" />
     <ClInclude Include="Jazz2\Multiplayer\SecureChannel.h" />
     <ClInclude Include="Jazz2\Multiplayer\LevelPackTasks.h" />
@@ -545,7 +559,6 @@
     <ClInclude Include="Jazz2\Editor\Document\LevelDocument.h" />
     <ClInclude Include="Jazz2\Editor\Document\TerrainSplines.h" />
     <ClInclude Include="Jazz2\Editor\EditorInitialization.h" />
-    <ClInclude Include="Jazz2\Editor\EditorSelfTest.h" />
     <ClInclude Include="Jazz2\Editor\EditorSession.h" />
     <ClInclude Include="Jazz2\Editor\Events\EventCatalog.h" />
     <ClInclude Include="Jazz2\Editor\Events\EventGizmos.h" />
@@ -606,8 +619,6 @@
     <ClInclude Include="Jazz2\Editor\Smart\TerrainRules.h" />
     <ClInclude Include="Jazz2\Editor\Smart\TilePrefabs.h" />
     <ClInclude Include="Jazz2\Editor\Smart\TileShapes.h" />
-    <ClInclude Include="Jazz2\Editor\Tests\FakeToolHost.h" />
-    <ClInclude Include="Jazz2\Editor\Tests\ToolTests.h" />
     <ClInclude Include="Jazz2\Editor\Tools\BlockGrab.h" />
     <ClInclude Include="Jazz2\Editor\Tools\EditorContext.h" />
     <ClInclude Include="Jazz2\Editor\Tools\EditorTool.h" />
@@ -712,6 +723,7 @@
     <ClInclude Include="Jazz2\Scripting\RegisterMath.h" />
     <ClInclude Include="Jazz2\Scripting\RegisterRef.h" />
     <ClInclude Include="Jazz2\Scripting\RegisterString.h" />
+    <ClInclude Include="Jazz2\Scripting\RegularExpression.h" />
     <ClInclude Include="Jazz2\Scripting\ScriptActorWrapper.h" />
     <ClInclude Include="Jazz2\Scripting\ScriptDebugger.h" />
     <ClInclude Include="Jazz2\Scripting\DapChannel.h" />
@@ -979,9 +991,7 @@
     <ClInclude Include="Jazz2\Editor\EditorSessionPrivate.h" />
     <ClInclude Include="Jazz2\Utils\AtomicFile.h" />
     <ClInclude Include="Jazz2\Editor\Files\EpisodeFile.h" />
-    <ClInclude Include="Jazz2\Utils\JsonAccess.h" />
     <ClInclude Include="Jazz2\Utils\JsonFile.h" />
-    <ClInclude Include="Jazz2\Utils\JsonTextUpdater.h" />
     <ClInclude Include="Jazz2\Editor\Files\PoFile.h" />
     <ClInclude Include="Jazz2\Editor\Files\TileSetDataCache.h" />
     <ClInclude Include="Jazz2\LevelPacks\LevelPackLibrary.h" />
@@ -1027,7 +1037,10 @@
     <ClInclude Include="Jazz2\LevelHandler.h" />
     <ClInclude Include="Jazz2\StateArchive.h" />
     <ClInclude Include="Jazz2\Actors\ActorStateArchive.h" />
-    <ClInclude Include="Jazz2\Tests\PhysicsProbe.h" />
+    <ClInclude Include="Jazz2\Tests\Editor\EditorSelfTest.h" Condition="Exists('Jazz2\Tests\Editor\EditorSelfTest.h')" />
+    <ClInclude Include="Jazz2\Tests\Editor\FakeToolHost.h" Condition="Exists('Jazz2\Tests\Editor\FakeToolHost.h')" />
+    <ClInclude Include="Jazz2\Tests\Editor\ToolTests.h" Condition="Exists('Jazz2\Tests\Editor\ToolTests.h')" />
+    <ClInclude Include="Jazz2\Tests\Physics\PhysicsProbe.h" Condition="Exists('Jazz2\Tests\Physics\PhysicsProbe.h')" />
     <ClInclude Include="Jazz2\LevelInitialization.h" />
     <ClInclude Include="Jazz2\Tiles\LayerTypes.h" />
     <ClInclude Include="Jazz2\Tiles\TileMap.h" />
@@ -1075,10 +1088,37 @@
     <ClCompile Include="$(ExtensionLibraryPath)\Base\Format.cpp" />
     <ClCompile Include="$(ExtensionLibraryPath)\Cryptography\Sha256.cpp" />
     <ClCompile Include="$(ExtensionLibraryPath)\Cryptography\xxHash.cpp" />
-    <ClCompile Include="Dependencies\jsoncpp\reader.cpp" />
-    <ClCompile Include="Dependencies\jsoncpp\value.cpp" />
-    <ClCompile Include="Dependencies\jsoncpp\writer.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonDocument.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonEditor.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonLinesReader.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonReader.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonValue.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\JsonWriter.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonNumbers.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonParser.cpp" />
+    <ClCompile Include="$(ExtensionLibraryPath)\Core\Json\Implementation\JsonScanner.cpp" />
     <ClCompile Include="Dependencies\monocypher\monocypher.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_auto_possess.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_chartables.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_chkdint.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_compile.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_compile_cgroup.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_compile_class.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_context.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_error.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_find_bracket.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_match.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_match_data.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_match_next.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_newline.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_pattern_info.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_script_run.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_string_utils.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_study.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_tables.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_ucd.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_valid_utf.c" />
+    <ClCompile Include="Dependencies\pcre2\src\pcre2_xclass.c" />
     <ClCompile Include="Jazz2\Actors\ActorBase.cpp" />
     <ClCompile Include="Jazz2\Actors\ActorStateArchive.cpp" />
     <ClCompile Include="Jazz2\Actors\PersistentActors.cpp" />
@@ -1238,6 +1278,7 @@
     <ClCompile Include="Jazz2\Multiplayer\AdminRights.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\KnownServers.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\ConnectionHandshake.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\ConnectionLimiter.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\IdentityKey.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\SecureChannel.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\LevelPackTasks.cpp" />
@@ -1299,6 +1340,7 @@
     <ClCompile Include="Jazz2\Scripting\RegisterMath.cpp" />
     <ClCompile Include="Jazz2\Scripting\RegisterRef.cpp" />
     <ClCompile Include="Jazz2\Scripting\RegisterString.cpp" />
+    <ClCompile Include="Jazz2\Scripting\RegularExpression.cpp" />
     <ClCompile Include="Jazz2\Scripting\ScriptActorWrapper.cpp" />
     <ClCompile Include="Jazz2\Scripting\ScriptLoader.cpp" />
     <ClCompile Include="Jazz2\Scripting\ScriptStateSerializer.cpp" />
@@ -1526,7 +1568,6 @@
     <ClCompile Include="Jazz2\Editor\Document\DocumentViewState.cpp" />
     <ClCompile Include="Jazz2\Editor\Document\LevelDocument.cpp" />
     <ClCompile Include="Jazz2\Editor\Document\TerrainSplines.cpp" />
-    <ClCompile Include="Jazz2\Editor\EditorSelfTest.cpp" />
     <ClCompile Include="Jazz2\Editor\EditorSession.cpp" />
     <ClCompile Include="Jazz2\Editor\EditorSessionActions.cpp" />
     <ClCompile Include="Jazz2\Editor\EditorSessionEditing.cpp" />
@@ -1550,7 +1591,6 @@
     <ClCompile Include="Jazz2\Editor\Files\EditorSettings.cpp" />
     <ClCompile Include="Jazz2\Editor\Files\EpisodeFile.cpp" />
     <ClCompile Include="Jazz2\Utils\JsonFile.cpp" />
-    <ClCompile Include="Jazz2\Utils\JsonTextUpdater.cpp" />
     <ClCompile Include="Jazz2\Editor\Files\PoFile.cpp" />
     <ClCompile Include="Jazz2\Editor\Files\TileSetDataCache.cpp" />
     <ClCompile Include="Jazz2\Editor\Files\WebFileBridge.cpp" />
@@ -1629,8 +1669,6 @@
     <ClCompile Include="Jazz2\Editor\Smart\TerrainRules.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\TilePrefabs.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\TileShapes.cpp" />
-    <ClCompile Include="Jazz2\Editor\Tests\FakeToolHost.cpp" />
-    <ClCompile Include="Jazz2\Editor\Tests\ToolTests.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\BlockGrab.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\EventTools.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\GroundLineTool.cpp" />
@@ -1680,7 +1718,10 @@
     <ClCompile Include="Jazz2\Formats\WeaponsChunk.cpp" />
     <ClCompile Include="Jazz2\LevelHandler.cpp" />
     <ClCompile Include="Jazz2\StateArchive.cpp" />
-    <ClCompile Include="Jazz2\Tests\PhysicsProbe.cpp" />
+    <ClCompile Include="Jazz2\Tests\Editor\EditorSelfTest.cpp" Condition="Exists('Jazz2\Tests\Editor\EditorSelfTest.cpp')" />
+    <ClCompile Include="Jazz2\Tests\Editor\FakeToolHost.cpp" Condition="Exists('Jazz2\Tests\Editor\FakeToolHost.cpp')" />
+    <ClCompile Include="Jazz2\Tests\Editor\ToolTests.cpp" Condition="Exists('Jazz2\Tests\Editor\ToolTests.cpp')" />
+    <ClCompile Include="Jazz2\Tests\Physics\PhysicsProbe.cpp" Condition="Exists('Jazz2\Tests\Physics\PhysicsProbe.cpp')" />
     <ClCompile Include="Jazz2\Tiles\LayerTypes.cpp" />
     <ClCompile Include="Jazz2\Tiles\TileMap.cpp" />
     <ClCompile Include="Jazz2\Tiles\TileSet.cpp" />
@@ -1694,6 +1735,10 @@
     <!-- The sources of the shared library are outside of the project, their object files are in a directory of their own -->
     <ClCompile Update="$(ExtensionLibraryPath)**\*.cpp">
       <ObjectFileName>$(IntDir)Shared\</ObjectFileName>
+    </ClCompile>
+    <!-- The configuration of the library is in "config.h" next to its sources -->
+    <ClCompile Update="Dependencies\pcre2\src\*.c">
+      <PreprocessorDefinitions>HAVE_CONFIG_H;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

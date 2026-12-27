@@ -73,6 +73,8 @@ asCParser::asCParser(asCBuilder *builder) : lastToken()
 	errorWhileParsing     = false;
 	isSyntaxError         = false;
 	sourcePos             = 0;
+	typeNesting           = 0; // Death™
+	namespaceNesting      = 0; // Death™
 }
 
 asCParser::~asCParser()
@@ -578,6 +580,16 @@ asCScriptNode *asCParser::ParseType(bool allowConst, bool allowVariableType, boo
 // BNF:4: TEMPLTYPELIST ::= '<' TYPE (',' TYPE)* '>'
 bool asCParser::ParseTemplTypeList(asCScriptNode *node, bool required)
 {
+	// Death™
+	sNesting nesting(typeNesting);
+	if( nesting.IsTooDeep() )
+	{
+		sToken token;
+		GetToken(&token);
+		Error(TXT_NESTED_TOO_DEEP, &token);
+		return false;
+	}
+
 	// Backup original position
 	sToken init;
 	GetToken(&init);
@@ -1449,7 +1461,8 @@ bool asCParser::IsTemplateTypeList(sToken start, sToken *after)
 	GetToken(&restore);
 
 	RewindTo(&start);
-	bool isTemplateTypeList = true;
+	sNesting nesting(typeNesting); // Death™
+	bool isTemplateTypeList = !nesting.IsTooDeep(); // Death™
 	sToken t1;
 	GetToken(&t1);
 	if (t1.type != ttLessThan)
@@ -2124,6 +2137,8 @@ bool asCParser::IsFunctionCall(bool isTemplate)
 // BNF:13: ASSIGN        ::= CONDITION ( ASSIGNOP ASSIGN )?
 asCScriptNode *asCParser::ParseAssignment()
 {
+	if( IsOverLimit() ) return 0; // Death™
+
 	asCScriptNode *node = CreateNode(snAssignment);
 	if( node == 0 ) return 0;
 
@@ -2737,6 +2752,8 @@ asCScriptNode *asCParser::ParseNamespace()
 	asCScriptNode *node = CreateNode(snNamespace);
 	if( node == 0 ) return 0;
 
+	sNesting nesting(namespaceNesting); // Death™
+
 	sToken t1;
 
 	GetToken(&t1);
@@ -2753,8 +2770,9 @@ asCScriptNode *asCParser::ParseNamespace()
 
 	asCScriptNode *lowestNode = node;
 	GetToken(&t1);
-	while (t1.type == ttScope)
+	while (t1.type == ttScope && !nesting.IsTooDeep()) // Death™
 	{
+		namespaceNesting++; // Death™
 		lowestNode->UpdateSourcePos(t1.pos, t1.length);
 
 		asCScriptNode *scopeNode = CreateNode(snScript);
@@ -2772,6 +2790,13 @@ asCScriptNode *asCParser::ParseNamespace()
 			return node;
 
 		GetToken(&t1);
+	}
+
+	// Death™
+	if( nesting.IsTooDeep() )
+	{
+		Error(TXT_NESTED_TOO_DEEP, &t1);
+		return node;
 	}
 	
 	if( t1.type == ttStartStatementBlock )
@@ -4056,6 +4081,8 @@ asCScriptNode *asCParser::ParseStatementBlock()
 // BNF:4: INITLIST      ::= '{' (ASSIGN | INITLIST)? (',' (ASSIGN | INITLIST)?)* '}'
 asCScriptNode *asCParser::ParseInitList()
 {
+	if( IsOverLimit() ) return 0; // Death™
+
 	asCScriptNode *node = CreateNode(snInitList);
 	if( node == 0 ) return 0;
 
@@ -4253,6 +4280,8 @@ asCScriptNode *asCParser::ParseDeclaration(bool isClassProp, bool isGlobalVar)
 // BNF:7: STATEMENT     ::= (IF | FOR | FOREACH | WHILE | RETURN | STATBLOCK | BREAK | CONTINUE | DOWHILE | SWITCH | EXPRSTAT | TRY)
 asCScriptNode *asCParser::ParseStatement()
 {
+	if( IsOverLimit() ) return 0; // Death™
+
 	sToken t1;
 
 	GetToken(&t1);

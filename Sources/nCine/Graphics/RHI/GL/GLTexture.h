@@ -85,6 +85,9 @@ namespace nCine::RHI::GL
 			@ref TexImage2D() instead, because immutable storage is defined for sized formats only --- the
 			texture stays mutable, which callers cannot tell apart, as the upload goes through
 			@ref TexSubImage2D() either way. See @ref GLTextureFormat::IsUnsizedInternalFormat().
+
+			An immutable storage cannot be allocated again, so the second and every other call replaces the
+			OpenGL texture, whose parameters have to be set again then.
 		*/
 		void TexStorage2D(std::int32_t levels, PixelFormat format, std::int32_t width, std::int32_t height);
 
@@ -146,6 +149,10 @@ namespace nCine::RHI::GL
 		 * Mutable so that `const` texture objects can still be bound to a texture unit.
 		 */
 		mutable std::uint32_t _textureUnit;
+		// Whether TexStorage2D() was already called, the storage may be immutable then
+		bool _hasStorage;
+
+		void DeleteHandle();
 
 		static bool BindHandle(GLenum target, GLuint glHandle, std::uint32_t textureUnit);
 		static bool BindHandle(GLenum target, GLuint glHandle) {

@@ -61,9 +61,6 @@ namespace Jazz2::Editor
 		/** @brief Writes the paths into the level */
 		void Write(LevelDocument& document) const;
 
-		/** @brief Writes paths into a level and reads them back, returns the number of problems found, see @ref EditorSelfTest */
-		static std::int32_t SelfTest();
-
 	private:
 		SmallVector<PlayPath, 0> _paths;
 		// The play-test whose path is the last one, see Update()

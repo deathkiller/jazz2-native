@@ -521,8 +521,12 @@ namespace Jazz2::Actors
 			effectiveSpeedX = std::clamp(effectiveSpeedX, -_maxAppliedSpeedX, _maxAppliedSpeedX);
 		}
 
+		// A script or a crafted level can set any speed, and such a move would be tried step by step nearly forever
+		constexpr float MaxMovePerFrame = 4096.0f;
 		effectiveSpeedX *= timeMult;
 		effectiveSpeedY *= timeMult;
+		effectiveSpeedX = (isFinite(effectiveSpeedX) ? std::clamp(effectiveSpeedX, -MaxMovePerFrame, MaxMovePerFrame) : 0.0f);
+		effectiveSpeedY = (isFinite(effectiveSpeedY) ? std::clamp(effectiveSpeedY, -MaxMovePerFrame, MaxMovePerFrame) : 0.0f);
 
 		// A stalled tick moves nowhere, see `_landingStall`
 		if (_moveStallLeft > 0.0f && timeMult > 0.0f) {

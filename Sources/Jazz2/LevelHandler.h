@@ -535,7 +535,7 @@ namespace Jazz2
 		float _elapsedFrames;
 
 #if defined(WITH_PHYSICS_PROBE)
-		// Created on the first frame of a `/physics-probe` run and owns the whole harness (see Tests/)
+		// Created on the first frame of a `/physics-probe` run and owns the whole harness
 		std::unique_ptr<Tests::PhysicsProbe> _physicsProbe;
 #endif
 

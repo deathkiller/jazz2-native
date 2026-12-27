@@ -149,13 +149,13 @@ namespace Jazz2::Scripting
 		 * @brief Drawing surface passed to the HUD and layer drawing hooks
 		 *
 		 * The HUD hooks (`onDraw*`) receive a canvas covering one player's view, the `onDrawLayer#` hooks one that draws
-		 * into the level at the depth of that layer. A canvas is only valid while the hook runs. Its methods draw pixels,
+		 * into the level at the depth of that layer. Once the hook returns, a canvas draws nothing. Its methods draw pixels,
 		 * rectangles, tiles, sprites and text immediately; whatever is drawn later in the frame covers what was drawn
 		 * before. Most methods take a @ref SPRITE::Mode and its parameter, which control how the colors are rendered.
 		 * Nothing drawn this way interacts with the level.
 		 */
 		struct jjCANVAS {
-			/** @brief The canvas this one draws onto */
+			/** @brief The canvas this one draws onto, `nullptr` once the hook returned */
 			UI::Canvas* Target;
 			/** @brief Added to every position */
 			Vector2f Offset;

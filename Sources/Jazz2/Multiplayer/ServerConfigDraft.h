@@ -25,20 +25,20 @@ namespace Jazz2::Multiplayer
 		/** @brief Name of the value */
 		String Name;
 		/** @brief New value, null removes it from the file, so it's inherited */
-		Json::Value Value;
+		JsonValue Value;
 		/** @brief What was in the file when the admin changed it, see @ref GetRevision() */
 		String BaseRevision;
 
 		/** @brief Returns `true` if the value can be changed this way */
 		static bool IsNameValid(StringView name);
 		/** @brief Returns `true` if the file can hold the value, null can't be there */
-		static bool IsValueValid(StringView name, const Json::Value& value);
+		static bool IsValueValid(StringView name, const JsonValue& value);
 		/** @brief Returns `true` if it's the playlist or the announcements and it isn't too long, its items don't have to be valid */
-		static bool IsListEditable(StringView name, const Json::Value& value);
+		static bool IsListEditable(StringView name, const JsonValue& value);
 		/** @brief Returns `true` if everything in the item of a list is valid, the server ignores what isn't */
-		static bool IsItemValid(StringView name, const Json::Value& item);
+		static bool IsItemValid(StringView name, const JsonValue& item);
 		/** @brief Returns a short text that differs for every value, empty for one the server doesn't use at all */
-		static String GetRevision(StringView name, const Json::Value& value);
+		static String GetRevision(StringView name, const JsonValue& value);
 
 		/** @brief Writes changes into a text */
 		static String ToText(ArrayView<const ServerConfigChange> changes);
@@ -88,9 +88,9 @@ namespace Jazz2::Multiplayer
 		/** @brief Returns `true` if the root file has a value of its own */
 		bool IsOwn(StringView name) const;
 		/** @brief Returns the value that is used, for an option that isn't set by anything it can be null, as it is for secret ones */
-		const Json::Value& GetValue(StringView name) const;
+		const JsonValue& GetValue(StringView name) const;
 		/** @brief Returns the value that would be used if the root file had none of its own */
-		const Json::Value& GetInheritedValue(StringView name) const;
+		const JsonValue& GetInheritedValue(StringView name) const;
 		/** @brief Returns the included file the inherited value comes from, empty if it's a default one */
 		StringView GetOrigin(StringView name) const;
 		/** @brief Returns `true` if a secret option is set, the value itself isn't known */
@@ -99,7 +99,7 @@ namespace Jazz2::Multiplayer
 		ArrayView<const String> GetIncludedFiles() const;
 
 		/** @brief Sets the value in the root file */
-		void SetValue(StringView name, const Json::Value& value);
+		void SetValue(StringView name, const JsonValue& value);
 		/** @brief Removes the value from the root file */
 		void ResetValue(StringView name);
 		/** @brief Returns to what is in the files */
@@ -121,21 +121,21 @@ namespace Jazz2::Multiplayer
 		void GetChanges(SmallVectorImpl<ServerConfigChange>& changes) const;
 
 		/** @brief Returns the value of an option of a playlist entry, its own or inherited one, null if the game mode decides */
-		void GetEntryValue(const Json::Value& entry, const ServerOption& option, Json::Value& value) const;
+		void GetEntryValue(const JsonValue& entry, const ServerOption& option, JsonValue& value) const;
 		/** @brief Returns the value an entry would have if it had none of its own */
-		void GetEntryInheritedValue(const Json::Value& entry, const ServerOption& option, Json::Value& value) const;
+		void GetEntryInheritedValue(const JsonValue& entry, const ServerOption& option, JsonValue& value) const;
 
 	private:
 		std::uint64_t _revision;
 		std::uint32_t _version;
-		Json::Value _saved;			// Values of the root file
-		Json::Value _root;			// The same ones with changes
-		Json::Value _included;
-		Json::Value _defaults;
-		Json::Value _origins;
-		Json::Value _secrets;
-		Json::Value _rootSecrets;
-		Json::Value _tooLong;		// Lists that can't be edited, see IsEditable()
+		JsonValue _saved;			// Values of the root file
+		JsonValue _root;			// The same ones with changes
+		JsonValue _included;
+		JsonValue _defaults;
+		JsonValue _origins;
+		JsonValue _secrets;
+		JsonValue _rootSecrets;
+		JsonValue _tooLong;			// Lists that can't be edited, see IsEditable()
 		SmallVector<String, 0> _files;
 		SmallVector<String, 0> _conflicts;
 		// Comparing the whole playlist takes a while and it's asked in every frame
@@ -143,7 +143,7 @@ namespace Jazz2::Multiplayer
 		mutable std::uint32_t _changeCount;
 
 		void GetRoundOptions(RoundOptions& round) const;
-		static const Json::Value& GetMember(const Json::Value& value, StringView name);
+		static const JsonValue& GetMember(const JsonValue& value, StringView name);
 	};
 }
 

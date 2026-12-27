@@ -936,7 +936,14 @@ namespace Jazz2::Events
 		// applied to them, whatever the difficulty (see LoadOffGridEvents())
 		BitArray occupiedTiles(ValueInit, std::size_t(_layoutSize.X) * std::size_t(_layoutSize.Y));
 
-		reader.ReadEvents(_layoutSize.X, _layoutSize.Y, [this, &tileMap, &options, difficultyFlag, &occupiedTiles](std::int32_t x, std::int32_t y, const Formats::EventRecord& event) {
+		// Some of them don't take a tile (see HasOverflowed() below) and only a crafted level has so many of these
+		static constexpr std::int32_t MaxEvents = 4 * 65536;
+		std::int32_t eventCount = 0;
+		reader.ReadEvents(_layoutSize.X, _layoutSize.Y, [this, &tileMap, &options, difficultyFlag, &occupiedTiles, &eventCount](std::int32_t x, std::int32_t y, const Formats::EventRecord& event) {
+			if (event.Type != std::uint16_t(EventType::Empty) && ++eventCount > MaxEvents) {
+				return;
+			}
+
 			// Starts and warp targets aren't kept in the tiles
 			if (event.Type != std::uint16_t(EventType::Empty) && ((event.Flags & Formats::EventRecord::Generator) != 0 ||
 				(event.Type != std::uint16_t(EventType::LevelStart) && event.Type != std::uint16_t(EventType::WarpTarget)))) {
@@ -1056,7 +1063,7 @@ namespace Jazz2::Events
 
 		LoadOffGridEvents(reader, tileMap, options, difficultyFlag, occupiedTiles);
 
-		if (_eventLayout.HasOverflowed()) {
+		if (_eventLayout.HasOverflowed() || eventCount > MaxEvents) {
 			// Every event that isn't a start or a warp target takes a tile of its own, and there can't be more of them
 			LOGE("Level has too many events");
 			_loadFailed = true;

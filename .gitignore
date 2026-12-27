@@ -1,5 +1,8 @@
 /Sign.props
 /Libs/
+/Content/LevelPacks/
+# The tests are in a repository of their own
+/Sources/Jazz2/Tests/
 
 /desktop.ini
 /desktop.ico

@@ -276,7 +276,7 @@ namespace Jazz2::Multiplayer
 		-   @cpp "IdleSpectateTimeSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Time in seconds after idle players are moved to spectate mode, @cpp 0 @ce or less to disable (default is **900**, i.e. 15 minutes)
 			-   The player is notified and can rejoin from the pause menu at any time
 			-   Can be combined with @cpp "IdleKickTimeSecs" @ce, both are measured from the last input, so a player still idle while spectating is kicked later
-		-   @cpp "IdleKickTimeSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Time in seconds after idle players are kicked (default is **never**)
+		-   @cpp "IdleKickTimeSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Time in seconds after idle players are kicked, also those who haven't chosen a character yet (default is **never**)
 		-   @cpp "ReconnectWindowSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Time window in seconds during which a disconnected player can reconnect and resume their progression (weapons, lives, score, gems), @cpp 0 @ce or less to disable (default is **300**, i.e. 5 minutes); a player kicked, banned, or kicked for inactivity or cheating always starts over
 		-   @cpp "AllowCheats" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether cheats can be used on the server (default is **false**)
 			-   Admins can use cheats in any game mode, other players only in Cooperation

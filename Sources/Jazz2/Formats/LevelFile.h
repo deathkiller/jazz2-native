@@ -938,8 +938,8 @@ namespace Jazz2::Formats
 		/**
 		 * @brief Reads only the chunks @p select returns `true` for, skipping the others without keeping their payload
 		 *
-		 * @p select gets the tag and the size of the payload of each chunk, editor-only ones too. Critical chunks are checked
-		 * as by @ref ReadChunks().
+		 * @p select gets the tag and the size of the payload of each chunk, editor-only ones too. Of more selected chunks
+		 * with the same tag, only the first one is read. Critical chunks are checked as by @ref ReadChunks().
 		 */
 		void ReadSelectedChunks(SmallVectorImpl<ChunkRecord>& chunks, Function<bool(std::uint32_t, std::uint32_t)>&& select,
 			ArrayView<const std::uint32_t> knownCriticalChunks = {});

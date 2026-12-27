@@ -369,8 +369,12 @@
 #define TXT_EXTRNL_REF_TO_MODULE_s                       "There is an external reference to an object in module '%s', preventing it from being deleted"
 #define TXT_FUNC_s_RELEASED_BEFORE_CLEANUP               "The engine was shutdown before the context released. Function '%s' cannot be cleaned up"
 
+// Death™: limits of a build
+#define TXT_BUILD_WAS_STOPPED                            "The build was stopped, because it took too long or there are too many errors"
+#define TXT_NESTED_TOO_DEEP                              "Nested too deep"
+
 // Death™: mixin functions
-#define TXT_MIXIN_FUNCTION_FIRST_PARAM     "A mixin function must be global and take the object it's called on as its first parameter"
+#define TXT_MIXIN_FUNCTION_FIRST_PARAM                   "A mixin function must be global and take the object it's called on as its first parameter"
 
 // Internal names
 

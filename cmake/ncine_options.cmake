@@ -655,5 +655,6 @@ if(NOT NCINE_BUILD_GAME AND NOT NCINE_BUILD_ASSET_PACKER AND NOT NCINE_BUILD_SHA
 	message(WARNING "Nothing to build: the game is turned off (NCINE_BUILD_GAME) and so are both offline tools")
 endif()
 
-# Movement trajectory probe for comparing against the original game (see `Sources/Jazz2/Tests`), developers only
-option(WITH_PHYSICS_PROBE "Build the movement trajectory probe (see Sources/Jazz2/Tests)" OFF)
+# Movement trajectory probe for comparing against the original game, developers only. It's a part of the tests, which are in
+# a repository of their own.
+option(WITH_PHYSICS_PROBE "Build the movement trajectory probe (needs the tests in Sources/Jazz2/Tests)" OFF)

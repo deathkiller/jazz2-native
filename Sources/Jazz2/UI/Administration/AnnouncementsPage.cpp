@@ -6,8 +6,7 @@
 
 #include <Containers/StringConcatenable.h>
 #include <Core/I18n.h>
-
-#include <jsoncpp/json.h>
+#include <Core/Json/JsonValue.h>
 
 using namespace Death;
 using namespace Death::Containers::Literals;
@@ -84,7 +83,7 @@ namespace Jazz2::UI::Administration
 			{
 				Announcement Content;
 				// As it's written in the configuration, one that isn't valid has to stay as it is
-				Json::Value Source;
+				JsonValue Source;
 				bool IsUsed;
 			};
 
@@ -94,7 +93,7 @@ namespace Jazz2::UI::Administration
 				Announcement Item;
 				// Which one it is, negative for a new one, somebody else can change the others meanwhile
 				std::int32_t Index;
-				Json::Value Source;
+				JsonValue Source;
 				bool IsRepeated;
 				bool HasDate;
 			};
@@ -112,9 +111,9 @@ namespace Jazz2::UI::Administration
 				}
 				_version = _context.GetDraft().GetVersion();
 				_items.clear();
-				const Json::Value& source = _context.GetDraft().GetValue(ServerConfigDraft::Announcements);
-				if (source.isArray()) {
-					for (const Json::Value& value : source) {
+				const JsonValue& source = _context.GetDraft().GetValue(ServerConfigDraft::Announcements);
+				if (source.IsArray()) {
+					for (const JsonValue& value : source.GetElements()) {
 						Item& item = _items.emplace_back();
 						String error;
 						item.IsUsed = Announcement::TryRead(value, item.Content, error);
@@ -125,9 +124,9 @@ namespace Jazz2::UI::Administration
 
 			void SaveItems()
 			{
-				Json::Value target(Json::arrayValue);
+				JsonValue target = JsonValue::MakeArray(_items.size());
 				for (const Item& item : _items) {
-					target.append(item.Source);
+					target.Append(item.Source);
 				}
 				_context.GetDraft().SetValue(ServerConfigDraft::Announcements, target);
 			}
@@ -358,7 +357,7 @@ namespace Jazz2::UI::Administration
 						}
 					}
 					// Read again the same way as from the file, so it's really used then
-					Json::Value value(Json::objectValue);
+					JsonValue value;
 					Announcement checkedItem;
 					String error;
 					if (isValid) {

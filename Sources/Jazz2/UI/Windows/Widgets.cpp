@@ -6,6 +6,7 @@
 #include "Surface.h"
 
 #include "../../../nCine/Application.h"
+#include "../../../nCine/Base/Algorithms.h"
 #include "../../../nCine/Input/IInputManager.h"
 
 #include <Containers/StringConcatenable.h>
@@ -1664,7 +1665,7 @@ namespace Jazz2::UI::Windows
 			// strtod(), as strtof() is C99, which isn't in `std` on every console
 			float parsed = float(std::strtod(value.data(), &end));
 			// "nan" and "inf" are numbers to strtod(), not to a property
-			if (end != value.data() && std::isfinite(parsed) && Setter) {
+			if (end != value.data() && isFinite(parsed) && Setter) {
 				Setter(std::clamp(parsed, MinValue, MaxValue), true);
 			}
 		};

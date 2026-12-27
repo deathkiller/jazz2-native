@@ -20,7 +20,7 @@ namespace Jazz2::Tiles
 		layer into view, or treating the speed values as multipliers of the camera size rather than its position.
 
 		They are the speed models of JJ2+ (`LAYERSPEEDMODEL`) under other values, and a layer is placed as JJ2+ places
-		it, measured with `Tests/Level/LayerProbe.j2as` (see @ref LayerDescription::GetViewCoordinates()). `NORMAL`
+		it, measured with a script there (see @ref LayerDescription::GetViewCoordinates()). `NORMAL`
 		has no model of its own, it's @ref Default without the speed for a layer that has an auto speed.
 	*/
 	enum class LayerSpeedModel {
@@ -487,9 +487,8 @@ namespace Jazz2::Tiles
 		 * - @ref LayerSpeedModel::SpeedMultipliers --- @f$ -v(s + t(a - s)) + o @f$
 		 * - @ref LayerSpeedModel::AlwaysOnTop --- 0
 		 *
-		 * That's where JJ2+ v6.6h places them, measured with `Tests/Level/LayerProbe.j2as` in three resolutions (see the
-		 * `TestLayerPlacement()` of the editor self-test). The auto speed of the default model and of @ref LayerSpeedModel::FromStart
-		 * moves the layer by its offset, see @ref TileMap::OnUpdate().
+		 * That's where JJ2+ v6.6h places them, measured with a script there in three resolutions. The auto speed of the
+		 * default model and of @ref LayerSpeedModel::FromStart moves the layer by its offset, see @ref TileMap::OnUpdate().
 		 */
 		nCine::Vector2f GetViewCoordinates(nCine::Vector2i layoutSize, nCine::Vector2i spriteLayoutSize, const nCine::Rectf& placementRect,
 			float loX, float loY) const;

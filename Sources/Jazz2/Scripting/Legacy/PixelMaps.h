@@ -76,7 +76,7 @@ namespace Jazz2::Scripting
 			 */
 			static jjPIXELMAP* CreateFromTexture(std::uint32_t texture, const jjPAL* palette);
 			/**
-			 * @brief Creates a pixel map from an image file
+			 * @brief Creates a pixel map from a PNG file
 			 *
 			 * The palette indices of an image with a palette are taken as they are, regardless of its colors, so the image
 			 * should use a palette that matches the level's. The colors of any other image are mapped to the nearest
@@ -284,9 +284,9 @@ namespace Jazz2::Scripting
 			 */
 			static jjCOLORMAP* CreateFromLayerObject(std::uint32_t left, std::uint32_t top, std::uint32_t width, std::uint32_t height, const jjLAYER& layer, const jjPAL& palette);
 			/**
-			 * @brief Creates a color map from an image file
+			 * @brief Creates a color map from a PNG file
 			 *
-			 * Takes the actual colors and alpha of the image, whatever its format is. A file that can't be read gives a
+			 * Takes the actual colors and alpha of the image, whatever kind of PNG it is. A file that can't be read gives a
 			 * 1×1 map.
 			 */
 			static jjCOLORMAP* CreateFromFilename(const String& filename);

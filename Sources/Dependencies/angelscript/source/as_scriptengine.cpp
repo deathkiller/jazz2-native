@@ -752,6 +752,11 @@ asCScriptEngine::asCScriptEngine()
 		ep.allowMixinFunctions           = false;     // Death™
 		ep.usingKeyword                  = true;      // Death™
 		ep.abortExecution                = false;     // Death™
+
+		// Death™
+		buildMaxStackSize    = 0;
+		buildShouldStop      = 0;
+		buildShouldStopParam = 0;
 	}
 
 	gc.engine = this;

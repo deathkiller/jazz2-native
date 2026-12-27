@@ -6,6 +6,7 @@
 #include "../Document/Commands.h"
 #include "../Smart/SmartTileModel.h"
 #include "../Smart/TileShapes.h"
+#include "../../../nCine/Base/Algorithms.h"
 
 #include <Core/I18n.h>
 
@@ -37,8 +38,8 @@ namespace Jazz2::Editor
 			TerrainSpline::Read(document, splines);
 			for (TerrainSpline& spline : splines) {
 				for (Vector2f& p : spline.Points) {
-					p.X = (std::isfinite(p.X) ? std::clamp(p.X, -MaxCoordinate, MaxCoordinate) : 0.0f);
-					p.Y = (std::isfinite(p.Y) ? std::clamp(p.Y, -MaxCoordinate, MaxCoordinate) : 0.0f);
+					p.X = (isFinite(p.X) ? std::clamp(p.X, -MaxCoordinate, MaxCoordinate) : 0.0f);
+					p.Y = (isFinite(p.Y) ? std::clamp(p.Y, -MaxCoordinate, MaxCoordinate) : 0.0f);
 				}
 			}
 		}

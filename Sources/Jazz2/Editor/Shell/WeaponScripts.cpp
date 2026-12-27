@@ -2,12 +2,12 @@
 
 #if defined(WITH_EDITOR)
 
-#include "../../Utils/JsonAccess.h"
-#include "../../Utils/JsonFile.h"
+#include "../../../nCine/Base/Algorithms.h"
 
 #include <Containers/StaticArray.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/Json/JsonDocument.h>
 #include <IO/FileSystem.h>
 
 #include <algorithm>
@@ -18,6 +18,7 @@
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Editor
 {
@@ -466,7 +467,7 @@ namespace Jazz2::Editor
 			}
 			char* end = nullptr;
 			double parsed = std::strtod(trimmed.data(), &end);
-			if (end == trimmed.data() || !std::isfinite(parsed)) {
+			if (end == trimmed.data() || !nCine::isFinite(parsed)) {
 				return false;
 			}
 			value = parsed;
@@ -477,8 +478,8 @@ namespace Jazz2::Editor
 		{
 			double typeMin, typeMax;
 			GetTypeRange(param.Type, typeMin, typeMax);
-			param.Min = (std::isnan(param.Min) ? typeMin : std::clamp(param.Min, typeMin, typeMax));
-			param.Max = (std::isnan(param.Max) ? typeMax : std::clamp(param.Max, param.Min, typeMax));
+			param.Min = (nCine::isFinite(param.Min) ? std::clamp(param.Min, typeMin, typeMax) : typeMin);
+			param.Max = (nCine::isFinite(param.Max) ? std::clamp(param.Max, param.Min, typeMax) : typeMax);
 			param.Default = std::clamp(param.Default, param.Min, param.Max);
 		}
 
@@ -684,20 +685,17 @@ namespace Jazz2::Editor
 	std::int32_t ReadWeaponTemplates(StringView text, StringView sourcePath, SmallVectorImpl<ScriptWeaponTemplate>& templates,
 		SmallVectorImpl<CustomWeaponTemplate>* customTemplates)
 	{
-		using namespace Utils::JsonAccess;
-
-		Json::Value doc;
-		if (!Utils::JsonFile::Parse(text, doc)) {
+		JsonDocument doc;
+		if (!doc.Parse(text, JsonReadFlags::Relaxed)) {
 			return -1;
 		}
-		const Json::Value* list = &doc;
-		const Json::Value& weapons = Member(doc, "Weapons");
-		if (weapons.isArray()) {
-			list = &weapons;
+		JsonElement list = doc["Weapons"_s];
+		if (!list.IsArray()) {
+			list = doc;
 		}
 		String directory = fs::GetDirectoryName(sourcePath);
 		std::int32_t added = 0;
-		auto addWeapon = [&](const Json::Value& value) {
+		auto addWeapon = [&](JsonElement value) {
 			if (customTemplates != nullptr) {
 				CustomWeaponTemplate custom;
 				if (ReadCustomWeaponTemplate(value, sourcePath, custom)) {
@@ -709,61 +707,55 @@ namespace Jazz2::Editor
 			ScriptWeaponTemplate weaponTemplate;
 			weaponTemplate.Source = ScriptWeaponTemplateSource::Json;
 			weaponTemplate.SourcePath = sourcePath;
-			weaponTemplate.Name = GetString(value, "Name");
-			weaponTemplate.Library = GetString(value, "Library");
-			weaponTemplate.Constructor = GetString(value, "Constructor");
+			weaponTemplate.Name = value.GetString("Name"_s);
+			weaponTemplate.Library = value.GetString("Library"_s);
+			weaponTemplate.Constructor = value.GetString("Constructor"_s);
 			if (weaponTemplate.Constructor.empty()) {
 				return;
 			}
-			String image = GetString(value, "Image");
+			StringView image = value.GetString("Image"_s);
 			weaponTemplate.Image = (image.empty() ? String() : fs::CombinePath(directory, image));
-			const Json::Value& hooks = Member(value, "Hooks");
-			if (hooks.isArray()) {
-				for (const Json::Value& hook : hooks) {
-					String name = ToString(hook);
+			JsonElement hooks = value["Hooks"_s];
+			if (hooks.IsArray()) {
+				for (JsonElement hook : hooks.GetElements()) {
+					StringView name = hook.AsString();
 					if (!name.empty()) {
-						weaponTemplate.Hooks.push_back(Death::move(name));
+						weaponTemplate.Hooks.push_back(name);
 					}
 				}
-			} else if (hooks.isString()) {
-				weaponTemplate.Hooks.push_back(ToString(hooks));
+			} else if (hooks.IsString()) {
+				weaponTemplate.Hooks.push_back(hooks.AsString());
 			}
-			const Json::Value& params = Member(value, "Params");
-			if (params.isArray()) {
-				for (const Json::Value& item : params) {
+			JsonElement params = value["Params"_s];
+			if (params.IsArray()) {
+				for (JsonElement item : params.GetElements()) {
 					ScriptWeaponParam param;
-					param.Name = GetString(item, "Name");
-					param.Description = GetString(item, "Description");
-					if (!ParseParamType(GetString(item, "Type", "int"_s), param.Type)) {
+					param.Name = item.GetString("Name"_s);
+					param.Description = item.GetString("Description"_s);
+					if (!ParseParamType(item.GetString("Type"_s, "int"_s), param.Type)) {
 						weaponTemplate.Complete = false;
 						break;
 					}
-					const Json::Value& defaultValue = Member(item, "Default");
+					JsonElement defaultValue = item["Default"_s];
 					if (param.Type == ScriptParamType::String) {
-						param.DefaultText = ToString(defaultValue);
-					} else if (defaultValue.isBool()) {
-						param.Default = (defaultValue.asBool() ? 1.0 : 0.0);
-					} else if (defaultValue.isNumeric() && std::isfinite(defaultValue.asDouble())) {
-						param.Default = defaultValue.asDouble();
+						param.DefaultText = defaultValue.AsString();
+					} else if (defaultValue.IsBool()) {
+						param.Default = (defaultValue.AsBool() ? 1.0 : 0.0);
+					} else {
+						defaultValue.TryGet(param.Default);
 					}
-					const Json::Value& min = Member(item, "Min");
-					const Json::Value& max = Member(item, "Max");
-					if (min.isNumeric() && std::isfinite(min.asDouble())) {
-						param.Min = min.asDouble();
-					}
-					if (max.isNumeric() && std::isfinite(max.asDouble())) {
-						param.Max = max.asDouble();
-					}
-					const Json::Value& options = Member(item, "Options");
-					if (options.isArray() && param.Type != ScriptParamType::String) {
-						for (const Json::Value& option : options) {
-							const Json::Value& optionValue = Member(option, "Value");
-							if (!optionValue.isNumeric() || !std::isfinite(optionValue.asDouble())) {
+					item.TryGet("Min"_s, param.Min);
+					item.TryGet("Max"_s, param.Max);
+					JsonElement options = item["Options"_s];
+					if (options.IsArray() && param.Type != ScriptParamType::String) {
+						for (JsonElement option : options.GetElements()) {
+							double optionValue;
+							if (!option.TryGet("Value"_s, optionValue)) {
 								continue;
 							}
 							ScriptParamChoice& choice = param.Choices.emplace_back();
-							choice.Name = GetString(option, "Name");
-							choice.Value = optionValue.asDouble();
+							choice.Name = option.GetString("Name"_s);
+							choice.Value = optionValue;
 						}
 					}
 					FinishParam(param);
@@ -773,12 +765,12 @@ namespace Jazz2::Editor
 			templates.push_back(Death::move(weaponTemplate));
 			added++;
 		};
-		if (list->isArray()) {
-			for (const Json::Value& value : *list) {
+		if (list.IsArray()) {
+			for (JsonElement value : list.GetElements()) {
 				addWeapon(value);
 			}
 		} else {
-			addWeapon(*list);
+			addWeapon(list);
 		}
 		return added;
 	}
@@ -1042,8 +1034,8 @@ namespace Jazz2::Editor
 				case ScriptParamType::UInt32: { std::uint32_t v; std::memcpy(&v, p, 4); value.Number = v; break; }
 				case ScriptParamType::Int64: { std::int64_t v; std::memcpy(&v, p, 8); value.Number = double(v); break; }
 				case ScriptParamType::UInt64: { std::uint64_t v; std::memcpy(&v, p, 8); value.Number = double(v); break; }
-				case ScriptParamType::Float: { float v; std::memcpy(&v, p, 4); value.Number = (std::isfinite(v) ? v : 0.0); break; }
-				case ScriptParamType::Double: { double v; std::memcpy(&v, p, 8); value.Number = (std::isfinite(v) ? v : 0.0); break; }
+				case ScriptParamType::Float: { float v; std::memcpy(&v, p, 4); value.Number = (nCine::isFinite(v) ? v : 0.0); break; }
+				case ScriptParamType::Double: { double v; std::memcpy(&v, p, 8); value.Number = (nCine::isFinite(v) ? v : 0.0); break; }
 				default: break;
 			}
 			pos += size;

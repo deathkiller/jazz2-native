@@ -2,60 +2,60 @@
 
 #if defined(WITH_EDITOR)
 
-#include "../../Utils/JsonAccess.h"
 #include "../../Utils/JsonFile.h"
 #include "../../PreferencesCache.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
-
-#include <jsoncpp/json.h>
 
 #include <algorithm>
 #include <memory>
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Editor
 {
 	namespace
 	{
 		// The file can be edited by hand, so no value is trusted to have the expected type
-		void ReadPlacement(const Json::Value& value, EditorSettings::PanelPlacement& placement)
+		void ReadPlacement(JsonElement value, EditorSettings::PanelPlacement& placement)
 		{
-			if (!value.isObject()) {
+			if (!value.IsObject()) {
 				return;
 			}
-			placement.Floating = Utils::JsonAccess::GetBool(value, "Floating", false);
-			placement.X = std::clamp<float>(Utils::JsonAccess::GetFloat(value, "X", 0.0f), -10000.0f, 10000.0f);
-			placement.Y = std::clamp<float>(Utils::JsonAccess::GetFloat(value, "Y", 0.0f), -10000.0f, 10000.0f);
-			placement.Width = std::clamp<float>(Utils::JsonAccess::GetFloat(value, "Width", 0.0f), 0.0f, 4000.0f);
-			placement.Height = std::clamp<float>(Utils::JsonAccess::GetFloat(value, "Height", 0.0f), 0.0f, 4000.0f);
-			placement.Detached = Utils::JsonAccess::GetBool(value, "Detached", false);
+			placement.Floating = value.GetBool("Floating"_s, false);
+			placement.X = std::clamp<float>(value.GetFloat("X"_s, 0.0f), -10000.0f, 10000.0f);
+			placement.Y = std::clamp<float>(value.GetFloat("Y"_s, 0.0f), -10000.0f, 10000.0f);
+			placement.Width = std::clamp<float>(value.GetFloat("Width"_s, 0.0f), 0.0f, 4000.0f);
+			placement.Height = std::clamp<float>(value.GetFloat("Height"_s, 0.0f), 0.0f, 4000.0f);
+			placement.Detached = value.GetBool("Detached"_s, false);
 		}
 
-		Json::Value WritePlacement(const EditorSettings::PanelPlacement& placement)
+		JsonValue WritePlacement(const EditorSettings::PanelPlacement& placement)
 		{
-			Json::Value value(Json::objectValue);
-			value["Floating"] = placement.Floating;
-			value["X"] = placement.X;
-			value["Y"] = placement.Y;
-			value["Width"] = placement.Width;
-			value["Height"] = placement.Height;
-			value["Detached"] = placement.Detached;
+			JsonValue value = JsonValue::MakeObject();
+			value.Set("Floating"_s, placement.Floating);
+			value.Set("X"_s, placement.X);
+			value.Set("Y"_s, placement.Y);
+			value.Set("Width"_s, placement.Width);
+			value.Set("Height"_s, placement.Height);
+			value.Set("Detached"_s, placement.Detached);
 			return value;
 		}
 
 		// A list of small numbers, those out of range or twice are left out
-		void ReadNumbers(const Json::Value& value, SmallVectorImpl<std::uint16_t>& numbers, std::int32_t maxCount)
+		void ReadNumbers(JsonElement value, SmallVectorImpl<std::uint16_t>& numbers, std::int32_t maxCount)
 		{
 			numbers.clear();
-			if (!value.isArray()) {
+			if (!value.IsArray()) {
 				return;
 			}
-			for (const Json::Value& item : value) {
-				std::int32_t number = Utils::JsonAccess::ToInt(item, -1);
+			for (JsonElement item : value.GetElements()) {
+				std::int32_t number = item.AsInt32(-1);
 				if (number >= 0 && number <= UINT16_MAX && std::int32_t(numbers.size()) < maxCount &&
 					std::find(numbers.begin(), numbers.end(), std::uint16_t(number)) == numbers.end()) {
 					numbers.push_back(std::uint16_t(number));
@@ -63,11 +63,11 @@ namespace Jazz2::Editor
 			}
 		}
 
-		Json::Value WriteNumbers(const SmallVectorImpl<std::uint16_t>& numbers)
+		JsonValue WriteNumbers(const SmallVectorImpl<std::uint16_t>& numbers)
 		{
-			Json::Value value(Json::arrayValue);
+			JsonValue value = JsonValue::MakeArray();
 			for (std::uint16_t number : numbers) {
-				value.append(Json::Int(number));
+				value.Append(number);
 			}
 			return value;
 		}
@@ -88,160 +88,154 @@ namespace Jazz2::Editor
 
 	void EditorSettings::Load()
 	{
-		Json::Value doc;
-		if (Utils::JsonFile::Read(GetPath(), doc, 1024 * 1024, "Editor settings"_s) != Utils::JsonFile::ReadResult::Ok) {
+		JsonDocument document;
+		if (Utils::JsonFile::Read(GetPath(), document, 1024 * 1024, "Editor settings"_s) != Utils::JsonFile::ReadResult::Ok) {
 			return;
 		}
+		JsonElement doc = document;
 
-		UiScale = std::clamp<float>(Utils::JsonAccess::GetFloat(doc, "UiScale", 0.0f), 0.0f, 8.0f);
-		ShowGrid = Utils::JsonAccess::GetBool(doc, "ShowGrid", true);
-		PauseLayerMovement = Utils::JsonAccess::GetBool(doc, "PauseLayerMovement", false);
-		EventsOnTop = Utils::JsonAccess::GetBool(doc, "EventsOnTop", false);
-		PreviewTexturedLayers = Utils::JsonAccess::GetBool(doc, "PreviewTexturedLayers", false);
-		OverriddenAssets = Utils::JsonAccess::GetBool(doc, "OverriddenAssets", true);
-		Tool = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "Tool", 5), 0, 255);
-		PickerEvents = Utils::JsonAccess::GetBool(doc, "PickerEvents", false);
+		UiScale = std::clamp<float>(doc.GetFloat("UiScale"_s, 0.0f), 0.0f, 8.0f);
+		ShowGrid = doc.GetBool("ShowGrid"_s, true);
+		PauseLayerMovement = doc.GetBool("PauseLayerMovement"_s, false);
+		EventsOnTop = doc.GetBool("EventsOnTop"_s, false);
+		PreviewTexturedLayers = doc.GetBool("PreviewTexturedLayers"_s, false);
+		OverriddenAssets = doc.GetBool("OverriddenAssets"_s, true);
+		Tool = std::clamp<std::int32_t>(doc.GetInt32("Tool"_s, 5), 0, 255);
+		PickerEvents = doc.GetBool("PickerEvents"_s, false);
 		// The original tile sets have 10 tiles in a row, the key was renamed when the default became 10
-		TilePickerColumns = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "TileColumns", 10), 1, 32);
-		RightPanelWidth = std::clamp<float>(Utils::JsonAccess::GetFloat(doc, "RightPanelWidth", 165.0f), 80.0f, 600.0f);
-		LayerListHeight = std::clamp<float>(Utils::JsonAccess::GetFloat(doc, "LayerListHeight", 96.0f), 32.0f, 600.0f);
-		PickerPanelWidth = std::clamp<float>(Utils::JsonAccess::GetFloat(doc, "PickerPanelWidth", 180.0f), 80.0f, 800.0f);
-		Layout = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "Layout", 0), 0, 2);
-		Expert = Utils::JsonAccess::GetBool(doc, "Expert", true);
-		ReadPlacement(Utils::JsonAccess::Member(doc, "PickerPanelPlacement"), PickerPanelPlacement);
-		ReadPlacement(Utils::JsonAccess::Member(doc, "RightPanelPlacement"), RightPanelPlacement);
-		PlayCharacter = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "PlayCharacter", 1), 1, 3);
-		PlayDifficulty = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "PlayDifficulty", 2), 1, 3);
-		PlayGameMode = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "PlayGameMode", 0), 0, 255);
-		PlayPlayerCount = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "PlayPlayerCount", 2), 1, 4);
-		Theme = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "Theme", 0), 0, 1);
-		ReducedMotion = Utils::JsonAccess::GetBool(doc, "ReducedMotion", false);
-		ReadableFont = Utils::JsonAccess::GetBool(doc, "ReadableFont", true);
-		ScriptEditor = Utils::JsonAccess::ToString(Utils::JsonAccess::Member(doc, "ScriptEditor"));
+		TilePickerColumns = std::clamp<std::int32_t>(doc.GetInt32("TileColumns"_s, 10), 1, 32);
+		RightPanelWidth = std::clamp<float>(doc.GetFloat("RightPanelWidth"_s, 165.0f), 80.0f, 600.0f);
+		LayerListHeight = std::clamp<float>(doc.GetFloat("LayerListHeight"_s, 96.0f), 32.0f, 600.0f);
+		PickerPanelWidth = std::clamp<float>(doc.GetFloat("PickerPanelWidth"_s, 180.0f), 80.0f, 800.0f);
+		Layout = std::clamp<std::int32_t>(doc.GetInt32("Layout"_s, 0), 0, 2);
+		Expert = doc.GetBool("Expert"_s, true);
+		ReadPlacement(doc["PickerPanelPlacement"_s], PickerPanelPlacement);
+		ReadPlacement(doc["RightPanelPlacement"_s], RightPanelPlacement);
+		PlayCharacter = std::clamp<std::int32_t>(doc.GetInt32("PlayCharacter"_s, 1), 1, 3);
+		PlayDifficulty = std::clamp<std::int32_t>(doc.GetInt32("PlayDifficulty"_s, 2), 1, 3);
+		PlayGameMode = std::clamp<std::int32_t>(doc.GetInt32("PlayGameMode"_s, 0), 0, 255);
+		PlayPlayerCount = std::clamp<std::int32_t>(doc.GetInt32("PlayPlayerCount"_s, 2), 1, 4);
+		Theme = std::clamp<std::int32_t>(doc.GetInt32("Theme"_s, 0), 0, 1);
+		ReducedMotion = doc.GetBool("ReducedMotion"_s, false);
+		ReadableFont = doc.GetBool("ReadableFont"_s, true);
+		ScriptEditor = doc.GetString("ScriptEditor"_s);
 		{
-			const Json::Value& tools = Utils::JsonAccess::Member(doc, "Tools");
-			Tools.AcrossSeams = Utils::JsonAccess::GetBool(tools, "AcrossSeams", true);
-			Tools.IgnoreFlips = Utils::JsonAccess::GetBool(tools, "IgnoreFlips", false);
-			Tools.OnlyEmpty = Utils::JsonAccess::GetBool(tools, "OnlyEmpty", false);
-			Tools.WandGlobal = Utils::JsonAccess::GetBool(tools, "WandGlobal", false);
-			Tools.Shape = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(tools, "Shape", 0), 0, 3);
-			Tools.EventMode = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(tools, "EventMode", 0), 0, 3);
-			Tools.MeasureArcs = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(tools, "MeasureArcs", 0x07), 0, 0xFF);
-			Tools.MeasureCollisions = Utils::JsonAccess::GetBool(tools, "MeasureCollisions", true);
-			Tools.MirrorSwapTeams = Utils::JsonAccess::GetBool(tools, "MirrorSwapTeams", false);
+			JsonElement tools = doc["Tools"_s];
+			Tools.AcrossSeams = tools.GetBool("AcrossSeams"_s, true);
+			Tools.IgnoreFlips = tools.GetBool("IgnoreFlips"_s, false);
+			Tools.OnlyEmpty = tools.GetBool("OnlyEmpty"_s, false);
+			Tools.WandGlobal = tools.GetBool("WandGlobal"_s, false);
+			Tools.Shape = std::clamp<std::int32_t>(tools.GetInt32("Shape"_s, 0), 0, 3);
+			Tools.EventMode = std::clamp<std::int32_t>(tools.GetInt32("EventMode"_s, 0), 0, 3);
+			Tools.MeasureArcs = std::clamp<std::int32_t>(tools.GetInt32("MeasureArcs"_s, 0x07), 0, 0xFF);
+			Tools.MeasureCollisions = tools.GetBool("MeasureCollisions"_s, true);
+			Tools.MirrorSwapTeams = tools.GetBool("MirrorSwapTeams"_s, false);
 		}
 		{
-			const Json::Value& playTest = Utils::JsonAccess::Member(doc, "PlayTest");
-			PlayTest.TimeScale = std::clamp<float>(Utils::JsonAccess::GetFloat(playTest, "TimeScale", 1.0f), 0.05f, 4.0f);
-			PlayTest.ShowHitboxes = Utils::JsonAccess::GetBool(playTest, "ShowHitboxes", false);
-			PlayTest.ShowEventZones = Utils::JsonAccess::GetBool(playTest, "ShowEventZones", false);
-			PlayTest.ShowDeaths = Utils::JsonAccess::GetBool(playTest, "ShowDeaths", false);
-			PlayTest.ReachCharacter = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(playTest, "ReachCharacter", 0), 0, 3);
-			PlayTest.ReachFromMpStarts = Utils::JsonAccess::GetBool(playTest, "ReachFromMpStarts", false);
+			JsonElement playTest = doc["PlayTest"_s];
+			PlayTest.TimeScale = std::clamp<float>(playTest.GetFloat("TimeScale"_s, 1.0f), 0.05f, 4.0f);
+			PlayTest.ShowHitboxes = playTest.GetBool("ShowHitboxes"_s, false);
+			PlayTest.ShowEventZones = playTest.GetBool("ShowEventZones"_s, false);
+			PlayTest.ShowDeaths = playTest.GetBool("ShowDeaths"_s, false);
+			PlayTest.ReachCharacter = std::clamp<std::int32_t>(playTest.GetInt32("ReachCharacter"_s, 0), 0, 3);
+			PlayTest.ReachFromMpStarts = playTest.GetBool("ReachFromMpStarts"_s, false);
 		}
-		ShowScreenFrame = Utils::JsonAccess::GetBool(doc, "ShowScreenFrame", false);
-		ScreenFrameKind = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "ScreenFrameKind", 0), 0, 3);
-		CheckLevelFilter = std::clamp<std::int32_t>(Utils::JsonAccess::GetInt(doc, "CheckLevelFilter", 7), 0, 7);
-		ReadNumbers(Utils::JsonAccess::Member(doc, "RecentEvents"), RecentEvents, MaxRecentItems);
-		ReadNumbers(Utils::JsonAccess::Member(doc, "FavoriteEvents"), FavoriteEvents, MaxFavoriteItems);
+		ShowScreenFrame = doc.GetBool("ShowScreenFrame"_s, false);
+		ScreenFrameKind = std::clamp<std::int32_t>(doc.GetInt32("ScreenFrameKind"_s, 0), 0, 3);
+		CheckLevelFilter = std::clamp<std::int32_t>(doc.GetInt32("CheckLevelFilter"_s, 7), 0, 7);
+		ReadNumbers(doc["RecentEvents"_s], RecentEvents, MaxRecentItems);
+		ReadNumbers(doc["FavoriteEvents"_s], FavoriteEvents, MaxFavoriteItems);
 		TileFavorites.clear();
-		const Json::Value& tileFavorites = Utils::JsonAccess::Member(doc, "TileFavorites");
-		if (tileFavorites.isObject()) {
-			for (auto it = tileFavorites.begin(); it != tileFavorites.end(); ++it) {
-				if (!it->isObject()) {
-					continue;
-				}
-				auto name = it.name();
-				TileSetFavorites& favorites = TileFavorites.emplace_back();
-				favorites.TileSet = String(name.data(), name.size());
-				ReadNumbers(Utils::JsonAccess::Member(*it, "Recent"), favorites.Recent, MaxRecentItems);
-				ReadNumbers(Utils::JsonAccess::Member(*it, "Favorites"), favorites.Favorites, MaxFavoriteItems);
+		for (auto [name, item] : doc["TileFavorites"_s].GetMembers()) {
+			if (!item.IsObject()) {
+				continue;
 			}
+			TileSetFavorites& favorites = TileFavorites.emplace_back();
+			favorites.TileSet = name;
+			ReadNumbers(item["Recent"_s], favorites.Recent, MaxRecentItems);
+			ReadNumbers(item["Favorites"_s], favorites.Favorites, MaxFavoriteItems);
 		}
 		RecentFiles.clear();
-		const Json::Value& recent = Utils::JsonAccess::Member(doc, "RecentFiles");
-		if (recent.isArray()) {
-			for (const Json::Value& item : recent) {
-				String path = Utils::JsonAccess::ToString(item);
-				if (!path.empty() && std::int32_t(RecentFiles.size()) < MaxRecentFiles) {
-					RecentFiles.push_back(Death::move(path));
-				}
+		for (JsonElement item : doc["RecentFiles"_s].GetElements()) {
+			StringView path = item.AsString();
+			if (!path.empty() && std::int32_t(RecentFiles.size()) < MaxRecentFiles) {
+				RecentFiles.push_back(path);
 			}
 		}
 	}
 
 	bool EditorSettings::Save() const
 	{
-		Json::Value doc(Json::objectValue);
-		doc["UiScale"] = UiScale;
-		doc["ShowGrid"] = ShowGrid;
-		doc["PauseLayerMovement"] = PauseLayerMovement;
-		doc["EventsOnTop"] = EventsOnTop;
-		doc["PreviewTexturedLayers"] = PreviewTexturedLayers;
-		doc["OverriddenAssets"] = OverriddenAssets;
-		doc["Tool"] = Json::Int(Tool);
-		doc["PickerEvents"] = PickerEvents;
-		doc["TileColumns"] = Json::Int(TilePickerColumns);
-		doc["RightPanelWidth"] = RightPanelWidth;
-		doc["LayerListHeight"] = LayerListHeight;
-		doc["PickerPanelWidth"] = PickerPanelWidth;
-		doc["Layout"] = Json::Int(Layout);
-		doc["Expert"] = Expert;
-		doc["PickerPanelPlacement"] = WritePlacement(PickerPanelPlacement);
-		doc["RightPanelPlacement"] = WritePlacement(RightPanelPlacement);
-		doc["PlayCharacter"] = Json::Int(PlayCharacter);
-		doc["PlayDifficulty"] = Json::Int(PlayDifficulty);
-		doc["PlayGameMode"] = Json::Int(PlayGameMode);
-		doc["PlayPlayerCount"] = Json::Int(PlayPlayerCount);
-		doc["Theme"] = Json::Int(Theme);
-		doc["ReducedMotion"] = ReducedMotion;
-		doc["ReadableFont"] = ReadableFont;
+		JsonValue doc = JsonValue::MakeObject();
+		doc.Set("UiScale"_s, UiScale);
+		doc.Set("ShowGrid"_s, ShowGrid);
+		doc.Set("PauseLayerMovement"_s, PauseLayerMovement);
+		doc.Set("EventsOnTop"_s, EventsOnTop);
+		doc.Set("PreviewTexturedLayers"_s, PreviewTexturedLayers);
+		doc.Set("OverriddenAssets"_s, OverriddenAssets);
+		doc.Set("Tool"_s, Tool);
+		doc.Set("PickerEvents"_s, PickerEvents);
+		doc.Set("TileColumns"_s, TilePickerColumns);
+		doc.Set("RightPanelWidth"_s, RightPanelWidth);
+		doc.Set("LayerListHeight"_s, LayerListHeight);
+		doc.Set("PickerPanelWidth"_s, PickerPanelWidth);
+		doc.Set("Layout"_s, Layout);
+		doc.Set("Expert"_s, Expert);
+		doc.Set("PickerPanelPlacement"_s, WritePlacement(PickerPanelPlacement));
+		doc.Set("RightPanelPlacement"_s, WritePlacement(RightPanelPlacement));
+		doc.Set("PlayCharacter"_s, PlayCharacter);
+		doc.Set("PlayDifficulty"_s, PlayDifficulty);
+		doc.Set("PlayGameMode"_s, PlayGameMode);
+		doc.Set("PlayPlayerCount"_s, PlayPlayerCount);
+		doc.Set("Theme"_s, Theme);
+		doc.Set("ReducedMotion"_s, ReducedMotion);
+		doc.Set("ReadableFont"_s, ReadableFont);
 		// Written even when empty, so it can be found in the file, it's set only there
-		doc["ScriptEditor"] = Json::Value(ScriptEditor.data(), ScriptEditor.data() + ScriptEditor.size());
+		doc.Set("ScriptEditor"_s, ScriptEditor);
 		{
-			Json::Value tools(Json::objectValue);
-			tools["AcrossSeams"] = Tools.AcrossSeams;
-			tools["IgnoreFlips"] = Tools.IgnoreFlips;
-			tools["OnlyEmpty"] = Tools.OnlyEmpty;
-			tools["WandGlobal"] = Tools.WandGlobal;
-			tools["Shape"] = Json::Int(Tools.Shape);
-			tools["EventMode"] = Json::Int(Tools.EventMode);
-			tools["MeasureArcs"] = Json::Int(Tools.MeasureArcs);
-			tools["MeasureCollisions"] = Tools.MeasureCollisions;
-			tools["MirrorSwapTeams"] = Tools.MirrorSwapTeams;
-			doc["Tools"] = tools;
+			JsonValue tools = JsonValue::MakeObject();
+			tools.Set("AcrossSeams"_s, Tools.AcrossSeams);
+			tools.Set("IgnoreFlips"_s, Tools.IgnoreFlips);
+			tools.Set("OnlyEmpty"_s, Tools.OnlyEmpty);
+			tools.Set("WandGlobal"_s, Tools.WandGlobal);
+			tools.Set("Shape"_s, Tools.Shape);
+			tools.Set("EventMode"_s, Tools.EventMode);
+			tools.Set("MeasureArcs"_s, Tools.MeasureArcs);
+			tools.Set("MeasureCollisions"_s, Tools.MeasureCollisions);
+			tools.Set("MirrorSwapTeams"_s, Tools.MirrorSwapTeams);
+			doc.Set("Tools"_s, Death::move(tools));
 		}
 		{
-			Json::Value playTest(Json::objectValue);
-			playTest["TimeScale"] = PlayTest.TimeScale;
-			playTest["ShowHitboxes"] = PlayTest.ShowHitboxes;
-			playTest["ShowEventZones"] = PlayTest.ShowEventZones;
-			playTest["ShowDeaths"] = PlayTest.ShowDeaths;
-			playTest["ReachCharacter"] = Json::Int(PlayTest.ReachCharacter);
-			playTest["ReachFromMpStarts"] = PlayTest.ReachFromMpStarts;
-			doc["PlayTest"] = playTest;
+			JsonValue playTest = JsonValue::MakeObject();
+			playTest.Set("TimeScale"_s, PlayTest.TimeScale);
+			playTest.Set("ShowHitboxes"_s, PlayTest.ShowHitboxes);
+			playTest.Set("ShowEventZones"_s, PlayTest.ShowEventZones);
+			playTest.Set("ShowDeaths"_s, PlayTest.ShowDeaths);
+			playTest.Set("ReachCharacter"_s, PlayTest.ReachCharacter);
+			playTest.Set("ReachFromMpStarts"_s, PlayTest.ReachFromMpStarts);
+			doc.Set("PlayTest"_s, Death::move(playTest));
 		}
-		doc["ShowScreenFrame"] = ShowScreenFrame;
-		doc["ScreenFrameKind"] = Json::Int(ScreenFrameKind);
-		doc["CheckLevelFilter"] = Json::Int(CheckLevelFilter);
-		doc["RecentEvents"] = WriteNumbers(RecentEvents);
-		doc["FavoriteEvents"] = WriteNumbers(FavoriteEvents);
-		Json::Value& tileFavorites = doc["TileFavorites"];
-		tileFavorites = Json::Value(Json::objectValue);
+		doc.Set("ShowScreenFrame"_s, ShowScreenFrame);
+		doc.Set("ScreenFrameKind"_s, ScreenFrameKind);
+		doc.Set("CheckLevelFilter"_s, CheckLevelFilter);
+		doc.Set("RecentEvents"_s, WriteNumbers(RecentEvents));
+		doc.Set("FavoriteEvents"_s, WriteNumbers(FavoriteEvents));
+		JsonValue tileFavorites = JsonValue::MakeObject();
 		for (const TileSetFavorites& favorites : TileFavorites) {
 			if (favorites.TileSet.empty() || (favorites.Recent.empty() && favorites.Favorites.empty())) {
 				continue;
 			}
-			Json::Value& item = tileFavorites[std::string(favorites.TileSet.data(), favorites.TileSet.size())];
-			item = Json::Value(Json::objectValue);
-			item["Recent"] = WriteNumbers(favorites.Recent);
-			item["Favorites"] = WriteNumbers(favorites.Favorites);
+			JsonValue item = JsonValue::MakeObject();
+			item.Set("Recent"_s, WriteNumbers(favorites.Recent));
+			item.Set("Favorites"_s, WriteNumbers(favorites.Favorites));
+			tileFavorites.Set(favorites.TileSet, Death::move(item));
 		}
-		Json::Value& recent = doc["RecentFiles"];
-		recent = Json::Value(Json::arrayValue);
+		doc.Set("TileFavorites"_s, Death::move(tileFavorites));
+		JsonValue recent = JsonValue::MakeArray();
 		for (const String& path : RecentFiles) {
-			recent.append(Json::Value(path.data(), path.data() + path.size()));
+			recent.Append(path);
 		}
+		doc.Set("RecentFiles"_s, Death::move(recent));
 
 		// Through a temporary file, a crash or a full disk while it's written would lose all settings otherwise
 		if (!Utils::JsonFile::Write(GetPath(), doc)) {

@@ -3530,6 +3530,8 @@ namespace Jazz2::Scripting
 		// last one, a string speeds up and is gone above the view, a leaf drifts by its speed with a jiggle and lies on the ground a while
 		constexpr std::int32_t LeafFrames = 17;
 		constexpr std::int32_t LeafFrameSteps = 32;
+		// A client of an online game can be any number of ticks behind, see OnLevelUpdate()
+		constexpr std::int32_t MaxTicksBehind = 70;
 		Tiles::TileMap* tileMap = _levelHandler->TileMap();
 		auto isMasked = [tileMap](float x, float y) {
 			Tiles::TileCollisionParams params = { Tiles::TileDestructType::SuspendTiles, true };
@@ -3537,6 +3539,7 @@ namespace Jazz2::Scripting
 			return (tileMap != nullptr && !tileMap->IsTileEmpty(AABBf(px, py, px, py), params));
 		};
 		EnsureParticles(currentTick - 1);
+		_particlesTick = std::max(_particlesTick, currentTick - MaxTicksBehind);
 		if (_particlesTick >= currentTick) {
 			// Drawn already in this tick, the level keeps what was drawn until the next one
 			return;

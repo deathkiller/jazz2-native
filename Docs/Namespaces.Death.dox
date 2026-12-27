@@ -27,6 +27,10 @@ namespace Death {
 	@brief Namespace @ref Death::Backward, @ref Death::Trace
 */
 
+/** @dir Shared/Core/Json
+	@brief Namespace @ref Death::Json
+*/
+
 /** @dir Shared/Cryptography
 	@brief Namespace @ref Death::Cryptography
 */

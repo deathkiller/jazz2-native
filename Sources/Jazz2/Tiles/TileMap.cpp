@@ -6,6 +6,7 @@
 
 #include "../../nCine/Application.h"
 #include "../../nCine/tracy.h"
+#include "../../nCine/Base/Algorithms.h"
 #include "../../nCine/Base/FrameTimer.h"
 #include "../../nCine/Base/Random.h"
 #include "../../nCine/Graphics/RenderQueue.h"
@@ -337,7 +338,7 @@ namespace Jazz2::Tiles
 		// was, so the layers move exactly as before; only an offset many sizes away (from a file or a script) is wrapped
 		// at once, and a layer without a size or with a broken offset can't keep the wrapping going forever.
 		auto wrapLayerOffset = [](float& offset, std::int32_t periodPixels, bool forwards) {
-			if DEATH_UNLIKELY(!std::isfinite(offset)) {
+			if DEATH_UNLIKELY(!isFinite(offset)) {
 				offset = 0.0f;
 				return;
 			}
@@ -467,6 +468,14 @@ namespace Jazz2::Tiles
 		if DEATH_UNLIKELY(!_retiredLayerPasses.empty()) {
 			_retiredLayerPasses.clear();
 		}
+#if defined(TILEMAP_LAYER_EFFECTS)
+		if DEATH_UNLIKELY(_layerEffectsChanged) {
+			_layerEffectsChanged = false;
+			if (_owner != nullptr) {
+				_owner->OnLayerEffectsChanged();
+			}
+		}
+#endif
 		if DEATH_UNLIKELY(!_layerPaletteRows.empty()) {
 			ReleaseLayerPalettes(false);
 		}
@@ -559,6 +568,12 @@ namespace Jazz2::Tiles
 		const Viewport* viewport = RenderResources::GetCurrentViewport();
 		Rectf cullingRect = viewport->GetCullingRect();
 		Vector2f viewCenter = cullingRect.Center();
+
+		// A script can put the camera anywhere, but from so far away the next tile would be at the same position again
+		constexpr float MaxViewPosition = 4194304.0f;
+		if DEATH_UNLIKELY(!isFinite(viewCenter.X) || !isFinite(viewCenter.Y) || std::abs(viewCenter.X) > MaxViewPosition || std::abs(viewCenter.Y) > MaxViewPosition) {
+			return true;
+		}
 
 #if defined(TILEMAP_USE_SINGLE_DRAW)
 		UpdateMeshSlots();
@@ -1249,6 +1264,9 @@ namespace Jazz2::Tiles
 		}
 
 		const std::uint8_t* mask = tileSet->GetTileMask(tileId);
+		if (mask == nullptr) {
+			return SuspendType::None;
+		}
 
 		std::int32_t rx = (std::int32_t)x & 31;
 		std::int32_t ry = (std::int32_t)y & 31;
@@ -1339,6 +1357,9 @@ namespace Jazz2::Tiles
 
 				// Packed mask: one 32-bit row word tests the whole column range at once
 				const std::uint8_t* mask = tileSet->GetTileMask(tileId);
+				if (mask == nullptr) {
+					continue;
+				}
 				const std::uint32_t rangeMask = (~0u >> (31 - columnRight)) & (~0u << columnLeft);
 
 				for (std::int32_t row = rowTop; row <= rowBottom; row++) {
@@ -1492,7 +1513,7 @@ namespace Jazz2::Tiles
 	{
 		ZoneScopedNC("Layer", 0xA09359);
 
-		if (!layer.Visible) {
+		if (!layer.Visible || layer.LayoutSize.X <= 0 || layer.LayoutSize.Y <= 0) {
 			return;
 		}
 
@@ -2561,16 +2582,19 @@ namespace Jazz2::Tiles
 				hasFloorMask = true;
 				constexpr float TileSize = float(TileSet::DefaultTileSize);
 				const std::int32_t width = mask.LayoutSize.X, height = mask.LayoutSize.Y;
-				const std::int32_t rows = std::int32_t(std::ceil(reference.H / TileSize));
-				const std::int32_t columns = std::int32_t(std::ceil(reference.W / TileSize));
-				for (std::int32_t r = 0; r < rows; r++) {
+				// Only what is in the view, the reference can be a whole layer. An area out of it has no parts and isn't drawn at all.
+				const float left = std::clamp(-reference.X, 0.0f, reference.W), top = std::clamp(-reference.Y, 0.0f, reference.H);
+				const std::int32_t firstRow = std::int32_t(top / TileSize), firstColumn = std::int32_t(left / TileSize);
+				const std::int32_t rows = std::int32_t(std::ceil(std::clamp(cullingRect.H - reference.Y, 0.0f, reference.H) / TileSize));
+				const std::int32_t columns = std::int32_t(std::ceil(std::clamp(cullingRect.W - reference.X, 0.0f, reference.W) / TileSize));
+				for (std::int32_t r = firstRow; r < rows; r++) {
 					if (r >= height && !mask.Description.RepeatY) {
 						break;
 					}
 					const std::size_t rowStart = std::size_t(r % height) * std::size_t(width);
 					// Runs of tiles in the row, each drawn as one part
 					std::int32_t runStart = -1;
-					for (std::int32_t c = 0; c <= columns; c++) {
+					for (std::int32_t c = firstColumn; c <= columns; c++) {
 						bool filled = (c < columns && (c < width || mask.Description.RepeatX) && mask.Layout.TileIDAt(rowStart + std::size_t(c % width)) != 0);
 						if (filled && runStart < 0) {
 							runStart = c;
@@ -3881,6 +3905,8 @@ namespace Jazz2::Tiles
 
 		if (tileSetPart.Data == nullptr) {
 			LOGE("Cannot load extra tileset \"{}\"", tileSetPath);
+		} else {
+			LimitExtraTileSets();
 		}
 	}
 
@@ -3945,6 +3971,22 @@ namespace Jazz2::Tiles
 
 		if (tileSetPart.Data == nullptr) {
 			LOGE("Cannot load tileset \"{}\" of the level", name);
+		} else {
+			LimitExtraTileSets();
+		}
+	}
+
+	void TileMap::LimitExtraTileSets()
+	{
+		// Many times more than any level uses, but a small file can describe hundreds of the largest ones
+		constexpr std::int32_t MaxTiles = 4 * 65536;
+		std::int32_t tileCount = 0;
+		for (const auto& tileSetPart : _tileSets) {
+			tileCount += (tileSetPart.Data != nullptr ? tileSetPart.Data->TileCount : 0);
+		}
+		if (tileCount > MaxTiles) {
+			LOGE("Tile sets of the level have too many tiles");
+			_tileSets.back().Data = nullptr;
 		}
 	}
 
@@ -4673,9 +4715,12 @@ namespace Jazz2::Tiles
 				}
 
 				if (_sprLayerIndex + 1 < _layers.size() && _layers[_sprLayerIndex + 1].Description.SpeedX == 1.0f && _layers[_sprLayerIndex + 1].Description.SpeedY == 1.0f) {
-					tileId = ResolveTileID(_layers[_sprLayerIndex + 1].Layout[x + y * spriteLayer.LayoutSize.X]);
-					if (tileSet->IsTileFilled(tileId)) {
-						return;
+					auto& nextLayer = _layers[_sprLayerIndex + 1];
+					if (x < nextLayer.LayoutSize.X && y < nextLayer.LayoutSize.Y) {
+						tileId = ResolveTileID(nextLayer.Layout[x + y * nextLayer.LayoutSize.X]);
+						if (tileSet->IsTileFilled(tileId)) {
+							return;
+						}
 					}
 				}
 			}
@@ -5694,7 +5739,8 @@ namespace Jazz2::Tiles
 			return;
 		}
 		_notifiedLayerEffects = needs;
-		_owner->OnLayerEffectsChanged();
+		// Not right away, a script can change a layer in a draw callback, when the views are just drawn with the passes
+		_layerEffectsChanged = true;
 	}
 
 	bool TileMap::BlurBehindLayersNeedSharpCopy()
@@ -7074,6 +7120,10 @@ namespace Jazz2::Tiles
 	void TileMap::OnInitializeViewport()
 	{
 		_viewportsInitialized = true;
+#if defined(TILEMAP_LAYER_EFFECTS)
+		// The viewports have just been set up with what the layers need now
+		_layerEffectsChanged = false;
+#endif
 		// The passes of the layers that need them, those made before are put in the chain of the viewports again (see
 		// UpdateTexturedLayers())
 		UpdateTexturedLayers();
@@ -7085,7 +7135,12 @@ namespace Jazz2::Tiles
 	void TileMap::InvalidateTexturedBackground()
 	{
 		for (LayerPass& entry : _layerPasses) {
-			entry.Pass->Invalidate();
+			if (!entry.Pass->Invalidate()) {
+				// The texture of the one before may already be in the queue of the frame, see UpdateTexturedLayers()
+				_retiredLayerPasses.push_back(Death::move(entry.Pass));
+				entry.Pass = std::make_unique<TexturedBackgroundPass>(this, entry.LayerIndex, entry.DrawsIndices, entry.Source, entry.WithAlpha);
+				entry.Pass->Initialize();
+			}
 		}
 	}
 
@@ -7251,33 +7306,21 @@ namespace Jazz2::Tiles
 		return GetLayerTextureSize(_owner->_layers[_layerIndex]);
 	}
 
-	void TileMap::TexturedBackgroundPass::Invalidate()
+	bool TileMap::TexturedBackgroundPass::Invalidate()
 	{
 		if (_view == nullptr) {
-			return;
+			return true;
 		}
-		auto& chain = Viewport::GetChain();
 		if (_layerIndex >= 0 && _layerIndex < (std::int32_t)_owner->_layers.size() && GetTargetSize() != _target->GetSize()) {
 			// Another layer of another size is drawn by the pass now, as when the one before is edited as tiles, so the
 			// texture is made again at its size instead of showing a part of it or of the one before
-			for (std::int32_t i = std::int32_t(chain.size()) - 1; i >= 0; i--) {
-				if (chain[i] == _view.get()) {
-					chain.erase(&chain[i]);
-					break;
-				}
-			}
-			_view = nullptr;
-			_camera = nullptr;
-			_target = nullptr;
-			_renderCommands.clear();
-			_alreadyRendered = false;
-			Initialize();
-			return;
+			return false;
 		}
 		// The pass leaves the chain once it has drawn a background that isn't animated, it's put back to draw it again (only
 		// once, see Initialize(), which also takes what the layer is drawn as now)
 		_alreadyRendered = false;
 		Initialize();
+		return true;
 	}
 
 	bool TileMap::TexturedBackgroundPass::OnDraw(RenderQueue& renderQueue)

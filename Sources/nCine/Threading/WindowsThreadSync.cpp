@@ -40,67 +40,28 @@ namespace nCine
 	///////////////////////////////////////////////////////////
 
 	CondVariable::CondVariable()
-		: _waitersCount(0)
+		: _handle(CONDITION_VARIABLE_INIT)
 	{
-		_events[0] = ::CreateEvent(nullptr, FALSE, FALSE, nullptr); // Signal
-		_events[1] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); // Broadcast
-		::InitializeCriticalSection(&_waitersCountLock);
 	}
 
 	CondVariable::~CondVariable()
 	{
-		::CloseHandle(_events[0]); // Signal
-		::CloseHandle(_events[1]); // Broadcast
-		::DeleteCriticalSection(&_waitersCountLock);
 	}
 
 	void CondVariable::Wait(Mutex& mutex)
 	{
-		::EnterCriticalSection(&_waitersCountLock);
-		_waitersCount++;
-		::LeaveCriticalSection(&_waitersCountLock);
-
-		mutex.Unlock();
-		WaitEvents();
-		mutex.Lock();
+		::SleepConditionVariableCS(&_handle, &mutex._handle, INFINITE);
 	}
 
 	void CondVariable::Signal()
 	{
-		::EnterCriticalSection(&_waitersCountLock);
-		const bool haveWaiters = (_waitersCount > 0);
-		::LeaveCriticalSection(&_waitersCountLock);
-
-		if (haveWaiters) {
-			::SetEvent(_events[0]); // Signal
-		}
+		::WakeConditionVariable(&_handle);
 	}
 
 	void CondVariable::Broadcast()
 	{
-		::EnterCriticalSection(&_waitersCountLock);
-		const bool haveWaiters = (_waitersCount > 0);
-		::LeaveCriticalSection(&_waitersCountLock);
-
-		if (haveWaiters) {
-			::SetEvent(_events[1]); // Broadcast
-		}
+		::WakeAllConditionVariable(&_handle);
 	}
-
-	void CondVariable::WaitEvents()
-	{
-		const int result = ::WaitForMultipleObjects(2, _events, FALSE, INFINITE);
-
-		::EnterCriticalSection(&_waitersCountLock);
-		_waitersCount--;
-		const bool isLastWaiter = (result == (WAIT_OBJECT_0 + 1)) && (_waitersCount == 0);
-		::LeaveCriticalSection(&_waitersCountLock);
-
-		if (isLastWaiter) {
-			::ResetEvent(_events[1]); // Broadcast
-		}
-	}
-
 
 	///////////////////////////////////////////////////////////
 	// ReadWriteLock CLASS

@@ -4,19 +4,18 @@
 #if defined(WITH_EDITOR)
 
 #include "../../../Main.h"
-#include "../../Utils/AtomicFile.h"
-#include "../../Utils/JsonAccess.h"
 #include "../../Utils/JsonFile.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
-
-#include <jsoncpp/json.h>
 
 #include <memory>
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
+using namespace Death::Json;
 
 namespace Jazz2::Editor
 {
@@ -351,19 +350,19 @@ namespace Jazz2::Editor
 	{
 		// Reads a shortcut as the file has it: text, null for none, or the [key, modifiers] numbers of older versions,
 		// returns false if it can't be read
-		bool ReadShortcut(const Json::Value& value, Shortcut& result)
+		bool ReadShortcut(JsonElement value, Shortcut& result)
 		{
-			if (value.isNull()) {
+			if (value.IsNull()) {
 				result = Shortcut();
 				return true;
 			}
-			if (value.isString()) {
-				return Shortcut::Parse(Utils::JsonAccess::ToString(value), result);
+			if (value.IsString()) {
+				return Shortcut::Parse(value.AsString(), result);
 			}
-			if (value.isArray() && value.size() == 2) {
+			if (value.IsArray() && value.Size() == 2) {
 				// The number of a key changes when a key is added to the list, it's only taken if it still has a name
-				std::int32_t key = Utils::JsonAccess::ToInt(value[0], -1);
-				std::int32_t modifiers = Utils::JsonAccess::ToInt(value[1], -1);
+				std::int32_t key = value[0].AsInt32(-1);
+				std::int32_t modifiers = value[1].AsInt32(-1);
 				if (key < 0 || key >= std::int32_t(Keys::Count) || modifiers < 0 || GetKeyName(Keys(key)).empty()) {
 					return false;
 				}
@@ -374,32 +373,31 @@ namespace Jazz2::Editor
 			return false;
 		}
 
-		Json::Value WriteShortcut(const Shortcut& shortcut)
+		JsonValue WriteShortcut(const Shortcut& shortcut)
 		{
 			String text = shortcut.ToString();
 			if (shortcut.Key == Keys::Unknown || text.empty()) {
-				return Json::Value(Json::nullValue);
+				return nullptr;
 			}
-			return Json::Value(std::string(text.data(), text.size()));
+			return text;
 		}
 	}
 
 	bool ActionRegistry::LoadOverrides(StringView path)
 	{
-		Json::Value doc;
+		JsonDocument doc;
 		if (Utils::JsonFile::Read(path, doc, 1024 * 1024, "Editor shortcuts"_s) != Utils::JsonFile::ReadResult::Ok) {
 			return false;
 		}
 		for (auto& action : _actions) {
-			std::string id(action->Id.data(), action->Id.size());
-			if (!doc.isMember(id)) {
+			JsonElement value = doc[action->Id];
+			if (!value.Exists()) {
 				continue;
 			}
-			const Json::Value& value = Utils::JsonAccess::Member(doc, id.c_str());
-			if (value.isObject()) {
+			if (value.IsObject()) {
 				// Both shortcuts, each may be missing, it keeps its default then
-				const Json::Value& key = Utils::JsonAccess::Member(value, "Key");
-				if (!key.isNull() || value.isMember("Key")) {
+				JsonElement key = value["Key"_s];
+				if (key.Exists()) {
 					Shortcut shortcut;
 					if (ReadShortcut(key, shortcut)) {
 						action->Key = shortcut;
@@ -407,8 +405,8 @@ namespace Jazz2::Editor
 						LOGW("Editor shortcut of \"{}\" cannot be read", action->Id);
 					}
 				}
-				const Json::Value& alternate = Utils::JsonAccess::Member(value, "Alternate");
-				if (!alternate.isNull() || value.isMember("Alternate")) {
+				JsonElement alternate = value["Alternate"_s];
+				if (alternate.Exists()) {
 					Shortcut shortcut;
 					if (ReadShortcut(alternate, shortcut)) {
 						action->AlternateKey = shortcut;
@@ -528,151 +526,6 @@ namespace Jazz2::Editor
 		}
 	}
 
-	std::int32_t ActionRegistry::SelfTest()
-	{
-		std::int32_t problems = 0;
-
-		// Shortcuts written as text are read back the same, in any case of the letters
-		struct ParseCase { const char* Text; Keys Key; std::int32_t Modifiers; };
-		static const ParseCase Cases[] = {
-			{ "Ctrl+S", Keys::S, KeyMod::Ctrl }, { "ctrl+shift+z", Keys::Z, KeyMod::Ctrl | KeyMod::Shift }, { "Ctrl++", Keys::Plus, KeyMod::Ctrl },
-			{ "F5", Keys::F5, 0 }, { "Alt+F5", Keys::F5, KeyMod::Alt }, { "Cmd+O", Keys::O, KeyMod::Ctrl }, { "PgDn", Keys::PageDown, 0 },
-			{ "Num 0", Keys::NumPad0, 0 }, { "ctrl+num 7", Keys::NumPad7, KeyMod::Ctrl }, { "Num *", Keys::NumPadMultiply, 0 },
-			{ ",", Keys::Comma, 0 }, { "Shift+,", Keys::Comma, KeyMod::Shift },
-			{ "Mouse 4", Shortcut::Mouse4, 0 }, { "ctrl+mouse 5", Shortcut::Mouse5, KeyMod::Ctrl },
-		};
-		for (const ParseCase& c : Cases) {
-			Shortcut shortcut;
-			if (!Shortcut::Parse(StringView(c.Text), shortcut) || shortcut.Key != c.Key || shortcut.Modifiers != c.Modifiers) {
-				LOGE("Shortcut \"{}\" isn't read right", c.Text);
-				problems++;
-				continue;
-			}
-			Shortcut again;
-			if (!Shortcut::Parse(shortcut.ToString(), again) || !again.IsSameAs(shortcut)) {
-				LOGE("Shortcut \"{}\" isn't written so it can be read again", c.Text);
-				problems++;
-			}
-		}
-		for (const char* bad : { "", "Ctrl+", "Ctrl+Nothing", "Shift", "Mouse 3" }) {
-			Shortcut shortcut;
-			if (Shortcut::Parse(StringView(bad), shortcut)) {
-				LOGE("\"{}\" is read as a shortcut", bad);
-				problems++;
-			}
-		}
-
-		// A preset takes the key from what had it before, and starts from the defaults
-		ActionRegistry registry;
-		registry.Add("tool.eyedropper"_s, "Eyedropper"_s, EditorIcon::None, []() {}).Key = { Keys::I, 0 };
-		registry.Add("stamp.flipX"_s, "Flip X"_s, EditorIcon::None, []() {}).Key = { Keys::X, 0 };
-		registry.Add("stamp.flipY"_s, "Flip Y"_s, EditorIcon::None, []() {}).Key = { Keys::Y, 0 };
-		registry.Add("layer.select1"_s, "Layer 1"_s, EditorIcon::None, []() {}).Key = { Keys::D1, 0 };
-		registry.Add("file.save"_s, "Save"_s, EditorIcon::None, []() {}).Key = { Keys::S, KeyMod::Ctrl };
-		registry.Find("file.save"_s)->WorksWhileTyping = true;
-		registry.CaptureDefaults();
-		SmallVector<String, 4> cleared;
-		registry.ApplyPreset(KeymapPreset::Jcs, &cleared);
-		if (registry.Find("stamp.flipY"_s)->Key.Key != Keys::I || registry.Find("tool.eyedropper"_s)->Key.Key != Keys::Unknown ||
-			registry.Find("layer.select1"_s)->Key.Key != Keys::D1 || registry.HasConflict(*registry.Find("stamp.flipY"_s))) {
-			LOGE("The JCS preset of shortcuts isn't applied right");
-			problems++;
-		}
-		registry.ApplyPreset(KeymapPreset::Default);
-		if (registry.Find("tool.eyedropper"_s)->Key.Key != Keys::I || registry.Find("stamp.flipY"_s)->Key.Key != Keys::Y ||
-			registry.Find("layer.select1"_s)->Key.Key != Keys::D1) {
-			LOGE("The default shortcuts aren't brought back by their preset");
-			problems++;
-		}
-		KeyboardEvent save;
-		save.Sym = Keys::S;
-		save.Mod = KeyMod::LCtrl;
-		KeyboardEvent other;
-		other.Sym = Keys::X;
-		other.Mod = 0;
-		if (!registry.MatchesWhileTyping(save) || registry.MatchesWhileTyping(other)) {
-			LOGE("Shortcuts that work while typing aren't told apart");
-			problems++;
-		}
-
-		// The preset of MLLE gives the key of copying to the copy into the brush, and an action that keeps its key another
-		// one; an action that ignores a key repeating runs once while the key is held
-		{
-			ActionRegistry mlle;
-			mlle.Add(ActionIds::EditCopy, "Copy"_s, EditorIcon::None, []() {}).Key = { Keys::C, KeyMod::Ctrl };
-			mlle.Add(ActionIds::EditCopyToBrush, "Copy into Brush"_s, EditorIcon::None, []() {});
-			mlle.Add(ActionIds::PlayResume, "Play"_s, EditorIcon::None, []() {}).Key = { Keys::F5, 0 };
-			std::int32_t grabbed = 0;
-			EditorAction& grab = mlle.Add(ActionIds::EditGrabBlock, "Grab Block"_s, EditorIcon::None, [&grabbed]() { grabbed++; });
-			grab.Key = { Keys::B, 0 };
-			grab.IgnoresRepeat = true;
-			mlle.CaptureDefaults();
-			mlle.ApplyPreset(KeymapPreset::Mlle);
-			const EditorAction* play = mlle.Find(ActionIds::PlayResume);
-			if (mlle.Find(ActionIds::EditCopyToBrush)->Key.Key != Keys::C || mlle.Find(ActionIds::EditCopy)->Key.Key != Keys::Unknown ||
-				play->Key.Key != Keys::F5 || play->AlternateKey.Key != Keys::R || play->AlternateKey.Modifiers != KeyMod::Ctrl) {
-				LOGE("The MLLE preset of shortcuts isn't applied right");
-				problems++;
-			}
-			KeyboardEvent b;
-			b.Sym = Keys::B;
-			b.Mod = 0;
-			if (!mlle.HandleKey(b) || !mlle.HandleKey(b, ActionScope::Edit, true) || grabbed != 1) {
-				LOGE("A key held runs an action that ignores repeating more than once");
-				problems++;
-			}
-		}
-
-		// One key runs an action while editing and another while playing, they don't conflict, and a key of the editor
-		// isn't taken from the game
-		ActionRegistry scoped;
-		std::int32_t edited = 0, played = 0;
-		EditorAction& editAction = scoped.Add("view.example"_s, "Edit Action"_s, EditorIcon::None, [&edited]() { edited++; });
-		editAction.Key = { Keys::F6, 0 };
-		EditorAction& teleport = scoped.Add("play.teleport"_s, "Teleport"_s, EditorIcon::None, [&played]() { played++; });
-		teleport.Key = { Keys::F6, 0 };
-		teleport.Scope = ActionScope::Play;
-		EditorAction& undo = scoped.Add("edit.undo"_s, "Undo"_s, EditorIcon::None, []() {});
-		undo.Key = { Keys::Z, KeyMod::Ctrl };
-		EditorAction& help = scoped.Add("help.shortcuts"_s, "Shortcuts"_s, EditorIcon::None, []() {});
-		help.Key = { Keys::F6, 0 };
-		help.Scope = ActionScope::Both;
-		KeyboardEvent f6;
-		f6.Sym = Keys::F6;
-		f6.Mod = 0;
-		KeyboardEvent ctrlZ;
-		ctrlZ.Sym = Keys::Z;
-		ctrlZ.Mod = KeyMod::LCtrl;
-		bool editRan = scoped.HandleKey(f6, ActionScope::Edit);
-		bool playRan = scoped.HandleKey(f6, ActionScope::Play);
-		if (!editRan || !playRan || edited != 1 || played != 1 || scoped.HandleKey(ctrlZ, ActionScope::Play) ||
-			scoped.FindByShortcut(teleport.Key, &editAction) != &help || !scoped.HasConflict(teleport) || !scoped.HasConflict(help)) {
-			LOGE("Shortcuts of editing and playing aren't told apart");
-			problems++;
-		}
-		help.Key = Shortcut();
-		if (scoped.HasConflict(editAction) || scoped.HasConflict(teleport) || scoped.FindByShortcut(teleport.Key, &editAction) != nullptr) {
-			LOGE("Shortcuts of editing and playing conflict with each other");
-			problems++;
-		}
-
-		// A side button of the mouse is passed on as the key that stands for it
-		std::int32_t pressed = 0;
-		EditorAction& byButton = scoped.Add("view.byButton"_s, "By Button"_s, EditorIcon::None, [&pressed]() { pressed++; });
-		byButton.Key = { Shortcut::Mouse4, KeyMod::Shift };
-		KeyboardEvent mouse4;
-		mouse4.Sym = Shortcut::GetMouseButtonKey(MouseButton::Fourth);
-		mouse4.Mod = KeyMod::LShift;
-		KeyboardEvent mouse5 = mouse4;
-		mouse5.Sym = Shortcut::GetMouseButtonKey(MouseButton::Fifth);
-		if (!scoped.HandleKey(mouse4) || scoped.HandleKey(mouse5) || pressed != 1 ||
-			Shortcut::GetMouseButtonKey(MouseButton::Middle) != Keys::Unknown) {
-			LOGE("Side buttons of the mouse don't run their actions");
-			problems++;
-		}
-		return problems;
-	}
-
 	bool ActionRegistry::MatchesWhileTyping(const KeyboardEvent& event) const
 	{
 		for (const auto& action : _actions) {
@@ -689,43 +542,39 @@ namespace Jazz2::Editor
 
 	bool ActionRegistry::WriteKeymap(StringView path, bool all) const
 	{
-		Json::Value doc(Json::objectValue);
+		JsonValue doc = JsonValue::MakeObject();
 		for (const auto& action : _actions) {
 			bool keyChanged = !(action->Key.Key == action->DefaultKey.Key && action->Key.Modifiers == action->DefaultKey.Modifiers);
 			bool alternateChanged = !(action->AlternateKey.Key == action->DefaultAlternateKey.Key && action->AlternateKey.Modifiers == action->DefaultAlternateKey.Modifiers);
-			std::string id(action->Id.data(), action->Id.size());
 			if (all) {
 				// Every shortcut, the file stands on its own, a key without a name keeps the default where it's read
-				Json::Value both(Json::objectValue);
+				JsonValue both = JsonValue::MakeObject();
 				if (action->Key.Key == Keys::Unknown || !action->Key.ToString().empty()) {
-					both["Key"] = WriteShortcut(action->Key);
+					both.Set("Key"_s, WriteShortcut(action->Key));
 				}
 				if (action->AlternateKey.Key == Keys::Unknown || !action->AlternateKey.ToString().empty()) {
-					both["Alternate"] = WriteShortcut(action->AlternateKey);
+					both.Set("Alternate"_s, WriteShortcut(action->AlternateKey));
 				}
-				doc[id] = both;
+				doc.Set(action->Id, Death::move(both));
 				continue;
 			}
 			if (!keyChanged && !alternateChanged) {
 				continue;
 			}
 			if (!alternateChanged) {
-				doc[id] = WriteShortcut(action->Key);
+				doc.Set(action->Id, WriteShortcut(action->Key));
 			} else {
 				// Only what changed, the rest keeps its default, which may be a key without a name
-				Json::Value both(Json::objectValue);
+				JsonValue both = JsonValue::MakeObject();
 				if (keyChanged) {
-					both["Key"] = WriteShortcut(action->Key);
+					both.Set("Key"_s, WriteShortcut(action->Key));
 				}
-				both["Alternate"] = WriteShortcut(action->AlternateKey);
-				doc[id] = both;
+				both.Set("Alternate"_s, WriteShortcut(action->AlternateKey));
+				doc.Set(action->Id, Death::move(both));
 			}
 		}
-		Json::StreamWriterBuilder builder;
-		builder["indentation"] = "\t";
-		std::string text = Json::writeString(builder, doc);
-
-		if (!Utils::AtomicFile::Write(path, text.data(), std::int64_t(text.size()))) {
+		// A shortcut that was removed is written as null
+		if (!Utils::JsonFile::Write(path, doc)) {
 			return false;
 		}
 #if defined(DEATH_TARGET_EMSCRIPTEN)

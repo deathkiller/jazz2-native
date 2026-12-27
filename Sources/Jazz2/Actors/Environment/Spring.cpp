@@ -52,7 +52,7 @@ namespace Jazz2::Actors::Environment
 
 	Task<bool> Spring::OnActivatedAsync(const ActorActivationDetails& details)
 	{
-		_type = details.Params[0];
+		_type = (details.Params[0] <= 2 ? details.Params[0] : 0);
 		_orientation = (Orientation)details.Params[1];
 		KeepSpeedX = ((details.Params[2] & 0x04) != 0);
 		KeepSpeedY = ((details.Params[2] & 0x08) != 0);

@@ -264,7 +264,7 @@ namespace Jazz2::Scripting
 					std::uint32_t mode, std::uint8_t param, std::int32_t spritePaletteOffset, bool translucentFrame = false,
 					std::int32_t firstRow = 0, std::int32_t rowCount = 0, const KeyedDraw* keyed = nullptr, float alphaScale = 1.0f)
 			{
-				if (base == nullptr || base->TextureDiffuse == nullptr || base->FrameCount <= 0 || base->FrameConfiguration.X <= 0 ||
+				if (canvas == nullptr || base == nullptr || base->TextureDiffuse == nullptr || base->FrameCount <= 0 || base->FrameConfiguration.X <= 0 ||
 					mode == spriteType_INVISIBLE) {
 					return;
 				}
@@ -441,7 +441,7 @@ namespace Jazz2::Scripting
 			static void DrawTileQuad(UI::Canvas* canvas, std::uint16_t z, Tiles::TileMap* tileMap, std::uint16_t tile,
 				std::uint32_t quadrant, float x, float y)
 			{
-				if (tileMap == nullptr) {
+				if (canvas == nullptr || tileMap == nullptr) {
 					return;
 				}
 				std::int32_t tileId = (tile & Tiles::TileMap::TileIndexMask);
@@ -512,6 +512,9 @@ namespace Jazz2::Scripting
 
 		void ScriptWorldCanvas::AddSprite(SpriteDraw draw)
 		{
+			if (_sprites.size() >= MaxDraws) {
+				return;
+			}
 			// One that follows an object is drawn where the object is
 			if (draw.Anchor == nullptr) {
 				draw.X += DrawShift.X;
@@ -520,6 +523,17 @@ namespace Jazz2::Scripting
 				draw.AnchorStart = draw.Anchor->GetPos();
 			}
 			_sprites.push_back(draw);
+		}
+
+		void ScriptWorldCanvas::ReleaseAnchor(const Actors::ActorBase* actor)
+		{
+			for (SpriteDraw& draw : _sprites) {
+				if (draw.Anchor == actor) {
+					draw.Anchor = nullptr;
+					draw.X += draw.AnchorStart.X;
+					draw.Y += draw.AnchorStart.Y;
+				}
+			}
 		}
 
 		bool ScriptWorldCanvas::OnDraw(RenderQueue& renderQueue)
@@ -649,12 +663,18 @@ namespace Jazz2::Scripting
 
 		void jjCANVAS::DrawPixel(std::int32_t xPixel, int32_t yPixel, std::uint8_t color, std::uint32_t mode, std::uint8_t param)
 		{
+			if (Target == nullptr) {
+				return;
+			}
 			Colorf c = SpriteModeToSolidColor(color, mode, param);
 			UI::BlendMode blending = SpriteModeToBlendMode(mode, param, c);
 			Target->DrawSolid(Vector2f((float)xPixel, (float)yPixel) + Offset, NextLayer(), Vector2f(1.0f, 1.0f), c, blending);
 		}
 		void jjCANVAS::DrawRectangle(std::int32_t xPixel, int32_t yPixel, int32_t width, int32_t height, std::uint8_t color, std::uint32_t mode, std::uint8_t param)
 		{
+			if (Target == nullptr) {
+				return;
+			}
 			if (mode == spriteType_BLENDDISSOLVE) {
 				auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 				std::int32_t paletteOffset;
@@ -829,7 +849,7 @@ namespace Jazz2::Scripting
 				return false;
 			}
 			ScriptTextStyle style = GetScriptTextStyle(animation);
-			if (style.Font == nullptr) {
+			if (Target == nullptr || style.Font == nullptr) {
 				return false;
 			}
 			char ch = char(frame + 32);
@@ -859,7 +879,7 @@ namespace Jazz2::Scripting
 				align = jjTEXTAPPEARANCE::align_RIGHT;
 			}
 			ScriptTextStyle style = GetScriptTextStyle(size);
-			if (style.Font == nullptr) {
+			if (Target == nullptr || style.Font == nullptr) {
 				return;
 			}
 			Colorf color = GetTextColor(spriteMode, param);
@@ -1013,13 +1033,16 @@ namespace Jazz2::Scripting
 				return base;
 			}
 
+			// Much more than fits on the screen, each character of a longer text is a draw of its own
+			constexpr std::size_t MaxAnimTextLength = 4096;
+
 			// The width of the line of a string from a character on, each character as wide as its frame and the spacing
 			float GetAnimTextLineWidth(AnimationTables& tables, const String& text, std::size_t from, const jjANIMATION& animation,
 				const jjTEXTAPPEARANCE* appearance)
 			{
 				float width = 0.0f;
 				std::int32_t spacing = (appearance != nullptr ? appearance->spacing : 0);
-				for (std::size_t i = from; i < text.size(); i++) {
+				for (std::size_t i = from; i < std::min(text.size(), MaxAnimTextLength); i++) {
 					AnimTextChar kind = ClassifyAnimTextChar(std::uint8_t(text[i]), appearance);
 					if (kind == AnimTextChar::NewLine) {
 						break;
@@ -1055,7 +1078,7 @@ namespace Jazz2::Scripting
 			constexpr float CharOffsetY = -10.0f;
 			float x = lineX(0), y = yPixel + Offset.Y + CharOffsetY;
 			float lineHeight = 0.0f;
-			for (std::size_t i = 0; i < text.size(); i++) {
+			for (std::size_t i = 0; i < std::min(text.size(), MaxAnimTextLength); i++) {
 				std::uint8_t ch = std::uint8_t(text[i]);
 				AnimTextChar kind = ClassifyAnimTextChar(ch, appearance);
 				if (kind == AnimTextChar::NewLine) {
@@ -1108,7 +1131,7 @@ namespace Jazz2::Scripting
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 			auto& tables = owner->GetAnimationTables();
 			float width = GetAnimTextLineWidth(tables, text, 0, animation, &style);
-			for (std::size_t i = 0; i < text.size(); i++) {
+			for (std::size_t i = 0; i < std::min(text.size(), MaxAnimTextLength); i++) {
 				if (ClassifyAnimTextChar(std::uint8_t(text[i]), &style) == AnimTextChar::NewLine) {
 					width = std::max(width, GetAnimTextLineWidth(tables, text, i + 1, animation, &style));
 				}
@@ -1519,7 +1542,7 @@ namespace Jazz2::Scripting
 					entry.Draws.clear();
 					return added;
 			}
-			if (!std::isfinite(draw.ScaleX) || !std::isfinite(draw.ScaleY)) {
+			if (!isFinite(draw.ScaleX) || !isFinite(draw.ScaleY)) {
 				continue;
 			}
 			entry.Draws.push_back(Death::move(draw));
@@ -1584,7 +1607,7 @@ namespace Jazz2::Scripting
 		RemoteEffect kind = RemoteEffect(src.ReadValue<std::uint8_t>());
 		float x = src.ReadValueAsLE<float>();
 		float y = src.ReadValueAsLE<float>();
-		if (!std::isfinite(x) || !std::isfinite(y)) {
+		if (!isFinite(x) || !isFinite(y)) {
 			return;
 		}
 		switch (kind) {
@@ -1612,7 +1635,7 @@ namespace Jazz2::Scripting
 				float speedX = src.ReadValueAsLE<float>();
 				float speedY = src.ReadValueAsLE<float>();
 				std::uint16_t depth = src.ReadValueAsLE<std::uint16_t>();
-				if (effect <= std::uint8_t(Actors::ParticleDebrisEffect::Lightning) && std::isfinite(speedX) && std::isfinite(speedY)) {
+				if (effect <= std::uint8_t(Actors::ParticleDebrisEffect::Lightning) && isFinite(speedX) && isFinite(speedY)) {
 					CreateFrameDeathEffect(Vector2f(x, y), frame, direction, Actors::ParticleDebrisEffect(effect), Vector2f(speedX, speedY), depth);
 				}
 				break;

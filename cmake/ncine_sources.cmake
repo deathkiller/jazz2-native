@@ -12,6 +12,15 @@ set(SHARED_SOURCES
 	${NCINE_SOURCE_DIR}/Shared/Containers/StringView.cpp
 	${NCINE_SOURCE_DIR}/Shared/Core/I18n.cpp
 	${NCINE_SOURCE_DIR}/Shared/Core/Logger.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonDocument.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonEditor.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonLinesReader.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonReader.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonValue.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/JsonWriter.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonNumbers.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonParser.cpp
+	${NCINE_SOURCE_DIR}/Shared/Core/Json/Implementation/JsonScanner.cpp
 	${NCINE_SOURCE_DIR}/Shared/Cryptography/Sha256.cpp
 	${NCINE_SOURCE_DIR}/Shared/Cryptography/xxHash.cpp
 	${NCINE_SOURCE_DIR}/Shared/IO/AndroidAssetStream.cpp
@@ -61,9 +70,6 @@ list(APPEND SOURCES
 )
 
 list(APPEND SOURCES
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/reader.cpp
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/value.cpp
-	${NCINE_SOURCE_DIR}/Dependencies/jsoncpp/writer.cpp
 )
 
 list(APPEND SOURCES
@@ -518,6 +524,7 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterMath.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterRef.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegisterString.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Scripting/RegularExpression.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptActorWrapper.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptDebugger.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/ScriptInspector.cpp
@@ -570,7 +577,6 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/WidgetSection.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/AtomicFile.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonFile.cpp
-	${NCINE_SOURCE_DIR}/Jazz2/Utils/JsonTextUpdater.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipArchive.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipFormat.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Utils/ZipWriter.cpp

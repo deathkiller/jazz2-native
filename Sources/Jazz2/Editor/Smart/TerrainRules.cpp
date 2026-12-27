@@ -4,20 +4,22 @@
 
 #include "RulesFile.h"
 #include "SmartTileModel.h"
-#include "../../Utils/JsonAccess.h"
 #include "../Common/StampClipboard.h"
 
+#include <Base/Format.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 #include <Cryptography/xxHash.h>
 
 #include <algorithm>
 #include <cerrno>
 #include <cstdlib>
-#include <string>
 
 using namespace Death::Containers;
 using namespace Death::Containers::Literals;
+using namespace Death::Json;
 using Death::Cryptography::xxHash3;
 
 namespace Jazz2::Editor
@@ -25,15 +27,16 @@ namespace Jazz2::Editor
 	namespace
 	{
 		// A key of the rules that's a number, `false` if it's anything else or out of the range, it's written by hand
-		bool ParseNumberKey(const std::string& text, long min, long max, std::int32_t& value)
+		bool ParseNumberKey(StringView text, long min, long max, std::int32_t& value)
 		{
 			if (text.empty() || text[0] < '0' || text[0] > '9') {
 				return false;
 			}
+			String key = String::nullTerminatedView(text);
 			char* end = nullptr;
 			errno = 0;
-			long number = std::strtol(text.c_str(), &end, 10);
-			if (errno != 0 || end != text.c_str() + text.size() || number < min || number > max) {
+			long number = std::strtol(key.data(), &end, 10);
+			if (errno != 0 || end != key.end() || number < min || number > max) {
 				return false;
 			}
 			value = std::int32_t(number);
@@ -111,65 +114,63 @@ namespace Jazz2::Editor
 		_slopeRevision++;
 
 		// The file can be written by hand or come with a tile set, a value of another type than expected is left out
-		Json::Value doc;
+		JsonDocument doc;
 		if (RulesFile::Read(tileSet, doc)) {
-			const Json::Value& terrains = Utils::JsonAccess::Member(doc, "terrains");
-			if (terrains.isArray()) {
-				for (const Json::Value& value : terrains) {
-					if (!value.isObject()) {
+			JsonElement terrains = doc["terrains"_s];
+			if (terrains.IsArray()) {
+				for (JsonElement value : terrains.GetElements()) {
+					if (!value.IsObject()) {
 						continue;
 					}
-					String name = Utils::JsonAccess::GetString(value, "name", "Ground"_s);
+					String name = value.GetString("name"_s, "Ground"_s);
 					std::int32_t index = AddTerrain(name.empty() ? "Ground"_s : StringView(name));
 					Terrain& terrain = _terrains[index];
-					const Json::Value& patterns = Utils::JsonAccess::Member(value, "patterns");
-					if (!patterns.isObject()) {
+					JsonElement patterns = value["patterns"_s];
+					if (!patterns.IsObject()) {
 						continue;
 					}
-					for (const std::string& patternName : patterns.getMemberNames()) {
+					for (auto [patternName, list] : patterns.GetMembers()) {
 						std::int32_t pattern;
 						if (!ParseNumberKey(patternName, 0, 255, pattern)) {
-							LOGW("Rules of tile set \"{}\" have a pattern \"{}\" that isn't a number from 0 to 255, it's left out", tileSet, patternName.c_str());
+							LOGW("Rules of tile set \"{}\" have a pattern \"{}\" that isn't a number from 0 to 255, it's left out", tileSet, patternName);
 							continue;
 						}
-						const Json::Value& list = Utils::JsonAccess::Member(patterns, patternName.c_str());
-						if (!list.isArray()) {
+						if (!list.IsArray()) {
 							continue;
 						}
 						auto& tiles = terrain.ByPattern[Reduce(std::uint8_t(pattern))];
-						for (const Json::Value& tile : list) {
-							if (!tile.isObject()) {
+						for (JsonElement tile : list.GetElements()) {
+							if (!tile.IsObject()) {
 								continue;
 							}
-							std::uint32_t tileIndex = Utils::JsonAccess::GetUInt(tile, "i", 0);
+							std::uint32_t tileIndex = tile.GetUInt32("i"_s, 0);
 							if (tileIndex > UINT16_MAX) {
 								continue;
 							}
 							RuleTile rule;
-							rule.TileSet = Utils::JsonAccess::GetString(tile, "s");
+							rule.TileSet = tile.GetString("s"_s);
 							rule.Index = std::uint16_t(tileIndex);
-							rule.Flags = std::uint8_t(Utils::JsonAccess::GetUInt(tile, "f", 0) & 0x03);
+							rule.Flags = std::uint8_t(tile.GetUInt32("f"_s, 0) & 0x03);
 							tiles.push_back(Death::move(rule));
 						}
 					}
 				}
 			}
-			const Json::Value& slopes = Utils::JsonAccess::Member(doc, "slopes");
-			if (slopes.isObject()) {
-				for (const std::string& slopeName : slopes.getMemberNames()) {
+			JsonElement slopes = doc["slopes"_s];
+			if (slopes.IsObject()) {
+				for (auto [slopeName, value] : slopes.GetMembers()) {
 					std::int32_t index;
 					if (!ParseNumberKey(slopeName, 1, UINT16_MAX, index)) {
-						LOGW("Rules of tile set \"{}\" have a slope \"{}\" that isn't a tile from 1 to 65535, it's left out", tileSet, slopeName.c_str());
+						LOGW("Rules of tile set \"{}\" have a slope \"{}\" that isn't a tile from 1 to 65535, it's left out", tileSet, slopeName);
 						continue;
 					}
-					const Json::Value& value = Utils::JsonAccess::Member(slopes, slopeName.c_str());
-					if (!value.isObject()) {
+					if (!value.IsObject()) {
 						continue;
 					}
 					SlopeTag tag;
-					tag.Excluded = Utils::JsonAccess::GetBool(value, "x", false);
-					tag.Left = std::clamp(Utils::JsonAccess::GetFloat(value, "l", 0.0f), 0.0f, 32.0f);
-					tag.Right = std::clamp(Utils::JsonAccess::GetFloat(value, "r", 0.0f), 0.0f, 32.0f);
+					tag.Excluded = value.GetBool("x"_s, false);
+					tag.Left = std::clamp(value.GetFloat("l"_s, 0.0f), 0.0f, 32.0f);
+					tag.Right = std::clamp(value.GetFloat("r"_s, 0.0f), 0.0f, 32.0f);
 					SetSlope(std::uint16_t(index), &tag);
 				}
 			}
@@ -186,63 +187,63 @@ namespace Jazz2::Editor
 	bool TerrainRules::Save(StringView tileSet) const
 	{
 		// The other parts of the rules stay as they are, rules that can't be read aren't written over, all would be lost
-		Json::Value doc;
+		JsonValue doc;
 		if (RulesFile::TryRead(tileSet, doc) == RulesFile::ReadResult::Unreadable) {
 			LOGW("Terrain rules of tile set \"{}\" aren't saved, the rules there can't be read, fix or remove the file first", tileSet);
 			return false;
 		}
-		doc.removeMember("terrain");
+		doc.Remove("terrain"_s);
 
-		Json::Value terrains(Json::arrayValue);
+		JsonValue terrains = JsonValue::MakeArray();
 		bool any = false;
 		for (const Terrain& terrain : _terrains) {
-			Json::Value value(Json::objectValue);
-			value["name"] = std::string(terrain.Name.data(), terrain.Name.size());
-			Json::Value patterns(Json::objectValue);
+			JsonValue value = JsonValue::MakeObject();
+			value.Set("name"_s, terrain.Name);
+			JsonValue patterns = JsonValue::MakeObject();
 			for (std::int32_t i = 0; i < 256; i++) {
 				if (terrain.ByPattern[i].empty()) {
 					continue;
 				}
-				Json::Value& list = patterns[std::to_string(i)];
-				list = Json::Value(Json::arrayValue);
+				JsonValue list = JsonValue::MakeArray();
 				for (const RuleTile& tile : terrain.ByPattern[i]) {
-					Json::Value item(Json::objectValue);
-					item["i"] = tile.Index;
+					JsonValue item = JsonValue::MakeObject();
+					item.Set("i"_s, tile.Index);
 					if (tile.Flags != 0) {
-						item["f"] = tile.Flags;
+						item.Set("f"_s, tile.Flags);
 					}
 					if (!tile.TileSet.empty()) {
-						item["s"] = std::string(tile.TileSet.data(), tile.TileSet.size());
+						item.Set("s"_s, tile.TileSet);
 					}
-					list.append(item);
+					list.Append(Death::move(item));
 				}
+				patterns.Set(Death::format("{}", i), Death::move(list));
 				any = true;
 			}
-			value["patterns"] = patterns;
-			terrains.append(value);
+			value.Set("patterns"_s, Death::move(patterns));
+			terrains.Append(Death::move(value));
 		}
 		// A single terrain without any rule and without a name of its own is as if there were none
 		if (!any && _terrains.size() == 1 && _terrains[0].Name == "Ground"_s) {
-			doc.removeMember("terrains");
+			doc.Remove("terrains"_s);
 		} else {
-			doc["terrains"] = terrains;
+			doc.Set("terrains"_s, Death::move(terrains));
 		}
 
 		if (_slopes.empty()) {
-			doc.removeMember("slopes");
+			doc.Remove("slopes"_s);
 		} else {
-			Json::Value slopes(Json::objectValue);
+			JsonValue slopes = JsonValue::MakeObject();
 			for (const auto& [index, tag] : _slopes) {
-				Json::Value value(Json::objectValue);
+				JsonValue value = JsonValue::MakeObject();
 				if (tag.Excluded) {
-					value["x"] = true;
+					value.Set("x"_s, true);
 				} else {
-					value["l"] = tag.Left;
-					value["r"] = tag.Right;
+					value.Set("l"_s, tag.Left);
+					value.Set("r"_s, tag.Right);
 				}
-				slopes[std::to_string(index)] = value;
+				slopes.Set(Death::format("{}", index), Death::move(value));
 			}
-			doc["slopes"] = slopes;
+			doc.Set("slopes"_s, Death::move(slopes));
 		}
 		return RulesFile::Write(tileSet, doc);
 	}

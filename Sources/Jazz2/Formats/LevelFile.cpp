@@ -1,5 +1,6 @@
 ﻿#include "LevelFile.h"
 #include "VarUint.h"
+#include "../../nCine/Base/Algorithms.h"
 
 #include <algorithm>
 #include <cmath>
@@ -40,7 +41,7 @@ namespace Jazz2::Formats
 		// Replaces a value that isn't finite by its default, returns true if it did
 		bool SanitizeFloat(float& value, float defaultValue)
 		{
-			if (std::isfinite(value)) {
+			if (nCine::isFinite(value)) {
 				return false;
 			}
 			value = defaultValue;
@@ -360,6 +361,16 @@ namespace Jazz2::Formats
 		properties.BonusLevel = ReadString8();
 		properties.DefaultTileSet = ReadString8();
 		properties.Music = ReadString8();
+		if (!properties.Music.empty() && !LevelFile::IsSafeTileSetPath(properties.Music)) {
+			// A server would send the file to its players, and a client would open it. Unlike the tile sets, a level can do without it.
+			properties.Music = {};
+		}
+		// The levels after it are loaded by their names too, only the instructions for the game start with a colon
+		for (String* levelName : { &properties.NextLevel, &properties.SecretLevel, &properties.BonusLevel }) {
+			if (!levelName->empty() && (*levelName)[0] != ':' && !LevelFile::IsSafeTileSetPath(*levelName)) {
+				*levelName = {};
+			}
+		}
 		properties.AmbientColor = ReadUint32();
 		properties.Weather = ReadUint8();
 		properties.WeatherIntensity = ReadUint8();
@@ -788,6 +799,11 @@ namespace Jazz2::Formats
 			}
 			if (chunks == nullptr || (!includeEditorOnly && LevelFile::IsEditorOnlyChunk(tag)) ||
 				(select != nullptr && *select && !(*select)(tag, size))) {
+				SkipBytes(size);
+				continue;
+			}
+			// A crafted level can have thousands of the same one, each of them would take memory and time
+			if (select != nullptr && std::any_of(chunks->begin(), chunks->end(), [tag](const ChunkRecord& chunk) { return (chunk.Tag == tag); })) {
 				SkipBytes(size);
 				continue;
 			}
@@ -1460,7 +1476,7 @@ namespace Jazz2::Formats
 				case Field::WaterChangeSpeed:
 					if (size >= 4) {
 						float speed = ReadFloatLE(p);
-						if (std::isfinite(speed) && speed >= 0.0f) {
+						if (nCine::isFinite(speed) && speed >= 0.0f) {
 							settings.WaterChangeSpeed = speed;
 						}
 					}
@@ -1507,7 +1523,7 @@ namespace Jazz2::Formats
 			WriteVarUint(layer, std::uint32_t(settings.WaterLayer == WaterHidden ? 0 : settings.WaterLayer + 1));
 			writeField(Field::WaterLayer, layer.data(), layer.size());
 		}
-		if (settings.WaterChangeSpeed != defaults.WaterChangeSpeed && std::isfinite(settings.WaterChangeSpeed) && settings.WaterChangeSpeed >= 0.0f) {
+		if (settings.WaterChangeSpeed != defaults.WaterChangeSpeed && nCine::isFinite(settings.WaterChangeSpeed) && settings.WaterChangeSpeed >= 0.0f) {
 			SmallVector<std::uint8_t, 4> speed;
 			WriteFloatLE(speed, settings.WaterChangeSpeed);
 			writeField(Field::WaterChangeSpeed, speed.data(), speed.size());

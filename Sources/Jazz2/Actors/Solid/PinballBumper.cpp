@@ -18,15 +18,14 @@ namespace Jazz2::Actors::Solid
 
 	Task<bool> PinballBumper::OnActivatedAsync(const ActorActivationDetails& details)
 	{
-		std::uint8_t theme = details.Params[0];
-		_isCarrot = (theme == 1);
+		_isCarrot = (details.Params[0] == 1);
 		_scoreSpent = _isCarrot;
 
 		SetState(ActorState::CollideWithTileset | ActorState::IsSolidObject | ActorState::ApplyGravitation, false);
 
 		async_await RequestMetadataAsync("Object/PinballBumper"_s);
 
-		SetAnimation((AnimState)theme);
+		SetAnimation((AnimState)(_isCarrot ? 1 : 0));
 
 		async_return true;
 	}

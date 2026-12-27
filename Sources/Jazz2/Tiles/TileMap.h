@@ -1169,8 +1169,8 @@ namespace Jazz2::Tiles
 			~TexturedBackgroundPass() override;
 
 			void Initialize();
-			// Draws the texture again, after the tiles of the layer changed
-			void Invalidate();
+			// Draws the texture again, after the tiles of the layer changed, `false` if it needs a pass of another size
+			bool Invalidate();
 
 			bool OnDraw(RenderQueue& renderQueue) override;
 
@@ -1637,6 +1637,8 @@ namespace Jazz2::Tiles
 		bool _keyedSprites = false;
 		// What the owner was last told the special layers need, see NotifyLayerEffectsChanged(), -1 if never
 		std::int32_t _notifiedLayerEffects = -1;
+		// The owner is told at the end of the frame, see OnEndFrame()
+		bool _layerEffectsChanged = false;
 		SmallVector<EffectMeshGroup, 4> _effectMeshGroups;
 		SmallVector<ReflectionColumn, 0> _reflectionColumns;
 		/// A pool of their own, so the commands of the ordinary layers never see the third texture these bind
@@ -1745,6 +1747,8 @@ namespace Jazz2::Tiles
 #endif
 		static void FillAnimatedTile(AnimatedTile& animTile, const Formats::AnimatedTileRecord& record);
 		std::int32_t ResolveTileID(const LayerTile& tile) const;
+		// Drops the tile set added last if there are too many tiles with it
+		void LimitExtraTileSets();
 		/** @brief Loads the whole atlas of the main tileset if it was deferred, see @ref _diffuseDeferred */
 		void LoadDeferredDiffuse();
 		// Makes a layer of no tiles, not drawn, see AddLayer()

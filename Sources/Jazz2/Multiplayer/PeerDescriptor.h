@@ -68,6 +68,28 @@ namespace Jazz2::Multiplayer
 	DEATH_ENUM_FLAGS(SpectateMode);
 
 	/**
+		@brief How many packets of one kind a peer can send
+
+		It's refilled over time, so a few of them can come at once, but not again and again.
+	*/
+	struct PacketBudget
+	{
+		/** @brief Number of packets the peer can send right now */
+		float Tokens = 0.0f;
+		/** @brief Server time in milliseconds when @ref Tokens was last refilled, @cpp 0 @ce to refill it completely */
+		std::uint64_t UpdatedMs = 0;
+
+		/**
+		 * @brief Takes one packet from the budget, returns `false` if it's already used up
+		 *
+		 * @param max		How many packets can come at once
+		 * @param perSec	How many more can come each second
+		 * @param nowMs		Server time in milliseconds
+		 */
+		bool TryTake(float max, float perSec, std::uint64_t nowMs);
+	};
+
+	/**
 		@brief Server-side anti-cheat state of a peer
 
 		Both the client and the server simulate the player, so their views of it always deviate a little (latency,
@@ -279,16 +301,22 @@ namespace Jazz2::Multiplayer
 		std::atomic<bool> IsUploading;
 		/** @brief How many rate windows in a row the peer exceeded the limit in, it's kicked after several of them */
 		std::uint32_t FloodedSeconds;
-		/** @brief Number of chat messages and commands the peer can send right now, refilled over time */
-		float ChatTokens;
-		/** @brief Server time in milliseconds when @ref ChatTokens was last refilled, @cpp 0 @ce to refill it completely */
-		std::uint64_t ChatUpdatedMs;
+		/** @brief Chat messages and commands the peer can send */
+		PacketBudget ChatBudget;
+		/** @brief Requests that change something for all peers or are written to the log, such as of another character or team */
+		PacketBudget RequestBudget;
+		/** @brief Updates of the player, each of them is checked by the anti-cheat */
+		PacketBudget UpdateBudget;
+		/** @brief Pages of the administration the peer opens */
+		PacketBudget PageBudget;
 
 		/** @brief Anti-cheat state (server only) */
 		AntiCheatState AntiCheat;
 
 		/** @brief Elapsed frames when the player is idle */
 		float IdleElapsedFrames;
+		/** @brief Elapsed frames since the peer has everything it needs to load the level */
+		float LoadingElapsedFrames;
 		/** @brief Time remaining for join cooldown */
 		float JoinCooldownFrames;
 		/** @brief Remaining frames before the player may change the character or join from spectate mode again in a round */

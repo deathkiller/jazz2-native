@@ -376,6 +376,9 @@ namespace Jazz2::LevelPacks
 				return LevelPackResult::TooLarge;
 			}
 
+			// Also the same file over and over has to be unpacked each time
+			totalSize += entry.Size;
+
 			String targetPath = fs::CombinePath(stagingPath, name);
 			String tempPath = targetPath + ".part"_s;
 			ZipError error = archive.ExtractToFile(entry, tempPath, MaxFileSize);
@@ -411,7 +414,6 @@ namespace Jazz2::LevelPacks
 			file.Sha256 = Death::move(sha256);
 			file.Size = entry.Size;
 			file.Kind = kind;
-			totalSize += entry.Size;
 			if (kind == LevelPackFileKind::Level && !file.Name.contains("-mlle-data-"_s)) {
 				hasLevels = true;
 			}

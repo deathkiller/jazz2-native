@@ -4,16 +4,14 @@
 
 #include "../../Multiplayer/AccessEntry.h"
 #include "../../Multiplayer/MpLevelHandler.h"
-#include "../../Utils/JsonFile.h"
 
 #include <Containers/StringConcatenable.h>
-#include <Containers/StringStlView.h>
 #include <Core/I18n.h>
-
-#include <jsoncpp/json.h>
+#include <Core/Json/JsonValue.h>
 
 using namespace Death;
 using namespace Death::Containers::Literals;
+using namespace Death::Json;
 
 namespace Jazz2::UI::Administration
 {
@@ -23,7 +21,7 @@ namespace Jazz2::UI::Administration
 		{
 		public:
 			explicit RoundPage(IPanelContext& context)
-				: _context(context), _options(Json::objectValue), _savedOptions(Json::objectValue), _changes(Json::objectValue), _showsAll(false), _hasData(false)
+				: _context(context), _options(JsonValue::MakeObject()), _savedOptions(JsonValue::MakeObject()), _changes(JsonValue::MakeObject()), _showsAll(false), _hasData(false)
 			{
 			}
 
@@ -81,13 +79,13 @@ namespace Jazz2::UI::Administration
 
 				auto source = std::make_shared<OptionForm::Source>();
 				source->IsRoundOnly = true;
-				source->GetValue = [this](const ServerOption& option, Json::Value& value) { value = GetCurrent(option); };
-				source->SetValue = [this](const ServerOption& option, const Json::Value& value) { Change(option, value); };
+				source->GetValue = [this](const ServerOption& option, JsonValue& value) { value = GetCurrent(option); };
+				source->SetValue = [this](const ServerOption& option, const JsonValue& value) { Change(option, value); };
 				source->IsOwn = [this](const ServerOption& option) { return (GetCurrent(option) != GetMember(_savedOptions, option)); };
 				source->ResetValue = [this](const ServerOption& option) { Change(option, GetMember(_savedOptions, option)); };
-				source->UnsetValue = [this](const ServerOption& option) { Change(option, Json::Value()); };
+				source->UnsetValue = [this](const ServerOption& option) { Change(option, JsonValue()); };
 				source->GetNote = [this](const ServerOption& option) {
-					const Json::Value& saved = GetMember(_savedOptions, option);
+					const JsonValue& saved = GetMember(_savedOptions, option);
 					// TRANSLATORS: Value of an option in the configuration, if it differs from the one in the running round
 					return (GetCurrent(option) != saved ? _fx("admin", "Saved: {}", OptionForm::DescribeValue(option, saved)) : String());
 				};
@@ -117,8 +115,8 @@ namespace Jazz2::UI::Administration
 			void OnSnapshot(const AdminSnapshot& snapshot) override
 			{
 				_round = snapshot.Round;
-				Json::Value options, savedOptions;
-				if (Utils::JsonFile::Parse(_round.Options, options) && options.isObject() && Utils::JsonFile::Parse(_round.SavedOptions, savedOptions) && savedOptions.isObject()) {
+				JsonValue options, savedOptions;
+				if (JsonValue::Parse(_round.Options, options, JsonReadFlags::Relaxed) && options.IsObject() && JsonValue::Parse(_round.SavedOptions, savedOptions, JsonReadFlags::Relaxed) && savedOptions.IsObject()) {
 					_options = Death::move(options);
 					_savedOptions = Death::move(savedOptions);
 					_hasData = true;
@@ -128,40 +126,38 @@ namespace Jazz2::UI::Administration
 		private:
 			IPanelContext& _context;
 			AdminRound _round;
-			Json::Value _options;
-			Json::Value _savedOptions;
+			JsonValue _options;
+			JsonValue _savedOptions;
 			// What isn't used yet, null lets the game mode decide
-			Json::Value _changes;
+			JsonValue _changes;
 			String _newLevel;
 			bool _showsAll;
 			bool _hasData;
 
-			static const Json::Value& GetMember(const Json::Value& values, const ServerOption& option) {
-				return values[std::string_view(option.Name)];
+			static const JsonValue& GetMember(const JsonValue& values, const ServerOption& option) {
+				return values[option.Name];
 			}
 
-			const Json::Value& GetCurrent(const ServerOption& option) const {
-				return GetMember(_changes.isMember(std::string_view(option.Name)) ? _changes : _options, option);
+			const JsonValue& GetCurrent(const ServerOption& option) const {
+				return GetMember(_changes.Contains(option.Name) ? _changes : _options, option);
 			}
 
 			MpGameMode GetGameMode() const
 			{
-				std::string_view name;
-				return (GetCurrent(*ServerOption::Find("GameMode"_s)).get(name) == Json::SUCCESS ? ServerOption::NameToGameMode(name) : MpGameMode::Unknown);
+				return ServerOption::NameToGameMode(GetCurrent(*ServerOption::Find("GameMode"_s)).AsString());
 			}
 
-			void Change(const ServerOption& option, const Json::Value& value)
+			void Change(const ServerOption& option, const JsonValue& value)
 			{
-				std::string name(option.Name.data(), option.Name.size());
 				if (value == GetMember(_options, option)) {
-					_changes.removeMember(name);
+					_changes.Remove(option.Name);
 				} else {
-					_changes[name] = value;
+					_changes.Set(option.Name, value);
 				}
 			}
 
 			bool HasChanges() const {
-				return (!_changes.empty() || !_newLevel.empty());
+				return (!_changes.IsEmpty() || !_newLevel.empty());
 			}
 
 			bool NeedsRestart() const
@@ -169,8 +165,8 @@ namespace Jazz2::UI::Administration
 				if (!_newLevel.empty()) {
 					return true;
 				}
-				for (auto it = _changes.begin(); it != _changes.end(); ++it) {
-					const ServerOption* option = ServerOption::Find(std::string_view(it.name()));
+				for (auto change : _changes.GetMembers()) {
+					const ServerOption* option = ServerOption::Find(change.Name);
 					if (option != nullptr && !option->HasFlag(ServerOptionFlags::Live)) {
 						return true;
 					}
@@ -180,21 +176,19 @@ namespace Jazz2::UI::Administration
 
 			void Discard()
 			{
-				_changes = Json::Value(Json::objectValue);
+				_changes = JsonValue::MakeObject();
 				_newLevel = {};
 			}
 
 			void Apply()
 			{
-				std::string text = Utils::JsonFile::ToString(_changes, true, true);
-				_context.Execute(AdminAction(AdminActionType::ChangeRound, _newLevel, StringView(text.data(), text.size())), _x("admin", "The round was changed"), [this, changes = _changes, newLevel = _newLevel](StringView) {
+				_context.Execute(AdminAction(AdminActionType::ChangeRound, _newLevel, _changes.ToString()), _x("admin", "The round was changed"), [this, changes = _changes, newLevel = _newLevel](StringView) {
 					// What was changed again after it was sent isn't used yet
-					for (auto it = changes.begin(); it != changes.end(); ++it) {
-						std::string name(std::string_view(it.name()));
-						if (!_changes.isMember(name)) {
-							_changes[name] = static_cast<const Json::Value&>(_options)[name];
-						} else if (_changes[name] == *it) {
-							_changes.removeMember(name);
+					for (auto [name, value] : changes.GetMembers()) {
+						if (!_changes.Contains(name)) {
+							_changes.Set(name, _options[name]);
+						} else if (_changes[name] == value) {
+							_changes.Remove(name);
 						}
 					}
 					if (_newLevel == newLevel) {

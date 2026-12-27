@@ -3,6 +3,7 @@
 #if defined(WITH_MULTIPLAYER) || defined(DOXYGEN_GENERATING_OUTPUT)
 
 #include "ConnectionHandshake.h"
+#include "ConnectionLimiter.h"
 #include "NetworkManagerBase.h"
 #include "MpGameMode.h"
 #include "PacketTypes.h"
@@ -11,7 +12,7 @@
 
 #include <utility>
 
-#include <jsoncpp/forwards.h>
+#include <Core/Json/Json.h>
 
 namespace Jazz2::Actors::Multiplayer
 {
@@ -20,6 +21,10 @@ namespace Jazz2::Actors::Multiplayer
 
 namespace Jazz2::Multiplayer
 {
+#ifndef DOXYGEN_GENERATING_OUTPUT
+	using Death::Json::JsonValue;
+#endif
+
 	enum class ServerConfigResult : std::uint8_t;
 	class AdminClient;
 	class ServerAdministration;
@@ -124,6 +129,22 @@ namespace Jazz2::Multiplayer
 		void SendTo(Function<bool(const Peer&)>&& predicate, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
 		/** @brief Sends a packet to all connected peers or the remote server peer, encrypted for each of them if it has to be */
 		void SendTo(AllPeersT, NetworkChannel channel, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+		/**
+		 * @brief On a server, sends an encrypted packet to a given player and to nobody else
+		 *
+		 * A peer can belong to another player as soon as the previous one leaves, who then can't read the packet.
+		 */
+		void SendPrivate(const Peer& peer, const PeerDescriptor& peerDesc, std::uint8_t packetType, ArrayView<const std::uint8_t> data);
+
+#if defined(WITH_THREADS)
+		/**
+		 * @brief Takes over a thread that sends something on its own, so @ref Dispose() waits until it finishes
+		 *
+		 * The thread has to finish soon once @ref GetState() returns anything else than @ref NetworkState::Listening.
+		 * Can be called only from the main thread.
+		 */
+		void AddThread(Thread&& thread);
+#endif
 
 		/** @brief Returns server configuration */
 		ServerConfiguration& GetServerConfiguration() const;
@@ -213,7 +234,7 @@ namespace Jazz2::Multiplayer
 		 *
 		 * Everything else of the running configuration stays as it is, also what was changed in it without saving it.
 		 */
-		ServerConfigResult ChangeConfiguration(Function<void(Json::Value&)>&& change, bool& isRoundAffected);
+		ServerConfigResult ChangeConfiguration(Function<void(JsonValue&)>&& change, bool& isRoundAffected);
 		/** @brief Sets rules of the next round, they're used once a level is loaded */
 		void SetNextRoundOptions(const RoundOptions& round);
 		/** @brief Uses the changed rules that wait for the next round, returns `false` if there are none */
@@ -229,7 +250,7 @@ namespace Jazz2::Multiplayer
 		 *
 		 * Nothing else of the running configuration changes. Returns `false` if the file can't be read or written.
 		 */
-		bool ChangeAccess(Function<void(Json::Value&)>&& change);
+		bool ChangeAccess(Function<void(JsonValue&)>&& change);
 		/** @brief Returns the administration of the server, or `nullptr` on a client */
 		ServerAdministration* GetAdministration() const;
 		/** @brief Returns what the administration panel talks to, on a server and on a client */
@@ -373,14 +394,6 @@ namespace Jazz2::Multiplayer
 		void OnPeerDisconnected(const Peer& peer, Reason reason) override;
 
 	private:
-#ifndef DOXYGEN_GENERATING_OUTPUT
-		// Failed attempts to log in from one address
-		struct FailedLogins {
-			std::uint64_t WindowStartMs;
-			std::uint32_t Count;
-		};
-#endif
-
 		std::unique_ptr<ServerConfiguration> _serverConfig;
 		std::unique_ptr<RoundOptions> _nextRoundOptions;		// Server: see GetNextRoundOptions()
 		std::unique_ptr<ServerDiscovery> _discovery;
@@ -390,7 +403,7 @@ namespace Jazz2::Multiplayer
 		HashMap<Peer, std::shared_ptr<PeerDescriptor>> _peerDesc;
 		struct SuspicionRecord {
 			String UniquePlayerID;
-			String Address;
+			String Network;
 			float Suspicion = 0.0f;
 			TimeStamp Since;
 			std::uint32_t KickCount = 0;
@@ -413,11 +426,15 @@ namespace Jazz2::Multiplayer
 		IdentityPublicKey _serverPublicKey;				// Client: of the server it's connected to
 		IdentitySeed _pendingAdminSeed;					// Client: from the password the server didn't confirm yet
 		bool _hasPendingAdminSeed;
+		bool _wantsAdminLogin;							// Client: the player asked for it and the server didn't answer yet
 		String _endpoint;								// Client: what the client connects to, as the player typed it
 		std::uint16_t _defaultPort;
-		HashMap<String, FailedLogins> _failedLogins;	// Server: keyed by address
+		ConnectionLimiter _connectionLimiter;			// Server: guarded by `_lock`
 		std::uint32_t _lastClientID;
 		bool _levelScriptOffered;	// Client: see IsLevelScriptOffered()
+#if defined(WITH_THREADS)
+		SmallVector<Thread, 0> _threads;				// Server: see AddThread()
+#endif
 
 		String OnOverrideContentPath(StringView path);
 
@@ -435,8 +452,8 @@ namespace Jazz2::Multiplayer
 		std::uint32_t CountPlayers() const;
 		// Whether nothing came from the peer lately
 		static bool IsConnectionLost(const PeerDescriptor& peerDesc);
-		// Whether many players can share the address without anybody being behind it
-		static bool IsPrivateAddress(StringView address);
+		// Returns the network of the address to recognize a player by, empty if many players can share it
+		static String GetSuspectNetwork(StringView address);
 		// Limits how much a single peer can send, returns `false` if the packet should be dropped
 		bool CheckPacketRate(const Peer& peer, std::size_t size);
 		// Returns the record of the player ID, or `nullptr` if there's none, _lock has to be held

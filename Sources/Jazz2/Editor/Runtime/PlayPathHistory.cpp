@@ -183,66 +183,6 @@ namespace Jazz2::Editor
 		}
 		document.SetChunk(Chunk, ArrayView<const std::uint8_t>(s.GetBuffer(), std::size_t(s.GetSize())));
 	}
-
-	std::int32_t PlayPathHistory::SelfTest()
-	{
-		std::int32_t problems = 0;
-
-		// A run with a death, then a finished one of another play-test, and the first one again replaced by a longer run
-		PlayPath died;
-		for (std::int32_t i = 0; i < 40; i++) {
-			died.Record(Vector2f(100.0f + float(i) * 5.0f, 200.0f), 5.0f, 1.0f);
-		}
-		died.BreakSegment(PlayPath::Break::Died);
-		for (std::int32_t i = 0; i < 20; i++) {
-			died.Record(Vector2f(100.0f, 200.0f - float(i) * 5.0f), 5.0f, 1.0f);
-		}
-		PlayPath finished;
-		for (std::int32_t i = 0; i < 30; i++) {
-			finished.Record(Vector2f(64.0f + float(i) * 10.0f, 96.0f), 10.0f, 2.0f);
-		}
-		finished.Segments.back().End = PlayPath::Break::Exited;
-
-		PlayPathHistory history;
-		history.Update(died, 1);
-		history.Update(finished, 2);
-		history.Update(finished, 2);
-		if (history.GetPaths().size() != 2 || history.GetTotalDeaths() != 1 || history.GetBestExitTime() != finished.Duration) {
-			LOGE("Play-test paths aren't kept as they should be");
-			problems++;
-		}
-
-		LevelDocument document;
-		history.Write(document);
-		PlayPathHistory read;
-		if (!read.Read(document) || read.GetPaths().size() != 2 || read.GetTotalDeaths() != 1 || read.GetPaths()[1].Duration != finished.Duration ||
-			read.GetPaths()[0].GetPointCount() != died.GetPointCount() || !read.GetPaths()[1].HasExited()) {
-			LOGE("Play-test paths aren't read back as they were written");
-			problems++;
-		} else {
-			SmallVector<Vector2f, 4> deaths, readDeaths;
-			history.CollectDeaths(deaths);
-			read.CollectDeaths(readDeaths);
-			if (deaths.size() != readDeaths.size() || deaths.empty() || (deaths[0] - readDeaths[0]).Length() > 0.75f) {
-				LOGE("Deaths in play-test paths aren't read back where they were");
-				problems++;
-			}
-			const PlayPath::Segment& segment = read.GetPaths()[1].Segments[0];
-			if (segment.Speeds.size() != segment.Points.size() || segment.Speeds.empty() || std::abs(segment.Speeds.back() - 10.0f) > 0.1f) {
-				LOGE("Speeds in play-test paths aren't read back as they were");
-				problems++;
-			}
-		}
-
-		// Nothing is written over a chunk that couldn't be read, a newer version
-		std::uint8_t newer[] = { Version + 1, 0 };
-		document.SetChunk(Chunk, newer);
-		if (read.Read(document) || !read.IsEmpty()) {
-			LOGE("Play-test paths of a newer version are read");
-			problems++;
-		}
-		return problems;
-	}
 }
 
 #endif

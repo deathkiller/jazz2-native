@@ -1,6 +1,8 @@
 ﻿#include "WeaponsChunk.h"
+#include "LevelFile.h"
 #include "VarUint.h"
 #include "../Compatibility/JJ2Anims.h"
+#include "../../nCine/Base/Algorithms.h"
 
 #include <IO/MemoryStream.h>
 
@@ -130,7 +132,7 @@ namespace Jazz2::Formats
 			}
 			float f;
 			std::memcpy(&f, &v, sizeof(f));
-			if (!std::isfinite(f)) {
+			if (!isFinite(f)) {
 				return false;
 			}
 			value = f;
@@ -159,6 +161,10 @@ namespace Jazz2::Formats
 			}
 			String metadata = String(reinterpret_cast<const char*>(p), length);
 			p += length;
+			if (!metadata.empty() && !LevelFile::IsSafeTileSetPath(metadata)) {
+				// It's a name of a file, a level must not use anything outside of the content
+				metadata = {};
+			}
 			std::int32_t image;
 			if (!ReadVarUint(p, end, animState) || !Decode(ArrayView<const std::uint8_t>(p, std::size_t(end - p)), image)) {
 				return false;
@@ -612,6 +618,9 @@ namespace Jazz2::Formats
 		if (!ReadVarUint(p, end, imageCount) || imageCount > MaxImages) {
 			return ReadResult::Damaged;
 		}
+		// Each of them can be large, but not all of them at once
+		constexpr std::size_t MaxImagePixels = 64 * 1024 * 1024;
+		std::size_t imagePixels = 0;
 		for (std::uint32_t i = 0; i < imageCount; i++) {
 			std::uint32_t size;
 			if (!ReadVarUint(p, end, size) || std::uint32_t(end - p) < size) {
@@ -619,6 +628,10 @@ namespace Jazz2::Formats
 			}
 			WeaponImage& image = read.Images.emplace_back();
 			if (!ReadImage(p, p + size, image)) {
+				return ReadResult::Damaged;
+			}
+			imagePixels += image.Pixels.size();
+			if (imagePixels > MaxImagePixels) {
 				return ReadResult::Damaged;
 			}
 			p += size;

@@ -8,9 +8,9 @@
 #include "../../Formats/LevelFile.h"
 
 #include <Containers/StringConcatenable.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
-
-#include <jsoncpp/json.h>
 
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
@@ -25,31 +25,46 @@ namespace Jazz2::Editor
 		// Whether the rules found for a tile set can be replaced, those that can't be read would lose all their parts
 		bool CanReplace(StringView tileSet)
 		{
-			Json::Value current;
+			JsonDocument current;
 			if (RulesFile::TryRead(tileSet, current) == RulesFile::ReadResult::Unreadable) {
 				LOGE("Rules of tile set \"{}\" can't be read, they're not written over, fix or remove the file first", tileSet);
 				return false;
 			}
 			return true;
 		}
+
+		template<class T>
+		RulesFile::ReadResult ReadRules(StringView tileSet, T& doc)
+		{
+			String path;
+			if (Formats::LevelFile::IsSafeTileSetPath(tileSet)) {
+				path = ContentResolver::Get().FindContentFile(fs::CombinePath("Tilesets"_s, String(fs::ToNativeSeparators(tileSet) + ".rules"_s)));
+			}
+			// An empty file left behind counts as none, there's nothing in it to lose
+			switch (Utils::JsonFile::Read(path, doc, MaxRulesSize, String("Rules of tile set \""_s + tileSet + "\""_s))) {
+				case Utils::JsonFile::ReadResult::Ok: return RulesFile::ReadResult::Ok;
+				case Utils::JsonFile::ReadResult::Unreadable: return RulesFile::ReadResult::Unreadable;
+				default: return RulesFile::ReadResult::Missing;
+			}
+		}
 	}
 
-	RulesFile::ReadResult RulesFile::TryRead(StringView tileSet, Json::Value& doc)
+	RulesFile::ReadResult RulesFile::TryRead(StringView tileSet, JsonDocument& doc)
 	{
-		doc = Json::Value(Json::objectValue);
-		if (!Formats::LevelFile::IsSafeTileSetPath(tileSet)) {
-			return ReadResult::Missing;
-		}
-		String path = ContentResolver::Get().FindContentFile(fs::CombinePath("Tilesets"_s, String(fs::ToNativeSeparators(tileSet) + ".rules"_s)));
-		// An empty file left behind counts as none, there's nothing in it to lose
-		switch (Utils::JsonFile::Read(path, doc, MaxRulesSize, String("Rules of tile set \""_s + tileSet + "\""_s))) {
-			case Utils::JsonFile::ReadResult::Ok: return ReadResult::Ok;
-			case Utils::JsonFile::ReadResult::Unreadable: return ReadResult::Unreadable;
-			default: return ReadResult::Missing;
-		}
+		return ReadRules(tileSet, doc);
 	}
 
-	bool RulesFile::Read(StringView tileSet, Json::Value& doc)
+	RulesFile::ReadResult RulesFile::TryRead(StringView tileSet, JsonValue& doc)
+	{
+		return ReadRules(tileSet, doc);
+	}
+
+	bool RulesFile::Read(StringView tileSet, JsonDocument& doc)
+	{
+		return (TryRead(tileSet, doc) == ReadResult::Ok);
+	}
+
+	bool RulesFile::Read(StringView tileSet, JsonValue& doc)
 	{
 		return (TryRead(tileSet, doc) == ReadResult::Ok);
 	}
@@ -66,7 +81,7 @@ namespace Jazz2::Editor
 		return String(tileSetPath.exceptSuffix(std::size_t(4))) + ".rules"_s;
 	}
 
-	bool RulesFile::Write(StringView tileSet, const Json::Value& doc)
+	bool RulesFile::Write(StringView tileSet, const JsonValue& doc)
 	{
 		if (!CanReplace(tileSet)) {
 			return false;
@@ -79,7 +94,7 @@ namespace Jazz2::Editor
 		return Utils::JsonFile::Write(path, doc, true);
 	}
 
-	bool RulesFile::Stage(StringView tileSet, const Json::Value& doc, String& path)
+	bool RulesFile::Stage(StringView tileSet, const JsonValue& doc, String& path)
 	{
 		path = {};
 		if (!CanReplace(tileSet)) {

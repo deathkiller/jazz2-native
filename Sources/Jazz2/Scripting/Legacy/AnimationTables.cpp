@@ -797,6 +797,7 @@ namespace Jazz2::Scripting::Legacy
 				frame->gunSpotY = source.GunspotY;
 				frame->_transparent = source.DrawTransparent;
 				frame->_pixels = Death::move(source.ImageData);
+				frame->_colors = nullptr;
 				MarkChanged(*frame);
 			}
 			MarkChanged(*anim);

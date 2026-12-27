@@ -9,13 +9,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <string_view>
 
 #include <Base/Format.h>
 #include <Containers/GrowableArray.h>
 #include <Containers/SmallVector.h>
 #include <Containers/String.h>
 #include <Containers/StringConcatenable.h>
+#include <Core/Json/JsonDocument.h>
 #include <Core/Logger.h>
 #include <IO/FileStream.h>
 #include <IO/FileSystem.h>
@@ -23,13 +23,12 @@
 #include <IO/Compression/DeflateStream.h>
 #include <Utf8.h>
 
-#include <jsoncpp/json.h>
-
 using namespace Death;
 using namespace Death::Containers;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
 using namespace Death::IO::Compression;
+using namespace Death::Json;
 using namespace Jazz2::UI;
 
 namespace Jazz2::AssetPacker
@@ -329,16 +328,16 @@ namespace Jazz2::AssetPacker
 			isn't there at all leaves @p value alone and succeeds, so whatever it was initialized with is what
 			says the field was missing - and whether it had to be there is the caller's to decide.
 		*/
-		bool TryReadNumber(StringView path, const Json::Value& parent, const char* name,
+		bool TryReadNumber(StringView path, JsonElement parent, StringView name,
 			std::int32_t min, std::int32_t max, std::int32_t& value)
 		{
-			const Json::Value& item = parent[name];
-			if (item.isNull()) {
+			JsonElement item = parent[name];
+			if (item.IsNull()) {
 				return true;
 			}
 
 			std::int64_t result;
-			if (item.get(result) != Json::SUCCESS) {
+			if (!item.TryGet(result)) {
 				LOGE("\"{}\" has \"{}\" that is not a whole number", path, name);
 				return false;
 			}
@@ -358,32 +357,30 @@ namespace Jazz2::AssetPacker
 			a bare codepoint where it hasn't, and as @cpp "Fallback": true @ce for the one entry that stands
 			for no character at all - what is drawn in place of anything the font doesn't have.
 		*/
-		bool ReadCharacter(StringView path, const Json::Value& item, std::int32_t index, Glyph& glyph)
+		bool ReadCharacter(StringView path, JsonElement item, std::int32_t index, Glyph& glyph)
 		{
-			if (!item.isObject()) {
+			if (!item.IsObject()) {
 				LOGE("\"{}\" has a character at position {} that is not an object", path, index);
 				return false;
 			}
 
 			bool isFallback = false;
-			const Json::Value& fallbackItem = item["Fallback"];
-			if (!fallbackItem.isNull() && fallbackItem.get(isFallback) != Json::SUCCESS) {
+			JsonElement fallbackItem = item["Fallback"_s];
+			if (!fallbackItem.IsNull() && !fallbackItem.TryGet(isFallback)) {
 				LOGE("\"{}\" has a character at position {} whose \"Fallback\" is not true or false", path, index);
 				return false;
 			}
 
-			// Json::Value hands strings out as std::string_view, so that is the only place it appears
-			std::string_view spelledRaw;
-			const Json::Value& charItem = item["Char"];
-			if (!charItem.isNull() && charItem.get(spelledRaw) != Json::SUCCESS) {
+			StringView spelled;
+			JsonElement charItem = item["Char"_s];
+			if (!charItem.IsNull() && !charItem.TryGet(spelled)) {
 				LOGE("\"{}\" has a character at position {} whose \"Char\" is not a string", path, index);
 				return false;
 			}
-			StringView spelled{spelledRaw.data(), spelledRaw.size()};
 
 			std::int64_t codepoint = -1;
-			const Json::Value& codepointItem = item["Codepoint"];
-			if (!codepointItem.isNull() && (codepointItem.get(codepoint) != Json::SUCCESS
+			JsonElement codepointItem = item["Codepoint"_s];
+			if (!codepointItem.IsNull() && (!codepointItem.TryGet(codepoint)
 					|| codepoint < 0 || codepoint > UINT32_MAX)) {
 				LOGE("\"{}\" has a character at position {} whose \"Codepoint\" is not a codepoint", path, index);
 				return false;
@@ -391,7 +388,7 @@ namespace Jazz2::AssetPacker
 
 			if (isFallback) {
 				glyph.Codepoint = FontFormat::FallbackCodepoint;
-			} else if (!charItem.isNull()) {
+			} else if (!charItem.IsNull()) {
 				if (spelled.empty()) {
 					LOGE("\"{}\" has a character at position {} whose \"Char\" is empty; the entry standing for "
 						"no character at all is written as \"Fallback\": true", path, index);
@@ -411,7 +408,7 @@ namespace Jazz2::AssetPacker
 			}
 
 			std::int32_t advance = -1;
-			if (!TryReadNumber(path, item, "Advance", 0, UINT8_MAX, advance)) {
+			if (!TryReadNumber(path, item, "Advance"_s, 0, UINT8_MAX, advance)) {
 				return false;
 			}
 			if (advance < 0) {
@@ -446,34 +443,27 @@ namespace Jazz2::AssetPacker
 				return false;
 			}
 
-			auto buffer = std::make_unique<char[]>(std::size_t(fileSize));
-			if (s.Read(buffer.get(), fileSize) != fileSize) {
-				LOGE("Cannot read \"{}\"", path);
+			JsonDocument document;
+			if (!document.Load(s, JsonReadFlags::Relaxed)) {
+				LOGE("\"{}\" cannot be parsed: {}", path, document.GetError().ToString());
 				return false;
 			}
-
-			Json::CharReaderBuilder builder;
-			auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-			Json::Value doc; std::string errors;
-			if (!reader->parse(buffer.get(), buffer.get() + fileSize, &doc, &errors)) {
-				LOGE("\"{}\" cannot be parsed: {}", path, StringView(errors.data(), errors.size()).trimmed());
-				return false;
-			}
-			if (!doc.isObject()) {
+			JsonElement doc = document;
+			if (!doc.IsObject()) {
 				LOGE("\"{}\" does not describe a font", path);
 				return false;
 			}
 
 			cellWidth = cellHeight = columns = 0;
 			std::int32_t lineHeight = 0, baseSpacing = 0, cellTop = 0, asciiFirst = -1, asciiCount = -1;
-			if (!TryReadNumber(path, doc, "CellWidth", 1, UINT16_MAX, cellWidth)
-					|| !TryReadNumber(path, doc, "CellHeight", 1, UINT16_MAX, cellHeight)
-					|| !TryReadNumber(path, doc, "CellTop", 0, -INT8_MIN, cellTop)
-					|| !TryReadNumber(path, doc, "Columns", 1, UINT8_MAX, columns)
-					|| !TryReadNumber(path, doc, "LineHeight", 1, UINT16_MAX, lineHeight)
-					|| !TryReadNumber(path, doc, "BaseSpacing", INT16_MIN, INT16_MAX, baseSpacing)
-					|| !TryReadNumber(path, doc, "AsciiFirst", 0, UINT8_MAX, asciiFirst)
-					|| !TryReadNumber(path, doc, "AsciiCount", 0, UINT8_MAX, asciiCount)) {
+			if (!TryReadNumber(path, doc, "CellWidth"_s, 1, UINT16_MAX, cellWidth)
+					|| !TryReadNumber(path, doc, "CellHeight"_s, 1, UINT16_MAX, cellHeight)
+					|| !TryReadNumber(path, doc, "CellTop"_s, 0, -INT8_MIN, cellTop)
+					|| !TryReadNumber(path, doc, "Columns"_s, 1, UINT8_MAX, columns)
+					|| !TryReadNumber(path, doc, "LineHeight"_s, 1, UINT16_MAX, lineHeight)
+					|| !TryReadNumber(path, doc, "BaseSpacing"_s, INT16_MIN, INT16_MAX, baseSpacing)
+					|| !TryReadNumber(path, doc, "AsciiFirst"_s, 0, UINT8_MAX, asciiFirst)
+					|| !TryReadNumber(path, doc, "AsciiCount"_s, 0, UINT8_MAX, asciiCount)) {
 				return false;
 			}
 
@@ -492,18 +482,19 @@ namespace Jazz2::AssetPacker
 			font.BaseSpacing = baseSpacing;
 			font.CellTop = cellTop;
 
-			const Json::Value& characters = doc["Characters"];
-			if (!characters.isArray() || characters.empty()) {
+			JsonElement characters = doc["Characters"_s];
+			if (!characters.IsArray() || characters.IsEmpty()) {
 				LOGE("\"{}\" has to list at least one character in \"Characters\"", path);
 				return false;
 			}
 
 			// The order the characters are listed in is the order of the cells they are authored in, so it is
 			// kept as it is read
-			const std::int32_t count = std::int32_t(characters.size());
+			const std::int32_t count = std::int32_t(characters.Size());
 			font.Glyphs.reserve(count);
-			for (std::int32_t i = 0; i < count; i++) {
-				if (!ReadCharacter(path, characters[Json::ArrayIndex(i)], i, font.Glyphs.emplace_back())) {
+			for (JsonElement item : characters.GetElements()) {
+				const std::int32_t index = std::int32_t(font.Glyphs.size());
+				if (!ReadCharacter(path, item, index, font.Glyphs.emplace_back())) {
 					return false;
 				}
 			}

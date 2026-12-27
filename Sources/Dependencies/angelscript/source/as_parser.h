@@ -163,6 +163,7 @@ protected:
 	asCScriptNode *ParseFormatString();
 	bool           IsMixinFunctionDecl();
 	void           AddFormatStringText(asCScriptNode *node, size_t pos, size_t length, eTokenType kind);
+	bool           IsOverLimit();
 	asCScriptNode *ParseLambda();
 
 	bool FindTokenAfterType(sToken &nextToken);
@@ -189,6 +190,20 @@ protected:
 	bool isSyntaxError;
 	bool checkValidTypes;
 	bool isParsingAppInterface;
+
+	// Death™: Types and namespaces go through many recursive functions of the engine, so only a few can be nested
+	enum { MaxNesting = 32 };
+	struct sNesting
+	{
+		sNesting(int &c) : count(c), previous(c) { count++; }
+		~sNesting() { count = previous; }
+		bool IsTooDeep() const { return count > MaxNesting; }
+
+		int &count;
+		int  previous;
+	};
+	int typeNesting;
+	int namespaceNesting;
 
 	asCScriptEngine *engine;
 	asCBuilder      *builder;

@@ -5,6 +5,7 @@
 
 #if defined(WITH_MULTIPLAYER)
 
+#include "ConnectionLimiter.h"
 #include "INetworkHandler.h"
 #include "PacketTypes.h"
 #include "../../nCine/Base/Algorithms.h"
@@ -1307,6 +1308,8 @@ namespace Jazz2::Multiplayer
 		// The largest packets of a client are those of level scripts (32 kB) and the validation of assets
 		host->maximumIncomingPacketSize = 256 * 1024;
 		host->maximumWaitingData = 1024 * 1024;
+		// They wait only for one that got lost, and the server has to look through them
+		host->maximumWaitingCommands = 1024;
 	}
 #	endif
 
@@ -1635,6 +1638,18 @@ namespace Jazz2::Multiplayer
 		// Without tracing there is nothing to attach it to, so the library keeps its own output.
 		static const bool logCallbackAttached = []() {
 			ix::setLogCallback([](ix::LogLevel level, const char* functionName, const std::string& message) {
+				// Anybody who connects can cause them, and mostly on the thread of a connection (see StartWsServer())
+				constexpr std::uint32_t WindowMs = 60 * 1000, MaxMessages = 20;
+				static std::atomic<std::uint32_t> windowStartMs{0}, messageCount{0};
+				std::uint32_t nowMs = std::uint32_t(GetCurrentTimeMs());
+				if (nowMs - windowStartMs.load(std::memory_order_relaxed) >= WindowMs) {
+					windowStartMs.store(nowMs, std::memory_order_relaxed);
+					messageCount.store(0, std::memory_order_relaxed);
+				}
+				if (messageCount.fetch_add(1, std::memory_order_relaxed) >= MaxMessages) {
+					return;
+				}
+
 				TraceLevel traceLevel;
 				switch (level) {
 					case ix::LogLevel::Error: traceLevel = TraceLevel::Error; break;
@@ -1784,10 +1799,17 @@ namespace Jazz2::Multiplayer
 
 		// A client that doesn't read anything for so many seconds is disconnected
 		constexpr std::int32_t SendTimeoutSecs = 10;
-		_wsServer = std::make_unique<ix::WebSocketServer>(wsPort, "0.0.0.0", ix::SocketServer::kDefaultTcpBacklog,
+		constexpr std::int32_t TcpBacklog = 64;
+		_wsServer = std::make_unique<ix::WebSocketServer>(wsPort, "0.0.0.0", TcpBacklog,
 			ix::SocketServer::kDefaultMaxConnections, ix::WebSocketServer::kDefaultHandShakeTimeoutSecs,
 			ix::SocketServer::kDefaultAddressFamily, -1, SendTimeoutSecs);
 		_wsServer->setServerName("Jazz2 Resurrection");
+		// Called on a single thread. Most of what connects here never becomes a peer, so it's counted apart from them
+		_wsServer->setConnectionFilterCallback([limiter = std::make_shared<ConnectionLimiter>()](const std::string& remoteIp, std::size_t connectionCount) {
+			constexpr std::size_t MaxConnectionsPerAddress = 24;
+			return ((connectionCount < MaxConnectionsPerAddress || ConnectionLimiter::IsPrivateAddress(remoteIp)) &&
+				limiter->AddConnection(remoteIp, GetCurrentTimeMs()) == ConnectionLimit::Allowed);
+		});
 
 #		if defined(WITH_WEBSOCKET_TLS)
 		bool useTls = false;
@@ -1839,8 +1861,25 @@ namespace Jazz2::Multiplayer
 			ix::WebSocket* wsPtr = socket.get();
 			// Every connection has its own thread, nothing is logged here - the trace backend keeps a queue for each thread
 			// that has ever logged something as long as it's busy (see ProcessWsQueue(), the handler logs both)
-			socket->setOnMessageCallback([this, weakSocket, wsPtr, state](const ix::WebSocketMessagePtr& msg) {
+			socket->setOnMessageCallback([this, weakSocket, wsPtr, state, windowStartMs = std::uint64_t(0), frameCount = 0](const ix::WebSocketMessagePtr& msg) mutable {
 				ix::WebSocket& ws = *wsPtr;
+				if (msg->type == ix::WebSocketMessageType::Message || msg->type == ix::WebSocketMessageType::Fragment ||
+					msg->type == ix::WebSocketMessageType::Ping || msg->type == ix::WebSocketMessageType::Pong) {
+					// Most of them never become a packet that could be counted, but a thread is busy with them anyway
+					constexpr std::int32_t MaxFramesPerSecond = 2000;
+					std::uint64_t nowMs = GetCurrentTimeMs();
+					if (nowMs - windowStartMs >= 1000) {
+						windowStartMs = nowMs;
+						frameCount = 0;
+					}
+					if DEATH_UNLIKELY(++frameCount > MaxFramesPerSecond) {
+						if (frameCount == MaxFramesPerSecond + 1) {
+							ws.close(ReasonToWsCloseCode(Reason::ProtocolViolation), ReasonToString(Reason::ProtocolViolation));
+						}
+						return;
+					}
+				}
+
 				if (msg->type == ix::WebSocketMessageType::Open) {
 					const std::string remoteIp = state->getRemoteIp();
 					std::uint32_t peerClientData = ParseProtocolClientData(msg->openInfo.protocol);

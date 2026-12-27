@@ -303,7 +303,8 @@ protected:
 	int  CompileExpressionPreOp(asCScriptNode *node, asCExprContext *out);
 	int  CompileExpressionPostOp(asCScriptNode *node, asCExprContext *out);
 	int  CompileExpressionValue(asCScriptNode *node, asCExprContext *out);
-	// Death™: format strings and mixin functions, in as_death_lang.cpp
+	// Death™: limits of a build, format strings and mixin functions, in as_death_lang.cpp
+	bool      IsOverLimit(asCScriptNode *node);
 	int       CompileFormatString(asCScriptNode *node, asCExprContext *ctx);
 	int       CompileFormatStringText(const asCString &str, asCScriptNode *node, asCExprContext *ctx);
 	int       CompileFormatStringAppend(asCScriptNode *node, asCExprContext *value, asCExprContext *result, int var, bool afterField);
@@ -498,6 +499,11 @@ protected:
 	asCArray<asCScriptNode*> nodesToFreeUponComplete;
 
 	bool isCompilingDefaultArg;
+
+	// Death™: A default argument can call functions with other ones, so they could multiply without end
+	enum { MaxNestedDefaultArgs = 1000 };
+	int defaultArgDepth;
+	int numNestedDefaultArgs;
 	bool isProcessingDeferredParams;
 	int  noCodeOutput;
 };

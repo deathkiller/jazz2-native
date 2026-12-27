@@ -2,8 +2,6 @@
 
 #if defined(WITH_EDITOR)
 
-#include "../../Utils/JsonAccess.h"
-#include "../../Utils/JsonFile.h"
 #include "../../Compatibility/EventConverter.h"
 #include "../../Compatibility/JJ2Level.h"
 // Before I18n.h, its _f() formats through Death::format()
@@ -13,6 +11,8 @@
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 #include <Core/I18n.h>
+#include <Core/Json/JsonDocument.h>
+#include <Core/Json/JsonWriter.h>
 #include <Utf8.h>
 
 #include <algorithm>
@@ -20,13 +20,11 @@
 #include <cstring>
 #include <iterator>
 #include <memory>
-#include <string>
 #include <unordered_map>
-
-#include <jsoncpp/json.h>
 
 using namespace Death::Containers;
 using namespace Death::Containers::Literals;
+using namespace Death::Json;
 using namespace nCine;
 
 namespace Jazz2::Editor
@@ -281,27 +279,25 @@ namespace Jazz2::Editor
 		}
 
 		// Reads one event, returns nullptr if it can't be used, why is logged and kept. The JSON comes from files and
-		// level scripts of anyone, so every value is read through JsonAccess, a value of another type is taken as missing.
-		std::unique_ptr<ExtensionEvent> ParseExtension(const Json::Value& value, StringView source, EventExtensionScope scope)
+		// level scripts of anyone, so a value of another type is taken as missing.
+		std::unique_ptr<ExtensionEvent> ParseExtension(JsonElement value, StringView source, EventExtensionScope scope)
 		{
-			using namespace Utils::JsonAccess;
-
-			if (!value.isObject()) {
+			if (!value.IsObject()) {
 				// TRANSLATORS: Error in event descriptions from a file or a level script, object as in a JSON object
 				ReportError(scope, source, _x("editor", "An event description isn't an object"));
 				return nullptr;
 			}
 			// An event of the original game the game has no use for is kept as the passthrough event (see
 			// Compatibility::EventConverter::MakePassthroughEvent()), its number first and its parameters from the next byte
-			std::int32_t original = GetInt(value, "Original", 0);
-			std::int32_t type = (original != 0 ? std::int32_t(EventType::PassthroughEvent) : GetInt(value, "Type", 0));
+			std::int32_t original = value.GetInt32("Original"_s, 0);
+			std::int32_t type = (original != 0 ? std::int32_t(EventType::PassthroughEvent) : value.GetInt32("Type"_s, 0));
 			// The types from EventCatalog::FirstOriginalPickType on stand for the events of the original game in the list
 			if (original < 0 || original > 255 || type <= 0 || (original == 0 && type >= EventCatalog::FirstOriginalPickType)) {
 				// TRANSLATORS: Error in event descriptions, keep "Type" and "Original" as they are, they're keys in the JSON
 				ReportError(scope, source, _x("editor", "An event description has no valid \"Type\" or \"Original\""));
 				return nullptr;
 			}
-			String name = GetString(value, "Name");
+			String name = value.GetString("Name"_s);
 			if (name.empty()) {
 				// TRANSLATORS: Error in event descriptions, {} is the number of the event type, keep "Name" as it is, it's a key in the JSON
 				ReportError(scope, source, _fx("editor", "Event {} has no \"Name\"", original != 0 ? original : type));
@@ -316,15 +312,15 @@ namespace Jazz2::Editor
 			descriptor.OriginalEvent = std::uint8_t(original);
 			descriptor.Category = EventCategory::Other;
 			descriptor.Traits = EventTraits::Object;
-			String category = GetString(value, "Category", "Other"_s);
+			StringView category = value.GetString("Category"_s, "Other"_s);
 			if (!ParseCategory(category, descriptor.Category)) {
 				ReportError(scope, source, _fx("editor", "Event \"{}\" has an unknown category \"{}\"", name, category));
 			}
-			const Json::Value& traits = Member(value, "Traits");
-			if (traits.isArray()) {
+			JsonElement traits = value["Traits"_s];
+			if (traits.IsArray()) {
 				descriptor.Traits = EventTraits::None;
-				for (const Json::Value& trait : traits) {
-					String traitName = ToString(trait);
+				for (JsonElement trait : traits.GetElements()) {
+					StringView traitName = trait.AsString();
 					if (StringUtils::equalsIgnoreCase(traitName, "Object"_s)) {
 						descriptor.Traits |= EventTraits::Object;
 					} else if (StringUtils::equalsIgnoreCase(traitName, "TileModifier"_s)) {
@@ -339,7 +335,7 @@ namespace Jazz2::Editor
 
 			// All texts first, the description points into them once they don't move anymore
 			auto& texts = extension->Texts;
-			String key = GetString(value, "Key");
+			String key = value.GetString("Key"_s);
 			if (key.empty()) {
 				char buffer[16];
 				std::int32_t length = (original != 0 ? std::snprintf(buffer, sizeof(buffer), "Original%i", original)
@@ -348,9 +344,9 @@ namespace Jazz2::Editor
 			}
 			texts.push_back(Death::move(key));														// 0: key
 			texts.push_back(name);																	// 1: name
-			texts.push_back(GetString(value, "Description"));										// 2: description
-			const Json::Value& preview = Member(value, "Preview");
-			String metadata = GetString(preview, "Metadata");
+			texts.push_back(value.GetString("Description"_s));										// 2: description
+			JsonElement preview = value["Preview"_s];
+			String metadata = preview.GetString("Metadata"_s);
 			if (!metadata.empty() && !IsValidMetadataPath(metadata)) {
 				// TRANSLATORS: Error in event descriptions, with the name of the event and the path of its preview sprite
 				ReportError(scope, source, _fx("editor", "Event \"{}\" has an invalid preview \"{}\", it's shown as a box", name, metadata));
@@ -358,7 +354,7 @@ namespace Jazz2::Editor
 			}
 			bool hasPreviewMetadata = !metadata.empty();
 			texts.push_back(Death::move(metadata));													// 3: preview
-			descriptor.PreviewAnimation = GetUInt(preview, "Animation", 0);
+			descriptor.PreviewAnimation = preview.GetUInt32("Animation"_s, 0);
 
 			// Looks by the value of a parameter, "PreviewByParam", and a mirrored or moved sprite of "Preview" itself
 			struct PendingCase
@@ -368,41 +364,41 @@ namespace Jazz2::Editor
 			};
 			SmallVector<PendingCase, 0> pendingCases;
 			bool hasAnyValueCase = false;
-			auto addCase = [&](const Json::Value& item, std::int32_t caseValue, std::size_t metadataText) {
+			auto addCase = [&](JsonElement item, std::int32_t caseValue, std::size_t metadataText) {
 				if (pendingCases.size() >= UINT8_MAX) {
 					return;
 				}
 				PendingCase& pendingCase = pendingCases.emplace_back();
 				pendingCase.Case.Value = caseValue;
 				pendingCase.Case.Metadata = nullptr;
-				pendingCase.Case.Animation = GetUInt(item, "Animation", 0);
-				pendingCase.Case.FlipX = GetBool(item, "FlipX", false);
-				const Json::Value& offsetValue = Member(item, "Offset");
-				if (offsetValue.isArray() && offsetValue.size() >= 2) {
-					pendingCase.Case.OffsetX = std::int16_t(std::clamp<std::int32_t>(ToInt(offsetValue[0], 0), -1024, 1024));
-					pendingCase.Case.OffsetY = std::int16_t(std::clamp<std::int32_t>(ToInt(offsetValue[1], 0), -1024, 1024));
+				pendingCase.Case.Animation = item.GetUInt32("Animation"_s, 0);
+				pendingCase.Case.FlipX = item.GetBool("FlipX"_s, false);
+				JsonElement offsetValue = item["Offset"_s];
+				if (offsetValue.IsArray() && offsetValue.Size() >= 2) {
+					pendingCase.Case.OffsetX = std::int16_t(std::clamp<std::int32_t>(offsetValue[0].AsInt32(0), -1024, 1024));
+					pendingCase.Case.OffsetY = std::int16_t(std::clamp<std::int32_t>(offsetValue[1].AsInt32(0), -1024, 1024));
 				}
 				pendingCase.MetadataText = metadataText;
 				hasAnyValueCase |= (caseValue == EventPreviewCase::AnyValue);
 			};
-			const Json::Value* previewFieldRef = nullptr;
-			const Json::Value& previewByParam = Member(value, "PreviewByParam");
-			if (previewByParam.isObject()) {
-				previewFieldRef = &Member(previewByParam, "Param");
-				const Json::Value& cases = Member(previewByParam, "Cases");
-				if (cases.isArray()) {
-					for (const Json::Value& item : cases) {
-						if (!item.isObject()) {
+			JsonElement previewFieldRef;
+			JsonElement previewByParam = value["PreviewByParam"_s];
+			if (previewByParam.IsObject()) {
+				previewFieldRef = previewByParam["Param"_s];
+				JsonElement cases = previewByParam["Cases"_s];
+				if (cases.IsArray()) {
+					for (JsonElement item : cases.GetElements()) {
+						if (!item.IsObject()) {
 							continue;
 						}
-						const Json::Value& caseValue = Member(item, "Value");
-						bool isDefault = (caseValue.isString() && StringUtils::equalsIgnoreCase(ToString(caseValue), "Default"_s));
-						if (!isDefault && !caseValue.isNumeric()) {
+						JsonElement caseValue = item["Value"_s];
+						bool isDefault = (caseValue.IsString() && StringUtils::equalsIgnoreCase(caseValue.AsString(), "Default"_s));
+						if (!isDefault && !caseValue.IsNumber()) {
 							// TRANSLATORS: Error in event descriptions, {} is the name of the event, keep "Value" as it is, it's a key in the JSON
 							ReportError(scope, source, _fx("editor", "A preview case of event \"{}\" has no \"Value\", it's left out", name));
 							continue;
 						}
-						String caseMetadata = GetString(item, "Metadata");
+						String caseMetadata = item.GetString("Metadata"_s);
 						if (!caseMetadata.empty() && !IsValidMetadataPath(caseMetadata)) {
 							ReportError(scope, source, _fx("editor", "Event \"{}\" has an invalid preview \"{}\", it's shown as a box", name, caseMetadata));
 							caseMetadata = {};
@@ -411,11 +407,11 @@ namespace Jazz2::Editor
 						if (!caseMetadata.empty()) {
 							texts.push_back(Death::move(caseMetadata));
 						}
-						addCase(item, isDefault ? EventPreviewCase::AnyValue : ToInt(caseValue, 0), metadataText);
+						addCase(item, isDefault ? EventPreviewCase::AnyValue : caseValue.AsInt32(0), metadataText);
 					}
 				}
 			}
-			if (hasPreviewMetadata && !hasAnyValueCase && (Member(preview, "FlipX").isBool() || Member(preview, "Offset").isArray())) {
+			if (hasPreviewMetadata && !hasAnyValueCase && (preview["FlipX"_s].IsBool() || preview["Offset"_s].IsArray())) {
 				addCase(preview, EventPreviewCase::AnyValue, 3);
 			}
 
@@ -427,10 +423,10 @@ namespace Jazz2::Editor
 				std::size_t OptionsIndex;
 				SmallVector<std::size_t, 0> OptionTexts;
 				// Other parameters referred to by their names or indices, found once all of them are known
-				const Json::Value* VisibleIfRef = nullptr;
-				const Json::Value* MirrorXRef = nullptr;
-				const Json::Value* MirrorYRef = nullptr;
-				const Json::Value* ContentsTypeRef = nullptr;
+				JsonElement VisibleIfRef;
+				JsonElement MirrorXRef;
+				JsonElement MirrorYRef;
+				JsonElement ContentsTypeRef;
 				std::size_t MirrorXPairs = SIZE_MAX;
 				std::size_t MirrorYPairs = SIZE_MAX;
 				std::size_t LinkChannelText = SIZE_MAX;
@@ -448,23 +444,23 @@ namespace Jazz2::Editor
 				numberField.DescriptionText = SIZE_MAX;
 				numberField.OptionsIndex = SIZE_MAX;
 			}
-			const Json::Value& params = Member(value, "Params");
-			if (params.isArray()) {
-				for (const Json::Value& param : params) {
-					String paramName = GetString(param, "Name");
+			JsonElement params = value["Params"_s];
+			if (params.IsArray()) {
+				for (JsonElement param : params.GetElements()) {
+					String paramName = param.GetString("Name"_s);
 					ParamType paramType = ParamType::UInt;
-					if (paramName.empty() || !ParseParamType(GetString(param, "Type", "UInt"_s), paramType)) {
+					if (paramName.empty() || !ParseParamType(param.GetString("Type"_s, "UInt"_s), paramType)) {
 						ReportError(scope, source, _fx("editor", "A parameter of event \"{}\" has no name or an unknown type, it's left out", name));
 						continue;
 					}
-					std::int32_t offset = GetInt(param, "Offset", original != 0 ? 1 : -1);
-					std::int32_t bits = GetInt(param, "Bits", paramType == ParamType::Bool ? 1 : (paramType == ParamType::EventType ? 16 : 8));
-					std::int32_t shift = GetInt(param, "Shift", original != 0 ? nextOriginalShift : 0);
+					std::int32_t offset = param.GetInt32("Offset"_s, original != 0 ? 1 : -1);
+					std::int32_t bits = param.GetInt32("Bits"_s, paramType == ParamType::Bool ? 1 : (paramType == ParamType::EventType ? 16 : 8));
+					std::int32_t shift = param.GetInt32("Shift"_s, original != 0 ? nextOriginalShift : 0);
 					nextOriginalShift = shift + bits;
 					// Texts and the parameters of an event inside take whole bytes
 					bool isBytes = (paramType == ParamType::String || paramType == ParamType::Contents);
 					if (isBytes) {
-						std::int32_t length = GetInt(param, "Length", paramType == ParamType::Contents ? Formats::LevelFile::EventParamsSize - offset : bits / 8);
+						std::int32_t length = param.GetInt32("Length"_s, paramType == ParamType::Contents ? Formats::LevelFile::EventParamsSize - offset : bits / 8);
 						bits = (length > 0 && length <= Formats::LevelFile::EventParamsSize ? length * 8 : 0);
 						shift = 0;
 					}
@@ -492,8 +488,8 @@ namespace Jazz2::Editor
 							highest = std::min<std::int64_t>((std::int64_t(1) << bits) - 1, INT32_MAX);
 						}
 					}
-					std::int32_t minValue = std::clamp<std::int32_t>(GetInt(param, "Min", std::int32_t(lowest)), std::int32_t(lowest), std::int32_t(highest));
-					std::int32_t maxValue = std::clamp<std::int32_t>(GetInt(param, "Max", std::int32_t(highest)), std::int32_t(lowest), std::int32_t(highest));
+					std::int32_t minValue = std::clamp<std::int32_t>(param.GetInt32("Min"_s, std::int32_t(lowest)), std::int32_t(lowest), std::int32_t(highest));
+					std::int32_t maxValue = std::clamp<std::int32_t>(param.GetInt32("Max"_s, std::int32_t(highest)), std::int32_t(lowest), std::int32_t(highest));
 					if (minValue > maxValue) {
 						// TRANSLATORS: Error in event descriptions, with the name of a parameter and of its event, keep "Min" and "Max" as they are, they are keys in the JSON
 						ReportError(scope, source, _fx("editor", "Parameter \"{}\" of event \"{}\" has \"Min\" above \"Max\", the whole range is used", paramName, name));
@@ -508,7 +504,7 @@ namespace Jazz2::Editor
 					if (isNumber && (minValue < -ExactLimit || maxValue > ExactLimit)) {
 						minValue = std::clamp<std::int32_t>(minValue, -ExactLimit, ExactLimit);
 						maxValue = std::clamp<std::int32_t>(maxValue, -ExactLimit, ExactLimit);
-						if (Member(param, "Min").isNumeric() || Member(param, "Max").isNumeric()) {
+						if (param["Min"_s].IsNumber() || param["Max"_s].IsNumber()) {
 							// TRANSLATORS: Warning in event descriptions, with the name of a parameter, of its event, and the lowest and the highest value it can have
 							ReportError(scope, source, _fx("editor", "Parameter \"{}\" of event \"{}\" can be edited only from {} to {}", paramName, name, minValue, maxValue));
 						}
@@ -523,33 +519,33 @@ namespace Jazz2::Editor
 					field.Field.Signed = isSigned;
 					field.Field.Min = minValue;
 					field.Field.Max = maxValue;
-					field.Field.Default = GetInt(param, "Default", 0);
-					field.Field.Unit = ParseUnit(GetString(param, "Unit"));
+					field.Field.Default = param.GetInt32("Default"_s, 0);
+					field.Field.Unit = ParseUnit(param.GetString("Unit"_s));
 					field.NameText = texts.size();
 					texts.push_back(Death::move(paramName));
-					String paramDescription = GetString(param, "Description");
+					String paramDescription = param.GetString("Description"_s);
 					field.DescriptionText = (paramDescription.empty() ? SIZE_MAX : texts.size());
 					if (!paramDescription.empty()) {
 						texts.push_back(Death::move(paramDescription));
 					}
 					field.OptionsIndex = SIZE_MAX;
-					const Json::Value& options = Member(param, "Options");
-					if (options.isArray() && (paramType == ParamType::Enum || paramType == ParamType::Flags)) {
+					JsonElement options = param["Options"_s];
+					if (options.IsArray() && (paramType == ParamType::Enum || paramType == ParamType::Flags)) {
 						field.OptionsIndex = extension->Options.size();
 						auto& list = extension->Options.emplace_back();
 						std::uint32_t nextValue = (paramType == ParamType::Flags ? 1 : 0);
-						for (const Json::Value& option : options) {
+						for (JsonElement option : options.GetElements()) {
 							// The number of options is kept in a byte
 							if (list.size() >= UINT8_MAX) {
 								break;
 							}
 							String label;
 							std::int32_t optionValue = std::int32_t(nextValue);
-							if (option.isObject()) {
-								label = GetString(option, "Label");
-								optionValue = GetInt(option, "Value", optionValue);
+							if (option.IsObject()) {
+								label = option.GetString("Label"_s);
+								optionValue = option.GetInt32("Value"_s, optionValue);
 							} else {
-								label = ToString(option);
+								label = option.AsString();
 							}
 							if (label.empty()) {
 								char buffer[16];
@@ -565,61 +561,61 @@ namespace Jazz2::Editor
 					}
 
 					// Shown only while another parameter has a value, or never
-					const Json::Value& showIf = Member(param, "ShowIf");
-					if (showIf.isObject()) {
-						field.VisibleIfRef = &Member(showIf, "Param");
-						if (Member(showIf, "NotEquals").isNumeric()) {
+					JsonElement showIf = param["ShowIf"_s];
+					if (showIf.IsObject()) {
+						field.VisibleIfRef = showIf["Param"_s];
+						if (showIf["NotEquals"_s].IsNumber()) {
 							field.Field.VisibleIfMode = FieldCondition::NotEquals;
-							field.Field.VisibleIfValue = GetInt(showIf, "NotEquals", 0);
-						} else if (Member(showIf, "AnyBits").isNumeric()) {
+							field.Field.VisibleIfValue = showIf.GetInt32("NotEquals"_s, 0);
+						} else if (showIf["AnyBits"_s].IsNumber()) {
 							field.Field.VisibleIfMode = FieldCondition::AnyBits;
-							field.Field.VisibleIfValue = GetInt(showIf, "AnyBits", 0);
+							field.Field.VisibleIfValue = showIf.GetInt32("AnyBits"_s, 0);
 						} else {
 							field.Field.VisibleIfMode = FieldCondition::Equals;
-							field.Field.VisibleIfValue = GetInt(showIf, "Equals", 0);
+							field.Field.VisibleIfValue = showIf.GetInt32("Equals"_s, 0);
 						}
 					}
-					field.Field.Hidden = GetBool(param, "Hidden", false);
-					field.Field.DisplayScale = std::clamp<std::int32_t>(GetInt(param, "Scale", 1), 1, 65536);
+					field.Field.Hidden = param.GetBool("Hidden"_s, false);
+					field.Field.DisplayScale = std::clamp<std::int32_t>(param.GetInt32("Scale"_s, 1), 1, 65536);
 
 					// What mirroring the event does to the value, a name or a table of pairs to swap
-					auto parseMirror = [&](const char* key, FieldMirror& mirror, const Json::Value*& fieldRef, std::size_t& pairsIndex) {
-						const Json::Value& mirrorValue = Member(param, key);
-						if (mirrorValue.isString()) {
-							String mode = ToString(mirrorValue);
+					auto parseMirror = [&](StringView key, FieldMirror& mirror, JsonElement& fieldRef, std::size_t& pairsIndex) {
+						JsonElement mirrorValue = param[key];
+						if (mirrorValue.IsString()) {
+							StringView mode = mirrorValue.AsString();
 							if (StringUtils::equalsIgnoreCase(mode, "Negate"_s)) {
 								mirror.Mode = MirrorMode::Negate;
 							} else if (StringUtils::equalsIgnoreCase(mode, "Toggle"_s)) {
 								mirror.Mode = MirrorMode::Toggle;
 							}
-						} else if (mirrorValue.isObject()) {
-							const Json::Value& pairs = Member(mirrorValue, "Swap");
-							if (pairs.isArray() && pairs.size() >= 2) {
+						} else if (mirrorValue.IsObject()) {
+							JsonElement pairs = mirrorValue["Swap"_s];
+							if (pairs.IsArray() && pairs.Size() >= 2) {
 								mirror.Mode = MirrorMode::Swap;
 								pairsIndex = extension->MirrorPairs.size();
 								auto& list = extension->MirrorPairs.emplace_back();
-								for (const Json::Value& pairValue : pairs) {
+								for (JsonElement pairValue : pairs.GetElements()) {
 									if (list.size() >= UINT8_MAX - 1) {
 										break;
 									}
-									list.push_back(ToInt(pairValue, 0));
+									list.push_back(pairValue.AsInt32(0));
 								}
 								// Only whole pairs
 								if ((list.size() & 1) != 0) {
 									list.pop_back();
 								}
-							} else if (!Member(mirrorValue, "SwapWith").isNull()) {
+							} else if (!mirrorValue["SwapWith"_s].IsNull()) {
 								mirror.Mode = MirrorMode::SwapField;
-								fieldRef = &Member(mirrorValue, "SwapWith");
+								fieldRef = mirrorValue["SwapWith"_s];
 							}
 						}
 					};
-					parseMirror("MirrorX", field.Field.MirrorX, field.MirrorXRef, field.MirrorXPairs);
-					parseMirror("MirrorY", field.Field.MirrorY, field.MirrorYRef, field.MirrorYPairs);
-					field.Field.IsTeam = GetBool(param, "Team", false);
+					parseMirror("MirrorX"_s, field.Field.MirrorX, field.MirrorXRef, field.MirrorXPairs);
+					parseMirror("MirrorY"_s, field.Field.MirrorY, field.MirrorYRef, field.MirrorYPairs);
+					field.Field.IsTeam = param.GetBool("Team"_s, false);
 
 					// A handle in the level
-					String gizmo = GetString(param, "Gizmo");
+					StringView gizmo = param.GetString("Gizmo"_s);
 					if (!gizmo.empty()) {
 						if (StringUtils::equalsIgnoreCase(gizmo, "Radius"_s)) {
 							field.Field.Gizmo = FieldGizmo::Radius;
@@ -635,14 +631,14 @@ namespace Jazz2::Editor
 							// TRANSLATORS: Error in event descriptions, with the name of a parameter, of its event and the unknown value, keep "Gizmo" as it is, it's a key in the JSON
 							ReportError(scope, source, _fx("editor", "Parameter \"{}\" of event \"{}\" has an unknown \"Gizmo\" \"{}\"", texts[field.NameText], name, gizmo));
 						}
-						field.Field.GizmoStep = std::int16_t(std::clamp<std::int32_t>(GetInt(param, "GizmoStep", 1), 1, 1024));
+						field.Field.GizmoStep = std::int16_t(std::clamp<std::int32_t>(param.GetInt32("GizmoStep"_s, 1), 1, 1024));
 					}
 
 					// Events with the same value in the same channel are linked by lines
-					const Json::Value& link = Member(param, "Link");
-					if (link.isObject()) {
-						String channel = GetString(link, "Channel");
-						String role = GetString(link, "Role", "Peer"_s);
+					JsonElement link = param["Link"_s];
+					if (link.IsObject()) {
+						String channel = link.GetString("Channel"_s);
+						StringView role = link.GetString("Role"_s, "Peer"_s);
 						if (!channel.empty()) {
 							field.Field.LinkRole = (StringUtils::equalsIgnoreCase(role, "Source"_s) ? EventLinkRole::Source : (StringUtils::equalsIgnoreCase(role, "Target"_s) ? EventLinkRole::Target : EventLinkRole::Peer));
 							field.LinkChannelText = texts.size();
@@ -651,34 +647,34 @@ namespace Jazz2::Editor
 					}
 
 					// An arrow, the values of a group summed along their axes
-					const Json::Value& direction = Member(param, "Direction");
-					if (direction.isObject()) {
-						String axis = GetString(direction, "Axis");
+					JsonElement direction = param["Direction"_s];
+					if (direction.IsObject()) {
+						StringView axis = direction.GetString("Axis"_s);
 						field.Field.Direction = (StringUtils::equalsIgnoreCase(axis, "X"_s) ? DirectionAxis::X : (StringUtils::equalsIgnoreCase(axis, "Y"_s) ? DirectionAxis::Y : DirectionAxis::None));
-						field.Field.DirectionNegative = GetBool(direction, "Negative", false);
-						field.Field.DirectionGroup = std::uint8_t(std::clamp<std::int32_t>(GetInt(direction, "Group", 0), 0, 3));
+						field.Field.DirectionNegative = direction.GetBool("Negative"_s, false);
+						field.Field.DirectionGroup = std::uint8_t(std::clamp<std::int32_t>(direction.GetInt32("Group"_s, 0), 0, 3));
 					}
 
 					if (paramType == ParamType::Contents) {
-						field.ContentsTypeRef = &Member(param, "TypeParam");
+						field.ContentsTypeRef = param["TypeParam"_s];
 					}
 				}
 			}
 
 			// Parameters referred to by others, by their name or index
-			auto resolveField = [&](const Json::Value* ref, const char* what, const String& owner) -> std::int8_t {
-				if (ref == nullptr || ref->isNull()) {
+			auto resolveField = [&](JsonElement ref, const char* what, const String& owner) -> std::int8_t {
+				if (ref.IsNull()) {
 					return -1;
 				}
-				if (ref->isString()) {
-					String target = ToString(*ref);
+				if (ref.IsString()) {
+					StringView target = ref.AsString();
 					for (std::size_t i = 0; i < pending.size() && i < 128; i++) {
 						if (texts[pending[i].NameText] == target) {
 							return std::int8_t(i);
 						}
 					}
 				} else {
-					std::int32_t index = ToInt(*ref, -1);
+					std::int32_t index = ref.AsInt32(-1);
 					if (index >= 0 && index < std::int32_t(pending.size()) && index < 128) {
 						return std::int8_t(index);
 					}
@@ -808,7 +804,7 @@ namespace Jazz2::Editor
 		}
 
 		// Adds a description of an event, a later one of the same event in the same scope replaces the earlier one
-		std::int32_t AddExtension(const Json::Value& value, StringView source, EventExtensionScope scope)
+		std::int32_t AddExtension(JsonElement value, StringView source, EventExtensionScope scope)
 		{
 			auto extension = ParseExtension(value, source, scope);
 			if (extension == nullptr) {
@@ -921,25 +917,24 @@ namespace Jazz2::Editor
 
 	std::int32_t EventCatalog::LoadExtensions(StringView json, StringView source, EventExtensionScope scope)
 	{
-		Json::Value doc; std::string errors;
-		if (!Utils::JsonFile::Parse(json, doc, &errors)) {
+		JsonDocument doc;
+		if (!doc.Parse(json, JsonReadFlags::Relaxed)) {
 			// TRANSLATORS: Error in event descriptions, {} is the error message of the JSON parser
-			ReportError(scope, source, _fx("editor", "The event descriptions can't be read - {}", StringView(errors.data(), errors.size()).trimmed()));
+			ReportError(scope, source, _fx("editor", "The event descriptions can't be read - {}", doc.GetError().ToString()));
 			return 0;
 		}
-		const Json::Value* list = &doc;
-		const Json::Value& events = Utils::JsonAccess::Member(doc, "Events");
-		if (events.isArray()) {
-			list = &events;
+		JsonElement list = doc["Events"_s];
+		if (!list.IsArray()) {
+			list = doc;
 		}
 
 		std::int32_t added = 0;
-		if (list->isArray()) {
-			for (const Json::Value& value : *list) {
+		if (list.IsArray()) {
+			for (JsonElement value : list.GetElements()) {
 				added += AddExtension(value, source, scope);
 			}
 		} else {
-			added += AddExtension(*list, source, scope);
+			added += AddExtension(list, source, scope);
 		}
 		if (added > 0) {
 			GetIndex().Rebuild();
@@ -953,6 +948,8 @@ namespace Jazz2::Editor
 		CatalogIndex& catalog = GetIndex();
 		std::int32_t added = 0;
 		bool anyHidden = false;
+		JsonWriter writer;
+		JsonDocument description;
 		StringView rest = script;
 		while (!rest.empty()) {
 			auto lineParts = rest.partition('\n');
@@ -985,14 +982,15 @@ namespace Jazz2::Editor
 				continue;
 			}
 
-			Json::Value value(Json::objectValue);
-			value["Original"] = Json::Int(number);
-			value["Name"] = std::string_view(fields[0].data(), fields[0].size());
+			// Described in the same way as the other events from outside of the game
+			writer.Clear();
+			writer.BeginObject();
+			writer.Write("Original"_s, number);
+			writer.Write("Name"_s, fields[0]);
 			if (fields.size() > 2) {
-				value["Category"] = MapMlleCategory(fields[2]);
+				writer.Write("Category"_s, StringView(MapMlleCategory(fields[2])));
 			}
-			Json::Value& params = value["Params"];
-			params = Json::Value(Json::arrayValue);
+			writer.BeginArray("Params"_s);
 			for (std::size_t i = 5; i < fields.size(); i++) {
 				// `Name:8`, `Name:-8` signed, `Name:c1` a check box, `Name:{A,B,C}2` named values
 				auto paramParts = fields[i].partition(':');
@@ -1001,36 +999,39 @@ namespace Jazz2::Editor
 				if (name.empty() || spec.empty()) {
 					continue;
 				}
-				Json::Value& param = params.append(Json::Value(Json::objectValue));
-				param["Name"] = std::string_view(name.data(), name.size());
+				writer.BeginObject();
+				writer.Write("Name"_s, name);
 				if (spec[0] == '{') {
 					auto options = spec.exceptPrefix(1).partition('}');
-					param["Type"] = "Enum";
-					Json::Value& list = param["Options"];
-					list = Json::Value(Json::arrayValue);
+					writer.Write("Type"_s, "Enum"_s);
+					writer.BeginArray("Options"_s);
 					for (StringView option = options[0]; ; ) {
 						auto optionParts = option.partition(',');
-						StringView label = optionParts[0].trimmed();
-						list.append(std::string_view(label.data(), label.size()));
+						writer.Write(optionParts[0].trimmed());
 						if (optionParts[1].empty()) {
 							break;
 						}
 						option = optionParts[2];
 					}
+					writer.EndArray();
 					spec = options[2];
 				} else if (spec[0] == '-') {
-					param["Type"] = "Int";
+					writer.Write("Type"_s, "Int"_s);
 					spec = spec.exceptPrefix(1);
 				} else if (spec[0] == 'c' || spec[0] == 'C') {
-					param["Type"] = "Bool";
+					writer.Write("Type"_s, "Bool"_s);
 					spec = spec.exceptPrefix(1);
 				}
 				std::int32_t bits = ParseMlleNumber(spec.trimmed());
 				if (bits > 0) {
-					param["Bits"] = Json::Int(bits);
+					writer.Write("Bits"_s, bits);
 				}
+				writer.EndObject();
 			}
-			added += AddExtension(value, source, scope);
+			writer.EndArray();
+			writer.EndObject();
+			description.Parse(writer.GetText());
+			added += AddExtension(description, source, scope);
 		}
 		if (added > 0 || anyHidden) {
 			catalog.Rebuild();

@@ -4,16 +4,17 @@
 
 #include <Containers/String.h>
 #include <Containers/StringView.h>
+#include <Core/Json/Json.h>
 
 #include <cstdint>
-
-#include <jsoncpp/forwards.h>
 
 namespace Jazz2::Editor
 {
 #ifndef DOXYGEN_GENERATING_OUTPUT
 	using Death::Containers::String;
 	using Death::Containers::StringView;
+	using Death::Json::JsonDocument;
+	using Death::Json::JsonValue;
 #endif
 
 	/**
@@ -40,23 +41,27 @@ namespace Jazz2::Editor
 
 		RulesFile() = delete;
 
-		/** @brief Reads the rules of a tile set, an empty object if it has none or they can't be read */
-		static ReadResult TryRead(StringView tileSet, Json::Value& doc);
-		/** @brief Reads the rules of a tile set, an empty object if it has none or they can't be read, returns `false` then */
-		static bool Read(StringView tileSet, Json::Value& doc);
+		/** @brief Reads the rules of a tile set, the document is empty if it has none or they can't be read */
+		static ReadResult TryRead(StringView tileSet, JsonDocument& doc);
+		/** @brief Reads the rules of a tile set to be changed, an empty object if it has none or they can't be read */
+		static ReadResult TryRead(StringView tileSet, JsonValue& doc);
+		/** @brief Reads the rules of a tile set, the document is empty if it has none or they can't be read, returns `false` then */
+		static bool Read(StringView tileSet, JsonDocument& doc);
+		/** @brief Reads the rules of a tile set to be changed, an empty object if it has none or they can't be read, returns `false` then */
+		static bool Read(StringView tileSet, JsonValue& doc);
 		/**
 		 * @brief Writes the rules of a tile set into the user content
 		 *
 		 * Returns `false` without writing anything if the rules that are there can't be read, see @ref ReadResult::Unreadable.
 		 */
-		static bool Write(StringView tileSet, const Json::Value& doc);
+		static bool Write(StringView tileSet, const JsonValue& doc);
 		/**
 		 * @brief Writes the rules of a tile set only into the temporary file of @p path, see @ref Utils::AtomicFile::Stage()
 		 *
 		 * For rules that change together with other files, they're committed or discarded with them. Returns `false`
 		 * as @ref Write() does, or if the file couldn't be written.
 		 */
-		static bool Stage(StringView tileSet, const Json::Value& doc, String& path);
+		static bool Stage(StringView tileSet, const JsonValue& doc, String& path);
 		/** @brief Returns the path the rules of a tile set are saved to, in the user content, empty if there's none */
 		static String GetWritablePath(StringView tileSet, bool create);
 	};
