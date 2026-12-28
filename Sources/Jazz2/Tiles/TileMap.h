@@ -36,60 +36,57 @@ namespace Jazz2
 }
 
 /*
-	Whether a tile layer's mesh is emitted grouped by the atlas slot its tiles sample instead of in screen
-	order.
+	Emits a tile layer's mesh grouped by the atlas slot of its tiles instead of in screen order.
 
-	Only worth it where the device keeps a single small texel window resident rather than the whole texture:
-	the RDP samples out of 4 KB of TMEM, of which a paletted tileset may use 2 KB - one 32x32 CI8 tile - so a
-	tile id that recurs at scattered screen positions is re-uploaded at every one of them. Grouping the
-	submission collapses those repeats onto the residency cache and takes the uploads down to the number of
-	DISTINCT tiles on screen. Every other backend holds the whole atlas in texture memory and would only pay
-	the grouping, so it stays off there.
+	The RDP samples from 4 KB of TMEM and a paletted tileset can use only 2 KB of it (one 32x32 CI8 tile), so a
+	repeated tile would be uploaded again at every place it appears. Grouping reduces that to one upload per distinct
+	tile on the screen. Other backends keep the whole atlas in texture memory, so they would only pay for the
+	grouping.
 */
 #if defined(TILEMAP_USE_SINGLE_DRAW) && defined(WITH_RHI_RDP)
 #	define TILEMAP_GROUP_MESH_BY_TILE
 #endif
 
 /*
-	Whether the particles of a level (see TileMap::DestructibleDebris) are handed to the backend as packed
-	32-byte records, written while they are updated, instead of float quads built when they are drawn.
-	On the Nintendo 64 the quads of one defeated enemy were 6 ms of a frame, most of it cache misses
-	(see RHI::RDP::QuadRecord and TileMap::AppendDebrisRecord()).
+	Hands the particles of a level (see TileMap::DestructibleDebris) to the backend as packed 32-byte records written
+	during update, instead of float quads built when drawing. On the Nintendo 64, the quads of one defeated enemy took
+	6 ms of a frame, mostly because of cache misses (see RHI::RDP::QuadRecord and TileMap::AppendDebrisRecord()).
 */
 #if defined(TILEMAP_USE_SINGLE_DRAW) && defined(WITH_RHI_RDP)
 #	define TILEMAP_DEBRIS_RECORDS
 #endif
 
 /*
-	Whether a tile layer's mesh holds one packed record per tile instead of the four corners of a float quad.
+	Stores a tile layer's mesh as one packed 16-byte record per tile, instead of a float quad (128 bytes of vertices
+	and 12 bytes of indices).
 
-	A record is 16 bytes where the quad is 128 bytes of vertices and 12 of indices, and the tile map writes
-	every byte of it, the commit copies it into the streaming buffer and a fixed-function dispatch reads it
-	back - three passes over some thousand tiles a frame at the PowerVR's 640x480. The PVR dispatch takes the
-	tile's position and texels straight from the record (see RHI::PVR::TileRecord). The RDP has records of its
-	own, written by the grouped emission above.
+	Every byte is written, copied into the streaming buffer and read back by the dispatch, for some thousand tiles per
+	frame at 640x480 on the PowerVR. Its dispatch takes the position and texels straight from the record (see
+	RHI::PVR::TileRecord). The RDP has its own records, written by the grouped emission above.
 */
 #if defined(TILEMAP_USE_SINGLE_DRAW) && defined(WITH_RHI_PVR)
 #	define TILEMAP_PACKED_TILE_RECORDS
 #endif
 
 /*
-	Whether the tiles of a layer behind the sprite layer are skipped where fully opaque sprite-layer tiles cover
-	them (see TileMap::OpaqueCoverage). Worth its walk only where a hidden tile costs real work: a rectangle and
-	often a texel upload on the Nintendo 64, a submitted polygon and the fill of every one of its pixels on the
-	PowerVR, which has no hidden-surface removal in the translucent list everything is drawn in, and on the
-	software renderer a whole render command per tile (its tile pass would skip the pixels, but not the command).
+	Skips tiles of layers behind the sprite layer where fully opaque sprite-layer tiles cover them (see
+	TileMap::OpaqueCoverage). Used only where a hidden tile is expensive:
+	 - Nintendo 64: a rectangle and often a texel upload
+	 - PowerVR: a polygon and the fill of all its pixels, the translucent list used for everything has no
+	   hidden-surface removal
+	 - Software renderer: a whole render command per tile (its tile pass would skip only the pixels)
 */
 #if defined(DEATH_TARGET_N64) || defined(WITH_RHI_PVR) || defined(WITH_RHI_SOFTWARE)
 #	define TILEMAP_OPAQUE_COVERAGE
 #endif
 
 /*
-	Whether that coverage, and the opaque hint of the software renderer, take each tile's own opacity
-	(TileSet::IsTileOpaque()) as proof, instead of requiring a palette with no translucent colour at all. The
-	content loader works the flag out only where it is defined, as it costs a pass over every opaque tile when the
-	atlas is built. A tile's flag is taken only while the palette its tile set was built with is in effect (see
-	TileSet::OpaquePaletteRevision), a script can apply another one. Not yet on the Nintendo 64 (see the note in
+	Uses the opacity of each tile (TileSet::IsTileOpaque()) for the coverage above and for the opaque hint of the
+	software renderer, instead of requiring a palette with no translucent color at all.
+
+	The content loader computes the opacity only if this is defined, because it has to go through every opaque tile
+	when the atlas is built. It's valid only while the palette the tile set was built with is in effect, scripts can
+	apply another one (see TileSet::OpaquePaletteRevision). Not used on the Nintendo 64 yet (see the note in
 	TileMap::DrawLayer()).
 */
 #if (defined(TILEMAP_OPAQUE_COVERAGE) || defined(WITH_RHI_SOFTWARE)) && !defined(DEATH_TARGET_N64)
@@ -97,34 +94,34 @@ namespace Jazz2
 #endif
 
 /*
-	Whether the static tiles of a layer's visible window are kept in buffers of the layer's own between frames.
+	Keeps static tiles of a layer's visible window in the layer's own buffers between frames.
 
-	The tiles a layer shows only change when its window moves by a whole tile, every 32 pixels of ITS scroll,
-	which the slow parallax layers do rarely. Walking the window and copying its quads into the streaming
-	buffer every frame was about an eighth of the main thread's CPU time on desktop. The window is walked once
-	instead and re-issued under a new translation until it moves or one of its tiles changes; animated tiles
-	stay on the streaming path. The Nintendo 64 has a cache of its own in the RDP's packed tile format (see
-	LayerMeshCache). The fixed-function tiers are left out, because their tile-mesh dispatch reads the vertex
-	stream by hand and isn't known to apply the command's model matrix - except the GX's, the PICA200's, the GS's
-	and the GE's, which do (see `GxDevice::DispatchTileMesh()`, `PicaDevice::DispatchTileMesh()`,
-	`GsDevice::DispatchTileMesh()` and `GuDevice::DispatchTileMesh()`). On the PSP the walk and the copy of its
-	quads into the streaming buffer were a fifth of the main thread's CPU time in a castle level standing still
-	(measured in PPSSPP). On a Wii U console with the GX2 backend the cache cut the layer walk and draw from 2.0 to
-	0.5 ms a frame with one player, and the CPU time of a four-player frame from 14.7 to 6.3 ms; a rewritten
-	buffer the GPU still reads is renamed (see `Gx2BufferObject::PrepareCpuWrite()`).
+	The window changes only when it moves by a whole tile (every 32 pixels of the layer's own scroll, which is rare
+	for slow parallax layers) or when one of its tiles changes. Until then, the buffers are just drawn again with a
+	new translation. Animated tiles still use the streaming path.
+
+	The tile-mesh dispatch of the backend has to apply the model matrix of the command. Fixed-function backends read
+	the vertex stream by hand, and only GX, PICA200, GS, GE and legacy GL are known to do so (see `DispatchTileMesh()`
+	of their devices). The Nintendo 64 has its own cache in the packed tile format of the RDP (see LayerMeshCache).
+
+	Walking the window and copying its quads every frame took about 1/8 of the main thread's CPU time on desktop and
+	1/5 on PSP (measured in PPSSPP). On Wii U, the cache cut the layer walk and draw from 2.0 to 0.5 ms with one
+	player, and the CPU time of a four-player frame from 14.7 to 6.3 ms. A rewritten buffer the GPU still reads is
+	renamed there (see `Gx2BufferObject::PrepareCpuWrite()`).
 */
 #if defined(TILEMAP_USE_SINGLE_DRAW) && !defined(TILEMAP_GROUP_MESH_BY_TILE) && \
 	(defined(WITH_RHI_GL) || defined(WITH_RHI_D3D11) || defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL) || \
-	 defined(WITH_RHI_GX2) || defined(WITH_RHI_GX) || defined(WITH_RHI_PICA) || defined(WITH_RHI_GS) || defined(WITH_RHI_GU))
+	 defined(WITH_RHI_GX2) || defined(WITH_RHI_GX) || defined(WITH_RHI_PICA) || defined(WITH_RHI_GS) || defined(WITH_RHI_GU) || \
+	 defined(WITH_RHI_LEGACYGL))
 #	define TILEMAP_CACHE_LAYER_WINDOW
 #endif
 
 /*
-	Whether the tiles of the heat effect (see LayerTileFlags::Heat) are drawn as such. Each one is a single quad of a mesh
-	of their own, drawn after the layer by a shader that moves its rows, so it costs one draw call more for a layer that
-	shows any, and nothing for one that doesn't. Only on the stream of the single-draw tile mesh, the packed tile records
-	and the grouped emission have no room for it; a backend without the shader (the fixed-function tiers) draws them as
-	ordinary tiles.
+	Draws tiles with the heat effect (see LayerTileFlags::Heat) as single quads of a separate mesh after the layer,
+	with a shader that moves their rows. It costs one more draw call, only for layers that show such tiles.
+
+	Packed tile records and the grouped emission have no room for it. Backends without the shader (the fixed-function
+	ones) draw them as ordinary tiles.
 */
 #if defined(TILEMAP_USE_SINGLE_DRAW) && !defined(TILEMAP_GROUP_MESH_BY_TILE) && !defined(TILEMAP_PACKED_TILE_RECORDS)
 #	define TILEMAP_HEAT_TILES
@@ -134,10 +131,8 @@ namespace Jazz2::Tiles
 {
 	/**
 		@brief Per-tile state flags of a tile placed in a layer
-		
-		Stored on each @ref LayerTile to mark horizontal/vertical flipping, one-way collision and the runtime-only
-		state of a tile already queued in the active collapsing list. Supports a bitwise combination of its member
-		values.
+
+		Stored in each @ref LayerTile. Supports a bitwise combination of its member values.
 	*/
 	enum class LayerTileFlags : std::uint8_t {
 		None = 0x00,			/**< None */
@@ -145,10 +140,11 @@ namespace Jazz2::Tiles
 		FlipX = 0x01,			/**< Flipped horizontally */
 		FlipY = 0x02,			/**< Flipped vertically */
 		/**
-			Heat effect, as the tile type of JJ2+ --- every row of pixels of the tile is drawn moved left or right by up to
-			2 pixels, into the tiles next to it, by a fixed table of the 32 rows of a tile that scrolls up a row every 4 game
-			ticks of the original (70 a second), measured in the original. Drawn so only in an ordinary layer and where the
-			shader of it is available, as an ordinary tile otherwise.
+			Heat effect, same as the tile type of JJ2+ --- each row of pixels is moved left or right by up to 2
+			pixels, also into the neighboring tiles. The shift comes from a fixed table for the 32 rows of a tile,
+			which scrolls up by one row every 4 ticks of the original game (70 per second, measured in the original).
+			Used only in ordinary layers and if its shader is available, otherwise the tile is drawn as an ordinary
+			one.
 		*/
 		Heat = 0x04,
 
@@ -160,21 +156,20 @@ namespace Jazz2::Tiles
 	DEATH_ENUM_FLAGS(LayerTileFlags);
 
 	/**
-		@brief Represents a single tile placed in a tile map layer
-		
-		One entry of a layer's layout grid. It references a tile in the tile set (or an animated tile) together with
-		its packed parameters, flags, transparency and the suspend and destruct behavior; for destructible tiles it
-		also tracks the associated animation and the currently active frame (reused as collapse delay or trigger ID).
+		@brief Single tile placed in a tile map layer
+
+		References a tile in the tile set (or an animated tile) with its parameters, flags, transparency, and suspend
+		and destruct behavior. Destructible tiles also have an animation and its active frame (reused as a collapse
+		delay or a trigger ID).
 	*/
 	struct LayerTile {
-		// The struct is a dense per-tile grid (layoutWidth * layoutHeight entries per layer), so it is packed
-		// to 12 bytes: every field is 16-bit or smaller. The three enums carry explicit 8-bit bases, the two
-		// destruct fields are 16-bit (an animated-tile ID fits comfortably, -1 stays the "none" sentinel; the
-		// frame index is a small frame/delay/trigger number) and the ID is 16-bit because the level format stores
-		// it in 16 bits. A converted J2L level keeps it under 8192, but a level of the game's own format (from the
-		// editor, or from a server) can use the whole range, so an ID that doesn't fit the signed destruct field,
-		// or names an animated tile the level doesn't have, is never made destructible (see
-		// SetTileDestructibleEventParams()). There is no negative sentinel of the ID (tile #0 means "empty").
+		// There is one for every tile of every layer, so it's packed to 12 bytes: enums have 8-bit bases and all
+		// other fields are 16-bit or smaller. Tile #0 is empty, the ID has no negative sentinel.
+		//
+		// The ID has 16 bits as in the level format. Converted J2L levels keep it under 8192, but levels in the
+		// native format (from the editor or a server) can use the whole range. A tile is never made destructible if
+		// its ID doesn't fit the signed destruct field, or refers to an animated tile that doesn't exist (see
+		// SetTileDestructibleEventParams()).
 
 		/** @brief Tile ID */
 		std::uint16_t TileID;
@@ -182,7 +177,7 @@ namespace Jazz2::Tiles
 		std::uint16_t TileParams;
 		/** @brief Animation ID for destructible tile (`-1` = none) */
 		std::int16_t DestructAnimation;
-		/** @brief Denotes the specific frame from the above animation that is currently active --- Collapsible: Delay ("wait" parameter); Trigger: Trigger ID */
+		/** @brief Active frame of the animation above --- Collapsible: Delay ("wait" parameter); Trigger: Trigger ID */
 		std::int16_t DestructFrameIndex;
 		/** @brief Tile flags */
 		LayerTileFlags Flags;
@@ -197,38 +192,34 @@ namespace Jazz2::Tiles
 	static_assert(sizeof(LayerTile) == 12, "LayerTile must stay packed, it is allocated per tile of every layer");
 
 	/**
-		@brief Tiles of a single @ref TileMapLayer, in blocks and in one of two forms
+		@brief Tiles of a single @ref TileMapLayer, stored in blocks and in one of two forms
 
-		One allocation per block of @ref BlockTiles rather than one for the whole layer, so a large layer
-		never needs one contiguous run of a heap that levels and menus have fragmented.
+		Each block of @ref BlockTiles is allocated separately, so a large layer never needs one contiguous part of a
+		heap fragmented by levels and menus.
 
-		The sprite layer keeps the full @ref LayerTile (12 bytes: the destructible, suspend and parameter
-		fields the collision code writes). Every other layer is only ever drawn --- all it needs is the
-		tile, its flips and its alpha --- and where @ref CompactDrawOnlyLayers says so it stores four bytes
-		a tile instead: the 1023x80 background of a Christmas level is 327 KB that way instead of 982 KB,
-		on a console with 5.8 MB of heap for everything.
+		The sprite layer uses the full @ref LayerTile (12 bytes), because the collision code writes to its
+		destructible, suspend and parameter fields. All other layers are only drawn, so with
+		@ref CompactDrawOnlyLayers they store just the tile, its flips and alpha in 4 bytes. For example, the 1023x80
+		background of a Christmas level takes 327 KB instead of 982 KB, on a console with 5.8 MB of heap for
+		everything.
 
-		A compact layer is still read as a @ref LayerTile --- @ref operator[]() decodes into one of a few
-		scratch tiles, so a returned reference stays valid for the next few lookups, which is longer than
-		any reader here holds one --- and it is written through @ref Set(), which is the only way to change
-		a compact tile.
+		A compact tile can be changed only through @ref Set(). Reading it with @ref operator[]() decodes it into one
+		of a few scratch tiles, so the returned reference is valid only for the next few lookups.
 
-		A sparse layout allocates a block only once a tile that isn't empty is written into it, every other
-		block is one block of empty tiles all sparse layouts share --- a level of the original game has an
-		empty layer in five levels of six, which the converter keeps (JJ2+ has the layers without tiles too,
-		scripts refer to them), up to 330000 tiles of them in a level. Only a layer whose every writer goes
-		through @ref Set() can be sparse, the shared block must never be written through @ref operator[]().
+		A sparse layout allocates a block when the first non-empty tile is written to it, all other blocks share a
+		single empty one. Five of six original levels have an empty layer (up to 330000 tiles in a level), which has
+		to be kept because JJ2+ scripts can refer to it. A layer can be sparse only if everything writes to it through
+		@ref Set(), the shared block must never be written through @ref operator[]().
 	*/
 	class LayerLayout {
 	public:
 		/** @brief Base-2 logarithm of @ref BlockTiles */
 		static constexpr std::size_t BlockShift = 12;
 		/**
-			@brief Whether the layers that are only drawn take the four-byte form
+			@brief Whether layers that are only drawn use the four-byte form
 
-			Enabled only where RAM is the binding constraint, because the compact form trades the lifetime
-			of a returned reference for the memory (see the class description); the platforms with memory
-			to spare keep the plain array semantics.
+			Enabled only where memory is very limited, because references returned by @ref operator[]() are then valid
+			only for a short time (see the class description).
 		*/
 #if defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_DREAMCAST) || \
 		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_PS2)
@@ -248,10 +239,11 @@ namespace Jazz2::Tiles
 		LayerLayout& operator=(LayerLayout&& other) noexcept;
 
 		/**
-		 * @brief Allocates @p count empty tiles, in the compact form if @p compact, returning `false` if the memory is not there
+		 * @brief Allocates @p count empty tiles, returns `false` if there's not enough memory
 		 *
-		 * An empty tile is the one a level stores as tile 0 without any flags (see @ref TileMap::MakeLayerTile()). With
-		 * @p sparse the blocks are allocated only as tiles that aren't empty are written into them (see the class description).
+		 * An empty tile is tile 0 without any flags (see @ref TileMap::MakeLayerTile()). The four-byte form is used
+		 * if @p compact. If @p sparse, blocks are allocated only when a non-empty tile is written to them (see the
+		 * class description).
 		 */
 		bool Allocate(std::size_t count, bool compact, bool sparse = false);
 		/** @brief Returns the number of tiles */
@@ -260,23 +252,21 @@ namespace Jazz2::Tiles
 		bool empty() const { return _count == 0; }
 		/** @brief Returns `true` if the tiles are stored in the four-byte form */
 		bool IsCompact() const { return _compact; }
-		/** @brief Returns `true` if any tile has an ID other than 0, which is quick for the blocks of a sparse layout never written */
+		/** @brief Returns `true` if any tile has an ID other than 0, unwritten blocks of a sparse layout are skipped */
 		bool HasAnyTile() const;
 		/**
-			@brief Returns a stamp that changes with every write through @ref Set() or @ref Allocate()
+			@brief Returns a stamp that changes with every @ref Set() or @ref Allocate()
 
-			Those are the only writers of the compact form, so an unchanged stamp proves that none of its tiles
-			changed. The full form can still be written through the references @ref operator[]() hands out, which
-			the stamp cannot see.
+			If it's the same, no tile of a compact layout has changed. In the full form, tiles can also be changed
+			through references returned by @ref operator[](), which the stamp doesn't detect.
 		*/
 		std::uint32_t GetVersion() const { return _version; }
 
 		/**
 			@brief Returns the tile at @p i
 
-			Like the array it replaces, a const layout still hands out mutable tiles --- but writing
-			through the returned reference reaches the layer only in the full form, so every writer goes
-			through @ref Set() instead.
+			The returned tile is mutable even for a const layout, but writing to it changes the layer only in the full
+			form, so @ref Set() should be used instead.
 		*/
 		LayerTile& operator[](std::size_t i) const {
 			if (!_compact) {
@@ -289,8 +279,8 @@ namespace Jazz2::Tiles
 		/**
 			@brief Returns the ID of the tile at @p i
 
-			The same value as `operator[](i).TileID`, without decoding the rest of a compact tile into a scratch
-			one first - for a reader that compares only the IDs of a whole window of tiles every frame.
+			Same as `operator[](i).TileID`, but it doesn't decode the rest of a compact tile. Useful for comparing the
+			IDs of a whole window every frame.
 		*/
 		std::uint16_t TileIDAt(std::size_t i) const {
 			if (!_compact) {
@@ -298,7 +288,7 @@ namespace Jazz2::Tiles
 			}
 			return std::uint16_t(_packed[i >> BlockShift][i & (BlockTiles - 1)]);
 		}
-		/** @brief Replaces the tile at @p i, in either form */
+		/** @brief Replaces the tile at @p i in either form */
 		void Set(std::size_t i, const LayerTile& tile) {
 			_version++;
 			if (!_compact) {
@@ -320,12 +310,12 @@ namespace Jazz2::Tiles
 	private:
 		static constexpr std::uint32_t ScratchCount = 8;
 
-		// The blocks of empty tiles all sparse layouts share, made on first use and kept for the whole run
+		// Empty blocks shared by all sparse layouts, created on first use and never freed
 		static LayerTile* _sharedFull;
 		static std::uint32_t* _sharedPacked;
 
-		// Gives a shared block of a sparse layout a block of its own before a tile is written into it, returns nullptr if the
-		// tile is empty (the block stays shared, there's nothing to write) or the memory isn't there
+		// Replaces a shared block with its own one before a tile is written to it. Returns `nullptr` if the tile is
+		// empty (there's nothing to write) or there's not enough memory.
 		LayerTile* OwnFullBlock(std::size_t blockIndex, const LayerTile& tile);
 		std::uint32_t* OwnPackedBlock(std::size_t blockIndex, std::uint32_t packed);
 		void Free();
@@ -343,7 +333,7 @@ namespace Jazz2::Tiles
 
 		bool _compact = false;
 		std::uint32_t _version = 0;
-		// Blocks of their own (owned) or the shared one of empty tiles (see Allocate())
+		// Own blocks, or the shared empty one (see Allocate())
 		SmallVector<LayerTile*, 0> _full;
 		SmallVector<std::uint32_t*, 0> _packed;
 		std::size_t _count = 0;
@@ -352,11 +342,11 @@ namespace Jazz2::Tiles
 	};
 
 	/**
-		@brief Represents a single tile map layer
-		
-		Bundles a layer's grid of @ref LayerTile entries with its dimensions, its @ref LayerDescription and a
-		visibility flag. A @ref TileMap owns an ordered list of these layers, of which one is the main sprite layer
-		used for collision while the rest provide foreground and parallax background detail.
+		@brief Single tile map layer
+
+		Contains a grid of @ref LayerTile entries, its size, @ref LayerDescription and visibility. A @ref TileMap has
+		an ordered list of layers: one is the main sprite layer used for collisions, the others are foreground and
+		parallax background.
 	*/
 	struct TileMapLayer {
 		/** @brief Layer layout */
@@ -368,118 +358,109 @@ namespace Jazz2::Tiles
 		/** @brief Layer visibility */
 		bool Visible;
 		/**
-		 * @brief Texture of its own of a textured layer, palette indices row by row, or empty
+		 * @brief Own texture of a textured layer as palette indices row by row, or empty
 		 *
-		 * @ref Formats::LayerPropertiesChunk::TextureSize pixels wide and high, taken instead of the tiles at the top
-		 * left of the layer (see @ref Formats::LayerPropertiesChunk::Entry::Texture).
+		 * It's @ref Formats::LayerPropertiesChunk::TextureSize pixels wide and high, and replaces the tiles at the
+		 * top left of the layer (see @ref Formats::LayerPropertiesChunk::Entry::Texture).
 		 */
 		SmallVector<std::uint8_t, 0> TexturePixels;
-		/** @brief Changes with @ref TexturePixels, unique among the layers, so the texture made of them is made again */
+		/** @brief Revision of @ref TexturePixels, unique among all layers, the texture is created again if it changes */
 		std::uint32_t TextureRevision = 0;
 		/**
-		 * @brief How far the texture of a reflection drawn only where the layer is has moved by its inner auto speeds, in its pixels
+		 * @brief How far the texture of the layer has moved by its auto speeds, in its pixels
 		 *
-		 * For a wave, X is how far its waves have moved, in periods, from 0 to 1.
+		 * Used by reflections and by textured layers whose texture moves separately from the layer. For a wave, X is
+		 * the phase of its waves in periods, from 0 to 1. For a tile menu, X is how far it has turned and Y how far
+		 * it has zoomed.
 		 */
 		Vector2f TextureOffset;
-		/** @brief Name of the layer, which scripts may find it by, or empty (see @ref Formats::LayerPropertiesChunk) */
+		/** @brief Name of the layer, which scripts can use to find it, or empty (see @ref Formats::LayerPropertiesChunk) */
 		String Name;
 		/**
-		 * @brief Number of the layer in the original game, 1 to 8 from the front, or 0 for a layer of another origin
+		 * @brief Number of the layer in the original game (1 to 8 from the front), or 0 if it has none
 		 *
-		 * Scripts of JJ2+ refer to the layers by it (see @ref Formats::LayerPropertiesChunk).
+		 * Scripts of JJ2+ use it to refer to layers (see @ref Formats::LayerPropertiesChunk).
 		 */
 		std::uint8_t OriginalNumber = 0;
 		/**
-		 * @brief Tiles @ref TileMap::SetTile() changed since the level was loaded, a bit for each, row by row
+		 * @brief Tiles changed by @ref TileMap::SetTile() since the level was loaded, one bit per tile, row by row
 		 *
-		 * Kept only for the layers of the level, empty until a tile of the layer changes.
+		 * Used only for layers loaded from the level, empty until the first change.
 		 */
 		SmallVector<std::uint64_t, 0> ChangedTiles;
 	};
 
-	/**
-		@brief Represents a single frame of an animated tile
-		
-		One entry in the frame sequence of an @ref AnimatedTile, referencing the static tile in the tile set that is
-		displayed while this frame is active.
-	*/
+	/** @brief Single frame of an @ref AnimatedTile, references a static tile in the tile set */
 	struct AnimatedTileFrame {
 		/** @brief Tile ID */
 		std::uint16_t TileID;
-		/** @brief Only @ref LayerTileFlags::Heat of the frame, the other flags of frames aren't applied */
+		/** @brief Only @ref LayerTileFlags::Heat is used, other flags of frames are ignored */
 		LayerTileFlags Flags = LayerTileFlags::None;
 	};
 
 	/**
-		@brief Represents an animated tile
-		
-		Defines a tile whose appearance cycles through a sequence of @ref AnimatedTileFrame frames. Besides the frame
-		list it stores the playback timing (frame duration, optional fixed and random extra delays) and the current
-		playback state, and supports forward-only as well as ping-pong (forward then backward) animation.
+		@brief Animated tile that cycles through a list of @ref AnimatedTileFrame
+
+		Supports extra delays (fixed and random), and forward-only or ping-pong (forward then backward) animation.
 	*/
 	struct AnimatedTile {
 		/** @brief Individual tiles (frames) */
 		SmallVector<AnimatedTileFrame, 0> Tiles;
-		/** @brief Fixed number of extra animation frames that will show the last frame */
+		/** @brief Fixed number of extra frames the last frame is shown for */
 		std::int16_t Delay;
-		/** @brief Maximum random number of extra animation frames that will show the last frame */
+		/** @brief Maximum number of random extra frames the last frame is shown for */
 		std::int16_t DelayJitter;
-		/** @brief Fixed number of extra animation frames that will show the last frame before the animation should start to play backward (if @ref IsPingPong is enabled) */
+		/** @brief Fixed number of extra frames the last frame is shown for before playing backward (if @ref IsPingPong is enabled) */
 		std::int32_t PingPongDelay;
 		/** @brief Current frame of the animation */
 		std::int32_t CurrentTileIdx;
 		/** @brief Duration of animation frame */
 		float FrameDuration;
-		/** @brief Frames left until animation advances */
+		/** @brief Frames left until the animation advances */
 		float FramesLeft;
-		/** @brief Whether animation should play forward and then backward */
+		/** @brief Whether the animation plays forward and then backward */
 		bool IsPingPong;
-		/** @brief Whether animation plays forward (if @ref IsPingPong is enabled) */
+		/** @brief Whether the animation currently plays forward (if @ref IsPingPong is enabled) */
 		bool Forwards;
 	};
 
-	/**
-		@brief How the layers of a tile map are placed relative to the view
-	*/
+	/** @brief How layers of a tile map are placed relative to the view */
 	enum class LayerPlacement : std::uint8_t
 	{
-		/** @brief As in the game, by the view that is drawn */
+		/** @brief As in the game, by the current view */
 		Gameplay,
 		/**
-			@brief As in the game, by a view of @ref TileMapViewOptions::ReferenceViewSize at the same center
+			@brief As in the game, but by a view of @ref TileMapViewOptions::ReferenceViewSize with the same center
 
-			The layers sit where the game would put them for the view of a player at the center, and are extended across
-			a view of another size --- the level editor zoomed out shows more of every layer, not layers moved apart.
+			Layers are placed as for a player at the center, and then extended to fill the current view. When the
+			level editor is zoomed out, it shows more of every layer instead of moving the layers apart.
 		*/
 		ReferenceView
 	};
 
-	/** @brief An image drawn in place of the tiles of a layer, see @ref ITileMapLayerOverride */
+	/** @brief Image drawn in place of the tiles of a layer, see @ref ITileMapLayerOverride */
 	struct TileMapLayerImage
 	{
 		/** @brief Image, not indexed */
 		Texture* Image;
-		/** @brief Where it's drawn in the level */
+		/** @brief Area of the level where it's drawn */
 		Rectf Rect;
-		/** @brief Part of the image drawn there, from its top left corner, all of it by default */
+		/** @brief Part of the image to draw, from its top left corner (the whole image by default) */
 		Vector2f TexScale = Vector2f(1.0f, 1.0f);
 	};
 
-	/**
-		@brief Draws images in place of the tiles of layers, as the level editor does for a view from far away
-	*/
+	/** @brief Draws images in place of the tiles of layers, used by the level editor for views from far away */
 	class ITileMapLayerOverride
 	{
 	public:
 		virtual ~ITileMapLayerOverride() = default;
 
 		/**
-		 * @brief Called for each visible tile layer that is drawn, with where the tile (0, 0) of it is in the level
+		 * @brief Called for each visible tile layer that is drawn, @p origin is the position of its tile (0, 0) in the level
 		 *
-		 * Returns `true` to draw @p images at the depth of the layer instead of its tiles. The tiles of @p tileAreas
-		 * are drawn as usual with them, where there's no image yet --- in tiles of the layer from its tile (0, 0),
-		 * past its size where it repeats, not overlapping any image.
+		 * Returns `true` to draw @p images at the depth of the layer instead of its tiles. Areas without an image yet
+		 * are returned in @p tileAreas and drawn as tiles. They are in tiles of the layer relative to its tile (0,
+		 * 0), can go past its size if it repeats, and must not overlap any image.
 		 */
 		virtual bool OverrideLayer(std::int32_t layerIndex, Vector2f origin, const Rectf& cullingRect, SmallVectorImpl<TileMapLayerImage>& images,
 			SmallVectorImpl<Recti>& tileAreas) = 0;
@@ -488,35 +469,35 @@ namespace Jazz2::Tiles
 	/**
 		@brief Options of how a tile map is shown
 
-		The defaults show it as the game does. The level editor changes them to look at a level in other ways.
+		The defaults show it as in the game, the level editor changes them.
 	*/
 	struct TileMapViewOptions
 	{
-		/** @brief Draws images in place of the tiles of layers, not owned */
+		/** @brief Draws images in place of the tiles of layers (not owned) */
 		ITileMapLayerOverride* LayerOverride = nullptr;
-		/** @brief How the layers are placed relative to the view */
+		/** @brief How layers are placed relative to the view */
 		LayerPlacement Placement = LayerPlacement::Gameplay;
-		/** @brief Size of the view the layers are placed by, see @ref LayerPlacement::ReferenceView */
+		/** @brief Size of the view used by @ref LayerPlacement::ReferenceView */
 		Vector2i ReferenceViewSize;
 		/**
-			@brief How far the layers are aligned with the sprite layer instead, from 0 to 1
+			@brief How much layers are aligned with the sprite layer, from 0 to 1
 
-			At 1 the tile (0, 0) of every layer is at the world position (0, 0), whatever its speed and offset, so each
-			layer can be edited in the same grid as the sprite layer.
+			At 1, tile (0, 0) of every layer is at the world position (0, 0) regardless of its speed and offset, so
+			each layer can be edited in the same grid as the sprite layer.
 		*/
 		float FlatAmount = 0.0f;
 		/** @brief Whether black bars are drawn at the sides of a level narrower than the view */
 		bool DrawSideBars = true;
-		/** @brief Whether layers with an automatic speed stay where their offset puts them, instead of moving */
+		/** @brief Whether layers with automatic speed stay at their offset instead of moving */
 		bool PauseLayerMovement = false;
 	};
 
 	/**
-		@brief Represents a renderable tile map, consists of multiple layers
-		
-		Owns the level's tile layers and tile sets and renders them as a scene node. Besides drawing, it advances
-		animated tiles, performs tile collision queries, handles destructible/collapsing/trigger tiles and spawns
-		debris, notifying its @ref ITileMapOwner of the resulting events.
+		@brief Renderable tile map with multiple layers
+
+		Scene node that owns and draws the layers and tile sets of a level. It also advances animated tiles, handles
+		collisions, destructible/collapsing/trigger tiles and debris, and notifies its @ref ITileMapOwner of the
+		resulting events.
 	*/
 	class TileMap : public SceneNode // , public IResumable
 	{
@@ -532,15 +513,15 @@ namespace Jazz2::Tiles
 		/** @brief Hardcoded offset for layer positioning */
 		static constexpr std::int32_t HardcodedOffset = LayerDescription::HardcodedOffset;
 
-		/** @brief Mask of the tile index inside a packed tile value (see @ref GetTile()) */
+		/** @brief Mask of the tile index in a packed tile value (see @ref GetTile()) */
 		static constexpr std::uint16_t TileIndexMask = 0x0FFF;
-		/** @brief Flag of a packed tile value that is flipped horizontally */
+		/** @brief Flag of a packed tile value flipped horizontally */
 		static constexpr std::uint16_t TileFlagFlipX = 0x1000;
-		/** @brief Flag of a packed tile value that is flipped vertically */
+		/** @brief Flag of a packed tile value flipped vertically */
 		static constexpr std::uint16_t TileFlagFlipY = 0x2000;
-		/** @brief Flag of a packed tile value that refers to an animated tile (index is relative to the first animated tile) */
+		/** @brief Flag of a packed tile value of an animated tile (the index is relative to the first animated tile) */
 		static constexpr std::uint16_t TileFlagAnimated = 0x4000;
-		/** @brief Alpha of a tile the file marks as translucent, anything that shows the tiles otherwise uses it too */
+		/** @brief Alpha of tiles marked as translucent in the level file, also used by everything else that shows tiles */
 		static constexpr std::uint8_t TranslucentTileAlpha = 192;
 
 		/** @} */
@@ -556,7 +537,7 @@ namespace Jazz2::Tiles
 
 		DEATH_PRIVATE_ENUM_FLAGS(DebrisFlags);
 
-		/** @brief Describes a visual debris (particle effect) */
+		/** @brief Visual debris (particle effect) */
 		struct DestructibleDebris {
 			/** @brief Position */
 			Vector2f Pos;
@@ -566,11 +547,11 @@ namespace Jazz2::Tiles
 			/** @brief Size of the drawn area */
 			Vector2f Size;
 			/**
-				@brief Displacement of the drawn area from the centre of its logical frame cell
+				@brief Offset of the drawn area from the center of its logical frame cell
 
-				Zero for debris that is its own little quad. A trimmed sprite frame covers less than its
-				cell, so drawing it needs to know where inside that cell it belongs - otherwise the frame
-				is stretched over the whole cell (see @ref GenericGraphicResource::GetFrameOffset()).
+				Trimmed sprite frames cover only a part of their cell, without the offset they would be stretched over
+				the whole cell (see @ref GenericGraphicResource::GetFrameOffset()). Zero for debris with its own small
+				quad.
 			*/
 			Vector2f FrameOffset;
 			/** @brief Speed */
@@ -616,10 +597,9 @@ namespace Jazz2::Tiles
 			/** @brief Diffuse texture */
 			Texture* DiffuseTexture;
 			/**
-			 * @brief Flat palette offset when @ref DiffuseTexture is an indexed sprite
+			 * @brief Flat palette offset if @ref DiffuseTexture is an indexed sprite, which is recolored when drawn
 			 *
-			 * The sprite is recolored at draw time. `-1` when the texture holds baked colors (e.g., a tileset texture)
-			 * and must use the plain Sprite shader.
+			 * `-1` if the texture has baked colors (e.g., a tileset texture) and has to use the plain Sprite shader.
 			 */
 			std::int32_t PaletteOffset = -1;
 
@@ -660,22 +640,22 @@ namespace Jazz2::Tiles
 		bool IsTileEmpty(std::int32_t tx, std::int32_t ty);
 		/** @brief Returns `true` if the tile on the main (sprite) layer can be destroyed by the player (read-only, no side effects) */
 		bool IsTileDestructible(std::int32_t tx, std::int32_t ty);
-		/** @brief Returns `true` if the destructible tile on the main (sprite) layer is destroyed, the last frame of its destruction shown */
+		/** @brief Returns `true` if the destructible tile on the main (sprite) layer is already destroyed (shows its last destruction frame) */
 		bool IsTileDestroyed(std::int32_t tx, std::int32_t ty);
 		/** @brief Returns `true` if the tile on the main (sprite) layer is a one-way platform (passable from below) */
 		bool IsTileOneWay(std::int32_t tx, std::int32_t ty);
 		/**
 		 * @brief Returns `true` if the tile on the main (sprite) layer is completely solid and always stays so
 		 *
-		 * A tile that is animated, one-way, destructible, collapsing or controlled by a trigger isn't, whatever its
-		 * current state is, nor is any tile outside of the level.
+		 * Returns `false` for animated, one-way, destructible, collapsing and trigger tiles regardless of their
+		 * current state, and for tiles outside of the level.
 		 */
 		bool IsTilePermanentlySolid(std::int32_t tx, std::int32_t ty);
 		/** @brief Returns `true` if the given ~1/3 corner of the tile's collision mask is empty (cornerX/cornerY: -1 = left/top, +1 = right/bottom) */
 		bool IsTileCornerEmpty(std::int32_t tx, std::int32_t ty, std::int32_t cornerX, std::int32_t cornerY);
 		/** @brief Returns `true` if the tile's collision mask is neither fully empty nor fully filled (e.g., a slope or a thin solid band) */
 		bool IsTilePartiallySolid(std::int32_t tx, std::int32_t ty);
-		/** @brief Returns `true` if the main (sprite) layer draws the pixel of the level, whatever its mask */
+		/** @brief Returns `true` if the main (sprite) layer draws the given pixel of the level, regardless of its mask */
 		bool IsTilePixelDrawn(std::int32_t x, std::int32_t y);
 		/** @brief Returns `true` if the tile on the main (sprite) layer is controlled by a trigger (toggled solid/empty by a trigger crate) */
 		bool IsTileTrigger(std::int32_t tx, std::int32_t ty);
@@ -684,10 +664,9 @@ namespace Jazz2::Tiles
 		/**
 			@brief Returns `true` if the collision mask of the main (sprite) layer is empty at a single point
 
-			A stripped-down @ref IsTileEmpty() for things small enough that one sample is all the precision
-			they need - debris in particular, which is a few pixels across but can be several hundred strong
-			after an enemy dies. It resolves one tile and tests one mask bit, skipping the covered-tile
-			iteration and the whole destructible/collapsing tile machinery that a point sample cannot use.
+			Faster version of @ref IsTileEmpty() for very small objects, mainly debris, of which there can be hundreds
+			after an enemy dies. It tests only one mask bit of one tile and ignores destructible and collapsing tile
+			handling.
 		*/
 		bool IsTilePointEmpty(std::int32_t x, std::int32_t y, bool downwards);
 		/** @brief Returns `true` if tiles on the main (sprite) layer intersecting a given AABB can be destroyed */
@@ -697,78 +676,79 @@ namespace Jazz2::Tiles
 		/**
 			@brief Returns suspend state of the closest attachment point around a given position
 
-			Searches the whole tolerance box around `[x, y]` instead of a single point, so that vines and
-			hooks spanning only one tile are not too hard to grab. The lowest reachable row wins, and inside
-			that row the column closest to `[x, y]` - `snapOffset` receives the offset that needs to be
-			applied to the given position to align it with the returned attachment point.
+			Searches the whole tolerance box around `[x, y]`, so vines and hooks only one tile wide aren't too hard to
+			grab. The lowest reachable row is used, and the column closest to `[x, y]` in it. `snapOffset` receives
+			the offset that aligns the given position with the attachment point.
 
 			Either vertical tolerance can be negative to move that edge of the box past `y` to the other side.
 		*/
 		SuspendType GetTileSuspendState(float x, float y, float toleranceX, float toleranceUp, float toleranceDown, Vector2f& snapOffset);
-		/** @brief Advances descructible animation of a given tile */
+		/** @brief Advances destructible animation of a given tile */
 		bool AdvanceDestructibleTileAnimation(std::int32_t tx, std::int32_t ty, std::int32_t amount);
 
 		/**
 		 * @brief Adds an additional tile set as a continuation of the previous one
 		 *
-		 * With @p trueColorPalette, the 8-bit tiles are true color tiles in its 256 colors (see
+		 * With @p trueColorPalette, 8-bit tiles are drawn as true color tiles in its 256 colors (see
 		 * @ref ContentResolver::RequestTileSet()).
 		 */
 		void AddTileSet(StringView tileSetPath, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping = nullptr,
 			const std::uint32_t* trueColorPalette = nullptr);
-		/** @brief Adds an additional tile set read from a stream, as one stored in the level, as a continuation of the previous one */
+		/** @brief Adds an additional tile set from a stream (e.g., stored in the level) as a continuation of the previous one */
 		void AddTileSet(Stream& s, StringView name, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping = nullptr);
 		/**
-		 * @brief Adds tiles of a tile set after the tiles of the others while the level is played
+		 * @brief Adds tiles of a tile set after all other tiles while the level is played
 		 *
-		 * The tiles from @p offset of the tile set get the tile IDs from @ref GetLoadedTileCount() on. The animated tiles
-		 * move behind them if they don't fit before them, as JJ2+ has room for 4096 tiles in any level. Returns `false` and
-		 * adds nothing if there are more or the tile set can't be loaded. Meant for scripts.
-		 * With @p trueColorPalette, the 8-bit tiles are true color tiles in its 256 colors (see
+		 * Meant for scripts. Tiles from @p offset of the tile set get tile IDs from @ref GetLoadedTileCount() on. If
+		 * they don't fit before the animated tiles, the animated tiles are moved behind them, as JJ2+ has room for
+		 * 4096 tiles in any level. Returns `false` and adds nothing if there are more or the tile set can't be
+		 * loaded.
+		 *
+		 * With @p trueColorPalette, 8-bit tiles are drawn as true color tiles in its 256 colors (see
 		 * @ref ContentResolver::RequestTileSet()).
 		 */
 		bool AppendTileSet(StringView tileSetPath, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping = nullptr,
 			const std::uint32_t* trueColorPalette = nullptr);
 		/**
-		 * @brief Makes the empty tile IDs after the tiles of the tile sets up to @p tileId real, transparent tiles
+		 * @brief Turns the empty tile IDs after the last tile set into real, transparent tiles, up to @p tileId
 		 *
-		 * JJ2+ has room for tiles there and scripts save images into them, see @ref GetLoadedTileCount(). Returns
-		 * `false` if @p tileId isn't below 4096, the animated tiles move behind it as in @ref AppendTileSet().
+		 * JJ2+ has room for tiles there and scripts save images into them (see @ref GetLoadedTileCount()). Returns
+		 * `false` if @p tileId isn't below 4096. Animated tiles are moved behind them as in @ref AppendTileSet().
 		 */
 		bool AppendBlankTiles(std::int32_t tileId);
-		/** @brief Reads the next layer of a level, its description and its tiles, and adds it */
+		/** @brief Reads the next layer of a level (its description and tiles) and adds it */
 		void LoadLayer(Formats::LevelReader& reader);
 		/**
-		 * @brief Adds a layer of no tiles after the others, which isn't drawn, returns its index or `-1` if the memory isn't there
+		 * @brief Adds an empty, hidden layer after the others, returns its index or `-1` if there's not enough memory
 		 *
-		 * A layer drawn other than tile by tile (see @ref LayerDescription::IsSpriteLayerRenderer()) is drawn as ordinary
-		 * tiles, the textured background, the x-ray, the blur and the reflection are only the layers of the level. Its tiles
-		 * are written through @ref SetTile(). Meant for scripts, which make layers of their own.
+		 * Meant for scripts, tiles are written with @ref SetTile(). Only layers drawn tile by tile are supported (see
+		 * @ref LayerDescription::IsSpriteLayerRenderer()). Others (textured background, x-ray, blur, reflection) are
+		 * drawn as ordinary tiles, because only layers of the level can use them.
 		 */
 		std::int32_t AddLayer(Vector2i size, const LayerDescription& description);
-		/** @brief Replaces a layer added by @ref AddLayer() with one of no tiles, which isn't drawn */
+		/** @brief Replaces a layer added by @ref AddLayer() with an empty, hidden one */
 		bool ResetLayer(std::int32_t layerIndex, Vector2i size, const LayerDescription& description);
-		/** @brief Whether reading the layers ran out of memory (the level cannot be played) */
+		/** @brief Returns `true` if there was not enough memory to load the layers (the level can't be played) */
 		bool HasLoadFailed() const { return _loadFailed; }
 		/**
-		 * @brief Sets the animated tiles of the level
+		 * @brief Sets animated tiles of the level
 		 *
-		 * Tile IDs from @p animatedTilesOffset up refer to them, in the order they are given. An animated tile without
-		 * frames shows the empty tile, so the ones after it keep their IDs.
+		 * Tile IDs from @p animatedTilesOffset up refer to them in the given order. An animated tile without frames
+		 * shows the empty tile, so the next ones keep their IDs.
 		 */
 		void SetAnimatedTiles(std::uint16_t animatedTilesOffset, ArrayView<const Formats::AnimatedTileRecord> animatedTiles);
-		/** @brief Draws the textured background of the level again, after its tiles changed */
+		/** @brief Draws the textured background of the level again after its tiles changed */
 		void InvalidateTexturedBackground();
 		/** @brief Returns the number of animated tiles */
 		std::int32_t GetAnimatedTileCount() const {
 			return std::int32_t(_animatedTiles.size());
 		}
-		/** @brief Changes the timing and the frames of an animated tile, it goes on playing from where it is */
+		/** @brief Changes timing and frames of an animated tile, it continues from its current position */
 		void SetAnimatedTile(std::int32_t index, const Formats::AnimatedTileRecord& animatedTile);
 		/**
-		 * @brief Makes a layer tile from a tile of a level file
+		 * @brief Creates a layer tile from a tile of a level file
 		 *
-		 * The flags carry the flips in the low nibble and a modifier in the high one (see @ref Formats::TileRecord).
+		 * The flags contain flips in the low nibble and a modifier in the high one (see @ref Formats::TileRecord).
 		 */
 		static LayerTile MakeLayerTile(std::uint8_t fileFlags, std::uint16_t tileId);
 		/** @brief Sets tile event flags */
@@ -778,7 +758,7 @@ namespace Jazz2::Tiles
 		/**
 		 * @brief Returns `true` if the tileset containing the given tile stores indexed (palette) diffuse
 		 *
-		 * When indexed, an overridden tile must be supplied as palette indices (red channel) rather than baked colors.
+		 * If so, an overridden tile must contain palette indices (red channel) instead of baked colors.
 		 */
 		bool IsTileSetIndexed(std::int32_t tileId);
 		/** @brief Overrides the collision mask of the specified tile */
@@ -786,8 +766,8 @@ namespace Jazz2::Tiles
 
 		/** @brief Returns a caption tile */
 		StaticArrayView<TileSet::DefaultTileSize * TileSet::DefaultTileSize, Color> GetCaptionTile() const {
-			// The tileset can be gone after a failed repack (see PruneTilesetAtlas()); the caller
-			// already handles the empty view a caption-less tileset returns, so it covers this too
+			// The tileset can be missing after a failed repack (see PruneTilesetAtlas()), callers already handle the
+			// empty view
 			if (_tileSets.empty() || _tileSets[0].Data == nullptr) {
 				return {};
 			}
@@ -800,59 +780,56 @@ namespace Jazz2::Tiles
 		/** @{ @name Debris budget */
 
 		/**
-			@brief Maximum number of live debris particles, or `0` if the effect is unbounded
+			@brief Maximum number of live debris particles, or `0` if unlimited
 
-			A live particle is far more expensive than its 100 bytes in @ref _debrisList: it also rents a pooled
-			@ref RenderCommand for every frame it is visible (~840 bytes on the Dreamcast, see @ref
-			RentRenderCommand()) and its instance uniforms take a slice of both the render batcher's and the
-			streaming uniform buffer's pools, which only ever grow to their high-water mark. Together that is
-			roughly 1.3 KB per particle that a burst pins until the level ends, and one boss death emits over a
-			thousand of them - more than the whole heap the consoles have left. Desktop targets have the memory,
-			so the effect stays unbounded there.
+			Besides 100 bytes in @ref _debrisList, a visible particle needs a pooled @ref RenderCommand (~840 bytes on
+			the Dreamcast, see @ref RentRenderCommand()) and instance uniforms in two other pools, all of which grow
+			to their peak usage. That's roughly 1.3 KB per particle, and one boss death creates over a thousand of
+			them, more than the free heap of the consoles. Desktop has enough memory, so it's unlimited there.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
 		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 		static constexpr std::int32_t MaxDebrisCount = 448;
 #elif defined(DEATH_TARGET_N64)
-		// Half the other consoles' budget, because 8 MB of RDRAM is half the heap the smallest of them has
+		// Half of the other consoles, because 8 MB of RDRAM is half the heap of the smallest of them
 		static constexpr std::int32_t MaxDebrisCount = 224;
 #else
 		static constexpr std::int32_t MaxDebrisCount = 0;
 #endif
 		/**
-			@brief Maximum number of live debris particles the weather effect may occupy, or `0` if unbounded
+			@brief Maximum number of live debris particles used by weather, or `0` if unlimited
 
-			Weather spawns every frame and its particles live for about three seconds, so it settles at
-			`intensity * ~190` live particles. Left alone it would sit at @ref MaxDebrisCount on its own and
-			leave nothing for a death burst, which is the effect that actually matters.
+			Weather creates particles every frame and they live for about 3 seconds, so there are `intensity * ~190`
+			of them. Without this limit, weather would use up @ref MaxDebrisCount and leave nothing for death bursts,
+			which are more important.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
 		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 		static constexpr std::int32_t MaxWeatherDebrisCount = 128;
 #elif defined(DEATH_TARGET_N64)
-		// Half again, see MaxDebrisCount
+		// Half of the others, see MaxDebrisCount
 		static constexpr std::int32_t MaxWeatherDebrisCount = 64;
 #else
 		static constexpr std::int32_t MaxWeatherDebrisCount = 0;
 #endif
 		/**
-			@brief Step the depth of a weather particle is rounded to
+			@brief Rounding step of the depth of weather particles
 
-			The depth comes from the size of the particle, so nearly each one had a depth of its own and couldn't
-			be batched with the others. Rounded to a few levels on the consoles that budget their particles
-			(see @ref MaxWeatherDebrisCount), the weather is a few draws.
+			The depth depends on the particle size, so almost every particle would have its own depth and couldn't be
+			batched with others. With only a few levels, the whole weather takes a few draws. Used on consoles that
+			limit their particles (see @ref MaxWeatherDebrisCount), on the PSP and on the Xbox 360.
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_N64) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
-		defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
+		defined(DEATH_TARGET_PSP) || defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
 		static constexpr std::int32_t WeatherDepthStep = 40;
 #else
 		static constexpr std::int32_t WeatherDepthStep = 1;
 #endif
 		/**
-			@brief Whether the snowflakes turn as they fall
+			@brief Whether snowflakes rotate as they fall
 
-			Off on the Nintendo 64: a turned particle is two triangles instead of one rectangle, about four times
-			the cost, and the turn of a few pixels isn't visible.
+			Disabled on the Nintendo 64: a rotated particle is two triangles instead of one rectangle, which costs
+			about 4 times more, and the rotation of a few pixels isn't visible.
 		*/
 #if defined(DEATH_TARGET_N64)
 		static constexpr bool WeatherDebrisSpins = false;
@@ -860,18 +837,17 @@ namespace Jazz2::Tiles
 		static constexpr bool WeatherDebrisSpins = true;
 #endif
 		/**
-			@brief Maximum number of particles one @ref CreateParticleDebris() burst emits, or `0` if unbounded
+			@brief Maximum number of particles created by one @ref CreateParticleDebris(), or `0` if unlimited
 
-			The producers walk the sprite frame in fixed steps, so the count grows with the sprite's area: the
-			biggest one that can perish this way (Devan's demon form, 154x115) yields 1131 particles. Widening
-			the step instead of dropping the tail keeps the burst covering the whole sprite - the particles just
-			get proportionally fewer and bigger (see @ref GetParticleDebrisStep()).
+			The sprite frame is split in fixed steps, so the count grows with its area, up to 1131 particles for
+			Devan's demon form (154x115). To stay under the limit, the step is increased, so the particles are bigger
+			but still cover the whole sprite (see @ref GetParticleDebrisStep()).
 		*/
 #if defined(DEATH_TARGET_DREAMCAST) || defined(DEATH_TARGET_WII) || defined(DEATH_TARGET_WIIU) || defined(DEATH_TARGET_GAMECUBE) || \
 		defined(DEATH_TARGET_3DS) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || defined(DEATH_TARGET_XBOX)
 		static constexpr std::int32_t MaxParticleDebrisPerBurst = 256;
 #elif defined(DEATH_TARGET_N64)
-		// Half again, see MaxDebrisCount
+		// Half of the others, see MaxDebrisCount
 		static constexpr std::int32_t MaxParticleDebrisPerBurst = 128;
 #else
 		static constexpr std::int32_t MaxParticleDebrisPerBurst = 0;
@@ -882,10 +858,10 @@ namespace Jazz2::Tiles
 			return (std::int32_t)_debrisList.size();
 		}
 		/**
-		 * @brief Returns the step in which a particle debris burst walks a sprite frame of the given size
+		 * @brief Returns the step used to split a sprite frame of a given size into particles
 		 *
-		 * `debrisSize + 1` (the particle size plus a one pixel gap) unless the frame is big enough for the
-		 * burst to exceed @ref MaxParticleDebrisPerBurst; the particle size is then the returned step minus one.
+		 * It's `debrisSize + 1` (particle size and one pixel gap), or more if @ref MaxParticleDebrisPerBurst would be
+		 * exceeded. The particle size is then the returned step minus one.
 		 */
 		static std::int32_t GetParticleDebrisStep(std::int32_t debrisSize, std::int32_t frameWidth, std::int32_t frameHeight);
 
@@ -894,21 +870,21 @@ namespace Jazz2::Tiles
 		/**
 		 * @brief Creates a generic debris
 		 *
-		 * All of the debris producers honour @ref PreferencesCache::Particles: nothing is created when
-		 * particles are off, and the bursts (@ref CreateParticleDebris(), @ref CreateSpriteDebris()) are
-		 * halved at the low quality. The console budgets above apply on top of that.
+		 * All methods creating debris respect @ref PreferencesCache::Particles: nothing is created if particles are
+		 * disabled, and bursts (@ref CreateParticleDebris(), @ref CreateSpriteDebris()) are halved at low quality.
+		 * The limits above are applied on top of that.
 		 */
 		void CreateDebris(const DestructibleDebris& debris);
 		/** @brief Creates a tile debris */
 		void CreateTileDebris(std::int32_t tileId, std::int32_t x, std::int32_t y);
-		/** @brief Creates a particle debris from a frame of a sprite, an indexed one is drawn in the palette row @p paletteOffset */
+		/** @brief Creates a particle debris from a sprite frame, an indexed one is drawn with the palette row @p paletteOffset */
 		void CreateParticleDebris(const GenericGraphicResource* base, std::int32_t paletteOffset, Vector3f pos, Vector2f force, std::int32_t currentFrame, bool isFacingLeft);
 		/**
 		 * @brief Creates a sprite debris
 		 *
-		 * The pieces keep @p elasticity of their speed when they bounce off a solid tile, see
-		 * @ref DestructibleDebris::Elasticity. With @p vanishAtRest, they don't stay lying there, see
-		 * @ref DebrisFlags::VanishAtRest.
+		 * Pieces bouncing off a solid tile keep @p elasticity of their speed (see
+		 * @ref DestructibleDebris::Elasticity). With @p vanishAtRest, they fade out instead of staying on the ground
+		 * (see @ref DebrisFlags::VanishAtRest).
 		 */
 		void CreateSpriteDebris(const GraphicResource* res, Vector3f pos, std::int32_t count, float elasticity = 0.8f, bool vanishAtRest = false);
 
@@ -916,11 +892,11 @@ namespace Jazz2::Tiles
 		bool GetTrigger(std::uint8_t triggerId);
 		/** @brief Sets state of a given trigger */
 		void SetTrigger(std::uint8_t triggerId, bool newState);
-		/** @brief Makes a tile of the sprite layer switched by a trigger an ordinary one, as it shows now, what drives it switches it then */
+		/** @brief Turns a trigger tile of the sprite layer into an ordinary one in its current state, the caller has to switch it from then on */
 		void ClearTileTrigger(std::int32_t x, std::int32_t y);
-		/** @brief Returns the tile of the sprite layer as the level placed it (an animated one of scenery or a trigger), in the form of @ref GetTile() */
+		/** @brief Returns the tile of the sprite layer as placed in the level (e.g., the animated tile of a scenery or trigger), packed as in @ref GetTile() */
 		std::uint16_t GetPlacedTile(std::int32_t x, std::int32_t y) const;
-		/** @brief Returns the tile a trigger tile shows by the trigger, the second frame of an animated one or none, in the form of @ref GetTile() */
+		/** @brief Returns the tile a trigger tile shows for a given trigger state (second frame if animated, otherwise none), packed as in @ref GetTile() */
 		std::uint16_t GetTriggeredTile(std::uint16_t tileValue, bool triggerOn) const;
 
 		/** @brief Returns number of layers */
@@ -931,7 +907,7 @@ namespace Jazz2::Tiles
 		const TileMapViewOptions& GetViewOptions() const {
 			return _viewOptions;
 		}
-		/** @brief Sets the options of how the tile map is shown, the defaults show it as the game does */
+		/** @brief Sets the options of how the tile map is shown, the defaults show it as in the game */
 		void SetViewOptions(const TileMapViewOptions& options) {
 			_viewOptions = options;
 		}
@@ -940,21 +916,22 @@ namespace Jazz2::Tiles
 		/**
 		 * @brief Returns the tile at the given coordinates on a given layer as a packed value
 		 *
-		 * The low 12 bits are the tile index (see @ref TileIndexMask), combined with @ref TileFlagFlipX / @ref
-		 * TileFlagFlipY / @ref TileFlagAnimated. Returns `0` if the layer or coordinates are out of range.
+		 * The low 12 bits are the tile index (see @ref TileIndexMask), combined with @ref TileFlagFlipX,
+		 * @ref TileFlagFlipY and @ref TileFlagAnimated. Returns `0` if the layer or coordinates are out of range.
 		 */
 		std::uint16_t GetTile(std::int32_t layerIndex, std::int32_t x, std::int32_t y) const;
 		/**
 		 * @brief Sets the tile at the given coordinates on a given layer from a packed value
 		 *
-		 * The value is packed as in @ref GetTile(). Unrelated tile state (transparency, collision flags) is preserved.
-		 * Returns `false` if out of range.
+		 * The value is packed as in @ref GetTile(). Other state of the tile (transparency, collision flags) is
+		 * preserved. Returns `false` if out of range.
 		 */
 		bool SetTile(std::int32_t layerIndex, std::int32_t x, std::int32_t y, std::uint16_t tileValue);
 		/**
-		 * @brief Gives every placed tile of an ID that isn't animated a transparency and the heat effect, or not
+		 * @brief Sets transparency and heat effect of all placed tiles with a given ID that isn't animated
 		 *
-		 * As a tile type of the original game changes all of them (see @ref Formats::TileRecord::ModifierMask).
+		 * Tile types of the original game also apply to all tiles with the same ID (see
+		 * @ref Formats::TileRecord::ModifierMask).
 		 */
 		void SetTileModifier(std::int32_t tileId, std::uint8_t alpha, bool heat);
 
@@ -963,72 +940,73 @@ namespace Jazz2::Tiles
 		/**
 			@brief Changes the renderer type of a given layer
 
-			Meant for tools such as an editor. A layer switched to @ref LayerRendererType::XRay,
-			@ref LayerRendererType::BlurBehind or @ref LayerRendererType::Reflection can need render passes the level
-			didn't need so far, which the owner is told about (see @ref ITileMapOwner::OnLayerEffectsChanged()). Where
-			the backend can't show those layers, they are reduced as when a level is loaded, an x-ray layer
-			irreversibly. Returns `false` if the layer doesn't exist or is the sprite layer.
+			Meant for tools such as an editor. @ref LayerRendererType::XRay, @ref LayerRendererType::BlurBehind and
+			@ref LayerRendererType::Reflection can need additional render passes, the owner is then notified (see
+			@ref ITileMapOwner::OnLayerEffectsChanged()). If the backend can't show them, they are reduced as when a
+			level is loaded, which is irreversible for x-ray layers. Returns `false` if the layer doesn't exist or is
+			the sprite layer.
 		*/
 		bool SetLayerRendererType(std::int32_t layerIndex, LayerRendererType type);
 
-		/** @brief Makes the description of a layer from a layer of a level file */
+		/** @brief Creates a layer description from a layer of a level file */
 		static LayerDescription MakeLayerDescription(const Formats::LayerRecord& record);
 		/**
-		 * @brief Replaces a tile of a layer, as if it was loaded so from the level file
+		 * @brief Replaces a tile of a layer as if it was loaded from the level file
 		 *
-		 * Unlike @ref SetTile(), nothing of the replaced tile is kept --- neither the state it had in the game, nor
-		 * what the events of the level made of it. Meant for the level editor. Returns `false` if out of range.
+		 * Meant for the level editor. Unlike @ref SetTile(), nothing of the replaced tile is kept, neither its state
+		 * nor changes made by events of the level. Returns `false` if out of range.
 		 */
 		bool ReplaceLayerTile(std::int32_t layerIndex, std::int32_t x, std::int32_t y, const LayerTile& tile);
 		/** @brief Returns the description of a layer, or `nullptr` if the layer doesn't exist */
 		const LayerDescription* GetLayerDescription(std::int32_t layerIndex) const;
 		/**
-		 * @brief Changes how a layer is placed and drawn, and whether it's drawn at all
+		 * @brief Changes how a layer is placed and drawn, and whether it's visible
 		 *
-		 * The renderer type is changed as by @ref SetLayerRendererType(). A layer that becomes a @ref LayerRendererType::Sky,
-		 * a @ref LayerRendererType::Tunnel, a @ref LayerRendererType::Cylinder or a @ref LayerRendererType::Reflection needs
-		 * the viewport to be initialized again.
-		 * The description of the sprite layer can't be changed, only how it's drawn by @ref SetSpriteLayerRenderer().
-		 * Meant for the level editor. Returns `false` if the layer doesn't exist.
+		 * Meant for the level editor. The renderer type is changed as by @ref SetLayerRendererType(). If a layer
+		 * becomes @ref LayerRendererType::Sky, @ref LayerRendererType::Tunnel, @ref LayerRendererType::Cylinder or
+		 * @ref LayerRendererType::Reflection, the viewport has to be initialized again. The description of the sprite
+		 * layer can't be changed, only how it's drawn by @ref SetSpriteLayerRenderer(). Returns `false` if the layer
+		 * doesn't exist.
 		 */
 		bool SetLayerDescription(std::int32_t layerIndex, const LayerDescription& description, bool visible);
 		/**
-		 * @brief Gives a textured layer a texture of its own, taken instead of the tiles at its top left
+		 * @brief Sets own texture of a textured layer, which replaces the tiles at its top left
 		 *
-		 * @p pixels are @ref Formats::LayerPropertiesChunk::TextureSize × @ref Formats::LayerPropertiesChunk::TextureSize
-		 * palette indices row by row, they stay indexed, so the texture follows the palette as the tiles do. Empty
-		 * @p pixels take the tiles again. Called before the viewport is initialized, as when the level is loaded, the
-		 * texture is drawn of its own size. Returns `false` if the layer doesn't exist or the pixels are of another size.
+		 * @p pixels are @ref Formats::LayerPropertiesChunk::TextureSize ×
+		 * @ref Formats::LayerPropertiesChunk::TextureSize palette indices row by row. They stay indexed, so the
+		 * texture follows the palette as tiles do. If empty, the tiles are used again. The texture is drawn in its
+		 * own size if set before the viewport is initialized, as when the level is loaded. Returns `false` if the
+		 * layer doesn't exist or the pixels have a different size.
 		 */
 		bool SetLayerTexture(std::int32_t layerIndex, ArrayView<const std::uint8_t> pixels);
-		/** @brief Returns the texture of its own of a layer (see @ref SetLayerTexture()), empty if it has none or the layer doesn't exist */
+		/** @brief Returns own texture of a layer (see @ref SetLayerTexture()), empty if it has none or the layer doesn't exist */
 		ArrayView<const std::uint8_t> GetLayerTexture(std::int32_t layerIndex) const {
 			return (layerIndex >= 0 && layerIndex < (std::int32_t)_layers.size() ? ArrayView<const std::uint8_t>(_layers[layerIndex].TexturePixels) : nullptr);
 		}
 		/**
-		 * @brief Changes how the sprite layer is drawn, it's still placed as always
+		 * @brief Changes how the sprite layer is drawn, its placement stays the same
 		 *
-		 * Only a renderer type the sprite layer can be drawn with is taken (see
-		 * @ref LayerDescription::IsSpriteLayerRenderer()), with any other one the layer is drawn as ordinary tiles. The
-		 * color means what it does for any other layer. Set by the loader from @ref Formats::LayerPropertiesChunk, and by the
-		 * level editor. Returns `false` if there's no sprite layer.
+		 * Only renderer types supported by the sprite layer are used (see
+		 * @ref LayerDescription::IsSpriteLayerRenderer()), with any other type it's drawn as ordinary tiles. The
+		 * color has the same meaning as for other layers. Used by the loader (from
+		 * @ref Formats::LayerPropertiesChunk) and by the level editor. Returns `false` if there's no sprite layer.
 		 */
 		bool SetSpriteLayerRenderer(LayerRendererType type, const Vector4f& color);
 		/**
-		 * @brief Sets the additional palettes of the level, which layers of @ref LayerRendererType::PaletteMapping are drawn through
+		 * @brief Sets additional palettes of the level, used by layers of @ref LayerRendererType::PaletteMapping
 		 *
-		 * Each one is 256 colors packed as `0xAABBGGRR`, index 0 is always transparent.
+		 * Each one has 256 colors packed as `0xAABBGGRR`, index 0 is always transparent.
 		 */
 		void SetAdditionalPalettes(ArrayView<const Formats::PaletteRecord> palettes);
 		/**
-		 * @brief Puts the layers in another order, as they are with all their state
+		 * @brief Changes the order of layers, they keep all their state
 		 *
-		 * @p order has the index each layer had before, for each new index, and has to have every index once. Only the
-		 * order of the layers changes, the depths they're drawn at stay. Meant for the level editor. Returns `false`
-		 * and changes nothing if @p order isn't such a list.
+		 * Meant for the level editor. @p order contains the old index of a layer for each new index, and has to
+		 * contain every index exactly once, otherwise nothing is changed and `false` is returned. Depths of the
+		 * layers stay the same.
 		 */
 		bool ReorderLayers(ArrayView<const std::int32_t> order);
-		/** @brief Returns `true` if a layer is drawn */
+		/** @brief Returns `true` if a layer is visible */
 		bool IsLayerVisible(std::int32_t layerIndex) const;
 		/** @brief Returns the name of a layer (see @ref TileMapLayer::Name), empty if it has none or the layer doesn't exist */
 		StringView GetLayerName(std::int32_t layerIndex) const;
@@ -1036,45 +1014,45 @@ namespace Jazz2::Tiles
 		std::uint8_t GetLayerOriginalNumber(std::int32_t layerIndex) const;
 		/** @brief Returns the depth of the nearest visible layer in front of a layer, `0` if there is none */
 		std::uint16_t GetDepthInFrontOfLayer(std::int32_t layerIndex) const;
-		/** @brief Sets the name and the number in the original game of a layer, which only scripts use */
+		/** @brief Sets the name of a layer and its number in the original game, both are used only by scripts */
 		void SetLayerIdentity(std::int32_t layerIndex, StringView name, std::uint8_t originalNumber);
 		/**
-		 * @brief Returns the texture and texture coordinates a tile is drawn with
+		 * @brief Returns the texture and texture coordinates used to draw a tile
 		 *
-		 * The tile ID is as the level file stores it, an animated tile resolves to the frame it shows now. The
-		 * texture coordinates are in the layout the sprite shaders take (horizontal scale and offset, then vertical).
-		 * An indexed texture keeps palette indices, which are recolored by the first palette. Returns `false` if
-		 * the tile doesn't exist.
+		 * The tile ID is the same as in the level file, an animated tile is resolved to its current frame. The
+		 * texture coordinates have the layout used by sprite shaders (horizontal scale and offset, then vertical). An
+		 * indexed texture contains palette indices, which are recolored by the first palette. Returns `false` if the
+		 * tile doesn't exist.
 		 */
 		bool GetTileQuad(std::int32_t tileId, LayerTileFlags flags, Texture*& texture, Vector4f& texCoords, bool& indexed);
 		/**
-		 * @brief Returns the texture and texture coordinates a tile of the tile sets is drawn with
+		 * @brief Returns the texture and texture coordinates used to draw a tile of the tile sets
 		 *
-		 * As @ref GetTileQuad(), but the tile ID always counts the tiles of the default tile set and then the extra ones,
-		 * even past the first animated tile, so a tile the level can't address yet is drawn as itself, never as an
-		 * animated tile. Returns `false` if no tile set has the tile.
+		 * Same as @ref GetTileQuad(), but the tile ID always counts tiles of the default tile set and then the extra
+		 * ones, even past the first animated tile. A tile the level can't address yet is then drawn as itself, never
+		 * as an animated tile. Returns `false` if no tile set has the tile.
 		 */
 		bool GetStaticTileQuad(std::int32_t tileId, LayerTileFlags flags, Texture*& texture, Vector4f& texCoords, bool& indexed);
 		/**
-		 * @brief Returns where the tile (0, 0) of a layer is drawn in the level, for a view of a given center and size
+		 * @brief Returns the position of tile (0, 0) of a layer in the level, for a view with a given center and size
 		 *
-		 * The layer is placed as by the current view options, a position in the level then lies on the tile
+		 * The current view options are applied. A position in the level then lies on the tile
 		 * @cpp (position - origin) / 32 @ce of the layer, repeated if the layer repeats.
 		 */
 		Vector2f GetLayerOrigin(std::int32_t layerIndex, Vector2f viewCenter, Vector2f viewSize) const;
-		/** @brief Returns where the tile (0, 0) of a layer is drawn in the level, as the game places it for a view, whatever the view options */
+		/** @brief Returns the position of tile (0, 0) of a layer in the level for a view as in the game, regardless of the view options */
 		Vector2f GetGameplayLayerOrigin(std::int32_t layerIndex, const Rectf& view) const;
-		/** @brief Returns the number of tile sets, the default one and the extra ones */
+		/** @brief Returns the number of tile sets, including the default one */
 		std::int32_t GetTileSetCount() const;
-		/** @brief Returns the number of tiles taken from a tile set */
+		/** @brief Returns the number of tiles used from a tile set */
 		std::int32_t GetTileSetTileCount(std::int32_t index) const;
-		/** @brief Returns the number of tiles of all tile sets, which is the first tile ID of the animated tiles */
+		/** @brief Returns the number of tiles of all tile sets, which is also the first tile ID of animated tiles */
 		std::int32_t GetStaticTileCount() const {
 			return std::int32_t(_animatedTilesOffset);
 		}
-		/** @brief Returns the number of tiles the tile sets give, the IDs from it up to @ref GetStaticTileCount() are empty tiles */
+		/** @brief Returns the number of tiles provided by the tile sets, IDs from it up to @ref GetStaticTileCount() are empty tiles */
 		std::int32_t GetLoadedTileCount() const;
-		/** @brief Returns the tile an animated tile shows now, or the tile itself if it isn't animated */
+		/** @brief Returns the tile currently shown by an animated tile, or the tile itself if it isn't animated */
 		std::int32_t ResolveStaticTileId(std::int32_t tileId) const;
 		/** @brief Returns the packed collision mask of a tile that isn't animated (@ref TileSet::MaskBytesPerTile bytes), or `nullptr` */
 		const std::uint8_t* GetStaticTileMask(std::int32_t tileId);
@@ -1084,13 +1062,13 @@ namespace Jazz2::Tiles
 		bool HasXRayLayers() const;
 		/** @brief Returns `true` if any layer is a @ref LayerRendererType::BlurBehind layer */
 		bool HasBlurBehindLayers() const;
-		/** @brief Returns `true` if a @ref LayerRendererType::BlurBehind layer has a tile that reflects or displaces, which needs a sharp copy of the scene behind it */
+		/** @brief Returns `true` if a @ref LayerRendererType::BlurBehind layer has a reflecting or displacing tile, which needs a sharp copy of the scene behind it */
 		bool BlurBehindLayersNeedSharpCopy();
 		/** @brief Returns `true` if any layer is a @ref LayerRendererType::Reflection layer, which needs a sharp copy of the scene behind it */
 		bool HasReflectionLayers() const;
-		/** @brief Returns `true` if any layer is drawn keyed (see @ref LayerBlend::ChromaKey) or a textured one translucent, or sprites are (see @ref RequestKeyedSprites()), which needs a sharp copy of the scene behind it */
+		/** @brief Returns `true` if a sharp copy of the scene behind is needed by a keyed layer (see @ref LayerBlend::ChromaKey), a translucent textured layer or keyed sprites (see @ref RequestKeyedSprites()) */
 		bool HasChromaKeyLayers() const;
-		/** @brief Tells the owner that sprites drawn keyed need a sharp copy of the scene behind them from now on, once */
+		/** @brief Notifies the owner (only once) that keyed sprites need a sharp copy of the scene behind them from now on */
 		void RequestKeyedSprites();
 #endif
 
@@ -1102,8 +1080,8 @@ namespace Jazz2::Tiles
 		/**
 		 * @brief Initializes tile map state from a stream
 		 *
-		 * Returns `false` if the state belongs to a sprite layer of another size, such as of a level changed since,
-		 * nothing is changed then and the rest of the state in the stream can't be read either.
+		 * Returns `false` and changes nothing if the state belongs to a sprite layer of a different size (e.g., the
+		 * level was changed since). The rest of the state in the stream can't be read then either.
 		 */
 		bool InitializeFromStream(Stream& src);
 		/** @brief Serializes tile map state to a stream */
@@ -1114,10 +1092,10 @@ namespace Jazz2::Tiles
 		void SerializeSnapshotToStream(Stream& dest);
 
 		/**
-			@brief Repacks the tileset's atlas around the tiles this level actually references
+			@brief Repacks the tileset's atlas to contain only tiles used by the level
 
-			Called once the layers, animated tiles and events have been read, which is the first moment the set
-			of referenced tiles is known. Does nothing where the platform can hold the whole atlas.
+			Called after layers, animated tiles and events are loaded, because the used tiles aren't known before
+			that. Does nothing if the platform can hold the whole atlas.
 		*/
 		void PruneTilesetAtlas();
 
@@ -1131,36 +1109,36 @@ namespace Jazz2::Tiles
 			std::unique_ptr<TileSet> Data;
 			std::int32_t Offset;
 			std::int32_t Count;
-			// First mesh slot of the texture chunks of its atlas, see _meshSlots
+			// First mesh slot of the texture chunks in its atlas, see _meshSlots
 			std::int32_t MeshSlotBase = 0;
-			// Stored in the level itself, its name isn't a file in "Tilesets/"
+			// Stored in the level itself, so its name isn't a file in "Tilesets/"
 			bool Embedded = false;
-			// The colors of the file in the palette of the level, 256 of them, `nullptr` if they're the same
+			// Maps 256 colors of the file to the palette of the level, `nullptr` if they're the same
 			std::unique_ptr<std::uint8_t[]> PaletteRemapping;
-			// The 256 colors its 8-bit tiles are drawn in as true color tiles, `nullptr` if they follow the palette of the level
+			// 256 colors used to draw 8-bit tiles as true color, `nullptr` if they follow the palette of the level
 			std::unique_ptr<std::uint32_t[]> TrueColorPalette;
 		};
 
-		// One sprite-layer tile as it looked when the last checkpoint was taken. The checkpoint used to be a
-		// full copy of the layer - a second grid as big as the layer itself, megabytes on a large level - even
-		// though only a fraction of a percent of the tiles can ever differ from it: a tile only changes if it
-		// is destructible (shot, collapsing or trigger-controlled) or if a script overwrites it via SetTile().
-		// The list is kept sorted by index, both to dedupe (only the first saved value of a tile is the
-		// checkpoint value) and so that SerializeResumableToStream() can merge-walk it against the live layer.
+		// Sprite-layer tile as it was at the last checkpoint. Only tiles that can change are saved: destructible ones
+		// (shot, collapsing or controlled by a trigger) and those overwritten by scripts with SetTile(). A copy of
+		// the whole layer would take megabytes on a large level.
+		//
+		// The list is sorted by index, so only the first saved value of each tile is kept (the one from the
+		// checkpoint), and SerializeResumableToStream() can merge it with the live layer.
 		struct RollbackTile {
 			std::uint32_t TileIndex;
 			LayerTile Tile;
 		};
 
-		// Renders the tiles at the top left of a layer, or its texture of its own, into a texture. With `drawsIndices`, the
-		// palette indices of the indexed tiles are rendered instead of their colors, as the ripples of a reflection take
-		// them. With `source`, the tiles of that area of the layer are rendered instead, never a texture of its own.
+		// Renders tiles at the top left of a layer (or its own texture) into a texture. With `drawsIndices`, indexed
+		// tiles are rendered as palette indices instead of colors, needed by ripples of a reflection. With `source`,
+		// tiles of that area of the layer are rendered instead, never its own texture.
 		class TexturedBackgroundPass : public SceneNode
 		{
 			friend class TileMap;
 
 		public:
-			// With `withAlpha`, the texture keeps where the tiles are transparent, as a tile menu needs it
+			// With `withAlpha`, the texture stays transparent where the tiles are, needed by a tile menu
 			TexturedBackgroundPass(TileMap* owner, std::int32_t layerIndex, bool drawsIndices, const Recti& source = {}, bool withAlpha = false)
 				: _owner(owner), _layerIndex(layerIndex), _source(source), _imageRevision(0), _drawsIndices(drawsIndices), _withAlpha(withAlpha),
 					_alreadyRendered(false)
@@ -1169,7 +1147,7 @@ namespace Jazz2::Tiles
 			~TexturedBackgroundPass() override;
 
 			void Initialize();
-			// Draws the texture again, after the tiles of the layer changed, `false` if it needs a pass of another size
+			// Draws the texture again after the tiles changed, returns `false` if it needs a pass of a different size
 			bool Invalidate();
 
 			bool OnDraw(RenderQueue& renderQueue) override;
@@ -1182,26 +1160,26 @@ namespace Jazz2::Tiles
 			std::unique_ptr<Viewport> _view;
 			std::unique_ptr<Camera> _camera;
 			SmallVector<std::unique_ptr<RenderCommand>, 0> _renderCommands;
-			// The texture of its own of the layer, still indexed, and the revision of the pixels it was made of
+			// Own texture of the layer (still indexed), and the revision of the pixels it was created from
 			std::unique_ptr<Texture> _image;
 			std::uint32_t _imageRevision;
 			bool _drawsIndices;
 			bool _withAlpha;
 			bool _alreadyRendered;
 
-			// The size of the texture the pass renders
+			// Returns the size of the rendered texture
 			Vector2i GetTargetSize() const;
 		};
 #endif
 
 		ITileMapOwner* _owner;
 		std::int32_t _sprLayerIndex;
-		// The layers read from the level come first, see TileMapLayer::ChangedTiles
+		// Layers loaded from the level come first, see TileMapLayer::ChangedTiles
 		std::int32_t _loadedLayerCount;
 		bool _loadFailed = false;
 		TileMapViewOptions _viewOptions;
-		// Images drawn in place of the layer being drawn, see TileMapViewOptions::LayerOverride, and the areas of it drawn
-		// as tiles with them
+		// Images drawn in place of the current layer (see TileMapViewOptions::LayerOverride), and its areas still
+		// drawn as tiles
 		SmallVector<TileMapLayerImage, 0> _layerImages;
 		SmallVector<Recti, 0> _layerTileAreas;
 		PitType _pitType;
@@ -1209,32 +1187,32 @@ namespace Jazz2::Tiles
 		SmallVector<TileSetPart, 2> _tileSets;
 		SmallVector<TileMapLayer, 0> _layers;
 		SmallVector<RollbackTile, 0> _sprLayerForRollback;
-		/// Whether a checkpoint was ever taken. Not implied by @ref _sprLayerForRollback being non-empty --- a
-		/// level without a single destructible tile has an empty (but valid) checkpoint.
+		/// Whether a checkpoint was ever taken. @ref _sprLayerForRollback can't tell, it's empty (but valid) if the
+		/// level has no destructible tile.
 		bool _hasRollbackCheckpoint;
 		SmallVector<AnimatedTile, 0> _animatedTiles;
-		// Per animation of the level itself, the one derived from it for x-ray layers (see GetXRayUnmaskedAnimation()),
-		// `0` if none was derived. Empty until the first one is
+		// For each animation of the level, the one derived from it for x-ray layers (see GetXRayUnmaskedAnimation()),
+		// or `0` if there's none. Empty until the first one is derived.
 		SmallVector<std::int32_t, 0> _xrayUnmaskedAnims;
 		SmallVector<Vector2i, 0> _activeCollapsingTiles;
-		// Frames per frame of a collapse animation, by tile index, only for tiles that collapse
+		// Number of frames each frame of a collapse animation is shown for, only for collapsing tiles
 		struct CollapseFramePeriod {
 			std::int32_t TileIndex;
 			std::uint8_t Frames;
 		};
 		SmallVector<CollapseFramePeriod, 0> _collapseFramePeriods;
-		// The original's 8 ticks per frame of a collapse without an FPS
+		// Used if a collapsing tile has no FPS, equals 8 ticks of the original game
 		static constexpr std::uint8_t DefaultCollapseFramePeriod = 7;
 		float _collapsingTimer;
 		std::uint32_t _animatedTilesOffset;
-		// Kept so the atlas can be repacked once the level's tile usage is known (see PruneTilesetAtlas())
+		// Kept so the atlas can be repacked once the used tiles are known (see PruneTilesetAtlas())
 		String _tileSetPath;
 		std::uint16_t _captionTileId;
-		// Whether any tile's graphics or mask was overridden by the level - such an atlas must not be repacked,
-		// the rebuild would silently revert the overrides
+		// Whether the level overrode graphics or mask of any tile. Such an atlas must not be repacked, or the
+		// overrides would be lost.
 		bool _tilesOverridden;
-		// Whether the main tileset was loaded without its atlas (masks only), because the atlas is built once
-		// the level's tile usage is known (see PruneTilesetAtlas())
+		// Whether the main tileset was loaded without its atlas (masks only), which is built later (see
+		// PruneTilesetAtlas())
 		bool _diffuseDeferred;
 		BitArray _triggerState;
 		BitArray _triggerStateForRollback;
@@ -1250,17 +1228,17 @@ namespace Jazz2::Tiles
 
 		SmallVector<DestructibleDebris, 0> _debrisList;
 		SmallVector<std::unique_ptr<RenderCommand>, 0> _renderCommands;
-		/// Instance-block uniforms of the correspondingly indexed pooled command. Resolving them by name costs
-		/// a linear scan of the block, which at one command per visible tile dominated the layer build - they
-		/// only have to be looked up again when a pool slot's shader changes (see @ref RentRenderCommand).
+		/// Uniforms of the pooled command at the same index. Finding them by name needs a linear scan, which used to
+		/// take most of the time with one command per tile, so it's done only when the shader of the command changes
+		/// (see @ref RentRenderCommand).
 		SmallVector<TileCommandUniforms, 0> _renderCommandUniforms;
 		std::int32_t _renderCommandsCount;
-		/// Highest number of commands rented in one frame since the pool was last trimmed, and how many frames
-		/// ago that was. Only the memory-constrained consoles trim (see @ref OnEndFrame()).
+		/// Highest number of commands rented in one frame since the pool was last trimmed, and how many frames ago
+		/// that was. Used only on consoles with limited memory (see @ref OnEndFrame()).
 		std::int32_t _renderCommandsPeak;
 		std::int32_t _renderCommandsPeakAge;
-		/// A row of the shared palette that layers of a renderer of a palette of their own are drawn through, which of them
-		/// and its parameter, whether its colors are premultiplied by their alpha, and the frame it was last used in
+		/// Row of the shared palette used by layers whose renderer needs its own palette (given by the type and its
+		/// parameter)
 		struct LayerPaletteRow
 		{
 			std::int32_t PaletteOffset;
@@ -1274,16 +1252,17 @@ namespace Jazz2::Tiles
 		SmallVector<std::unique_ptr<std::uint32_t[]>, 0> _additionalPalettes;
 
 #if defined(TILEMAP_USE_SINGLE_DRAW)
-		// Per-frame pools for aggregated meshes, replacing the per-tile and per-particle commands. One vertex buffer
-		// is filled per drawn tile layer and per debris group; each mesh is then split into chunks that individually
-		// fit the shared array buffer limit (64 KB), so a mesh emits one command per chunk (usually just one). Both
-		// pools grow on demand and reset in OnEndFrame(); host vertex pointers reference the buffers until the render
-		// queue is flushed, so a buffer is never reused within a frame (across viewports the counts simply keep growing).
+		// Per-frame pools for merged meshes, used instead of one command per tile and particle. Each drawn layer and
+		// debris group has its own vertex buffer. It's split into chunks that fit the shared array buffer (64 KB),
+		// with one command per chunk (usually just one). Both pools grow on demand and reset in OnEndFrame().
+		//
+		// Commands point to the buffers until the render queue is flushed, so a buffer is never reused within a
+		// frame, not even for another viewport.
 		SmallVector<SmallVector<float, 0>, 0> _meshVertices;
 		SmallVector<std::unique_ptr<RenderCommand>, 0> _meshCommands;
 
-		/// One texture chunk of the atlas of a tile set. The chunks of all tile sets are numbered one after another, the
-		/// first one of each at its @ref TileSetPart::MeshSlotBase, a layer mesh has a vertex buffer for each it uses.
+		/// One texture chunk of a tile set atlas. Chunks of all tile sets are numbered one after another, starting at
+		/// @ref TileSetPart::MeshSlotBase of each set. A layer mesh has one vertex buffer for each slot it uses.
 		struct MeshSlot
 		{
 			TileSet* Set;
@@ -1297,13 +1276,12 @@ namespace Jazz2::Tiles
 
 		std::int32_t _meshVerticesCount = 0;
 		std::int32_t _meshCommandCount = 0;
-		/// Highest number of vertex buffers rented in one frame since the pool was last trimmed. Shares the age
-		/// counter of the command pool, as both are trimmed together (see @ref OnEndFrame()).
+		/// Highest number of vertex buffers rented in one frame since the pool was last trimmed. It's trimmed
+		/// together with the command pool, so they share the age counter (see @ref OnEndFrame()).
 		std::int32_t _meshVerticesPeak = 0;
 
-		/// One accumulated batch of debris quads - everything a particle carries outside the vertex stream, so
-		/// particles that agree on all of it share a single draw (a death burst is one sprite at one depth, hence
-		/// one group for the whole effect)
+		/// Batch of debris quads that have everything outside the vertex stream in common, so they can share a single
+		/// draw. A death burst is usually just one group (one sprite at one depth).
 		struct DebrisMeshGroup
 		{
 			Texture* DiffuseTexture;
@@ -1316,8 +1294,8 @@ namespace Jazz2::Tiles
 		SmallVector<DebrisMeshGroup, 4> _debrisMeshGroups;
 
 #	if defined(TILEMAP_DEBRIS_RECORDS)
-		/// Records of the particles that share a draw (see @ref DebrisMeshGroup), rebuilt by every
-		/// @ref UpdateDebris(). An empty group keeps its buffer for reuse.
+		/// Records of particles that share a draw (see @ref DebrisMeshGroup), rebuilt by every @ref UpdateDebris().
+		/// Empty groups keep their buffer for reuse.
 		struct DebrisRecordGroup
 		{
 			Texture* DiffuseTexture;
@@ -1332,10 +1310,9 @@ namespace Jazz2::Tiles
 #	endif
 
 #	if defined(TILEMAP_GROUP_MESH_BY_TILE)
-		/// One visible tile of the layer currently being built, held back so the layer can be emitted grouped by
-		/// the atlas slot its tiles sample instead of in screen order (see @ref DrawLayer()). Everything the
-		/// RDP's packed tile record takes (see `RHI::RDP::TileRecord`) plus the grouping key, so nothing has to
-		/// be recomputed - the two integer divisions the texel position costs would run again per tile otherwise.
+		/// Visible tile of the current layer, held back until the layer can be emitted grouped by atlas slot (see
+		/// @ref DrawLayer()). It has everything needed for `RHI::RDP::TileRecord` and the grouping key, so the texel
+		/// position (two integer divisions) isn't computed again.
 		struct MeshTileEntry
 		{
 			float X, Y;
@@ -1349,14 +1326,13 @@ namespace Jazz2::Tiles
 			bool Animated;				//< An animated tile: never cached, resolved every frame
 		};
 
-		/// Ceiling on the tiles one layer's mesh is grouped over, set by the width of @ref _meshTileOrder. A
-		/// viewport of a tile layer is a few hundred cells; beyond this the layer is emitted ungrouped instead.
+		/// Maximum number of tiles in a grouped layer, given by the type of @ref _meshTileOrder. Larger layers are
+		/// emitted ungrouped, but a viewport usually shows only a few hundred tiles.
 		constexpr static std::uint32_t MaxGroupedMeshTiles = 65535;
 
-		/// Held-back tiles of the layer being built, reused across layers and frames (a layer's worth of cells,
-		/// so a few KB at the peak)
+		/// Held-back tiles of the current layer, reused across layers and frames (a few KB at most)
 		SmallVector<MeshTileEntry, 0> _meshTileEntries;
-		/// Indices into @ref _meshTileEntries in grouped order, and the counting-sort buckets that produce them
+		/// Indices into @ref _meshTileEntries in grouped order, and counting-sort buckets used to create them
 		SmallVector<std::uint16_t, 0> _meshTileOrder;
 		SmallVector<std::uint16_t, 0> _meshTileBuckets;
 
@@ -1365,8 +1341,9 @@ namespace Jazz2::Tiles
 #	endif
 #endif
 
-		// The texture a textured layer or a reflection layer is drawn with, or one of the two parts of the sprite layer a tile menu
-		// takes (see LayerRendererType::TileMenu), made only for the layers that need one (see UpdateTexturedLayers())
+		// Texture used by a textured layer or a reflection, or one of the two parts of the sprite layer used by a
+		// tile menu (see LayerRendererType::TileMenu). Created only for layers that need it (see
+		// UpdateTexturedLayers()).
 		struct LayerPass {
 			std::int32_t LayerIndex;
 			Recti Source;
@@ -1375,27 +1352,26 @@ namespace Jazz2::Tiles
 			std::unique_ptr<TexturedBackgroundPass> Pass;
 		};
 		SmallVector<LayerPass, 0> _layerPasses;
-		// Passes no layer needs anymore, kept until the frame that may still draw with them is over (see OnEndFrame())
+		// Passes no layer needs anymore, kept until the end of the frame that may still use them (see OnEndFrame())
 		SmallVector<std::unique_ptr<TexturedBackgroundPass>, 0> _retiredLayerPasses;
-		// The revision of the sprite palette the textured backgrounds were drawn in, they're drawn again when it changes
+		// Revision of the sprite palette used by textured backgrounds, they're drawn again when it changes
 		std::uint32_t _texturedPaletteRevision = 0;
-		// Whether a layer is keyed (see HasChromaKeyLayers()), the colors of the textured layers have to stay exact then, so
-		// they're neither dithered nor filtered (see UpdateTexturedLayers())
+		// Whether any layer is keyed (see HasChromaKeyLayers()). Textured layers are then neither dithered nor
+		// filtered, because their colors have to stay exact (see UpdateTexturedLayers()).
 		bool _hasKeyedLayers = false;
-		// The last revision given to a texture of its own of a layer, see TileMapLayer::TextureRevision
+		// Last value assigned to TileMapLayer::TextureRevision
 		std::uint32_t _lastTextureRevision = 0;
-		// Whether the passes were set up with the viewports already, a layer that becomes the textured background later needs
-		// them set up again (see UpdateTexturedLayers())
+		// Whether the passes were already set up with the viewports. If a layer becomes the textured background
+		// later, they have to be set up again (see UpdateTexturedLayers()).
 		bool _viewportsInitialized = false;
 
 #if defined(TILEMAP_OPAQUE_COVERAGE)
 		/**
-			@brief Screen cells the sprite layer covers with fully opaque tiles this frame
+			@brief Screen cells covered by fully opaque tiles of the sprite layer in this frame
 
-			Rebuilt by DrawLayer() for the sprite layer, which OnDraw() draws first for that reason; the
-			layers behind it then skip every tile whose whole screen rectangle falls on covered cells (see
-			the note in DrawLayer). One bit per cell, a cell being one sprite-layer tile on screen - a
-			640x480 view walks 23x18 of them.
+			Rebuilt by DrawLayer() for the sprite layer, which is therefore drawn first in OnDraw(). Layers behind it
+			then skip every tile that lies completely on covered cells (see the note in DrawLayer()). There's one bit
+			per cell with the size of a sprite-layer tile, a 640x480 view has 23x18 of them.
 		*/
 		struct OpaqueCoverage {
 			static constexpr std::int32_t MaxCols = 32;
@@ -1409,22 +1385,23 @@ namespace Jazz2::Tiles
 		OpaqueCoverage _opaqueCoverage = {};
 #endif
 #if defined(WITH_RHI_SOFTWARE) || defined(DEATH_TARGET_N64) || (defined(TILEMAP_OPAQUE_COVERAGE) && defined(WITH_ANGELSCRIPT))
-		/// Whether every non-zero entry of the sprite palette is fully opaque, scanned once per OnDraw() (see DrawLayer())
+		/// Whether all non-zero entries of the sprite palette are fully opaque, checked once per OnDraw() (see
+		/// DrawLayer())
 		bool _spritePaletteOpaque = true;
 #endif
 
 #if defined(DEATH_TARGET_N64)
-		/// Bumped whenever a rebuilt coverage grid differs from the previous one (keys the culled layers' caches)
+		/// Incremented whenever the rebuilt coverage differs from the previous one, which invalidates caches of the
+		/// culled layers
 		std::uint32_t _coverageStamp = 0;
 
 		/**
-			@brief The static tiles of one layer's window, kept between frames
+			@brief Static tiles of a layer's window, kept between frames
 
-			See the note in DrawLayer(): a layer's visible window changes only every 32 pixels of its own
-			scroll, so its tiles are walked and their quads written once per window into a VBO the layer
-			owns, and the frames in between re-issue those commands under a new translation. Animated tiles
-			are excluded (recorded as cells and re-resolved every frame through the streaming path), and a
-			copy of the window's tile IDs detects destroyed or triggered tiles.
+			The window changes only every 32 pixels of the layer's own scroll, so its quads are written once into a
+			VBO owned by the layer, and then just drawn again with a new translation (see the note in DrawLayer()).
+			Animated tiles are stored as cells and resolved every frame in the streaming path. A copy of the tile IDs
+			is used to detect destroyed or triggered tiles.
 		*/
 		struct LayerMeshCache {
 			struct AnimatedCell {
@@ -1458,31 +1435,31 @@ namespace Jazz2::Tiles
 
 #if defined(TILEMAP_CACHE_LAYER_WINDOW)
 		/**
-			@brief The static tiles of one layer's window as seen by one viewport, kept between frames
+			@brief Static tiles of a layer's window in one viewport, kept between frames
 
-			See the note above `TILEMAP_CACHE_LAYER_WINDOW`. Keyed by the viewport too, because splitscreen
-			draws every layer once per viewport, each with a window of its own. The quads are stored relative
-			to the window's origin, so the frames in between only re-issue the commands under a new
-			translation. A copy of the window's tiles (ID, flags and alpha) detects destroyed, triggered or
-			script-placed tiles, and animated tiles are recorded as cells re-resolved every frame.
+			See the note above `TILEMAP_CACHE_LAYER_WINDOW`. Each viewport has its own cache, because splitscreen
+			draws every layer once per viewport with a different window. Quads are relative to the window's origin, so
+			they are just drawn again with a new translation. A copy of the tiles (ID, flags and alpha) is used to
+			detect destroyed, triggered or script-placed tiles. Animated tiles are stored as cells and resolved every
+			frame.
 		*/
 		struct LayerWindowCache {
 			struct AnimatedCell {
 				std::uint16_t Xo, Yo;
 				std::int32_t LayoutIndex;
 			};
-			// A part of a chunk no longer than one draw, with a VBO of its own, a window seen from far away has more
-			// quads of a chunk than one draw takes
+			// Part of a chunk that fits into one draw, with its own VBO. A window seen from far away can have more
+			// quads than one draw takes.
 			struct Piece {
 				std::unique_ptr<RenderCommand> Command;
 				std::uint32_t CapacityQuads = 0;
 				std::uint32_t QuadCount = 0;
 			};
-			// The quads of one mesh slot, see TileMap::MeshSlot
+			// Quads of one mesh slot, see TileMap::MeshSlot
 			struct Chunk {
 				SmallVector<Piece, 1> Pieces;
-				// Host copy the VBOs of the pieces are uploaded from, one after another. Kept as long as the VBOs
-				// themselves, because without buffer mapping a whole VBO is uploaded from it (see Geometry::CommitVertices())
+				// Host copy the VBOs of all pieces are uploaded from. Kept as long as the VBOs, because without
+				// buffer mapping a whole VBO is uploaded from it (see Geometry::CommitVertices()).
 				SmallVector<float, 0> Vertices;
 				const Texture* DiffuseTexture = nullptr;
 				std::uint32_t QuadCount = 0;
@@ -1504,71 +1481,71 @@ namespace Jazz2::Tiles
 		/// Counts frames for @ref LayerWindowCache::LastUsedFrame, advanced in @ref OnEndFrame()
 		std::uint32_t _layerWindowFrame = 0;
 
-		/** @brief Returns the window cache of a layer for the current viewport, reusing one that is no longer drawn */
+		/** @brief Returns the window cache of a layer for the current viewport, reuses one that is no longer drawn */
 		LayerWindowCache& GetLayerWindowCache(std::int32_t layerIndex);
-		/** @brief Returns `true` if the tiles under the window are the ones the cache was built from */
+		/** @brief Returns `true` if the tiles in the window are the same as when the cache was built */
 		bool LayerWindowUnchanged(const TileMapLayer& layer, const LayerWindowCache& cache, std::int32_t tileAbsY,
 			std::int32_t tileXs, std::int32_t tileYs) const;
 		/** @brief Uploads the window's quads collected in @ref LayerWindowCache::Chunk::Vertices, in pieces of one draw each */
 		void UploadLayerWindowCache(LayerWindowCache& cache);
-		/** @brief Appends the current frame of the window's animated tiles to the streamed meshes of the mesh slots */
+		/** @brief Appends current frames of the window's animated tiles to the streamed meshes of the mesh slots */
 		void AppendAnimatedWindowTiles(const TileMapLayer& layer, const LayerWindowCache& cache,
 			float originX, float originY, SmallVectorImpl<std::int32_t>& chunkVertices);
 
-		/** @brief Packs the parts of a layer tile its appearance depends on, for @ref LayerWindowCache::Window */
+		/** @brief Packs everything that affects the appearance of a layer tile, for @ref LayerWindowCache::Window */
 		static std::uint32_t PackWindowTile(const LayerTile& tile) {
 			return std::uint32_t(tile.TileID) | (std::uint32_t(std::uint8_t(tile.Flags)) << 16) | (std::uint32_t(tile.Alpha) << 24);
 		}
 #endif
 
-		// The layer is placed by `placementRect` (its parallax), and the tiles that cover `cullingRect` are drawn; the two
-		// are the same unless the view options say otherwise (see TileMapViewOptions)
+		// The layer is placed by `placementRect` (its parallax) and tiles covering `cullingRect` are drawn. Both are
+		// the same unless the view options say otherwise (see TileMapViewOptions).
 		void DrawLayer(RenderQueue& renderQueue, TileMapLayer& layer, const Rectf& cullingRect, const Rectf& placementRect, Vector2f viewCenter);
-		// Draws a textured background, a tile menu or a reflection as a whole, returns `false` if the layer is to be drawn as
-		// tiles instead (where its pass or its texture isn't there), `layerOffsets` are its draw offsets
+		// Draws a textured background, a tile menu or a reflection as a whole. Returns `false` if the layer should be
+		// drawn as tiles instead, because its pass or texture isn't available. `layerOffsets` are its draw offsets.
 		bool DrawTexturedLayer(RenderQueue& renderQueue, TileMapLayer& layer, const Rectf& cullingRect, const Rectf& placementRect,
 			Vector2f viewCenter, Vector2f layerOffsets);
-		// Draws the images the view options draw in place of tiles of a layer (see TileMapViewOptions::LayerOverride), whose
-		// tile (0, 0) is at `layerOrigin` of the view, returns `true` if there are any - the tiles are then drawn only in the
-		// areas of `_layerTileAreas`
+		// Draws images in place of the tiles of a layer (see TileMapViewOptions::LayerOverride), `layerOrigin` is the
+		// position of its tile (0, 0) in the view. Returns `true` if there are any, tiles are then drawn only in
+		// `_layerTileAreas`.
 		bool DrawLayerImages(RenderQueue& renderQueue, const TileMapLayer& layer, LayerRendererType rendererType, const Vector4f& layerColor,
 			const Rectf& cullingRect, Vector2f layerOrigin);
-		// Returns the color of a tinted layer, whose description keeps a palette index in red and the strength in alpha
+		// Returns the color of a tinted layer, its description has a palette index in red and the strength in alpha
 		static Vector4f ResolveTintColor(const Vector4f& description);
-		// Returns the palette offset a layer of a palette-shifted, an alpha map or a palette mapping renderer is drawn through
-		// now, 0 (the sprite palette) if there's nothing to change or no row of the palette is free; premultiplied for a layer
-		// that is screened or multiplied, which is drawn through a row even if nothing else changes
+		// Returns the palette offset used to draw a layer with a palette-shifted, alpha map or palette mapping
+		// renderer, or 0 (the sprite palette) if nothing changes or no row is free. Layers that are screened or
+		// multiplied are `premultiplied`, which needs a row even if nothing else changes.
 		std::int32_t AcquireLayerPalette(LayerRendererType type, std::uint8_t param, bool premultiplied = false);
-		// Gives back the rows of the layer palettes no layer was drawn with in this frame or the one before, all of them with `all`
+		// Releases palette rows not used by any layer in this or the previous frame, or all of them with `all`
 		void ReleaseLayerPalettes(bool all);
-		// With `keyed`, a textured background gets the variant of its shader that's drawn translucent or keyed (see
-		// LayerBlend), if there is one, and with `plus` a sky or a tunnel the one in the perspective of JJ2+ (see
-		// LayerDescription::HasPlusPerspective())
+		// With `keyed`, a textured background gets the translucent or keyed variant of its shader if there is one
+		// (see LayerBlend). With `plus`, a sky or a tunnel gets the variant with the perspective of JJ2+ (see
+		// LayerDescription::HasPlusPerspective()).
 		RenderCommand* RentRenderCommand(LayerRendererType type, bool indexed = false, TileCommandUniforms** uniforms = nullptr, bool keyed = false,
 			bool plus = false);
 #if defined(TILEMAP_USE_SINGLE_DRAW)
-		// Appends one tile's two triangles (6 vertices, 8 floats each: position.xy, texcoords.xy, color.rgba) to a
-		// layer mesh buffer. Color is (1,1,1,alpha); the layer tint is applied via the command's instance color.
+		// Appends two triangles of one tile to a layer mesh (6 vertices, 8 floats each: position.xy, texcoords.xy,
+		// color.rgba). The color is (1,1,1,alpha), the layer tint is applied by the instance color of the command.
 		static void AppendTileQuad(SmallVector<float, 0>& vertices, float x, float y, float size,
 			float texScaleX, float texBiasX, float texScaleY, float texBiasY, float alpha);
-		// Appends one particle's two triangles in the same layout, with its rotation, scale and frame offset already
-		// folded into the four corners - the quad the sprite shader would have synthesized from its model matrix
+		// Appends two triangles of one particle in the same layout, its rotation, scale and frame offset are already
+		// applied to the corners
 		static void AppendDebrisQuad(SmallVector<float, 0>& vertices, const DestructibleDebris& debris);
 #	if defined(TILEMAP_DEBRIS_RECORDS)
-		// Appends the packed record of one particle to the group it draws with
+		// Appends the packed record of one particle to its group
 		void AppendDebrisRecord(const DestructibleDebris& debris);
 #	endif
-		// Rents a mesh vertex buffer from the per-frame pool and returns its index (the pool can reallocate, so
-		// callers hold indices rather than pointers)
+		// Rents a mesh vertex buffer from the per-frame pool. Returns its index instead of a pointer, because the
+		// pool can reallocate.
 		std::int32_t RentMeshVertices();
-		// Emits an accumulated mesh as one or more render commands (split into <=64 KB chunks), translated by
-		// `translation` (the vertices are usually in world space already)
+		// Emits a mesh as one or more render commands (split into chunks up to 64 KB), moved by `translation` (the
+		// vertices are usually in world space already)
 		void EmitMesh(RenderQueue& renderQueue, SmallVector<float, 0>& vertices, const Texture& texture, bool indexed,
 			std::uint16_t paletteOffset, const Vector4f& color, std::uint16_t depth, RenderCommand::Type type, bool additiveBlending,
 			Vector2f translation = Vector2f(0.0f, 0.0f));
 #endif
 #if defined(TILEMAP_HEAT_TILES)
-		/** @brief Tiles of the heat effect of the layer being drawn, accumulated into one mesh per texture */
+		/** @brief Tiles with the heat effect in the current layer, merged into one mesh per texture */
 		struct HeatMeshGroup {
 			const Texture* DiffuseTexture;
 			bool Indexed;
@@ -1576,29 +1553,30 @@ namespace Jazz2::Tiles
 		};
 
 		SmallVector<HeatMeshGroup, 2> _heatMeshGroups;
-		/// A pool of their own, so the commands of the ordinary layers never get the shader of the heat
+		/// Separate pool, so commands of ordinary layers never get the heat shader
 		SmallVector<std::unique_ptr<RenderCommand>, 0> _heatMeshCommands;
 		std::int32_t _heatMeshCommandCount = 0;
-		/// Game ticks of the original (70 a second) the heat has run for, modulo a whole turn of its table (128)
+		/// How long the heat effect has run, in ticks of the original game (70 per second), modulo one period of its
+		/// table (128)
 		float _heatTicks = 0.0f;
 
-		/** @brief Returns `true` if a tile is drawn with the heat effect, an animated one by the frame it shows now */
+		/** @brief Returns `true` if a tile is drawn with the heat effect, an animated tile is checked by its current frame */
 		bool IsHeatTile(const LayerTile& tile) const;
-		/** @brief Appends a tile of the heat effect (resolved to a single frame) to the heat mesh, returns `false` if it can't be drawn so */
+		/** @brief Appends a tile with the heat effect (resolved to a single frame) to the heat mesh, returns `false` if it can't be drawn this way */
 		bool AppendHeatTile(std::int32_t tileId, LayerTileFlags flags, float alpha, float x, float y);
-		/** @brief Emits the heat meshes accumulated for the layer being drawn */
+		/** @brief Emits heat meshes of the current layer */
 		void EmitHeatMeshes(RenderQueue& renderQueue, const Vector4f& color, std::uint16_t depth, std::uint16_t paletteOffset);
 #endif
 #if defined(TILEMAP_LAYER_EFFECTS)
-		/** @brief What a group of the tiles of a special layer is drawn as */
+		/** @brief How a group of tiles of a special layer is drawn */
 		enum class EffectMeshKind : std::uint8_t {
-			Unmasked,		//< The current frame of x-ray tiles outside the mask, as an ordinary layer mesh - with no mask in this frame
-			XRay,			//< That frame and the mask frame of x-ray tiles, chosen per pixel by the mask (12-float vertices)
-			Blur,			//< Tiles of a blur-behind layer, the amount of blur behind them
+			Unmasked,		//< Current frame of x-ray tiles as an ordinary layer mesh, if there is no mask in this frame
+			XRay,			//< Current frame and mask frame of x-ray tiles, chosen per pixel by the mask (12-float vertices)
+			Blur,			//< Tiles of a blur-behind layer, they give the amount of blur behind them
 			ChromaKey		//< Tiles of a chroma key layer, drawn where the scene behind them has the key color
 		};
 
-		/** @brief Tiles of a special layer accumulated into one mesh, one per texture and kind */
+		/** @brief Tiles of a special layer merged into one mesh, one per texture and kind */
 		struct EffectMeshGroup {
 			const Texture* DiffuseTexture;
 			bool Indexed;
@@ -1606,111 +1584,113 @@ namespace Jazz2::Tiles
 			std::int32_t VerticesIndex;
 		};
 
-		/** @brief Which special layer @ref DrawLayer() is drawing */
+		/** @brief Type of the special layer drawn by @ref DrawLayer() */
 		enum class EffectLayerType : std::uint8_t {
-			None,			//< An ordinary one
-			XRay,			//< A layer of @ref LayerRendererType::XRay
-			BlurBehind,		//< A layer of @ref LayerRendererType::BlurBehind
-			ChromaKey		//< A layer of tiles of @ref LayerBlend::ChromaKey
+			None,			//< Ordinary layer
+			XRay,			//< Layer of @ref LayerRendererType::XRay
+			BlurBehind,		//< Layer of @ref LayerRendererType::BlurBehind
+			ChromaKey		//< Layer of tiles with @ref LayerBlend::ChromaKey
 		};
 
-		/** @brief The special layer @ref DrawLayer() is drawing */
+		/** @brief State of the special layer drawn by @ref DrawLayer() */
 		struct EffectLayerState {
 			EffectLayerType Type = EffectLayerType::None;
 			LayerEffectsTarget* Target = nullptr;
 			std::uint16_t Depth = 0;
 			bool MaskAvailable = false;
-			// The color of the palette a chroma key layer is drawn over
+			// Palette color a chroma key layer is drawn over
 			Vector3f KeyColor;
-			// The blend mode a layer of tiles is mixed with what is behind it by instead of the key (see LayerBlend::Darken)
+			// Blend mode of a layer of tiles used instead of the key (see LayerBlend::Darken)
 			float BlendMode;
 		};
 
-		/** @brief A column of the window of the blur layer being walked: the last row it had a reflective tile in, and that tile's mirror line */
+		/** @brief Column of the window of the current blur layer: the last row with a reflective tile, and the mirror line of that tile */
 		struct ReflectionColumn {
 			std::int32_t Row;
 			float AxisY;
 		};
 
 		EffectLayerState _effectLayer;
-		// Sprites are drawn keyed, see RequestKeyedSprites()
+		// Whether sprites are drawn keyed, see RequestKeyedSprites()
 		bool _keyedSprites = false;
-		// What the owner was last told the special layers need, see NotifyLayerEffectsChanged(), -1 if never
+		// What the owner was last told about needs of the special layers, see NotifyLayerEffectsChanged(), -1 if
+		// never
 		std::int32_t _notifiedLayerEffects = -1;
-		// The owner is told at the end of the frame, see OnEndFrame()
+		// Whether to notify the owner at the end of the frame, see OnEndFrame()
 		bool _layerEffectsChanged = false;
 		SmallVector<EffectMeshGroup, 4> _effectMeshGroups;
 		SmallVector<ReflectionColumn, 0> _reflectionColumns;
-		/// A pool of their own, so the commands of the ordinary layers never see the third texture these bind
+		/// Separate pool, so commands of ordinary layers never see the third texture used here
 		SmallVector<std::unique_ptr<RenderCommand>, 0> _effectMeshCommands;
 		std::int32_t _effectMeshCommandCount = 0;
-		/// The same for the reflection, one command for each viewport it's drawn in
+		/// Separate pool for reflections, one command per viewport
 		SmallVector<std::unique_ptr<RenderCommand>, 0> _reflectionCommands;
 		std::int32_t _reflectionCommandCount = 0;
-		/// The quad that dithers what is behind the sprite layer, one command for each viewport
+		/// Quads that dither the scene behind the sprite layer, one command per viewport
 		SmallVector<std::unique_ptr<RenderCommand>, 0> _backgroundDitherCommands;
 		std::int32_t _backgroundDitherCommandCount = 0;
 
-		/** @brief Prepares drawing of a special layer, returns `false` if it can't be drawn in the current viewport at all */
+		/** @brief Prepares drawing of a special layer, returns `false` if it can't be drawn in the current viewport */
 		bool BeginEffectLayer(const TileMapLayer& layer, EffectLayerType type);
-		/** @brief Appends an x-ray tile at the given position, returns `false` if it is no x-ray tile and is drawn as usual */
+		/** @brief Appends an x-ray tile at the given position, returns `false` if it isn't an x-ray tile and should be drawn as usual */
 		bool AppendXRayTile(const LayerTile& tile, float x, float y);
-		/** @brief Appends a tile (resolved to a single frame) to the mesh of the given kind, a blur one with the mirror line of its reflection */
+		/** @brief Appends a tile (resolved to a single frame) to the mesh of a given kind, @p axisY is the mirror line of a blur tile */
 		void AppendEffectTile(EffectMeshKind kind, std::int32_t tileId, LayerTileFlags flags, float alpha, float x, float y, float axisY = 0.0f);
-		/** @brief Appends one tile of a blur layer, the 9-float vertex of `TileMapMeshBlur` (the tile-layer mesh layout plus the mirror line) */
+		/** @brief Appends one tile of a blur layer with 9-float vertices of `TileMapMeshBlur` (layout of a layer mesh and the mirror line) */
 		static void AppendBlurTileQuad(SmallVector<float, 0>& vertices, float x, float y, float size,
 			float texScaleX, float texBiasX, float texScaleY, float texBiasY, float alpha, float axisY);
-		/** @brief Returns `true` if a tile has a reflection, and the first visible row of it */
+		/** @brief Returns `true` if a tile has a reflection, and its first visible row */
 		bool IsTileReflective(std::int32_t tileId, std::int32_t& topRow);
 		/**
-			@brief Returns the mirror line of the reflection a tile of the blur layer being walked belongs to
+			@brief Returns the mirror line of the reflection for a tile of the current blur layer
 
-			The first visible row of the topmost tile of the uninterrupted column of reflective tiles above it, in the
-			coordinates of @p tileTopY - which is where the tile is drawn. Inherited from the row above in the window,
-			looked up in the layout above it for the first tile of a run in the window.
+			It's the first visible row of the topmost tile in the uninterrupted column of reflective tiles above it,
+			in the coordinates of @p tileTopY (where the tile is drawn). It's taken from the previous row of the
+			window, or found in the layout above the window for the first tile of a run.
 		*/
 		float GetReflectionAxis(const TileMapLayer& layer, std::int32_t tileX, std::int32_t tileY, std::int32_t column,
 			std::int32_t row, std::int32_t tileId, float tileTopY);
-		/** @brief Returns the vertex buffer of the mesh group for the given texture and kind, renting it if needed */
+		/** @brief Returns the vertex buffer of the mesh group for a given texture and kind, rents it if needed */
 		std::int32_t GetEffectMeshGroup(const Texture* texture, bool indexed, EffectMeshKind kind);
-		/** @brief Emits the meshes accumulated for the current special layer */
+		/** @brief Emits meshes of the current special layer */
 		void EmitEffectMeshes(RenderQueue& renderQueue, const Vector4f& color, std::uint16_t depth);
 		/** @brief Emits one x-ray or blur mesh, split into as many commands as the shared buffers need */
 		void EmitEffectMesh(RenderQueue& renderQueue, SmallVector<float, 0>& vertices, const Texture& texture, bool indexed,
 			EffectMeshKind kind, const Vector4f& color, std::uint16_t depth);
-		/** @brief Resolves a tile to its texture and the scale and bias of its quad's texture coordinates */
+		/** @brief Resolves a tile to its texture, and scale and bias of its texture coordinates */
 		bool ResolveTileQuad(std::int32_t tileId, LayerTileFlags flags, Texture*& texture, bool& indexed,
 			float& texScaleX, float& texBiasX, float& texScaleY, float& texBiasY);
-		/** @brief Derives the animations the x-ray tiles of a layer show outside the mask, see @ref GetXRayUnmaskedAnimation() */
+		/** @brief Derives animations shown outside the mask by x-ray tiles of a layer, see @ref GetXRayUnmaskedAnimation() */
 		void PrepareXRayLayer(const TileMapLayer& layer);
-		/** @brief Draws a reflection layer below its horizon, inside @p area of the view, with its @p texture moved by @p shift of its pixels */
+		/** @brief Draws a reflection layer below its horizon inside @p area of the view, with its @p texture moved by @p shift pixels */
 		void DrawReflection(RenderQueue& renderQueue, const Rectf& cullingRect, const Rectf& area, const TileMapLayer& layer, Texture* texture, Vector2f shift);
-		/** @brief Draws what is behind the sprite layer again in the colors of the 16-bit renderer of JJ2+, see @ref DitheringScope::BehindSprites */
+		/** @brief Draws the scene behind the sprite layer again in colors of the 16-bit renderer of JJ2+, see @ref DitheringScope::BehindSprites */
 		void DrawBackgroundDither(RenderQueue& renderQueue, const Rectf& cullingRect);
-		/** @brief Tells the owner about the passes the special layers need, only when they changed since it was last told */
+		/** @brief Notifies the owner about the passes needed by special layers, only if they changed since the last time */
 		void NotifyLayerEffectsChanged();
 #else
-		/** @brief Turns the animated tiles of an x-ray layer into what they show outside the mask, see @ref LayerRendererType::XRay */
+		/** @brief Replaces animated tiles of an x-ray layer with what they show outside the mask, see @ref LayerRendererType::XRay */
 		void ReduceXRayLayer(TileMapLayer& layer);
 #endif
 		/**
-			@brief Returns the animation an x-ray tile shows outside the mask, deriving it if needed
+			@brief Returns the animation shown by an x-ray tile outside the mask, derives it if needed
 
-			All frames of a given animation of three or more frames but the last one, which is the mask frame. Appended
-			to @ref _animatedTiles, so it plays as the level's own animations do. Returns `-1` for an animation that is
-			itself derived.
+			It has all frames of a given animation with at least three frames, except the last one, which is the mask.
+			It's appended to @ref _animatedTiles, so it plays like the level's own animations. Returns `-1` if the
+			given animation is itself derived.
 		*/
 		std::int32_t GetXRayUnmaskedAnimation(std::int32_t animIndex);
 
 #if defined(TILEMAP_PACKED_TILE_RECORDS)
-		// Emits a layer mesh buffer of packed tile records (see `TILEMAP_PACKED_TILE_RECORDS`) as one or more
-		// point-list render commands
+		// Emits a layer mesh of packed tile records (see `TILEMAP_PACKED_TILE_RECORDS`) as one or more point-list
+		// render commands
 		void EmitTileRecords(RenderQueue& renderQueue, SmallVector<float, 0>& records, const Texture& texture, bool indexed,
 			const Vector4f& color, std::uint16_t depth);
 #endif
 
 		void SaveTileForRollback(std::uint32_t tileIndex, const LayerTile& tile);
-		// Makes room for `count` tiles before the animated tiles, moving their IDs, returns `false` if the tile IDs aren't there
+		// Makes room for `count` tiles before the animated tiles by moving their IDs, returns `false` if there aren't
+		// enough tile IDs
 		bool ReserveStaticTiles(std::int32_t count);
 
 		static void WriteLayerTile(Stream& dest, const LayerTile& tile);
@@ -1724,36 +1704,36 @@ namespace Jazz2::Tiles
 		void UpdateDebris(float timeMult);
 		void DrawDebris(RenderQueue& renderQueue);
 
-		// Draws a textured layer inside `area` of the view, its horizon, center or vanishing point a fraction of `reference`
-		// (both from the top left of the view), its texture moved by `x` and `y`
+		// Draws a textured layer inside `area` of the view, its texture is moved by `x` and `y`. The horizon, center
+		// or vanishing point is a fraction of `reference`. Both rectangles are relative to the top left of the view.
 		void RenderTexturedBackground(RenderQueue& renderQueue, const Rectf& cullingRect, Vector2f viewCenter, TileMapLayer& layer,
 			Texture& texture, const Rectf& area, const Rectf& reference, float x, float y);
-		// Draws a tile menu inside `area` of the view, its three layers turning and zooming around a point of `reference`
+		// Draws a tile menu inside `area` of the view, its three layers turn and zoom around a point of `reference`
 		// (see LayerRendererType::TileMenu)
 		void DrawMenuBackground(RenderQueue& renderQueue, const Rectf& cullingRect, const TileMapLayer& layer, const Rectf& area, const Rectf& reference);
-		// Makes a pass for each layer that needs one and removes those no layer needs anymore, after a renderer type changed
+		// Creates passes for layers that need one and removes those no longer needed, after a renderer type changed
 		void UpdateTexturedLayers();
-		// Returns the texture of the pass of a layer, or of an area of it, `nullptr` if it has none yet
+		// Returns the texture of the pass of a layer (or its area), `nullptr` if there's none yet
 		Texture* GetLayerPassTarget(std::int32_t layerIndex, bool drawsIndices, const Recti& source = {}) const;
-		// Size of the texture a textured layer is drawn with in pixels, its own or the tiles at its top left
+		// Returns the size of the texture of a textured layer in pixels, either its own or the tiles at its top left
 		static Vector2i GetLayerTextureSize(const TileMapLayer& layer);
 
 		TileSet* ResolveTileSet(std::int32_t& tileId);
-		// The same, with the first mesh slot of the tile set, see MeshSlot
+		// Also returns the first mesh slot of the tile set, see MeshSlot
 		TileSet* ResolveTileSet(std::int32_t& tileId, std::int32_t& meshSlotBase);
 #if defined(TILEMAP_USE_SINGLE_DRAW)
-		// Numbers the texture chunks of the tile sets, see MeshSlot
+		// Assigns numbers to texture chunks of all tile sets, see MeshSlot
 		void UpdateMeshSlots();
 #endif
 		static void FillAnimatedTile(AnimatedTile& animTile, const Formats::AnimatedTileRecord& record);
 		std::int32_t ResolveTileID(const LayerTile& tile) const;
-		// Drops the tile set added last if there are too many tiles with it
+		// Drops the last added tile set if there are too many tiles with it
 		void LimitExtraTileSets();
-		/** @brief Loads the whole atlas of the main tileset if it was deferred, see @ref _diffuseDeferred */
+		/** @brief Loads the whole atlas of the main tileset if it was deferred (see @ref _diffuseDeferred) */
 		void LoadDeferredDiffuse();
-		// Makes a layer of no tiles, not drawn, see AddLayer()
+		// Initializes an empty, hidden layer, see AddLayer()
 		bool InitializeLayer(TileMapLayer& layer, Vector2i size, const LayerDescription& description);
-		// The caches are kept by the index of a layer, they'd show another one after the layers changed places or contents
+		// Has to be called when layers change their order or contents, because the caches are stored by layer index
 		void InvalidateLayerCaches();
 	};
 }

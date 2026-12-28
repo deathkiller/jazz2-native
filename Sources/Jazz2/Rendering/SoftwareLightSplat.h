@@ -6,6 +6,15 @@
 #include <cmath>
 #include <cstdint>
 
+#if defined(DEATH_TARGET_XBOX)
+#	include <xmmintrin.h>
+#elif defined(DEATH_TARGET_XBOX360)
+#	include <altivec.h>
+#	undef vector
+#	undef pixel
+#	undef bool
+#endif
+
 namespace Jazz2::Rendering::SoftwareLighting
 {
 	/**
@@ -119,6 +128,120 @@ namespace Jazz2::Rendering::SoftwareLighting
 			tableReady = true;
 		}
 		return table;
+	}
+#endif
+
+#if defined(DEATH_TARGET_XBOX)
+	/**
+	 * @brief Adds the falloff of a light to a part of a row, four texels at once
+	 *
+	 * The first texel is @p dx from the centre in units of the far radius. `sqrtps` of the Pentium III takes 56
+	 * cycles and blocks the unit, so the distance comes from the estimate of its reciprocal (12 bits) and one Newton step.
+	 */
+	inline void SplatFalloff(float* row, std::int32_t count, float dx, float invRLm, float dySq, float invDenom,
+		float intensity, float brightness)
+	{
+		const __m128 one = _mm_set1_ps(1.0f);
+		const __m128 rowTerm = _mm_set1_ps(dySq);
+		const __m128 scale = _mm_set1_ps(invDenom);
+		const __m128 amount = _mm_setr_ps(intensity, brightness, intensity, brightness);
+		const __m128 step = _mm_set1_ps(invRLm * 4.0f);
+		__m128 dxs = _mm_add_ps(_mm_set1_ps(dx), _mm_mul_ps(_mm_setr_ps(0.0f, 1.0f, 2.0f, 3.0f), _mm_set1_ps(invRLm)));
+		for (; count > 0; count -= 4, row += 8) {
+			const __m128 distSq = _mm_max_ps(_mm_add_ps(_mm_mul_ps(dxs, dxs), rowTerm), _mm_set1_ps(1.0e-12f));
+			const __m128 estimate = _mm_rsqrt_ps(distSq);
+			const __m128 rough = _mm_mul_ps(distSq, estimate);
+			const __m128 dist = _mm_mul_ps(_mm_mul_ps(_mm_set1_ps(0.5f), rough),
+				_mm_sub_ps(_mm_set1_ps(3.0f), _mm_mul_ps(rough, estimate)));
+			const __m128 t = _mm_min_ps(_mm_max_ps(_mm_mul_ps(_mm_sub_ps(one, dist), scale), _mm_setzero_ps()), one);
+			const __m128 strength = _mm_mul_ps(_mm_mul_ps(t, t), t);
+			dxs = _mm_add_ps(dxs, step);
+
+			// Texels are only 8-byte aligned, two halves are faster than `movups`
+			__m64* const texels = reinterpret_cast<__m64*>(row);
+			const __m128 low = _mm_mul_ps(_mm_unpacklo_ps(strength, strength), amount);
+			const __m128 low2 = _mm_add_ps(_mm_loadh_pi(_mm_loadl_pi(low, texels), texels + 1), low);
+			_mm_storel_pi(texels, low2);
+			if (count == 1) {
+				break;
+			}
+			_mm_storeh_pi(texels + 1, low2);
+			if (count == 2) {
+				break;
+			}
+			const __m128 high = _mm_mul_ps(_mm_unpackhi_ps(strength, strength), amount);
+			const __m128 high2 = _mm_add_ps(_mm_loadh_pi(_mm_loadl_pi(high, texels + 2), texels + 3), high);
+			_mm_storel_pi(texels + 2, high2);
+			if (count == 3) {
+				break;
+			}
+			_mm_storeh_pi(texels + 3, high2);
+		}
+	}
+#elif defined(DEATH_TARGET_XBOX360)
+	/**
+	 * @brief Adds the falloff of a light to a part of a row, four texels at once
+	 *
+	 * The first texel is @p dx from the centre in units of the far radius. The square root of the scalar unit blocks
+	 * the in-order core for dozens of cycles, so the distance comes from the estimate of its reciprocal (12 bits) and
+	 * one Newton step.
+	 */
+	inline void SplatFalloff(float* row, std::int32_t count, float dx, float invRLm, float dySq, float invDenom,
+		float intensity, float brightness)
+	{
+		if (count <= 0) {
+			return;
+		}
+		// Passed through the memory at once, a load that follows a store to the same line has to wait for it
+		alignas(16) const float params[8] = { dx, invRLm, dySq, invDenom, intensity, brightness, 0.0f, 0.0f };
+		const __vector float params1 = vec_ld(0, params), params2 = vec_ld(16, params);
+		const __vector float zero = (__vector float)vec_splat_u32(0);
+		const __vector float one = vec_ctf(vec_splat_u32(1), 0);
+		const __vector float half = vec_ctf(vec_splat_u32(1), 1);
+		const __vector float three = vec_ctf(vec_splat_u32(3), 0);
+		const __vector float four = vec_ctf(vec_splat_u32(4), 0);
+		const __vector float tiny = { 1.0e-12f, 1.0e-12f, 1.0e-12f, 1.0e-12f };
+		const __vector float invRadius = vec_splat(params1, 1);
+		const __vector float rowTerm = vec_splat(params1, 2);
+		const __vector float scale = vec_splat(params1, 3);
+		const __vector float amount = vec_mergeh(vec_splat(params2, 0), vec_splat(params2, 1));
+
+		// Vectors have to be aligned, but texels are only 8-byte aligned, so there can be one that is left out
+		std::int32_t first = std::int32_t((reinterpret_cast<std::uintptr_t>(row) >> 3) & 1);
+		row -= first * 2;
+		count += first;
+		const __vector float indices = { 0.0f, 1.0f, 2.0f, 3.0f };
+		__vector float dxs = vec_madd(vec_sub(indices, vec_ctf(vec_splats(first), 0)), invRadius, vec_splat(params1, 0));
+		const __vector float step = vec_madd(invRadius, four, zero);
+
+		for (; count > 0; count -= 4, row += 8) {
+			const __vector float distSq = vec_max(vec_madd(dxs, dxs, rowTerm), tiny);
+			const __vector float estimate = vec_rsqrte(distSq);
+			const __vector float rough = vec_madd(distSq, estimate, zero);
+			const __vector float dist = vec_madd(vec_madd(half, rough, zero), vec_nmsub(rough, estimate, three), zero);
+			const __vector float t = vec_min(vec_max(vec_madd(vec_sub(one, dist), scale, zero), zero), one);
+			const __vector float strength = vec_madd(vec_madd(t, t, zero), t, zero);
+			dxs = vec_add(dxs, step);
+
+			const __vector float low = vec_madd(vec_mergeh(strength, strength), amount, vec_ld(0, row));
+			if (first == 0 && count >= 2) {
+				vec_st(low, 0, row);
+			} else {
+				// Only one of the two texels belongs to the light
+				vec_ste(low, first * 8, row);
+				vec_ste(low, first * 8 + 4, row);
+				first = 0;
+			}
+			if (count > 2) {
+				const __vector float high = vec_madd(vec_mergel(strength, strength), amount, vec_ld(16, row));
+				if (count >= 4) {
+					vec_st(high, 16, row);
+				} else {
+					vec_ste(high, 16, row);
+					vec_ste(high, 20, row);
+				}
+			}
+		}
 	}
 #endif
 
@@ -412,6 +535,16 @@ namespace Jazz2::Rendering::SoftwareLighting
 				}
 				continue;
 			}
+#endif
+#if defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
+			SplatFalloff(row, cs - x, ((float)x - cx) * invRLm, invRLm, dySq, invDenom, intensity, brightness);
+			row += (cs - x) * 2;
+			for (x = cs; x <= ce; x++, row += 2) {
+				row[0] += intensity;
+				row[1] += brightness;
+			}
+			SplatFalloff(row, xe + 1 - x, ((float)x - cx) * invRLm, invRLm, dySq, invDenom, intensity, brightness);
+			continue;
 #endif
 			float fx = (float)x;
 #pragma GCC unroll 4

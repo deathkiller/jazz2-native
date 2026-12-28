@@ -947,3 +947,22 @@ void* memset(void* dst, int value, size_t n)
 	__asm__ __volatile__ ("rep stosb" : "+D"(d), "+c"(bytes) : "a"(pattern) : "memory");
 	return dst;
 }
+
+typedef unsigned int __attribute__((may_alias, aligned(1))) UnalignedDword;
+
+int memcmp(const void* a, const void* b, size_t n)
+{
+	const unsigned char* x = (const unsigned char*)a;
+	const unsigned char* y = (const unsigned char*)b;
+	while (n >= 4 && *(const UnalignedDword*)x == *(const UnalignedDword*)y) {
+		x += 4;
+		y += 4;
+		n -= 4;
+	}
+	for (; n > 0; x++, y++, n--) {
+		if (*x != *y) {
+			return (*x < *y ? -1 : 1);
+		}
+	}
+	return 0;
+}

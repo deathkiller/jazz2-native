@@ -288,9 +288,47 @@ namespace nCine::RHI::GX
 		return (_texObjValid ? &_texObj : nullptr);
 	}
 
-	GXTexObj* GxTexture::EnsureBakedRgba(const std::uint32_t* paletteRow, std::uint32_t paletteRowIndex, std::uint32_t paletteGeneration, const void* palette)
+	void GxTexture::ReadTiledRgba8(std::int32_t x, std::int32_t y, std::uint8_t (&rgba)[4]) const
 	{
-		if (_pixels.empty() || _uploadFormat != PixelFormat::RG8 || paletteRow == nullptr) {
+		const std::int32_t tilesX = AlignUp(_width, 4) / 4;
+		const std::uint8_t* tile = _tiledStore + std::size_t((y >> 2) * tilesX + (x >> 2)) * 64;
+		const std::int32_t i = (y & 3) * 4 + (x & 3);
+		rgba[0] = tile[i * 2 + 1];
+		rgba[1] = tile[32 + i * 2 + 0];
+		rgba[2] = tile[32 + i * 2 + 1];
+		rgba[3] = tile[i * 2 + 0];
+	}
+
+	const std::uint32_t* GxTexture::GetPaletteEntries(std::int32_t offset, std::uint32_t (&scratch)[256]) const
+	{
+		if (_uploadFormat != PixelFormat::RGBA8 || _isRenderTarget || offset < 0 || offset > _width * _height - 256) {
+			return nullptr;
+		}
+		if (!_pixels.empty()) {
+			return reinterpret_cast<const std::uint32_t*>(_pixels.data()) + offset;
+		}
+		if (_tiledStore == nullptr) {
+			return nullptr;
+		}
+
+		std::int32_t x = offset % _width;
+		std::int32_t y = offset / _width;
+		for (std::int32_t i = 0; i < 256; i++) {
+			// The bytes go back in the order they were uploaded in, so an entry is the same value as in the linear store
+			std::uint8_t rgba[4];
+			ReadTiledRgba8(x, y, rgba);
+			std::memcpy(&scratch[i], rgba, sizeof(rgba));
+			if (++x == _width) {
+				x = 0;
+				y++;
+			}
+		}
+		return scratch;
+	}
+
+	GXTexObj* GxTexture::EnsureBakedRgba(const GxTexture* palette, std::int32_t paletteOffset, std::uint32_t paletteGeneration)
+	{
+		if (_pixels.empty() || _uploadFormat != PixelFormat::RG8 || palette == nullptr) {
 			return nullptr;
 		}
 		const std::uint32_t currentFrame = GxDevice::GetFrameCounter();
@@ -309,7 +347,7 @@ namespace nCine::RHI::GX
 
 		BakedSlot* slot = nullptr;
 		for (std::int32_t i = 0; i < BakedSlotCount; i++) {
-			if (_bakedSlots[i].Valid && _bakedSlots[i].PaletteRow == paletteRowIndex && _bakedSlots[i].Palette == palette) {
+			if (_bakedSlots[i].Valid && _bakedSlots[i].PaletteOffset == paletteOffset && _bakedSlots[i].Palette == palette) {
 				if (_bakedSlots[i].PaletteGeneration == paletteGeneration && _bakedSlots[i].ContentVersion == _contentVersion) {
 					_bakedSlots[i].LastUsedFrame = currentFrame;
 					return &_bakedSlots[i].TexObj;
@@ -318,6 +356,13 @@ namespace nCine::RHI::GX
 				break;
 			}
 		}
+
+		std::uint32_t scratch[256];
+		const std::uint32_t* paletteRow = palette->GetPaletteEntries(paletteOffset, scratch);
+		if (paletteRow == nullptr) {
+			return nullptr;
+		}
+
 		if (slot == nullptr) {
 			for (std::int32_t i = 0; i < BakedSlotCount; i++) {
 				if (!_bakedSlots[i].Valid) {
@@ -377,7 +422,7 @@ namespace nCine::RHI::GX
 		GX_InvalidateTexAll();
 
 		slot->Valid = true;
-		slot->PaletteRow = paletteRowIndex;
+		slot->PaletteOffset = paletteOffset;
 		slot->PaletteGeneration = paletteGeneration;
 		slot->ContentVersion = _contentVersion;
 		slot->LastUsedFrame = currentFrame;
@@ -538,16 +583,15 @@ namespace nCine::RHI::GX
 		} else if (_tiledStore != nullptr && _bytesPerPixel > 0) {
 			// De-tiled from the only store kept, the inverse of WriteTiledRect()
 			const bool isCi8 = (_uploadFormat == PixelFormat::R8 && !_isRenderTarget);
-			const std::int32_t tilesX = (isCi8 ? AlignUp(_width, 8) / 8 : AlignUp(_width, 4) / 4);
+			const std::int32_t tilesX = AlignUp(_width, 8) / 8;
 			std::uint8_t* dst = static_cast<std::uint8_t*>(pixels);
 			for (std::int32_t y = 0; y < _height; y++) {
 				for (std::int32_t x = 0; x < _width; x++, dst += _bytesPerPixel) {
 					if (isCi8) {
 						dst[0] = _tiledStore[std::size_t((y >> 2) * tilesX + (x >> 3)) * 32 + std::size_t((y & 3) * 8 + (x & 7))];
 					} else {
-						const std::uint8_t* tile = _tiledStore + std::size_t((y >> 2) * tilesX + (x >> 2)) * 64;
-						const std::int32_t i = (y & 3) * 4 + (x & 3);
-						const std::uint8_t rgba[4] = { tile[i * 2 + 1], tile[32 + i * 2 + 0], tile[32 + i * 2 + 1], tile[i * 2 + 0] };
+						std::uint8_t rgba[4];
+						ReadTiledRgba8(x, y, rgba);
 						std::memcpy(dst, rgba, std::size_t(_bytesPerPixel));
 					}
 				}

@@ -38,6 +38,17 @@
 // Handle of the DMA object that covers the whole memory, it's created by pbkit
 #define DMA_WHOLE_MEMORY 3
 
+// Commands are handed over to the GPU after this many dwords
+#define PUSH_KICK_SIZE 512
+
+// The vertex arrays of the hardware the only used vertex format needs
+#define ATTRIBUTE_POSITION 0
+#define ATTRIBUTE_COLOR 3
+#define ATTRIBUTE_TEXTURE0 9
+#define VERTEX_SIZE (6 * sizeof(GLfloat))
+// One command can draw only this many vertices, so more of them have to follow each other
+#define MAX_VERTICES_PER_COMMAND 256
+
 // The same bits pbgl sets in pbgl.c
 #define DEFAULT_CONTROL0 (NV097_SET_CONTROL0_TEXTURE_PERSPECTIVE_ENABLE | NV097_SET_CONTROL0_STENCIL_WRITE_ENABLE)
 
@@ -52,6 +63,57 @@ static GLuint _boundTexture;
 // Textures the GPU could still need, because something was drawn with them since the last time it had nothing to do. The
 // first one stands for all that are out of range.
 static GLboolean _usedTextures[RESERVED_TEXTURES];
+
+// Commands that were written, but the GPU doesn't know about them yet
+static uint32_t* _pushBegin;
+static uint32_t* _pushEnd;
+
+static const GLubyte* _vertexMemory;	// All vertices have to be in it
+static const GLubyte* _vertices;
+static GLboolean _vertexArraysSet;
+
+// Every pb_end() flushes the write-combining buffers of the memory controller and waits for it through uncached registers,
+// which takes much longer than writing of the few commands pbgl has between two of them. So pbgl is built with these functions
+// instead (see "Findpbgl.cmake") and the GPU gets more commands at once.
+
+uint32_t* XboxGlPushBegin(void)
+{
+	if (_pushEnd == NULL) {
+		_pushBegin = _pushEnd = pb_begin();
+	}
+	return _pushEnd;
+}
+
+static void FlushPush(void)
+{
+	if (_pushEnd != NULL) {
+		uint32_t* const end = _pushEnd;
+		_pushEnd = NULL;
+		if (end != _pushBegin) {
+			pb_end(end);
+		}
+	}
+}
+
+void XboxGlPushEnd(uint32_t* end)
+{
+	_pushEnd = end;
+	if (end - _pushBegin >= PUSH_KICK_SIZE) {
+		FlushPush();
+	}
+}
+
+int XboxGlPushBusy(void)
+{
+	FlushPush();
+	return pb_busy();
+}
+
+int XboxGlPushFinished(void)
+{
+	FlushPush();
+	return pb_finished();
+}
 
 static GLboolean* GetBoundTextureUsage(void)
 {
@@ -124,13 +186,18 @@ int XboxGlInitialize(int swapInterval)
 void XboxGlSwapBuffers(void)
 {
 	XboxGlBindFramebuffer(GL_FRAMEBUFFER, 0);
+	// Otherwise the GPU would start with the rest of the frame only after the vertical blank
+	FlushPush();
 	pbgl_swap_buffers();
 	memset(_usedTextures, 0, sizeof(_usedTextures));
+	_vertexArraysSet = GL_FALSE;
 }
 
 void* XboxGlAllocVertexMemory(unsigned int size)
 {
-	return pbgl_alloc(size);
+	void* const memory = pbgl_alloc(size);
+	_vertexMemory = (const GLubyte*)memory;
+	return memory;
 }
 
 void XboxGlGenFramebuffers(GLsizei count, GLuint* names)
@@ -214,7 +281,7 @@ void XboxGlBindFramebuffer(GLenum target, GLuint name)
 		return;
 	}
 
-	uint32_t* p = pb_begin();
+	uint32_t* p = XboxGlPushBegin();
 	// Everything has to be written before it's used as a texture, and the other way around
 	p = pb_push1(p, NV097_WAIT_FOR_IDLE, 0);
 	if (hasSurface) {
@@ -228,16 +295,17 @@ void XboxGlBindFramebuffer(GLenum target, GLuint name)
 		p = pb_push1(p, NV097_SET_SURFACE_PITCH, pitch | (pitch << 16));
 		p = pb_push1(p, NV097_SET_SURFACE_COLOR_OFFSET, tex->nv.addr);
 	}
-	pb_end(p);
+	XboxGlPushEnd(p);
 
 	if (hasSurface) {
 		pbgl.fb_width = tex->width;
 		pbgl.fb_height = tex->height;
 	} else {
+		FlushPush();
 		pb_target_back_buffer();
-		p = pb_begin();
+		p = XboxGlPushBegin();
 		p = pb_push1(p, NV097_SET_CONTROL0, DEFAULT_CONTROL0);
-		pb_end(p);
+		XboxGlPushEnd(p);
 		pbgl.fb_width = pb_back_buffer_width();
 		pbgl.fb_height = pb_back_buffer_height();
 	}
@@ -247,30 +315,48 @@ void XboxGlBindFramebuffer(GLenum target, GLuint name)
 void XboxGlInterleavedArrays(GLenum format, GLsizei stride, const GLvoid* pointer)
 {
 	// It's the only format used by the backend
-	if (format != GL_T2F_C4UB_V3F) {
-		return;
+	if (format == GL_T2F_C4UB_V3F && (stride == 0 || stride == VERTEX_SIZE)) {
+		_vertices = (const GLubyte*)pointer;
 	}
-	if (stride == 0) {
-		stride = 6 * sizeof(GLfloat);
-	}
+}
 
-	const GLubyte* const base = (const GLubyte*)pointer;
-	glEnableClientState(GL_VERTEX_ARRAY);
-	glEnableClientState(GL_COLOR_ARRAY);
-	// If it's already enabled, pbgl writes behind its list of arrays instead, which is where it has the flags of the first
-	// texture unit. Texturing couldn't be disabled then and everything without a texture was drawn with the last one.
-	if (!pbgl.tex[pbgl.active_tex_cl].varray.enabled) {
-		glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-	}
-	glTexCoordPointer(2, GL_FLOAT, stride, base);
-	glColorPointer(4, GL_UNSIGNED_BYTE, stride, base + 2 * sizeof(GLfloat));
-	glVertexPointer(3, GL_FLOAT, stride, base + 3 * sizeof(GLfloat));
+static uint32_t* PushVertexArray(uint32_t* p, uint32_t attribute, uint32_t type, uint32_t size, uint32_t offset)
+{
+	p = pb_push1(p, NV097_SET_VERTEX_DATA_ARRAY_FORMAT + attribute * 4, type | (size << 4) | (VERTEX_SIZE << 8));
+	return pb_push1(p, NV097_SET_VERTEX_DATA_ARRAY_OFFSET + attribute * 4, ((uint32_t)_vertexMemory + offset) & 0x03FFFFFF);
 }
 
 void XboxGlDrawArrays(GLenum mode, GLint first, GLsizei count)
 {
+	if (count <= 0) {
+		return;
+	}
+
 	*GetBoundTextureUsage() = GL_TRUE;
-	glDrawArrays(mode, first, count);
+	pbgl_state_flush();
+
+	uint32_t* p = XboxGlPushBegin();
+	if (!_vertexArraysSet) {
+		// They cover the whole memory, so they stay the same for all draws
+		_vertexArraysSet = GL_TRUE;
+		p = PushVertexArray(p, ATTRIBUTE_TEXTURE0, NV097_SET_VERTEX_DATA_ARRAY_FORMAT_TYPE_F, 2, 0);
+		p = PushVertexArray(p, ATTRIBUTE_COLOR, NV097_SET_VERTEX_DATA_ARRAY_FORMAT_TYPE_UB_OGL, 4, 2 * sizeof(GLfloat));
+		p = PushVertexArray(p, ATTRIBUTE_POSITION, NV097_SET_VERTEX_DATA_ARRAY_FORMAT_TYPE_F, 3, 3 * sizeof(GLfloat));
+	}
+	// The GPU could have already read the beginning of these vertices together with the previous ones
+	p = pb_push1(p, NV097_BREAK_VERTEX_BUFFER_CACHE, 0);
+	// Types of primitives are the same as in OpenGL, but zero is the end
+	p = pb_push1(p, NV097_SET_BEGIN_END, mode + 1);
+	uint32_t start = (uint32_t)(_vertices - _vertexMemory) / VERTEX_SIZE + first;
+	pb_push(p++, 0x40000000 | NV097_DRAW_ARRAYS, (count + MAX_VERTICES_PER_COMMAND - 1) / MAX_VERTICES_PER_COMMAND);
+	while (count > 0) {
+		const uint32_t batch = (count < MAX_VERTICES_PER_COMMAND ? count : MAX_VERTICES_PER_COMMAND);
+		*p++ = ((batch - 1) << 24) | start;
+		start += batch;
+		count -= batch;
+	}
+	p = pb_push1(p, NV097_SET_BEGIN_END, NV097_SET_BEGIN_END_OP_END);
+	XboxGlPushEnd(p);
 }
 
 void XboxGlBegin(GLenum mode)
@@ -329,19 +415,27 @@ void XboxGlClear(GLbitfield mask)
 		return;
 	}
 
-	uint32_t* p = pb_begin();
+	uint32_t* p = XboxGlPushBegin();
 	p = pb_push1(p, NV097_SET_CLEAR_RECT_HORIZONTAL, left | ((right - 1) << 16));
 	p = pb_push1(p, NV097_SET_CLEAR_RECT_VERTICAL, top | ((bottom - 1) << 16));
-	pb_end(p);
+	XboxGlPushEnd(p);
 	glClear(mask);
 }
 
 void XboxGlTexParameteri(GLenum target, GLenum name, GLint value)
 {
+	texture_t* const tex = pbgl.tex[pbgl.active_tex_sv].tex;
+	// It's set with every change of the texture, and pbgl would send everything about the texture to the GPU again
+	if (tex != NULL && ((name == GL_TEXTURE_MIN_FILTER && tex->gl.min_filter == (GLenum)value) ||
+			(name == GL_TEXTURE_MAG_FILTER && tex->gl.mag_filter == (GLenum)value) ||
+			(name == GL_TEXTURE_WRAP_S && tex->gl.wrap_s == (GLenum)value) ||
+			(name == GL_TEXTURE_WRAP_T && tex->gl.wrap_t == (GLenum)value))) {
+		return;
+	}
+
 	glTexParameteri(target, name, value);
 
 	// pbgl has just set the format again
-	texture_t* const tex = pbgl.tex[pbgl.active_tex_sv].tex;
 	if (tex != NULL && tex->gl.type == RENDER_TARGET_TYPE) {
 		SetRenderTargetFormat(tex);
 	}
@@ -349,20 +443,110 @@ void XboxGlTexParameteri(GLenum target, GLenum name, GLint value)
 
 void XboxGlBindTexture(GLenum target, GLuint name)
 {
+	const texture_t* const previous = pbgl.tex[pbgl.active_tex_sv].tex;
+	const GLenum previousFormat = (previous != NULL ? previous->gl.baseformat : 0);
+	const GLboolean texEnvChanged = pbgl.texenv_dirty;
 	_boundTexture = name;
 	glBindTexture(target, name);
+
+	// The texture environment depends only on the format of the texture
+	const texture_t* const tex = pbgl.tex[pbgl.active_tex_sv].tex;
+	if (previousFormat != 0 && tex != NULL && tex->allocated && tex->gl.baseformat == previousFormat) {
+		pbgl.texenv_dirty = texEnvChanged;
+	}
+}
+
+// Spreads bits of the value to the bits set in the mask
+static uint32_t DepositBits(uint32_t value, uint32_t mask)
+{
+	uint32_t result = 0;
+	for (uint32_t bit = 1; mask != 0; bit <<= 1) {
+		if (value & bit) {
+			result |= mask & (0 - mask);
+		}
+		mask &= mask - 1;
+	}
+	return result;
+}
+
+// pbgl does it byte by byte and works out the address of every one of them. Textures are in write-combined memory, so it's
+// also important to write whole 32 bytes at once, which are 4x2 texels.
+static void CopyToSwizzledTexture(const texture_t* texture, GLuint x, GLuint y, GLuint width, GLuint height, const uint32_t* src)
+{
+	const GLuint pitch = width;
+	uint32_t* const dst = (uint32_t*)texture->mips[0].data;
+	uint32_t maskX = 0, maskY = 0;
+	for (uint32_t size = 1, bit = 1; size < texture->width || size < texture->height; size <<= 1) {
+		if (size < texture->width) {
+			maskX |= bit;
+			bit <<= 1;
+		}
+		if (size < texture->height) {
+			maskY |= bit;
+			bit <<= 1;
+		}
+	}
+
+	if (texture->width >= 4 && texture->height >= 2 && ((x | width) & 3) == 0 && ((y | height) & 1) == 0) {
+		maskX &= ~7;
+		maskY &= ~7;
+		const uint32_t firstX = DepositBits(x >> 2, maskX);
+		uint32_t offsetY = DepositBits(y >> 1, maskY);
+		for (GLuint i = 0; i < height; i += 2) {
+			const uint32_t* row0 = src + i * pitch;
+			const uint32_t* row1 = row0 + pitch;
+			uint32_t offsetX = firstX;
+			for (GLuint j = 0; j < width; j += 4) {
+				uint32_t* const block = dst + (offsetX | offsetY);
+				block[0] = row0[0];
+				block[1] = row0[1];
+				block[2] = row1[0];
+				block[3] = row1[1];
+				block[4] = row0[2];
+				block[5] = row0[3];
+				block[6] = row1[2];
+				block[7] = row1[3];
+				row0 += 4;
+				row1 += 4;
+				offsetX = (offsetX - maskX) & maskX;
+			}
+			offsetY = (offsetY - maskY) & maskY;
+		}
+	} else {
+		const uint32_t firstX = DepositBits(x, maskX);
+		uint32_t offsetY = DepositBits(y, maskY);
+		for (GLuint i = 0; i < height; i++) {
+			uint32_t offsetX = firstX;
+			for (GLuint j = 0; j < width; j++) {
+				dst[offsetX | offsetY] = *src++;
+				offsetX = (offsetX - maskX) & maskX;
+			}
+			offsetY = (offsetY - maskY) & maskY;
+		}
+	}
 }
 
 void XboxGlTexImage2D(GLenum target, GLint level, GLint internalFormat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid* pixels)
 {
 	// pbgl keeps the memory of the texture if its size and format are the same
 	WaitForBoundTexture();
-	glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels);
+	glTexImage2D(target, level, internalFormat, width, height, border, format, type, NULL);
+	if (pixels != NULL) {
+		XboxGlTexSubImage2D(target, level, 0, 0, width, height, format, type, pixels);
+	}
 }
 
 void XboxGlTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const GLvoid* pixels)
 {
 	WaitForBoundTexture();
+
+	const texture_t* const tex = pbgl.tex[pbgl.active_tex_sv].tex;
+	if (tex != NULL && tex->allocated && tex->gl.type != RENDER_TARGET_TYPE && tex->gl.baseformat == GL_RGBA && tex->bytespp == 4 &&
+			level == 0 && format == GL_RGBA && type == GL_UNSIGNED_BYTE && pixels != NULL && x >= 0 && y >= 0 &&
+			width > 0 && height > 0 && x + width <= (GLint)tex->width && y + height <= (GLint)tex->height) {
+		CopyToSwizzledTexture(tex, x, y, width, height, (const uint32_t*)pixels);
+		return;
+	}
 	glTexSubImage2D(target, level, x, y, width, height, format, type, pixels);
 }
 

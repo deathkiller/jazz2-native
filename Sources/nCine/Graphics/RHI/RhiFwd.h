@@ -4,9 +4,8 @@
 
 #include <cstdint>
 
-// Compile-time RHI backend selection — exactly one backend is compiled into a binary. The OpenGL
-// family backend (OpenGL 3.3 core / OpenGL ES 3.0 / WebGL 2 / ANGLE) is the default when no
-// `WITH_RHI_*` macro is defined by the build.
+// Exactly one RHI backend is compiled into a binary. If the build defines no `WITH_RHI_*` macro, the OpenGL family
+// (OpenGL 3.3 core / OpenGL ES 3.0 / WebGL 2 / ANGLE) is used.
 #if !defined(WITH_RHI_GL) && !defined(WITH_RHI_D3D11) && !defined(WITH_RHI_VULKAN) && !defined(WITH_RHI_METAL) && \
 		!defined(WITH_RHI_SOFTWARE) && !defined(WITH_RHI_GX) && !defined(WITH_RHI_PICA) && !defined(WITH_RHI_PVR) && \
 		!defined(WITH_RHI_GU) && !defined(WITH_RHI_GS) && !defined(WITH_RHI_RDP) && \
@@ -14,61 +13,67 @@
 #	define WITH_RHI_GL
 #endif
 
+// Each backend below defines the flags that apply to it, and pipeline code guarded by a flag compiles only when it is
+// defined. There are two tiers:
+//  - Shader tier: runs the full bloom / lighting / combine / rescale chain (see `RHI_CAP_POSTPROCESSING` at the end)
+//  - Direct tier: has no usable programmable shaders, so the scene is drawn straight to the screen at the logical
+//    resolution and the device's lighting hook composites a lightmap computed on the CPU
+//
+// `RHI_CAP_SHADERS` - programmable shaders fast enough for full-screen post-processing.
+//
+// `RHI_CAP_FRAMEBUFFERS` - off-screen render targets. The direct tier needs them for textured backgrounds.
+//
+// `RHI_CAP_HEAVY_RESCALE_SHADERS` - the CleanEdge, SABR and Monochrome rescale filters are available. A backend that
+// compiles its shaders offline for a fixed profile may lack them, the menu then leaves those modes out.
+//
+// `RHI_CAP_TRANSPARENT_RENDER_TARGETS` - render targets keep alpha (one bit is enough), so whatever a pass leaves
+// undrawn stays see-through when the target is drawn over the scene. Without it, such a pass is drawn directly onto
+// the scene. The whole shader tier has it (the HUD overlay layer needs it), but some of the direct tier uses RGB565.
+//
+// `RHI_CAP_BATCHING` - sprites sharing a material can be merged into one draw, with per-instance data indexed in
+// a uniform block. Without it, `RenderResources::GetBatchedShader()` reports no batched shaders and `RenderBatcher`
+// collects nothing, which is still correct, just more draws. It is known at build time, so it is not a part of
+// `IRhiCapabilities`.
+//
+// `RHI_CAP_AUXILIARY_SWAPCHAINS` - the device can show a texture in another window through
+// `CreateAuxiliarySwapchain()`, `ResizeAuxiliarySwapchain()`, `PresentAuxiliaryTexture()` and
+// `DestroyAuxiliarySwapchain()` (see `RHI::AuxiliarySwapchainDesc`).
+//
+// `RHI_CAP_PALETTED_TEXTURES` - the hardware resolves R8 textures of palette indices through the palette under every
+// effect, so indexed images can be uploaded as they are. Otherwise, they are expanded to colors first.
+//
+// `RHI_CAP_STREAMING_TEXTURES` - the CPU can write texture storage in place, so content regenerated every frame
+// (the cinematics) needs no intermediate buffer.
+//
+// `RHI_LIGHTING_DARKEN_ONLY` - the CPU lightmap can only darken the scene, because its factors are clamped to 1.
+// A lightmap at the full ambient level then changes no pixel, so the compositor can skip it.
+//
+// `RHI_LIGHTING_LIT_SPANS` - the device wants to know which span of every lightmap row the lights reached, passed
+// through `SetPendingLightmapSpans()`. Everything outside holds the ambient level. A device that keeps its converted
+// lightmap between frames doesn't have to convert texels that were outside in the previous frame as well.
+//
+// `RHI_RENDER_TARGETS_BOTTOM_UP` - render targets store the row at clip-space y = -1 first (OpenGL only).
+//
+// Every backend renders TOP-DOWN, onto the screen and into render targets alike: clip-space y = +1 is the top edge,
+// the first row of a render target is the top one (sampled at v = 0, the same as in uploaded images), and viewport
+// and scissor rectangles are counted from the top-left corner. Cameras are therefore always Y-down. To achieve this
+// with `RHI_RENDER_TARGETS_BOTTOM_UP`, the engine flips clip-space Y of passes into render targets (see
+// `RenderResources::UpdateCameraUniforms()`), and OpenGL also converts viewport and scissor rectangles of passes onto
+// the screen (see `GLDevice::SetViewport()`).
+
 #if defined(WITH_RHI_GL)
 
-// Rendering capability flags of the selected backend. Pipeline code guarded by these compiles only when the
-// active backend advertises the capability. `RHI_CAP_SHADERS` means the backend has hardware programmable
-// shaders cheap enough to drive full-screen post-processing (the bloom Blur/Downsample/Combine chain, the
-// shader lighting compositing and the rescale/antialiasing passes); `RHI_CAP_FRAMEBUFFERS` means off-screen
-// render targets are available. The OpenGL family backend provides both.
-//
-// `RHI_CAP_HEAVY_RESCALE_SHADERS` means the heaviest of the shipped rescale filters - CleanEdge, SABR and
-// Monochrome - are actually available. They are ordinary shaders everywhere a compiler runs at load time or
-// targets a modern profile, so every such backend advertises this; a backend that compiles its shaders
-// OFFLINE against a fixed profile may find one rejected, which is a build-time fact its menu has to respect
-// (see the RSX arm). Anything gated on it must also be reachable without it - the modes simply disappear.
-// `RHI_CAP_BATCHING` means CPU-side batching works: many sprites that share a material are collected into
-// one draw whose per-instance data travels in a uniform block, and the backend must be able to run the
-// batched twin of a shader (which indexes that block) for it to be worth anything. A backend that leaves it
-// undefined never receives a batched shader at all - @ref RenderResources::GetBatchedShader reports none, so
-// @ref RenderBatcher collects nothing and every command is submitted on its own. Correct, just more draws.
-// It is a build-time fact everywhere (a shader profile either expresses the indexing or it does not), which
-// is why it lives here rather than among the runtime @ref IRhiCapabilities values.
-//
-// `RHI_CAP_TRANSPARENT_RENDER_TARGETS` means a render target keeps an alpha channel - a single bit of it is
-// enough - that the draws into it write and a later draw sampling the target blends by, so whatever a pass
-// leaves undrawn stays see-through where its texture is drawn over the scene. Every backend of the shader tier
-// has it (the HUD overlay layer is such a target); of the direct tier only those whose target surfaces carry
-// alpha do, as several render into RGB565 and have none. Without it, a pass meant to be composited over the
-// scene is drawn onto it directly instead.
-//
-// Every backend renders TOP-DOWN, the convention of Direct3D, Metal and the consoles: clip-space y = +1 is the
-// top edge of the viewport for a pass onto the screen and for a pass into a render target alike, the first row
-// of a render target is its top one - so a texture coordinate v = 0 samples the top of what was rendered,
-// exactly as it samples the first row of an uploaded image - and viewport and scissor rectangles are pixels of
-// the target counted from its top-left corner. Cameras are therefore Y-down wherever they render, and a pass
-// that renders into a texture uses the same projection as one that renders onto the screen.
-//
-// `RHI_RENDER_TARGETS_BOTTOM_UP` means the backend stores a render target the OpenGL way, with the row at
-// clip-space y = -1 first. The engine then flips clip-space Y of every pass that renders into one (see
-// RenderResources::UpdateCameraUniforms()), which lands the top of the pass on the first row after all; a pass
-// onto the screen needs no flip, since what is displayed is top-down already. OpenGL is the only family that
-// defines it - its window-space origin is the bottom-left corner - and it also converts the viewport and
-// scissor rectangles of a pass onto the screen (see GLDevice::SetViewport()).
+// OpenGL family, shader tier. Its window-space origin is the bottom-left corner.
 #define RHI_CAP_SHADERS
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_HEAVY_RESCALE_SHADERS
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
 #define RHI_RENDER_TARGETS_BOTTOM_UP
 #if !defined(RHI_GL_PROFILE_ES2)
-// ES2 has no uniform buffer objects to put the instance array in, and the batched programs' ESSL 100 form is
-// not even valid there (a "uint aMeshIndex" integer attribute), so that profile does not batch
+// ES2 has no uniform buffers, and batched shaders aren't even valid in ESSL 100 ("uint aMeshIndex" attribute)
 #	define RHI_CAP_BATCHING
 #endif
-// `RHI_CAP_AUXILIARY_SWAPCHAINS` means the device can show a texture in a window besides the main one through
-// `CreateAuxiliarySwapchain()`, `ResizeAuxiliarySwapchain()`, `PresentAuxiliaryTexture()` and
-// `DestroyAuxiliarySwapchain()` (see @ref RHI::AuxiliarySwapchainDesc). Desktop OpenGL copies it in a context of
-// that window sharing the objects of the main one, which OpenGL|ES and WebGL can't be relied on to provide.
+// Uses a context that shares objects with the main one, which can't be relied on in OpenGL|ES and WebGL
 #if !defined(RHI_GL_PROFILE_ES)
 #	define RHI_CAP_AUXILIARY_SWAPCHAINS
 #endif
@@ -98,9 +103,8 @@ namespace nCine::RHI::GL
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend. The render pipeline only refers
-	// to these aliases, so that additional backends only have to provide the same set of names with
-	// the same surface. This header only forward-declares them — include `Rhi.h` for the definitions.
+	// Backend-neutral names used by the render pipeline, every backend has to provide the same set with the same
+	// interface. They are only forward-declared here, include `Rhi.h` for the definitions.
 	using Device = RHI::GL::GLDevice;
 	using Texture = RHI::GL::GLTexture;
 	using Buffer = RHI::GL::GLBufferObject;
@@ -146,14 +150,11 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_SOFTWARE)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The software
-// backend has off-screen render targets (@ref RHI::Software::SwRenderTarget), so `RHI_CAP_FRAMEBUFFERS` is
-// defined; but its "shaders" are slow CPU-transpiled effects that must NOT drive full-screen post-processing,
-// so `RHI_CAP_SHADERS` is deliberately left undefined. The pipeline then skips the bloom chain, uses the cheap
-// no-shader lighting path and renders the scene directly to the screen buffer instead of through the shader
-// combine/rescale passes. Its render targets are 4-byte RGBA stores, so `RHI_CAP_TRANSPARENT_RENDER_TARGETS` is
-// defined. It takes the lit spans of `RHI_LIGHTING_LIT_SPANS` for another reason than the arm below: where the
-// reset value of the lightmap changes no pixel, the combine looks only at the texels inside them.
+// Software renderer, direct tier. `RHI_CAP_SHADERS` is left out on purpose: its "shaders" are effects transpiled for
+// the CPU, too slow for full-screen passes. Render targets are RGBA8, so they keep alpha.
+//
+// `RHI_LIGHTING_LIT_SPANS` has a different use here: if the ambient level changes no pixel, the combine looks only at
+// the texels inside the spans.
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_BATCHING
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
@@ -184,9 +185,7 @@ namespace nCine::RHI::Software
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend. The render pipeline only refers
-	// to these aliases, so that additional backends only have to provide the same set of names with
-	// the same surface. This header only forward-declares them — include `Rhi.h` for the definitions.
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::Software::SwDevice;
 	using Texture = RHI::Software::SwTexture;
 	using Buffer = RHI::Software::SwBuffer;
@@ -232,16 +231,12 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_GX)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The GX
-// backend (Nintendo GameCube/Wii "Flipper"/"Hollywood") is a fixed-function hardware backend: it has
-// off-screen render targets (EFB copy-out, needed by the textured-background passes), so
-// `RHI_CAP_FRAMEBUFFERS` is defined; but it has no programmable shaders, so `RHI_CAP_SHADERS` stays
-// undefined and the game runs the direct tier (scene straight to the screen at the logical resolution,
-// CPU lightmap composited by the device's lighting hook - the same tier as the software backend).
+// Nintendo GameCube/Wii ("Flipper"/"Hollywood"), fixed-function, direct tier. Render targets are EFB copies.
 //
-// `RHI_LIGHTING_DARKEN_ONLY` holds as on the PowerVR, the GE and the PICA200: the lightmap is an RGBA8 texture
-// of factors whose quantization clamps them to 255 (exactly one), modulated by a white vertex colour and
-// blended as dst * src, so a lightmap at the full ambient level would only multiply the scene by one.
+// `RHI_CAP_PALETTED_TEXTURES` is not defined yet: the hardware has such a format (CI8), but the backend reads it
+// through the palette only when the effect asks for it.
+//
+// `RHI_LIGHTING_DARKEN_ONLY`: RGBA8 factors are clamped to 255 (exactly 1) and blended as dst * src.
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_BATCHING
 #define RHI_LIGHTING_DARKEN_ONLY
@@ -271,7 +266,7 @@ namespace nCine::RHI::GX
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::GX::GxDevice;
 	using Texture = RHI::GX::GxTexture;
 	using Buffer = RHI::GX::GxBuffer;
@@ -317,29 +312,17 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_PICA)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The PICA
-// backend (Nintendo 3DS "PICA200" via citro3d) is a fixed-function hardware backend of the GX/GU kind: the GPU
-// renders into any tiled colour buffer in memory and a render target is a texture the display transfer never
-// touches, so off-screen render targets are available (needed by the textured-background passes) and
-// `RHI_CAP_FRAMEBUFFERS` is defined; but its fragment stage is six texture-combiner stages with no program
-// behind them (the one programmable stage, the vertex shader, is a passthrough here), so `RHI_CAP_SHADERS`
-// stays undefined and the game runs the direct tier (scene straight to the display at the logical
-// resolution, CPU lightmap composited by the device's lighting hook).
+// Nintendo 3DS ("PICA200" via citro3d), fixed-function, direct tier. The fragment stage is six texture combiners, and
+// the programmable vertex shader is only a passthrough. The GPU can render into any tiled color buffer in memory.
 //
-// `RHI_CAP_PALETTED_TEXTURES` is deliberately NOT defined: unlike the GE and the GX, the PICA200 has no
-// colour lookup table of any kind - its eight-bit formats are luminance and alpha - so an R8 texture of
-// palette indices has to be baked through its palette row into colour on the CPU before the GPU can sample
-// it, exactly the way the legacy GL backend and the other consoles' RG8 content already are.
+// `RHI_CAP_PALETTED_TEXTURES` is not defined: there is no color lookup table, so palette indices are converted to
+// colors on the CPU.
 //
-// `RHI_CAP_STREAMING_TEXTURES` is NOT defined either, for the GS's reason rather than the GL's: the PICA200
-// samples only TILED textures (8x8 blocks in Morton order), so there is no linear store a CPU writer could
-// fill row by row, and `PicaTexture::MapStreamingTexels()` always declines. The cinematics take the
-// copy-through-a-buffer path and the backend tiles each frame as it uploads it - one conversion pass over a
-// 320x200 frame, which the ARM11 does in well under a millisecond.
+// `RHI_CAP_STREAMING_TEXTURES` is not defined: only tiled textures can be sampled (8x8 blocks in Morton order), so
+// there is no linear storage to write to and `PicaTexture::MapStreamingTexels()` always fails. Cinematics are tiled
+// during upload instead, which takes well under 1 ms for a 320x200 frame.
 //
-// `RHI_LIGHTING_DARKEN_ONLY` holds as on the PowerVR and the GE: the lightmap is an RGBA4 texture of factors
-// that clamp to 15 (exactly one) and the blend multiplies the scene by it, so a lightmap at the full ambient
-// level would only multiply the scene by one.
+// `RHI_LIGHTING_DARKEN_ONLY`: RGBA4 factors are clamped to 15 (exactly 1) and the scene is multiplied by them.
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_BATCHING
 #define RHI_LIGHTING_DARKEN_ONLY
@@ -369,7 +352,7 @@ namespace nCine::RHI::PICA
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::PICA::PicaDevice;
 	using Texture = RHI::PICA::PicaTexture;
 	using Buffer = RHI::PICA::PicaBuffer;
@@ -415,34 +398,11 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_PVR)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The PVR
-// backend (Sega Dreamcast "PowerVR CLX2" via KallistiOS) is a fixed-function hardware backend: it has
-// off-screen render targets (the tile accelerator can render a scene into a texture, needed by the
-// textured-background passes), so `RHI_CAP_FRAMEBUFFERS` is defined; but it has no programmable shaders,
-// so `RHI_CAP_SHADERS` stays undefined and the game runs the direct tier (the same tier as the software
-// and GX backends: scene straight to the display at the logical resolution, CPU lightmap composited by
-// the device's lighting hook).
+// Sega Dreamcast ("PowerVR CLX2" via KallistiOS), fixed-function, direct tier. The tile accelerator can render a
+// scene into a texture, resolves palettes as a part of the texture read, and reads textures from addressable VRAM.
 //
-// `RHI_CAP_PALETTED_TEXTURES` means an R8 texture of palette indices is resolved through the palette by the
-// hardware itself, under every effect - on the PowerVR the lookup belongs to the texture read rather than to
-// a shader, so an image that is already indices can be uploaded as they are instead of being expanded to
-// colors first. The GX backend has the same hardware format (CI8) but only reads it through the palette when
-// the effect asks for it, so it does not advertise this yet.
-//
-// `RHI_CAP_STREAMING_TEXTURES` means a texture's storage can be written by the CPU in place, so content
-// that is regenerated every frame (the cinematics) can be produced straight into it instead of into a
-// buffer that is then copied twice - the tile accelerator reads textures out of ordinary video memory,
-// which is addressable, unlike a driver-owned object that has to be uploaded through an API.
-//
-// `RHI_LIGHTING_DARKEN_ONLY` means the CPU lightmap can only darken the scene: the device multiplies the
-// scene by per-texel factors its ARGB4444 store clamps to 1, so the brightening the shader path adds around
-// a light has nothing to show, and a lightmap at the full ambient level comes out as exactly 1 everywhere -
-// a multiply that changes no pixel, which the compositor can skip as a whole.
-//
-// `RHI_LIGHTING_LIT_SPANS` means the device keeps its converted lightmap texture from one frame to the next
-// and wants to know, through `SetPendingLightmapSpans()`, which span of every lightmap row the lights reached:
-// everything outside holds exactly the ambient level the compositor resets the map to, so a texel that was
-// outside in the previous frame as well already holds the right factor and is not converted again.
+// `RHI_LIGHTING_DARKEN_ONLY`: ARGB4444 factors are clamped to 1. The brightening that the shader path adds around
+// lights can't be shown.
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_PALETTED_TEXTURES
 #define RHI_CAP_STREAMING_TEXTURES
@@ -475,7 +435,7 @@ namespace nCine::RHI::PVR
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::PVR::PvrDevice;
 	using Texture = RHI::PVR::PvrTexture;
 	using Buffer = RHI::PVR::PvrBuffer;
@@ -521,29 +481,15 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_GU)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The GU
-// backend (PlayStation Portable "Allegrex GE" via PSPSDK) is a fixed-function hardware backend just like GX
-// and PVR: the GE can render into any 16/32-bit surface in memory and the draw target is nothing but a
-// pointer handed to sceGuDrawBufferList, so off-screen render targets are available (needed by the
-// textured-background passes) and `RHI_CAP_FRAMEBUFFERS` is defined; but it has no programmable shaders, so
-// `RHI_CAP_SHADERS` stays undefined and the game runs the direct tier (the same tier as the software, GX and
-// PVR backends: scene straight to the display at the logical resolution, CPU lightmap composited by the
-// device's lighting hook).
+// PlayStation Portable ("Allegrex GE" via PSPSDK), fixed-function, direct tier. The render target is just a pointer
+// passed to `sceGuDrawBufferList()`, so any 16/32-bit surface in memory can be used.
 //
-// `RHI_CAP_PALETTED_TEXTURES` means an R8 texture of palette indices is resolved through the palette by the
-// hardware itself, under every effect. The GE has exactly that in the form of the CLUT (GU_PSM_T8 plus
-// sceGuClutLoad), and the lookup belongs to the texture read rather than to any programmable stage, so the
-// meaning PVR gives this flag carries over verbatim - an image that is already indices can be uploaded as
-// they are instead of being expanded to colors first.
+// `RHI_CAP_PALETTED_TEXTURES`: resolved by the CLUT (`GU_PSM_T8` and `sceGuClutLoad()`).
 //
-// `RHI_CAP_STREAMING_TEXTURES` means a texture's storage can be written by the CPU in place, so content that
-// is regenerated every frame (the cinematics) can be produced straight into it. The GE reads textures out of
-// ordinary addressable memory (either main RAM or VRAM through sceGeEdramGetAddr), never out of a
-// driver-owned object, so this holds on the PSP as well.
+// `RHI_CAP_STREAMING_TEXTURES`: textures are read from addressable memory (main RAM, or VRAM through
+// `sceGeEdramGetAddr()`).
 //
-// `RHI_LIGHTING_DARKEN_ONLY` holds for the same reason as on the PowerVR: the lightmap is stored as 4444
-// factors that clamp to 15 (exactly one), so a lightmap at the full ambient level would only multiply the
-// scene by one.
+// `RHI_LIGHTING_DARKEN_ONLY`: 4444 factors are clamped to 15 (exactly 1).
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_PALETTED_TEXTURES
 #define RHI_CAP_STREAMING_TEXTURES
@@ -575,7 +521,7 @@ namespace nCine::RHI::GU
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::GU::GuDevice;
 	using Texture = RHI::GU::GuTexture;
 	using Buffer = RHI::GU::GuBuffer;
@@ -621,26 +567,22 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_LEGACYGL)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The legacy
-// GL backend drives the FIXED-FUNCTION half of OpenGL - immediate-mode arrays, the texture environment and
-// the 1.3 texture combiners - which is what MorphOS' TinyGL implements and what remains of a desktop GL in a
-// compatibility context. It belongs with PVR/GX/GU/GS/RDP rather than with the OpenGL backend: it consumes
-// the same transpiled `fixed_function` effect tables, and the combiners take the place of each console's
-// TEV. So `RHI_CAP_SHADERS` stays undefined and the game runs the direct tier (scene straight to the
-// drawable at the logical resolution, CPU lightmap composited by the device's lighting hook).
+// Fixed-function half of OpenGL, direct tier: immediate-mode arrays, the texture environment and OpenGL 1.3
+// combiners. This is what TinyGL on MorphOS implements and what is left of desktop OpenGL in a compatibility context.
+// It uses the same transpiled `fixed_function` effect tables as the consoles.
 //
-// `RHI_CAP_FRAMEBUFFERS` is defined because a render target is always reachable here - through a framebuffer
-// object where one works, and otherwise by rendering into the back buffer and copying the region into the
-// texture (see @ref RHI::LegacyGL::LegacyGlRenderTarget), which is a GL 1.1 operation.
+// `RHI_CAP_FRAMEBUFFERS`: uses a framebuffer object where it works, otherwise it renders into the back buffer and
+// copies the region into the texture, which needs only OpenGL 1.1 (see `RHI::LegacyGL::LegacyGlRenderTarget`).
 //
-// `RHI_CAP_PALETTED_TEXTURES` is NOT defined: the paletted-texture extension the consoles' CLUT hardware
-// corresponds to (GL_EXT_paletted_texture) was removed from every driver a long time ago and TinyGL never
-// had it, so an indexed image is baked through its palette row into RGBA8 before it is uploaded.
+// `RHI_CAP_PALETTED_TEXTURES` is not defined: drivers dropped GL_EXT_paletted_texture long ago and TinyGL never had
+// it, so indexed images are converted to RGBA8 before upload.
 //
-// `RHI_CAP_STREAMING_TEXTURES` is NOT defined either. A GL texture is a driver-owned object rather than
-// memory the CPU can write, so content that is regenerated every frame is uploaded like any other.
+// `RHI_CAP_STREAMING_TEXTURES` is not defined: textures are owned by the driver, the CPU can't write to them.
+//
+// `RHI_LIGHTING_DARKEN_ONLY`: RGBA8 factors are clamped to 1.
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_BATCHING
+#define RHI_LIGHTING_DARKEN_ONLY
 
 namespace nCine::RHI::LegacyGL
 {
@@ -667,7 +609,7 @@ namespace nCine::RHI::LegacyGL
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::LegacyGL::LegacyGlDevice;
 	using Texture = RHI::LegacyGL::LegacyGlTexture;
 	using Buffer = RHI::LegacyGL::LegacyGlBuffer;
@@ -713,30 +655,15 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_GS)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The GS
-// backend (PlayStation 2 "Graphics Synthesizer" via PS2SDK) is a fixed-function hardware backend just like
-// GX, PVR and GU: a render target is nothing but an address written into `FRAME.FBP`, so off-screen render
-// targets are available (needed by the textured-background passes) and `RHI_CAP_FRAMEBUFFERS` is defined; but
-// the GS has one texture function and one blend equation per draw and no programmable stage at all, so
-// `RHI_CAP_SHADERS` stays undefined and the game runs the direct tier (the same tier as the software, GX, PVR
-// and GU backends: scene straight to the display at the logical resolution, CPU lightmap composited by the
-// device's lighting hook).
+// PlayStation 2 ("Graphics Synthesizer" via PS2SDK), fixed-function, direct tier. It has one texture function and one
+// blend equation per draw. The render target is just an address written into `FRAME.FBP`.
 //
-// `RHI_CAP_PALETTED_TEXTURES` means an R8 texture of palette indices is resolved through the palette by the
-// hardware itself, under every effect. The GS has exactly that in `PSMT8` plus a CLUT selected per draw
-// through `TEX0.CBP`, and the lookup belongs to the texture read rather than to any programmable stage, so
-// the meaning PVR and GU give this flag carries over verbatim.
+// `RHI_CAP_PALETTED_TEXTURES`: resolved by `PSMT8` and a CLUT selected per draw through `TEX0.CBP`.
 //
-// `RHI_CAP_STREAMING_TEXTURES` is deliberately NOT defined, and this is the one place the GS differs from the
-// other fixed-function consoles. The flag promises that a texture's storage can be written by the CPU in
-// place, so content regenerated every frame (the cinematics) can be produced straight into it. The PowerVR
-// and the GE both read textures out of ordinary addressable memory, but the Graphics Synthesizer's local
-// memory has no host mapping whatsoever - every texel arrives through a GIF transfer - so there is no pointer
-// to hand out and `GsTexture::MapStreamingTexels()` always fails. Callers take the copy-through-a-buffer path
-// instead.
+// `RHI_CAP_STREAMING_TEXTURES` is not defined on purpose: local memory of the GS is not mapped for the CPU, every
+// texel arrives through a GIF transfer. `GsTexture::MapStreamingTexels()` always fails, so callers copy the data.
 //
-// `RHI_LIGHTING_DARKEN_ONLY` holds as on the PowerVR and the GE: the lightmap is stored as the attenuation
-// the blend subtracts, clamped at zero, so a lightmap at the full ambient level would subtract nothing.
+// `RHI_LIGHTING_DARKEN_ONLY`: the lightmap is stored as the attenuation subtracted by the blend, clamped at 0.
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_PALETTED_TEXTURES
 #define RHI_CAP_BATCHING
@@ -767,7 +694,7 @@ namespace nCine::RHI::GS
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::GS::GsDevice;
 	using Texture = RHI::GS::GsTexture;
 	using Buffer = RHI::GS::GsBuffer;
@@ -813,36 +740,22 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_RDP)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The RDP
-// backend (Nintendo 64 "Reality Display Processor" via libdragon's rdpq) is a fixed-function hardware
-// backend just like GX, PVR, GU and GS: a render target is nothing but a surface pointer handed to
-// rdpq_attach() - any RDRAM surface will do - so off-screen render targets are available (needed by the
-// textured-background passes) and `RHI_CAP_FRAMEBUFFERS` is defined; but the RDP's color combiner and
-// blender are configured per draw and there is no programmable stage at all, so `RHI_CAP_SHADERS` stays
-// undefined and the game runs the direct tier (the same tier as the software, GX, PVR, GU and GS
-// backends: scene straight to the display at the logical resolution, CPU lightmap composited by the
-// device's lighting hook).
+// Nintendo 64 ("Reality Display Processor" via rdpq from libdragon), fixed-function, direct tier. The color combiner
+// and the blender are configured per draw. Any RDRAM surface passed to `rdpq_attach()` can be a render target.
 //
-// `RHI_CAP_PALETTED_TEXTURES` means an R8 texture of palette indices is resolved through the palette by
-// the hardware itself, under every effect. The RDP has exactly that in CI8 texels resolved through the
-// TLUT in the upper half of TMEM (loaded per draw by the device from whatever palette texture the
-// material bound), and the lookup belongs to the texture read rather than to any programmable stage, so
-// the meaning PVR, GU and GS give this flag carries over verbatim.
+// `RHI_CAP_PALETTED_TEXTURES`: CI8 texels are resolved by the TLUT in the upper half of TMEM, which the device loads
+// per draw from the palette texture bound by the material.
 //
-// `RHI_CAP_STREAMING_TEXTURES` means a texture's storage can be written by the CPU in place, so content
-// that is regenerated every frame (the cinematics) can be produced straight into it. The RDP reads
-// textures out of ordinary RDRAM, which the CPU addresses directly (only a cache writeback separates the
-// two), so this holds on the Nintendo 64 as well - the cinematics' indexed frames decode straight into
-// their CI8 store.
+// `RHI_CAP_STREAMING_TEXTURES`: textures are in RDRAM, which the CPU can write to directly, only a cache writeback is
+// needed. Indexed frames of the cinematics are decoded straight into the CI8 storage.
 //
-// `RHI_CAP_TRANSPARENT_RENDER_TARGETS` holds because a render target is an RGBA16 surface with one alpha bit,
-// which is all a see-through background needs. The bit is really the pixel's coverage, stored by every write
-// whatever the blending, so the device rejects fully transparent texels rather than blending them away.
+// `RHI_CAP_TRANSPARENT_RENDER_TARGETS`: render targets are RGBA16 with one alpha bit. The bit is really the pixel's
+// coverage and every write stores it regardless of blending, so fully transparent texels have to be rejected instead
+// of blended.
 //
-// `RHI_LIGHTING_DARKEN_ONLY` holds as on the PowerVR and the GE, in the RDP's own encoding: the blender cannot
-// multiply the scene by a texel, so the lightmap carries `1 - factor` in the alpha of an IA16 texture drawn under
-// alpha-over blending, with the factor saturated to one before it is stored. A lightmap at the full ambient level
-// is alpha zero everywhere, which the alpha compare of every blended draw rejects - nothing would be written.
+// `RHI_LIGHTING_DARKEN_ONLY`: the blender can't multiply the scene by a texel, so the lightmap stores `1 - factor`
+// (factor clamped to 1) in alpha of an IA16 texture and uses alpha-over blending. The full ambient level is alpha 0,
+// which the alpha compare rejects.
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_PALETTED_TEXTURES
 #define RHI_CAP_STREAMING_TEXTURES
@@ -875,7 +788,7 @@ namespace nCine::RHI::RDP
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::RDP::RdpDevice;
 	using Texture = RHI::RDP::RdpTexture;
 	using Buffer = RHI::RDP::RdpBuffer;
@@ -921,13 +834,8 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_GXM)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The PS Vita
-// backend drives the console's own graphics API (sceGxm) directly, in the same spirit as the PVR/GX/GU
-// backends of the older consoles - but the Vita's PowerVR SGX is a UNIFIED-SHADER part and sceGxm is a
-// shader-only API (there is no texture-combiner stage to configure), so this is a full-pipeline backend like
-// OpenGL or Direct3D 11: both capabilities are advertised and the whole bloom / lighting / combine / rescale
-// chain runs. What it removes compared to the OpenGL path on the same console is only vitaGL, the
-// OpenGL|ES 2.0 translation layer that sits between the engine and sceGxm.
+// PlayStation Vita (sceGxm), shader tier. Its PowerVR SGX has unified shaders and sceGxm is a shader-only API, so
+// it runs the same pipeline as OpenGL, just without vitaGL (the OpenGL|ES 2.0 translation layer) in between.
 #define RHI_CAP_SHADERS
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
@@ -959,9 +867,7 @@ namespace nCine::RHI::GXM
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend. The render pipeline only refers
-	// to these aliases, so that additional backends only have to provide the same set of names with
-	// the same surface. This header only forward-declares them — include `Rhi.h` for the definitions.
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::GXM::GxmDevice;
 	using Texture = RHI::GXM::GxmTexture;
 	using Buffer = RHI::GXM::GxmBufferObject;
@@ -1007,35 +913,22 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_RSX)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The PlayStation
-// 3 backend drives the console's RSX through PSL1GHT's librsx/libgcm_sys, in the same spirit as the PVR/GX/GU/GS
-// backends of the older consoles - but the RSX is an NV47, a fully PROGRAMMABLE part with real vertex and
-// fragment shaders, so this is a full-pipeline backend like OpenGL, Direct3D 11 or GXM: both capabilities are
-// advertised and the whole bloom / lighting / combine / rescale chain runs.
+// PlayStation 3 (RSX via librsx/libgcm_sys from PSL1GHT), shader tier. The RSX is a fully programmable NV47. The
+// console has no runtime shader compiler, so the same Cg as on PS Vita is compiled offline to NV40 microcode by
+// cgcomp and embedded per program variant. A program that doesn't fit the vp40/fp40 profiles has no microcode to bind
+// (see `RsxShaderProgram`).
 //
-// The one thing that separates it from GXM, which it otherwise mirrors closely, is where its shaders come from.
-// The Vita compiles the emitted Cg on the console through SceShaccCg; the PS3 has no runtime shader compiler at
-// all, so the very same Cg is compiled to NV40 microcode offline by cgcomp and embedded per program-variant -
-// the arrangement the Vulkan backend uses for its SPIR-V. A program whose Cg exceeded what the vp40/fp40
-// profiles can express therefore has no microcode to bind, which is a build-time fact rather than a runtime one
-// (see `RsxShaderProgram`). Three of the shipped rescale filters are in that position - CleanEdge wants 92
-// temporary registers against the profile's 64, SABR a TEXCOORD index the profile does not reach, and
-// Monochrome an indexed texcoord fetch it cannot express - so `RHI_CAP_HEAVY_RESCALE_SHADERS` is NOT defined
-// here and the menu leaves those three modes out instead of offering a mode that would bind nothing.
+// `RHI_CAP_HEAVY_RESCALE_SHADERS` is not defined, because these filters don't fit the profiles: CleanEdge needs 92
+// temporary registers (the limit is 64), SABR a TEXCOORD index out of range, and Monochrome an indexed texcoord fetch.
 //
-// `RHI_CAP_BATCHING` is NOT defined either, for the same class of reason. A batched shader indexes the
-// instance array through the vertex program's address register, and the microcode cgcomp emits for that is
-// rejected: RPCS3 demands a register type in all three source slots of every instruction and abandons the
-// program when one is zero ("Src check failed. Aborting"), returning before the position output is written,
-// so a batched draw renders nothing while unbatched ones are correct. Whether real hardware would accept it
-// is untested. Re-tested 2026-08-11 after the streaming-buffer race behind the invisible tilemap was fixed,
-// in case they shared a cause: they do not - text came back with letters missing and glyphs mangled. Do not
-// define this again without new information about the microcode encoding itself.
+// `RHI_CAP_BATCHING` is not defined, because batched draws render nothing. Batched shaders index the instance array
+// through the address register, and RPCS3 rejects the microcode cgcomp emits for it: it requires a register type in
+// all three source slots of every instruction ("Src check failed. Aborting"). Real hardware is untested. It is not
+// related to the fixed streaming-buffer race: re-tested after that fix (2026-08-11), letters were still missing or
+// mangled. Do not define it again without new information about the microcode encoding.
 //
-// `RHI_CAP_STREAMING_TEXTURES` holds: RSX textures live in memory the PPE can address directly - either the
-// 256 MB of GDDR3 mapped through the GPU aperture or main XDR memory the GPU reads over the bus - so content
-// that is regenerated every frame (the cinematics) can be written straight into a texture's storage instead of
-// being copied through a staging buffer, exactly as on the PowerVR and the GE.
+// `RHI_CAP_STREAMING_TEXTURES`: the PPE can write to textures directly, both in 256 MB of GDDR3 (mapped through the
+// GPU aperture) and in main XDR memory.
 #define RHI_CAP_SHADERS
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
@@ -1066,7 +959,7 @@ namespace nCine::RHI::RSX
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::RSX::RsxDevice;
 	using Texture = RHI::RSX::RsxTexture;
 	using Buffer = RHI::RSX::RsxBufferObject;
@@ -1112,24 +1005,19 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_GX2)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The Wii U
-// backend drives the console's GPU (Latte, an R700-class part) through GX2 from wut. Latte is fully
-// programmable, so this is a full-pipeline backend like the RSX one it mirrors: both capabilities are
-// advertised and the whole bloom / lighting / combine / rescale chain is meant to run. The shaders are the
-// GLSL the OpenGL targets use, compiled offline by CafeGLSL and embedded per program variant (see
-// `--emit-gx2` in Docs/ShaderCompiler.dox).
+// Wii U (Latte, an R700-class GPU, via GX2 from wut), shader tier. The GLSL used by OpenGL is compiled offline by
+// CafeGLSL and embedded per program variant (see `--emit-gx2` in Docs/ShaderCompiler.dox).
 //
-// `RHI_CAP_BATCHING` is defined: a GX2 uniform block holds 64 KB, which fits 585 sprite instances, and the
-// batched shaders are compiled with that `BATCH_SIZE` (see Gx2Device::MaxBatchSize).
+// `RHI_CAP_BATCHING`: a uniform block has 64 KB, which fits 585 sprite instances. Batched shaders are compiled with
+// that `BATCH_SIZE` (see `Gx2Device::MaxBatchSize`).
 //
-// `RHI_CAP_STREAMING_TEXTURES` holds: textures live in MEM2, which the CPU writes directly, so content
-// regenerated every frame (the cinematics) is written straight into a linear texture's storage and flushed
-// from the CPU cache on the next bind.
+// `RHI_CAP_STREAMING_TEXTURES`: textures are in MEM2, which the CPU can write to directly. Linear textures are
+// flushed from the CPU cache on the next bind.
 //
-// `RHI_LINEAR_SUPERSAMPLE_RESOLVE` is not a capability but a cost choice: when the scene is supersampled and
-// nothing else asks for the antialiasing subpass, UpscaleRenderPass skips it and scales the supersampled texture
-// to the screen with a linear filter. On the console the 2880x1620 subpass and its bicubic resolve cost about
-// 11 ms with four players at 1080p; the linear resolve looks nearly the same (slightly softer, no more shimmer).
+// `RHI_LINEAR_SUPERSAMPLE_RESOLVE` is a cost choice, not a capability: if only supersampling asks for the
+// antialiasing subpass, `UpscaleRenderPass` skips it and scales the scene to the screen with a linear filter. The
+// 2880x1620 subpass with its bicubic resolve costs about 11 ms with four players at 1080p. The linear one looks
+// nearly the same (slightly softer, no more shimmer).
 #define RHI_CAP_SHADERS
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
@@ -1163,7 +1051,7 @@ namespace nCine::RHI::GX2
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend (see the OpenGL arm above)
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::GX2::Gx2Device;
 	using Texture = RHI::GX2::Gx2Texture;
 	using Buffer = RHI::GX2::Gx2BufferObject;
@@ -1209,10 +1097,7 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_D3D11)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). The Direct3D
-// 11 backend is a full-pipeline hardware backend like the OpenGL family: it has programmable shaders and
-// off-screen render targets, so both `RHI_CAP_SHADERS` and `RHI_CAP_FRAMEBUFFERS` are defined and the pipeline
-// runs the whole bloom / lighting / combine / rescale chain exactly as it does on OpenGL.
+// Direct3D 11, shader tier. It runs the same pipeline as OpenGL.
 #define RHI_CAP_SHADERS
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
@@ -1245,9 +1130,7 @@ namespace nCine::RHI::D3D11
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend. The render pipeline only refers
-	// to these aliases, so that additional backends only have to provide the same set of names with
-	// the same surface. This header only forward-declares them — include `Rhi.h` for the definitions.
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::D3D11::D3D11Device;
 	using Texture = RHI::D3D11::D3D11Texture;
 	using Buffer = RHI::D3D11::D3D11BufferObject;
@@ -1293,12 +1176,8 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_VULKAN)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). Vulkan is a
-// full-pipeline hardware backend like the OpenGL family and Direct3D 11: it has programmable shaders (built
-// offline as SPIR-V, embedded per program-variant) and off-screen render targets, so both `RHI_CAP_SHADERS`
-// and `RHI_CAP_FRAMEBUFFERS` are defined and the pipeline runs the whole bloom / lighting / combine / rescale
-// chain exactly as it does on OpenGL. SPIR-V has no profile limits to trip over, so every rescale filter
-// compiles and `RHI_CAP_HEAVY_RESCALE_SHADERS` holds as well.
+// Vulkan, shader tier. Shaders are compiled offline to SPIR-V and embedded per program variant. SPIR-V has no profile
+// limits, so all rescale filters are available.
 #define RHI_CAP_SHADERS
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
@@ -1331,9 +1210,7 @@ namespace nCine::RHI::Vulkan
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend. The render pipeline only refers
-	// to these aliases, so that additional backends only have to provide the same set of names with
-	// the same surface. This header only forward-declares them — include `Rhi.h` for the definitions.
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::Vulkan::VulkanDevice;
 	using Texture = RHI::Vulkan::VulkanTexture;
 	using Buffer = RHI::Vulkan::VulkanBufferObject;
@@ -1379,12 +1256,8 @@ namespace nCine::RHI
 
 #elif defined(WITH_RHI_METAL)
 
-// Rendering capability flags of the selected backend (see the OpenGL arm above for the meaning). Metal is a
-// full-pipeline hardware backend like the OpenGL family, Direct3D 11 and Vulkan: it has programmable shaders
-// (the offline MSL lowering, compiled by the driver at load time) and off-screen render targets, so both
-// `RHI_CAP_SHADERS` and `RHI_CAP_FRAMEBUFFERS` are defined and the pipeline runs the whole bloom / lighting /
-// combine / rescale chain exactly as it does on OpenGL. MSL has no profile limits to trip over, so every rescale
-// filter compiles and `RHI_CAP_HEAVY_RESCALE_SHADERS` holds as well.
+// Metal, shader tier. Shaders are translated offline to MSL and compiled by the driver at load time. MSL has no
+// profile limits, so all rescale filters are available.
 #define RHI_CAP_SHADERS
 #define RHI_CAP_FRAMEBUFFERS
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
@@ -1417,9 +1290,7 @@ namespace nCine::RHI::Metal
 
 namespace nCine::RHI
 {
-	// Backend-neutral names for the classes of the selected backend. The render pipeline only refers
-	// to these aliases, so that additional backends only have to provide the same set of names with
-	// the same surface. This header only forward-declares them — include `Rhi.h` for the definitions.
+	// Backend-neutral names (see the OpenGL backend above)
 	using Device = RHI::Metal::MetalDevice;
 	using Texture = RHI::Metal::MetalTexture;
 	using Buffer = RHI::Metal::MetalBufferObject;
@@ -1467,33 +1338,25 @@ namespace nCine::RHI
 #	error No RHI backend selected - define WITH_RHI_GL (or another WITH_RHI_* backend)
 #endif
 
-// Derived tier macro: the full GPU post-processing pipeline (scene FBO + lighting FBO + blur chain +
-// rescale/antialiasing passes) requires BOTH programmable shaders and off-screen render targets, so
-// game code gates it on this single macro instead of ad-hoc compounds of the two capabilities (or a
-// backend-identity test like WITH_RHI_SOFTWARE, which would silently misroute a future fixed-function
-// console backend). Backends lacking either capability take the direct tier: the scene renders
-// straight into the screen buffer at the logical resolution (the backend's presentation stretches it
-// to the display - a backend without RHI_CAP_SHADERS must provide Device::ResizeScreenFramebuffer(), and
-// Device::BeginWindowPass() with Device::EndWindowPass() for the interface that is drawn over the scene
-// in the pixels of the window) and lighting is composited by the CPU lightmap path in CombineRenderer.
+// The full post-processing pipeline (scene and lighting framebuffers, blur chain, rescale/antialiasing passes) needs
+// both shaders and render targets. Game code should check this macro instead of the two flags or a specific backend.
+//
+// Other backends run the direct tier: the scene is drawn into the screen buffer at the logical resolution,
+// presentation stretches it to the display, and `CombineRenderer` composites the CPU lightmap. A backend without
+// `RHI_CAP_SHADERS` has to provide `Device::ResizeScreenFramebuffer()`, and also `Device::BeginWindowPass()` and
+// `Device::EndWindowPass()` for the interface drawn over the scene in window pixels.
 #if defined(RHI_CAP_SHADERS) && defined(RHI_CAP_FRAMEBUFFERS)
 #	define RHI_CAP_POSTPROCESSING
 #endif
 
-// Derived tier macro: this build's shaders were assembled with the `.shader` language's LOW_POWER_GPU
-// conditional resolved as DEFINED, so wherever such a block substitutes a cheaper approximation for an
-// expensive per-pixel path, this binary got the substitute. Unlike the capability macros above it says
-// nothing about what the backend CAN do - both of the backends below run every shipped shader as written
-// - only about how much per-pixel work the part can sustain. Game code gates on it when an option would
-// be steering something the shader no longer contains (see the background dithering item in
-// GraphicsOptionsSection), which would otherwise be a menu entry with no effect.
+// Shaders of this build were compiled with `LOW_POWER_GPU` defined, so expensive per-pixel paths are replaced with
+// cheaper ones. It says how much per-pixel work the GPU can sustain, not what the backend can do. Game code uses it
+// to hide options that have no effect in such shaders (e.g., background dithering in `GraphicsOptionsSection`).
 //
-// It must stay in lockstep with what actually builds the shader sources with the macro defined: the
-// sceGxm backend, whose Cg is emitted offline by `ShaderCompiler --emit-cg` (the PS Vita's PowerVR
-// SGX543 - a handheld part shading a full screen from a shared memory bus), and the OpenGL family's ES2
-// profile, whose baked ESSL 100 sources come from the same view (see Emit.cpp) and whose runtime-compiled
-// ".shader" files are assembled that way too (see RuntimeShader.cpp). That profile is never a default -
-// it is selected only for hardware with nothing else, which is the same class of part.
+// Keep it in sync with everything that builds the shaders this way:
+//  - sceGxm: Cg emitted offline by `ShaderCompiler --emit-cg` (PowerVR SGX543 in PS Vita)
+//  - OpenGL ES2 profile: baked ESSL 100 sources (see Emit.cpp) and ".shader" files compiled at runtime (see
+//    RuntimeShader.cpp). It is selected only for hardware that supports nothing newer.
 #if defined(WITH_RHI_GXM) || defined(RHI_GL_PROFILE_ES2)
 #	define RHI_LOW_POWER_GPU
 #endif

@@ -139,6 +139,20 @@ namespace nCine::Backends
 			std::int32_t X, Y, Width, Height;
 		};
 
+		// State the GPU already has. libxenon marks everything it's told as changed, so without it, each draw would send
+		// all constants, the texture and registers again, which are about 1 kB of commands.
+		struct AppliedState
+		{
+			float VertexConstants[3][4];
+			float PixelScale;
+			XenosShader* PixelShader;
+			const XenosSurface* Surface;
+			GLint Filter, WrapS, WrapT;
+			std::int32_t Blend[4];
+			std::int32_t Scissor[5];
+			bool IsValid;
+		};
+
 		XenosDevice _xe;
 		XenosShader* _vertexShader;
 		XenosShader* _pixelShaderColor;
@@ -166,6 +180,8 @@ namespace nCine::Backends
 		Rect _viewport;
 		Rect _scissor;
 		const Vertex* _vertexPointer;
+
+		AppliedState _applied;
 
 		// The framebuffer that is in the embedded memory of the GPU
 		GLuint _activeFramebuffer;
@@ -241,6 +257,14 @@ namespace nCine::Backends
 			return surface;
 		}
 
+		/** @brief Everything will be sent to the GPU again with the next draw */
+		void InvalidateAppliedState()
+		{
+			_applied.IsValid = false;
+			// Not every draw has a texture
+			_applied.Surface = nullptr;
+		}
+
 		void ReleaseSurface(Texture& texture)
 		{
 			if (texture.Surface != nullptr) {
@@ -249,12 +273,30 @@ namespace nCine::Backends
 				}
 				Xe_DestroyTexture(&_xe, texture.Surface);
 				texture.Surface = nullptr;
+				// Another texture can get the same address
+				_applied.Surface = nullptr;
 			}
 			texture.HasContent = false;
 		}
 
+		void CreateSurface(Texture& texture, std::int32_t width, std::int32_t height, bool isTiled)
+		{
+			ReleaseSurface(texture);
+			const std::int32_t alignment = (isTiled ? 1 : LinearPitchAlignment);
+			texture.Surface = Xe_CreateTexture(&_xe, (width + alignment - 1) & ~(alignment - 1), height, 1, XE_FMT_8888 | XE_FMT_BGRA, isTiled ? 1 : 0);
+			texture.Surface->width = width;
+		}
+
 		void SetSampler(XenosSurface* surface, GLint filter, GLint wrapS, GLint wrapT)
 		{
+			if (_applied.Surface == surface && _applied.Filter == filter && _applied.WrapS == wrapS && _applied.WrapT == wrapT) {
+				return;
+			}
+			_applied.Surface = surface;
+			_applied.Filter = filter;
+			_applied.WrapS = wrapS;
+			_applied.WrapT = wrapT;
+
 			const auto mapWrap = [](GLint wrap) -> int {
 				switch (wrap) {
 					case GL_REPEAT: return XE_TEXADDR_WRAP;
@@ -294,9 +336,11 @@ namespace nCine::Backends
 			switch (primitive) {
 				case XE_PRIMTYPE_LINESTRIP: primitiveCount = vertexCount - 1; break;
 				case XE_PRIMTYPE_TRIANGLESTRIP: primitiveCount = vertexCount - 2; break;
+				case XE_PRIMTYPE_QUADLIST: primitiveCount = vertexCount / 4; break;
 				default: primitiveCount = vertexCount / 3; break;
 			}
 			Xe_DrawPrimitive(&_xe, primitive, 0, primitiveCount);
+			_applied.IsValid = true;
 			_activeFramebufferChanged = true;
 		}
 
@@ -321,15 +365,43 @@ namespace nCine::Backends
 				{ (offsetX - 0.5f) * unitX - 1.0f, (offsetY - 0.5f) * unitY + 1.0f, 0.0f, 1.0f },
 				{ textureScaleX, textureScaleY, 0.0f, 0.0f }
 			};
-			Xe_SetVertexShaderConstantF(&_xe, 0, constants[0], 3);
+			if (!_applied.IsValid || std::memcmp(_applied.VertexConstants, constants, sizeof(constants)) != 0) {
+				std::memcpy(_applied.VertexConstants, constants, sizeof(constants));
+				Xe_SetVertexShaderConstantF(&_xe, 0, constants[0], 3);
+			}
 		}
 
 		void SetPixelShader(XenosShader* shader, float scale)
 		{
-			const float constants[4] = { scale, scale, scale, 1.0f };
-			Xe_SetPixelShaderConstantF(&_xe, 0, constants, 1);
-			Xe_SetShader(&_xe, SHADER_TYPE_PIXEL, shader, 0);
-			Xe_SetShader(&_xe, SHADER_TYPE_VERTEX, _vertexShader, 0);
+			if (!_applied.IsValid || _applied.PixelScale != scale) {
+				_applied.PixelScale = scale;
+				const float constants[4] = { scale, scale, scale, 1.0f };
+				Xe_SetPixelShaderConstantF(&_xe, 0, constants, 1);
+			}
+			if (!_applied.IsValid || _applied.PixelShader != shader) {
+				_applied.PixelShader = shader;
+				Xe_SetShader(&_xe, SHADER_TYPE_PIXEL, shader, 0);
+				Xe_SetShader(&_xe, SHADER_TYPE_VERTEX, _vertexShader, 0);
+			}
+		}
+
+		void SetBlendFactors(std::int32_t src, std::int32_t dst, std::int32_t srcAlpha, std::int32_t dstAlpha)
+		{
+			const std::int32_t blend[] = { src, dst, srcAlpha, dstAlpha };
+			if (!_applied.IsValid || std::memcmp(_applied.Blend, blend, sizeof(blend)) != 0) {
+				std::memcpy(_applied.Blend, blend, sizeof(blend));
+				Xe_SetBlendControl(&_xe, src, XE_BLENDOP_ADD, dst, srcAlpha, XE_BLENDOP_ADD, dstAlpha);
+			}
+		}
+
+		/** @brief Limits drawing to a rectangle, or to the whole framebuffer if @p enable is 0 */
+		void SetScissorRect(std::int32_t enable, std::int32_t left, std::int32_t top, std::int32_t right, std::int32_t bottom)
+		{
+			const std::int32_t scissor[] = { enable, left, top, right, bottom };
+			if (!_applied.IsValid || std::memcmp(_applied.Scissor, scissor, sizeof(scissor)) != 0) {
+				std::memcpy(_applied.Scissor, scissor, sizeof(scissor));
+				Xe_SetScissor(&_xe, enable, left, top, right, bottom);
+			}
 		}
 
 		/** @brief Fills a rectangle of the active framebuffer with a color or with the whole texture */
@@ -348,8 +420,8 @@ namespace nCine::Backends
 				SetSampler(surface, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
 			}
 			SetPixelShader(surface != nullptr ? _pixelShaderModulate : _pixelShaderColor, 1.0f);
-			Xe_SetBlendControl(&_xe, XE_BLEND_ONE, XE_BLENDOP_ADD, XE_BLEND_ZERO, XE_BLEND_ONE, XE_BLENDOP_ADD, XE_BLEND_ZERO);
-			Xe_SetScissor(&_xe, 0, -1, -1, -1, -1);
+			SetBlendFactors(XE_BLEND_ONE, XE_BLEND_ZERO, XE_BLEND_ONE, XE_BLEND_ZERO);
+			SetScissorRect(0, -1, -1, -1, -1);
 			DrawVertices(vertices, XE_PRIMTYPE_TRIANGLESTRIP, 4);
 		}
 
@@ -361,6 +433,8 @@ namespace nCine::Backends
 			}
 			XenosSurface surface = GetResolvableSurface(_activeFramebuffer);
 			Xe_ResolveInto(&_xe, &surface, XE_SOURCE_COLOR, 0);
+			// It uses its own shaders, texture and registers
+			InvalidateAppliedState();
 			_activeFramebufferChanged = false;
 			if (_activeFramebuffer == 0) {
 				_screenHasContent = true;
@@ -403,6 +477,7 @@ namespace nCine::Backends
 			static XenosSurface renderTarget;
 			renderTarget = GetResolvableSurface(_boundFramebuffer);
 			Xe_SetRenderTarget(&_xe, &renderTarget);
+			InvalidateAppliedState();
 			const std::int32_t tileCount = ((renderTarget.width + 79) / 80 + 1) / 2 * 2 * ((renderTarget.height + 15) / 16);
 			if (_xe.edram_color0base + tileCount > EdramTileCount) {
 				// 1080p fits only without the depth buffer, which isn't used
@@ -423,7 +498,7 @@ namespace nCine::Backends
 				DrawRectangle({ 0, 0, renderTarget.width, renderTarget.height }, &renderTarget, 0xffffffff);
 			}
 			// It would be otherwise uploaded only with the next change
-			Xe_SetScissor(&_xe, 0, -1, -1, -1, -1);
+			InvalidateAppliedState();
 			return true;
 		}
 
@@ -464,6 +539,7 @@ namespace nCine::Backends
 			switch (mode) {
 				case GL_LINE_STRIP: primitive = XE_PRIMTYPE_LINESTRIP; minCount = 2; break;
 				case GL_TRIANGLE_STRIP: primitive = XE_PRIMTYPE_TRIANGLESTRIP; minCount = 3; break;
+				case GL_QUADS: primitive = XE_PRIMTYPE_QUADLIST; minCount = 4; break;
 				default: primitive = XE_PRIMTYPE_TRIANGLELIST; minCount = 3; break;
 			}
 			if (count < minCount || GetFramebufferSurface(_boundFramebuffer) == nullptr) {
@@ -502,9 +578,8 @@ namespace nCine::Backends
 			}
 
 			const GLenum src = (_blendEnabled ? _blendSrc : GL_ONE), dst = (_blendEnabled ? _blendDst : GL_ZERO);
-			Xe_SetBlendControl(&_xe, MapBlendFactor(src, false), XE_BLENDOP_ADD, MapBlendFactor(dst, false),
-				MapBlendFactor(src, true), XE_BLENDOP_ADD, MapBlendFactor(dst, true));
-			Xe_SetScissor(&_xe, 1, scissor.X, scissor.Y, scissor.X + scissor.Width, scissor.Y + scissor.Height);
+			SetBlendFactors(MapBlendFactor(src, false), MapBlendFactor(dst, false), MapBlendFactor(src, true), MapBlendFactor(dst, true));
+			SetScissorRect(1, scissor.X, scissor.Y, scissor.X + scissor.Width, scissor.Y + scissor.Height);
 			DrawVertices(vertices, primitive, count);
 		}
 	}
@@ -774,14 +849,11 @@ void glTexImage2D(GLenum target, GLint level, GLint internalFormat, GLsizei widt
 	if (texture == nullptr || level != 0 || width <= 0 || height <= 0) {
 		return;
 	}
-	// The GPU can render only to tiled textures, and the ones without data are always used for it
+	// The GPU can render only to tiled textures, and the ones without data are mostly used for it
 	const bool isTiled = (pixels == nullptr);
 	if (texture->Surface == nullptr || texture->Surface->width != width || texture->Surface->height != height ||
 		(texture->Surface->tiled != 0) != isTiled) {
-		ReleaseSurface(*texture);
-		const std::int32_t alignment = (isTiled ? 1 : LinearPitchAlignment);
-		texture->Surface = Xe_CreateTexture(&_xe, (width + alignment - 1) & ~(alignment - 1), height, 1, XE_FMT_8888 | XE_FMT_BGRA, isTiled ? 1 : 0);
-		texture->Surface->width = width;
+		CreateSurface(*texture, width, height, isTiled);
 	}
 	if (pixels != nullptr) {
 		glTexSubImage2D(target, level, 0, 0, width, height, format, type, pixels);
@@ -794,8 +866,15 @@ void glTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei width
 	static_cast<void>(format);
 	static_cast<void>(type);
 	Texture* texture = GetTexture(_boundTexture);
-	if (texture == nullptr || texture->Surface == nullptr || texture->Surface->tiled || level != 0) {
+	if (texture == nullptr || texture->Surface == nullptr || level != 0) {
 		return;
+	}
+	if (texture->Surface->tiled) {
+		if (texture->HasContent) {
+			return;
+		}
+		// It was only allocated so far and it's not going to be rendered to
+		CreateSurface(*texture, texture->Surface->width, texture->Surface->height, false);
 	}
 	if (texture->UsedBy == _submission) {
 		// It's used by something that hasn't been drawn yet

@@ -1475,8 +1475,7 @@ namespace nCine::RHI::GX
 		// recolored palette texture instead.
 		const std::int32_t maxOffset = palette != nullptr
 			? palette->GetWidth() * palette->GetHeight() - 256 : 0;
-		if (palette == nullptr || palette->GetPixels() == nullptr ||
-			paletteOffset < 0 || paletteOffset > maxOffset) {
+		if (palette == nullptr || paletteOffset < 0 || paletteOffset > maxOffset) {
 			return -1;
 		}
 
@@ -1500,6 +1499,11 @@ namespace nCine::RHI::GX
 		}
 
 		if (slot < 0) {
+			std::uint32_t scratch[256];
+			const std::uint32_t* entries = palette->GetPaletteEntries(paletteOffset, scratch);
+			if (entries == nullptr) {
+				return -1;
+			}
 			slot = oldestSlot;
 			TlutSlot& s = _tlutSlots[slot];
 			if (s.Data == nullptr) {
@@ -1508,8 +1512,6 @@ namespace nCine::RHI::GX
 					return -1;
 				}
 			}
-			const std::uint32_t* entries = reinterpret_cast<const std::uint32_t*>(
-				palette->GetPixels()) + paletteOffset;
 			for (std::int32_t i = 0; i < 256; i++) {
 				s.Data[i] = Rgb5a3FromRgba(entries[i]);
 			}
@@ -1819,14 +1821,11 @@ namespace nCine::RHI::GX
 			if (texObj != nullptr && slot >= 0) {
 				GX_InitTexObjTlut(texObj, GX_TLUT0 + std::uint32_t(slot));
 			}
-		} else if (isPaletteRemap && texture->NeedsPaletteBake() && paletteTex != nullptr && paletteTex->GetPixels() != nullptr) {
+		} else if (isPaletteRemap && texture->NeedsPaletteBake() && paletteTex != nullptr) {
 			float palOffset = 0.0f;
 			std::memcpy(&palOffset, blockData + kPaletteOffsetOffset, sizeof(palOffset));
-			const std::uint32_t paletteOffset = std::uint32_t(std::int32_t(palOffset + 0.5f));
-			const std::uint32_t* entries = reinterpret_cast<const std::uint32_t*>(
-				paletteTex->GetPixels()) + paletteOffset;
-			texObj = texture->EnsureBakedRgba(entries, paletteOffset,
-				(paletteTex == _paletteTexture ? _paletteGeneration : paletteTex->GetContentVersion()), paletteTex);
+			texObj = texture->EnsureBakedRgba(paletteTex, std::int32_t(palOffset + 0.5f),
+				(paletteTex == _paletteTexture ? _paletteGeneration : paletteTex->GetContentVersion()));
 		} else {
 			texObj = texture->GetTexObj();
 		}
@@ -2304,14 +2303,11 @@ namespace nCine::RHI::GX
 						lastTlutSlot = slot;
 						loadedTexObj = nullptr;		// Force a reload with the new TLUT binding
 					}
-				} else if (isPaletteRemap && texture->NeedsPaletteBake() && paletteTex != nullptr && paletteTex->GetPixels() != nullptr) {
+				} else if (isPaletteRemap && texture->NeedsPaletteBake() && paletteTex != nullptr) {
 					float palOffset = 0.0f;
 					std::memcpy(&palOffset, inst + kPaletteOffsetOffset, sizeof(palOffset));
-					const std::uint32_t paletteOffset = std::uint32_t(std::int32_t(palOffset + 0.5f));
-					const std::uint32_t* entries = reinterpret_cast<const std::uint32_t*>(
-						paletteTex->GetPixels()) + paletteOffset;
-					texObj = mutableTexture->EnsureBakedRgba(entries, paletteOffset,
-						(paletteTex == _paletteTexture ? _paletteGeneration : paletteTex->GetContentVersion()), paletteTex);
+					texObj = mutableTexture->EnsureBakedRgba(paletteTex, std::int32_t(palOffset + 0.5f),
+						(paletteTex == _paletteTexture ? _paletteGeneration : paletteTex->GetContentVersion()));
 				} else {
 					texObj = mutableTexture->GetTexObj();
 				}

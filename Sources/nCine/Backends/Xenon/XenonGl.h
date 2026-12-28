@@ -33,6 +33,7 @@ typedef void GLvoid;
 #define GL_LINE_STRIP 0x0003
 #define GL_TRIANGLES 0x0004
 #define GL_TRIANGLE_STRIP 0x0005
+#define GL_QUADS 0x0007
 
 #define GL_ZERO 0
 #define GL_ONE 1

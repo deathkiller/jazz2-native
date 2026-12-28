@@ -17,6 +17,15 @@
 #include <cmath>
 #include <cstring>
 
+#if defined(DEATH_TARGET_XBOX)
+#	include <xmmintrin.h>
+#elif defined(DEATH_TARGET_XBOX360)
+#	include <altivec.h>
+#	undef vector
+#	undef pixel
+#	undef bool
+#endif
+
 namespace nCine::RHI::LegacyGL
 {
 	namespace
@@ -63,9 +72,30 @@ namespace nCine::RHI::LegacyGL
 #endif
 		}
 
+		// A batch starts at a whole vertex of the arena, so the GPU of the original Xbox, which has it set as one
+		// vertex array for the whole frame, can be told only the index of the first vertex
+#if defined(DEATH_TARGET_XBOX)
+		constexpr std::size_t BatchAlignment = sizeof(Vertex2D);
+#else
+		constexpr std::size_t BatchAlignment = 16;
+#endif
+
 		// GL has no two-vertex rectangle primitive, so every quad goes out as a triangle pair. The
 		// console backends keep the switch because their hardware does have one.
 		constexpr bool PreferSpritePrimitive = false;
+
+		// Both Xbox GPUs draw quads natively, which saves a third of the vertices. A desktop driver splits them
+		// by itself and MiniGL is not known to take them out of an array.
+#if defined(DEATH_TARGET_XBOX) || defined(DEATH_TARGET_XBOX360)
+		constexpr GLenum QuadPrimitive = GL_QUADS;
+		constexpr std::int32_t QuadVertexCount = 4;
+		constexpr std::int32_t QuadVertexOrder[QuadVertexCount] = { 0, 1, 3, 2 };
+#else
+		constexpr GLenum QuadPrimitive = GL_TRIANGLES;
+		constexpr std::int32_t QuadVertexCount = 6;
+		// The two triangles of the v0..v3 strip; culling is off, so the winding is free
+		constexpr std::int32_t QuadVertexOrder[QuadVertexCount] = { 0, 1, 2, 2, 1, 3 };
+#endif
 
 		// Per-frame draw statistics, logged when the switch below is on - how much geometry the frame really
 		// costs, which is what a batching bug shows up in first
@@ -265,34 +295,156 @@ namespace nCine::RHI::LegacyGL
 
 		DrawState appliedState;
 		bool appliedStateValid = false;
+		// The texture environment and the texture matrix belong to the context, not to a texture, and nothing else
+		// changes them, so unlike the state above they stay valid when something binds another texture
+		TexEnvProgram appliedEnv = TexEnvProgram::Modulate;
+		std::uint32_t appliedEnvColor = 0;
+		bool appliedEnvValid = false;
+		std::int32_t appliedMatrixWidth = 0, appliedMatrixHeight = 0;
 
-		// One texture object the per-frame generated content (today only the CPU lightmap of the lighting
-		// compositor) is uploaded into. It is reallocated when the size changes and otherwise re-specified
-		// in place, so a frame costs one upload rather than a texture creation.
-		std::uint32_t scratchTexture = 0;
-		std::int32_t scratchTextureWidth = 0, scratchTextureHeight = 0;
-
-		std::uint32_t UploadScratchTexture(const void* rgba, std::int32_t width, std::int32_t height)
+		// Texture objects the per-frame generated content (today only the CPU lightmap of the lighting compositor)
+		// is uploaded into, one per upload of a frame - in splitscreen every viewport has a lightmap of its own, and
+		// overwriting a texture that is already drawn with makes the CPU wait for the GPU. They are reallocated when
+		// the size changes and otherwise re-specified in place, so an upload never costs a texture creation.
+		struct ScratchTexture
 		{
-			if (scratchTexture == 0) {
+			std::uint32_t Name = 0;
+			std::int32_t Width = 0, Height = 0;
+		};
+		constexpr std::uint32_t MaxScratchTextures = 4;
+		ScratchTexture scratchTextures[MaxScratchTextures];
+		std::uint32_t nextScratchTexture = 0;
+
+		// Uploads the used part of the texture, the rows of `rgba` are `usedWidth` texels long
+		std::uint32_t UploadScratchTexture(const void* rgba, std::int32_t width, std::int32_t height,
+			std::int32_t usedWidth, std::int32_t usedHeight)
+		{
+			ScratchTexture& texture = scratchTextures[nextScratchTexture % MaxScratchTextures];
+			nextScratchTexture++;
+			if (texture.Name == 0) {
 				GLuint name = 0;
 				glGenTextures(1, &name);
-				scratchTexture = name;
-				if (scratchTexture == 0) {
+				texture.Name = name;
+				if (texture.Name == 0) {
 					return 0;
 				}
 			}
-			glBindTexture(GL_TEXTURE_2D, scratchTexture);
-			if (width != scratchTextureWidth || height != scratchTextureHeight) {
-				glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-				scratchTextureWidth = width;
-				scratchTextureHeight = height;
-			} else {
-				glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+			glBindTexture(GL_TEXTURE_2D, texture.Name);
+			if (width != texture.Width || height != texture.Height) {
+				glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+				texture.Width = width;
+				texture.Height = height;
 			}
+			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, usedWidth, usedHeight, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
 			// The state cache has no idea this binding happened
 			appliedStateValid = false;
-			return scratchTexture;
+			return texture.Name;
+		}
+
+		/** @brief Converts a row of the lightmap to texels with the factors the scene is multiplied by */
+		void ConvertLightmapRow(std::uint32_t* DEATH_RESTRICT dst, const float* DEATH_RESTRICT src, std::int32_t count,
+			float ambR, float ambG, float ambB)
+		{
+			// Without a tint of the ambient light (which is nearly every level) all three factors are the same
+			const bool greyAmbient = (ambR == ambG && ambG == ambB);
+			std::int32_t x = 0;
+#if defined(DEATH_TARGET_XBOX)
+			// SSE has no packed integers, so the bytes of a texel are put together as a float, which is exact up to
+			// 2^24, and only the result is converted
+			const __m128 zero = _mm_setzero_ps(), one = _mm_set1_ps(1.0f), scale = _mm_set1_ps(255.0f);
+			// Adding and subtracting it rounds to a whole number
+			const __m128 rounding = _mm_set1_ps(8388608.0f);
+			for (; x + 4 <= count; x += 4) {
+				const __m64* const texels = reinterpret_cast<const __m64*>(src + x * 2);
+				const __m128 first = _mm_loadh_pi(_mm_loadl_pi(zero, texels), texels + 1);
+				const __m128 second = _mm_loadh_pi(_mm_loadl_pi(zero, texels + 2), texels + 3);
+				const __m128 r = _mm_min_ps(_mm_max_ps(_mm_shuffle_ps(first, second, _MM_SHUFFLE(2, 0, 2, 0)), zero), one);
+				const __m128 g = _mm_min_ps(_mm_max_ps(_mm_shuffle_ps(first, second, _MM_SHUFFLE(3, 1, 3, 1)), zero), one);
+				const __m128 covered = _mm_mul_ps(r, _mm_add_ps(one, g));
+				const __m128 uncovered = _mm_sub_ps(one, r);
+				const auto quantizeFactor = [&](float ambient) {
+					const __m128 factor = _mm_min_ps(_mm_add_ps(covered, _mm_mul_ps(uncovered, _mm_set1_ps(ambient))), one);
+					return _mm_sub_ps(_mm_add_ps(_mm_mul_ps(factor, scale), rounding), rounding);
+				};
+				__m128 packed = quantizeFactor(ambR);
+				if (greyAmbient) {
+					packed = _mm_mul_ps(packed, _mm_set1_ps(float(0x010101)));
+				} else {
+					packed = _mm_add_ps(_mm_add_ps(packed, _mm_mul_ps(quantizeFactor(ambG), _mm_set1_ps(float(0x000100)))),
+						_mm_mul_ps(quantizeFactor(ambB), _mm_set1_ps(float(0x010000))));
+				}
+				alignas(16) float result[4];
+				_mm_store_ps(result, packed);
+				dst[x] = std::uint32_t(std::int32_t(result[0])) | 0xFF000000u;
+				dst[x + 1] = std::uint32_t(std::int32_t(result[1])) | 0xFF000000u;
+				dst[x + 2] = std::uint32_t(std::int32_t(result[2])) | 0xFF000000u;
+				dst[x + 3] = std::uint32_t(std::int32_t(result[3])) | 0xFF000000u;
+			}
+#elif defined(DEATH_TARGET_XBOX360)
+			// The rows of the texture are aligned, the ones of the lightmap don't have to be
+			if ((reinterpret_cast<std::uintptr_t>(dst) & 15) == 0 && count >= 4) {
+				alignas(16) const float params[4] = { ambR, ambG, ambB, 255.0f };
+				const __vector float ambient = vec_ld(0, params);
+				const __vector float ambientR = vec_splat(ambient, 0), ambientG = vec_splat(ambient, 1), ambientB = vec_splat(ambient, 2);
+				const __vector float scale = vec_splat(ambient, 3);
+				const __vector float zero = (__vector float)vec_splat_u32(0);
+				const __vector float one = vec_ctf(vec_splat_u32(1), 0), half = vec_ctf(vec_splat_u32(1), 1);
+				const __vector unsigned int alpha = { 0xFF, 0xFF, 0xFF, 0xFF };
+				const __vector unsigned char even = { 0, 1, 2, 3, 8, 9, 10, 11, 16, 17, 18, 19, 24, 25, 26, 27 };
+				const __vector unsigned char odd = { 4, 5, 6, 7, 12, 13, 14, 15, 20, 21, 22, 23, 28, 29, 30, 31 };
+				// The lowest byte of each word to all bytes, of two vectors to the first two, and of the third one to the third
+				const __vector unsigned char repeat = { 3, 3, 3, 3, 7, 7, 7, 7, 11, 11, 11, 11, 15, 15, 15, 15 };
+				const __vector unsigned char joinRG = { 3, 19, 3, 3, 7, 23, 7, 7, 11, 27, 11, 11, 15, 31, 15, 15 };
+				const __vector unsigned char joinRGB = { 0, 1, 19, 3, 4, 5, 23, 7, 8, 9, 27, 11, 12, 13, 31, 15 };
+				const __vector unsigned char align = vec_lvsl(0, src);
+				for (; x + 4 <= count; x += 4) {
+					const float* const texels = src + x * 2;
+					const __vector float first = vec_perm(vec_ld(0, texels), vec_ld(15, texels), align);
+					const __vector float second = vec_perm(vec_ld(16, texels), vec_ld(31, texels), align);
+					const __vector float r = vec_min(vec_max(vec_perm(first, second, even), zero), one);
+					const __vector float g = vec_min(vec_max(vec_perm(first, second, odd), zero), one);
+					const __vector float covered = vec_madd(r, g, r);
+					const __vector float uncovered = vec_sub(one, r);
+					const auto quantizeFactor = [&](__vector float channel) {
+						const __vector float factor = vec_min(vec_madd(uncovered, channel, covered), one);
+						return (__vector unsigned char)vec_ctu(vec_madd(factor, scale, half), 0);
+					};
+					__vector unsigned char packed = quantizeFactor(ambientR);
+					if (greyAmbient) {
+						packed = vec_perm(packed, packed, repeat);
+					} else {
+						packed = vec_perm(packed, quantizeFactor(ambientG), joinRG);
+						packed = vec_perm(packed, quantizeFactor(ambientB), joinRGB);
+					}
+					vec_st(vec_or((__vector unsigned int)packed, alpha), 0, dst + x);
+				}
+			}
+#endif
+			// Unlit runs repeat the same pair of factors across long spans, so remembering the last
+			// converted texel turns most of the surface into a compare and a store
+			float prevR = -1.0f, prevG = -1.0f;
+			std::uint32_t prevTexel = 0;
+			for (; x < count; x++) {
+				const float rawR = src[x * 2];
+				const float rawG = src[x * 2 + 1];
+				if (rawR == prevR && rawG == prevG) {
+					dst[x] = prevTexel;
+					continue;
+				}
+				prevR = rawR;
+				prevG = rawG;
+				const float r = ClampLightmapChannel(rawR);
+				const float g = ClampLightmapChannel(rawG);
+				if (greyAmbient) {
+					const std::uint32_t factor = QuantizeChannel(LightingCombineFactor(r, g, ambR));
+					prevTexel = PackRgbaBytes(factor, factor, factor, 255);
+				} else {
+					float factorR, factorG, factorB;
+					LightingCombineFactors(r, g, ambR, ambG, ambB, factorR, factorG, factorB);
+					prevTexel = PackRgbaBytes(QuantizeChannel(factorR), QuantizeChannel(factorG), QuantizeChannel(factorB), 255);
+				}
+				dst[x] = prevTexel;
+			}
 		}
 
 		// Programs the texture environment for one of the contract's presets. Only Modulate is 1.1; the
@@ -364,27 +516,34 @@ namespace nCine::RHI::LegacyGL
 
 		void ApplyDrawState(const DrawState& state)
 		{
-			const bool textureChanged = (!appliedStateValid || appliedState.Texture != state.Texture ||
-				appliedState.TextureWidth != state.TextureWidth || appliedState.TextureHeight != state.TextureHeight);
+			const bool textureChanged = (!appliedStateValid || appliedState.Texture != state.Texture);
 			if (textureChanged) {
 				if (state.Texture == 0) {
 					glDisable(GL_TEXTURE_2D);
 				} else {
-					glEnable(GL_TEXTURE_2D);
-					glBindTexture(GL_TEXTURE_2D, state.Texture);
-					// The submission code emits texel coordinates (the console backends' "through mode"
-					// convention); one texture matrix per binding is what turns them into GL's normalized
-					// range, so no per-vertex division is needed anywhere
-					glMatrixMode(GL_TEXTURE);
-					glLoadIdentity();
-					if (state.TextureWidth > 0 && state.TextureHeight > 0) {
-						glScalef(1.0f / float(state.TextureWidth), 1.0f / float(state.TextureHeight), 1.0f);
+					if (!appliedStateValid || appliedState.Texture == 0) {
+						glEnable(GL_TEXTURE_2D);
 					}
-					glMatrixMode(GL_MODELVIEW);
+					glBindTexture(GL_TEXTURE_2D, state.Texture);
 				}
 			}
-			if (state.Texture != 0 && (textureChanged || appliedState.Env != state.Env ||
-					appliedState.EnvColor != state.EnvColor)) {
+			if (state.Texture != 0 && (appliedMatrixWidth != state.TextureWidth || appliedMatrixHeight != state.TextureHeight)) {
+				appliedMatrixWidth = state.TextureWidth;
+				appliedMatrixHeight = state.TextureHeight;
+				// The submission code emits texel coordinates (the console backends' "through mode"
+				// convention); one texture matrix per texture size is what turns them into GL's normalized
+				// range, so no per-vertex division is needed anywhere
+				glMatrixMode(GL_TEXTURE);
+				glLoadIdentity();
+				if (state.TextureWidth > 0 && state.TextureHeight > 0) {
+					glScalef(1.0f / float(state.TextureWidth), 1.0f / float(state.TextureHeight), 1.0f);
+				}
+				glMatrixMode(GL_MODELVIEW);
+			}
+			if (state.Texture != 0 && (!appliedEnvValid || appliedEnv != state.Env || appliedEnvColor != state.EnvColor)) {
+				appliedEnv = state.Env;
+				appliedEnvColor = state.EnvColor;
+				appliedEnvValid = true;
 				ApplyTexEnv(state.Env, state.EnvColor);
 			}
 			if (state.Texture != 0 && (textureChanged || appliedState.Filter != state.Filter)) {
@@ -425,20 +584,6 @@ namespace nCine::RHI::LegacyGL
 			batchVertexCount = 0;
 		}
 
-		/** @brief Reserves per-frame data (the generated lightmap texels) out of the frame arena */
-		void* AllocFrameData(std::size_t size, std::size_t alignment)
-		{
-			// The open batch's vertices have to stay contiguous in the arena, so anything else that takes
-			// space from it closes the batch first
-			FlushBatch();
-			const std::size_t aligned = (frameArenaUsed + alignment - 1) & ~(alignment - 1);
-			if (aligned + size > FrameArenaBytes) {
-				return nullptr;
-			}
-			frameArenaUsed = aligned + size;
-			return frameArena + aligned;
-		}
-
 		/** @brief Reserves @p count vertices of the open (or a new) batch drawn under @p state */
 		Vertex2D* AllocVertices(const DrawState& state, std::int32_t count)
 		{
@@ -447,7 +592,7 @@ namespace nCine::RHI::LegacyGL
 			}
 			const std::size_t bytes = std::size_t(count) * sizeof(Vertex2D);
 			if (batchVertexCount == 0) {
-				frameArenaUsed = (frameArenaUsed + 15) & ~std::size_t(15);
+				frameArenaUsed = (frameArenaUsed + BatchAlignment - 1) / BatchAlignment * BatchAlignment;
 				batchFirstByte = frameArenaUsed;
 				batchState = state;
 			}
@@ -465,8 +610,15 @@ namespace nCine::RHI::LegacyGL
 			return result;
 		}
 
+		/** @brief Returns the last @p count vertices of the open batch that were reserved but not used */
+		inline void ReturnVertices(std::int32_t count)
+		{
+			frameArenaUsed -= std::size_t(count) * sizeof(Vertex2D);
+			batchVertexCount -= count;
+		}
+
 		/**
-			@brief Submits one quad as a triangle pair (see @ref PreferSpritePrimitive)
+			@brief Submits one quad (see @ref QuadPrimitive and @ref PreferSpritePrimitive)
 
 			Corners 0/1 share the sprite's local x = 1 edge and 2/3 its x = 0 edge, 0/2 the y = 0 edge and 1/3
 			the y = 1 edge (see the corner synthesis in Dispatch), so an axis-aligned quad is exactly the case
@@ -498,15 +650,13 @@ namespace nCine::RHI::LegacyGL
 				v[0] = { u0, v0, abgr, x0, y0, 0.0f };
 				v[1] = { u1, v1, abgr, x1, y1, 0.0f };
 			} else {
-				state.Prim = GL_TRIANGLES;
-				Vertex2D* const v = AllocVertices(state, 6);
+				state.Prim = QuadPrimitive;
+				Vertex2D* const v = AllocVertices(state, QuadVertexCount);
 				if (v == nullptr) {
 					return;
 				}
-				// The two triangles of the v0..v3 strip; culling is off, so the winding is free
-				static const std::int32_t Order[6] = { 0, 1, 2, 2, 1, 3 };
-				for (std::int32_t i = 0; i < 6; i++) {
-					const std::int32_t o = Order[i];
+				for (std::int32_t i = 0; i < QuadVertexCount; i++) {
+					const std::int32_t o = QuadVertexOrder[i];
 					v[i] = { pu[o], pv[o], abgr, px[o] + dx, py[o] + dy, 0.0f };
 				}
 			}
@@ -1057,6 +1207,9 @@ namespace nCine::RHI::LegacyGL
 
 		_glInitialized = true;
 		appliedStateValid = false;
+		appliedEnvValid = false;
+		appliedMatrixWidth = 0;
+		appliedMatrixHeight = 0;
 		appliedTargetValid = false;
 		appliedTargetBound = false;
 		appliedScissor[0] = -1;
@@ -1234,6 +1387,7 @@ namespace nCine::RHI::LegacyGL
 		_sceneCounter++;
 
 		frameArenaUsed = 0;
+		nextScratchTexture = 0;
 		frameDrawCalls = 0;
 		frameVertices = 0;
 		frameSkippedDraws = 0;
@@ -1322,6 +1476,24 @@ namespace nCine::RHI::LegacyGL
 		// Whatever is still batched was submitted BEFORE this clear and has to reach the list first,
 		// otherwise the clear would wipe it (a mid-frame clear is exactly what the render targets do)
 		FlushBatch();
+
+#if defined(DEATH_TARGET_XBOX)
+		if (_currentRenderTarget != nullptr) {
+			// Render targets are swizzled there and the GPU clears only linear surfaces, so draw a rectangle instead
+			if ((flags & ClearFlags::Color) == ClearFlags::Color) {
+				DrawState state;
+				state.BlendEnabled = false;
+				const float x0 = float(appliedScissor[0]), x1 = float(appliedScissor[0] + appliedScissor[2]);
+				const float y0 = float(appliedScissor[1]), y1 = float(appliedScissor[1] + appliedScissor[3]);
+				const float px[4] = { x1, x1, x0, x0 };
+				const float py[4] = { y0, y1, y0, y1 };
+				const float uv[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+				SubmitQuadPrimitive(state, px, py, uv, uv, PackAbgr(QuantizeChannel(_clearColor.R), QuantizeChannel(_clearColor.G),
+					QuantizeChannel(_clearColor.B), QuantizeChannel(_clearColor.A)));
+			}
+			return;
+		}
+#endif
 
 		GLbitfield mask = 0;
 		if ((flags & ClearFlags::Color) == ClearFlags::Color) {
@@ -1674,8 +1846,8 @@ namespace nCine::RHI::LegacyGL
 		if (hasLighting) {
 			// Multiply factor from the CPU lightmap: out ~= scene * (r*(1+g) + amb*(1-r)) per channel (the
 			// multiply-only approximation shared with the GX and PVR backends), as an RGBA8 texture drawn
-			// over the viewport with a dst * src blend. The texels go into the frame arena, which is
-			// exactly the lifetime they need - the upload copies them and they are gone at present.
+			// over the viewport with a dst * src blend. The texels are converted in ordinary memory, because
+			// the frame arena is write-combined on the original Xbox and the upload would read it back.
 			std::int32_t texW = 8, texH = 8;
 			while (texW < light.LmW && texW < LegacyGlTexture::MaxPageDimension) texW <<= 1;
 			while (texH < light.LmH && texH < LegacyGlTexture::MaxPageDimension) texH <<= 1;
@@ -1685,63 +1857,47 @@ namespace nCine::RHI::LegacyGL
 			// the surface, and the map is a smooth falloff that survives being scaled a little further.
 			const std::int32_t copyW = (light.LmW < texW ? light.LmW : texW);
 			const std::int32_t copyH = (light.LmH < texH ? light.LmH : texH);
-			const std::size_t size = std::size_t(texW) * std::size_t(texH) * 4;
-			std::uint32_t* const surface = static_cast<std::uint32_t*>(AllocFrameData(size, 4));
-			if (surface != nullptr) {
-				for (std::int32_t y = 0; y < copyH; y++) {
-					const float* DEATH_RESTRICT src = light.Lightmap + std::size_t(y) * light.LmW * 2;
-					std::uint32_t* DEATH_RESTRICT dst = surface + std::size_t(y) * texW;
-					// Unlit runs repeat the same pair of factors across long spans, so remembering the last
-					// converted texel turns most of the surface into a compare and a store
-					float prevR = -1.0f, prevG = -1.0f;
-					std::uint32_t prevTexel = 0;
-					for (std::int32_t x = 0; x < copyW; x++) {
-						const float rawR = src[x * 2];
-						const float rawG = src[x * 2 + 1];
-						if (rawR == prevR && rawG == prevG) {
-							dst[x] = prevTexel;
-							continue;
-						}
-						prevR = rawR;
-						prevG = rawG;
-						const float r = ClampLightmapChannel(rawR);
-						const float g = ClampLightmapChannel(rawG);
-						prevTexel = PackRgbaBytes(QuantizeChannel(LightingCombineFactor(r, g, light.AmbR)),
-							QuantizeChannel(LightingCombineFactor(r, g, light.AmbG)),
-							QuantizeChannel(LightingCombineFactor(r, g, light.AmbB)), 255);
-						dst[x] = prevTexel;
-					}
-					// The padding columns are reached by the bilinear tap at the last texel
-					for (std::int32_t x = copyW; x < texW; x++) {
-						dst[x] = prevTexel;
-					}
+			// The bilinear tap at the last texel reaches one more, the rest of the padding is never sampled. Rounded
+			// to blocks of 4x2 texels, which is what the texture memory of the original Xbox is written in.
+			const std::int32_t usedW = std::min(texW, (copyW + 4) & ~3);
+			const std::int32_t usedH = std::min(texH, (copyH + 2) & ~1);
+			static SmallVector<std::uint32_t, 0> surface;
+			// Aligned for the vector units, the width is already a multiple of 4
+			surface.resize_for_overwrite(std::size_t(usedW) * std::size_t(usedH) + 3);
+			std::uint32_t* const texels = reinterpret_cast<std::uint32_t*>((reinterpret_cast<std::uintptr_t>(surface.data()) + 15) & ~std::uintptr_t(15));
+			for (std::int32_t y = 0; y < copyH; y++) {
+				std::uint32_t* const dst = texels + std::size_t(y) * usedW;
+				ConvertLightmapRow(dst, light.Lightmap + std::size_t(y) * light.LmW * 2, copyW, light.AmbR, light.AmbG, light.AmbB);
+				for (std::int32_t x = copyW; x < usedW; x++) {
+					dst[x] = dst[copyW - 1];
 				}
-				for (std::int32_t y = copyH; y < texH; y++) {
-					std::memcpy(surface + std::size_t(y) * texW, surface + std::size_t(copyH - 1) * texW,
-						std::size_t(texW) * 4);
-				}
-				DrawState state;
-				state.Texture = UploadScratchTexture(surface, texW, texH);
-				if (state.Texture == 0) {
-					return;
-				}
-				state.TextureWidth = texW;
-				state.TextureHeight = texH;
-				state.Filter = GL_LINEAR;
-				state.Env = TexEnvProgram::Modulate;
-				// out = dst * src, the multiply the compositor applies the lightmap with
-				state.BlendEnabled = true;
-				state.BlendSrc = GL_DST_COLOR;
-				state.BlendDst = GL_ZERO;
-
-				// The lightmap's row 0 corresponds to the bottom of the displayed viewport (the convention the
-				// CPU lightmap is built in), so V runs used -> 0 top -> bottom
-				const float px[4] = { vpX + vpW, vpX + vpW, vpX, vpX };
-				const float py[4] = { vpY, vpY + vpH, vpY, vpY + vpH };
-				const float pu[4] = { float(copyW), float(copyW), 0.0f, 0.0f };
-				const float pv[4] = { float(copyH), 0.0f, float(copyH), 0.0f };
-				SubmitQuadPrimitive(state, px, py, pu, pv, PackAbgr(255, 255, 255, 255));
 			}
+			for (std::int32_t y = copyH; y < usedH; y++) {
+				std::memcpy(texels + std::size_t(y) * usedW, texels + std::size_t(copyH - 1) * usedW, std::size_t(usedW) * 4);
+			}
+			DrawState state;
+			// The open batch has to be drawn before its texture binding is lost
+			FlushBatch();
+			state.Texture = UploadScratchTexture(texels, texW, texH, usedW, usedH);
+			if (state.Texture == 0) {
+				return;
+			}
+			state.TextureWidth = texW;
+			state.TextureHeight = texH;
+			state.Filter = GL_LINEAR;
+			state.Env = TexEnvProgram::Modulate;
+			// out = dst * src, the multiply the compositor applies the lightmap with
+			state.BlendEnabled = true;
+			state.BlendSrc = GL_DST_COLOR;
+			state.BlendDst = GL_ZERO;
+
+			// The lightmap's row 0 corresponds to the bottom of the displayed viewport (the convention the
+			// CPU lightmap is built in), so V runs used -> 0 top -> bottom
+			const float px[4] = { vpX + vpW, vpX + vpW, vpX, vpX };
+			const float py[4] = { vpY, vpY + vpH, vpY, vpY + vpH };
+			const float pu[4] = { float(copyW), float(copyW), 0.0f, 0.0f };
+			const float pv[4] = { float(copyH), 0.0f, float(copyH), 0.0f };
+			SubmitQuadPrimitive(state, px, py, pu, pv, PackAbgr(255, 255, 255, 255));
 		}
 	}
 
@@ -1925,6 +2081,11 @@ namespace nCine::RHI::LegacyGL
 
 		const std::int32_t triangleCount = numVertices / 3;
 		std::int32_t triangle = 0;
+		// Every tile of a single-page atlas is drawn under the same state, so the room for them is reserved in blocks
+		// instead of comparing the state for each tile. The unused rest of the last block is returned.
+		constexpr std::int32_t MaxReservedQuads = 64;
+		Vertex2D* reserved = nullptr;
+		std::int32_t reservedQuads = 0;
 		// Virtually every tile of a layer carries the same colour (white at the layer's alpha), so the four
 		// clamp+float-to-int quantizations run once per change instead of once per tile
 		float lastColor[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
@@ -1953,14 +2114,35 @@ namespace nCine::RHI::LegacyGL
 				for (std::int32_t i = 0; i < 4; i++) {
 					project(vertexAt(element + QuadOrder[i]), px[i], py[i], pu[i], pvv[i]);
 				}
-				DrawState quadState = state;
-				if (!pagedTexture || selectPage(quadState, pu, pvv, 4)) {
-					SubmitQuadPrimitive(quadState, px, py, pu, pvv, lastAbgr);
+				if (!pagedTexture) {
+					if (reservedQuads == 0) {
+						reservedQuads = std::min((triangleCount - triangle) / 2, MaxReservedQuads);
+						state.Prim = QuadPrimitive;
+						reserved = AllocVertices(state, reservedQuads * QuadVertexCount);
+						if (reserved == nullptr) {
+							return;
+						}
+					}
+					for (std::int32_t i = 0; i < QuadVertexCount; i++) {
+						const std::int32_t o = QuadVertexOrder[i];
+						reserved[i] = { pu[o], pvv[o], lastAbgr, px[o], py[o], 0.0f };
+					}
+					reserved += QuadVertexCount;
+					reservedQuads--;
+				} else {
+					DrawState quadState = state;
+					if (selectPage(quadState, pu, pvv, 4)) {
+						SubmitQuadPrimitive(quadState, px, py, pu, pvv, lastAbgr);
+					}
 				}
 				triangle += 2;
 			} else {
 				for (std::int32_t i = 0; i < 3; i++) {
 					project(vertexAt(element + i), px[i], py[i], pu[i], pvv[i]);
+				}
+				if (reservedQuads > 0) {
+					ReturnVertices(reservedQuads * QuadVertexCount);
+					reservedQuads = 0;
 				}
 				DrawState triState = state;
 				triState.Prim = GL_TRIANGLES;
@@ -1975,6 +2157,9 @@ namespace nCine::RHI::LegacyGL
 				}
 				triangle++;
 			}
+		}
+		if (reservedQuads > 0) {
+			ReturnVertices(reservedQuads * QuadVertexCount);
 		}
 	}
 

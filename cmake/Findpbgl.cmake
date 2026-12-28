@@ -22,6 +22,9 @@ if(NOT TARGET Pbgl)
 	ncine_add_dependency(Pbgl STATIC)
 	set_target_properties(Pbgl PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${PBGL_DIR}/include")
 	target_compile_definitions(Pbgl PRIVATE "XBOX" "PBGL_VERSION=0.1" "PBGL_GL_VERSION=1.2")
+	# Commands go through "XboxGl.c", which hands them over to the GPU in larger blocks
+	target_compile_definitions(Pbgl PRIVATE "pb_begin=XboxGlPushBegin" "pb_end=XboxGlPushEnd" "pb_busy=XboxGlPushBusy"
+		"pb_finished=XboxGlPushFinished")
 	file(GLOB PBGL_SOURCES "${PBGL_DIR}/src/*.c")
 	ncine_assign_source_group(PATH_PREFIX ${PBGL_DIR} FILES ${PBGL_SOURCES} SKIP_EXTERNAL)
 	target_sources(Pbgl PRIVATE ${PBGL_SOURCES})

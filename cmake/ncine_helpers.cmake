@@ -748,6 +748,11 @@ function(ncine_apply_compiler_options target)
 				"-Wno-gnu-zero-variadic-macro-arguments" "-Wno-c++11-long-long" "-Wno-missing-braces"
 				"-Wno-reorder-ctor" "-Wno-braced-scalar-init")
 
+			if(PLATFORM_XBOX)
+				# The same as on the other consoles above, `sqrtf` of nxdk is a call that uses the x87 FPU
+				target_compile_options(${target} PRIVATE -fno-math-errno)
+			endif()
+
 			if(NOT EMSCRIPTEN)
 				# Extra optimizations in Release
 				if(DEATH_USE_FAST_MATH)

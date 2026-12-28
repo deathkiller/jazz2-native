@@ -137,11 +137,20 @@ namespace nCine::RHI::GX
 		/**
 		 * @brief Returns a GX texture object of an RGBA8 copy of an RG8 store baked through one palette row
 		 *
-		 * The bake resolves each texel's palette index through @p paletteRow (256 RGBA8 entries) and takes
-		 * alpha from the texel's own alpha byte. One baked copy is cached; it is rebuilt when a different
-		 * palette row, a newer palette generation or newer texel content is requested.
+		 * The bake resolves each texel's palette index through the 256 entries of @p palette that start at
+		 * @p paletteOffset and takes alpha from the texel's own alpha byte. One baked copy is cached; it is
+		 * rebuilt when a different palette row, a newer palette generation or newer texel content is requested.
 		 */
-		GXTexObj* EnsureBakedRgba(const std::uint32_t* paletteRow, std::uint32_t paletteRowIndex, std::uint32_t paletteGeneration, const void* palette);
+		GXTexObj* EnsureBakedRgba(const GxTexture* palette, std::int32_t paletteOffset, std::uint32_t paletteGeneration);
+
+		/**
+		 * @brief Returns 256 consecutive RGBA8 entries of a texture used as a palette, or `nullptr` if it doesn't have them
+		 *
+		 * The shared palette texture is read in place. Any other texture bound to the palette sampler (the
+		 * cinematics and the recolored profile previews bring their own) keeps only the tiled store like every
+		 * image does, so its entries are de-tiled into @p scratch.
+		 */
+		const std::uint32_t* GetPaletteEntries(std::int32_t offset, std::uint32_t (&scratch)[256]) const;
 
 		/** @brief Binds the texture to the specified texture unit on the device */
 		bool Bind(std::uint32_t textureUnit) const;
@@ -242,16 +251,16 @@ namespace nCine::RHI::GX
 			std::uint8_t* Store;
 			GXTexObj TexObj;
 			bool Valid;
-			std::uint32_t PaletteRow;
+			std::int32_t PaletteOffset;
 			std::uint32_t PaletteGeneration;
 			std::uint32_t ContentVersion;
 			std::uint32_t LastUsedFrame;
-			const void* Palette;
+			const GxTexture* Palette;
 		};
 		BakedSlot _bakedSlots[BakedSlotCount];
 		std::int32_t _nextBakedSlot;
 
-		/** @brief Whether the linear host store is kept - only the palette texture (its rows become TLUTs) and RG8 (baked per palette row) read it after an upload */
+		/** @brief Whether the linear host store is kept - only the shared palette texture (its rows become TLUTs) and RG8 (baked per palette row) read it after an upload, see also @ref GetPaletteEntries() */
 		inline bool KeepsLinearStore() const {
 			return (_isPaletteTexture || _uploadFormat == PixelFormat::RG8);
 		}
@@ -259,6 +268,7 @@ namespace nCine::RHI::GX
 		void Allocate(PixelFormat format, std::int32_t width, std::int32_t height);
 		void FreeLinearStore();
 		bool EnsureTiledStore();
+		void ReadTiledRgba8(std::int32_t x, std::int32_t y, std::uint8_t (&rgba)[4]) const;
 		void WriteTiledRect(std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height, const std::uint8_t* src, std::int32_t srcBpp);
 		void InitTexObj(GXTexObj& obj, void* store, std::uint8_t gxFormat, bool ci);
 		void FreeTiledStores();
