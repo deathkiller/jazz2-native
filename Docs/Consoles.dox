@@ -217,8 +217,8 @@ Audio backend | `N64` @m_span{m-text m-dim} (RSP mixer) @m_endspan | `AICA` | `A
 Sound effects | Yes | Yes | Yes | Yes | Yes | Yes @m_span{m-text m-dim} (needs DSP firmware, see @ref consoles-3ds-limits) @m_endspan | Yes | Yes | Yes | SDK-dependent | SDK-dependent
 Module music | Yes @m_span{m-text m-dim} (**XM64**, converted ahead, see @ref consoles-n64-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-dreamcast-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-wii-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-wii-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp) @m_endspan | Yes @m_span{m-text m-dim} (libxmp) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-psp-limits) @m_endspan | Yes @m_span{m-text m-dim} (libxmp, see @ref consoles-ps2-limits) @m_endspan | Yes @m_span{m-text m-dim} (libopenmpt, from source, single-threaded) @m_endspan | Yes @m_span{m-text m-dim} (libopenmpt, with libxmp packaged too, see @ref consoles-vita-limits) @m_endspan | SDK-dependent
 Underwater low-pass filter | **No** | **No** | **No** | **No** | **No** | **No** | **No** | **No** | **No** | SDK-dependent | Yes
-Local splitscreen | **No** --- not enough performance | Yes | Yes | Yes | Yes | **No** --- one controller | **No** --- one controller | Yes @m_span{m-text m-dim} (two controllers) @m_endspan | **No** --- needs threads | Yes | Yes
-Minimap shown by default @m_span{m-text m-dim} (`PreferencesCache::ShowMinimap`) @m_endspan | --- | **No** --- a local game traces its track at level load, which takes seconds | **No** | **No** | Yes | Yes | Yes | **No** | --- | Yes | Yes
+Local splitscreen | **No** --- not enough performance | Yes | Yes | Yes | Yes | **No** --- one controller | **No** --- one controller | Yes @m_span{m-text m-dim} (two controllers) @m_endspan | Yes | Yes | Yes
+Minimap shown by default @m_span{m-text m-dim} (`PreferencesCache::ShowMinimap`) @m_endspan | --- | **No** --- a local game traces its track at level load, which takes seconds | **No** | **No** | Yes | Yes | Yes | **No** | Yes | Yes | Yes
 Online multiplayer | **No** | **No** | **No** | **No** | Yes @m_span{m-text m-dim} (ENet only, see @ref consoles-wiiu-limits) @m_endspan | Yes @m_span{m-text m-dim} (ENet only, see @ref consoles-3ds-limits) @m_endspan | Yes @m_span{m-text m-dim} (ENet only, see @ref consoles-psp-limits) @m_endspan | **No** | **No** | Yes @m_span{m-text m-dim} (ENet only, see @ref consoles-vita-limits) @m_endspan | Yes
 Post-processing and rescale filters | **No** | **No** | **No** | **No** | Yes | **No** | **No** | **No** | Yes | Yes | Yes
 X-ray and blur-behind tile layers @m_span{m-text m-dim} (`TILEMAP_LAYER_EFFECTS`) @m_endspan | **No** --- reduced at load | **No** --- reduced at load | **No** --- reduced at load | **No** --- reduced at load | Yes | **No** --- reduced at load | **No** --- reduced at load | **No** --- reduced at load | Yes @m_span{m-text m-dim} (microcode generated, not yet run on a console) @m_endspan | Yes | Yes
@@ -492,7 +492,8 @@ A POST_BUILD step reproduces libdragon's ROM layout:
 @subsection consoles-n64-limits Limits and known issues
 
 This port is <b>experimental</b>: the CPU is an order of magnitude below the next-slowest console, and
-a level frame takes about 14--31 ms in ares depending on the level.
+a level frame takes about 13--23 ms of CPU time in ares depending on the level, and over 30 ms in the
+heaviest places.
 
 <b>Memory and size</b>
 
@@ -555,7 +556,7 @@ a level frame takes about 14--31 ms in ares depending on the level.
 -   Each tile layer has a <b>cached mesh</b> of its visible window, rebuilt only when the window moves
     by a whole tile. Animated tiles are kept out and resolved per frame. Records wholly outside the
     scissor are neither uploaded nor drawn.
--   Tiles reach the RDP as one 16-byte integer record each (@cpp RHI::RDP::TileRecord @ce, drawn as
+-   Tiles reach the RDP as one 8-byte integer record each (@cpp RHI::RDP::TileRecord @ce, drawn as
     @cpp PrimitiveType::Points @ce, a form only this backend gets).
 -   <b>Debris is packed records too</b> (@cpp RHI::RDP::QuadRecord @ce, 32 bytes), written while the
     particles are updated and batched by texture, palette row, blending and depth. An upright
@@ -583,12 +584,16 @@ a level frame takes about 14--31 ms in ares depending on the level.
 -   The collision tree keeps its boxes 2 pixels fat (@cpp Collisions::AabbExtension @ce, 0.1 where it
     was not measured), which stops every bobbing pickup from being reinserted each frame. The same
     collisions are found.
--   The software lightmap's falloff table is 1 KB (256 steps, rounded): together with the map it
-    has to fit the 8 KB data cache.
+-   <b>The software lightmap is in fixed point</b> (@cpp RHI_LIGHTING_FIXED_POINT @ce,
+    @cpp "Rendering/FixedLightmap.h" @ce): both channels of a texel share one 64-bit integer, so a light
+    costs a table lookup, a multiplication and an addition per texel. The falloff table and the map are
+    one block of memory, so they do not evict each other from the 8 KB data cache.
+-   <b>Pickups out of view only keep their time</b> (@cpp ActorBase::SkipsUpdatesOutOfView @ce): one that
+    floats in place is not moved, animated or lit while it is more than 96 pixels outside of the view.
 -   <b>Both caches of the CPU are direct-mapped</b> (16 KB of instructions, 8 KB of data), so what
     shares a cache line decides the frame time as much as the code does:
-    -   The hot code is linked in a fixed order made from a profile (@cpp "cmake/n64_text_order.ld" @ce).
-        Make it again when the frame changes a lot.
+    -   The hot code is linked in a fixed order, searched for with recorded frames as the one with the fewest
+        cache misses (@cpp "cmake/n64_text_order.ld" @ce). Make it again when the frame changes a lot.
     -   The RDP dispatch is entered at a fixed place of the data cache, chosen at startup so that its
         stack frames share no line with the state the draw loops use
         (@cpp RdpDevice::Dispatch() @ce). Left to chance, the same build drew the same frame in 16.5
@@ -1541,7 +1546,8 @@ so the console always has a way out.
     `CombineRenderer::PrepareSoftwareLighting()` is inline VFPU assembly, four texels per instruction,
     and must run on the main thread, the only one with the VFPU @m_span{m-text m-dim}
     (`PSP_MAIN_THREAD_ATTR`) @m_endspan. Other consoles use the scalar path in
-    @cpp "Rendering/SoftwareLightSplat.h" @ce. Ring lights @m_span{m-text m-dim}
+    @cpp "Rendering/SoftwareLightSplat.h" @ce, the Nintendo 64 the integer one in
+    @cpp "Rendering/FixedLightmap.h" @ce. Ring lights @m_span{m-text m-dim}
     (@ref Jazz2::LightEmitter::RingRadius) @m_endspan use `SplatRingVfpu()` here,
     `SoftwareLighting::SplatRing()` elsewhere.
 
@@ -2059,9 +2065,9 @@ or under memory pressure causes the same.
 
 -   <b>No threads.</b> PSL1GHT's `<pthread.h>` declares symbols nothing implements, so `pthread_create`
     does not link. Supporting lv2 PPU threads @m_span{m-text m-dim} (`sysThreadCreate`, `sys/mutex.h`,
-    `sys/cond.h`) @m_endspan would need a new backend in @cpp "Thread.cpp" @ce. Multiplayer
-    @m_span{m-text m-dim} (including local splitscreen) @m_endspan is compiled out and asset loading is
-    synchronous.
+    `sys/cond.h`) @m_endspan would need a new backend in @cpp "Thread.cpp" @ce. Online
+    multiplayer is compiled out and asset loading is synchronous. Local splitscreen runs no thread of its
+    own, so it's available, for up to four controllers.
 
 <b>Rendering</b>
 
@@ -2515,6 +2521,10 @@ Workflow | Container image | Artifact
     rejected that variant when the table was generated, see @ref consoles-ps3-limits.
 -   <b>`ppu-gcc` refuses to run</b> with "environment variable 'PSL1GHT' not defined". Export it in
     the build shell, see @ref consoles-ps3-toolchain.
+-   <b>A PS3 build crashes in a function that looks correct.</b> Everything linked into the game has to be
+    compiled with `-mminimal-toc` @m_span{m-text m-dim} (`ncine_apply_compiler_options()` adds it) @m_endspan.
+    Without it the game needs more than one 64 KB TOC and binutils 2.22 leaves out the switch between them in
+    some calls.
 -   <b>The PS3 build does not link</b>, with `DeflateStream` unresolved. The portlibs (zlib) were not
     built, see @ref consoles-ps3-toolchain.
 

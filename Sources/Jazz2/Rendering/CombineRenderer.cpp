@@ -396,7 +396,9 @@ namespace Jazz2::Rendering
 		auto actors = _owner->_levelHandler->GetActors();
 		std::size_t actorsCount = actors.size();
 		for (std::size_t i = 0; i < actorsCount; i++) {
-			actors[i]->EmitLights(_swLightsCache);
+			if (!actors[i]->IsAsleep()) {
+				actors[i]->EmitLights(_swLightsCache);
+			}
 		}
 
 		// The shader path clears the lighting buffer to (ambientLevel, 0) and blends the scene to the ambient color
@@ -482,6 +484,9 @@ namespace Jazz2::Rendering
 #endif
 		const std::int32_t lmW = (vpW + Scale - 1) / Scale;
 		const std::int32_t lmH = (vpH + Scale - 1) / Scale;
+#if defined(RHI_LIGHTING_FIXED_POINT)
+		_swLightmap.Reset(lmW, lmH, _swLightsCache.size(), ambientLevel, ambientBrightness);
+#else
 		const std::size_t texelCount = (std::size_t)lmW * lmH;
 		// R (intensity) starts at the ambient level, and G (brightness) at the brightness of light above full (see
 		// PlayerViewport::GetAmbientLightChannels()). Both are written in one pass, so every cache line is touched
@@ -515,6 +520,7 @@ namespace Jazz2::Rendering
 			_swLitSpans[y * 2] = lmW;
 			_swLitSpans[y * 2 + 1] = -1;
 		}
+#endif
 
 		// World to screen mapping of the scene camera (orthographic, Y flipped by the projection):
 		//  - col = (worldX - camX) * cameraScale + vpW/2
@@ -532,8 +538,6 @@ namespace Jazz2::Rendering
 			if (radiusFar <= 0.0f) {
 				continue;
 			}
-			const float radiusNearNorm = light.RadiusNear / radiusFar;
-			const float denom = (1.0f - radiusNearNorm);
 			// Negative values are clamped to 0, as blending into the unsigned RG8 buffer does in the shader path.
 			// Otherwise, fading lights (e.g., the motion trail of the player) would darken the scene below the
 			// ambient level.
@@ -556,6 +560,18 @@ namespace Jazz2::Rendering
 			const float ringLm = light.RingRadius * cameraScale * InvScale;
 			const float extentLm = ringLm + rLm;
 
+#if defined(RHI_LIGHTING_FIXED_POINT)
+			// Most lights are off the screen
+			if (cx + extentLm < 0.0f || cx - extentLm > (float)lmW || cy + extentLm < 0.0f || cy - extentLm > (float)lmH) {
+				continue;
+			}
+			const float radiusNearNorm = light.RadiusNear / radiusFar;
+			if (ringLm > 0.0f) {
+				_swLightmap.SplatRing(cx, cy, ringLm, rLm, radiusNearNorm, intensity, brightness);
+			} else {
+				_swLightmap.SplatLight(cx, cy, rLm, radiusNearNorm, intensity, brightness);
+			}
+#else
 			// Texels this light can change, which the reset in the next frame has to cover (see above). Most lights
 			// are off the screen, so those that miss the whole map are skipped before any further setup.
 			const std::int32_t litX0 = std::max<std::int32_t>(0, (std::int32_t)(cx - extentLm));
@@ -565,6 +581,8 @@ namespace Jazz2::Rendering
 			if (litX0 > litX1 || litY0 > litY1) {
 				continue;
 			}
+			const float radiusNearNorm = light.RadiusNear / radiusFar;
+			const float denom = (1.0f - radiusNearNorm);
 
 			if (ringLm > 0.0f) {
 				// A ring covers only a part of its bounding box, so it updates the spans row by row itself
@@ -686,6 +704,7 @@ namespace Jazz2::Rendering
 			// Other platforms use the splat by row segments from SoftwareLightSplat.h
 			SoftwareLighting::SplatLight(lightmap, lmW, lmH, cx, cy, rLm, radiusNearNorm, intensity, brightness);
 #endif
+#endif
 		}
 
 		// Pass the lightmap, the viewport rectangle and the water parameters to the device. It applies the combine in
@@ -695,7 +714,10 @@ namespace Jazz2::Rendering
 		//  - out = mix(lit, ambientRGB, clamp(1 - r, 0, 1))
 		// The lightmap has to stay valid until then. It's a member reused across frames, and the device is done with
 		// it before the next PrepareSoftwareLighting() changes it.
-		RHI::Device::SetPendingSoftwareLighting(_swLightmap.data(), lmW, lmH, Scale, vpX, vpY, vpW, vpH, ambR, ambG, ambB,
+#if defined(RHI_LIGHTING_FIXED_POINT)
+		const std::uint64_t* lightmap = _swLightmap.GetTexels();
+#endif
+		RHI::Device::SetPendingSoftwareLighting(lightmap, lmW, lmH, Scale, vpX, vpY, vpW, vpH, ambR, ambG, ambB,
 			viewHasWater, viewWaterLevel, waterTime, _owner->_cameraPos.Y * _owner->_cameraScale
 #	if defined(WITH_RHI_SOFTWARE)
 			, waterInScene

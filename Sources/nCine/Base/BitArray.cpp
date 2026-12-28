@@ -180,11 +180,6 @@ namespace nCine
 		return BitArrayIndex(this, bit);
 	}
 
-	bool BitArray::operator[](std::size_t bit) const
-	{
-		return (bit < _size ? ((_data[BIT_CHAR(bit)] & BIT_IN_CHAR(bit)) != 0) : false);
-	}
-
 	bool BitArray::operator==(const BitArray& other) const
 	{
 		if (_size != other._size) {

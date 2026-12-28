@@ -156,6 +156,10 @@ namespace nCine::RHI::RDP
 		static void SetClearColor(const Colorf& color);
 		static void Clear(ClearFlags flags);
 
+		/** @brief Sets the host memory the next draws read their vertices from, `nullptr` for the bound vertex buffer */
+		static inline void SetHostVertices(const float* vertices) {
+			_hostVertices = vertices;
+		}
 		static void DrawArrays(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices);
 		static void DrawArraysInstanced(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices, std::int32_t numInstances);
 		static void DrawElements(PrimitiveType primitive, std::uint32_t numIndices, IndexFormat indexFormat, std::uintptr_t indexOffset, std::int32_t baseVertex);
@@ -254,11 +258,14 @@ namespace nCine::RHI::RDP
 		/**
 			@brief Queues the CPU lightmap combine for the next `Combine` draw (the direct-tier lighting contract)
 
+			The lightmap is in fixed point (see `RHI_LIGHTING_FIXED_POINT`) and it's converted to a texture here, so
+			it doesn't have to stay valid until the draw.
+
 			The water half of the compositor is NOT queued here: it is a fixed_function block of the
 			CombineWithWater programs (see CombineWithWater.shader), so the `water*` parameters of the shared
 			signature are ignored by this backend - only the software one still reads them.
 		*/
-		static void SetPendingSoftwareLighting(const float* lightmap, std::int32_t lmW, std::int32_t lmH, std::int32_t scale,
+		static void SetPendingSoftwareLighting(const std::uint64_t* lightmap, std::int32_t lmW, std::int32_t lmH, std::int32_t scale,
 			std::int32_t vpX, std::int32_t vpY, std::int32_t vpW, std::int32_t vpH, float ambR, float ambG, float ambB,
 			bool waterActive = false, float waterLevelPx = 0.0f, float waterTime = 0.0f, float waterCamY = 0.0f);
 		/** @brief Drops any lighting entries not consumed this frame (called by the window backend at present) */
@@ -279,10 +286,9 @@ namespace nCine::RHI::RDP
 		// water v1 draws constant tint bands - deliberately no wave animation, see the water pass there
 		struct PendingSoftwareLight
 		{
-			const float* Lightmap = nullptr;
-			std::int32_t LmW = 0, LmH = 0;
+			std::uint8_t* Texels = nullptr;
+			std::int32_t LmW = 0, LmH = 0, Stride = 0;
 			std::int32_t VpX = 0, VpY = 0, VpW = 0, VpH = 0;
-			float AmbR = 0.0f, AmbG = 0.0f, AmbB = 0.0f;
 		};
 
 		static BlendingState _blending;
@@ -296,6 +302,7 @@ namespace nCine::RHI::RDP
 		static const RdpTexture* _boundTextures[MaxTextureUnits];
 		static UniformRange _boundUniformRanges[MaxUniformBindings];
 		static RdpRenderTarget* _currentRenderTarget;
+		static const float* _hostVertices;
 
 		static bool _rdpInitialized;
 		static std::int32_t _logicalWidth;
@@ -320,6 +327,8 @@ namespace nCine::RHI::RDP
 		// Shared preamble of the dispatch paths below
 		/** @brief Returns the current program's instance-block data (and its clamped binding), or `nullptr` */
 		static const std::uint8_t* ResolveInstanceBlockData(std::int32_t& binding);
+		/** @brief Returns the vertices of the current draw, or `nullptr` if the bound vertex buffer doesn't hold that many */
+		static const float* ResolveVertices(std::int32_t firstVertex, std::size_t numVertices, std::size_t floatsPerVertex);
 		/** @brief Returns the current projection*view product (16 floats), rebuilt only when either matrix's values changed */
 		static const float* ResolveProjView();
 		/** @brief Folds the viewport, the target scale and the NDC mirroring into the constant NDC-to-raster mapping */
@@ -331,11 +340,10 @@ namespace nCine::RHI::RDP
 
 		static void Dispatch(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices,
 			const std::uint16_t* indices = nullptr, std::int32_t indexCount = 0);
-		// The dispatch itself, entered by Dispatch() at a fixed place of the data cache
-		DEATH_NEVER_INLINE static void DispatchPlaced(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices,
-			const std::uint16_t* indices, std::int32_t indexCount);
-		// Draws a whole tile-layer mesh (a triangle list of position/texcoord/colour vertices)
-		static void DispatchTileMesh(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices,
+		// The dispatch of everything but the tile layers, entered by Dispatch() at a fixed place of the data cache
+		DEATH_NEVER_INLINE static void DispatchPlaced(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices);
+		// Draws a whole tile-layer mesh (packed records, or a triangle list of position/texcoord/colour vertices), entered the same way
+		DEATH_NEVER_INLINE static void DispatchTileMesh(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices,
 			const std::uint16_t* indices, std::int32_t indexCount);
 		// Draws a vertex-fed textured line strip, or a list of separate lines (the weapon wheel); the RDP has
 		// no line primitive, so every segment goes out as a thin screen-space quad, exactly like on the PVR

@@ -399,7 +399,8 @@ and `cmake/toolchains/morphos-compat.h`:
 <li><b>`proto/exec.h` and `proto/usergroup.h` are skipped</b> via their include guards, since their
 global `struct Task` makes the engine's `Task<...>` ambiguous. `FindTask()` (for `getpid()`) is
 declared by hand with an opaque return type.</li>
-<li><b>Threads are off</b>: `<pthread.h>` brings `struct Task` back, so the port is single-threaded.</li>
+<li><b>Threads are off</b>: `<pthread.h>` brings `struct Task` back, so the port is single-threaded.
+Local splitscreen runs no thread of its own and works, for gamepads and the keyboard.</li>
 <li>`__STDC_LIMIT_MACROS` is defined to get `INT32_MIN` and friends.</li>
 <li>`realpath()`, `fsync()` and `flock()` are compiled out, while `wcstoul` and
 `__throw_bad_array_new_length` are provided in `Sources/nCine/Backends/MorphOS/MorphOSLibcCompat.cpp`.</li>

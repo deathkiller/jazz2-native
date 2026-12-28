@@ -71,8 +71,6 @@ namespace Jazz2::Tiles
 		String FilePath;
 		/** @brief Main (diffuse) texture(s): a single texture normally, consecutive row-band chunks when the device texture-size limit forced a split */
 		SmallVector<std::unique_ptr<Texture>, 1> TextureDiffuse;
-		/** @brief Total number of tiles */
-		std::int32_t TileCount;
 		/** @brief Number of tiles per row */
 		std::int32_t TilesPerRow;
 		/** @brief Number of tiles covered by each diffuse texture chunk (0 when untextured/headless) */
@@ -100,6 +98,8 @@ namespace Jazz2::Tiles
 		 * than sampling whatever happens to sit at its old position.
 		 */
 		std::unique_ptr<std::uint16_t[]> AtlasSlot;
+		/** @brief Total number of tiles */
+		std::int32_t TileCount;
 
 		/**
 		 * @brief Returns the atlas slot a tile ID occupies, which is the ID itself unless the atlas was packed
@@ -172,24 +172,29 @@ namespace Jazz2::Tiles
 			return ((packedMask[(y * DefaultTileSize + x) >> 3] >> (x & 7)) & 1) != 0;
 		}
 
+		/** @brief Bit of @ref GetTileMaskFlags(), see @ref IsTileMaskEmpty() */
+		static constexpr std::uint8_t TileMaskEmpty = 0x01;
+		/** @brief Bit of @ref GetTileMaskFlags(), see @ref IsTileMaskFilled() */
+		static constexpr std::uint8_t TileMaskFilled = 0x02;
+		/** @brief Bit of @ref GetTileMaskFlags(), see @ref IsColumnContiguous() */
+		static constexpr std::uint8_t TileMaskColumnContiguous = 0x04;
+
+		/** @brief Returns all that is known about the mask of a tile at once, a tile out of range is empty */
+		std::uint8_t GetTileMaskFlags(std::int32_t tileId) const
+		{
+			return (std::uint32_t(tileId) < std::uint32_t(TileCount) ? _maskFlags[tileId] : TileMaskEmpty);
+		}
+
 		/** @brief Returns `true` if the mask of a tile is completely empty */
 		bool IsTileMaskEmpty(std::int32_t tileId) const
 		{
-			if (tileId >= TileCount) {
-				return true;
-			}
-
-			return _isMaskEmpty[tileId];
+			return (GetTileMaskFlags(tileId) & TileMaskEmpty) != 0;
 		}
 
 		/** @brief Returns `true` if the mask of a tile is completely filled (non-empty) */
 		bool IsTileMaskFilled(std::int32_t tileId) const
 		{
-			if (tileId >= TileCount) {
-				return false;
-			}
-
-			return _isMaskFilled[tileId];
+			return (GetTileMaskFlags(tileId) & TileMaskFilled) != 0;
 		}
 
 		/**
@@ -199,11 +204,7 @@ namespace Jazz2::Tiles
 		 */
 		bool IsColumnContiguous(std::int32_t tileId) const
 		{
-			if (tileId >= TileCount) {
-				return false;
-			}
-
-			return _isColumnContiguous[tileId];
+			return (GetTileMaskFlags(tileId) & TileMaskColumnContiguous) != 0;
 		}
 
 		/**
@@ -318,16 +319,15 @@ namespace Jazz2::Tiles
 		bool OverrideTileMask(std::int32_t tileId, StaticArrayView<DefaultTileSize * DefaultTileSize, const std::uint8_t> tileMask);
 
 	private:
+		// What a collision test reads is next to the tile count. One byte of flags per tile, see GetTileMaskFlags()
+		std::unique_ptr<std::uint8_t[]> _maskFlags;
+		std::unique_ptr<std::uint8_t[]> _columnSpans;
 		std::unique_ptr<uint8_t[]> _mask;
 		// Which pixels of the tiles are drawn, see IsTilePixelVisible()
 		std::unique_ptr<std::uint8_t[]> _visibleMask;
-		std::unique_ptr<std::uint8_t[]> _columnSpans;
 		std::unique_ptr<Color[]> _captionTile;
-		BitArray _isMaskEmpty;
-		BitArray _isMaskFilled;
 		BitArray _isTileFilled;
 		BitArray _isTileOpaque;
-		BitArray _isColumnContiguous;
 #if defined(TILEMAP_LAYER_EFFECTS)
 		std::unique_ptr<std::uint8_t[]> _tileEffectInfo;
 #endif

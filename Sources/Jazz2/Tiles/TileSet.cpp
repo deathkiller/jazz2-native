@@ -9,7 +9,7 @@ namespace Jazz2::Tiles
 {
 	TileSet::TileSet(StringView path, std::uint16_t tileCount, SmallVector<std::unique_ptr<Texture>, 1>&& textureDiffuse, std::unique_ptr<uint8_t[]> mask, std::uint32_t maskSize, std::unique_ptr<Color[]> captionTile, const std::uint8_t* tileDiffuseOpaque)
 		: FilePath(path), TextureDiffuse(Death::move(textureDiffuse)), OpaquePaletteRevision(0), _mask(Death::move(mask)), _captionTile(Death::move(captionTile)),
-			_isMaskEmpty(), _isMaskFilled(), _isTileFilled(), _isTileOpaque(), _isColumnContiguous()
+			_isTileFilled(), _isTileOpaque()
 	{
 		// TilesPerRow/TilesPerTexture are used only for rendering. Every chunk shares the layout of chunk 0
 		// (the last one may be shorter), so its size defines how many tiles each chunk covers.
@@ -35,11 +35,9 @@ namespace Jazz2::Tiles
 			_mask = Death::move(fullMask);
 		}
 
-		_isMaskEmpty.resize(ValueInit, TileCount);
-		_isMaskFilled.resize(ValueInit, TileCount);
+		_maskFlags = std::make_unique<std::uint8_t[]>(TileCount);
 		_isTileFilled.resize(ValueInit, TileCount);
 		_isTileOpaque.resize(ValueInit, TileCount);
-		_isColumnContiguous.resize(ValueInit, TileCount);
 		// 2 bytes per column (first/last solid row); zero-initialized by make_unique
 		_columnSpans = std::make_unique<std::uint8_t[]>((std::size_t)TileCount * DefaultTileSize * 2);
 
@@ -60,10 +58,10 @@ namespace Jazz2::Tiles
 			}
 
 			if (maskEmpty) {
-				_isMaskEmpty.set(i);
+				_maskFlags[i] |= TileMaskEmpty;
 			}
 			if (maskFilled) {
-				_isMaskFilled.set(i);
+				_maskFlags[i] |= TileMaskFilled;
 			}
 
 			// A tile is "filled" for rendering when its diffuse is fully opaque (used to cull hidden debris).
@@ -116,7 +114,7 @@ namespace Jazz2::Tiles
 				}
 			}
 			if (columnContiguous) {
-				_isColumnContiguous.set(i);
+				_maskFlags[i] |= TileMaskColumnContiguous;
 			}
 		}
 	}
@@ -255,10 +253,8 @@ namespace Jazz2::Tiles
 			maskFilled &= masked;
 		}
 
-		_isMaskEmpty.set(tileId, maskEmpty);
-		_isMaskFilled.set(tileId, maskFilled);
-		// Disable the column-span fast path for overridden masks, the per-pixel scan stays correct
-		_isColumnContiguous.set(tileId, false);
+		// The column-span fast path stays disabled for overridden masks, the per-pixel scan is correct for them
+		_maskFlags[tileId] = std::uint8_t((maskEmpty ? TileMaskEmpty : 0) | (maskFilled ? TileMaskFilled : 0));
 
 		return true;
 	}

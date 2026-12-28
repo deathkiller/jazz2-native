@@ -197,7 +197,16 @@ namespace nCine
 
 	void Geometry::Draw(std::int32_t numInstances)
 	{
-		const std::int32_t baseVertex = std::int32_t(GetVboParams().offset / _numElementsPerVertex / sizeof(float)) + _firstVertex;
+		std::int32_t baseVertex = _firstVertex;
+#if defined(RHI_HOST_VERTICES_IN_PLACE)
+		// Vertices in host memory are not copied by CommitVertices(), unless the VBO is custom
+		const bool isInPlace = (_hostVertexPointer != nullptr && _vbo == nullptr);
+		RHI::Device::SetHostVertices(isInPlace ? _hostVertexPointer : nullptr);
+		if (!isInPlace && GetVboParams().offset > 0)
+#endif
+		{
+			baseVertex += std::int32_t(GetVboParams().offset / _numElementsPerVertex / sizeof(float));
+		}
 
 		std::uintptr_t indexOffset = 0;
 		if (_numIndices > 0) {
@@ -221,6 +230,12 @@ namespace nCine
 
 	void Geometry::CommitVertices()
 	{
+#if defined(RHI_HOST_VERTICES_IN_PLACE)
+		// The device reads them from the host memory, see Draw()
+		if (_vbo == nullptr) {
+			return;
+		}
+#endif
 		if (_hostVertexPointer != nullptr && _hasDirtyVertices) {
 			// Checking if the common VBO is allowed to use mapping and do the same for the custom one
 			const MapFlags mapFlags = RenderResources::GetBuffersManager().Specs(RenderBuffersManager::BufferTypes::Array).mapFlags;

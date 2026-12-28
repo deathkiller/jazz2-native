@@ -99,6 +99,7 @@ namespace Jazz2::Actors::Collectibles
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
+		bool OnUpdateOutOfView(float timeMult) override;
 		void OnHitWall(float timeMult) override;
 		void OnPersistState(ActorStateArchive& ar) override;
 		void OnEmitLights(SmallVectorImpl<LightEmitter>& lights) override;
@@ -115,6 +116,9 @@ namespace Jazz2::Actors::Collectibles
 		void SetFacingDirection(bool inverse = false);
 
 	private:
+		// Returns how fast a belt below carries the floating collectible sideways, 0 if there is none
+		float GetBeltSpeed() const;
+
 		float _phase;
 		float _startingY;
 		float _pickupDelay;

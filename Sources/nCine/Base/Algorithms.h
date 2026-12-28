@@ -577,6 +577,17 @@ namespace nCine
 #endif
 	}
 
+	/** @brief Returns @f$ \lceil x \rceil @f$ as an integer, same as @ref ceilFast() but with a single conversion where that is all it takes */
+	inline std::int32_t ceilToInt(float x)
+	{
+#if defined(DEATH_TARGET_N64)
+		const std::int32_t i = (std::int32_t)x;
+		return ((float)i < x ? i + 1 : i);
+#else
+		return (std::int32_t)ceilFast(x);
+#endif
+	}
+
 	/**
 	 * @brief Returns @f$ x @f$ rounded to the nearest integer without a libm call, for @f$ |x| < 2^{22} @f$, see @ref floorFast()
 	 *

@@ -20,9 +20,11 @@ namespace nCine
 		// Update anchor points when size changes
 		if (_anchorPoint.X != 0.0f) {
 			_anchorPoint.X = (_anchorPoint.X / _width) * width;
+			_dirtyBits.set(DirtyBitPositions::TransformationBit);
 		}
 		if (_anchorPoint.Y != 0.0f) {
 			_anchorPoint.Y = (_anchorPoint.Y / _height) * height;
+			_dirtyBits.set(DirtyBitPositions::TransformationBit);
 		}
 
 		_width = width;
@@ -49,19 +51,26 @@ namespace nCine
 
 	void BaseSprite::SetTexRect(const Recti& rect)
 	{
-		_texRect = rect;
-		SetSize(static_cast<float>(rect.W), static_cast<float>(rect.H));
-
+		Recti texRect = rect;
 		if (_flippedX) {
-			_texRect.X += _texRect.W;
-			_texRect.W *= -1;
+			texRect.X += texRect.W;
+			texRect.W *= -1;
 		}
 
 		if (_flippedY) {
-			_texRect.Y += _texRect.H;
-			_texRect.H *= -1;
+			texRect.Y += texRect.H;
+			texRect.H *= -1;
 		}
 
+		// Animated sprites set it in every frame, but the frame of the animation changes only in some of them
+		const float width = static_cast<float>(rect.W);
+		const float height = static_cast<float>(rect.H);
+		if (_texRect == texRect && _width == width && _height == height) {
+			return;
+		}
+
+		_texRect = texRect;
+		SetSize(width, height);
 		_dirtyBits.set(DirtyBitPositions::TextureBit);
 	}
 
@@ -114,6 +123,9 @@ namespace nCine
 		_dirtyBits.set(DirtyBitPositions::ColorBit);
 		_dirtyBits.set(DirtyBitPositions::SizeBit);
 		_dirtyBits.set(DirtyBitPositions::TextureBit);
+		// The node can be already transformed in this frame
+		_dirtyBits.set(DirtyBitPositions::TransformationUploadBit);
+		_dirtyBits.set(DirtyBitPositions::ColorUploadBit);
 	}
 
 	void BaseSprite::UpdateRenderCommand()

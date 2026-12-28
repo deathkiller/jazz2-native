@@ -92,11 +92,11 @@ namespace Jazz2::Tiles
 #endif
 
 #if defined(TILEMAP_GROUP_MESH_BY_TILE)
-		// Where the grouped tiles go, they are the RDP's packed records (see RHI::RDP::TileRecord), four floats
+		// Where the grouped tiles go, they are the RDP's packed records (see RHI::RDP::TileRecord), two floats
 		// of storage each in the vertex buffers they are written into
 		constexpr std::uint32_t TileRecordFloats = sizeof(RHI::RDP::TileRecord) / sizeof(float);
 		static_assert(RHI::RDP::TileRecord::Size == TileSet::DefaultTileSize, "The packed tile records assume the tile size");
-		// The particles are records of the RDP as well (see RHI::RDP::QuadRecord), each the size of two of a tile
+		// The particles are records of the RDP as well (see RHI::RDP::QuadRecord), each the size of four of a tile
 		constexpr std::uint32_t QuadRecordFloats = sizeof(RHI::RDP::QuadRecord) / sizeof(float);
 
 		/** @brief Record flags for a layer tile's flip bits */
@@ -106,18 +106,18 @@ namespace Jazz2::Tiles
 				((flags & LayerTileFlags::FlipY) == LayerTileFlags::FlipY ? RHI::RDP::TileRecord::FlipY : 0));
 		}
 
-		/** @brief Writes a grouped tile entry at @p x, @p y as a packed record into vertex storage */
+		/** @brief Writes a grouped tile entry as a packed record into vertex storage */
 		template<class Entry>
-		inline void WriteTileRecord(float* dst, const Entry& e, float x, float y)
+		inline void WriteTileRecord(float* dst, const Entry& e)
 		{
+			// The screen shows a dozen columns, so a cell of the window always fits
 			RHI::RDP::TileRecord record;
-			record.X = x;
-			record.Y = y;
-			record.TexX = e.TexX;
-			record.TexY = e.TexY;
+			record.Column = std::uint8_t(e.Xo);
+			record.Row = std::uint8_t(e.Yo);
 			record.Alpha = e.Alpha;
 			record.Flags = e.Flags;
-			record.Reserved = 0;
+			record.TexX = e.TexX;
+			record.TexY = e.TexY;
 			// Copied rather than stored through a cast pointer: the storage is typed as floats
 			std::memcpy(dst, &record, sizeof(record));
 		}
@@ -202,9 +202,9 @@ namespace Jazz2::Tiles
 	}
 
 	TileMap::TileMap(StringView tileSetPath, std::uint16_t captionTileId, bool applyPalette)
-		: _owner(nullptr), _sprLayerIndex(-1), _loadedLayerCount(0), _pitType(PitType::FallForever), _hasRollbackCheckpoint(false),
+		: _owner(nullptr), _loadedLayerCount(0), _pitType(PitType::FallForever), _sprLayerIndex(-1), _animatedTilesOffset(0), _hasRollbackCheckpoint(false),
 			_renderCommandsCount(0), _renderCommandsPeak(0), _renderCommandsPeakAge(0), _collapsingTimer(0.0f),
-			_animatedTilesOffset(0), _tileSetPath(tileSetPath), _captionTileId(captionTileId), _tilesOverridden(false), _diffuseDeferred(false),
+			_tileSetPath(tileSetPath), _captionTileId(captionTileId), _tilesOverridden(false), _diffuseDeferred(false),
 			_triggerState(ValueInit, TriggerCount), _triggerStateForRollback(ValueInit, TriggerCount)
 	{
 		// Where the atlas is repacked around the tiles the level uses, only the masks are loaded here - the
@@ -961,13 +961,15 @@ namespace Jazz2::Tiles
 		return (params.CollapseAboveY == 0.0f || params.CollapseAboveY < (float)(ty * TileSet::DefaultTileSize + 7));
 	}
 
-	bool TileMap::IsTileEmpty(const AABBf& aabb, TileCollisionParams& params)
+	template<bool CanBeDestructible>
+	DEATH_ALWAYS_INLINE bool TileMap::IsAreaEmpty(const AABBf& aabb, TileCollisionParams& params)
 	{
 		if (_sprLayerIndex == -1) {
 			return true;
 		}
 
-		Vector2i layoutSize = _layers[_sprLayerIndex].LayoutSize;
+		const TileMapLayer& sprLayer = _layers[_sprLayerIndex];
+		const Vector2i layoutSize = sprLayer.LayoutSize;
 
 		std::int32_t limitRightPx = layoutSize.X * TileSet::DefaultTileSize;
 		std::int32_t limitBottomPx = layoutSize.Y * TileSet::DefaultTileSize;
@@ -981,80 +983,93 @@ namespace Jazz2::Tiles
 		}
 
 		// Check all covered tiles for collisions; if all are empty, no need to do pixel collision checking
-		std::int32_t hx1 = std::max<std::int32_t>((std::int32_t)aabb.L, 0);
-		std::int32_t hx2 = std::min((std::int32_t)ceilFast(aabb.R), limitRightPx - 1);
-		std::int32_t hy1 = std::clamp<std::int32_t>((std::int32_t)aabb.T, 0, limitBottomPx - 2);
-		std::int32_t hy2 = std::clamp<std::int32_t>((std::int32_t)ceilFast(aabb.B), 1, limitBottomPx - 1);
+		const std::int32_t hx1 = std::max<std::int32_t>((std::int32_t)aabb.L, 0);
+		const std::int32_t hx2 = std::min<std::int32_t>(ceilToInt(aabb.R), limitRightPx - 1);
+		const std::int32_t hy1 = std::clamp<std::int32_t>((std::int32_t)aabb.T, 0, limitBottomPx - 2);
+		const std::int32_t hy2 = std::clamp<std::int32_t>(ceilToInt(aabb.B), 1, limitBottomPx - 1);
 
-		std::int32_t hx1t = hx1 / TileSet::DefaultTileSize;
-		std::int32_t hx2t = hx2 / TileSet::DefaultTileSize;
-		std::int32_t hy1t = hy1 / TileSet::DefaultTileSize;
-		std::int32_t hy2t = hy2 / TileSet::DefaultTileSize;
+		const std::int32_t hx1t = hx1 / TileSet::DefaultTileSize;
+		const std::int32_t hx2t = hx2 / TileSet::DefaultTileSize;
+		const std::int32_t hy1t = hy1 / TileSet::DefaultTileSize;
+		const std::int32_t hy2t = hy2 / TileSet::DefaultTileSize;
 
-		auto& sprLayerLayout = _layers[_sprLayerIndex].Layout;
+		auto& sprLayerLayout = sprLayer.Layout;
+		const TileDestructType destructType = params.DestructType;
 
 		for (std::int32_t y = hy1t; y <= hy2t; y++) {
 			for (std::int32_t x = hx1t; x <= hx2t; x++) {
 			RecheckTile:
 				LayerTile& tile = sprLayerLayout[y * layoutSize.X + x];
 
-				if ((tile.DestructType == TileDestructType::Weapon && (params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon) ||
-					IsSpeedTileBrokenByWeapon(tile, params)) {
-					if ((tile.TileParams & (1 << (std::uint16_t)params.UsedWeaponType)) != 0 || params.UsedWeaponType == WeaponType::TNT) {
-						if (AdvanceDestructibleTileAnimation(tile, x, y, params.WeaponStrength, "SceneryDestruct"_s)) {
-							params.TilesDestroyed++;
-							if (params.WeaponStrength <= 0) {
-								return false;
-							} else {
+				if constexpr (!CanBeDestructible) {
+					// Most tiles can't be destroyed, and nothing was changed by the tiles before the first one that can.
+					// Without everything that follows for these, the rest makes no calls and needs only a few registers.
+					if DEATH_UNLIKELY(tile.DestructType != TileDestructType::None) {
+						return IsDestructibleAreaEmpty(aabb, params);
+					}
+				} else if (tile.DestructType != TileDestructType::None) {
+					if ((tile.DestructType == TileDestructType::Weapon && (params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon) ||
+						IsSpeedTileBrokenByWeapon(tile, params)) {
+						if ((tile.TileParams & (1 << (std::uint16_t)params.UsedWeaponType)) != 0 || params.UsedWeaponType == WeaponType::TNT) {
+							if (AdvanceDestructibleTileAnimation(tile, x, y, params.WeaponStrength, "SceneryDestruct"_s)) {
+								params.TilesDestroyed++;
+								if (params.WeaponStrength <= 0) {
+									return false;
+								} else {
+									goto RecheckTile;
+								}
+							}
+						} else if (params.UsedWeaponType == WeaponType::Freezer && tile.DestructFrameIndex < GetTileDestructibleFrameCount(tile)) {
+							std::int32_t tx = x * TileSet::DefaultTileSize + TileSet::DefaultTileSize / 2;
+							std::int32_t ty = y * TileSet::DefaultTileSize + TileSet::DefaultTileSize / 2;
+							_owner->OnTileFrozen(tx, ty);
+							return false;
+						}
+					} else if (tile.DestructType == TileDestructType::Special && (params.DestructType & TileDestructType::Special) == TileDestructType::Special) {
+						if ((params.DestructType & TileDestructType::VerticalMove) != TileDestructType::VerticalMove ||
+							(y + 1) * TileSet::DefaultTileSize <= (hy1 + 8) || (hy2 - 8) <= y * TileSet::DefaultTileSize) {
+							std::int32_t amount = 1;
+							if (AdvanceDestructibleTileAnimation(tile, x, y, amount, "SceneryDestruct"_s)) {
+								params.TilesDestroyed++;
 								goto RecheckTile;
 							}
 						}
-					} else if (params.UsedWeaponType == WeaponType::Freezer && tile.DestructFrameIndex < GetTileDestructibleFrameCount(tile)) {
-						std::int32_t tx = x * TileSet::DefaultTileSize + TileSet::DefaultTileSize / 2;
-						std::int32_t ty = y * TileSet::DefaultTileSize + TileSet::DefaultTileSize / 2;
-						_owner->OnTileFrozen(tx, ty);
-						return false;
-					}
-				} else if (tile.DestructType == TileDestructType::Special && (params.DestructType & TileDestructType::Special) == TileDestructType::Special) {
-					if ((params.DestructType & TileDestructType::VerticalMove) != TileDestructType::VerticalMove ||
-						(y + 1) * TileSet::DefaultTileSize <= (hy1 + 8) || (hy2 - 8) <= y * TileSet::DefaultTileSize) {
+					} else if (tile.DestructType == TileDestructType::Speed && ((params.DestructType & TileDestructType::Speed) == TileDestructType::Speed ||
+						((params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon && params.UsedWeaponType == WeaponType::TNT))) {
 						std::int32_t amount = 1;
-						if (AdvanceDestructibleTileAnimation(tile, x, y, amount, "SceneryDestruct"_s)) {
+						// Whether the player is fast enough is decided by the caller, the value of the tile itself doesn't matter
+						if ((params.Speed > 0.0f || params.UsedWeaponType == WeaponType::TNT || IsInSpeedColumn(params, x)) && AdvanceDestructibleTileAnimation(tile, x, y, amount, "SceneryDestruct"_s)) {
 							params.TilesDestroyed++;
 							goto RecheckTile;
 						}
-					}
-				} else if (tile.DestructType == TileDestructType::Speed && ((params.DestructType & TileDestructType::Speed) == TileDestructType::Speed ||
-					((params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon && params.UsedWeaponType == WeaponType::TNT))) {
-					std::int32_t amount = 1;
-					// Whether the player is fast enough is decided by the caller, the value of the tile itself doesn't matter
-					if ((params.Speed > 0.0f || params.UsedWeaponType == WeaponType::TNT || IsInSpeedColumn(params, x)) && AdvanceDestructibleTileAnimation(tile, x, y, amount, "SceneryDestruct"_s)) {
-						params.TilesDestroyed++;
-						goto RecheckTile;
-					}
-				} else if (tile.DestructType == TileDestructType::Collapse && ((params.DestructType & TileDestructType::Collapse) == TileDestructType::Collapse ||
-					((params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon && params.UsedWeaponType == WeaponType::TNT))) {
-					// O(1) membership check via a runtime tile flag instead of scanning _activeCollapsingTiles
-					if ((tile.Flags & LayerTileFlags::Collapsing) != LayerTileFlags::Collapsing && IsAboveCollapsingTile(params, y)) {
-						tile.Flags |= LayerTileFlags::Collapsing;
-						_activeCollapsingTiles.emplace_back(x, y);
-						params.TilesDestroyed++;
+					} else if (tile.DestructType == TileDestructType::Collapse && ((params.DestructType & TileDestructType::Collapse) == TileDestructType::Collapse ||
+						((params.DestructType & TileDestructType::Weapon) == TileDestructType::Weapon && params.UsedWeaponType == WeaponType::TNT))) {
+						// O(1) membership check via a runtime tile flag instead of scanning _activeCollapsingTiles
+						if ((tile.Flags & LayerTileFlags::Collapsing) != LayerTileFlags::Collapsing && IsAboveCollapsingTile(params, y)) {
+							tile.Flags |= LayerTileFlags::Collapsing;
+							_activeCollapsingTiles.emplace_back(x, y);
+							params.TilesDestroyed++;
+						}
 					}
 				}
 
-				if ((params.DestructType & TileDestructType::IgnoreSolidTiles) != TileDestructType::IgnoreSolidTiles &&
-					(tile.HasSuspendType == SuspendType::None || (params.DestructType & TileDestructType::SuspendTiles) == TileDestructType::SuspendTiles) &&
+				if ((destructType & TileDestructType::IgnoreSolidTiles) != TileDestructType::IgnoreSolidTiles &&
+					(tile.HasSuspendType == SuspendType::None || (destructType & TileDestructType::SuspendTiles) == TileDestructType::SuspendTiles) &&
 					((tile.Flags & LayerTileFlags::OneWay) != LayerTileFlags::OneWay || params.Downwards)) {
 					std::int32_t tileId = ResolveTileID(tile);
 					TileSet* tileSet = ResolveTileSet(tileId);
-					if (tileSet == nullptr || tileSet->IsTileMaskEmpty(tileId)) {
+					if (tileSet == nullptr) {
+						continue;
+					}
+					const std::uint8_t maskFlags = tileSet->GetTileMaskFlags(tileId);
+					if ((maskFlags & TileSet::TileMaskEmpty) != 0) {
 						continue;
 					}
 
 					// The clipped pixel window below is always non-empty for a covered tile, so a fully
 					// filled mask is guaranteed to collide - skip the per-pixel scan (flips don't matter
 					// for a fully filled mask)
-					if (tileSet->IsTileMaskFilled(tileId)) {
+					if ((maskFlags & TileSet::TileMaskFilled) != 0) {
 						return false;
 					}
 
@@ -1080,7 +1095,7 @@ namespace Jazz2::Tiles
 					// Fast path: for tiles whose every column is vertically contiguous, an exact
 					// per-column span overlap test replaces the per-pixel scan. left/right/top/bottom
 					// are already flip-adjusted into mask space, and top/bottom are still row indices here.
-					if (tileSet->IsColumnContiguous(tileId)) {
+					if ((maskFlags & TileSet::TileMaskColumnContiguous) != 0) {
 						const std::uint8_t* spans = tileSet->GetColumnSpans(tileId);
 						for (std::int32_t rx = left; rx <= right; rx++) {
 							std::int32_t spanTop = spans[rx * 2];
@@ -1106,6 +1121,16 @@ namespace Jazz2::Tiles
 		}
 
 		return true;
+	}
+
+	bool TileMap::IsTileEmpty(const AABBf& aabb, TileCollisionParams& params)
+	{
+		return IsAreaEmpty<false>(aabb, params);
+	}
+
+	bool TileMap::IsDestructibleAreaEmpty(const AABBf& aabb, TileCollisionParams& params)
+	{
+		return IsAreaEmpty<true>(aabb, params);
 	}
 
 	bool TileMap::CanBeDestroyed(const AABBf& aabb, TileCollisionParams& params)
@@ -2246,7 +2271,7 @@ namespace Jazz2::Tiles
 #	if defined(TILEMAP_GROUP_MESH_BY_TILE)
 					// Held back so the whole layer can be emitted grouped by atlas slot below; the quad this
 					// would have appended is fully described by what goes into the entry
-					_meshTileEntries.push_back({ x2r, y2r,
+					_meshTileEntries.push_back({
 						(std::uint16_t)(tileCol * TileSet::PaddedTileSize + TileSet::TilePadding),
 						(std::uint16_t)(tileRow * TileSet::PaddedTileSize + TileSet::TilePadding),
 						tile.Alpha, MeshTileFlags(tile.Flags), (std::uint16_t)tileSlot, (std::uint16_t)tileChunk,
@@ -2374,7 +2399,7 @@ namespace Jazz2::Tiles
 				// The window's static tiles go out as the cached commands; only the animated cells are
 				// resolved and emitted afresh
 				AddCachedLayerMesh(renderQueue, *meshCache, x1i, y1i, layerColor, layer.Description.Depth);
-				PushAnimatedMeshEntries(layer, *meshCache, *meshTileSet, x1i, y1i);
+				PushAnimatedMeshEntries(layer, *meshCache, *meshTileSet);
 			}
 #	endif
 			// The tiles of this layer are now emitted grouped by the atlas slot they sample rather than in
@@ -2436,7 +2461,7 @@ namespace Jazz2::Tiles
 				if (buildsCoverage) {
 					meshCache->Coverage = _opaqueCoverage;
 				}
-				BuildLayerMeshCache(*meshCache, *meshTileSet, x1i, y1i);
+				BuildLayerMeshCache(*meshCache, *meshTileSet);
 				AddCachedLayerMesh(renderQueue, *meshCache, x1i, y1i, layerColor, layer.Description.Depth);
 			}
 			const std::uint32_t streamedCount = (std::uint32_t)_meshTileOrder.size();
@@ -2451,7 +2476,7 @@ namespace Jazz2::Tiles
 					runEnd++;
 				}
 				if (chunk < meshTileSet->GetTextureCount()) {
-					EmitTileRuns(renderQueue, *meshTileSet->TextureDiffuse[chunk], meshTileSet->IsIndexed, layerColor,
+					EmitTileRuns(renderQueue, *meshTileSet->TextureDiffuse[chunk], meshTileSet->IsIndexed, x1i, y1i, layerColor,
 						layer.Description.Depth, runStart, runEnd - runStart);
 				}
 				runStart = runEnd;
@@ -3465,8 +3490,8 @@ namespace Jazz2::Tiles
 #endif
 
 #if defined(TILEMAP_GROUP_MESH_BY_TILE)
-	void TileMap::EmitTileRuns(RenderQueue& renderQueue, const Texture& texture, bool indexed, const Vector4f& color,
-		std::uint16_t depth, std::uint32_t firstEntry, std::uint32_t entryCount)
+	void TileMap::EmitTileRuns(RenderQueue& renderQueue, const Texture& texture, bool indexed, std::int32_t x1i, std::int32_t y1i,
+		const Vector4f& color, std::uint16_t depth, std::uint32_t firstEntry, std::uint32_t entryCount)
 	{
 		/*
 			The grouped tile entries of one atlas chunk, written STRAIGHT into the streaming vertex buffer
@@ -3479,11 +3504,11 @@ namespace Jazz2::Tiles
 			Each tile is one packed record, drawn as a point (see RHI::RDP::TileRecord) - the form the layer
 			cache uses too (see BuildLayerMeshCache). The consumer of this mesh is the RDP dispatch, which
 			takes the tile's texels as the integers they are instead of scaling normalized coordinates back
-			up (see DispatchTileMesh), from 16 bytes instead of the 64 of two float corners. It must not be
+			up (see DispatchTileMesh), from 8 bytes instead of the 64 of two float corners. It must not be
 			the indexed form: that one carries four real corners, which the particles in the same kind of mesh
 			need (their spin is folded into the corners, see AppendDebrisQuad).
 		*/
-		// The limit of the float quads is kept, a record is only an eighth of one, so it is a safe bound
+		// The limit of the float quads is kept, a record is only a fraction of one, so it is a safe bound
 		const std::uint32_t maxQuadsPerChunk = RenderResources::GetMaxQuadsPerDraw(FloatsPerVertex);
 
 		for (std::uint32_t firstQuad = 0; firstQuad < entryCount; firstQuad += maxQuadsPerChunk) {
@@ -3527,7 +3552,7 @@ namespace Jazz2::Tiles
 			}
 			for (std::uint32_t k = 0; k < count; k++) {
 				const MeshTileEntry& e = _meshTileEntries[_meshTileOrder[firstEntry + firstQuad + k]];
-				WriteTileRecord(v + std::size_t(k) * TileRecordFloats, e, e.X, e.Y);
+				WriteTileRecord(v + std::size_t(k) * TileRecordFloats, e);
 			}
 			geometry.ReleaseVertexPointer();
 			// The command pool is shared with EmitMesh(), which leaves its indices set up
@@ -3535,7 +3560,7 @@ namespace Jazz2::Tiles
 			geometry.SetHostIndexPointer(nullptr);
 			geometry.SetDrawParameters(PrimitiveType::Points, 0, count);
 
-			command->SetTransformation(Matrix4x4f::Translation(0.0f, 0.0f, 0.0f));
+			command->SetTransformation(Matrix4x4f::Translation(float(x1i), float(y1i), 0.0f));
 			command->SetLayer(depth);
 			ContentResolver::Get().BindSpritePalette(*command, texture, indexed, 0);
 
@@ -3574,7 +3599,7 @@ namespace Jazz2::Tiles
 		return true;
 	}
 
-	void TileMap::BuildLayerMeshCache(LayerMeshCache& cache, TileSet& tileSet, std::int32_t x1i, std::int32_t y1i)
+	void TileMap::BuildLayerMeshCache(LayerMeshCache& cache, TileSet& tileSet)
 	{
 		const std::int32_t chunkCount = std::max<std::int32_t>(tileSet.GetTextureCount(), 1);
 		if ((std::int32_t)cache.Chunks.size() != chunkCount) {
@@ -3632,7 +3657,7 @@ namespace Jazz2::Tiles
 			if (e.Animated || e.Chunk >= chunkCount || mapped[e.Chunk] == nullptr) {
 				continue;
 			}
-			WriteTileRecord(mapped[e.Chunk] + fill[e.Chunk], e, e.X - float(x1i), e.Y - float(y1i));
+			WriteTileRecord(mapped[e.Chunk] + fill[e.Chunk], e);
 			fill[e.Chunk] += TileRecordFloats;
 		}
 		for (std::int32_t c = 0; c < chunkCount; c++) {
@@ -3695,7 +3720,7 @@ namespace Jazz2::Tiles
 		}
 	}
 
-	void TileMap::PushAnimatedMeshEntries(const TileMapLayer& layer, const LayerMeshCache& cache, TileSet& tileSet, std::int32_t x1i, std::int32_t y1i)
+	void TileMap::PushAnimatedMeshEntries(const TileMapLayer& layer, const LayerMeshCache& cache, TileSet& tileSet)
 	{
 		for (const auto& cell : cache.Animated) {
 			const LayerTile tile = layer.Layout[cell.LayoutIndex];
@@ -3717,7 +3742,7 @@ namespace Jazz2::Tiles
 				? tileSlot / tileSet.TilesPerTexture : 0);
 			const std::int32_t tileRow = tileId / tileSet.TilesPerRow;
 			const std::int32_t tileCol = tileId - tileRow * tileSet.TilesPerRow;
-			_meshTileEntries.push_back({ float(x1i + cell.Xo * (std::int32_t)TileSet::DefaultTileSize), float(y1i + cell.Yo * (std::int32_t)TileSet::DefaultTileSize),
+			_meshTileEntries.push_back({
 				(std::uint16_t)(tileCol * TileSet::PaddedTileSize + TileSet::TilePadding),
 				(std::uint16_t)(tileRow * TileSet::PaddedTileSize + TileSet::TilePadding),
 				tile.Alpha, MeshTileFlags(tile.Flags), (std::uint16_t)tileSlot, (std::uint16_t)tileChunk,
@@ -3768,7 +3793,7 @@ namespace Jazz2::Tiles
 	}
 
 	LayerLayout::LayerLayout(LayerLayout&& other) noexcept
-		: _compact(other._compact), _version(other._version), _full(Death::move(other._full)), _packed(Death::move(other._packed)),
+		: _compact(other._compact), _full(Death::move(other._full)), _packed(Death::move(other._packed)), _version(other._version),
 			_count(other._count)
 	{
 		other._full.clear();
@@ -4942,6 +4967,7 @@ namespace Jazz2::Tiles
 		for (auto& group : _debrisRecordGroups) {
 			group.Records.clear();
 		}
+		std::size_t lastGroup = 0;
 #endif
 
 		std::int32_t size = (std::int32_t)_debrisList.size();
@@ -4949,7 +4975,9 @@ namespace Jazz2::Tiles
 			DestructibleDebris& debris = _debrisList[i];
 
 			if (debris.Scale <= 0.0f || debris.Alpha <= 0.0f) {
-				std::swap(debris, _debrisList[size - 1]);
+				if (i < size - 1) {
+					debris = _debrisList[size - 1];
+				}
 				_debrisList.pop_back();
 				i--;
 				size--;
@@ -5020,7 +5048,15 @@ namespace Jazz2::Tiles
 			debris.Angle += debris.AngleSpeed * timeMult;
 			debris.Alpha += debris.AlphaSpeed * timeMult;
 
-			if (debris.TintSpeed != Vector3f::Zero) {
+#if defined(TILEMAP_DEBRIS_RECORDS)
+			if DEATH_UNLIKELY(!debris.HasRecord) {
+				PrepareDebrisRecord(debris);
+			}
+			const bool tintChanges = debris.TintChanges;
+#else
+			const bool tintChanges = (debris.TintSpeed != Vector3f::Zero);
+#endif
+			if (tintChanges) {
 				debris.Tint.X = std::clamp(debris.Tint.X + debris.TintSpeed.X * timeMult, 0.0f, 1.0f);
 				debris.Tint.Y = std::clamp(debris.Tint.Y + debris.TintSpeed.Y * timeMult, 0.0f, 1.0f);
 				debris.Tint.Z = std::clamp(debris.Tint.Z + debris.TintSpeed.Z * timeMult, 0.0f, 1.0f);
@@ -5028,14 +5064,29 @@ namespace Jazz2::Tiles
 
 #if defined(TILEMAP_DEBRIS_RECORDS)
 			if (debris.Scale > 0.0f && debris.Alpha > 0.0f) {
-				AppendDebrisRecord(debris);
+				AppendDebrisRecord(debris, lastGroup);
 			}
 #endif
 		}
 	}
 
 #if defined(TILEMAP_DEBRIS_RECORDS)
-	void TileMap::AppendDebrisRecord(const DestructibleDebris& debris)
+	void TileMap::PrepareDebrisRecord(DestructibleDebris& debris)
+	{
+		constexpr float TexelScale = float(RHI::RDP::QuadRecord::TexelScale);
+		const Vector2i textureSize = debris.DiffuseTexture->GetSize();
+		debris.RecordTexX = std::uint16_t(std::max(debris.TexBiasX * float(textureSize.X) + 0.5f, 0.0f));
+		debris.RecordTexY = std::uint16_t(std::max(debris.TexBiasY * float(textureSize.Y) + 0.5f, 0.0f));
+		debris.RecordTexW = std::uint16_t(std::clamp(debris.TexScaleX * float(textureSize.X) * TexelScale + 0.5f, 0.0f, 65535.0f));
+		debris.RecordTexH = std::uint16_t(std::clamp(debris.TexScaleY * float(textureSize.Y) * TexelScale + 0.5f, 0.0f, 65535.0f));
+		debris.RecordTint[0] = std::uint8_t(std::clamp(debris.Tint.X, 0.0f, 1.0f) * 255.0f + 0.5f);
+		debris.RecordTint[1] = std::uint8_t(std::clamp(debris.Tint.Y, 0.0f, 1.0f) * 255.0f + 0.5f);
+		debris.RecordTint[2] = std::uint8_t(std::clamp(debris.Tint.Z, 0.0f, 1.0f) * 255.0f + 0.5f);
+		debris.TintChanges = (debris.TintSpeed != Vector3f::Zero);
+		debris.HasRecord = true;
+	}
+
+	void TileMap::AppendDebrisRecord(DestructibleDebris& debris, std::size_t& lastGroup)
 	{
 		/*
 			The record of the particle as it will be drawn, nothing moves it between this update and the draw.
@@ -5043,27 +5094,35 @@ namespace Jazz2::Tiles
 			much as updating them. A particle out of view gets one too, the dispatch drops it cheaply.
 		*/
 		const bool additiveBlending = ((debris.Flags & DebrisFlags::AdditiveBlending) == DebrisFlags::AdditiveBlending);
+		const auto isGroupOf = [&](const DebrisRecordGroup& candidate) {
+			return (candidate.DiffuseTexture == debris.DiffuseTexture && candidate.PaletteOffset == debris.PaletteOffset &&
+				candidate.Depth == debris.Depth && candidate.AdditiveBlending == additiveBlending && !candidate.Records.empty());
+		};
 		DebrisRecordGroup* group = nullptr;
-		DebrisRecordGroup* unused = nullptr;
-		// A handful of groups at most (the burst, the tile debris, the weather), so a linear scan beats a map
-		for (auto& candidate : _debrisRecordGroups) {
-			if (candidate.Records.empty()) {
-				if (unused == nullptr) {
-					unused = &candidate;
+		// Particles of a burst follow each other in the list
+		if (lastGroup < _debrisRecordGroups.size() && isGroupOf(_debrisRecordGroups[lastGroup])) {
+			group = &_debrisRecordGroups[lastGroup];
+		} else {
+			DebrisRecordGroup* unused = nullptr;
+			// A handful of groups at most (the burst, the tile debris, the weather), so a linear scan beats a map
+			for (auto& candidate : _debrisRecordGroups) {
+				if (candidate.Records.empty()) {
+					if (unused == nullptr) {
+						unused = &candidate;
+					}
+				} else if (isGroupOf(candidate)) {
+					group = &candidate;
+					break;
 				}
-			} else if (candidate.DiffuseTexture == debris.DiffuseTexture && candidate.PaletteOffset == debris.PaletteOffset &&
-				candidate.Depth == debris.Depth && candidate.AdditiveBlending == additiveBlending) {
-				group = &candidate;
-				break;
 			}
-		}
-		if (group == nullptr) {
-			group = (unused != nullptr ? unused : &_debrisRecordGroups.emplace_back());
-			group->DiffuseTexture = debris.DiffuseTexture;
-			group->PaletteOffset = debris.PaletteOffset;
-			group->Depth = debris.Depth;
-			group->AdditiveBlending = additiveBlending;
-			group->TextureSize = debris.DiffuseTexture->GetSize();
+			if (group == nullptr) {
+				group = (unused != nullptr ? unused : &_debrisRecordGroups.emplace_back());
+				group->DiffuseTexture = debris.DiffuseTexture;
+				group->PaletteOffset = debris.PaletteOffset;
+				group->Depth = debris.Depth;
+				group->AdditiveBlending = additiveBlending;
+			}
+			lastGroup = std::size_t(group - _debrisRecordGroups.data());
 		}
 
 		// The corner and the edge with the scale and spin applied, as in AppendDebrisQuad(). A particle that
@@ -5088,28 +5147,31 @@ namespace Jazz2::Tiles
 			ey = xy * debris.Size.X;
 		}
 
+		if DEATH_UNLIKELY(debris.TintChanges) {
+			debris.RecordTint[0] = std::uint8_t(std::clamp(debris.Tint.X, 0.0f, 1.0f) * 255.0f + 0.5f);
+			debris.RecordTint[1] = std::uint8_t(std::clamp(debris.Tint.Y, 0.0f, 1.0f) * 255.0f + 0.5f);
+			debris.RecordTint[2] = std::uint8_t(std::clamp(debris.Tint.Z, 0.0f, 1.0f) * 255.0f + 0.5f);
+		}
+
 		constexpr float EdgeScale = float(RHI::RDP::QuadRecord::EdgeScale);
-		constexpr float TexelScale = float(RHI::RDP::QuadRecord::TexelScale);
-		RHI::RDP::QuadRecord record;
+		const std::size_t base = group->Records.size();
+		group->Records.resize_for_overwrite(base + QuadRecordFloats);
+		// Written in place, a local copy would only be more lines of the cache
+		RHI::RDP::QuadRecord& record = *reinterpret_cast<RHI::RDP::QuadRecord*>(group->Records.data() + base);
+		record.TintR = debris.RecordTint[0];
+		record.TintG = debris.RecordTint[1];
+		record.TintB = debris.RecordTint[2];
+		record.Flags = RHI::RDP::QuadRecord::IsQuad;
 		record.X = x0;
 		record.Y = y0;
-		record.TexX = std::uint16_t(std::max(debris.TexBiasX * float(group->TextureSize.X) + 0.5f, 0.0f));
-		record.TexY = std::uint16_t(std::max(debris.TexBiasY * float(group->TextureSize.Y) + 0.5f, 0.0f));
-		record.Alpha = std::uint8_t(std::min(debris.Alpha, 1.0f) * 255.0f + 0.5f);
-		record.Flags = RHI::RDP::QuadRecord::IsQuad;
+		record.TexX = debris.RecordTexX;
+		record.TexY = debris.RecordTexY;
 		record.FLen = std::uint16_t(std::min(debris.Scale * debris.Size.Y * EdgeScale + 0.5f, 65535.0f));
 		record.Ex = std::int16_t(std::clamp(ex * EdgeScale, -32767.0f, 32767.0f));
 		record.Ey = std::int16_t(std::clamp(ey * EdgeScale, -32767.0f, 32767.0f));
-		record.TexW = std::uint16_t(std::clamp(debris.TexScaleX * float(group->TextureSize.X) * TexelScale + 0.5f, 0.0f, 65535.0f));
-		record.TexH = std::uint16_t(std::clamp(debris.TexScaleY * float(group->TextureSize.Y) * TexelScale + 0.5f, 0.0f, 65535.0f));
-		record.TintR = std::uint8_t(std::clamp(debris.Tint.X, 0.0f, 1.0f) * 255.0f + 0.5f);
-		record.TintG = std::uint8_t(std::clamp(debris.Tint.Y, 0.0f, 1.0f) * 255.0f + 0.5f);
-		record.TintB = std::uint8_t(std::clamp(debris.Tint.Z, 0.0f, 1.0f) * 255.0f + 0.5f);
-		std::memset(record.Reserved, 0, sizeof(record.Reserved));
-
-		const std::size_t base = group->Records.size();
-		group->Records.resize_for_overwrite(base + QuadRecordFloats);
-		std::memcpy(group->Records.data() + base, &record, sizeof(record));
+		record.TexW = debris.RecordTexW;
+		record.TexH = debris.RecordTexH;
+		record.Alpha = std::uint8_t(std::min(debris.Alpha, 1.0f) * 255.0f + 0.5f);
 	}
 #endif
 
@@ -5154,7 +5216,7 @@ namespace Jazz2::Tiles
 
 				command->GetInstanceUniforms()->Color->SetFloatValue(1.0f, 1.0f, 1.0f, 1.0f);
 
-				// A quad is two records of the size of a tile's, which is what the stream is counted in
+				// A quad is four records of the size of a tile's, which is what the stream is counted in
 				auto& geometry = command->GetGeometry();
 				geometry.SetElementsPerVertex(TileRecordFloats);
 				geometry.SetHostVertexPointer(group.Records.data() + std::size_t(firstQuad) * QuadRecordFloats);

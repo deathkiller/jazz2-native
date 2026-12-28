@@ -55,6 +55,9 @@ namespace nCine
 	HashMap<const RHI::ShaderProgram*, RHI::ShaderProgram*> RenderResources::_batchedShaders(32);
 
 	std::uint8_t RenderResources::_cameraUniformsBuffer[UniformsBufferSize];
+#if defined(RHI_CAMERA_UNIFORMS_IN_PLACE)
+	std::uint32_t RenderResources::_cameraUniformsVersion = 0;
+#endif
 	HashMap<RHI::ShaderProgram*, RenderResources::CameraUniformData> RenderResources::_cameraUniformDataMap(32);
 
 	Camera* RenderResources::_currentCamera = nullptr;
@@ -213,7 +216,10 @@ namespace nCine
 		std::memcpy(_cameraUniformsBuffer, _currentCamera->GetProjection().Data(), 64);
 		std::memcpy(_cameraUniformsBuffer + 64, _currentCamera->GetView().Data(), 64);
 
-#if defined(RHI_RENDER_TARGETS_BOTTOM_UP)
+#if defined(RHI_CAMERA_UNIFORMS_IN_PLACE)
+		_cameraUniformsVersion++;
+#else
+#	if defined(RHI_RENDER_TARGETS_BOTTOM_UP)
 		// Every pass is top-down (see RhiFwd.h), but this backend stores a render target the other way up, with the
 		// row at clip-space y = -1 first. Flipping clip-space Y of a pass that renders into one - the projection's
 		// second row, negated - lands the top of the pass on the first row instead, where a texture coordinate of
@@ -226,9 +232,9 @@ namespace nCine
 			projection[9] = -projection[9];
 			projection[13] = -projection[13];
 		}
-#else
+#	else
 		constexpr bool flipY = false;
-#endif
+#	endif
 
 		for (auto i = _cameraUniformDataMap.begin(); i != _cameraUniformDataMap.end(); ++i) {
 			CameraUniformData& cameraUniformData = i->second;
@@ -250,6 +256,7 @@ namespace nCine
 			cameraUniformData.updateFrameViewMatrix = _currentCamera->UpdateFrameViewMatrix();
 			cameraUniformData.projectionFlippedY = flipY;
 		}
+#endif
 	}
 
 	void RenderResources::SetCurrentViewport(Viewport* viewport)

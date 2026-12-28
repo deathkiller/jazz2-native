@@ -149,6 +149,7 @@ namespace nCine
 
 	void RenderCommand::CommitCameraTransformation()
 	{
+#if !defined(RHI_CAMERA_UNIFORMS_IN_PLACE)
 		ZoneScopedC(0x81A861);
 
 		RenderResources::CameraUniformData* cameraUniformData = RenderResources::FindCameraUniformData(_material._shaderProgram);
@@ -166,6 +167,7 @@ namespace nCine
 		} else {
 			cameraUniformData->shaderUniforms.CommitUniforms();
 		}
+#endif
 	}
 
 	void RenderCommand::CommitAll()

@@ -117,13 +117,7 @@ namespace Jazz2::Actors::Collectibles
 			_phase += timeMult * 0.15f;
 
 			// Carried by a belt in the tile below as the player is, until it's off its end, as in the original
-			float x = _pos.X;
-			std::uint8_t* p;
-			if (_levelHandler->EventMap()->GetEventByPosition(_pos.X, _startingY + 32.0f, &p) == EventType::AreaHForce && (p[0] != 0 || p[1] != 0)) {
-				float factor = (_levelHandler->IsReforged() ? 0.7f : Player::LegacyBeltFactor);
-				x += (float(p[1]) - float(p[0])) * factor * timeMult;
-			}
-
+			float x = _pos.X + GetBeltSpeed() * timeMult;
 			float waveOffset = 3.2f * cosApprox((_phase * 0.25f) * fPi) + 0.6f;
 			MoveInstantly(Vector2f(x, _startingY + waveOffset), MoveType::Absolute);
 		} else {
@@ -145,6 +139,33 @@ namespace Jazz2::Actors::Collectibles
 		if (_illuminateLights != nullptr) {
 			_illuminateLights->OnUpdate(timeMult);
 		}
+	}
+
+	bool CollectibleBase::OnUpdateOutOfView(float timeMult)
+	{
+		// The position of a floating collectible follows from its phase, so it's right again with the next full update
+		if (!_untouched || !IsAtRest() || _thawPending || (!IsAsleep() && GetBeltSpeed() != 0.0f)) {
+			return false;
+		}
+
+		if (_pickupDelay > 0.0f) {
+			_pickupDelay -= timeMult;
+		}
+		_phase += timeMult * 0.15f;
+		if (_illuminateLights != nullptr) {
+			_illuminateLights->OnUpdate(timeMult);
+		}
+		return true;
+	}
+
+	float CollectibleBase::GetBeltSpeed() const
+	{
+		std::uint8_t* p;
+		if (_levelHandler->EventMap()->GetEventByPosition(_pos.X, _startingY + 32.0f, &p) != EventType::AreaHForce || (p[0] == 0 && p[1] == 0)) {
+			return 0.0f;
+		}
+		float factor = (_levelHandler->IsReforged() ? 0.7f : Player::LegacyBeltFactor);
+		return (float(p[1]) - float(p[0])) * factor;
 	}
 
 	void CollectibleBase::OnHitWall(float timeMult)

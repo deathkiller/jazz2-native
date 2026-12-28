@@ -136,6 +136,8 @@ namespace Jazz2::Collisions
 	private:
 		static constexpr std::int32_t DefaultPairCapacity = 16;
 		static constexpr std::int32_t DefaultMoveCapacity = /*16*/64;
+		// If at least one of this many proxies moved, all pairs are found at once instead of querying each moved proxy
+		static constexpr std::int32_t MovedProxiesRatio = 8;
 
 		DynamicTree _tree;
 
@@ -155,6 +157,8 @@ namespace Jazz2::Collisions
 		void UnBufferMove(std::int32_t proxyId);
 
 		bool OnCollisionQuery(std::int32_t proxyId);
+		void OnCollisionPair(std::int32_t proxyIdA, std::int32_t proxyIdB);
+		void AddPair(std::int32_t proxyIdA, std::int32_t proxyIdB);
 	};
 
 	inline void* DynamicTreeBroadPhase::GetUserData(std::int32_t proxyId) const
@@ -200,19 +204,24 @@ namespace Jazz2::Collisions
 		// Reset pair buffer
 		_pairCount = 0;
 
-		// Perform tree queries for all moving proxies.
-		for (std::int32_t i = 0; i < _moveCount; ++i) {
-			_queryProxyId = _moveBuffer[i];
-			if (_queryProxyId == NullNode) {
-				continue;
+		if (_moveCount * MovedProxiesRatio >= _proxyCount) {
+			// The same pairs as the queries below would find
+			_tree.QueryPairs(this);
+		} else {
+			// Perform tree queries for all moving proxies.
+			for (std::int32_t i = 0; i < _moveCount; ++i) {
+				_queryProxyId = _moveBuffer[i];
+				if (_queryProxyId == NullNode) {
+					continue;
+				}
+
+				// We have to query the tree with the fat AABB so that
+				// we don't fail to create a pair that may touch later.
+				const AABBf& fatAABB = _tree.GetFatAABB(_queryProxyId);
+
+				// Query tree, create pairs and add them pair buffer.
+				_tree.Query(this, fatAABB);
 			}
-
-			// We have to query the tree with the fat AABB so that
-			// we don't fail to create a pair that may touch later.
-			const AABBf& fatAABB = _tree.GetFatAABB(_queryProxyId);
-
-			// Query tree, create pairs and add them pair buffer.
-			_tree.Query(this, fatAABB);
 		}
 
 		// There are no duplicates, but the order must not depend on the structure of the tree

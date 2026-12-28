@@ -8,6 +8,7 @@
 #include "RdpTexture.h"
 #include "../FixedFunctionPass.h"
 #include "../LightingCombine.h"
+#include "../../RenderResources.h"
 
 #include "../../../../Main.h"
 #include "../../../../Shaders/Generated/ShaderCompilerTypes.h"
@@ -33,6 +34,9 @@
 #include <surface.h>
 #include <unistd.h>
 #include <vi.h>
+
+// What all the texture rectangle functions of rdpq end with, for a caller that has the words encoded already
+extern "C" void __rdpq_texture_rectangle(std::uint32_t w0, std::uint32_t w1, std::uint32_t w2, std::uint32_t w3);
 
 namespace nCine::RHI::RDP
 {
@@ -299,16 +303,24 @@ namespace nCine::RHI::RDP
 		std::uint32_t traceSpriteFnTicks = 0;
 		std::uint32_t traceSpriteLoopTicks = 0;
 
-		DrawState appliedState;
-		bool appliedStateValid = false;
-		bool appliedBlendOn = false;
-		bool appliedAlphaCompare = false;
+		/*
+			The state the draw loops keep coming back to is kept together, in the part of the small data that starts
+			the zero-initialized data. It takes one stretch of the data cache there, and the stack of the dispatch
+			gets another one (see ChooseDispatchStackPlace()). The section holds no initial values, what has to start
+			as something else than zero is set in InitializeRdp().
+		*/
+#define RDP_DISPATCH_STATE __attribute__((section(".sbss")))
+
+		RDP_DISPATCH_STATE DrawState appliedState = { nullptr, 0, nullptr, 0, 0, 0, false, FILTER_POINT, 0, 0, 0, 0 };
+		RDP_DISPATCH_STATE bool appliedStateValid = false;
+		RDP_DISPATCH_STATE bool appliedBlendOn = false;
+		RDP_DISPATCH_STATE bool appliedAlphaCompare = false;
 		// Whether the base render mode (set_mode_standard + the 2D defaults) has to be re-issued before
 		// the incremental mode setters can be trusted again (after attach, clear, present)
-		bool modeBaseDirty = true;
+		RDP_DISPATCH_STATE bool modeBaseDirty = false;
 		// Whether the RDP is attached to a render target rather than the screen, which is where the coverage
 		// written by every pixel is read back (see ApplyDrawState)
-		bool drawingToTarget = false;
+		RDP_DISPATCH_STATE bool drawingToTarget = false;
 
 		void InvalidateAppliedState()
 		{
@@ -400,9 +412,9 @@ namespace nCine::RHI::RDP
 			std::int32_t Bytes = 0;			// TMEM footprint (whether the upper half was touched)
 			bool Valid = false;
 		};
-		TmemWindow tmemWindow;
+		RDP_DISPATCH_STATE TmemWindow tmemWindow;
 		// The scissor rect last programmed, in raster pixels of the current target
-		std::int32_t appliedScissor[4] = { -1, -1, -1, -1 };
+		RDP_DISPATCH_STATE std::int32_t appliedScissor[4] = {};
 		/*
 			TMEM is DOUBLE-BUFFERED for the windows that make up nearly every frame: the texel half of TMEM
 			(the upper half holds the TLUT) is split into two 1 KB slots, each paired with its own tile
@@ -432,30 +444,32 @@ namespace nCine::RHI::RDP
 		struct TmemSlot
 		{
 			tex_format_t Fmt = FMT_NONE;
-			std::int32_t Pitch = -1;
-			std::int32_t Addr = -1;
+			std::int32_t Pitch = 0;
+			std::int32_t Addr = 0;
 			std::uint8_t MaskS = 0, MaskT = 0;
 			bool Configured = false;
 		};
-		TmemSlot tmemSlots[2];
-		std::int32_t tmemCurrentSlot = 1;			// Slot (and tile) the resident window sits in; the next upload takes the other
-		bool tmemNeedsSync = true;					// The next load has to SYNC_LOAD/SYNC_TILE (a wide load, a blit or an attach preceded it)
+		RDP_DISPATCH_STATE TmemSlot tmemSlots[2];
+		RDP_DISPATCH_STATE std::int32_t tmemCurrentSlot = 0;	// Slot (and tile) the resident window sits in; the next upload takes the other
+		RDP_DISPATCH_STATE bool tmemNeedsSync = false;			// The next load has to SYNC_LOAD/SYNC_TILE (a wide load, a blit or an attach preceded it)
 		// The last SET_TEXTURE_IMAGE, by VALUE. Not by surface pointer: a surface_t lives inside its
 		// RdpTexture and the texel store is heap memory, so a texture loaded after another was freed can
 		// sit at the very same addresses with a different width, format or stride - which happened
 		// every time a deferred sheet came in mid-level, and turned every later draw of it into garbage
 		// (the HUD digits and the player's sprite were the visible victims)
-		const void* tmemImageBuffer = nullptr;
-		tex_format_t tmemImageFmt = FMT_NONE;
-		std::int32_t tmemImageWidth = 0, tmemImageHeight = 0, tmemImageStride = 0;
+		RDP_DISPATCH_STATE const void* tmemImageBuffer = nullptr;
+		RDP_DISPATCH_STATE tex_format_t tmemImageFmt = FMT_NONE;
+		RDP_DISPATCH_STATE std::int32_t tmemImageWidth = 0;
+		RDP_DISPATCH_STATE std::int32_t tmemImageHeight = 0;
+		RDP_DISPATCH_STATE std::int32_t tmemImageStride = 0;
 		// The libdragon loader kept for the formats the slot path does not handle (4 bpp, 32 bpp)
 		tex_loader_t tmemLoader;
 		const surface_t* tmemLoaderSurface = nullptr;
-		const std::uint16_t* tmemTlut = nullptr;
-		std::uint32_t tmemTlutStamp = 0;
+		RDP_DISPATCH_STATE const std::uint16_t* tmemTlut = nullptr;
+		RDP_DISPATCH_STATE std::uint32_t tmemTlutStamp = 0;
 		// Triangle formats sampling through TILE0 / TILE1 (libdragon's presets are TILE0 only)
-		rdpq_trifmt_t triFmtTex[2];
-		rdpq_trifmt_t triFmtShadeTex[2];
+		RDP_DISPATCH_STATE rdpq_trifmt_t triFmtTex[2] = {};
+		RDP_DISPATCH_STATE rdpq_trifmt_t triFmtShadeTex[2] = {};
 
 		inline rdpq_tile_t CurrentTile()
 		{
@@ -753,6 +767,50 @@ namespace nCine::RHI::RDP
 			if (TraceDrawStatistics) { traceUploadTicks += std::uint32_t(get_ticks()) - uploadStart; }
 		}
 
+		/**
+			@brief Whether windows of the given pitch and size can be loaded with LoadNextWindow() from now on
+
+			The texture has to be the one the loads read from, both slots have to be set up the way UploadWindow() does it
+			for such a window, and there must be nothing the load would have to wait for. The palette is not checked, it has
+			to be the one of the last UploadWindow().
+		*/
+		bool AreSlotsReady(const DrawState& state, std::int32_t pitch, std::int32_t bytes)
+		{
+			const surface_t* surface = state.Texture;
+			const tex_format_t fmt = surface_get_format(surface);
+			if (!TmemDoubleBuffer || tmemNeedsSync || bytes > TmemSlotBytes || state.RepeatMaskS != 0 || state.RepeatMaskT != 0 ||
+				!tmemWindow.Valid || tmemWindow.Buffer != surface->buffer || tmemWindow.Version != state.TextureVersion || tmemWindow.Bytes != bytes ||
+				tmemImageBuffer != surface->buffer || tmemImageFmt != fmt || tmemImageWidth != surface->width ||
+				tmemImageHeight != surface->height || tmemImageStride != surface->stride) {
+				return false;
+			}
+			for (std::int32_t i = 0; i < 2; i++) {
+				const TmemSlot& cfg = tmemSlots[i];
+				if (!cfg.Configured || cfg.Fmt != fmt || cfg.Pitch != pitch || cfg.Addr != i * TmemSlotBytes || cfg.MaskS != 0 || cfg.MaskT != 0) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/** @brief Loads another window of the same texture and size as the resident one, only if AreSlotsReady() */
+		inline void LoadNextWindow(std::int32_t s0, std::int32_t t0, std::int32_t s1, std::int32_t t1)
+		{
+			const std::uint32_t uploadStart = (TraceDrawStatistics ? std::uint32_t(get_ticks()) : 0);
+			const std::int32_t slot = tmemCurrentSlot ^ 1;
+			rdpq_load_tile(rdpq_tile_t(slot), std::uint16_t(s0), std::uint16_t(t0), std::uint16_t(s1), std::uint16_t(t1));
+			tmemCurrentSlot = slot;
+			tmemWindow.S0 = s0;
+			tmemWindow.T0 = t0;
+			tmemWindow.S1 = s1;
+			tmemWindow.T1 = t1;
+			if (TraceDrawStatistics) {
+				stats.WindowBytes += std::uint32_t(tmemWindow.Bytes);
+				stats.WindowUploads++;
+				traceUploadTicks += std::uint32_t(get_ticks()) - uploadStart;
+			}
+		}
+
 		// ── Primitive Submission ─────────────────────────────────────────────────────────────────
 
 		bool warnedOversizedTriangle = false;
@@ -995,57 +1053,180 @@ namespace nCine::RHI::RDP
 			if (TraceDrawStatistics) { stats.Rects++; traceRectTicks += std::uint32_t(get_ticks()) - rectStart; }
 		}
 
-		/**
-			@brief Draws a tile layer given as packed records (see TileRecord), one textured rectangle per tile
+		/** @brief Rounds down - `std::floor` is an out-of-line libm call here as well */
+		inline std::int32_t FloorToInt(float value)
+		{
+			const std::int32_t result = std::int32_t(value);
+			return (float(result) > value ? result - 1 : result);
+		}
 
-			The per-tile work is what is left of drawing a tile once everything about it is an integer: where it
-			goes (its position through the view's scale and translation, the only float arithmetic), whether its
-			32x32 texel window is resident (UploadWindow() keeps the last one, and the tiles arrive grouped by
-			the atlas slot they sample), and the rectangle itself in rdpq_texture_rectangle_scaled's encoding
-			(10.2 screen coordinates, 10.5 texel coordinates, 5.10 steps). The window is exactly the tile's
-			texels - it has to cover everything the rectangle can sample, and a window one texel short made the
-			RDP sample outside what was loaded and wedge with TMEM, pipe and DMA busy, a hard hang on hardware.
-			Every tile of a layer maps the same texel span onto the same pixel span, so the steps are only
-			divided out again when that span changes (~40 cycles a division on this CPU).
+		/** @brief Words of the texture rectangle of a tile, without the tile descriptor it is drawn with */
+		struct TileRect
+		{
+			std::uint32_t End, Start;		// Corners on the screen, 10.2
+			std::uint32_t Texel;			// Texel the rectangle starts at, 10.5
+			std::uint32_t Step;				// Texels per pixel, 5.10
+		};
+
+		/**
+			@brief Works out the rectangle of a tile of a scaled layer, or of a tile that is not whole on the screen
+
+			The corner (@p x0, @p y0) is that of a tile of a layer that is not scaled, in 10.2.
 
 			A mirrored tile runs its texels backwards from its far edge, which is one step past the window's
 			last texel: started exactly there, the first column would sample the edge itself (clamped back onto
 			the last texel, which then showed twice while the first never did), so it starts one 1/32-texel step
 			inside.
 
+			Returns false if the tile is out of the scissor.
+		*/
+		DEATH_NEVER_INLINE bool ResolveTileRect(const TileRecord& tile, const Transform2D& raster, bool scaled,
+			std::int32_t x0, std::int32_t y0, TileRect& rect)
+		{
+			constexpr std::int32_t Size = TileRecord::Size;
+			std::int32_t x1 = x0 + Size * 4, y1 = y0 + Size * 4;
+			bool flipX = ((tile.Flags & TileRecord::FlipX) != 0);
+			bool flipY = ((tile.Flags & TileRecord::FlipY) != 0);
+			if (scaled) {
+				float px0 = raster.Xx * float(tile.Column * Size) + raster.Tx, py0 = raster.Yy * float(tile.Row * Size) + raster.Ty;
+				float px1 = px0 + raster.Xx * float(Size), py1 = py0 + raster.Yy * float(Size);
+				// A mirrored view turns the rectangle over, and its texels with it
+				if (px0 > px1) { std::swap(px0, px1); flipX = !flipX; }
+				if (py0 > py1) { std::swap(py0, py1); flipY = !flipY; }
+				x0 = std::int32_t(px0 * 4.0f);
+				y0 = std::int32_t(py0 * 4.0f);
+				x1 = std::int32_t(px1 * 4.0f);
+				y1 = std::int32_t(py1 * 4.0f);
+			}
+			if (x1 == x0 || y1 == y0 || x1 <= appliedScissor[0] * 4 || x0 >= (appliedScissor[0] + appliedScissor[2]) * 4 ||
+				y1 <= appliedScissor[1] * 4 || y0 >= (appliedScissor[1] + appliedScissor[3]) * 4) {
+				return false;
+			}
+			std::int32_t s0 = tile.TexX << 5, t0 = tile.TexY << 5;
+			std::int32_t dsdx = ((Size << 5) << 7) / (x1 - x0), dtdy = ((Size << 5) << 7) / (y1 - y0);
+			if (flipX) { s0 += (Size << 5) - 1; dsdx = -dsdx; }
+			if (flipY) { t0 += (Size << 5) - 1; dtdy = -dtdy; }
+			if (x0 < 0) { s0 -= (x0 * dsdx) >> 7; x0 = 0; }
+			if (y0 < 0) { t0 -= (y0 * dtdy) >> 7; y0 = 0; }
+			x1 = std::min<std::int32_t>(x1, 1024 * 4 - 1);
+			y1 = std::min<std::int32_t>(y1, 1024 * 4 - 1);
+			if (x0 >= x1 || y0 >= y1) {
+				return false;
+			}
+			rect.End = (std::uint32_t(x1) << 12) | std::uint32_t(y1);
+			rect.Start = (std::uint32_t(x0) << 12) | std::uint32_t(y0);
+			rect.Texel = (std::uint32_t(std::uint16_t(s0)) << 16) | std::uint16_t(t0);
+			rect.Step = (std::uint32_t(std::uint16_t(dsdx)) << 16) | std::uint16_t(dtdy);
+			return true;
+		}
+
+		/** @brief Draws a tile whose texel format is too wide for TMEM to hold it whole, the general path bands it */
+		DEATH_NEVER_INLINE void SubmitWideTile(const DrawState& state, const TileRecord& tile, const Transform2D& raster)
+		{
+			constexpr std::int32_t Size = TileRecord::Size;
+			float px0 = raster.Xx * float(tile.Column * Size) + raster.Tx, py0 = raster.Yy * float(tile.Row * Size) + raster.Ty;
+			float px1 = px0 + raster.Xx * float(Size), py1 = py0 + raster.Yy * float(Size);
+			float s0 = float(tile.TexX), t0 = float(tile.TexY), s1 = float(tile.TexX + Size), t1 = float(tile.TexY + Size);
+			if ((tile.Flags & TileRecord::FlipX) != 0) { std::swap(s0, s1); }
+			if ((tile.Flags & TileRecord::FlipY) != 0) { std::swap(t0, t1); }
+			if (px0 > px1) { std::swap(px0, px1); std::swap(s0, s1); }
+			if (py0 > py1) { std::swap(py0, py1); std::swap(t0, t1); }
+			SubmitTexturedRect(state, px0, py0, px1, py1, s0, t0, s1, t1);
+		}
+
+		/**
+			@brief Draws a tile layer given as packed records (see TileRecord), one textured rectangle per tile
+
+			The per-tile work is what is left of drawing a tile once everything about it is an integer: where it
+			goes, whether its 32x32 texel window is resident (the tiles arrive grouped by the atlas slot they
+			sample), and the rectangle itself in the encoding of the command (10.2 screen coordinates, 10.5 texel
+			coordinates, 5.10 steps). The window is exactly the tile's texels - it has to cover everything the
+			rectangle can sample, and a window one texel short made the RDP sample outside what was loaded and
+			wedge with TMEM, pipe and DMA busy, a hard hang on hardware.
+
+			Nearly every layer is drawn 1:1. Its tiles are then whole steps of 32 pixels from the first one, which
+			is the only position that has to be transformed. The tiles of any other layer, and those that are not
+			whole on the screen, are worked out one by one (see ResolveTileRect).
+
 			The layer tint rides the PRIM colour, with the tile's own alpha folded into it - re-applied only
 			when the alpha changes, which within a layer is nearly never.
 
 			A layer's window reaches a tile or two past every edge of the screen, and a tile wholly outside the
 			scissor is not submitted at all: the RDP would have discarded every pixel of it, but only after its
-			window had been loaded - a quarter of a layer's tiles, and their loads, went that way. Whether a whole
-			tile fits TMEM is answered once for the layer, and the window of the tile before is known to be still
-			resident (nothing else touches TMEM between two tiles of the loop), so a run of tiles out of the same
-			atlas slot - the order the layer arrives in - calls UploadWindow() only for its first tile.
+			window had been loaded - a quarter of a layer's tiles, and their loads, went that way.
+
+			All windows of a mesh have the same size and texture. Once both slots of TMEM are set up for them,
+			the only thing a window needs is its LOAD_TILE into the slot the previous one is not in, which is
+			what UploadWindow() would come to after all its checks.
 		*/
 		void DispatchTileRecords(DrawState& state, const float* records, std::int32_t count, const Transform2D& raster,
 			const float* layerColor)
 		{
 			constexpr std::int32_t Size = TileRecord::Size;
-			constexpr std::int32_t TexelSpan = Size << 5;		// One tile in 10.5 texel coordinates
-			const std::int32_t surfW = state.Texture->width, surfH = state.Texture->height;
-			const float spanX = raster.Xx * float(Size), spanY = raster.Yy * float(Size);
+			constexpr std::int32_t Span = Size * 4;				// One tile in 10.2 screen coordinates
+			constexpr std::uint32_t LastTexel = (Size << 5) - 1;	// The far edge of a tile, one step inside
+			constexpr std::uint32_t Step = 1024, StepSign = 0xF800;	// One texel per pixel, and what makes it -1024
+
+			const TileRecord* tiles = reinterpret_cast<const TileRecord*>(records);
+			const surface_t* surface = state.Texture;
+			const tex_format_t fmt = surface_get_format(surface);
 			const std::uint8_t tintR = QuantizeChannel(layerColor[0]), tintG = QuantizeChannel(layerColor[1]),
 				tintB = QuantizeChannel(layerColor[2]);
 			std::int32_t lastAlpha = -1;
-			std::int32_t lastSpanX = 0, lastSpanY = 0, lastDsdx = 0, lastDtdy = 0;
-			// The scissor in the rectangles' own 10.2 encoding (ApplyScissor() has run for this draw)
-			const std::int32_t clipX0 = appliedScissor[0] * 4, clipY0 = appliedScissor[1] * 4;
-			const std::int32_t clipX1 = (appliedScissor[0] + appliedScissor[2]) * 4, clipY1 = (appliedScissor[1] + appliedScissor[3]) * 4;
 			// The fit of a window depends only on its size and on where its first texel falls within a TMEM word
 			// (see WindowFits), and the tiles of an atlas without padding all start on a word
-			const std::int32_t wordTexelMask = (64 / TEX_FORMAT_BITDEPTH(surface_get_format(state.Texture))) - 1;
-			const bool alignedTileFits = WindowFits(state.Texture, 0, 0, Size, Size);
-			std::int32_t residentS0 = -1, residentT0 = -1;
+			const std::int32_t wordTexelMask = (64 / TEX_FORMAT_BITDEPTH(fmt)) - 1;
+			const bool alignedTileFits = WindowFits(surface, 0, 0, Size, Size);
+			const std::int32_t tilePitch = TmemPitch(fmt, Size);
 
-			for (std::int32_t i = 0; i < count; i++) {
-				TileRecord tile;
-				std::memcpy(&tile, records + std::size_t(i) * (sizeof(TileRecord) / sizeof(float)), sizeof(tile));
+			// Where the tiles start that are in the scissor (ApplyScissor() has run for this draw) and need no clipping,
+			// none of them in a layer that is not drawn 1:1
+			const bool scaled = (raster.Xx != 1.0f || raster.Yy != 1.0f);
+			std::int32_t originX = 0, originY = 0, firstX = 0, firstY = 0;
+			std::uint32_t rangeX = 0, rangeY = 0;
+			if (!scaled) {
+				// A whole pixel comes out of the projection with a rounding error, which must not move the layer
+				constexpr float Tolerance = 1.0f / 16.0f;
+				originX = FloorToInt(raster.Tx * 4.0f + Tolerance);
+				originY = FloorToInt(raster.Ty * 4.0f + Tolerance);
+				firstX = std::max<std::int32_t>(appliedScissor[0] * 4 - Span + 1, 0);
+				firstY = std::max<std::int32_t>(appliedScissor[1] * 4 - Span + 1, 0);
+				const std::int32_t endX = std::min<std::int32_t>((appliedScissor[0] + appliedScissor[2]) * 4, 1024 * 4 - Span);
+				const std::int32_t endY = std::min<std::int32_t>((appliedScissor[1] + appliedScissor[3]) * 4, 1024 * 4 - Span);
+				rangeX = std::uint32_t(std::max<std::int32_t>(endX - firstX, 0));
+				rangeY = std::uint32_t(std::max<std::int32_t>(endY - firstY, 0));
+			}
+
+			std::uint32_t residentTexel = UINT32_MAX;
+			std::uint32_t tileBits = 0;
+			bool slotsReady = false;
+
+			for (const TileRecord* end = tiles + count; tiles != end; tiles++) {
+				const TileRecord& tile = *tiles;
+				// Both coordinates at once, the horizontal one in the upper half
+				const std::uint32_t texel = *reinterpret_cast<const AliasedWord*>(&tile.TexX);
+
+				std::uint32_t rectEnd, rectStart, rectTexel, rectStep;
+				const std::int32_t x = originX + tile.Column * Span, y = originY + tile.Row * Span;
+				if (std::uint32_t(x - firstX) < rangeX && std::uint32_t(y - firstY) < rangeY) {
+					rectStart = (std::uint32_t(x) << 12) | std::uint32_t(y);
+					rectEnd = rectStart + ((std::uint32_t(Span) << 12) | std::uint32_t(Span));
+					rectTexel = texel << 5;
+					rectStep = (Step << 16) | Step;
+					if (tile.Flags != 0) {
+						if ((tile.Flags & TileRecord::FlipX) != 0) { rectTexel |= LastTexel << 16; rectStep ^= StepSign << 16; }
+						if ((tile.Flags & TileRecord::FlipY) != 0) { rectTexel |= LastTexel; rectStep ^= StepSign; }
+					}
+				} else {
+					TileRect rect;
+					if (!ResolveTileRect(tile, raster, scaled, x, y, rect)) {
+						continue;
+					}
+					rectEnd = rect.End;
+					rectStart = rect.Start;
+					rectTexel = rect.Texel;
+					rectStep = rect.Step;
+				}
 
 				if (tile.Alpha != lastAlpha) {
 					lastAlpha = tile.Alpha;
@@ -1053,57 +1234,31 @@ namespace nCine::RHI::RDP
 					ApplyDrawState(state);
 				}
 
-				float px0 = raster.Xx * tile.X + raster.Tx, py0 = raster.Yy * tile.Y + raster.Ty;
-				float px1 = px0 + spanX, py1 = py0 + spanY;
-				bool flipX = ((tile.Flags & TileRecord::FlipX) != 0);
-				bool flipY = ((tile.Flags & TileRecord::FlipY) != 0);
-				// A mirrored view turns the rectangle over, and its texels with it
-				if (px0 > px1) { std::swap(px0, px1); flipX = !flipX; }
-				if (py0 > py1) { std::swap(py0, py1); flipY = !flipY; }
+				if (texel != residentTexel) {
+					const std::int32_t winS0 = tile.TexX, winT0 = tile.TexY;
+					const std::int32_t winS1 = winS0 + Size, winT1 = winT0 + Size;
+					if (winS1 > surface->width || winT1 > surface->height) {
+						continue;
+					}
+					const bool aligned = ((winS0 & wordTexelMask) == 0);
+					if (slotsReady && aligned) {
+						LoadNextWindow(winS0, winT0, winS1, winT1);
+					} else if (aligned ? alignedTileFits : WindowFits(surface, winS0, winT0, winS1, winT1)) {
+						UploadWindow(state, winS0, winT0, winS1, winT1);
+						slotsReady = AreSlotsReady(state, tilePitch, tilePitch * Size);
+					} else {
+						SubmitWideTile(state, tile, raster);
+						residentTexel = UINT32_MAX;
+						slotsReady = false;
+						continue;
+					}
+					residentTexel = texel;
+					tileBits = std::uint32_t(tmemCurrentSlot) << 24;
+				}
 
-				const std::int32_t winS0 = tile.TexX, winT0 = tile.TexY;
-				const std::int32_t winS1 = winS0 + Size, winT1 = winT0 + Size;
-				if (winS1 > surfW || winT1 > surfH) {
-					continue;
-				}
-				if ((winS0 & wordTexelMask) != 0 ? !WindowFits(state.Texture, winS0, winT0, winS1, winT1) : !alignedTileFits) {
-					// A texel format too wide for TMEM to hold a whole tile; the general path bands it
-					SubmitTexturedRect(state, px0, py0, px1, py1, float(flipX ? winS1 : winS0), float(flipY ? winT1 : winT0),
-						float(flipX ? winS0 : winS1), float(flipY ? winT0 : winT1));
-					residentS0 = -1;
-					continue;
-				}
-
-				std::int32_t x0 = std::int32_t(px0 * 4.0f), y0 = std::int32_t(py0 * 4.0f);
-				std::int32_t x1 = std::int32_t(px1 * 4.0f), y1 = std::int32_t(py1 * 4.0f);
-				if (x1 == x0 || y1 == y0 || x1 <= clipX0 || x0 >= clipX1 || y1 <= clipY0 || y0 >= clipY1) {
-					continue;
-				}
-				if (winS0 != residentS0 || winT0 != residentT0) {
-					UploadWindow(state, winS0, winT0, winS1, winT1);
-					residentS0 = winS0;
-					residentT0 = winT0;
-				}
-				if (x1 - x0 != lastSpanX) {
-					lastSpanX = x1 - x0;
-					lastDsdx = (TexelSpan << 7) / lastSpanX;
-				}
-				if (y1 - y0 != lastSpanY) {
-					lastSpanY = y1 - y0;
-					lastDtdy = (TexelSpan << 7) / lastSpanY;
-				}
-				std::int32_t s0 = winS0 << 5, t0 = winT0 << 5;
-				std::int32_t dsdx = lastDsdx, dtdy = lastDtdy;
-				if (flipX) { s0 = (winS1 << 5) - 1; dsdx = -dsdx; }
-				if (flipY) { t0 = (winT1 << 5) - 1; dtdy = -dtdy; }
-				if (x0 < 0) { s0 -= (x0 * dsdx) >> 7; x0 = 0; if (x0 >= x1) { continue; } }
-				if (y0 < 0) { t0 -= (y0 * dtdy) >> 7; y0 = 0; if (y0 >= y1) { continue; } }
-				if (x1 > 1024 * 4 - 1) { x1 = 1024 * 4 - 1; if (x0 >= x1) { continue; } }
-				if (y1 > 1024 * 4 - 1) { y1 = 1024 * 4 - 1; if (y0 >= y1) { continue; } }
-				const std::uint32_t rectStart = (TraceDrawStatistics ? std::uint32_t(get_ticks()) : 0);
-				__rdpq_texture_rectangle_raw_fx(CurrentTile(), std::uint16_t(x0), std::uint16_t(y0), std::uint16_t(x1), std::uint16_t(y1),
-					std::uint16_t(s0), std::uint16_t(t0), std::int16_t(dsdx), std::int16_t(dtdy));
-				if (TraceDrawStatistics) { stats.Rects++; traceRectTicks += std::uint32_t(get_ticks()) - rectStart; }
+				const std::uint32_t rectTicks = (TraceDrawStatistics ? std::uint32_t(get_ticks()) : 0);
+				__rdpq_texture_rectangle(rectEnd, tileBits | rectStart, rectTexel, rectStep);
+				if (TraceDrawStatistics) { stats.Rects++; traceRectTicks += std::uint32_t(get_ticks()) - rectTicks; }
 			}
 		}
 
@@ -1283,6 +1438,35 @@ namespace nCine::RHI::RDP
 		}
 
 		/**
+			@brief A turned quad of @ref DispatchQuadRecords(), corners in the order of SubmitQuadPrimitive()
+
+			Both its triangles sample the same texels, so the state and the window are set up once for them. Returns
+			false for a quad whose texels don't fit TMEM, which has to take the general path.
+		*/
+		bool SubmitTurnedQuad(const DrawState& state, const float* px, const float* py, const QuadRecord& quad,
+			float s0, float t0, float s1, float t1)
+		{
+			std::int32_t winS0 = quad.TexX, winT0 = quad.TexY;
+			std::int32_t winS1 = winS0 + (quad.TexW + QuadRecord::TexelScale - 1) / QuadRecord::TexelScale;
+			std::int32_t winT1 = winT0 + (quad.TexH + QuadRecord::TexelScale - 1) / QuadRecord::TexelScale;
+			ClampWindow(state.Texture, winS0, winT0, winS1, winT1, state.Filter == FILTER_BILINEAR);
+			if (!WindowFits(state.Texture, winS0, winT0, winS1, winT1)) {
+				return false;
+			}
+			ApplyDrawState(state);
+			UploadWindow(state, winS0, winT0, winS1, winT1);
+			const float v0[5] = { px[0], py[0], s1, t0, 1.0f };
+			const float v1[5] = { px[1], py[1], s1, t1, 1.0f };
+			const float v2[5] = { px[2], py[2], s0, t0, 1.0f };
+			const float v3[5] = { px[3], py[3], s0, t1, 1.0f };
+			const rdpq_trifmt_t* fmt = &triFmtTex[tmemCurrentSlot];
+			rdpq_triangle(fmt, v0, v1, v2);
+			rdpq_triangle(fmt, v2, v1, v3);
+			if (TraceDrawStatistics) { stats.Triangles += 2; }
+			return true;
+		}
+
+		/**
 			@brief Draws a mesh given as packed quad records (see QuadRecord), the particles of a level
 
 			An upright quad is one textured rectangle (SubmitSpriteRect()), a turned one a triangle pair. The colour
@@ -1299,7 +1483,8 @@ namespace nCine::RHI::RDP
 			std::uint32_t lastColor = 0;
 			bool hasColor = false;
 
-			for (std::int32_t i = 0; i + 1 < unitCount; i += 2) {
+			constexpr std::int32_t UnitsPerQuad = std::int32_t(sizeof(QuadRecord) / sizeof(TileRecord));
+			for (std::int32_t i = 0; i + UnitsPerQuad <= unitCount; i += UnitsPerQuad) {
 				QuadRecord quad;
 				std::memcpy(&quad, records + std::size_t(i) * (sizeof(TileRecord) / sizeof(float)), sizeof(quad));
 
@@ -1355,7 +1540,8 @@ namespace nCine::RHI::RDP
 
 				if (upright) {
 					SubmitSpriteRect(state, px[0], py[0], px[1], py[1], s0, t0, s1, t1);
-				} else {
+				} else if (quad.Ey == 0 || state.Texture == nullptr || !SubmitTurnedQuad(state, px, py, quad, s0, t0, s1, t1)) {
+					// Turned by a half, without a texture, or with too many texels
 					const float pu[4] = { s1, s1, s0, s0 };
 					const float pvv[4] = { t0, t1, t0, t1 };
 					SubmitQuadPrimitive(state, px, py, pu, pvv);
@@ -1375,7 +1561,7 @@ namespace nCine::RHI::RDP
 			std::uint32_t Version = 0;
 			std::int32_t S0 = 0, S1 = 0;
 		};
-		UniformTexelRun uniformTexelRun;
+		RDP_DISPATCH_STATE UniformTexelRun uniformTexelRun;
 
 		/**
 			@brief Whether every texel of `[s0, s1)` in a one-row 8 or 16 bpp surface is the same, and if so the whole run of them
@@ -1658,15 +1844,22 @@ namespace nCine::RHI::RDP
 					if (TraceDrawStatistics) { stats.Rects++; }
 					return true;
 				}
-				for (std::int32_t i = 0; i < 4; i++) {
-					firstAndStep(std::clamp(colors[i], 0.0f, 1.0f), std::clamp(colors[4 + i], 0.0f, 1.0f), 255.0f, colorFix[i], colorStep[i]);
+				// The warp's tint has the same colour at both ends of a band and only its weight changes from row to row
+				const bool sameColor = SameBits<3>(colors, colors + 4);
+				for (std::int32_t i = 0; i < 3; i++) {
+					if (sameColor) {
+						colorFix[i] = toFixed(std::clamp(colors[i], 0.0f, 1.0f) * 255.0f);
+						colorStep[i] = 0;
+					} else {
+						firstAndStep(std::clamp(colors[i], 0.0f, 1.0f), std::clamp(colors[4 + i], 0.0f, 1.0f), 255.0f, colorFix[i], colorStep[i]);
+					}
 				}
+				firstAndStep(std::clamp(colors[3], 0.0f, 1.0f), std::clamp(colors[7], 0.0f, 1.0f), 255.0f, colorFix[3], colorStep[3]);
 				rowState.Combiner = CombTintMix;
 				rowState.PrimColor = tintColor();
 			}
 			ApplyDrawState(rowState);
-			// The warp's tint has the same colour at both ends of a band and only its weight changes from row to row,
-			// so the colour channels are packed once and only the weight is stepped and packed per row
+			// The colour channels are packed once then and only the weight is stepped and packed per row
 			const bool tintAlphaOnly = (colors != nullptr && colorStep[0] == 0 && colorStep[1] == 0 && colorStep[2] == 0);
 			const std::uint32_t tintRgb = rowState.PrimColor & 0xFFFFFF00u;
 
@@ -1687,6 +1880,62 @@ namespace nCine::RHI::RDP
 				tmemWindow.MaskS == state.RepeatMaskS && tmemWindow.MaskT == 0) {
 				win0 = tmemWindow.T0;
 				win1 = tmemWindow.T1;
+			}
+			if (!perspective && (colors == nullptr || tintAlphaOnly)) {
+				// Nearly every band there is. The words of the command are kept encoded, and the rows of the window
+				// as a range of texel coordinates, one comparison per row
+				const std::int32_t surfaceRows = sourceH;
+				const auto windowRange = [surfaceRows, rowTexels](std::int32_t first, std::int32_t end) {
+					const std::int32_t last = (end >= surfaceRows ? surfaceRows - 1 : end - rowTexels);
+					return std::uint32_t(last >= first ? (last - first) * 32 + 32 : 0);
+				};
+				const std::uint32_t xEnd = std::uint32_t(qx1) << 12, xStart = std::uint32_t(qx0) << 12;
+				const std::int32_t clipped = qx0 - qxLeft;
+				std::uint32_t tile = std::uint32_t(CurrentTile()) << 24;
+				std::int32_t rangeStart = win0 * 32;
+				std::uint32_t range = windowRange(win0, win1);
+				std::int32_t t = tFix, s = sFix, dsdx = dsdxFix, weight = (colors != nullptr ? colorFix[3] : 0);
+				for (std::uint32_t y = std::uint32_t(rowFirst) * 4, yEnd = std::uint32_t(rowEnd) * 4; y != yEnd; y += 4) {
+					const std::int32_t qt = std::clamp<std::int32_t>(fromFixed(t), 0, maxQt);
+					if DEATH_UNLIKELY(std::uint32_t(qt - rangeStart) >= range) {
+						// The rows only go one way, so the next window starts at this row's texels and reaches as far as
+						// TMEM allows, also into the rows the next band continues with, which saves that band its first load
+						const std::int32_t n0 = qt >> 5;
+						if (tStep >= 0) {
+							win0 = n0;
+							win1 = std::min<std::int32_t>(n0 + maxRows, surfaceRows);
+						} else {
+							win1 = std::min<std::int32_t>(n0 + rowTexels, surfaceRows);
+							win0 = std::max<std::int32_t>(win1 - maxRows, 0);
+						}
+						UploadWindow(rowState, 0, win0, surfW, win1);
+						tile = std::uint32_t(CurrentTile()) << 24;
+						rangeStart = win0 * 32;
+						range = windowRange(win0, win1);
+					}
+					if (colors != nullptr) {
+						const std::uint32_t prim = tintRgb | std::uint32_t(std::clamp<std::int32_t>(fromFixed(weight), 0, 255));
+						weight += colorStep[3];
+						if (prim != appliedState.PrimColor) {
+							appliedState.PrimColor = prim;
+							rdpq_set_prim_color(color_from_packed32(prim));
+							if (TraceDrawStatistics) { stats.PrimChanges++; }
+						}
+					}
+					const std::int32_t qdsdx = fromFixed(dsdx);
+					std::int32_t qs = fromFixed(s);
+					if (clipped != 0) {
+						// The left edge was clipped to the screen: start the texels as far along as the edge moved
+						qs += (clipped * qdsdx) >> 7;
+					}
+					__rdpq_texture_rectangle(xEnd | (y + 4), tile | xStart | y,
+						(std::uint32_t(qs) << 16) | std::uint32_t(qt), std::uint32_t(qdsdx) << 16);
+					if (TraceDrawStatistics) { stats.Rects++; }
+					t += tStep;
+					s += sStep;
+					dsdx += dsdxStep;
+				}
+				return true;
 			}
 			for (std::int32_t row = rowFirst; row < rowEnd; row++) {
 				if (perspective) {
@@ -1910,19 +2159,27 @@ namespace nCine::RHI::RDP
 		// frame is presented (PresentFrame waits for the RDP before slots can be rewritten). Keyed exactly
 		// like the PowerVR's palette banks, so repeated draws of a row convert nothing.
 		constexpr std::int32_t MaxTlutSlots = 8;
-		struct TlutSlot
+		struct alignas(16) TlutSlot
 		{
-			alignas(64) std::uint16_t Entries[256];
+			// The first four are all a draw looks at in the slots it doesn't use, and they take one line of the data cache
 			const void* Palette = nullptr;
-			std::int32_t Offset = -1;
+			std::int32_t Offset = 0;
 			std::uint32_t Version = 0;
 			std::uint32_t LastUsedFrame = 0;
-			std::uint32_t WriteStamp = 0;
 			std::uint64_t PaletteHash = 0;
+			std::uint32_t WriteStamp = 0;
 			bool Valid = false;
+
+			inline std::uint16_t* GetEntries() const;
 		};
-		TlutSlot tlutSlots[MaxTlutSlots];
-		std::uint32_t tlutWriteCounter = 0;
+		RDP_DISPATCH_STATE TlutSlot tlutSlots[MaxTlutSlots];
+		RDP_DISPATCH_STATE std::uint32_t tlutWriteCounter = 0;
+		alignas(64) std::uint16_t tlutEntries[MaxTlutSlots][256];
+
+		inline std::uint16_t* TlutSlot::GetEntries() const
+		{
+			return tlutEntries[this - tlutSlots];
+		}
 
 		const TlutSlot* AcquireTlutForRow(const RdpTexture* palette, std::int32_t paletteOffset, std::uint32_t version)
 		{
@@ -1940,7 +2197,7 @@ namespace nCine::RHI::RDP
 			std::int32_t victim = 0;
 			std::uint32_t oldestUse = UINT32_MAX;
 			for (std::int32_t i = 0; i < MaxTlutSlots; i++) {
-				if (tlutSlots[i].Valid && tlutSlots[i].Palette == palette && tlutSlots[i].Offset == paletteOffset) {
+				if (tlutSlots[i].Palette == palette && tlutSlots[i].Offset == paletteOffset && tlutSlots[i].Valid) {
 					if (tlutSlots[i].Version != version) {
 						// A write elsewhere in the palette texture bumped the global generation; only a
 						// change to THIS row matters, and re-hashing it keeps both the converted table and
@@ -1953,7 +2210,8 @@ namespace nCine::RHI::RDP
 					tlutSlots[i].LastUsedFrame = frame;
 					return &tlutSlots[i];
 				}
-				const std::uint32_t use = (tlutSlots[i].Valid ? tlutSlots[i].LastUsedFrame : 0);
+				// A slot that is not valid has no palette either
+				const std::uint32_t use = (tlutSlots[i].Palette != nullptr ? tlutSlots[i].LastUsedFrame : 0);
 				if (use < oldestUse) {
 					oldestUse = use;
 					victim = i;
@@ -1974,13 +2232,13 @@ namespace nCine::RHI::RDP
 			// those words verbatim. Extracting by value keeps this correct on the big-endian VR4300,
 			// where the same words are the byte sequence a,b,g,r - exactly like the GX backend (the
 			// other big-endian console) converts its TLUTs.
-			const std::uint32_t* entries = source;
+			std::uint16_t* entries = slot.GetEntries();
 			for (std::int32_t i = 0; i < 256; i++) {
-				const std::uint32_t rgba = entries[i];
-				slot.Entries[i] = Pack5551(std::uint8_t(rgba & 0xFF), std::uint8_t((rgba >> 8) & 0xFF),
+				const std::uint32_t rgba = source[i];
+				entries[i] = Pack5551(std::uint8_t(rgba & 0xFF), std::uint8_t((rgba >> 8) & 0xFF),
 					std::uint8_t((rgba >> 16) & 0xFF), std::uint8_t((rgba >> 24) & 0xFF));
 			}
-			data_cache_hit_writeback(slot.Entries, sizeof(slot.Entries));
+			data_cache_hit_writeback(entries, 256 * sizeof(std::uint16_t));
 			slot.Palette = palette;
 			slot.Offset = paletteOffset;
 			slot.Version = version;
@@ -2425,23 +2683,24 @@ namespace nCine::RHI::RDP
 	RdpDevice::BlendingState RdpDevice::_blending;
 	RdpDevice::DepthTestState RdpDevice::_depthTest;
 	RdpDevice::CullFaceState RdpDevice::_cullFace;
-	RdpDevice::ScissorState RdpDevice::_scissor;
-	Recti RdpDevice::_viewport(0, 0, 0, 0);
+	RDP_DISPATCH_STATE RdpDevice::ScissorState RdpDevice::_scissor;
+	RDP_DISPATCH_STATE Recti RdpDevice::_viewport(0, 0, 0, 0);
 	Colorf RdpDevice::_clearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
-	RdpShaderProgram* RdpDevice::_currentProgram = nullptr;
-	const RdpTexture* RdpDevice::_boundTextures[RdpDevice::MaxTextureUnits] = {};
-	RdpDevice::UniformRange RdpDevice::_boundUniformRanges[RdpDevice::MaxUniformBindings] = {};
-	RdpRenderTarget* RdpDevice::_currentRenderTarget = nullptr;
+	RDP_DISPATCH_STATE RdpShaderProgram* RdpDevice::_currentProgram = nullptr;
+	RDP_DISPATCH_STATE const RdpTexture* RdpDevice::_boundTextures[RdpDevice::MaxTextureUnits] = {};
+	RDP_DISPATCH_STATE RdpDevice::UniformRange RdpDevice::_boundUniformRanges[RdpDevice::MaxUniformBindings] = {};
+	RDP_DISPATCH_STATE RdpRenderTarget* RdpDevice::_currentRenderTarget = nullptr;
+	RDP_DISPATCH_STATE const float* RdpDevice::_hostVertices = nullptr;
 
-	bool RdpDevice::_rdpInitialized = false;
+	RDP_DISPATCH_STATE bool RdpDevice::_rdpInitialized = false;
 	std::int32_t RdpDevice::_logicalWidth = ScreenWidth;
 	std::int32_t RdpDevice::_logicalHeight = ScreenHeight;
 	std::int32_t RdpDevice::_sceneWidth = 0;
 	std::int32_t RdpDevice::_sceneHeight = 0;
-	std::uint32_t RdpDevice::_sceneCounter = 0;
+	RDP_DISPATCH_STATE std::uint32_t RdpDevice::_sceneCounter = 0;
 
-	RdpTexture* RdpDevice::_paletteTexture = nullptr;
+	RDP_DISPATCH_STATE RdpTexture* RdpDevice::_paletteTexture = nullptr;
 	std::uint32_t RdpDevice::_paletteGeneration = 1;
 
 	std::vector<RdpDevice::PendingSoftwareLight> RdpDevice::_pendingSoftwareLights;
@@ -2481,11 +2740,16 @@ namespace nCine::RHI::RDP
 
 		// The display buffer the frame renders into, acquired at the frame's first draw and handed back
 		// by rdpq_detach_show() at present
-		surface_t* screenSurface = nullptr;
+		RDP_DISPATCH_STATE surface_t* screenSurface = nullptr;
 		// Which surface the RDP is attached to, so a target switch only detaches/attaches when it really
 		// changes (nullptr target = the screen)
-		const RdpRenderTarget* attachedTarget = nullptr;
-		bool rdpAttached = false;
+		RDP_DISPATCH_STATE const RdpRenderTarget* attachedTarget = nullptr;
+		RDP_DISPATCH_STATE bool rdpAttached = false;
+
+		// The projection*view product of the last dispatch and the version of the camera uniforms it was computed
+		// from (see RdpDevice::ResolveProjView())
+		RDP_DISPATCH_STATE float cachedPv[16] = {};
+		RDP_DISPATCH_STATE std::uint32_t cachedPvVersion = 0;
 
 		/*
 			Where on the stack a dispatch runs, as a place in the data cache.
@@ -2498,12 +2762,12 @@ namespace nCine::RHI::RDP
 		*/
 		constexpr std::uint32_t DataCacheSize = 8192;
 		constexpr std::uint32_t DataCacheLineSize = 16;
-		// How far below its entry the frames of a dispatch and of everything it calls reach, and how much of the
-		// caller's frame above it belongs to the loop as well (its arguments)
-		constexpr std::uint32_t DispatchStackDepth = 0x600;
+		// How far below its entry the frames of a dispatch and of everything it calls reach (the effects of the sky
+		// are the deepest), and how much of the caller's frame above it belongs to the loop as well (its arguments)
+		constexpr std::uint32_t DispatchStackDepth = 0xB40;
 		constexpr std::uint32_t DispatchStackHeadroom = 0x40;
 		// Offset into the data cache at which the dispatch is entered
-		std::uint32_t dispatchStackPlace = 0;
+		RDP_DISPATCH_STATE std::uint32_t dispatchStackPlace = 0;
 
 		// libdragon's sync tracking, which every RDP command reads and updates; it is internal to the library, so
 		// only its address is taken
@@ -2557,10 +2821,7 @@ namespace nCine::RHI::RDP
 			mark(&rspq_cur_pointer, sizeof(rspq_cur_pointer));
 			mark(&rspq_cur_sentinel, sizeof(rspq_cur_sentinel));
 			mark(RdpqTracking, RdpqTrackingSize);
-			// What is looked at of a TLUT slot for every draw is what follows its 256 entries
-			for (const TlutSlot& slot : tlutSlots) {
-				mark(&slot.Palette, sizeof(TlutSlot) - offsetof(TlutSlot, Palette));
-			}
+			mark(tlutSlots, sizeof(tlutSlots));
 		}
 
 		// Chooses the place of the dispatch in the data cache: the one whose stretch holds the fewest of the marked
@@ -2885,10 +3146,18 @@ namespace nCine::RHI::RDP
 		// command layer on top of it. No Z buffer is ever attached - the game draws 2D in painter's order,
 		// so there is nothing for a depth test to arbitrate, and its 150 KB of RDRAM stay available.
 		rdpq_init();
+		// The part of the dispatch state that doesn't start as zeros (see RDP_DISPATCH_STATE)
+		modeBaseDirty = true;
+		tmemCurrentSlot = 1;
+		tmemNeedsSync = true;
+		for (std::int32_t& edge : appliedScissor) {
+			edge = -1;
+		}
 		{
 			// See ChooseDispatchStackPlace()
 			std::uint8_t busy[DataCacheLineCount] = {};
 			MarkDispatchState(busy);
+			MarkDataCacheLines(busy, cachedPv, sizeof(cachedPv));
 			MarkDataCacheLines(busy, &_currentProgram, sizeof(_currentProgram));
 			MarkDataCacheLines(busy, _boundTextures, sizeof(_boundTextures));
 			MarkDataCacheLines(busy, _boundUniformRanges, sizeof(_boundUniformRanges));
@@ -3365,47 +3634,6 @@ namespace nCine::RHI::RDP
 
 	// ── Lighting Hook ────────────────────────────────────────────────────────────────────────────
 
-	void RdpDevice::SetPendingSoftwareLighting(const float* lightmap, std::int32_t lmW, std::int32_t lmH, std::int32_t scale,
-		std::int32_t vpX, std::int32_t vpY, std::int32_t vpW, std::int32_t vpH, float ambR, float ambG, float ambB,
-		bool waterActive, float waterLevelPx, float waterTime, float waterCamY)
-	{
-		// The lightmap scale and the water parameters are part of the cross-backend interface but have no
-		// consumer here - the lightmap pass stretches the whole map over the viewport whatever its scale,
-		// and the water is a fixed_function block of the CombineWithWater programs now, which reads the
-		// waterline and the ambient colour off the draw's own uniforms (see CombineWithWater.shader). Only
-		// the software backend, whose richer per-row water is its own, still reads them.
-		static_cast<void>(scale);
-		static_cast<void>(waterActive);
-		static_cast<void>(waterLevelPx);
-		static_cast<void>(waterTime);
-		static_cast<void>(waterCamY);
-
-		PendingSoftwareLight light;
-		light.Lightmap = lightmap;
-		light.LmW = lmW;
-		light.LmH = lmH;
-		light.VpX = vpX;
-		light.VpY = vpY;
-		light.VpW = vpW;
-		light.VpH = vpH;
-		light.AmbR = ambR;
-		light.AmbG = ambG;
-		light.AmbB = ambB;
-		_pendingSoftwareLights.push_back(light);
-	}
-
-	void RdpDevice::EndFrame()
-	{
-		if (!_pendingSoftwareLights.empty()) {
-			static bool warnedLeftoverLights = false;
-			if (!warnedLeftoverLights) {
-				warnedLeftoverLights = true;
-				LOGW("Dropping {} unconsumed software-lighting entries", _pendingSoftwareLights.size());
-			}
-			_pendingSoftwareLights.clear();
-		}
-	}
-
 	namespace
 	{
 		// The lightmap combine texture, IA16 with the multiply factor encoded in ALPHA (see below). Four
@@ -3425,33 +3653,30 @@ namespace nCine::RHI::RDP
 		std::uint32_t lightmapVersion = 0;
 	}
 
-	void RdpDevice::ApplyPendingSoftwareLighting()
+	void RdpDevice::SetPendingSoftwareLighting(const std::uint64_t* lightmap, std::int32_t lmW, std::int32_t lmH, std::int32_t scale,
+		std::int32_t vpX, std::int32_t vpY, std::int32_t vpW, std::int32_t vpH, float ambR, float ambG, float ambB,
+		bool waterActive, float waterLevelPx, float waterTime, float waterCamY)
 	{
-		if (_pendingSoftwareLights.empty()) {
-			return;
-		}
-		const PendingSoftwareLight light = _pendingSoftwareLights.front();
-		_pendingSoftwareLights.erase(_pendingSoftwareLights.begin());
+		// The lightmap scale and the water parameters are part of the cross-backend interface but have no
+		// consumer here - the lightmap pass stretches the whole map over the viewport whatever its scale,
+		// and the water is a fixed_function block of the CombineWithWater programs now, which reads the
+		// waterline and the ambient colour off the draw's own uniforms (see CombineWithWater.shader). Only
+		// the software backend, whose richer per-row water is its own, still reads them.
+		static_cast<void>(scale);
+		static_cast<void>(waterActive);
+		static_cast<void>(waterLevelPx);
+		static_cast<void>(waterTime);
+		static_cast<void>(waterCamY);
 
-		// Only the lightmap composite: the water overlay is a fixed_function block of the
-		// CombineWithWater shaders, run by Dispatch after this hook (see CombineWithWater.shader)
-		const bool hasLighting = (light.Lightmap != nullptr && light.LmW > 0 && light.LmH > 0);
-		if (!hasLighting) {
-			return;
-		}
+		PendingSoftwareLight light;
+		light.LmW = lmW;
+		light.LmH = lmH;
+		light.VpX = vpX;
+		light.VpY = vpY;
+		light.VpW = vpW;
+		light.VpH = vpH;
 
-		ApplyDrawTarget();
-		if (!rdpAttached) {
-			return;
-		}
-		ApplyScissor();
-
-		float scaleX, scaleY;
-		GetTargetScale(scaleX, scaleY);
-		const float vpX = float(light.VpX) * scaleX, vpY = float(light.VpY) * scaleY;
-		const float vpW = float(light.VpW) * scaleX, vpH = float(light.VpH) * scaleY;
-
-		if (hasLighting) {
+		if (lightmap != nullptr && lmW > 0 && lmH > 0) {
 			// The other consoles draw the CPU lightmap with a dst * src multiply blend; the RDP's blender
 			// cannot multiply memory by a texel at all (its B mux only takes 1-A / coverage / one / zero),
 			// so the multiply is ENCODED IN ALPHA instead: an IA16 texture whose alpha is 1-f, drawn with
@@ -3459,9 +3684,9 @@ namespace nCine::RHI::RDP
 			// f = r*(1+g) + amb*(1-r) is the multiply-only approximation shared with the GX/PVR/GU
 			// backends, collapsed to the AMBIENT LUMINANCE - a per-channel ambient tint cannot ride a
 			// single alpha (TODO: an additive second pass could restore the hue if it ever shows).
-			const float ambLuma = AmbientLuminance(light.AmbR, light.AmbG, light.AmbB);
-			const std::int32_t stride = ((light.LmW * 2) + 7) & ~7;
-			const std::size_t size = std::size_t(stride) * std::size_t(light.LmH);
+			const std::uint32_t amb = std::min(std::uint32_t(AmbientLuminance(ambR, ambG, ambB) * 4096.0f + 0.5f), std::uint32_t(4096));
+			light.Stride = ((lmW * 2) + 7) & ~7;
+			const std::size_t size = std::size_t(light.Stride) * std::size_t(lmH);
 			LightmapSurface& lm = lightmapSurfaces[nextLightmapSurface];
 			nextLightmapSurface = (nextLightmapSurface + 1) % 4;
 			if (lm.Used && !IsFrameRetired(lm.LastUsedFrame)) {
@@ -3479,48 +3704,86 @@ namespace nCine::RHI::RDP
 			lm.LastUsedFrame = _sceneCounter;
 			lm.Used = true;
 			if (lm.Data != nullptr) {
+				// Unlit runs repeat the same texel across long spans, so remembering the last converted one
+				// turns most of the surface into a compare and a store. No texel can have all bits set.
+				std::uint64_t lastTexel = ~std::uint64_t(0);
+				std::uint16_t lastResult = 0;
 				// Rows are flipped at build time - the lightmap's row 0 corresponds to the bottom of the
 				// displayed viewport (the convention the CPU lightmap is built in) - so the rectangle samples T ascending
-				for (std::int32_t y = 0; y < light.LmH; y++) {
-					const float* DEATH_RESTRICT src = light.Lightmap + std::size_t(light.LmH - 1 - y) * light.LmW * 2;
-					std::uint16_t* DEATH_RESTRICT dst = reinterpret_cast<std::uint16_t*>(lm.Data + std::size_t(y) * stride);
-					// Unlit runs repeat the same pair of factors across long spans, so remembering the last
-					// converted texel turns most of the surface into a compare and a store
-					float prevR = -1.0f, prevG = -1.0f;
-					std::uint16_t prevTexel = 0;
-					for (std::int32_t x = 0; x < light.LmW; x++) {
-						const float rawR = src[x * 2];
-						const float rawG = src[x * 2 + 1];
-						if (rawR == prevR && rawG == prevG) {
-							dst[x] = prevTexel;
-							continue;
+				for (std::int32_t y = 0; y < lmH; y++) {
+					const std::uint64_t* DEATH_RESTRICT src = lightmap + std::size_t(lmH - 1 - y) * lmW;
+					std::uint16_t* DEATH_RESTRICT dst = reinterpret_cast<std::uint16_t*>(lm.Data + std::size_t(y) * light.Stride);
+					for (std::int32_t x = 0; x < lmW; x++) {
+						const std::uint64_t texel = src[x];
+						if (texel != lastTexel) {
+							lastTexel = texel;
+							// Both channels are clamped to 1, with 12 fractional bits, which makes 24 of the factor
+							const std::uint32_t r = std::min(std::uint32_t(texel >> 32) >> 12, std::uint32_t(4096));
+							const std::uint32_t g = std::min(std::uint32_t(texel) >> 12, std::uint32_t(4096));
+							const std::uint32_t f = amb * 4096 + r * (4096 + g - amb);
+							// IA16: intensity byte unused (RGB comes out of the combiner as 0), alpha = 1-f
+							lastResult = std::uint16_t(f < (1 << 24) ? 255 - (((f >> 4) * 255 + (1 << 19)) >> 20) : 0);
 						}
-						prevR = rawR;
-						prevG = rawG;
-						const float r = ClampLightmapChannel(rawR);
-						const float g = ClampLightmapChannel(rawG);
-						const float f = Saturate(LightingCombineFactor(r, g, ambLuma));
-						// IA16: intensity byte unused (RGB comes out of the combiner as 0), alpha = 1-f
-						prevTexel = std::uint16_t(255 - std::uint8_t(f * 255.0f + 0.5f));
-						dst[x] = prevTexel;
+						dst[x] = lastResult;
 					}
 				}
 				data_cache_hit_writeback(lm.Data, size);
-
-				const surface_t lmSurface = surface_make(lm.Data, FMT_IA16,
-					std::uint16_t(light.LmW), std::uint16_t(light.LmH), std::uint16_t(stride));
-				DrawState state;
-				state.Texture = &lmSurface;
-				state.TextureVersion = ++lightmapVersion;
-				state.Combiner = CombLightmap;
-				state.BlendEnabled = true;
-				state.Blender = BlendAlphaOver;
-				state.Filter = FILTER_BILINEAR;
-				SubmitTexturedRect(state, vpX, vpY, vpX + vpW, vpY + vpH,
-					0.0f, 0.0f, float(light.LmW), float(light.LmH));
-				InvalidateTmemWindow();		// The window key points at a stack surface
+				light.Texels = lm.Data;
 			}
 		}
+
+		_pendingSoftwareLights.push_back(light);
+	}
+
+	void RdpDevice::EndFrame()
+	{
+		if (!_pendingSoftwareLights.empty()) {
+			static bool warnedLeftoverLights = false;
+			if (!warnedLeftoverLights) {
+				warnedLeftoverLights = true;
+				LOGW("Dropping {} unconsumed software-lighting entries", _pendingSoftwareLights.size());
+			}
+			_pendingSoftwareLights.clear();
+		}
+	}
+
+	void RdpDevice::ApplyPendingSoftwareLighting()
+	{
+		if (_pendingSoftwareLights.empty()) {
+			return;
+		}
+		const PendingSoftwareLight light = _pendingSoftwareLights.front();
+		_pendingSoftwareLights.erase(_pendingSoftwareLights.begin());
+
+		// Only the lightmap composite: the water overlay is a fixed_function block of the
+		// CombineWithWater shaders, run by Dispatch after this hook (see CombineWithWater.shader)
+		if (light.Texels == nullptr) {
+			return;
+		}
+
+		ApplyDrawTarget();
+		if (!rdpAttached) {
+			return;
+		}
+		ApplyScissor();
+
+		float scaleX, scaleY;
+		GetTargetScale(scaleX, scaleY);
+		const float vpX = float(light.VpX) * scaleX, vpY = float(light.VpY) * scaleY;
+		const float vpW = float(light.VpW) * scaleX, vpH = float(light.VpH) * scaleY;
+
+		const surface_t lmSurface = surface_make(light.Texels, FMT_IA16,
+			std::uint16_t(light.LmW), std::uint16_t(light.LmH), std::uint16_t(light.Stride));
+		DrawState state;
+		state.Texture = &lmSurface;
+		state.TextureVersion = ++lightmapVersion;
+		state.Combiner = CombLightmap;
+		state.BlendEnabled = true;
+		state.Blender = BlendAlphaOver;
+		state.Filter = FILTER_BILINEAR;
+		SubmitTexturedRect(state, vpX, vpY, vpX + vpW, vpY + vpH,
+			0.0f, 0.0f, float(light.LmW), float(light.LmH));
+		InvalidateTmemWindow();		// The window key points at a stack surface
 	}
 
 	// ── Draw Dispatch ────────────────────────────────────────────────────────────────────────────
@@ -3558,7 +3821,7 @@ namespace nCine::RHI::RDP
 				if (slot == nullptr) {
 					return false;
 				}
-				state.Tlut = slot->Entries;
+				state.Tlut = slot->GetEntries();
 				state.TlutStamp = slot->WriteStamp;
 			}
 			const surface_t* surface = texture->AcquireSurface();
@@ -3585,13 +3848,6 @@ namespace nCine::RHI::RDP
 			uvScaleV = float(texture->GetHeight());
 			return true;
 		}
-
-		// The projection*view product of the last dispatch, with the inputs it was computed from (see
-		// RdpDevice::ResolveProjView())
-		float cachedPv[16];
-		float cachedPvProj[16];
-		float cachedPvView[16];
-		bool cachedPvValid = false;
 	}
 
 	const std::uint8_t* RdpDevice::ResolveInstanceBlockData(std::int32_t& binding)
@@ -3609,21 +3865,36 @@ namespace nCine::RHI::RDP
 		return _boundUniformRanges[binding].Data;
 	}
 
+	const float* RdpDevice::ResolveVertices(std::int32_t firstVertex, std::size_t numVertices, std::size_t floatsPerVertex)
+	{
+		std::size_t firstFloat = std::size_t(firstVertex) * floatsPerVertex;
+		if (_hostVertices != nullptr) {
+			return _hostVertices + firstFloat;
+		}
+
+		const RdpBuffer* vbo = _currentProgram->GetBoundVbo();
+		if (vbo == nullptr) {
+			return nullptr;
+		}
+		firstFloat += std::size_t(_currentProgram->GetBoundVboOffset()) / sizeof(float);
+		if ((firstFloat + numVertices * floatsPerVertex) * sizeof(float) > vbo->GetSize()) {
+			return nullptr;
+		}
+		return reinterpret_cast<const float*>(vbo->HostData()) + firstFloat;
+	}
+
 	const float* RdpDevice::ResolveProjView()
 	{
-		const std::uint8_t* projBytes = _currentProgram->GetResolvedProjection();
-		const std::uint8_t* viewBytes = _currentProgram->GetResolvedView();
-		const float* projMat = (projBytes != nullptr ? reinterpret_cast<const float*>(projBytes) : IdentityMatrix);
-		const float* viewMat = (viewBytes != nullptr ? reinterpret_cast<const float*>(viewBytes) : IdentityMatrix);
+		if (!_currentProgram->GetDispatchFacts().UsesCamera) {
+			return IdentityMatrix;
+		}
 
-		// The product changes a handful of times a frame (a camera move, a viewport switch) while a frame
-		// runs a few hundred dispatches, so it is rebuilt only when either input changed. Compared by
-		// VALUE, not by pointer - the matrices are rewritten in place when the camera moves.
-		if (!cachedPvValid || !SameBits<16>(projMat, cachedPvProj) || !SameBits<16>(viewMat, cachedPvView)) {
-			std::memcpy(cachedPvProj, projMat, sizeof(cachedPvProj));
-			std::memcpy(cachedPvView, viewMat, sizeof(cachedPvView));
-			Mat4Mul(projMat, viewMat, cachedPv);
-			cachedPvValid = true;
+		// The matrices change once per viewport drawn, while a frame runs a few hundred dispatches
+		const std::uint32_t version = RenderResources::GetCameraUniformsVersion();
+		if (cachedPvVersion != version) {
+			const float* matrices = reinterpret_cast<const float*>(RenderResources::GetCameraUniformsBuffer());
+			Mat4Mul(matrices, matrices + 16, cachedPv);
+			cachedPvVersion = version;
 		}
 		return cachedPv;
 	}
@@ -3670,10 +3941,6 @@ namespace nCine::RHI::RDP
 			~TileMeshTimer() { if (TraceDrawStatistics) { traceTileMeshTicks += std::uint32_t(get_ticks()) - Start; } }
 		} tileMeshTimer{tileMeshStart};
 
-		const RdpBuffer* vbo = _currentProgram->GetBoundVbo();
-		if (vbo == nullptr) {
-			return;
-		}
 		// The mesh arrives either as a plain triangle list, or - on the pipeline's indexed path - as the four
 		// distinct corners of each quad addressed through the index pattern every quad mesh shares (see
 		// RenderResources::GetQuadIndices()). `numVertices` counts element slots either way, three to a
@@ -3695,13 +3962,11 @@ namespace nCine::RHI::RDP
 			}
 			vertexExtent = std::size_t(maxIndex) + 1;
 		}
-		const std::size_t floatsPerElement = std::size_t(packedTiles ? FloatsPerRecord : FloatsPerVertex);
-		const std::size_t firstFloat = (std::size_t(_currentProgram->GetBoundVboOffset()) / sizeof(float)) +
-			std::size_t(firstVertex) * floatsPerElement;
-		if ((firstFloat + vertexExtent * floatsPerElement) * sizeof(float) > vbo->GetSize()) {
+		const float* DEATH_RESTRICT vertices = ResolveVertices(firstVertex, vertexExtent,
+			std::size_t(packedTiles ? FloatsPerRecord : FloatsPerVertex));
+		if (vertices == nullptr) {
 			return;
 		}
-		const float* DEATH_RESTRICT vertices = reinterpret_cast<const float*>(vbo->HostData()) + firstFloat;
 		// Where an element slot's vertex is: at the slot's own position in the stream, or where its index says
 		const auto vertexAt = [vertices, indices](std::int32_t element) {
 			return vertices + std::size_t(indices != nullptr ? indices[element] : element) * FloatsPerVertex;
@@ -3787,9 +4052,7 @@ namespace nCine::RHI::RDP
 				return;
 			}
 			// The particles come as records too, of their own kind (see QuadRecord)
-			TileRecord first;
-			std::memcpy(&first, vertices, sizeof(first));
-			if ((first.Flags & QuadRecord::IsQuad) != 0) {
+			if ((reinterpret_cast<const TileRecord*>(vertices)->Flags & QuadRecord::IsQuad) != 0) {
 				DispatchQuadRecords(state, vertices, numVertices, raster, layerColor);
 				return;
 			}
@@ -4009,17 +4272,10 @@ namespace nCine::RHI::RDP
 			return;
 		}
 
-		const RdpBuffer* vbo = _currentProgram->GetBoundVbo();
-		if (vbo == nullptr) {
+		const float* DEATH_RESTRICT vertices = ResolveVertices(firstVertex, std::size_t(numVertices), FloatsPerVertex);
+		if (vertices == nullptr) {
 			return;
 		}
-		const std::size_t firstFloat = (std::size_t(_currentProgram->GetBoundVboOffset()) / sizeof(float)) +
-			std::size_t(firstVertex) * FloatsPerVertex;
-		const std::size_t floatCount = std::size_t(numVertices) * FloatsPerVertex;
-		if ((firstFloat + floatCount) * sizeof(float) > vbo->GetSize()) {
-			return;
-		}
-		const float* DEATH_RESTRICT vertices = reinterpret_cast<const float*>(vbo->HostData()) + firstFloat;
 
 		std::int32_t binding = 0;
 		const std::uint8_t* blockData = ResolveInstanceBlockData(binding);
@@ -4120,19 +4376,23 @@ namespace nCine::RHI::RDP
 		}
 	}
 
-	void RdpDevice::Dispatch(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices,
-		const std::uint16_t* indices, std::int32_t indexCount)
+	namespace
 	{
-		// Moves the stack down, by under 8 KB, to the place chosen in ChooseDispatchStackPlace(). The dispatch
-		// runs in a function of its own, so its frames start there however deep the caller is.
-		const std::uint32_t frame = std::uint32_t(reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0)));
-		void* skipped = __builtin_alloca((frame - dispatchStackPlace) & (DataCacheSize - DataCacheLineSize));
-		// The allocation has no other use, which must not let the compiler drop it
-		__asm__ volatile("" : : "r"(skipped));
-		DispatchPlaced(primitive, firstVertex, numVertices, indices, indexCount);
+		/**
+			@brief Reports a program whose draws are skipped, once
+
+			Not inlined, because the message is formatted into 8 KB of stack. In the frame of the dispatch, that put
+			the variables on its two sides on the same lines of the data cache.
+		*/
+		DEATH_NEVER_INLINE void WarnSkippedDraws(RdpShaderProgram& program, const char* reason)
+		{
+			if (!program.FetchUnsupportedWarned()) {
+				LOGW("Skipping draws of program \"{}\": {}", program.GetObjectLabel(), reason);
+			}
+		}
 	}
 
-	void RdpDevice::DispatchPlaced(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices,
+	void RdpDevice::Dispatch(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices,
 		const std::uint16_t* indices, std::int32_t indexCount)
 	{
 		if (_currentProgram == nullptr || numVertices <= 0 || !_rdpInitialized) {
@@ -4151,11 +4411,29 @@ namespace nCine::RHI::RDP
 		} dispatchTimer{dispatchStart};
 		const FixedFunctionGeneratedEffect* generated = _currentProgram->GetGeneratedEffect();
 		if (generated == nullptr) {
-			if (!_currentProgram->FetchUnsupportedWarned()) {
-				LOGW("Skipping draws of program \"{}\": No fixed_function effect declared by the shader", _currentProgram->GetObjectLabel());
-			}
+			WarnSkippedDraws(*_currentProgram, "No fixed_function effect declared by the shader");
 			return;
 		}
+
+		// Moves the stack down, by under 8 KB, to the place chosen in ChooseDispatchStackPlace(). The dispatch
+		// runs in a function of its own, so its frames start there however deep the caller is.
+		const std::uint32_t frame = std::uint32_t(reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0)));
+		void* skipped = __builtin_alloca((frame - dispatchStackPlace) & (DataCacheSize - DataCacheLineSize));
+		// The allocation has no other use, which must not let the compiler drop it
+		__asm__ volatile("" : : "r"(skipped));
+
+		if (generated->Intrinsic == FixedFunctionIntrinsic::TileMapMesh) {
+			// A whole tile layer arrives as one mesh instead of one command per tile
+			DispatchTileMesh(primitive, firstVertex, numVertices, indices, indexCount);
+		} else {
+			DispatchPlaced(primitive, firstVertex, numVertices);
+		}
+	}
+
+	void RdpDevice::DispatchPlaced(PrimitiveType primitive, std::int32_t firstVertex, std::int32_t numVertices)
+	{
+		const std::uint32_t dispatchStart = (TraceDrawStatistics ? std::uint32_t(get_ticks()) : 0);
+		const FixedFunctionGeneratedEffect* generated = _currentProgram->GetGeneratedEffect();
 		const FixedFunctionIntrinsic intrinsic = generated->Intrinsic;
 
 		// The Combine draw is the direct-tier lighting hook (see the software backend)
@@ -4170,18 +4448,12 @@ namespace nCine::RHI::RDP
 			}
 		}
 
-		// A whole tile layer arrives as one mesh instead of one command per tile
-		if (intrinsic == FixedFunctionIntrinsic::TileMapMesh) {
-			DispatchTileMesh(primitive, firstVertex, numVertices, indices, indexCount);
-			return;
-		}
-
 		// The weapon wheel is the one vertex-fed mesh on this tier, textured lines as a strip or as a list
 		if (intrinsic == FixedFunctionIntrinsic::LineStripMesh) {
 			if (primitive == PrimitiveType::LineStrip || primitive == PrimitiveType::Lines) {
 				DispatchLineStrip(firstVertex, numVertices, primitive == PrimitiveType::Lines);
-			} else if (!_currentProgram->FetchUnsupportedWarned()) {
-				LOGW("Skipping draws of program \"{}\": Only the line forms of the mesh pipeline are supported by the RDP dispatch", _currentProgram->GetObjectLabel());
+			} else {
+				WarnSkippedDraws(*_currentProgram, "Only the line forms of the mesh pipeline are supported by the RDP dispatch");
 			}
 			return;
 		}
@@ -4189,9 +4461,7 @@ namespace nCine::RHI::RDP
 		// Everything else is the procedural sprite-quad family
 		const bool isQuadFamily = (generated->Fn != nullptr);
 		if (!isQuadFamily || (primitive != PrimitiveType::TriangleStrip && primitive != PrimitiveType::Triangles)) {
-			if (!_currentProgram->FetchUnsupportedWarned()) {
-				LOGW("Skipping draws of program \"{}\": Effect not supported by the RDP dispatch", _currentProgram->GetObjectLabel());
-			}
+			WarnSkippedDraws(*_currentProgram, "Effect not supported by the RDP dispatch");
 			return;
 		}
 

@@ -267,6 +267,13 @@ namespace nCine
 		// Early return not needed, the first call to this method is on the root node
 
 		if (_updateEnabled) {
+			// The number is the same for the whole tree, so only its root has to ask for it
+			std::uint32_t frameCount = (_parent != nullptr ? _parent->_lastFrameUpdated : 0);
+			if (frameCount <= _lastFrameUpdated) {
+				frameCount = theApplication().GetFrameCount();
+			}
+			_lastFrameUpdated = frameCount;
+
 			Transform();
 
 			for (unsigned int i = 0; i < (unsigned int)_children.size(); i++) {
@@ -281,8 +288,6 @@ namespace nCine
 				_dirtyBits.reset(DirtyBitPositions::TransformationUploadBit);
 				_dirtyBits.reset(DirtyBitPositions::ColorUploadBit);
 			}
-
-			_lastFrameUpdated = theApplication().GetFrameCount();
 		}
 	}
 

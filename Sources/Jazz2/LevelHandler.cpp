@@ -1310,22 +1310,21 @@ namespace Jazz2
 			// Every actor applies its position to its renderer when it updates itself, but an actor can still be
 			// moved afterwards by another actor that updates later - a platform carrying it, most visibly - and
 			// would then be drawn a whole frame behind. This runs after all the updates and before the scene is
-			// visited, so the drawn position is always the final one. It has to happen before ResolveCollisions()
-			// clears `IsDirty`, which is what decides whether the position keeps its sub-pixel part.
-			if (!resolver.IsHeadless()) {
-				for (auto& actor : _actors) {
-					actor->UpdateRendererPosition();
-				}
-			}
-
+			// visited, so the drawn position is always the final one. ResolveCollisions() does it in its own pass over
+			// the actors, before it clears `IsDirty`, which is what decides whether the position keeps its sub-pixel part.
+			const bool updateRenderers = !resolver.IsHeadless();
 #if defined(WITH_EDITOR)
 			// Nothing touches anything in a frame the time of the play-test stands still in, but what is moved by hand
 			// (see Editor::PlayTestDebug::TeleportPlayer()) is still shown where it is now and the camera still follows it
 			if DEATH_LIKELY(_playTestDebug == nullptr || !_playTestDebug->IsFrameFrozen()) {
-				ResolveCollisions(timeMult);
+				ResolveCollisions(timeMult, updateRenderers);
+			} else if (updateRenderers) {
+				for (auto& actor : _actors) {
+					actor->UpdateRendererPosition();
+				}
 			}
 #else
-			ResolveCollisions(timeMult);
+			ResolveCollisions(timeMult, updateRenderers);
 #endif
 
 			if (!resolver.IsHeadless()) {
@@ -3475,6 +3474,8 @@ namespace Jazz2
 			// bounds, so the visible world is taken from it rather than inferred from the player. Headless is
 			// skipped because a viewport assigned there is never initialized and would have no render target.
 			SmallVector<AABBf, ControlScheme::MaxSupportedPlayers> visibleRects;
+			// What is out of these can be updated only in part, see Actors::ActorBase::OnUpdateOutOfView()
+			SmallVector<AABBf, ControlScheme::MaxSupportedPlayers> nearRects;
 			if (!ContentResolver::Get().IsHeadless()) {
 				for (auto& viewport : _assignedViewports) {
 					// `AABB` is the hitbox, which a sprite can overhang, so the rectangle is grown by a tile. That
@@ -3484,12 +3485,29 @@ namespace Jazz2
 					const Vector2f center = viewport->_cameraPos;
 					visibleRects.emplace_back(center.X - halfView.X - slack, center.Y - halfView.Y - slack,
 						center.X + halfView.X + slack, center.Y + halfView.Y + slack);
+
+					if constexpr (Actors::ActorBase::SkipsUpdatesOutOfView) {
+						// Enough for the sprite, for the lights around it and for how far the camera moves in this frame
+						const float margin = (float)TileSet::DefaultTileSize * 3;
+						nearRects.emplace_back(center.X - halfView.X - margin, center.Y - halfView.Y - margin,
+							center.X + halfView.X + margin, center.Y + halfView.Y + margin);
+					}
 				}
 			}
 
 			for (auto& actor : _actors) {
+				if constexpr (Actors::ActorBase::SkipsUpdatesOutOfView) {
+					bool isOutOfView = !nearRects.empty();
+					for (const AABBf& nearRect : nearRects) {
+						if (nearRect.Contains(actor->_pos)) {
+							isOutOfView = false;
+							break;
+						}
+					}
+					actor->_isOutOfView = isOutOfView;
+				}
+
 				if ((actor->_state & (Actors::ActorState::IsCreatedFromEventMap | Actors::ActorState::IsFromGenerator)) != Actors::ActorState::None) {
-					Vector2i originTile = actor->_originTile;
 					// Where it was spawned, the origin tile of an off-grid event lies past the bottom of the level
 					Vector2i spawnTile(actor->_spawnPos.X / TileSet::DefaultTileSize, actor->_spawnPos.Y / TileSet::DefaultTileSize);
 					bool isInside = false;
@@ -3516,6 +3534,7 @@ namespace Jazz2
 					}
 #endif
 					if (deactivates && actor->OnTileDeactivated()) {
+						Vector2i originTile = actor->_originTile;
 						if ((actor->_state & Actors::ActorState::IsFromGenerator) == Actors::ActorState::IsFromGenerator) {
 							_eventMap->ResetGenerator(originTile.X, originTile.Y);
 						}
@@ -3820,13 +3839,16 @@ namespace Jazz2
 		}
 	}
 
-	void LevelHandler::ResolveCollisions(float timeMult)
+	void LevelHandler::ResolveCollisions(float timeMult, bool updateRenderers)
 	{
 		ZoneScopedC(0x4876AF);
 
 		auto it = _actors.begin();
 		while (it != _actors.end()) {
 			Actors::ActorBase* actor = it->get();
+			if (updateRenderers && !actor->IsAsleep()) {
+				actor->UpdateRendererPosition();
+			}
 			if (actor->GetState(Actors::ActorState::IsDestroyed)) {
 				BeforeActorDestroyed(actor);
 				if (actor->_collisionProxyID != Collisions::NullNode) {

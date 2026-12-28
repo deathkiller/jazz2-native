@@ -340,6 +340,14 @@ namespace nCine
 		 * easily pass it down to its children.
 		 */
 		std::uint16_t _layer;
+		/** @brief Absolute node rendering layer as calculated by the `Transform()` function */
+		std::uint16_t _absLayer;
+
+		/** @brief Bitset that stores the various dirty state bits */
+		BitSet<std::uint8_t> _dirtyBits;
+
+		/** @brief Last frame any viewport updated this node */
+		std::uint32_t _lastFrameUpdated;
 
 		/** @brief Node position relative to its parent */
 		Vector2f _position;
@@ -354,14 +362,6 @@ namespace nCine
 		/** @brief Clockwise node rotation in radians */
 		float _rotation;
 
-		/**
-		 * @brief Node color for transparency and translucency
-		 *
-		 * Even if the base scene node is not always drawable, it carries color information to
-		 * easily pass it down to its children.
-		 */
-		Colorf _color;
-
 		/** @brief Absolute position as calculated by the `Transform()` function */
 		Vector2f _absPosition;
 		/** @brief Absolute horizontal and vertical scale factors as calculated by the `Transform()` function */
@@ -369,22 +369,20 @@ namespace nCine
 		/** @brief Absolute node rotation as calculated by the `Transform()` function */
 		float _absRotation;
 
+		/**
+		 * @brief Node color for transparency and translucency
+		 *
+		 * Even if the base scene node is not always drawable, it carries color information to
+		 * easily pass it down to its children.
+		 */
+		Colorf _color;
 		/** @brief Absolute node color as calculated by the `Transform()` function */
 		Colorf _absColor;
-
-		/** @brief Absolute node rendering layer as calculated by the `Transform()` function */
-		std::uint16_t _absLayer;
-
-		/** @brief Bitset that stores the various dirty state bits */
-		BitSet<std::uint8_t> _dirtyBits;
 
 		/** @brief World transformation matrix (calculated from the local and the parent's world matrix) */
 		Matrix4x4f _worldMatrix;
 		/** @brief Local transformation matrix */
 		Matrix4x4f _localMatrix;
-
-		/** @brief Last frame any viewport updated this node */
-		std::uint32_t _lastFrameUpdated;
 
 		/** @brief Protected copy constructor used to clone objects */
 		SceneNode(const SceneNode& other);
@@ -465,16 +463,17 @@ namespace nCine
 
 	inline void SceneNode::SetAbsAnchorPoint(float x, float y)
 	{
-		_anchorPoint.Set(x, y);
-		_dirtyBits.set(DirtyBitPositions::TransformationBit);
-		_dirtyBits.set(DirtyBitPositions::AabbBit);
+		// Animated sprites set it in every frame, usually to the same value
+		if (_anchorPoint.X != x || _anchorPoint.Y != y) {
+			_anchorPoint.Set(x, y);
+			_dirtyBits.set(DirtyBitPositions::TransformationBit);
+			_dirtyBits.set(DirtyBitPositions::AabbBit);
+		}
 	}
 
 	inline void SceneNode::SetAbsAnchorPoint(Vector2f point)
 	{
-		_anchorPoint = point;
-		_dirtyBits.set(DirtyBitPositions::TransformationBit);
-		_dirtyBits.set(DirtyBitPositions::AabbBit);
+		SetAbsAnchorPoint(point.X, point.Y);
 	}
 
 	inline void SceneNode::SetScale(float scaleFactor)

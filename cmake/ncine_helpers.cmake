@@ -418,6 +418,11 @@ function(ncine_apply_compiler_options target)
 	elseif(PLATFORM_PS3)
 		# PSL1GHT (the project's own cmake/toolchains/ps3dev.cmake toolchain file sets PLATFORM_PS3, and __PS3__ with it)
 		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_PS3")
+
+		# The addresses of all globals and constants don't fit into one 64 KB TOC. The linker (binutils 2.22) then splits it
+		# into more, but calls some functions without switching to theirs, so they read a wrong address and crash. With this,
+		# every source file needs only one entry, so there is only one TOC.
+		target_compile_options(${target} PRIVATE "-mminimal-toc")
 	elseif(VITA)
 		target_compile_definitions(${target} PUBLIC "DEATH_TARGET_VITA")
 

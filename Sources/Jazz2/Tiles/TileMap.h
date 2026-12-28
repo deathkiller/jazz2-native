@@ -332,10 +332,10 @@ namespace Jazz2::Tiles
 		}
 
 		bool _compact = false;
-		std::uint32_t _version = 0;
 		// Own blocks, or the shared empty one (see Allocate())
 		SmallVector<LayerTile*, 0> _full;
 		SmallVector<std::uint32_t*, 0> _packed;
+		std::uint32_t _version = 0;
 		std::size_t _count = 0;
 		mutable LayerTile _scratch[ScratchCount] = {};
 		mutable std::uint32_t _scratchNext = 0;
@@ -349,10 +349,10 @@ namespace Jazz2::Tiles
 		parallax background.
 	*/
 	struct TileMapLayer {
-		/** @brief Layer layout */
-		LayerLayout Layout;
 		/** @brief Layer layout size */
 		Vector2i LayoutSize;
+		/** @brief Layer layout */
+		LayerLayout Layout;
 		/** @brief Layer description */
 		LayerDescription Description;
 		/** @brief Layer visibility */
@@ -539,10 +539,33 @@ namespace Jazz2::Tiles
 
 		/** @brief Visual debris (particle effect) */
 		struct DestructibleDebris {
+			// What every update reads comes first, the rest is needed only by particles that change their color or bounce
 			/** @brief Position */
 			Vector2f Pos;
-			/** @brief Depth (layer) */
-			std::uint16_t Depth;
+			/** @brief Speed */
+			Vector2f Speed;
+			/** @brief Acceleration */
+			Vector2f Acceleration;
+
+			/** @brief Time remaining until disposal */
+			float Time;
+			/** @brief Behavior flags */
+			DebrisFlags Flags;
+
+			/** @brief Scale */
+			float Scale;
+			/** @brief Scale change speed */
+			float ScaleSpeed;
+
+			/** @brief Alpha */
+			float Alpha;
+			/** @brief Alpha change speed */
+			float AlphaSpeed;
+
+			/** @brief Angle */
+			float Angle;
+			/** @brief Angle change speed */
+			float AngleSpeed;
 
 			/** @brief Size of the drawn area */
 			Vector2f Size;
@@ -554,33 +577,33 @@ namespace Jazz2::Tiles
 				quad.
 			*/
 			Vector2f FrameOffset;
-			/** @brief Speed */
-			Vector2f Speed;
-			/** @brief Acceleration */
-			Vector2f Acceleration;
 
-			/** @brief Scale */
-			float Scale;
-			/** @brief Scale change speed */
-			float ScaleSpeed;
+			/** @brief Diffuse texture */
+			Texture* DiffuseTexture;
+			/**
+			 * @brief Flat palette offset if @ref DiffuseTexture is an indexed sprite, which is recolored when drawn
+			 *
+			 * `-1` if the texture has baked colors (e.g., a tileset texture) and has to use the plain Sprite shader.
+			 */
+			std::int32_t PaletteOffset = -1;
+			/** @brief Depth (layer) */
+			std::uint16_t Depth;
 
-			/** @brief Angle */
-			float Angle;
-			/** @brief Angle change speed */
-			float AngleSpeed;
-
-			/** @brief Alpha */
-			float Alpha;
-			/** @brief Alpha change speed */
-			float AlphaSpeed;
+#if defined(TILEMAP_DEBRIS_RECORDS)
+			/** @brief Whether the fields below are filled in, done by the first update */
+			bool HasRecord = false;
+			/** @brief Whether @ref TintSpeed isn't zero */
+			bool TintChanges = false;
+			/** @brief Texture rectangle as in @ref RHI::RDP::QuadRecord, it never changes */
+			std::uint16_t RecordTexX, RecordTexY, RecordTexW, RecordTexH;
+			/** @brief @ref Tint as in @ref RHI::RDP::QuadRecord */
+			std::uint8_t RecordTint[3];
+#endif
 
 			/** @brief Color multiplier (RGB) */
 			Vector3f Tint = Vector3f(1.0f, 1.0f, 1.0f);
 			/** @brief Color multiplier change speed, each channel is clamped to `[0, 1]` */
 			Vector3f TintSpeed;
-
-			/** @brief Time remaining until disposal */
-			float Time;
 
 			/** @brief Fraction of speed kept when bouncing off a solid tile (with @ref DebrisFlags::Bounce) */
 			float Elasticity = 0.8f;
@@ -593,18 +616,6 @@ namespace Jazz2::Tiles
 			float TexScaleY;
 			/** @brief Texture vertical bias */
 			float TexBiasY;
-
-			/** @brief Diffuse texture */
-			Texture* DiffuseTexture;
-			/**
-			 * @brief Flat palette offset if @ref DiffuseTexture is an indexed sprite, which is recolored when drawn
-			 *
-			 * `-1` if the texture has baked colors (e.g., a tileset texture) and has to use the plain Sprite shader.
-			 */
-			std::int32_t PaletteOffset = -1;
-
-			/** @brief Behavior flags */
-			DebrisFlags Flags;
 		};
 
 		/**
@@ -1173,7 +1184,6 @@ namespace Jazz2::Tiles
 #endif
 
 		ITileMapOwner* _owner;
-		std::int32_t _sprLayerIndex;
 		// Layers loaded from the level come first, see TileMapLayer::ChangedTiles
 		std::int32_t _loadedLayerCount;
 		bool _loadFailed = false;
@@ -1184,8 +1194,11 @@ namespace Jazz2::Tiles
 		SmallVector<Recti, 0> _layerTileAreas;
 		PitType _pitType;
 
-		SmallVector<TileSetPart, 2> _tileSets;
+		// What every collision test starts with is kept together
+		std::int32_t _sprLayerIndex;
+		std::uint32_t _animatedTilesOffset;
 		SmallVector<TileMapLayer, 0> _layers;
+		SmallVector<TileSetPart, 2> _tileSets;
 		SmallVector<RollbackTile, 0> _sprLayerForRollback;
 		/// Whether a checkpoint was ever taken. @ref _sprLayerForRollback can't tell, it's empty (but valid) if the
 		/// level has no destructible tile.
@@ -1204,7 +1217,6 @@ namespace Jazz2::Tiles
 		// Used if a collapsing tile has no FPS, equals 8 ticks of the original game
 		static constexpr std::uint8_t DefaultCollapseFramePeriod = 7;
 		float _collapsingTimer;
-		std::uint32_t _animatedTilesOffset;
 		// Kept so the atlas can be repacked once the used tiles are known (see PruneTilesetAtlas())
 		String _tileSetPath;
 		std::uint16_t _captionTileId;
@@ -1302,7 +1314,6 @@ namespace Jazz2::Tiles
 			std::int32_t PaletteOffset;
 			std::uint16_t Depth;
 			bool AdditiveBlending;
-			Vector2i TextureSize;
 			SmallVector<float, 0> Records;
 		};
 
@@ -1315,7 +1326,6 @@ namespace Jazz2::Tiles
 		/// position (two integer divisions) isn't computed again.
 		struct MeshTileEntry
 		{
-			float X, Y;
 			std::uint16_t TexX, TexY;	//< Top-left texel of the tile in its atlas chunk
 			std::uint8_t Alpha;			//< The tile's own alpha (LayerTile::Alpha)
 			std::uint8_t Flags;			//< `RHI::RDP::TileRecord::FlipX` / `FlipY`
@@ -1336,8 +1346,8 @@ namespace Jazz2::Tiles
 		SmallVector<std::uint16_t, 0> _meshTileOrder;
 		SmallVector<std::uint16_t, 0> _meshTileBuckets;
 
-		void EmitTileRuns(RenderQueue& renderQueue, const Texture& texture, bool indexed, const Vector4f& color,
-			std::uint16_t depth, std::uint32_t firstEntry, std::uint32_t entryCount);
+		void EmitTileRuns(RenderQueue& renderQueue, const Texture& texture, bool indexed, std::int32_t x1i, std::int32_t y1i,
+			const Vector4f& color, std::uint16_t depth, std::uint32_t firstEntry, std::uint32_t entryCount);
 #	endif
 #endif
 
@@ -1428,9 +1438,9 @@ namespace Jazz2::Tiles
 
 		bool LayerMeshWindowUnchanged(const TileMapLayer& layer, const LayerMeshCache& cache, std::int32_t tileAbsX, std::int32_t tileAbsY,
 			std::int32_t tileXs, std::int32_t tileYs) const;
-		void BuildLayerMeshCache(LayerMeshCache& cache, TileSet& tileSet, std::int32_t x1i, std::int32_t y1i);
+		void BuildLayerMeshCache(LayerMeshCache& cache, TileSet& tileSet);
 		void AddCachedLayerMesh(RenderQueue& renderQueue, LayerMeshCache& cache, std::int32_t x1i, std::int32_t y1i, const Vector4f& color, std::uint16_t depth);
-		void PushAnimatedMeshEntries(const TileMapLayer& layer, const LayerMeshCache& cache, TileSet& tileSet, std::int32_t x1i, std::int32_t y1i);
+		void PushAnimatedMeshEntries(const TileMapLayer& layer, const LayerMeshCache& cache, TileSet& tileSet);
 #endif
 
 #if defined(TILEMAP_CACHE_LAYER_WINDOW)
@@ -1532,8 +1542,10 @@ namespace Jazz2::Tiles
 		// applied to the corners
 		static void AppendDebrisQuad(SmallVector<float, 0>& vertices, const DestructibleDebris& debris);
 #	if defined(TILEMAP_DEBRIS_RECORDS)
-		// Appends the packed record of one particle to its group
-		void AppendDebrisRecord(const DestructibleDebris& debris);
+		// Works out what never changes in the packed record of a particle
+		static void PrepareDebrisRecord(DestructibleDebris& debris);
+		// Appends the packed record of one particle to its group. Index of the last group is kept in `lastGroup`.
+		void AppendDebrisRecord(DestructibleDebris& debris, std::size_t& lastGroup);
 #	endif
 		// Rents a mesh vertex buffer from the per-frame pool. Returns its index instead of a pointer, because the
 		// pool can reallocate.
@@ -1727,6 +1739,10 @@ namespace Jazz2::Tiles
 #endif
 		static void FillAnimatedTile(AnimatedTile& animTile, const Formats::AnimatedTileRecord& record);
 		std::int32_t ResolveTileID(const LayerTile& tile) const;
+		// See IsTileEmpty(), only the variant for destructible tiles can change any of them
+		template<bool CanBeDestructible>
+		bool IsAreaEmpty(const AABBf& aabb, TileCollisionParams& params);
+		bool IsDestructibleAreaEmpty(const AABBf& aabb, TileCollisionParams& params);
 		// Drops the last added tile set if there are too many tiles with it
 		void LimitExtraTileSets();
 		/** @brief Loads the whole atlas of the main tileset if it was deferred (see @ref _diffuseDeferred) */

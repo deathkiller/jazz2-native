@@ -10,6 +10,9 @@
 
 #if !defined(RHI_CAP_SHADERS) || !defined(RHI_CAP_FRAMEBUFFERS)
 #	include "../LightEmitter.h"
+#	if defined(RHI_LIGHTING_FIXED_POINT)
+#		include "FixedLightmap.h"
+#	endif
 #	include <vector>
 #endif
 
@@ -59,6 +62,9 @@ namespace Jazz2::Rendering
 		// alive after the Visit phase (the software device reads it during the later Draw phase), so it is a
 		// per-viewport member rather than a stack buffer.
 		SmallVector<LightEmitter, 0> _swLightsCache;
+#	if defined(RHI_LIGHTING_FIXED_POINT)
+		SoftwareLighting::FixedLightmap _swLightmap;
+#	else
 		// Half-resolution accumulation buffer, 2 floats/texel: R=intensity, G=brightness
 		SmallVector<float, 0> _swLightmap;
 		// The columns of each lightmap row the lights reached in the last frame, as first/last pairs (a row they
@@ -67,6 +73,7 @@ namespace Jazz2::Rendering
 		SmallVector<std::int32_t, 0> _swLitSpans;
 		std::int32_t _swLitWidth = 0;
 		float _swLitAmbient = -1.0f;
+#	endif
 
 		/**
 		 * @brief Builds the half-resolution dynamic lightmap on the CPU and hands it plus the water parameters to the software device (software backend)

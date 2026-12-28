@@ -779,8 +779,8 @@ namespace Jazz2
 		void UpdateWaterLevel(float ticks);
 		/** @brief Processes weather */
 		void ProcessWeather(float timeMult);
-		/** @brief Resolves collisions */
-		void ResolveCollisions(float timeMult);
+		/** @brief Resolves collisions, also applies the positions of all actors to their renderers if @p updateRenderers */
+		void ResolveCollisions(float timeMult, bool updateRenderers);
 		/** @brief Assigns viewport */
 		void AssignViewport(Actors::Player* player);
 		/** @brief Unassigns viewport */

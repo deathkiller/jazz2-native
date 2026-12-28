@@ -229,6 +229,8 @@ namespace nCine::RHI::RDP
 			bool TexturedLayout = false;
 			/** @brief Whether the program's effect is the plain sprite of @ref RdpDevice::IsPlainSpriteEffect() */
 			bool PlainSprite = false;
+			/** @brief Whether the reflection declares both camera matrices, a program without them draws in clip space */
+			bool UsesCamera = false;
 		};
 		inline const DispatchFacts& GetDispatchFacts() const {
 			return _dispatchFacts;
@@ -243,14 +245,6 @@ namespace nCine::RHI::RDP
 		void SetResolvedUniform(const char* name, const std::uint8_t* data);
 		/** @brief Returns the last published value pointer of the named loose uniform, or `nullptr` */
 		const std::uint8_t* ResolveUniform(const char* name) const;
-		/** @brief Returns the published `uProjectionMatrix` value without the by-name scan (it runs per draw) */
-		inline const std::uint8_t* GetResolvedProjection() const {
-			return _resolvedProjection;
-		}
-		/** @brief Returns the published `uViewMatrix` value without the by-name scan (it runs per draw) */
-		inline const std::uint8_t* GetResolvedView() const {
-			return _resolvedView;
-		}
 
 	private:
 		static std::uint32_t _nextHandle;
@@ -295,9 +289,6 @@ namespace nCine::RHI::RDP
 			const std::uint8_t* Data;
 		};
 		std::vector<ResolvedUniform> _resolvedUniforms;
-		// The two names every dispatch reads are kept as direct pointers, bypassing the by-name scan
-		const std::uint8_t* _resolvedProjection = nullptr;
-		const std::uint8_t* _resolvedView = nullptr;
 
 		void PerformIntrospection();
 		void ImportReflection();

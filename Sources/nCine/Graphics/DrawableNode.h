@@ -142,10 +142,10 @@ namespace nCine
 		/** @brief The render command associated with this node */
 		RenderCommand _renderCommand;
 
-		/** @brief The last frame in which any viewport rendered this node */
-		std::uint32_t _lastFrameRendered;
 		/** @brief Axis-aligned bounding box of the node area */
 		Rectf _aabb;
+		/** @brief The last frame in which any viewport rendered this node */
+		std::uint32_t _lastFrameRendered;
 		/** @brief Recalculates the axis-aligned bounding box */
 		virtual void UpdateAabb();
 		/** @brief Called by each viewport update to refresh this node's culling state */

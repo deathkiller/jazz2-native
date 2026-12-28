@@ -72,11 +72,12 @@ namespace Jazz2::Actors
 	}
 
 	ActorBase::ActorBase()
-		: _levelHandler(nullptr), _metadata(nullptr), _currentAnimation(nullptr), _currentTransition(nullptr),
-			_internalForceY(0.0f), _elasticity(0.0f), _friction(1.5f), _stepUpReach(0.0f), _stickDownReach(0.0f),
-			_stepUpBudget(0.0f), _stickDownBudget(0.0f), _unstuckCooldown(0.0f), _frozenTimeLeft(0.0f), _maxHealth(1), _health(1),
-			_spawnFrames(0.0f), _spawnPos(0, 0, 0), _spawnEventParams{}, _spawnEventType(EventType::Empty), _thawPending(false), _currentTransitionCancellable(false), _gravityFlipped(false),
-			_collisionProxyID(Collisions::NullNode), _state(ActorState::None), _renderer(this)
+		: _levelHandler(nullptr), _state(ActorState::None), _thawPending(false), _currentTransitionCancellable(false), _gravityFlipped(false),
+			_isOutOfView(false), _isAsleep(false), _spawnEventType(EventType::Empty), _internalForceY(0.0f), _frozenTimeLeft(0.0f),
+			_stepUpReach(0.0f), _unstuckCooldown(0.0f), _collisionProxyID(Collisions::NullNode), _spawnPos(0, 0, 0),
+			_metadata(nullptr), _currentAnimation(nullptr), _currentTransition(nullptr), _elasticity(0.0f), _friction(1.5f),
+			_stickDownReach(0.0f), _stepUpBudget(0.0f), _stickDownBudget(0.0f), _maxHealth(1), _health(1), _spawnFrames(0.0f),
+			_spawnEventParams{}, _renderer(this)
 	{
 	}
 
@@ -454,6 +455,12 @@ namespace Jazz2::Actors
 
 		if (_unstuckCooldown > 0.0f) {
 			_unstuckCooldown -= timeMult;
+		}
+
+		// Nothing below applies to an object that only floats in place, as most of the pickups do
+		if (IsAtRest()) {
+			_risingOnGround = false;
+			return;
 		}
 
 		float currentGravity;
@@ -2509,6 +2516,22 @@ namespace Jazz2::Actors
 			~UpdatingScope() { _updatingActor = Previous; }
 		} updatingScope(_owner);
 
+		const bool wasAsleep = _owner->IsAsleep();
+		if constexpr (SkipsUpdatesOutOfView) {
+			if (_owner->_isOutOfView && _owner->OnUpdateOutOfView(timeMult)) {
+				if (IsAnimationRunning()) {
+					AdvanceAnimation(timeMult);
+				}
+				_owner->_isAsleep = true;
+				_drawEnabled = false;
+				return;
+			}
+			if (wasAsleep) {
+				_owner->_isAsleep = false;
+				_drawEnabled = true;
+			}
+		}
+
 		// Start of the path for HasCrossedOver()
 		_owner->_frameStartPos = _owner->_pos;
 
@@ -2533,29 +2556,10 @@ namespace Jazz2::Actors
 #endif
 
 		if (IsAnimationRunning()) {
-			switch (LoopMode) {
-				case AnimationLoopMode::Loop:
-					AnimTime += timeMult * FrameTimer::SecondsPerFrame;
-					if (AnimTime > AnimDuration) {
-						if DEATH_LIKELY(AnimDuration > 0.0f) {
-							std::int32_t n = (std::int32_t)(AnimTime / AnimDuration);
-							AnimTime -= AnimDuration * n;
-						} else {
-							// A looping animation of no duration, avoid dividing by zero
-							AnimTime = 0.0f;
-						}
-						_owner->OnAnimationFinished();
-					}
-					break;
-				case AnimationLoopMode::Once:
-					float newAnimTime = AnimTime + timeMult * FrameTimer::SecondsPerFrame;
-					if (AnimTime > AnimDuration) {
-						_owner->OnAnimationFinished();
-					}
-					AnimTime = newAnimTime;
-					break;
-			}
-
+			AdvanceAnimation(timeMult);
+			UpdateVisibleFrames();
+		} else if (wasAsleep && FrameCount > 0) {
+			// The animation could end in the meantime
 			UpdateVisibleFrames();
 		}
 
@@ -2632,6 +2636,32 @@ namespace Jazz2::Actors
 		return _rendererType;
 	}
 
+	void ActorBase::ActorRenderer::AdvanceAnimation(float timeMult)
+	{
+		switch (LoopMode) {
+			case AnimationLoopMode::Loop:
+				AnimTime += timeMult * FrameTimer::SecondsPerFrame;
+				if (AnimTime > AnimDuration) {
+					if DEATH_LIKELY(AnimDuration > 0.0f) {
+						std::int32_t n = (std::int32_t)(AnimTime / AnimDuration);
+						AnimTime -= AnimDuration * n;
+					} else {
+						// A looping animation of no duration, avoid dividing by zero
+						AnimTime = 0.0f;
+					}
+					_owner->OnAnimationFinished();
+				}
+				break;
+			case AnimationLoopMode::Once:
+				float newAnimTime = AnimTime + timeMult * FrameTimer::SecondsPerFrame;
+				if (AnimTime > AnimDuration) {
+					_owner->OnAnimationFinished();
+				}
+				AnimTime = newAnimTime;
+				break;
+		}
+	}
+
 	void ActorBase::ActorRenderer::UpdateVisibleFrames()
 	{
 		// Calculate visible frames
@@ -2654,6 +2684,10 @@ namespace Jazz2::Actors
 		SetTexRect(FrameSource != nullptr ? FrameSource->GetFrameRect(CurrentFrame)
 			: Recti(FrameDimensions.X * (CurrentFrame % FrameConfiguration.X),
 				FrameDimensions.Y * (CurrentFrame / FrameConfiguration.X), FrameDimensions.X, FrameDimensions.Y));
+#if defined(WITH_ANGELSCRIPT)
+		// A level script can load graphics of another size into the same texture while they're drawn
+		_dirtyBits.set(DirtyBitPositions::TextureBit);
+#endif
 		UpdateAnchor();
 	}
 

@@ -137,6 +137,14 @@ namespace nCine::RHI::RDP
 						_dispatchFacts.PaletteUnit = t.Unit;
 					}
 				}
+				// The matrices themselves are read directly from the camera uniforms buffer (see RdpDevice::ResolveProjView())
+				bool hasProjection = false, hasView = false;
+				for (std::size_t i = 0; i < _reflection->UniformCount; i++) {
+					const char* name = _reflection->Uniforms[i].Name;
+					hasProjection |= (std::strcmp(name, "uProjectionMatrix") == 0);
+					hasView |= (std::strcmp(name, "uViewMatrix") == 0);
+				}
+				_dispatchFacts.UsesCamera = (hasProjection && hasView);
 				// The instance layout follows the block's own reflected declaration rather than any effect
 				// identity: a block that declares texRect uses the textured member offsets whether or not
 				// the program samples a texture (the Transition carries texRect but samples nothing)
@@ -295,10 +303,6 @@ namespace nCine::RHI::RDP
 		_usesPalette = false;
 		// The cached facts point into _uniformBlocks, which was just cleared
 		_dispatchFacts = {};
-		// The direct camera-matrix slots point into the old program's committed uniform storage;
-		// left set, ResolveUniform() and these would disagree after a reload (mirrors GxShaderProgram)
-		_resolvedProjection = nullptr;
-		_resolvedView = nullptr;
 	}
 
 	void RdpShaderProgram::SetObjectLabel(StringView label)
@@ -329,12 +333,6 @@ namespace nCine::RHI::RDP
 
 	void RdpShaderProgram::SetResolvedUniform(const char* name, const std::uint8_t* data)
 	{
-		// The two names every dispatch reads get direct slots, so the draw path never scans by name
-		if (std::strcmp(name, "uProjectionMatrix") == 0) {
-			_resolvedProjection = data;
-		} else if (std::strcmp(name, "uViewMatrix") == 0) {
-			_resolvedView = data;
-		}
 		for (ResolvedUniform& r : _resolvedUniforms) {
 			if (r.Name == name) {
 				r.Data = data;

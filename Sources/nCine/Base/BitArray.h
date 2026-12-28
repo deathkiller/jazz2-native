@@ -2,6 +2,8 @@
 
 #include "../../Main.h"
 
+#include <climits>
+
 #include <Containers/Tags.h>
 
 using namespace Death::Containers;
@@ -80,7 +82,9 @@ namespace nCine
 		BitArrayIndex operator()(const std::size_t bit);
 
 		/** @brief Returns the value of the bit at the specified position */
-		bool operator[](std::size_t bit) const;
+		bool operator[](std::size_t bit) const {
+			return (bit < _size && ((_data[bit / CHAR_BIT] >> (bit % CHAR_BIT)) & 1) != 0);
+		}
 		/** @brief Returns `true` if both arrays have the same size and contents */
 		bool operator==(const BitArray& other) const;
 

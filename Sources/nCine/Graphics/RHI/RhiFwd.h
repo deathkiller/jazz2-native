@@ -52,6 +52,15 @@
 // through `SetPendingLightmapSpans()`. Everything outside holds the ambient level. A device that keeps its converted
 // lightmap between frames doesn't have to convert texels that were outside in the previous frame as well.
 //
+// `RHI_LIGHTING_FIXED_POINT` - the CPU lightmap has 64-bit integers for texels instead of pairs of floats, with the first
+// channel in the upper half and the second in the lower half, each with 24 fractional bits.
+//
+// `RHI_CAMERA_UNIFORMS_IN_PLACE` - the device reads the camera matrices directly from the shared buffer when it draws,
+// so they are never committed to the programs (see `RenderResources::UpdateCameraUniforms()`).
+//
+// `RHI_HOST_VERTICES_IN_PLACE` - the device reads the vertices of a draw directly from the host memory they were set from,
+// so they are never copied to the common vertex buffer (see `Geometry::SetHostVertexPointer()`).
+//
 // `RHI_RENDER_TARGETS_BOTTOM_UP` - render targets store the row at clip-space y = -1 first (OpenGL only).
 //
 // Every backend renders TOP-DOWN, onto the screen and into render targets alike: clip-space y = +1 is the top edge,
@@ -762,6 +771,9 @@ namespace nCine::RHI
 #define RHI_CAP_BATCHING
 #define RHI_CAP_TRANSPARENT_RENDER_TARGETS
 #define RHI_LIGHTING_DARKEN_ONLY
+#define RHI_LIGHTING_FIXED_POINT
+#define RHI_CAMERA_UNIFORMS_IN_PLACE
+#define RHI_HOST_VERTICES_IN_PLACE
 
 namespace nCine::RHI::RDP
 {

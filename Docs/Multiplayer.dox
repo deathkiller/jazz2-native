@@ -29,7 +29,7 @@ Online sessions are <b>server-authoritative</b>: the server runs the whole game 
 scores, rounds) and clients send input, so the level has to be present on the server. The same executable is
 both game and server unless built with `DEDICATED_SERVER`. Online multiplayer requires threads
 @m_span{m-text m-dim} (`NCINE_WITH_THREADS`) @m_endspan, local splitscreen alone doesn't, so it's available on the
-single-threaded PlayStation 2 and classic Amiga too, see @ref building-config-params-game.
+single-threaded PlayStation 2, PlayStation 3, classic Amiga and MorphOS too, see @ref building-config-params-game.
 
 @section multiplayer-modes Game modes
 

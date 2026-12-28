@@ -446,6 +446,18 @@ namespace Jazz2::Actors
 #endif
 
 	public:
+		/**
+		 * @brief Whether objects away from all views can be updated only in part, see @ref OnUpdateOutOfView()
+		 *
+		 * Worth it only where a full update is expensive. It must stay off where online multiplayer is supported, the
+		 * other players would see such objects stand still.
+		 */
+#if defined(DEATH_TARGET_N64)
+		static constexpr bool SkipsUpdatesOutOfView = true;
+#else
+		static constexpr bool SkipsUpdatesOutOfView = false;
+#endif
+
 		/** @brief Creates a new instance */
 		ActorBase();
 		virtual ~ActorBase();
@@ -577,6 +589,11 @@ namespace Jazz2::Actors
 		/** @brief Adds the lights of the object and of its update override */
 		void EmitLights(SmallVectorImpl<LightEmitter>& lights);
 
+		/** @brief Returns `true` if the object was updated only in part the last time, see @ref OnUpdateOutOfView() */
+		bool IsAsleep() const noexcept {
+			return (SkipsUpdatesOutOfView && _isAsleep);
+		}
+
 		/**
 		 * @brief Makes an object of a kind a level state keeps, see @ref GetPersistentType()
 		 *
@@ -675,6 +692,7 @@ namespace Jazz2::Actors
 			// Palette offset of the current indexed graphic
 			std::int32_t _basePaletteOffset;
 
+			void AdvanceAnimation(float timeMult);
 			void UpdateVisibleFrames();
 			// Re-applies the renderer type so a palette change swaps the shader
 			void ReinitializeCurrentType();
@@ -714,8 +732,52 @@ namespace Jazz2::Actors
 
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		// Hide these members from documentation before refactoring
-		// Ordered by alignment to avoid padding
+		// What the level and the movement read of every object in every frame comes first, in as few lines of the cache as
+		// possible, the rest is ordered by alignment to avoid padding
 		ILevelHandler* _levelHandler;
+
+	private:
+		ActorState _state;
+
+	protected:
+		Vector2f _pos;
+		bool _thawPending : 1;
+		bool _currentTransitionCancellable : 1;
+		/** @brief Whether gravity pulls the actor up, its vertical speed and forces then point along that gravity */
+		bool _gravityFlipped : 1;
+		/** @brief Whether the object is away from all views, set by the level only if @ref SkipsUpdatesOutOfView */
+		bool _isOutOfView : 1;
+		/** @brief See @ref IsAsleep() */
+		bool _isAsleep : 1;
+		/** @brief Event type the object was spawned from, or @ref EventType::Empty */
+		EventType _spawnEventType;
+
+		Vector2f _speed;
+		Vector2f _externalForce;
+		float _internalForceY;
+		/** @brief How much the horizontal speed changed this frame before the move, consumed by the move */
+		float _frameSpeedChangeX = 0.0f;
+		float _frozenTimeLeft;
+		/** @brief Frames left during which the actor doesn't move, see @ref _landingStall */
+		float _moveStallLeft = 0.0f;
+		/**
+		 * @brief How high a move that ends in solid ground may be lifted onto it within one original tick (0 = off)
+		 *
+		 * With it set, every sub-step covers at most one tick and the lift per tick is limited the same way
+		 * whatever the frame rate. Only the player sets it.
+		 */
+		float _stepUpReach;
+		float _unstuckCooldown;
+		/** @brief Position at the start of the current frame, where the path taken begins */
+		Vector2f _frameStartPos;
+
+	private:
+		std::int32_t _collisionProxyID;
+
+	protected:
+		/** @brief Position and layer the object was activated at, to recreate it from a snapshot */
+		Vector3i _spawnPos;
+
 		Metadata* _metadata;
 		GraphicResource* _currentAnimation;
 		GraphicResource* _currentTransition;
@@ -724,12 +786,6 @@ namespace Jazz2::Actors
 		std::unique_ptr<IActorUpdateOverride> _updateOverride;
 #endif
 
-		Vector2f _pos;
-		/** @brief Position at the start of the current frame, where the path taken begins */
-		Vector2f _frameStartPos;
-		Vector2f _speed;
-		Vector2f _externalForce;
-		float _internalForceY;
 		float _elasticity;
 		float _friction;
 		/** @brief Cap on applied upward speed per frame (0 = none), for the original's constant-speed rise */
@@ -759,54 +815,27 @@ namespace Jazz2::Actors
 		bool _climbsSlopesInAir = true;
 		/** @brief Whether a landing made by the air floor snap can lose the next tick's move, as the original's player */
 		bool _landingStall = false;
-		/** @brief Frames left during which the actor doesn't move, see @ref _landingStall */
-		float _moveStallLeft = 0.0f;
 		/** @brief Fastest applied descent (0 = no cap), only the player sets it */
 		float _maxFallSpeed = 0.0f;
-		/** @brief How much the horizontal speed changed this frame before the move, consumed by the move */
-		float _frameSpeedChangeX = 0.0f;
 		/**
 		 * @brief How far below its move a falling actor moving sideways still lands on a floor (0 = off)
 		 *
 		 * Only the player sets it, see @ref Player::LegacyAirFloorSnap.
 		 */
 		float _airFloorSnapReach = 0.0f;
-		/**
-		 * @brief How high a move that ends in solid ground may be lifted onto it within one original tick (0 = off)
-		 *
-		 * With it set, every sub-step covers at most one tick and the lift per tick is limited the same way
-		 * whatever the frame rate. Only the player sets it.
-		 */
-		float _stepUpReach;
 		/** @brief How far below a free move the ground keeps an actor on it within one tick, with @ref _stepUpReach */
 		float _stickDownReach;
 		// What is left of both reaches in the current tick, refilled with time
 		float _stepUpBudget;
 		float _stickDownBudget;
-		float _unstuckCooldown;
-		float _frozenTimeLeft;
 		std::int32_t _maxHealth;
 		std::int32_t _health;
 
 		Vector2i _originTile;
 		float _spawnFrames;
-		/** @brief Position and layer the object was activated at, to recreate it from a snapshot */
-		Vector3i _spawnPos;
 		/** @brief Spawn event parameters, valid only if @ref _spawnEventType is set */
 		std::uint8_t _spawnEventParams[SpawnParamsSize];
-		/** @brief Event type the object was spawned from, or @ref EventType::Empty */
-		EventType _spawnEventType;
-		bool _thawPending : 1;
-		bool _currentTransitionCancellable : 1;
-		/** @brief Whether gravity pulls the actor up, its vertical speed and forces then point along that gravity */
-		bool _gravityFlipped : 1;
 
-	private:
-		// Before the renderer, which takes several kilobytes, so they're close to what is read together with them
-		std::int32_t _collisionProxyID;
-		ActorState _state;
-
-	protected:
 		ActorRenderer _renderer;
 #endif
 
@@ -890,6 +919,15 @@ namespace Jazz2::Actors
 
 		/** @brief Called every frame to update the object state */
 		virtual void OnUpdate(float timeMult);
+		/**
+		 * @brief Called instead of @ref OnUpdate() while the object is away from all views
+		 *
+		 * An object that nobody can miss until it's seen again only keeps its time going here and returns `true`. It isn't
+		 * moved, drawn and lit then. It's updated as usual if it returns `false`, which is the default.
+		 */
+		virtual bool OnUpdateOutOfView(float timeMult) {
+			return false;
+		}
 		/** @brief Called when the hitbox needs to be updated */
 		virtual void OnUpdateHitbox();
 		/** @brief Called when the object needs to be drawn */
@@ -951,6 +989,12 @@ namespace Jazz2::Actors
 
 		/** @brief Performs standard movement behavior */
 		void TryStandardMovement(float timeMult, Tiles::TileCollisionParams& params);
+		/** @brief Returns `true` if nothing moves the object, so @ref TryStandardMovement() has nothing to do */
+		bool IsAtRest() const {
+			return ((_state & ActorState::ApplyGravitation) != ActorState::ApplyGravitation && _speed == Vector2f::Zero &&
+				_externalForce == Vector2f::Zero && _internalForceY == 0.0f && _frameSpeedChangeX == 0.0f && _frozenTimeLeft <= 0.0f &&
+				_moveStallLeft <= 0.0f && _stepUpReach <= 0.0f);
+		}
 		/**
 		 * @brief Discards the path the object travelled so far during the current frame
 		 *

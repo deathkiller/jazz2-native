@@ -49,10 +49,11 @@ namespace nCine
 		if (_width == 0.0f || _height == 0.0f)
 			return false;
 
-		const bool cullingEnabled = theApplication().GetRenderingSettings().CullingEnabled;
+		Application& app = theApplication();
+		const bool cullingEnabled = app.GetRenderingSettings().CullingEnabled;
 
 		bool overlaps = false;
-		if (cullingEnabled && _lastFrameRendered == theApplication().GetFrameCount()) {
+		if (cullingEnabled && _lastFrameRendered == app.GetFrameCount()) {
 			// This frame one of the viewports in the chain might overlap this node
 			const Viewport* viewport = RenderResources::GetCurrentViewport();
 			overlaps = _aabb.Overlaps(viewport->GetCullingRect());
@@ -83,7 +84,7 @@ namespace nCine
 	{
 		const float clampedX = std::clamp(xx, 0.0f, 1.0f);
 		const float clampedY = std::clamp(yy, 0.0f, 1.0f);
-		_anchorPoint.Set((clampedX - 0.5f) * GetWidth(), (clampedY - 0.5f) * GetHeight());
+		SetAbsAnchorPoint((clampedX - 0.5f) * GetWidth(), (clampedY - 0.5f) * GetHeight());
 	}
 
 	bool DrawableNode::IsBlendingEnabled() const
@@ -177,19 +178,24 @@ namespace nCine
 
 	void DrawableNode::UpdateCulling()
 	{
-		const bool cullingEnabled = theApplication().GetRenderingSettings().CullingEnabled;
-		if (_drawEnabled && cullingEnabled && _width > 0 && _height > 0) {
+		if (!_drawEnabled || _width <= 0 || _height <= 0) {
+			return;
+		}
+
+		Application& app = theApplication();
+		if (app.GetRenderingSettings().CullingEnabled) {
 			if (_dirtyBits.test(DirtyBitPositions::AabbBit)) {
 				UpdateAabb();
 				_dirtyBits.reset(DirtyBitPositions::AabbBit);
 			}
 
 			// Check if at least one viewport in the chain overlaps with this node
-			if (_lastFrameRendered < theApplication().GetFrameCount()) {
+			const std::uint32_t frameCount = app.GetFrameCount();
+			if (_lastFrameRendered < frameCount) {
 				const Viewport* viewport = RenderResources::GetCurrentViewport();
 				const bool overlaps = _aabb.Overlaps(viewport->GetCullingRect());
 				if (overlaps)
-					_lastFrameRendered = theApplication().GetFrameCount();
+					_lastFrameRendered = frameCount;
 			}
 		}
 	}

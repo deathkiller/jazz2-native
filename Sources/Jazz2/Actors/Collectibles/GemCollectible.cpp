@@ -68,6 +68,11 @@ namespace Jazz2::Actors::Collectibles
 		}
 	}
 
+	bool GemCollectible::OnUpdateOutOfView(float timeMult)
+	{
+		return (_ignoreTime <= 0.0f && CollectibleBase::OnUpdateOutOfView(timeMult));
+	}
+
 	void GemCollectible::OnUpdateHitbox()
 	{
 		UpdateHitbox(20, 20);

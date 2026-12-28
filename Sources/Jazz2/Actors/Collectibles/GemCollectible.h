@@ -32,6 +32,7 @@ namespace Jazz2::Actors::Collectibles
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		void OnUpdate(float timeMult) override;
+		bool OnUpdateOutOfView(float timeMult) override;
 		void OnUpdateHitbox() override;
 		void OnPersistState(ActorStateArchive& ar) override;
 		void OnCollect(Player* player) override;

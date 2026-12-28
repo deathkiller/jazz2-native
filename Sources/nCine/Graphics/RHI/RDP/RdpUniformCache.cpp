@@ -25,65 +25,6 @@ namespace nCine::RHI::RDP
 		return (_dataPointer != nullptr ? reinterpret_cast<const std::int32_t*>(_dataPointer)[index] : 0);
 	}
 
-	bool RdpUniformCache::SetFloatVector(const float* vec)
-	{
-		if (_uniform == nullptr || _dataPointer == nullptr || !CheckFloat()) {
-			return false;
-		}
-		_isDirty = true;
-		std::memcpy(_dataPointer, vec, sizeof(float) * _uniform->GetComponentCount());
-		return true;
-	}
-
-	bool RdpUniformCache::SetFloatValue(float v0)
-	{
-		if (_uniform == nullptr || _dataPointer == nullptr || !CheckFloat() || !CheckComponents(1)) {
-			return false;
-		}
-		_isDirty = true;
-		reinterpret_cast<float*>(_dataPointer)[0] = v0;
-		return true;
-	}
-
-	bool RdpUniformCache::SetFloatValue(float v0, float v1)
-	{
-		if (_uniform == nullptr || _dataPointer == nullptr || !CheckFloat() || !CheckComponents(2)) {
-			return false;
-		}
-		_isDirty = true;
-		float* data = reinterpret_cast<float*>(_dataPointer);
-		data[0] = v0;
-		data[1] = v1;
-		return true;
-	}
-
-	bool RdpUniformCache::SetFloatValue(float v0, float v1, float v2)
-	{
-		if (_uniform == nullptr || _dataPointer == nullptr || !CheckFloat() || !CheckComponents(3)) {
-			return false;
-		}
-		_isDirty = true;
-		float* data = reinterpret_cast<float*>(_dataPointer);
-		data[0] = v0;
-		data[1] = v1;
-		data[2] = v2;
-		return true;
-	}
-
-	bool RdpUniformCache::SetFloatValue(float v0, float v1, float v2, float v3)
-	{
-		if (_uniform == nullptr || _dataPointer == nullptr || !CheckFloat() || !CheckComponents(4)) {
-			return false;
-		}
-		_isDirty = true;
-		float* data = reinterpret_cast<float*>(_dataPointer);
-		data[0] = v0;
-		data[1] = v1;
-		data[2] = v2;
-		data[3] = v3;
-		return true;
-	}
-
 	bool RdpUniformCache::SetIntVector(const std::int32_t* vec)
 	{
 		if (_uniform == nullptr || _dataPointer == nullptr || !CheckInt()) {
@@ -158,11 +99,6 @@ namespace nCine::RHI::RDP
 		return true;
 	}
 
-	bool RdpUniformCache::CheckFloat() const
-	{
-		return (_uniform != nullptr && _uniform->IsFloat());
-	}
-
 	bool RdpUniformCache::CheckInt() const
 	{
 		return (_uniform != nullptr && !_uniform->IsFloat());
@@ -230,7 +166,12 @@ namespace nCine::RHI::RDP
 			destIndex > std::uint32_t(GetSize()) || numBytes > std::uint32_t(GetSize()) - destIndex) {
 			return false;
 		}
-		std::memcpy(&_dataPointer[destIndex], src, numBytes);
+		std::uint8_t* dest = &_dataPointer[destIndex];
+		if ((reinterpret_cast<std::uintptr_t>(dest) | reinterpret_cast<std::uintptr_t>(src) | numBytes) % 4 == 0) {
+			CopyWords(dest, src, numBytes / 4);
+		} else {
+			std::memcpy(dest, src, numBytes);
+		}
 		return true;
 	}
 

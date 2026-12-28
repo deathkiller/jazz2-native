@@ -19,6 +19,8 @@
 	Against the layout the build had without this script (.data at 6480, .sbss at 7488) they take 1.4 ms (5%) off the
 	mean CPU time, nearly all of it in the RDP dispatch, and 23 fewer of the 396 test stages run below 30 fps. Measure
 	again when the data changes a lot - with a harness that keeps its own data out of the way (it moves the data too).
+	That was done on 2026-12-28, after the state of the RDP dispatch was gathered in .sbss: .data stayed where it was,
+	.sbss moved from 7008 to 4096, which takes 2% off the mean CPU time (the offsets 1 KB around it cost up to 0.7% more).
 
 	Both offsets have to stay multiples of 8 (the alignment n64.ld gives both sections). The padding before .sbss lies
 	in the small data that _gp addresses (64 KB from the start of .sdata), which stays far from that limit: .sdata is
@@ -27,7 +29,7 @@
 
 /* Offsets in the 8 KB cache where .data and .sbss start */
 N64_DATA_CACHE_OFFSET = 1344;
-N64_BSS_CACHE_OFFSET = 7008;
+N64_BSS_CACHE_OFFSET = 4096;
 
 SECTIONS
 {

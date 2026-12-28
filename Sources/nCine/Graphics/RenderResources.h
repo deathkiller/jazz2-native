@@ -141,6 +141,12 @@ namespace nCine
 		static inline std::uint8_t* GetCameraUniformsBuffer() {
 			return _cameraUniformsBuffer;
 		}
+#if defined(RHI_CAMERA_UNIFORMS_IN_PLACE)
+		/** @brief Returns a number that is different after every update of @ref GetCameraUniformsBuffer() */
+		static inline std::uint32_t GetCameraUniformsVersion() {
+			return _cameraUniformsVersion;
+		}
+#endif
 		static CameraUniformData* FindCameraUniformData(RHI::ShaderProgram* shaderProgram);
 		static void InsertCameraUniformData(RHI::ShaderProgram* shaderProgram, CameraUniformData&& cameraUniformData);
 		static bool RemoveCameraUniformData(RHI::ShaderProgram* shaderProgram);
@@ -175,6 +181,9 @@ namespace nCine
 
 		static constexpr std::uint32_t UniformsBufferSize = 128; // two 4x4 float matrices
 		static std::uint8_t _cameraUniformsBuffer[UniformsBufferSize];
+#if defined(RHI_CAMERA_UNIFORMS_IN_PLACE)
+		static std::uint32_t _cameraUniformsVersion;
+#endif
 		static HashMap<RHI::ShaderProgram*, CameraUniformData> _cameraUniformDataMap;
 
 		static Camera* _currentCamera;
