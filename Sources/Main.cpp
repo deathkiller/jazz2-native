@@ -1782,7 +1782,7 @@ void GameEventHandler::ShowPlayerAdministration(std::uint32_t playerActorId, Vec
 bool GameEventHandler::CreateAdminPanel()
 {
 	if (_networkManager == nullptr || _networkManager->GetState() == NetworkState::Local ||
-		_networkManager->GetAdminClient()->GetRights() == AdminRights::None) {
+		!_networkManager->GetAdminClient()->CanOpenPage(AdminPage::Overview)) {
 		return false;
 	}
 	if (_adminPanel == nullptr) {

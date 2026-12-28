@@ -135,6 +135,11 @@ namespace Jazz2::UI::Administration
 		return scroll->SetContent<VirtualList>();
 	}
 
+	bool PanelParts::CanChangeConfig(IPanelContext& context)
+	{
+		return HasAdminRights(context.GetClient().GetRights(), AdminRights::Config);
+	}
+
 	void PanelParts::AddIncludeNotice(IPanelContext& context, Stack& content)
 	{
 		IPanelContext* c = &context;
@@ -218,34 +223,36 @@ namespace Jazz2::UI::Administration
 			}
 		});
 		// TRANSLATORS: Items in the menu of a player in the administration panel
-		add(_x("admin", "Message..."), hasId && isConnected, [c, player]() { AskMessage(*c, player.UniquePlayerId, player.Name); });
-		add((player.Flags & AdminPlayer::MutedFlag) != 0 ? _x("admin", "Unmute") : _x("admin", "Mute..."), hasId, [c, player]() { ToggleMute(*c, player); });
-		if (teamCount != 0) {
-			MenuEntry& team = add(_x("admin", "Move to Team"), hasId && isConnected && player.PlayerIndex != 0, {});
-			team.Submenu = [c, player, teamCount](SmallVectorImpl<MenuEntry>& teamEntries) {
-				for (std::uint8_t i = 0; i < teamCount; i++) {
-					MenuEntry entry;
-					entry.Label = GetTeamName(i);
-					entry.IsChecked = [player, i]() { return (player.Team == i); };
-					entry.Execute = [c, player, i]() {
-						c->Execute(AdminAction(AdminActionType::SetTeam, player.UniquePlayerId, {}, 0, i), _x("admin", "The player was moved"));
-					};
-					teamEntries.push_back(Death::move(entry));
-				}
-			};
+		if (HasAdminRights(rights, AdminRights::Players)) {
+			add(_x("admin", "Message..."), hasId && isConnected, [c, player]() { AskMessage(*c, player.UniquePlayerId, player.Name); });
+			add((player.Flags & AdminPlayer::MutedFlag) != 0 ? _x("admin", "Unmute") : _x("admin", "Mute..."), hasId, [c, player]() { ToggleMute(*c, player); });
+			if (teamCount != 0) {
+				MenuEntry& team = add(_x("admin", "Move to Team"), hasId && isConnected && player.PlayerIndex != 0, {});
+				team.Submenu = [c, player, teamCount](SmallVectorImpl<MenuEntry>& teamEntries) {
+					for (std::uint8_t i = 0; i < teamCount; i++) {
+						MenuEntry entry;
+						entry.Label = GetTeamName(i);
+						entry.IsChecked = [player, i]() { return (player.Team == i); };
+						entry.Execute = [c, player, i]() {
+							c->Execute(AdminAction(AdminActionType::SetTeam, player.UniquePlayerId, {}, 0, i), _x("admin", "The player was moved"));
+						};
+						teamEntries.push_back(Death::move(entry));
+					}
+				};
+			}
+			entries.push_back(MenuEntry::Separator());
+			add(_x("admin", "Focus All Spectators"), hasId && isPlaying, [c, player]() {
+				c->Execute(AdminAction(AdminActionType::FocusSpectators, player.UniquePlayerId), _x("admin", "All spectators watch the player now"));
+			});
+			add(_x("admin", "Release Spectators"), true, [c]() {
+				c->Execute(AdminAction(AdminActionType::FocusSpectators, {}), _x("admin", "Spectators can watch whomever they want"));
+			});
+			entries.push_back(MenuEntry::Separator());
+			add(_x("admin", "Kill"), hasId && isPlaying, [c, player]() {
+				c->Execute(AdminAction(AdminActionType::Kill, player.UniquePlayerId), _x("admin", "The player was killed"));
+			});
+			add(_x("admin", "Kick"), hasId && isConnected, [c, player]() { AskKick(*c, player); });
 		}
-		entries.push_back(MenuEntry::Separator());
-		add(_x("admin", "Focus All Spectators"), hasId && isPlaying, [c, player]() {
-			c->Execute(AdminAction(AdminActionType::FocusSpectators, player.UniquePlayerId), _x("admin", "All spectators watch the player now"));
-		});
-		add(_x("admin", "Release Spectators"), true, [c]() {
-			c->Execute(AdminAction(AdminActionType::FocusSpectators, {}), _x("admin", "Spectators can watch whomever they want"));
-		});
-		entries.push_back(MenuEntry::Separator());
-		add(_x("admin", "Kill"), hasId && isPlaying, [c, player]() {
-			c->Execute(AdminAction(AdminActionType::Kill, player.UniquePlayerId), _x("admin", "The player was killed"));
-		});
-		add(_x("admin", "Kick"), hasId && isConnected, [c, player]() { AskKick(*c, player); });
 		if (HasAdminRights(rights, AdminRights::Bans)) {
 			add(_x("admin", "Ban..."), hasId, [c, player]() { AskBan(*c, player.UniquePlayerId, player.Name, player.Address); });
 		}

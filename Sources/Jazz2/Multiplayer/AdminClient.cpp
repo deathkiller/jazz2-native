@@ -84,8 +84,7 @@ namespace Jazz2::Multiplayer
 			return false;
 		}
 #endif
-		AdminRights rights = GetRights();
-		return (rights != AdminRights::None && HasAdminRights(rights, GetRequiredRights(page)));
+		return CanOpenAdminPage(GetRights(), page);
 	}
 
 	void AdminClient::OpenPage(AdminPage page)

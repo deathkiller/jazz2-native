@@ -20,9 +20,12 @@ namespace Jazz2::Multiplayer
 
 		// Managing admins has no name, it would allow to get all the other rights anyway
 		constexpr NamedRight NamedRights[] = {
+			{ "spectate"_s, AdminRights::Spectate },
+			{ "view-players"_s, AdminRights::ViewPlayers },
 			{ "players"_s, AdminRights::Players },
 			{ "bans"_s, AdminRights::Bans },
 			{ "rounds"_s, AdminRights::Rounds },
+			{ "view-config"_s, AdminRights::ViewConfig },
 			{ "config"_s, AdminRights::Config },
 			{ "packs"_s, AdminRights::Packs }
 		};
@@ -49,6 +52,13 @@ namespace Jazz2::Multiplayer
 
 	bool HasAdminRights(AdminRights rights, AdminRights required)
 	{
+		// Whoever can change something can also see it
+		if ((rights & AdminRights::Players) == AdminRights::Players) {
+			rights |= AdminRights::Spectate | AdminRights::ViewPlayers;
+		}
+		if ((rights & AdminRights::Config) == AdminRights::Config) {
+			rights |= AdminRights::ViewConfig;
+		}
 		return ((rights & required) == required);
 	}
 

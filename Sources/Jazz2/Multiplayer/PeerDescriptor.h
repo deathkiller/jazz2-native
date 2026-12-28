@@ -335,9 +335,9 @@ namespace Jazz2::Multiplayer
 		/** @brief Creates a new instance */
 		PeerDescriptor();
 
-		/** @brief Returns `true` if the peer has any rights of an admin */
+		/** @brief Returns `true` if the peer is an admin, @ref AdminRights::ReadOnly alone isn't enough for it */
 		bool IsAdmin() const {
-			return (Rights != AdminRights::None);
+			return ((Rights & ~AdminRights::ReadOnly) != AdminRights::None);
 		}
 	};
 }

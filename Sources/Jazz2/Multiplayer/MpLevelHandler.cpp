@@ -4137,7 +4137,7 @@ namespace Jazz2::Multiplayer
 			if (action == "add"_s && !name.empty()) {
 				AdminRights rights = AdminRights::Players;
 				if (!rightsList.empty() && !TryParseAdminRights(rightsList, rights)) {
-					SendMessage(peer, UI::MessageLevel::Error, "Rights are players, bans, rounds, config, packs, or * for all of them"_s);
+					SendMessage(peer, UI::MessageLevel::Error, "Rights are spectate, view-players, players, bans, rounds, view-config, config, packs, or * for all of them"_s);
 					return;
 				}
 				result = administration->AddGroup(name, rights, password);
@@ -4191,7 +4191,7 @@ namespace Jazz2::Multiplayer
 				return true;
 			}
 #endif
-			if (peerDesc != nullptr && peerDesc->IsAdmin()) {
+			if (peerDesc != nullptr && peerDesc->Rights != AdminRights::None) {
 				// TRANSLATORS: Reply in the console to the /admin command, {} is a list of rights that isn't translated, or * for all of them, keep /admin logout as it is
 				_console->WriteLine(UI::MessageLevel::Info, _f("You are an admin of this server with rights \"{}\", type /admin logout to log out", AdminRightsToString(peerDesc->Rights)));
 			} else {
@@ -4199,7 +4199,7 @@ namespace Jazz2::Multiplayer
 				_networkManager->LoginAsAdmin({});
 			}
 		} else if (args == "logout"_s) {
-			if (peerDesc != nullptr && peerDesc->IsAdmin()) {
+			if (peerDesc != nullptr && peerDesc->Rights != AdminRights::None) {
 				_networkManager->LogoutAsAdmin();
 			} else {
 				// TRANSLATORS: Reply in the console to the /admin logout command
@@ -4216,7 +4216,7 @@ namespace Jazz2::Multiplayer
 	void MpLevelHandler::OnAdminStatusChanged(AdminLoginResult result)
 	{
 		auto peerDesc = _networkManager->GetPeerDescriptor(LocalPeer);
-		bool isAdmin = (peerDesc != nullptr && peerDesc->IsAdmin());
+		bool hasRights = (peerDesc != nullptr && peerDesc->Rights != AdminRights::None);
 
 		switch (result) {
 			case AdminLoginResult::LoggedIn: {
@@ -4261,7 +4261,7 @@ namespace Jazz2::Multiplayer
 				break;
 			}
 			default: {
-				if (isAdmin) {
+				if (hasRights) {
 					// TRANSLATORS: Message in the console if somebody changed rights of the player, {} is a list of rights that isn't translated, or * for all of them
 					_console->WriteLine(UI::MessageLevel::Info, _f("Your admin rights were changed to \"{}\"", AdminRightsToString(peerDesc->Rights)));
 				} else {
@@ -4355,7 +4355,7 @@ namespace Jazz2::Multiplayer
 #if defined(WITH_ADMIN_PANEL)
 	bool MpLevelHandler::CanOpenAdministration() const
 	{
-		return (!_isLocalSession && _networkManager->GetAdminClient()->GetRights() != AdminRights::None);
+		return (!_isLocalSession && _networkManager->GetAdminClient()->CanOpenPage(AdminPage::Overview));
 	}
 
 	void MpLevelHandler::OpenAdministration()
@@ -5513,7 +5513,7 @@ namespace Jazz2::Multiplayer
 
 	bool MpLevelHandler::HasAdminFreeCamera(const PeerDescriptor& peerDesc) const
 	{
-		return (HasAdminRights(peerDesc.Rights, AdminRights::Players) || (_isServer && !peerDesc.RemotePeer));
+		return (HasAdminRights(peerDesc.Rights, AdminRights::Spectate) || (_isServer && !peerDesc.RemotePeer));
 	}
 
 	bool MpLevelHandler::IsSpectateFreeCameraAllowed(const Actors::Player* player) const
@@ -5721,7 +5721,7 @@ namespace Jazz2::Multiplayer
 
 		// The admins keep their own camera, one of them set the focus. Players of the server are its admins too.
 		auto peerDesc = static_cast<const MpPlayer*>(player)->GetPeerDescriptor();
-		if (peerDesc == nullptr || peerDesc->IsAdmin() || (_isServer && !peerDesc->RemotePeer)) {
+		if (peerDesc == nullptr || peerDesc->IsAdmin() || HasAdminFreeCamera(*peerDesc)) {
 			return false;
 		}
 

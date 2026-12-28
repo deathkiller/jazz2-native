@@ -148,7 +148,7 @@ namespace Jazz2::UI::Administration
 			}
 
 			bool CanChangePlaylist() const {
-				return HasAdminRights(_context.GetClient().GetRights(), AdminRights::Config);
+				return PanelParts::CanChangeConfig(_context);
 			}
 
 			bool IsBusy() const {

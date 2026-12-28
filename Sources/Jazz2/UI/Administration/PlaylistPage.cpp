@@ -40,15 +40,18 @@ namespace Jazz2::UI::Administration
 				auto* notice = content.Add<WrappedLabel>(_x("admin", "The playlist is too long to be shown, it can be changed only in the configuration file"), Theme::TextWarning);
 				notice->IsVisibleFunc = [this]() { return !_context.GetDraft().IsEditable(ServerConfigDraft::Playlist); };
 
+				auto canChange = [this]() { return PanelParts::CanChangeConfig(_context); };
 				auto* top = content.Add<Stack>(Orientation::Horizontal, Theme::Spacing);
 				auto* presets = top->Add<Dropdown>([]() { return String(_x("admin", "Saved playlists")); }, [this](SmallVectorImpl<MenuEntry>& entries) { FillPresetMenu(entries); });
 				presets->Width = 110.0f;
+				presets->IsVisibleFunc = canChange;
 				top->Add<Stack>()->Flex = 1.0f;
-				top->Add<CheckBox>(_x("admin", "Random order"), [this]() {
+				auto* random = top->Add<CheckBox>(_x("admin", "Random order"), [this]() {
 					bool isRandom = false;
 					ServerOption::TryGetBool(_context.GetDraft().GetValue("RandomizePlaylist"_s), isRandom);
 					return isRandom;
 				}, [this](bool isRandom) { _context.GetDraft().SetValue("RandomizePlaylist"_s, JsonValue(isRandom)); });
+				random->IsEnabledFunc = canChange;
 
 				_list = PanelParts::AddList(content);
 				_list->RowHeight = PanelParts::TwoLineRowHeight;
@@ -73,13 +76,17 @@ namespace Jazz2::UI::Administration
 				_list->EmptyText = _x("admin", "The playlist is empty");
 
 				auto* buttons = content.Add<WrapStack>(Theme::Spacing);
-				buttons->Add<Button>(_x("admin", "Add..."), StockIcon::Plus, [this]() { ShowAddDialog(); });
-				AddButton(*buttons, _x("admin", "Edit..."), StockIcon::None, [this]() { ShowEditDialog(); });
-				AddButton(*buttons, _x("admin", "Remove"), StockIcon::Delete, [this]() { Remove(); });
+				buttons->Add<Button>(_x("admin", "Add..."), StockIcon::Plus, [this]() { ShowAddDialog(); })->IsVisibleFunc = canChange;
+				AddButton(*buttons, _x("admin", "Edit..."), StockIcon::None, [this]() { ShowEditDialog(); })->IsVisibleFunc = canChange;
+				// TRANSLATORS: Button that shows rules of a round to an admin who can't change them
+				AddButton(*buttons, _x("admin", "Details..."), StockIcon::None, [this]() { ShowEditDialog(); })->IsVisibleFunc = [canChange]() { return !canChange(); };
+				AddButton(*buttons, _x("admin", "Remove"), StockIcon::Delete, [this]() { Remove(); })->IsVisibleFunc = canChange;
 				auto* up = AddButton(*buttons, StringView(), StockIcon::ArrowUp, [this]() { Move(-1); });
 				up->Tooltip = _x("admin", "Move up");
+				up->IsVisibleFunc = canChange;
 				auto* down = AddButton(*buttons, StringView(), StockIcon::ArrowDown, [this]() { Move(1); });
 				down->Tooltip = _x("admin", "Move down");
+				down->IsVisibleFunc = canChange;
 				auto* more = buttons->Add<Button>(_x("admin", "More"), StockIcon::ChevronDown);
 				more->OnClick = [this, more]() { ShowMenu(Vector2f(more->Bounds.X, more->Bounds.Y + more->Bounds.H)); };
 
@@ -409,13 +416,14 @@ namespace Jazz2::UI::Administration
 					auto* level = row->Add<Label>();
 					level->Flex = 1.0f;
 					level->TextFunc = [this, edited]() { return GetLevelName(edited->Indices[0]); };
-					row->Add<Button>(_x("admin", "Change..."), StockIcon::None, [this, edited, change]() {
+					auto* changeLevel = row->Add<Button>(_x("admin", "Change..."), StockIcon::None, [this, edited, change]() {
 						PanelParts::ShowLevelPicker(_context, false, [change](ArrayView<const String> levels, MpGameMode gameMode) {
 							if (!levels.empty()) {
 								change([&levels](JsonValue& entry) { entry.Set("LevelName"_s, levels[0]); });
 							}
 						}, false, {}, GetLevelName(edited->Indices[0]));
 					});
+					changeLevel->IsVisibleFunc = [this]() { return PanelParts::CanChangeConfig(_context); };
 				}
 				auto* top = content->Add<Stack>(Orientation::Horizontal, Theme::Spacing);
 				top->IsVisibleFunc = isThere;
@@ -485,6 +493,7 @@ namespace Jazz2::UI::Administration
 					}
 					return false;
 				};
+				source->IsReadOnly = [this]() { return !PanelParts::CanChangeConfig(_context); };
 				source->ResetTooltip = _x("admin", "Use the value of the server");
 				OptionForm::Create(_context, *list, source);
 
@@ -497,6 +506,7 @@ namespace Jazz2::UI::Administration
 			{
 				std::int32_t index = _list->GetSelected();
 				bool isValid = IsValid(index);
+				bool canChange = PanelParts::CanChangeConfig(_context);
 				bool canPlay = (isValid && HasAdminRights(_context.GetClient().GetRights(), AdminRights::Rounds));
 				SmallVector<MenuEntry, 0> entries;
 				auto add = [&entries](StringView label, bool isEnabled, Function<void()>&& execute) {
@@ -507,9 +517,11 @@ namespace Jazz2::UI::Administration
 				};
 				// TRANSLATORS: Items in the menu of an entry of the playlist
 				add(_x("admin", "Play Now"), canPlay, [this, index]() { Play(index); });
-				add(_x("admin", "Edit..."), isValid, [this]() { ShowEditDialog(); });
-				add(_x("admin", "Duplicate"), isValid, [this]() { Duplicate(); });
-				add(_x("admin", "Remove"), isValid, [this]() { Remove(); });
+				add(canChange ? _x("admin", "Edit...") : _x("admin", "Details..."), isValid, [this]() { ShowEditDialog(); });
+				if (canChange) {
+					add(_x("admin", "Duplicate"), isValid, [this]() { Duplicate(); });
+					add(_x("admin", "Remove"), isValid, [this]() { Remove(); });
+				}
 				entries.push_back(MenuEntry::Separator());
 				add(_x("admin", "Select All"), _entries.Size() != 0, [this]() {
 					_marked.clear();

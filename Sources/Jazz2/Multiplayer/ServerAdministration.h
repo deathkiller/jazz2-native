@@ -156,6 +156,8 @@ namespace Jazz2::Multiplayer
 
 		/** @brief Returns `true` if the player doesn't have any right the acting admin lacks, otherwise the admin can't act against it */
 		static bool CanActAgainst(AdminRights rights, const PeerDescriptor& peerDesc);
+		/** @overload */
+		static bool CanActAgainst(AdminRights rights, AdminRights otherRights);
 		/** @brief Returns the ban of a player, or `nullptr` if there's none */
 		static const AccessEntry* FindPlayerBan(const ServerConfiguration& serverConfig, StringView uniquePlayerId, DateTime now);
 		/** @brief Returns the ban of an address, or `nullptr` if there's none */

@@ -239,6 +239,11 @@ namespace Jazz2::Rendering
 	void FreeCamera::FlyTo(Vector2f center, float scale)
 	{
 		scale = std::clamp(scale, GetMinScale(), GetMaxScale());
+		if (_levelBounds.W > 0.0f && _levelBounds.H > 0.0f) {
+			// It ends there anyway, and how far the flight zooms out depends on how long it is
+			center.X = std::clamp(center.X, _levelBounds.X, _levelBounds.X + _levelBounds.W);
+			center.Y = std::clamp(center.Y, _levelBounds.Y, _levelBounds.Y + _levelBounds.H);
+		}
 		if (_reducedMotion) {
 			// With reduced motion, the view is there at once
 			JumpTo(center, scale);
@@ -337,7 +342,7 @@ namespace Jazz2::Rendering
 
 			float s = EaseInOut(t) * _flyLength;
 			_center = _flyFrom + _flyDirection * GetFlyDistance(s);
-			_scale = _viewSize.X / GetFlyWidth(s);
+			_scale = std::max(_viewSize.X / GetFlyWidth(s), GetMinScale());
 			return;
 		}
 

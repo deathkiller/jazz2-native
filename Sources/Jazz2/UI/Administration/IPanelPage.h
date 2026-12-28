@@ -124,6 +124,8 @@ namespace Jazz2::UI::Administration
 		static bool MatchesFilter(StringView text, StringView filter);
 		/** @brief Adds a list that scrolls and takes all the room left */
 		static VirtualList* AddList(Stack& content, bool followsEnd = false);
+		/** @brief Returns `true` if the admin can change the configuration, otherwise it's only shown */
+		static bool CanChangeConfig(IPanelContext& context);
 		/** @brief Tells which files the configuration includes, because only the root one can be changed */
 		static void AddIncludeNotice(IPanelContext& context, Stack& content);
 		/** @brief Describes the state of the round and how long it still lasts */

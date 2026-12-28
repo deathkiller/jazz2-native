@@ -37,6 +37,8 @@ namespace Jazz2::UI::Administration
 			Function<bool(const ServerOption&)> IsVisible;
 			/** @brief Returns `true` if a secret option is set */
 			Function<bool(const ServerOption&)> IsSecretSet;
+			/** @brief Returns `true` if the values are only shown, they can be always changed if not set */
+			Function<bool()> IsReadOnly;
 			/** @brief Explains what the button that resets a value does */
 			String ResetTooltip;
 			/** @brief Whether only rules of a round are there */

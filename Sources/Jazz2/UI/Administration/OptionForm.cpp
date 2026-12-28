@@ -570,6 +570,10 @@ namespace Jazz2::UI::Administration
 				auto* row = form->AddRow(GetLabel(*option), GetDescription(*option));
 				row->GetParent()->IsVisibleFunc = [source, option]() { return (!source->IsVisible || source->IsVisible(*option)); };
 				AddEditor(context, *row, *option, source);
+				if (source->IsReadOnly && option->Type != ServerOptionType::Events) {
+					// Events are listed in a window of their own, which can be opened
+					row->IsEnabledFunc = [source]() { return !source->IsReadOnly(); };
+				}
 				if (source->GetNote) {
 					auto hasNote = [source, option]() { return !source->GetNote(*option).empty(); };
 					auto* gap = row->Add<Element>();
@@ -584,11 +588,12 @@ namespace Jazz2::UI::Administration
 				reset->Tooltip = source->ResetTooltip;
 				// A button with only an icon would be higher than the row
 				reset->Width = reset->Height = Theme::ButtonHeight;
-				reset->IsVisibleFunc = [source, option]() { return source->IsOwn(*option); };
+				auto canReset = [source, option]() { return (source->IsOwn(*option) && (!source->IsReadOnly || !source->IsReadOnly())); };
+				reset->IsVisibleFunc = canReset;
 				// Its place stays empty without it, so the value next to it doesn't move
 				auto* place = row->Add<Element>();
 				place->Width = Theme::ButtonHeight;
-				place->IsVisibleFunc = [source, option]() { return !source->IsOwn(*option); };
+				place->IsVisibleFunc = [canReset]() { return !canReset(); };
 			}
 		}
 	}
@@ -640,7 +645,7 @@ namespace Jazz2::UI::Administration
 				o->Read(single, wanted);
 				return ((serverConfig.WebhookEvents & wanted.WebhookEvents) == wanted.WebhookEvents);
 			};
-			dialog->GetContent()->Add<CheckBox>(GetEventTitle(name), isSet, [o, source, name](bool isChecked) {
+			auto* checkBox = dialog->GetContent()->Add<CheckBox>(GetEventTitle(name), isSet, [o, source, name](bool isChecked) {
 				JsonValue value, result = JsonValue::MakeArray();
 				source->GetValue(*o, value);
 				// Written by names of the events, without the ones that stand for more of them
@@ -657,6 +662,7 @@ namespace Jazz2::UI::Administration
 				}
 				source->SetValue(*o, result);
 			});
+			checkBox->IsEnabledFunc = [source]() { return (!source->IsReadOnly || !source->IsReadOnly()); };
 		}
 		dialog->AddButton(_x("admin", "Close"), [dialogPtr]() { dialogPtr->Close(); }, true);
 		PanelParts::ShowModal(context.GetSurface(), Death::move(dialog));

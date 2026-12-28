@@ -1082,7 +1082,7 @@ namespace Jazz2::Multiplayer
 		void DropAllTreasure(PeerDescriptor& peerDesc, Vector2f pos);
 		/** @brief Moves an idle remote player to spectate mode and tells them how to rejoin, see @ref ServerConfiguration::IdleSpectateTimeSecs */
 		void MoveIdlePlayerToSpectate(const Peer& peer);
-		// Admins with the right for players can always look around, also if others can't
+		// Those with the right to spectate can always look around, also if others can't
 		bool HasAdminFreeCamera(const PeerDescriptor& peerDesc) const;
 #if defined(WITH_ADMIN_PANEL)
 		// Follows the player chosen by WatchPlayer() once the local player spectates

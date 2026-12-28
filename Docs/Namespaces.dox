@@ -29,31 +29,25 @@ matches the current implementation.
 - **FreeBSD**
 - **Linux** and other Unix-like systems
 - **macOS**
-- **iOS** (iPhone and iPad) with a **Metal** or OpenGL|ES 3.0 rendering backend, see @ref building-ios
+- **iOS** (iPhone and iPad), see @ref building-ios
 - **Windows**
-- **Xbox** (Universal Windows Platform)
+- **Xbox** (Original), **Xbox 360** and **Xbox One/Series** (Universal Windows Platform),
+  see @ref consoles-xbox, @ref consoles-xbox360 and @ref building-uwp
 - **Web** (WebAssembly) using [Emscripten](https://kripken.github.io/emscripten-site/)
-- **Nintendo Switch** using [devkitPro toolchain](https://devkitpro.org/wiki/devkitPro_pacman),
-  see @ref consoles-switch
-- **Nintendo Wii** and **Nintendo GameCube** using fixed-function GX rendering backend,
-  see @ref consoles-wii and @ref consoles-gamecube
-- **Nintendo Wii U** using native **GX2** rendering backend, see @ref consoles-wiiu
-- **Nintendo 3DS** using fixed-function PICA200 rendering backend, see @ref consoles-3ds
-- **Nintendo 64** using fixed-function RDP rendering backend, see @ref consoles-n64
-- **Sega Dreamcast** using fixed-function PowerVR rendering backend, see @ref consoles-dreamcast
-- **PlayStation Portable** using fixed-function GU rendering backend, see @ref consoles-psp
-- **PlayStation 2** using fixed-function Graphics Synthesizer rendering backend, see @ref consoles-ps2
-- **PlayStation 3** using native **libgcm** rendering backend for the RSX, see @ref consoles-ps3
-- **PlayStation Vita** using native **sceGxm** rendering backend, or OpenGL|ES 2.0 through vitaGL, see @ref consoles-vita
+- **Nintendo Switch** and **Nintendo Switch 2**, see @ref consoles-switch and @ref consoles-switch2
+- **Nintendo Wii** and **Nintendo GameCube**, see @ref consoles-wii and @ref consoles-gamecube
+- **Nintendo Wii U**, see @ref consoles-wiiu
+- **Nintendo 3DS**, see @ref consoles-3ds
+- **Nintendo 64**, see @ref consoles-n64
+- **Sega Dreamcast**, see @ref consoles-dreamcast
+- **PlayStation Portable**, see @ref consoles-psp
+- **PlayStation 2**, see @ref consoles-ps2
+- **PlayStation 3**, see @ref consoles-ps3
+- **PlayStation Vita**, see @ref consoles-vita
 - **libretro** core for RetroArch, see @ref consoles-libretro
-- **AmigaOS 3.x** on 68040/68060, PiStorm and Vampire machines, using
-  Intuition/RTG window backend and CPU software rasterizer, see @ref amiga-classic
-- **AmigaOS 4.1** and **MorphOS** on PowerPC, using fixed-function `LegacyGL`
-  rendering backend on the OpenGL 1.x each of them provides
-  @m_span{m-text m-dim} (MiniGL over Warp3D, resp. TinyGL) @m_endspan, see @ref amiga-os4 and
-  @ref amiga-morphos
-- **MS-DOS** on Pentium-class machines, using VESA window backend and CPU software rasterizer,
-  see @ref dos
+- **AmigaOS 3.x** on 68040/68060, PiStorm and Vampire machines, see @ref amiga-classic
+- **AmigaOS 4.1** and **MorphOS** on PowerPC, see @ref amiga-os4 and @ref amiga-morphos
+- **MS-DOS** on Pentium-class machines, see @ref dos
 
 The code is mainly optimized to run on 64-bit **x86** and **ARM** processors including advanced
 instruction sets. Additionally, the application requires a rendering backend --- **OpenGL**

@@ -73,6 +73,7 @@ namespace Jazz2::UI::Administration
 					}
 					return (_filter.empty() || PanelParts::MatchesFilter(String(OptionForm::GetLabel(option) + " "_s + option.Name + " "_s + OptionForm::GetDescription(option)), _filter));
 				};
+				source->IsReadOnly = [this]() { return !PanelParts::CanChangeConfig(_context); };
 				source->ResetTooltip = _x("admin", "Use the default value");
 				OptionForm::Create(_context, *list, source);
 			}

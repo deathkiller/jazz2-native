@@ -324,7 +324,8 @@ A player becomes an admin by being listed in @cpp "AdminUniquePlayerIDs" @ce, or
 "AdminGroups": {
 	"Owners":     { "Password": "choose at least 12 characters", "Rights": "*" },
 	"Moderators": { "Password": "another long password", "Rights": "players, bans" },
-	"Helpers":    { "Rights": "players" }
+	"Helpers":    { "Rights": "players" },
+	"Observers":  { "Password": "yet another password", "Rights": "spectate, view-players" }
 },
 "AdminUniquePlayerIDs": {
 	"8C0D:9387:CDE3:F357:8D8B:8667:3123:1645": "*",
@@ -335,10 +336,13 @@ A player becomes an admin by being listed in @cpp "AdminUniquePlayerIDs" @ce, or
 
 Right | Allows
 ----- | ------
-`players` | Kick, kill and mute players, change their team, send them messages, show alerts and announcements, lock the camera of spectators
+`spectate` | Look around the whole level and zoom the view while spectating, with names, health and ping of players, see @ref multiplayer-panel-spectate
+`view-players` | See the list of players with their IDs, but do nothing with them
+`view-config` | See the playlist, options and announcements, but not change them. Passwords are never shown
+`players` | Kick, kill and mute players, change their team, send them messages, show alerts and announcements, lock the camera of spectators. Includes `spectate` and `view-players`
 `bans` | Ban and unban players and addresses, see addresses and IDs of players
 `rounds` | Change the level, the game mode and the rules of the running round, move in the playlist
-`config` | Reload the configuration, rename the server, change the welcome message, allow cheats
+`config` | Reload the configuration, rename the server, change the welcome message, allow cheats. Includes `view-config`
 `packs` | Install, upload and remove level packs. They can contain scripts that run on the server and in the games of all players, so give it only to those you trust
 `*` | Everything above, and managing admin groups
 
@@ -356,6 +360,9 @@ Right | Allows
 -   A group without a password is only for listed players. A group can't be named as a right.
 -   A change of a group applies at once, also to those who are logged in.
 -   Nobody can ban, mute, kick or kill an admin who has a right they don't have themselves, nor change their team.
+-   The rights `spectate`, `view-players` and `view-config` are for observers. Without any other right, they are
+    ordinary players in everything else: other admins can act against them, the anti-cheat can kick them, and they can't
+    use cheats where only admins can.
 -   Bans, mutes and announcements made by commands are written to @cpp "Jazz2.Server.Admin.log" @ce next to the
     preferences file, with the time and who did it. Once the file has 1 MB, it's renamed to
     @cpp "Jazz2.Server.Admin.old.log" @ce and a new one is started, only one older file is kept.
@@ -598,14 +605,14 @@ where it was the last time.
 
 Page | Right | What it does
 ---- | ----- | ------------
-Overview | any | State of the server, the level and the round, traffic, and warnings about the configuration. Spectating and logging out
-Players | `players` | Connected players and those who left lately. Messages, mutes, kicks, teams, focusing spectators, with `bans` also bans and addresses
+Overview | any except `spectate` | State of the server, the level and the round, traffic, and warnings about the configuration. Spectating and logging out
+Players | `view-players` | Connected players and those who left lately. With `players` also messages, mutes, kicks, teams, focusing spectators, with `bans` also bans and addresses
 Bans | `bans` | Bans of players, addresses and ranges, mutes and the whitelist, with who added them, why, and how long they last. All of them can be changed
 Round | `rounds` | The running round. Another level, game mode or rules without saving them, restart, the next round, skipping the countdown
-Playlist | `config` | Rounds of the playlist and their own rules, their order, and saved playlists. With `rounds` also playing one of them
+Playlist | `view-config` | Rounds of the playlist and their own rules. With `config` also changing them, their order, and saved playlists, with `rounds` playing one of them
 Level Packs | `packs` | Installed level packs, uploading and installing others, and adding their levels to the playlist, see @ref level-packs-server
-Options | `config` | All properties of the configuration file, except for the lists of the other pages
-Announcements | `config` | Messages the server shows by itself, see @ref multiplayer-config-announcements
+Options | `view-config` | All properties of the configuration file, except for the lists of the other pages. They're changed with `config`
+Announcements | `view-config` | Messages the server shows by itself, see @ref multiplayer-config-announcements. They're changed with `config`
 Administrators | `*` | Admin groups and players listed as admins, their names and rights. New groups and passwords
 Log | `*` | What admins did, see @cpp "Jazz2.Server.Admin.log" @ce
 
@@ -637,14 +644,14 @@ change, also changes that weren't applied yet.
 
 @subsection multiplayer-panel-spectate Watching players
 
-An admin with the right `players` who spectates can see more of the level than anybody else, and gets to players faster:
+An admin with the right `spectate` or `players` who spectates can see more of the level than anybody else:
 
 -   The mouse wheel, or the right stick of a gamepad, zooms the view, up to four times the usual size and three times closer.
     A double click returns to the usual view.
 -   Other players are shown with their names, health and ping, which get smaller in a larger view.
 -   The view can be dragged by a mouse, which also stops following a player. @cpp "EnableFreeCamera": false @ce doesn't apply
     to these admins.
--   A click on a player shows a menu with everything that can be done with the player. The window doesn't have to be open, if
+-   With `players`, a click on a player shows a menu with everything that can be done with the player. The window doesn't have to be open, if
     it is, the player is also selected on the page <b>Players</b>. <b>Watch</b> follows the player.
 -   The view can be zoomed and dragged, and players clicked, also next to the open window.
 
@@ -705,7 +712,7 @@ Command | Right | Description
 `/skip` | `rounds` | Skips the remaining pre-game countdown
 `/balance` | `players` | Rebalances the teams immediately
 `/setteam <player#> <team>` | `players` | Moves a player to a team
-`/focus <player>`, `/focus off` | `players` | Locks the camera of every spectator onto a player, by name or by `#` and index, including players who start spectating later. Admins keep their own camera. Ends on its own when the player leaves the game
+`/focus <player>`, `/focus off` | `players` | Locks the camera of every spectator onto a player, by name or by `#` and index, including players who start spectating later. Admins and observers with `spectate` keep their own camera. Ends on its own when the player leaves the game
 `/reset points` | `rounds` | Resets everyone's championship points
 `/alert <message>` | `players` | Shows a message over every player's HUD
 `/kick <player>` | `players` | Disconnects a player, by name or by `#` and index

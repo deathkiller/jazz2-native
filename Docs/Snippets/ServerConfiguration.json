@@ -40,6 +40,7 @@
 	   by "/admin group password <name>", only its key is written here then */
 	"AdminGroups": {
 		"Moderators": { /*"Password": "at least 12 characters",*/ "Rights": "players, bans" },
+		"Observers": { "Rights": "spectate, view-players" }, /* They only watch, "view-config" shows also the options */
 		"Helpers": { "Rights": "players" }
 	},
 	/* Players listed here are admins without a password, the value is a list of rights,

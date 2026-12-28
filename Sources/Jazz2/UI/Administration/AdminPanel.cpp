@@ -409,12 +409,12 @@ namespace Jazz2::UI::Administration
 
 	void AdminPanel::OnBeginFrame(float timeMult)
 	{
-		if (_client->GetRights() == AdminRights::None) {
+		if (!_client->CanOpenPage(AdminPage::Overview)) {
 			_isClosed = true;
 			return;
 		}
 		if (_window != nullptr && (_page == nullptr || !_client->CanOpenPage(_page->GetPage()))) {
-			// The rights were changed meanwhile, everybody with any can see the first page
+			// The rights were changed meanwhile, everybody who can open the panel can see the first page
 			OpenPage(*_pages[0]);
 		}
 

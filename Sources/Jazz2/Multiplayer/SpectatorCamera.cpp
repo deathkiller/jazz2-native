@@ -60,7 +60,7 @@ namespace Jazz2::Multiplayer
 		}
 		auto peerDesc = player->GetPeerDescriptor();
 		return (peerDesc != nullptr && (peerDesc->IsSpectating & SpectateMode::Mask) != SpectateMode::None &&
-			HasAdminRights(_levelHandler._networkManager->GetAdminClient()->GetRights(), AdminRights::Players));
+			HasAdminRights(_levelHandler._networkManager->GetAdminClient()->GetRights(), AdminRights::Spectate));
 	}
 
 	bool SpectatorCamera::ShowsPlayerTags() const
@@ -268,7 +268,8 @@ namespace Jazz2::Multiplayer
 		constexpr float PlayerSize = 24.0f;
 
 		_hoveredActorId = MpLevelHandler::SpectateFreeCamera;
-		if (!_isCursorShown || _isDragged || _levelHandler._root->IsPointerOverAdministration()) {
+		if (!_isCursorShown || _isDragged || _levelHandler._root->IsPointerOverAdministration() ||
+			!HasAdminRights(_levelHandler._networkManager->GetAdminClient()->GetRights(), AdminRights::Players)) {
 			return;
 		}
 		SmallVector<std::uint32_t, 0> candidates;

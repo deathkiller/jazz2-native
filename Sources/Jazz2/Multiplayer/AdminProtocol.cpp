@@ -164,8 +164,10 @@ namespace Jazz2::Multiplayer
 			case AdminActionType::CancelPoll:
 			case AdminActionType::PlayEntry:
 				return AdminRights::Rounds;
-			case AdminActionType::ChangeConfig:
 			case AdminActionType::GetLevels:
+				// Titles of the levels are shown in the playlist
+				return AdminRights::ViewConfig;
+			case AdminActionType::ChangeConfig:
 			case AdminActionType::GetLevelInfo:
 			case AdminActionType::GetPreset:
 			case AdminActionType::SavePreset:
@@ -705,18 +707,23 @@ namespace Jazz2::Multiplayer
 	AdminRights GetRequiredRights(AdminPage page)
 	{
 		switch (page) {
-			case AdminPage::Players: return AdminRights::Players;
+			case AdminPage::Players: return AdminRights::ViewPlayers;
 			case AdminPage::Bans: return AdminRights::Bans;
 			case AdminPage::Admins:
 			case AdminPage::Log: return AdminRights::All;
 			case AdminPage::Round: return AdminRights::Rounds;
 			case AdminPage::Playlist:
 			case AdminPage::Options:
-			case AdminPage::Announcements: return AdminRights::Config;
+			case AdminPage::Announcements: return AdminRights::ViewConfig;
 			case AdminPage::Packs: return AdminRights::Packs;
-			// Everybody who is an admin at all
+			// Everybody who can open the panel
 			default: return AdminRights::None;
 		}
+	}
+
+	bool CanOpenAdminPage(AdminRights rights, AdminPage page)
+	{
+		return ((rights & ~AdminRights::Spectate) != AdminRights::None && HasAdminRights(rights, GetRequiredRights(page)));
 	}
 
 	bool UsesConfiguration(AdminPage page)

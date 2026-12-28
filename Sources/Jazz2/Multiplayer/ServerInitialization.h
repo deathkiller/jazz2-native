@@ -288,7 +288,7 @@ namespace Jazz2::Multiplayer
 			-   @cpp 3 @ce - Strict, also running slightly faster, flying, moving while frozen, connection dropouts, etc., but honest players can be suspected by mistake
 		-   @cpp "AntiCheatKick" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the anti-cheat may kick players who keep sending implausible movement (default is **true**)
 			-   Suspicious players are always logged and reported to the server console and admins first, only a sustained pattern leads to a kick
-			-   Admins are never kicked by the anti-cheat
+			-   Admins are never kicked by the anti-cheat, unless they have only rights to see something
 		-   @cpp "AntiCheatBanTimeSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Time in seconds for which a player kicked by the anti-cheat for the second time within an hour can't connect again, @cpp 0 @ce or less to disable (default is **disabled**)
 			-   Applies to the player ID and the IP address, so also to other players in the same network, except admins
 			-   It's not written to the file, a restart of the server ends it
@@ -296,6 +296,7 @@ namespace Jazz2::Multiplayer
 			-   Key specifies name of the group, at most 32 characters, value is an object with the following properties
 			-   @cpp "Rights" @ce : @m_span{m-label m-danger m-flat} string @m_endspan What the admins of the group are allowed to do, separated by commas, see @ref AdminRights
 				-   Supported values are @cpp "players" @ce, @cpp "bans" @ce, @cpp "rounds" @ce, @cpp "config" @ce, @cpp "packs" @ce and @cpp "*" @ce for everything including management of admins
+				-   @cpp "spectate" @ce, @cpp "view-players" @ce and @cpp "view-config" @ce only let the player see something, but not change it
 			-   @cpp "Password" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Password that lets a player log in, at least 12 characters
 			-   @cpp "Key" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Public key derived from the password, the password cannot be found out from it
 				-   Written by the server when it creates the password, it is valid only for the identity of this server

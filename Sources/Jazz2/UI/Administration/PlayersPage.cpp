@@ -58,10 +58,12 @@ namespace Jazz2::UI::Administration
 				};
 				_list->OnContextMenu = [this](std::int32_t index, Vector2f pos) { ShowMenu(index, pos); };
 
+				auto canChange = [this]() { return HasAdminRights(_context.GetClient().GetRights(), AdminRights::Players); };
 				auto* buttons = content.Add<WrapStack>(Theme::Spacing);
-				AddButton(*buttons, _x("admin", "Message..."), [](const AdminPlayer& player) { return PanelParts::IsConnected(player); }, [this](const AdminPlayer& player) {
+				auto* message = AddButton(*buttons, _x("admin", "Message..."), [](const AdminPlayer& player) { return PanelParts::IsConnected(player); }, [this](const AdminPlayer& player) {
 					PanelParts::AskMessage(_context, player.UniquePlayerId, player.Name);
 				});
+				message->IsVisibleFunc = canChange;
 				auto* mute = AddButton(*buttons, _x("admin", "Mute..."), [](const AdminPlayer& player) { return !player.UniquePlayerId.empty(); }, [this](const AdminPlayer& player) {
 					PanelParts::ToggleMute(_context, player);
 				});
@@ -69,7 +71,9 @@ namespace Jazz2::UI::Administration
 					const AdminPlayer* player = GetSelected();
 					return (player != nullptr && (player->Flags & AdminPlayer::MutedFlag) != 0);
 				};
-				AddButton(*buttons, _x("admin", "Kick"), [](const AdminPlayer& player) { return PanelParts::IsConnected(player); }, [this](const AdminPlayer& player) { PanelParts::AskKick(_context, player); });
+				mute->IsVisibleFunc = canChange;
+				auto* kick = AddButton(*buttons, _x("admin", "Kick"), [](const AdminPlayer& player) { return PanelParts::IsConnected(player); }, [this](const AdminPlayer& player) { PanelParts::AskKick(_context, player); });
+				kick->IsVisibleFunc = canChange;
 				auto* ban = AddButton(*buttons, _x("admin", "Ban..."), [](const AdminPlayer& player) { return !player.UniquePlayerId.empty(); }, [this](const AdminPlayer& player) {
 					PanelParts::AskBan(_context, player.UniquePlayerId, player.Name, player.Address);
 				});
@@ -202,7 +206,8 @@ namespace Jazz2::UI::Administration
 					x += painter.MeasureText(text) + padding * 2.0f;
 				};
 				// TRANSLATORS: Marks next to a name in the list of players, keep them short
-				if (player.Rights != AdminRights::None) addMark(_x("admin", "Admin"), Theme::TextAccent);
+				if ((player.Rights & ~AdminRights::ReadOnly) != AdminRights::None) addMark(_x("admin", "Admin"), Theme::TextAccent);
+				else if (player.Rights != AdminRights::None) addMark(_x("admin", "Observer"), Theme::TextAccent);
 				if ((player.Flags & AdminPlayer::MutedFlag) != 0) addMark(_x("admin", "Muted"), Theme::TextWarning);
 				if (player.SuspicionPercent >= 50) addMark(_fx("admin", "Suspicious {}%", player.SuspicionPercent), Theme::TextDanger);
 

@@ -27,9 +27,14 @@ namespace Jazz2::Multiplayer
 		Config = 0x08,			/**< `config` --- change the playlist, its presets, options and announcements in the configuration file */
 		Packs = 0x10,			/**< `packs` --- install, upload and remove level packs, which can contain scripts */
 		Admins = 0x20,			/**< Manage admins and their groups, only together with all other rights */
+		Spectate = 0x40,		/**< `spectate` --- look around freely and zoom the view while spectating, included in @ref Players */
+		ViewPlayers = 0x80,		/**< `view-players` --- see the list of players, but do nothing with them, included in @ref Players */
+		ViewConfig = 0x100,		/**< `view-config` --- see the configuration, but not change it, included in @ref Config */
 
+		/** @brief Rights that don't allow to change anything, a player with only these isn't treated as an admin in the game */
+		ReadOnly = Spectate | ViewPlayers | ViewConfig,
 		/** @brief `*` --- everything */
-		All = Players | Bans | Rounds | Config | Packs | Admins
+		All = Players | Bans | Rounds | Config | Packs | Admins | ReadOnly
 	};
 
 	DEATH_ENUM_FLAGS(AdminRights);
@@ -56,7 +61,7 @@ namespace Jazz2::Multiplayer
 		AdminGroup();
 	};
 
-	/** @brief Returns `true` if all of the required rights are among the given ones */
+	/** @brief Returns `true` if all of the required rights are among the given ones, or included in them */
 	bool HasAdminRights(AdminRights rights, AdminRights required);
 	/** @brief Returns `true` if the text is a name of a right, so a group can't be named like that */
 	bool IsAdminRightName(StringView value);

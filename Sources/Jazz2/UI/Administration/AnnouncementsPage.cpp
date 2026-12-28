@@ -45,18 +45,24 @@ namespace Jazz2::UI::Administration
 				_list->CountFunc = [this]() { UpdateItems(); return std::int32_t(_items.size()); };
 				_list->RowText = [this](std::int32_t index) { return (IsValid(index) ? _items[index].Content.Message : String()); };
 				_list->DrawRow = [this](Painter& painter, std::int32_t index, const Rectf& row, bool picked, float hover) { DrawRow(painter, index, row, picked, hover); };
-				_list->OnActivated = [this](std::int32_t index) { ShowEditDialog(index); };
+				_list->OnActivated = [this](std::int32_t index) {
+					if (PanelParts::CanChangeConfig(_context)) {
+						ShowEditDialog(index);
+					}
+				};
 				_list->EmptyText = _x("admin", "The server doesn't show any messages by itself");
 
 				auto* planned = content.Add<WrappedLabel>(StringView(), Theme::TextDim);
 				planned->TextFunc = [this]() { return DescribePlanned(); };
 				planned->IsVisibleFunc = [this]() { return !DescribePlanned().empty(); };
 
+				auto canChange = [this]() { return PanelParts::CanChangeConfig(_context); };
 				auto* buttons = content.Add<WrapStack>(Theme::Spacing);
 				auto* add = buttons->Add<Button>(_x("admin", "Add..."), StockIcon::Plus, [this]() { ShowEditDialog(-1); });
 				add->IsEnabledFunc = [this]() { return _context.GetDraft().IsEditable(ServerConfigDraft::Announcements); };
-				AddButton(*buttons, _x("admin", "Edit..."), StockIcon::None, [this](std::int32_t index) { ShowEditDialog(index); });
-				AddButton(*buttons, _x("admin", "Remove"), StockIcon::Delete, [this](std::int32_t index) { Remove(index); });
+				add->IsVisibleFunc = canChange;
+				AddButton(*buttons, _x("admin", "Edit..."), StockIcon::None, [this](std::int32_t index) { ShowEditDialog(index); })->IsVisibleFunc = canChange;
+				AddButton(*buttons, _x("admin", "Remove"), StockIcon::Delete, [this](std::int32_t index) { Remove(index); })->IsVisibleFunc = canChange;
 				auto* show = AddButton(*buttons, _x("admin", "Show Now"), StockIcon::None, [this](std::int32_t index) {
 					const Announcement& announcement = _items[index].Content;
 					_context.Execute(AdminAction(AdminActionType::Announce, {}, announcement.Message, 0, announcement.IsAlert ? 1 : 0), _x("admin", "The message was shown"));

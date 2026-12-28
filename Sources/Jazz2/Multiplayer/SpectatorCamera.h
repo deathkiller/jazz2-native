@@ -26,9 +26,9 @@ namespace Jazz2::Multiplayer
 	/**
 		@brief Camera of an admin who spectates
 
-		The view can be zoomed and dragged, and players can be clicked. Until it's used, the ordinary camera of a spectator stays,
-		and it's back again once the view has its usual size. Only what is shown changes, the level behaves the same however
-		large the view is. Only admins with @ref AdminRights::Players have it.
+		The view can be zoomed and dragged. Until it's used, the ordinary camera of a spectator stays, and it's back again once
+		the view has its usual size. Only what is shown changes, the level behaves the same however large the view is. Only
+		those with @ref AdminRights::Spectate have it, and players can be clicked only with @ref AdminRights::Players.
 	*/
 	class SpectatorCamera
 	{

@@ -162,7 +162,13 @@ namespace Jazz2::Multiplayer
 	bool ServerAdministration::CanActAgainst(AdminRights rights, const PeerDescriptor& peerDesc)
 	{
 		// Players of the server itself are admins without being logged in
-		return HasAdminRights(rights, peerDesc.RemotePeer ? peerDesc.Rights : AdminRights::All);
+		return CanActAgainst(rights, peerDesc.RemotePeer ? peerDesc.Rights : AdminRights::All);
+	}
+
+	bool ServerAdministration::CanActAgainst(AdminRights rights, AdminRights otherRights)
+	{
+		// Whoever can only watch isn't protected from other admins
+		return HasAdminRights(rights, otherRights & ~AdminRights::ReadOnly);
 	}
 
 	const AccessEntry* ServerAdministration::FindPlayerBan(const ServerConfiguration& serverConfig, StringView uniquePlayerId, DateTime now)
@@ -259,7 +265,7 @@ namespace Jazz2::Multiplayer
 		const auto& serverConfig = _networkManager.GetServerConfiguration();
 		for (const RecentPlayer& player : _recentPlayers) {
 			if (predicate(player.UniquePlayerId, player.Address) && player.UniquePlayerId != actor.UniquePlayerId &&
-				!HasAdminRights(actor.Rights, ResolveRights(serverConfig, player.UniquePlayerId, player.HasAdminKey ? &player.AdminKey : nullptr))) {
+				!CanActAgainst(actor.Rights, ResolveRights(serverConfig, player.UniquePlayerId, player.HasAdminKey ? &player.AdminKey : nullptr))) {
 				return AccessResult::MoreRights;
 			}
 		}
@@ -271,7 +277,7 @@ namespace Jazz2::Multiplayer
 		if (uniquePlayerId == actor.UniquePlayerId) {
 			return AccessResult::Yourself;
 		}
-		if (!HasAdminRights(actor.Rights, ResolveRights(_networkManager.GetServerConfiguration(), uniquePlayerId, nullptr))) {
+		if (!CanActAgainst(actor.Rights, ResolveRights(_networkManager.GetServerConfiguration(), uniquePlayerId, nullptr))) {
 			return AccessResult::MoreRights;
 		}
 		return CheckTargets(actor, [uniquePlayerId](StringView otherPlayerId, StringView) {
@@ -684,7 +690,7 @@ namespace Jazz2::Multiplayer
 		if (isKeyRefused) {
 			peerDesc.HasAdminKey = false;
 		}
-		if (isKeyRefused || peerDesc.IsAdmin()) {
+		if (isKeyRefused || peerDesc.Rights != AdminRights::None) {
 			SendStatus(peer, peerDesc, isKeyRefused ? AdminLoginResult::InvalidPassword : AdminLoginResult::Unknown);
 		}
 	}
@@ -697,7 +703,7 @@ namespace Jazz2::Multiplayer
 		}
 
 		// Whoever administers the server isn't idle, also if the player in the game does nothing
-		if (peerDesc->IsAdmin()) {
+		if (peerDesc->Rights != AdminRights::None) {
 			peerDesc->IdleElapsedFrames = 0.0f;
 		}
 
@@ -717,7 +723,7 @@ namespace Jazz2::Multiplayer
 				constexpr float MaxPagesAtOnce = 10.0f, PagesPerSec = 4.0f;
 
 				AdminPage page = (data.size() >= 2 && data[1] < std::uint8_t(AdminPage::Count) ? AdminPage(data[1]) : AdminPage::None);
-				peerDesc->OpenAdminPage = (peerDesc->IsAdmin() && HasAdminRights(peerDesc->Rights, GetRequiredRights(page)) ? page : AdminPage::None);
+				peerDesc->OpenAdminPage = (CanOpenAdminPage(peerDesc->Rights, page) ? page : AdminPage::None);
 				MemoryStream request(data.exceptPrefix(std::min<std::size_t>(data.size(), 2)));
 				peerDesc->AdminConfigRevision = (request.GetSize() > 0 ? request.ReadVariableUint64() : 0);
 				peerDesc->WantsAdminPlayers = (request.GetPosition() < request.GetSize() && request.ReadValue<std::uint8_t>() != 0);
@@ -735,7 +741,7 @@ namespace Jazz2::Multiplayer
 				for (const ActionRequest& request : _requests) {
 					waitingCount += (request.SenderDesc == peerDesc ? 1 : 0);
 				}
-				if (!peerDesc->IsAdmin()) {
+				if (peerDesc->Rights == AdminRights::None) {
 					// Everybody can send it, so nothing of it is kept
 					MemoryStream request(data.exceptPrefix(1));
 					SendResult(peer, *peerDesc, request.ReadVariableUint32(), AdminActionResult::NotAllowed, {});
@@ -815,7 +821,7 @@ namespace Jazz2::Multiplayer
 		peerDesc.Rights = ResolveRights(_networkManager.GetServerConfiguration(), peerDesc);
 		if (peerDesc.Rights == previousRights) {
 			// Anybody can ask for it over and over, the log would be full of it
-		} else if (peerDesc.IsAdmin()) {
+		} else if (peerDesc.Rights != AdminRights::None) {
 			LOGI("Peer \"{}\" ({}) [{}] is an admin with rights \"{}\" now", peerDesc.PlayerName, peerDesc.RemoteAddress, peer,
 				AdminRightsToString(peerDesc.Rights));
 		} else {
@@ -913,10 +919,10 @@ namespace Jazz2::Multiplayer
 				(peerDesc->AdminSnapshotMs != 0 && nowMs - peerDesc->AdminSnapshotMs < SnapshotIntervalMs)) {
 				continue;
 			}
-			if (!peerDesc->IsAdmin() || !HasAdminRights(peerDesc->Rights, GetRequiredRights(peerDesc->OpenAdminPage))) {
+			if (!CanOpenAdminPage(peerDesc->Rights, peerDesc->OpenAdminPage)) {
 				peerDesc->OpenAdminPage = AdminPage::None;
 			}
-			if (!HasAdminRights(peerDesc->Rights, GetRequiredRights(AdminPage::Players))) {
+			if (!HasAdminRights(peerDesc->Rights, AdminRights::Spectate)) {
 				peerDesc->WantsAdminPlayers = false;
 			}
 
@@ -1633,7 +1639,7 @@ namespace Jazz2::Multiplayer
 				overview.GameMode = NetworkManager::GameModeToString(serverConfig.GameMode);
 				overview.PlaylistCount = std::uint32_t(serverConfig.Playlist.size());
 				overview.PlaylistPosition = (serverConfig.PlaylistIndex >= 0 && !serverConfig.Playlist.empty() ? std::uint32_t(serverConfig.PlaylistIndex + 1) : 0);
-				if (HasAdminRights(rights, AdminRights::Config)) {
+				if (HasAdminRights(rights, AdminRights::ViewConfig)) {
 					overview.ConfigPath = serverConfig.FilePath;
 					UpdateEndpoints();
 					overview.Endpoints.append(_endpoints.begin(), _endpoints.end());
@@ -1704,6 +1710,7 @@ namespace Jazz2::Multiplayer
 	{
 		IAdministrationHost* host = GetHost();
 		bool canSeeAddresses = HasAdminRights(rights, AdminRights::Bans);
+		bool canSeeList = HasAdminRights(rights, AdminRights::ViewPlayers);
 
 		snapshot.TeamCount = (host != nullptr ? host->GetTeamCountForAdmins() : 0);
 		for (auto& [peer, peerDesc] : _networkManager.GetPeers()) {
@@ -1732,7 +1739,24 @@ namespace Jazz2::Multiplayer
 			if (host != nullptr) {
 				host->FillPlayer(*peerDesc, player);
 			}
+			if (!canSeeList) {
+				// Only what a spectator sees above the players
+				AdminPlayer watched;
+				watched.Name = Death::move(player.Name);
+				watched.PlayerIndex = player.PlayerIndex;
+				watched.Team = player.Team;
+				watched.Character = player.Character;
+				watched.Flags = (player.Flags & ~AdminPlayer::MutedFlag);
+				watched.PingMs = player.PingMs;
+				watched.IdleSecs = player.IdleSecs;
+				watched.Health = player.Health;
+				watched.MaxHealth = player.MaxHealth;
+				player = Death::move(watched);
+			}
 			snapshot.Players.push_back(Death::move(player));
+		}
+		if (!canSeeList) {
+			return;
 		}
 
 		DateTime now = DateTime::UtcNow();

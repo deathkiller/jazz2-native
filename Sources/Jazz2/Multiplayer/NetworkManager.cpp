@@ -1253,7 +1253,7 @@ namespace Jazz2::Multiplayer
 				// The last free place could be taken since this peer connected
 				rejectReason = Reason::ServerIsFull;
 			}
-			canBeAdmin = (ServerAdministration::ResolveRights(*_serverConfig, uniquePlayerId, request.HasAdminKey ? &request.AdminKey : nullptr) != AdminRights::None);
+			canBeAdmin = ((ServerAdministration::ResolveRights(*_serverConfig, uniquePlayerId, request.HasAdminKey ? &request.AdminKey : nullptr) & ~AdminRights::ReadOnly) != AdminRights::None);
 			isAdminKeyValid = (!request.HasAdminKey || ServerAdministration::FindGroupByKey(*_serverConfig, request.AdminKey) != nullptr);
 			rights = ServerAdministration::ResolveRights(*_serverConfig, request.RefusesAdmin ? StringView() : StringView(uniquePlayerId),
 				request.HasAdminKey ? &request.AdminKey : nullptr);

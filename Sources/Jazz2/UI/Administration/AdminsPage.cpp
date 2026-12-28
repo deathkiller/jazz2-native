@@ -98,9 +98,12 @@ namespace Jazz2::UI::Administration
 			{
 				switch (right) {
 					// TRANSLATORS: What admins of a group are allowed to do
+					case AdminRights::Spectate: return _x("admin", "Look around and zoom while spectating");
+					case AdminRights::ViewPlayers: return _x("admin", "See the list of players");
 					case AdminRights::Players: return _x("admin", "Kick, mute and message players");
 					case AdminRights::Bans: return _x("admin", "Ban players, see their addresses");
 					case AdminRights::Rounds: return _x("admin", "Change the level and the running round");
+					case AdminRights::ViewConfig: return _x("admin", "See the configuration of the server");
 					case AdminRights::Config: return _x("admin", "Change the configuration of the server");
 					case AdminRights::Packs: return _x("admin", "Install level packs");
 					default: return _x("admin", "Everything, also manage admins");
@@ -137,7 +140,8 @@ namespace Jazz2::UI::Administration
 			// Check boxes of all rights, they can't be used while a group is chosen instead
 			static void AddRights(Stack& content, const std::shared_ptr<AdminRights>& rights, const std::shared_ptr<String>& group)
 			{
-				for (AdminRights right : { AdminRights::Players, AdminRights::Bans, AdminRights::Rounds, AdminRights::Config, AdminRights::Packs, AdminRights::All }) {
+				for (AdminRights right : { AdminRights::Spectate, AdminRights::ViewPlayers, AdminRights::Players, AdminRights::Bans, AdminRights::Rounds,
+					AdminRights::ViewConfig, AdminRights::Config, AdminRights::Packs, AdminRights::All }) {
 					auto* checkBox = content.Add<CheckBox>(DescribeRight(right),
 						[rights, right]() { return HasAdminRights(*rights, right); },
 						[rights, right](bool checked) {
@@ -151,9 +155,11 @@ namespace Jazz2::UI::Administration
 					if (right == AdminRights::Packs) {
 						checkBox->Tooltip = _x("admin", "Level packs can contain scripts that run on the server, give it only to those you trust");
 					}
-					if (group != nullptr) {
-						checkBox->IsEnabledFunc = [group]() { return group->empty(); };
-					}
+					checkBox->IsEnabledFunc = [rights, group, right]() {
+						// One that is included in another one can't be taken away
+						bool isIncluded = ((right & AdminRights::ReadOnly) == right && HasAdminRights(*rights & ~right, right));
+						return ((group == nullptr || group->empty()) && !isIncluded);
+					};
 				}
 			}
 
@@ -161,7 +167,7 @@ namespace Jazz2::UI::Administration
 			void ShowGroupDialog(const AdminListItem* item)
 			{
 				// TRANSLATORS: Titles of windows
-				auto dialog = std::make_unique<Dialog>(item != nullptr ? _x("admin", "Admin Group") : _x("admin", "New Admin Group"));
+				auto dialog = std::make_unique<Dialog>(item != nullptr ? _x("admin", "Admin Group") : _x("admin", "New Admin Group"), true);
 				Dialog* dialogPtr = dialog.get();
 				auto* form = dialog->GetContent()->Add<Form>();
 				auto* name = form->AddRow(_x("admin", "Name"))->Add<TextBox>();
@@ -207,7 +213,7 @@ namespace Jazz2::UI::Administration
 			{
 				bool isNew = (item == nullptr);
 				// TRANSLATORS: Titles of windows, {} is name of a player or an ID
-				auto dialog = std::make_unique<Dialog>(isNew ? String(_x("admin", "New Administrator")) : _fx("admin", "Rights of \"{}\"", item->Name.empty() ? item->Key : item->Name));
+				auto dialog = std::make_unique<Dialog>(isNew ? String(_x("admin", "New Administrator")) : _fx("admin", "Rights of \"{}\"", item->Name.empty() ? item->Key : item->Name), true);
 				Dialog* dialogPtr = dialog.get();
 				auto* form = dialog->GetContent()->Add<Form>();
 				TextBox* uniquePlayerId = nullptr;

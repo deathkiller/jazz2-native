@@ -624,6 +624,8 @@ namespace Jazz2::Multiplayer
 
 	/** @brief Returns the right a page needs, on the players page some of the data needs another one */
 	AdminRights GetRequiredRights(AdminPage page);
+	/** @brief Returns `true` if an admin with the rights can open the page, @ref AdminRights::Spectate alone isn't enough for any */
+	bool CanOpenAdminPage(AdminRights rights, AdminPage page);
 	/** @brief Returns `true` if the page shows what is in the configuration files */
 	bool UsesConfiguration(AdminPage page);
 }
