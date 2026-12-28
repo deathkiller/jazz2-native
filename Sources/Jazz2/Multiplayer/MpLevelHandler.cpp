@@ -10376,6 +10376,9 @@ namespace Jazz2::Multiplayer
 	{
 		LevelHandler::AttachComponents(Death::move(descriptor));
 
+		// Lives are limited only in local cooperation, extra ones would be useless online
+		_eventSpawner.SetExtraLivesReplaced(!IsLocalSession() && GetGameMode() == MpGameMode::Cooperation);
+
 		// Reset minimap geometry for both server and client (the client repopulates it from a server packet,
 		// or leaves it empty so no minimap is shown when the new level has no track)
 		_orderedRaceCheckpoints.clear();
@@ -10431,12 +10434,7 @@ namespace Jazz2::Multiplayer
 
 			if (serverConfig.GameMode == MpGameMode::Cooperation) {
 				_eventMap->ForEachEvent([](Events::EventMap::EventTile& e, std::int32_t x, std::int32_t y) {
-					if (e.Event == EventType::OneUp) {
-						// Replace all 1ups with max carrots
-						// TODO: Reset it back to 1ups when starting a different mode with limited lives
-						e.Event = EventType::Carrot;
-						e.EventParams[0] = 1;
-					} else if (e.Event == EventType::AirboardGenerator) {
+					if (e.Event == EventType::AirboardGenerator) {
 						// Shorten delay time of all airboard generators
 						// TODO: Reset it back when starting a different mode
 						if (e.EventParams[0] > 4) {

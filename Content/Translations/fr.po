@@ -5606,8 +5606,8 @@ msgstr "+1 vie"
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:260
 msgctxt "editor"
-msgid "Extra life, a full carrot in cooperation"
-msgstr "Vie supplémentaire (carotte complète en coopération)"
+msgid "Extra life, a full carrot in online cooperation"
+msgstr "Vie supplémentaire (carotte complète en coopération en ligne)"
 
 #. TRANSLATORS: Name of an event, a collectible that increases the fire rate
 #. TRANSLATORS: Label in the Weapons dialog, frames each fast fire pickup takes from the time between shots

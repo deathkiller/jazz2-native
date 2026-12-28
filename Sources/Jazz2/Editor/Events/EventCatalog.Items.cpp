@@ -257,7 +257,7 @@ namespace Jazz2::Editor::EventCatalogParts
 			DescribeEvent(EventType::CarrotInvincible, "CarrotInvincible", _x("editor", "Invincibility Carrot"), EventCategory::Collectible, _x("editor", "Makes the player invincible for 30 seconds"),
 				"Collectible/CarrotInvincible", std::uint32_t(AnimState::Default), EventTraits::Object),
 			// TRANSLATORS: Name of an event, an extra life
-			DescribeEvent(EventType::OneUp, "OneUp", _x("editor", "1up"), EventCategory::Collectible, _x("editor", "Extra life, a full carrot in cooperation"),
+			DescribeEvent(EventType::OneUp, "OneUp", _x("editor", "1up"), EventCategory::Collectible, _x("editor", "Extra life, a full carrot in online cooperation"),
 				"Collectible/OneUp", std::uint32_t(AnimState::Default), EventTraits::Object),
 			// TRANSLATORS: Name of an event, a collectible that increases the fire rate
 			DescribeEvent(EventType::FastFire, "FastFire", _x("editor", "Fast Fire"), EventCategory::Collectible, _x("editor", "Increases the fire rate"),

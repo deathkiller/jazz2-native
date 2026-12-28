@@ -43,6 +43,8 @@ namespace Jazz2::Events
 		void RegisterSpawnable(EventType type, CreateDelegate create, PreloadDelegate preload = nullptr);
 		/** @brief Returns `true` if an object can be spawned for a given event */
 		bool CanSpawn(EventType type) const;
+		/** @brief Sets whether full carrots are spawned instead of extra lives, wherever they come from */
+		void SetExtraLivesReplaced(bool value);
 
 	private:
 #ifndef DOXYGEN_GENERATING_OUTPUT
@@ -55,6 +57,7 @@ namespace Jazz2::Events
 
 		ILevelHandler* _levelHandler;
 		HashMap<EventType, SpawnableEvent> _spawnableEvents;
+		bool _extraLivesReplaced;
 
 		void RegisterKnownSpawnables();
 

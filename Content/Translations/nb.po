@@ -5540,7 +5540,7 @@ msgstr ""
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Items.cpp:260
 msgctxt "editor"
-msgid "Extra life, a full carrot in cooperation"
+msgid "Extra life, a full carrot in online cooperation"
 msgstr ""
 
 #. TRANSLATORS: Name of an event, a collectible that increases the fire rate

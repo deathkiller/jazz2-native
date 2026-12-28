@@ -463,9 +463,7 @@ namespace Jazz2::UI::Menu
 					}
 
 					auto& firstPlayer = serverInit.InitialLevel.PlayerCarryOvers[0];
-					if (previousEpisodeEnd->Lives > 0) {
-						firstPlayer.Lives = previousEpisodeEnd->Lives;
-					}
+					// Lives aren't carried over, they are unlimited online
 					firstPlayer.Score = previousEpisodeEnd->Score;
 					std::memcpy(firstPlayer.Gems, previousEpisodeEnd->Gems, sizeof(firstPlayer.Gems));
 					std::memcpy(firstPlayer.Ammo, previousEpisodeEnd->Ammo, sizeof(firstPlayer.Ammo));

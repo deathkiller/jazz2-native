@@ -201,8 +201,8 @@ namespace Jazz2::Actors::Multiplayer
 
 	bool PlayerOnServer::AddLives(std::int32_t count)
 	{
-		// TODO: OneUpCollectible are currently blocked in multiplayer
-		return false;
+		// Lives are limited only in local cooperation, the other local modes start with infinite ones
+		return (_levelHandler->IsLocalSession() && MpPlayer::AddLives(count));
 	}
 
 	bool PlayerOnServer::MorphTo(PlayerType type)

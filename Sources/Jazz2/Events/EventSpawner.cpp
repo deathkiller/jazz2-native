@@ -94,12 +94,16 @@
 #include "../Actors/Solid/SpikeBall.h"
 #include "../Actors/Solid/TriggerCrate.h"
 
+#include <cstring>
+
 using namespace Jazz2::Actors;
 
 namespace Jazz2::Events
 {
+	static constexpr std::uint8_t FullCarrotParams[EventSpawner::SpawnParamsSize] = { 1 };
+
 	EventSpawner::EventSpawner(ILevelHandler* levelHandler)
-		: _levelHandler(levelHandler)
+		: _levelHandler(levelHandler), _extraLivesReplaced(false)
 	{
 		RegisterKnownSpawnables();
 	}
@@ -237,8 +241,20 @@ namespace Jazz2::Events
 		return (it != _spawnableEvents.end() && it->second.CreateFunction != nullptr);
 	}
 
+	void EventSpawner::SetExtraLivesReplaced(bool value)
+	{
+		_extraLivesReplaced = value;
+	}
+
 	void EventSpawner::PreloadEvent(EventType type, std::uint8_t* spawnParams)
 	{
+		std::uint8_t carrotParams[SpawnParamsSize];
+		if (_extraLivesReplaced && type == EventType::OneUp) {
+			type = EventType::Carrot;
+			std::memcpy(carrotParams, FullCarrotParams, sizeof(carrotParams));
+			spawnParams = carrotParams;
+		}
+
 		auto it = _spawnableEvents.find(type);
 		if (it == _spawnableEvents.end() || it->second.PreloadFunction == nullptr) {
 			return;
@@ -254,13 +270,15 @@ namespace Jazz2::Events
 
 	std::shared_ptr<ActorBase> EventSpawner::SpawnEvent(EventType type, const std::uint8_t* spawnParams, ActorState flags, const Vector3i& pos)
 	{
-		auto it = _spawnableEvents.find(type);
+		bool replaced = (_extraLivesReplaced && type == EventType::OneUp);
+		auto it = _spawnableEvents.find(replaced ? EventType::Carrot : type);
 		if (it == _spawnableEvents.end() || it->second.CreateFunction == nullptr) {
 			return nullptr;
 		}
 
-		ActorActivationDetails details(_levelHandler, pos, spawnParams);
+		ActorActivationDetails details(_levelHandler, pos, replaced ? FullCarrotParams : spawnParams);
 		details.State = flags;
+		// The type stays the original one even if replaced, the tile of the event is looked up by it
 		details.Type = type;
 		return it->second.CreateFunction(details);
 	}
