@@ -104,6 +104,14 @@ Alternatively, you can install it using <sub><sub>[![Homebrew](https://img.shiel
 
 *Cache is recreated during the intro cinematics on the first startup, so it can't be skipped. It may take more time, so white screen could be shown longer than expected. Also, the sound effects in the intro cinematics require the cache, so they will be missing the first time the game is started up.*
 
+### Nintendo Switch 2
+* Download the game for **Nintendo Switch 2**, the package for the first Switch is a different one
+* Copy `Jazz2.nro` to SD card (a way to start homebrew is needed)
+* Copy contents of original *Jazz Jackrabbit 2* directory to `/Games/Jazz2/Source/` on SD card
+* Run the application
+
+*Cache is recreated on the first startup, so it may take a while.*
+
 ### Nintendo 64
 * The game plays from a cartridge ROM, which has to carry the game content converted from an original *Jazz Jackrabbit 2* installation
   * Use [Content Swapper](https://de4th.dev/jazz2/swap/) to create your customized ROM, otherwise ROM is empty and unplayable
@@ -204,7 +212,25 @@ Alternatively, you can install it using <sub><sub>[![Homebrew](https://img.shiel
   * Alternatively, place both in the frontend's *system* directory as `‹System›/jazz2/Content/` and `‹System›/jazz2/Source/`
 * Load any file from `Source/` (for example `Anims.j2a`) as content, or start the core without content if `‹System›/jazz2/Content/` exists
 
-### Xbox (Universal Windows Platform)
+### Xbox (original)
+* Download the game
+* Copy the provided `Jazz2` directory to the hard disk of the console (a modified console is needed), or burn `Jazz2.iso` to a disc
+  * The image can be also loaded in *xemu*
+* Copy contents of original *Jazz Jackrabbit 2* directory to `Source/` next to `default.xbe`, or to `E:/Jazz2/Source/` if the game runs from a disc
+  * Alternatively, use [Content Swapper](https://de4th.dev/jazz2/swap/) to create your customized disc with already converted content
+* Run `default.xbe` or the disc
+
+*Online multiplayer, level editor and level scripts are not available on this console.*
+
+### Xbox 360
+* Download the game
+* Copy contents of the package to the root of a USB drive formatted as `FAT32`, `xenon.elf` has to stay in the root
+* Copy contents of original *Jazz Jackrabbit 2* directory to `Jazz2/Source/` on the same drive
+* Connect the drive and start the console into **XeLL**, which runs the game automatically (a modified console is needed)
+
+*Online multiplayer, level editor and level scripts are not available on this console.*
+
+### Xbox One/Series (Universal Windows Platform)
 * Download the game
 * Install `Jazz2.cer` certificate if needed (the application is self-signed)
 * Install `Jazz2.msixbundle` package
@@ -303,7 +329,7 @@ cmake -D CMAKE_TOOLCHAIN_FILE=${DEVKITPRO}/cmake/Switch.cmake -D NCINE_PREFERRED
 ```
 
 ### Other consoles
-The game runs on **Nintendo 64**, **Sega Dreamcast**, **Nintendo Wii**, **Nintendo Wii U**, **Nintendo GameCube**, **Nintendo 3DS**, **PlayStation Portable**, **PlayStation 2**, **PlayStation 3** and **PlayStation Vita** as well. Each of them is cross-compiled with its own SDK and *CMake* toolchain file, most of them have a bespoke window and rendering backend for their fixed-function graphics hardware (the Wii U, PS3 and Vita have native shader backends instead), and on most of them the game content has to be prepared in advance with *AssetPacker* and passed to the build with `NCINE_CONTENT_DIR` option (a few, such as the Wii, Wii U, PSP, PS3 and Vita, can also convert the original game data directly on the device).
+The game runs on **Nintendo Switch 2**, **Nintendo 64**, **Sega Dreamcast**, **Nintendo Wii**, **Nintendo Wii U**, **Nintendo GameCube**, **Nintendo 3DS**, **PlayStation Portable**, **PlayStation 2**, **PlayStation 3**, **PlayStation Vita**, the original **Xbox** and **Xbox 360** as well. Each of them is cross-compiled with its own SDK and *CMake* toolchain file, most of them have a bespoke window and rendering backend for their fixed-function graphics hardware (the Wii U, PS3 and Vita have native shader backends instead, the Switch 2 uses OpenGL, and the Xbox and Xbox 360 use fixed-function OpenGL), and on most of them the game content has to be prepared in advance with *AssetPacker* and passed to the build with `NCINE_CONTENT_DIR` option (some, such as the Switch 2, Wii, Wii U, PSP, PS3, Vita, Xbox and Xbox 360, can also convert the original game data directly on the device).
 
 Please refer to [the console documentation](https://de4th.dev/jazz2/docs/consoles.html) for the toolchain, build, packaging, deployment and logging steps of each console.
 
@@ -338,7 +364,7 @@ cmake -D NCINE_BUILD_LIBRETRO=ON
 ```
 * By default the core uses the software renderer, so it runs on any frontend. Add `-D NCINE_PREFERRED_RHI=OpenGL` to render on the GPU instead – such core requires **OpenGL ES 3.0** and a frontend context obtained through `SET_HW_RENDER`
 
-### Xbox (Universal Windows Platform)
+### Xbox One/Series (Universal Windows Platform)
 * Build dependencies will be downloaded automatically by *CMake*
   * Can be disabled with `NCINE_DOWNLOAD_DEPENDENCIES` option, then download [build dependencies](https://github.com/deathkiller/jazz2-libraries) manually to `.\Libs\`
 * Run *CMake* to create [Microsoft Visual Studio 2019](https://www.visualstudio.com/) (or newer) solution

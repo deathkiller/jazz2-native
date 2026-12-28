@@ -894,7 +894,9 @@ EXCLUDE                = CodingStyle/ \
                          Snippets/ \
                          ../Sources/Dependencies/ \
                          ../Sources/Jazz2/Tests/ \
-                         ../Sources/nCine/Backends/Android/Bridge/
+                         ../Sources/nCine/Backends/Android/Bridge/ \
+                         ../Sources/nCine/Backends/Xbox/Posix/ \
+                         ../Sources/nCine/Backends/Xenon/Posix/
 
 # The EXCLUDE_SYMLINKS tag can be used to select whether or not files or
 # directories that are symbolic links (a Unix file system feature) are excluded
