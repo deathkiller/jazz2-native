@@ -1,0 +1,99 @@
+name: 'Nintendo Switch 2'
+
+on:
+  push:
+    branches:
+      - 'master'
+  pull_request:
+    types: [ opened, synchronize ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  Build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - BuildType: Release
+
+    runs-on: 'ubuntu-latest'
+    container:
+      image: devkitpro/devkita64:latest
+      options: --user root
+
+    env:
+      # Pinned to the releases the game is tested against. The packages are taken from GitHub instead of the pacman
+      # repository of ounce-devkit, which serves only the newest ones.
+      LIBOUNCE_VERSION: '20261127'
+      LIBOUNCE_SHA256: 5801b39badad7aa0444af3249dc43f84679c4ac61e9da9dcc9abffaad5b35d81
+      OUNCEVK_VERSION: '20261123.1'
+      OUNCEVK_SHA256: c2ee3f72e5d30e745eff5b82efdaeac1ffdcfd590a1cf63bac9ecc6f9507654a
+      # Branch "ounce-sdl-3.4"
+      SDL_COMMIT: b96024c9a809f2ead553f5326ae9af8c94843472
+
+    steps:
+    - name: 'Checkout Repository'
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: 'Install Dependencies'
+      shell: bash
+      run: |
+        # The libraries are built with a newer devkitA64 than the image has, and libstdc++ can't be older than that
+        dkp-pacman -Sy --noconfirm --needed devkitA64
+
+        cd /tmp
+        curl -fsSLO https://github.com/OunceBrew/libounce/releases/download/${LIBOUNCE_VERSION}/libounce-${LIBOUNCE_VERSION}-1-any.pkg.tar.zst
+        curl -fsSLO https://github.com/OunceBrew/OunceVK/releases/download/${OUNCEVK_VERSION}/ouncevk-${OUNCEVK_VERSION}-1-any.pkg.tar.zst
+        echo "${LIBOUNCE_SHA256}  libounce-${LIBOUNCE_VERSION}-1-any.pkg.tar.zst" | sha256sum -c -
+        echo "${OUNCEVK_SHA256}  ouncevk-${OUNCEVK_VERSION}-1-any.pkg.tar.zst" | sha256sum -c -
+        dkp-pacman -U --noconfirm ./libounce-*.pkg.tar.zst ./ouncevk-*.pkg.tar.zst
+
+    - name: 'Cache SDL3'
+      id: cache-sdl3
+      uses: actions/cache@v4
+      with:
+        path: /opt/sdl3
+        key: switch2-sdl3-${{ env.SDL_COMMIT }}-${{ env.LIBOUNCE_VERSION }}-${{ env.OUNCEVK_VERSION }}
+
+    - name: 'Build SDL3'
+      if: steps.cache-sdl3.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        git init /tmp/sdl3
+        cd /tmp/sdl3
+        git remote add origin https://github.com/OunceBrew/SDL.git
+        git fetch --depth 1 origin ${SDL_COMMIT}
+        git checkout FETCH_HEAD
+        cmake -B ./_build/ -D CMAKE_BUILD_TYPE=Release -D CMAKE_TOOLCHAIN_FILE=${DEVKITPRO}/libounce/cmake/Switch2.cmake \
+          -D CMAKE_INSTALL_PREFIX=/opt/sdl3 -D SDL_SHARED=OFF -D SDL_STATIC=ON -D SDL_TESTS=OFF -D SDL_EXAMPLES=OFF
+        make -j $(nproc) -C ./_build/ install
+
+    - name: 'Configure CMake'
+      run: |
+        rm -f ./Content/Translations/*.po
+
+        git config --global --add safe.directory '*'
+        # DEATH_TRACE_ASYNC is disabled for the same reason as on the first Switch
+        cmake -B ./_build/ -D CMAKE_BUILD_TYPE=${{ matrix.BuildType }} -D CMAKE_TOOLCHAIN_FILE=${DEVKITPRO}/libounce/cmake/Switch2.cmake -D SDL3_DIR=/opt/sdl3/lib/cmake/SDL3 -D DEATH_TRACE_ASYNC=OFF
+
+    - name: 'Build'
+      run: |
+        make -j $(nproc) -C ./_build/
+
+    - name: 'Create Package'
+      run: |
+        mkdir ./_package/
+        cp -f ./_build/jazz2.nro ./_package/Jazz2.nro
+        cp -f ./LICENSE ./_package/LICENSE
+
+    - name: 'Upload Package'
+      uses: actions/upload-artifact@v7
+      with:
+        name: Jazz2_Switch2
+        path: ./_package/

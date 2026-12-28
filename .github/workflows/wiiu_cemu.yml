@@ -1,14 +1,10 @@
 name: 'Nintendo Wii U (Cemu)'
 
-# Boots the GX2 build in Cemu and checks that it reaches the main menu. Independent of wiiu.yml, so it can
+# Boots the GX2 build in Cemu and checks that it reaches the main menu. Runs only when started manually, because
+# it repeats the whole build from wiiu.yml. Independent of that workflow, so it can
 # be removed on its own: delete this file and .github/wiiu-cemu/.
 
 on:
-  push:
-    branches:
-      - 'master'
-  pull_request:
-    types: [ opened, synchronize ]
   workflow_dispatch:
 
 concurrency:

@@ -15,9 +15,17 @@
 #elif defined(DEATH_TARGET_EMSCRIPTEN)
 #	include <unistd.h>
 #elif defined(DEATH_TARGET_SWITCH)
+// Only <switch.h> declares it as a C function
+extern "C" {
 #	include <switch/kernel/random.h>
+}
 #elif defined(DEATH_TARGET_3DS)
+// Not self-contained, and only <3ds.h> declares it as C functions
+extern "C" {
+#	include <3ds/types.h>
+#	include <3ds/result.h>
 #	include <3ds/services/ps.h>
+}
 #elif defined(DEATH_TARGET_VITA)
 #	include <psp2/kernel/rng.h>
 #elif defined(DEATH_TARGET_ANDROID) || defined(DEATH_TARGET_UNIX)

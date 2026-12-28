@@ -15,6 +15,7 @@
 #include "N64Content.h"
 #include "SpriteRepacker.h"
 #include "TranslationFilter.h"
+#include "XboxDiscImage.h"
 
 #include "../../Main.h"
 #include "../../Jazz2/ContentFileTypes.h"
@@ -337,7 +338,8 @@ namespace
 	*/
 	bool ProfileHasEditor(StringView value)
 	{
-		return !(value == "n64"_s || value == "dreamcast"_s || value == "ps2"_s || value == "gamecube"_s || value == "dos"_s);
+		return !(value == "n64"_s || value == "dreamcast"_s || value == "ps2"_s || value == "gamecube"_s || value == "dos"_s ||
+			value == "xbox"_s);
 	}
 
 	/**
@@ -374,7 +376,7 @@ namespace
 		if (value == "desktop"_s) {
 			profile = TargetProfile::Desktop;
 		} else if (value == "console"_s || value == "dreamcast"_s || value == "wii"_s || value == "gamecube"_s ||
-				value == "psp"_s || value == "ps2"_s || value == "n64"_s || value == "dos"_s) {
+				value == "psp"_s || value == "ps2"_s || value == "n64"_s || value == "dos"_s || value == "xbox"_s) {
 			// The consoles all consume the same staged tree, so they share one profile - only the cinematics
 			// are decided per platform, so that is tracked separately
 			profile = TargetProfile::Console;
@@ -403,13 +405,14 @@ namespace
 		LOGI("                         originals, and is what makes a console or web tree self-contained when");
 		LOGI("                         the two halves are not kept together");
 		LOGI("    --target=<profile>   desktop (default) | console | dreamcast | wii | gamecube | psp | ps2 | n64 |");
-		LOGI("                         dos | emscripten. dreamcast, ps2, gamecube and n64 get their sprite sheets and");
+		LOGI("                         dos | xbox | emscripten. dreamcast, ps2, gamecube and n64 get their sprite sheets and");
 		LOGI("                         tilesets in LZ4, and dreamcast, gamecube and ps2 the frames of their");
 		LOGI("                         re-encoded cinematics too, which only their builds decode. Their builds");
 		LOGI("                         have no level editor either, so its texts are left out of the translations.");
 		LOGI("                         dos has no editor too and gets every name cut to 8.3 (one that would be");
 		LOGI("                         another file's gets an alias listed in LONGNAME.MAP), and the original");
-		LOGI("                         files its level scripts read in \"Source\", which goes next to \"Content\"");
+		LOGI("                         files its level scripts read in \"Source\", which goes next to \"Content\".");
+		LOGI("                         xbox is the same as console, only without the texts of the level editor");
 		LOGI("    --n64-tools=<dir>    libdragon toolchain (or its \"bin\") for --target=n64, if N64_INST is not set.");
 		LOGI("                         That profile stores the sound effects, the music and the cinematics in");
 		LOGI("                         libdragon's formats, made with audioconv64, and videoconv64 with ffmpeg,");
@@ -448,17 +451,17 @@ namespace
 		LOGI("    Replaces the \"Content\" directory of an already built console disc or ROM image with <dir>,");
 		LOGI("    keeping its bootstrap and its executable exactly as they are - so the image can be given new game");
 		LOGI("    data without the console toolchain it was built with. Reads a Dreamcast \".cdi\", a PlayStation 2");
-		LOGI("    \".iso\", a GameCube \".iso\", a Nintendo 64 \".z64\" and a \".zip\" of the MS-DOS build; <dir> is a");
-		LOGI("    directory prepared by \"convert --target=dreamcast\", \"--target=ps2\", \"--target=gamecube\",");
-		LOGI("    \"--target=n64\" or \"--target=dos\". The image");
+		LOGI("    \".iso\", a GameCube \".iso\", an Xbox \".iso\", a Nintendo 64 \".z64\" and a \".zip\" of the MS-DOS");
+		LOGI("    build; <dir> is a directory prepared by \"convert --target=dreamcast\", \"--target=ps2\",");
+		LOGI("    \"--target=gamecube\", \"--target=xbox\", \"--target=n64\" or \"--target=dos\". The image");
 		LOGI("    is rewritten in place if no target is given, and a \".cdi\" grows only if the new content does not fit");
 		LOGI("    in the space the disc already has");
 		LOGI("  swap-content <source image> [<target image>] --source=<dir> [--content=<dir>] [options]");
 		LOGI("    The same, converting the original game files in --source= first, for the console the image is for");
 		LOGI("    (a \".z64\" is n64, a \".cdi\" dreamcast, an image starting with a GameCube disc header gamecube,");
-		LOGI("    a ZIP archive with the MS-DOS build of the game dos, anything else ps2, unless --target= says");
-		LOGI("    otherwise); --content= is then the game's own content, as for \"convert\", and the options of");
-		LOGI("    \"convert\" apply");
+		LOGI("    one with the file system of the Xbox xbox, a ZIP archive with the MS-DOS build of the game dos,");
+		LOGI("    anything else ps2, unless --target= says otherwise); --content= is then the game's own content, as");
+		LOGI("    for \"convert\", and the options of \"convert\" apply");
 		LOGI("    A ZIP archive of the MS-DOS build is told by the executable in it, the \"Content\" next to it is");
 		LOGI("    replaced and everything else is taken over as it is");
 		LOGI("  create-image <executable .dol> <target .iso> --content=<dir> --apploader=<file> [--target=gamecube]");
@@ -1405,6 +1408,9 @@ namespace
 		if (AssetPacker::CartridgeImage::IsCartridgeImage(sourcePath)) {
 			return AssetPacker::CartridgeImage::SwapContent(sourcePath, targetPath, contentPath);
 		}
+		if (AssetPacker::XboxDiscImage::IsXboxImage(sourcePath)) {
+			return AssetPacker::XboxDiscImage::SwapContent(sourcePath, targetPath, contentPath);
+		}
 		return AssetPacker::DiscImage::SwapContent(sourcePath, targetPath, contentPath);
 	}
 
@@ -1445,6 +1451,7 @@ namespace
 				: AssetPacker::DiscImage::IsDiscJugglerImage(options.SourcePath) ? "dreamcast"_s
 				: gameCube ? "gamecube"_s
 				: dosArchive ? "dos"_s
+				: AssetPacker::XboxDiscImage::IsXboxImage(options.SourcePath) ? "xbox"_s
 				: "ps2"_s);
 			LOGI("\"{}\" is an image for the \"{}\" profile", fs::GetFileName(options.SourcePath), conversion.ProfileName);
 		}

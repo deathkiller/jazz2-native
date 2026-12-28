@@ -412,7 +412,7 @@ namespace Jazz2::Scripting
 		if (ignoreCase) {
 			options |= PCRE2_CASELESS;
 		}
-		std::int32_t errorCode;
+		int errorCode;
 		PCRE2_SIZE errorOffset;
 		_code = pcre2_compile(PCRE2_SPTR(translated.data()), translated.size(), options, &errorCode, &errorOffset, compileContext);
 		pcre2_compile_context_free(compileContext);
@@ -525,7 +525,7 @@ namespace Jazz2::Scripting
 	{
 		PCRE2_UCHAR message[256];
 		std::int32_t length = pcre2_get_error_message(errorCode, message, sizeof(message));
-		_error = String(reinterpret_cast<const char*>(message), std::size_t(std::max(length, 0)));
+		_error = String(reinterpret_cast<const char*>(message), std::size_t(std::max<std::int32_t>(length, 0)));
 	}
 
 	bool RegularExpression::Run(StringView text, std::size_t offset, std::uint32_t options)

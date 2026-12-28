@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jazz² Resurrection Content Swapper</title>
-<meta name="description" content="Puts the content of your copy of Jazz Jackrabbit 2 into a Nintendo 64, Dreamcast, PlayStation 2 or GameCube image, or the MS-DOS version, of Jazz² Resurrection, right in the browser.">
+<meta name="description" content="Puts the content of your copy of Jazz Jackrabbit 2 into a Nintendo 64, Dreamcast, PlayStation 2, GameCube or Xbox image, or the MS-DOS version, of Jazz² Resurrection, right in the browser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:400,400i,600,600i%7CSource+Code+Pro:400,400i,600&amp;subset=latin-ext">
 <style>
 	/* Follows the m.css dark theme of the documentation */
@@ -230,14 +230,14 @@
 	<div><a href="https://de4th.dev/jazz2/">Jazz² Resurrection</a> <span class="breadcrumb">|</span> <span class="thin">Content Swapper</span></div>
 </nav></header>
 <main><article>
-	<p class="lead">Puts the content of your copy of Jazz Jackrabbit 2 into a Nintendo 64, Dreamcast, PlayStation 2 or
-		GameCube image, or the MS-DOS version, of Jazz² Resurrection. Everything happens in this browser tab &ndash; your files are not uploaded
+	<p class="lead">Puts the content of your copy of Jazz Jackrabbit 2 into a Nintendo 64, Dreamcast, PlayStation 2,
+		GameCube or Xbox image, or the MS-DOS version, of Jazz² Resurrection. Everything happens in this browser tab &ndash; your files are not uploaded
 		anywhere.</p>
 
 	<section class="step">
 		<h2>1. Game image</h2>
 		<p>The image built for the console: <code>.z64</code> for the Nintendo 64, <code>.cdi</code> for the Dreamcast,
-			<code>.iso</code> for the PlayStation 2 and the GameCube, and the <code>.zip</code> the MS-DOS version comes in.</p>
+			<code>.iso</code> for the PlayStation 2, the GameCube and the Xbox, and the <code>.zip</code> the MS-DOS version comes in.</p>
 		<div class="drop" id="imageDrop">
 			<button type="button" id="imageButton">Choose image…</button>
 			<span class="hint">or drop it here</span>
@@ -299,7 +299,7 @@
 </article></main>
 
 <footer>
-	<p>On a desktop computer, converting takes under half a minute for a Dreamcast, PlayStation 2 or GameCube image or the
+	<p>On a desktop computer, converting takes under half a minute for a Dreamcast, PlayStation 2, GameCube or Xbox image or the
 		MS-DOS version and around a minute for a Nintendo 64 one, whose music and cinematics are encoded for the console. A Dreamcast image is
 		over 700&nbsp;MB, so a desktop browser with a few gigabytes of free memory is recommended.</p>
 </footer>
@@ -331,6 +331,9 @@
 	// A GameCube disc is an ".iso" as well, told apart by the word its header carries at 0x1C - which is also how the
 	// tool tells it apart (see DiscImage::IsGameCubeImage())
 	const gameCubeMagic = 0xC2339F3D;
+	// So is a disc of the original Xbox, whose file system begins with this at 0x10000 (see XboxDiscImage::IsXboxImage())
+	const xboxMagic = 'MICROSOFT*XBOX*MEDIA';
+	const xboxMagicOffset = 0x10000;
 	// The options of AssetPacker that each choice of levels stands for
 	const levelArgs = { all: [], originals: ['--originals-only'], shareware: ['--shareware-only'] };
 
@@ -448,6 +451,8 @@
 				platform = 'GameCube';
 			} else if (extension === 'gcm') {
 				platform = null;
+			} else if (await file.slice(xboxMagicOffset, xboxMagicOffset + xboxMagic.length).text() === xboxMagic) {
+				platform = 'Xbox';
 			}
 		}
 		if (!platform) {

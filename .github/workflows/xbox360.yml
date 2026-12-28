@@ -1,0 +1,67 @@
+name: 'Xbox 360'
+
+on:
+  push:
+    branches:
+      - 'master'
+  pull_request:
+    types: [ opened, synchronize ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  Build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - BuildType: Release
+
+    runs-on: 'ubuntu-latest'
+    container:
+      # Contains the xenon-gcc toolchain and libxenon with its ports (zlib, libfat), only CMake is missing. Pinned to
+      # the revision the game is tested against - "latest" is rebuilt with every change of libxenon.
+      image: free60/libxenon:master-4028b6b
+      options: --user root
+
+    env:
+      DEVKITXENON: /usr/local/xenon
+
+    steps:
+    - name: 'Install Dependencies'
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends ca-certificates cmake git make
+
+    - name: 'Checkout Repository'
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: 'Configure CMake'
+      run: |
+        rm -f ./Content/Translations/*.po
+
+        git config --global --add safe.directory '*'
+        cmake -B ./_build/ -D CMAKE_BUILD_TYPE=${{ matrix.BuildType }} -D CMAKE_TOOLCHAIN_FILE=./cmake/toolchains/xbox360.cmake
+
+    - name: 'Build'
+      run: |
+        make -j $(nproc) -C ./_build/
+
+    - name: 'Create Package'
+      run: |
+        # The "dist" directory contains the staged USB drive layout ("xenon.elf" started by XeLL and "Jazz2/" with the
+        # game content), so its contents can be copied to a FAT32 drive directly
+        mkdir ./_package/
+        cp -r ./_build/dist/. ./_package/
+        cp -f ./LICENSE ./_package/LICENSE
+
+    - name: 'Upload Package'
+      uses: actions/upload-artifact@v7
+      with:
+        name: Jazz2_Xbox360
+        path: ./_package/

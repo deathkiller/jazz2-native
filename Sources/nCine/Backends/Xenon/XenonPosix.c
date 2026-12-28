@@ -29,11 +29,15 @@ static int Fail(int error)
 }
 
 /*
- * libxenon has these two, but `lstat()` always fails and `access()` fails for everything except `R_OK`, so all calls are
- * redirected here by the linker (`--wrap`)
+ * libxenon has these too, so all calls are redirected here by the linker (`--wrap`):
+ *  - `lstat()` always fails and `access()` fails for everything except `R_OK`
+ *  - `clock_gettime()` and `clock_getres()` are there only since December 2026, and the first one asks the system management
+ *    controller for the time on every call
  */
 int __wrap_access(const char* path, int mode);
 int __wrap_lstat(const char* path, struct stat* sb);
+int __wrap_clock_gettime(clockid_t clock, struct timespec* ts);
+int __wrap_clock_getres(clockid_t clock, struct timespec* ts);
 
 int __wrap_access(const char* path, int mode)
 {
@@ -180,7 +184,7 @@ static uint64_t GetMonotonicNanoseconds(void)
 		((ticks % PPC_TIMEBASE_FREQ) * NANOSECONDS_PER_SECOND) / PPC_TIMEBASE_FREQ;
 }
 
-int clock_gettime(clockid_t clock, struct timespec* ts)
+int __wrap_clock_gettime(clockid_t clock, struct timespec* ts)
 {
 	uint64_t now = GetMonotonicNanoseconds();
 	if (clock == CLOCK_REALTIME) {
@@ -200,7 +204,7 @@ int clock_gettime(clockid_t clock, struct timespec* ts)
 	return 0;
 }
 
-int clock_getres(clockid_t clock, struct timespec* ts)
+int __wrap_clock_getres(clockid_t clock, struct timespec* ts)
 {
 	(void)clock;
 	if (ts != NULL) {

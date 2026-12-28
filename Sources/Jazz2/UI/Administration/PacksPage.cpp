@@ -235,9 +235,13 @@ namespace Jazz2::UI::Administration
 #if defined(DEATH_TARGET_ANDROID)
 				String home = fs::GetExternalStorage();
 				String downloads = fs::CombinePath(home, "Download"_s);
-#else
+#elif defined(DEATH_TARGET_WINDOWS) || defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_EMSCRIPTEN) || \
+	defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
 				String home = fs::GetHomeDirectory();
 				String downloads = fs::CombinePath(home, "Downloads"_s);
+#else
+				// The consoles have no home folder and don't even link what looks it up (see DocumentFiles)
+				String home, downloads;
 #endif
 				if (!home.empty()) {
 					if (fs::DirectoryExists(downloads)) {

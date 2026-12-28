@@ -257,7 +257,11 @@ void XboxGlInterleavedArrays(GLenum format, GLsizei stride, const GLvoid* pointe
 	const GLubyte* const base = (const GLubyte*)pointer;
 	glEnableClientState(GL_VERTEX_ARRAY);
 	glEnableClientState(GL_COLOR_ARRAY);
-	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+	// If it's already enabled, pbgl writes behind its list of arrays instead, which is where it has the flags of the first
+	// texture unit. Texturing couldn't be disabled then and everything without a texture was drawn with the last one.
+	if (!pbgl.tex[pbgl.active_tex_cl].varray.enabled) {
+		glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+	}
 	glTexCoordPointer(2, GL_FLOAT, stride, base);
 	glColorPointer(4, GL_UNSIGNED_BYTE, stride, base + 2 * sizeof(GLfloat));
 	glVertexPointer(3, GL_FLOAT, stride, base + 3 * sizeof(GLfloat));

@@ -108,7 +108,7 @@ Pick the profile by the cinematics:
 
 `--target=` | For | Cinematics
 ----------- | --- | ----------
-`console` | Every console except the Dreamcast and the GameCube @m_span{m-text m-dim} (`wii` and `psp` are aliases) @m_endspan | Original `.j2v` files copied unchanged
+`console` | Every console except the Dreamcast and the GameCube @m_span{m-text m-dim} (`wii`, `psp` and `xbox` are aliases, the last one leaves out the texts of the level editor) @m_endspan | Original `.j2v` files copied unchanged
 `dreamcast` | @ref consoles-dreamcast "Sega Dreamcast" | Re-encoded into @ref Jazz2::VideoFormat @m_span{m-text m-dim} (LZ4 block per frame, since the SH-4 cannot inflate the original in time) @m_endspan
 `gamecube` | @ref consoles-gamecube "Nintendo GameCube" | Re-encoded the same way @m_span{m-text m-dim} (the original's interleaved streams cannot be read from disc fast enough) @m_endspan
 
@@ -2317,18 +2317,30 @@ The original Xbox, built with <a href="https://github.com/XboxDev/nxdk">nxdk</a>
 640x480. It runs on a single thread, and there is no online multiplayer, no level editor and no level scripts.
 
 @code{.sh}
-export NXDK_DIR=<path-to-nxdk>
+# 1. Build nxdk, it isn't optimized by default
+git clone --recursive https://github.com/XboxDev/nxdk.git
+cd nxdk
+eval "$(./bin/activate -s)"     # Sets NXDK_DIR and PATH
+make -j4 NXDK_ONLY=y CFLAGS=-O2 CXXFLAGS=-O2
+make NXDK_ONLY=y tools
+
+# 2. Build the game in the same shell, from the directory of this repository
 cmake -B ./build/xbox/ -G Ninja -D CMAKE_BUILD_TYPE=Release \
-    -D CMAKE_TOOLCHAIN_FILE=./cmake/toolchains/xbox.cmake
+    -D CMAKE_TOOLCHAIN_FILE=./cmake/toolchains/xbox.cmake \
+    -D NCINE_CONTENT_DIR=<absolute path to ConsoleContent>
 ninja -C ./build/xbox/
 @endcode
 
 @m_class{m-noindent}
 
-nxdk has to be built beforehand, including its tools, preferably with @cpp "make NXDK_ONLY=y CFLAGS=-O2 CXXFLAGS=-O2" @ce,
-because it isn't optimized by default. The result is `jazz2.iso` @m_span{m-text m-dim} (for
-<b>xemu</b> or a disc) @m_endspan and `dist/`, which can be copied to the hard disk of the console. Put the
-original game into `Source/` next to `default.xbe`, or into @cpp "E:/Jazz2/Source/" @ce.
+The content is prepared with the `xbox` profile @m_span{m-text m-dim} (`console` without the texts of the level editor)
+@m_endspan, see @ref consoles-common-content. It can be also put into an image that is already built, see
+@ref asset-packer-swap-content. The result is `jazz2.iso`
+@m_span{m-text m-dim} (for <b>xemu</b> or a disc) @m_endspan and `dist/`, which can be copied to the hard disk of the
+console. Without @cpp "NCINE_CONTENT_DIR" @ce, the image doesn't contain the original game and it has to be in `Source/`
+next to `default.xbe`, or in @cpp "E:/Jazz2/Source/" @ce.
+
+Clang 19.x to 20.1.2 shouldn't be used, `nxdk` warns that it can generate broken code.
 
 nxdk builds for a Windows ABI and has to define `_WIN32`, but the console has only a small part of the Windows API. The
 code must not mistake it for Windows, so:
@@ -2440,6 +2452,9 @@ Workflow | Container image | Artifact
 `ps2.yml` | `ps2dev/ps2dev` | `Jazz2.iso` + `Jazz2.elf` @m_span{m-text m-dim} (for PCSX2's `-elf`) @m_endspan
 `vita.yml` | `vitasdk/vitasdk` | `Jazz2.vpk`
 `switch.yml` | `devkitpro/devkita64` | `Jazz2.nro`
+`switch2.yml` | `devkitpro/devkita64` @m_span{m-text m-dim} (installs libounce and OunceVK, SDL3 is built in the job and cached) @m_endspan | `Jazz2.nro`
+`xbox.yml` | none @m_span{m-text m-dim} (Clang of the runner, nxdk is built in the job and cached) @m_endspan | `Jazz2.iso` + the `Jazz2/` tree with `default.xbe`
+`xbox360.yml` | `free60/libxenon` @m_span{m-text m-dim} (installs CMake) @m_endspan | the USB drive tree with `xenon.elf`
 
 @m_class{m-noindent}
 

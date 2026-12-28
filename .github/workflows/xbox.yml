@@ -1,0 +1,89 @@
+name: 'Xbox'
+
+on:
+  push:
+    branches:
+      - 'master'
+  pull_request:
+    types: [ opened, synchronize ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  Build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - BuildType: Release
+
+    # The original Xbox, not to be confused with Xbox One and newer, which are covered by "uwp.yml"
+    runs-on: 'ubuntu-24.04' # nxdk doesn't work reliably with Clang 19.x to 20.1.2, this one has 18
+
+    env:
+      NXDK_DIR: /home/runner/nxdk
+      # Pinned to the revision the game is developed and tested against - the libraries lost their "lib" prefix
+      # in this one and the project's toolchain file expects the new names
+      NXDK_COMMIT: 112f0f4a52076a6db1f8f67c6ca7b118cc9341e9
+
+    steps:
+    - name: 'Checkout Repository'
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: 'Install Dependencies'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang lld llvm ninja-build
+
+    - name: 'Cache nxdk'
+      id: cache-nxdk
+      uses: actions/cache@v4
+      with:
+        path: /home/runner/nxdk
+        key: nxdk-${{ env.NXDK_COMMIT }}
+
+    - name: 'Build nxdk'
+      if: steps.cache-nxdk.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        git init "${NXDK_DIR}"
+        cd "${NXDK_DIR}"
+        git remote add origin https://github.com/XboxDev/nxdk.git
+        git fetch --depth 1 origin ${NXDK_COMMIT}
+        git checkout FETCH_HEAD
+        git submodule update --init --recursive --depth 1
+        # It isn't optimized by default. Of the tools, only the ones that create the executable and the disc image are
+        # needed, the shader compilers would also need flex and bison.
+        export PATH="${NXDK_DIR}/bin:${PATH}"
+        make -j $(nproc) NXDK_ONLY=y CFLAGS=-O2 CXXFLAGS=-O2
+        make -j $(nproc) NXDK_ONLY=y cxbe extract-xiso
+
+    - name: 'Configure CMake'
+      run: |
+        rm -f ./Content/Translations/*.po
+
+        git config --global --add safe.directory '*'
+        cmake -B ./_build/ -G Ninja -D CMAKE_BUILD_TYPE=${{ matrix.BuildType }} -D CMAKE_TOOLCHAIN_FILE=./cmake/toolchains/xbox.cmake
+
+    - name: 'Build'
+      run: |
+        ninja -C ./_build/
+
+    - name: 'Create Package'
+      run: |
+        # The disc image is for emulators or a disc, the "Jazz2" directory can be copied to the hard disk of the console
+        mkdir ./_package/
+        cp -f ./_build/jazz2.iso ./_package/Jazz2.iso
+        cp -r ./_build/dist/. ./_package/Jazz2/
+        cp -f ./LICENSE ./_package/LICENSE
+
+    - name: 'Upload Package'
+      uses: actions/upload-artifact@v7
+      with:
+        name: Jazz2_Xbox
+        path: ./_package/

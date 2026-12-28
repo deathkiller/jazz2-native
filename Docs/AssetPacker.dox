@@ -26,8 +26,8 @@ editable, and re-encodes `.j2v` cinematics into the game's own @ref Jazz2::Video
     @cpp "build/Utilities/AssetPacker/AssetPacker" @ce. `NCINE_BUILD_GAME=OFF` builds only the
     offline tools.
 -   With Emscripten it builds the web version: a WebAssembly module with the repository's `Content`
-    baked in and a page that swaps the content of a Nintendo 64, Dreamcast, PlayStation 2 or GameCube
-    image, or of a ZIP archive of the MS-DOS build, in the browser, using the user's own copy of the original game
+    baked in and a page that swaps the content of a Nintendo 64, Dreamcast, PlayStation 2, GameCube
+    or Xbox image, or of a ZIP archive of the MS-DOS build, in the browser, using the user's own copy of the original game
     (`swap-content --source=`, see @ref asset-packer-swap-content):
 
 @code{.sh}
@@ -86,13 +86,13 @@ Without a command, `convert` is assumed.
 -   `convert-music <source .j2b> <target .xm>` --- Translates a Galaxy Music System module into a
     FastTracker II module (the first half of what `--target=n64` does to music)
 -   `swap-content <source image> [<target image>] --content=<dir>` --- Replaces the `Content` of a
-    built Dreamcast `.cdi`, PlayStation 2 `.iso`, GameCube `.iso`, Nintendo 64 `.z64` or a `.zip` of the
-    MS-DOS build, keeping its bootstrap and executable. Without a target the image is rewritten in place
+    built Dreamcast `.cdi`, PlayStation 2 `.iso`, GameCube `.iso`, Xbox `.iso`, Nintendo 64 `.z64` or a `.zip` of
+    the MS-DOS build, keeping its bootstrap and executable. Without a target the image is rewritten in place
 -   `swap-content <source image> [<target image>] --source=<dir> [--content=<dir>] [options]` ---
     The same, converting the original files first for the image's console: `.z64` is `n64`, a
-    DiscJuggler `.cdi` `dreamcast`, an image with a GameCube disc header `gamecube`, a ZIP archive with
-    the MS-DOS build `dos`, anything else `ps2`, unless `--target=` says otherwise. `--content=` and the `convert` options apply as for
-    `convert`
+    DiscJuggler `.cdi` `dreamcast`, an image with a GameCube disc header `gamecube`, one with the file
+    system of the Xbox `xbox`, a ZIP archive with the MS-DOS build `dos`, anything else `ps2`, unless `--target=`
+    says otherwise. `--content=` and the `convert` options apply as for `convert`
 -   `create-image <executable .dol> <target .iso> --content=<dir> --apploader=<file> [--target=gamecube]
     [--game-id=<id>] [--title=<name>]` --- Makes a bootable GameCube disc image (see
     @ref asset-packer-gamecube). `--game-id=` is the six-character game + maker code (default
@@ -365,9 +365,9 @@ drawing garbage --- rebuild the tree for that target, or the target with `NCINE_
 
 @section asset-packer-swap-content Replacing the content of a disc image
 
-The Dreamcast, PlayStation 2 and GameCube boot from read-only discs whose content is baked in at build
-time @m_span{m-text m-dim} (see @ref consoles-dreamcast-content, @ref consoles-ps2-content and
-@ref consoles-gamecube-disc) @m_endspan. `swap-content` opens a finished image (or Nintendo 64 ROM),
+The Dreamcast, PlayStation 2, GameCube and Xbox boot from read-only discs whose content is baked in at build
+time @m_span{m-text m-dim} (see @ref consoles-dreamcast-content, @ref consoles-ps2-content,
+@ref consoles-gamecube-disc and @ref consoles-xbox) @m_endspan. `swap-content` opens a finished image (or Nintendo 64 ROM),
 keeps everything except `Content`, and writes it back around a new one --- no console toolchain needed.
 
 @code{.sh}
@@ -382,6 +382,9 @@ AssetPacker swap-content ./jazz2.z64 --content=./build/ConsoleContentN64
 
 AssetPacker convert ./build/ConsoleContentGameCube --source=<original Jazz Jackrabbit 2> --content=./Content --target=gamecube
 AssetPacker swap-content ./Jazz2.iso --content=./build/ConsoleContentGameCube
+
+AssetPacker convert ./build/ConsoleContentXbox --source=<original Jazz Jackrabbit 2> --content=./Content --target=xbox
+AssetPacker swap-content ./jazz2.iso --content=./build/ConsoleContentXbox
 
 AssetPacker convert ./build/DosContent --source=<original Jazz Jackrabbit 2> --content=./Content --target=dos
 AssetPacker swap-content ./Jazz2_DOS.zip --content=./build/DosContent
@@ -411,6 +414,7 @@ Image                | Kept
 Dreamcast `.cdi`     | `IP.BIN` (32 KB: bootstrap, licence screen, serial number, title) and `1ST_READ.BIN`, still scrambled
 PlayStation 2 `.iso` | `SYSTEM.CNF`, the executable it names, the `.IRX` modules
 GameCube `.iso`      | Disc header and apploader (first 32 KB) and `Jazz2.dol` --- which moves, and the header's pointer to it is updated
+Xbox `.iso`          | Everything in front of the file system and every file but those under `Content` (`default.xbe`)
 Nintendo 64 `.z64`   | Header (save type, accessories), bootcode, executable and its symbol table
 MS-DOS `.zip`        | Every file but those under `Content` next to the executable (the executable, `CWSDPMI.EXE`, anything else), compressed again
 
@@ -449,6 +453,11 @@ The volume matches what `mkdcdisc` writes:
 A `.cdi` keeps its length when the new content fits. Otherwise the track grows and the descriptor's three
 length fields and the disc length are adjusted. A disc exceeding an 80-minute CD is still written, with a
 warning. A plain `.iso` is always sized to its content.
+
+An Xbox `.iso` isn't an ISO 9660 volume (@ref Jazz2::AssetPacker::XboxDiscImage). Its file system, XDVDFS, begins at
+0x10000 with `MICROSOFT*XBOX*MEDIA`, which is how the image is told, and every directory in it is a binary search tree
+of names ordered without regard to case. It's written the way `extract-xiso` of nxdk does it when the game is built. An
+image of a retail disc, where the file system begins further on, isn't supported.
 
 @m_class{m-block m-info}
 
@@ -554,6 +563,7 @@ PSP, Wii           | `psp`, `wii`             | Could convert an installation in
 PlayStation 2      | `ps2`                    | <b>Required</b>. Cinematics re-encoded at 320×240, LZ4 images. A `console` tree plays, but slower. Baked into an ISO (@ref consoles-ps2-content), or run from an SD card in an MX4SIO adapter (@ref consoles-ps2-storage)
 Nintendo 64        | `n64`                    | See @ref asset-packer-n64. A `console` tree boots without music. Baked into the ROM (@ref consoles-n64-content)
 PlayStation 3      | `console`                | Could convert, but slowly
+Xbox               | `xbox`                   | Same as `console`, without the texts of the level editor. Baked into a disc image, see @ref consoles-xbox. Replace later with @ref asset-packer-swap-content
 PS Vita, Switch, Wii U | none                 | Convert on first run. The tool only skips the wait
 MS-DOS             | `dos`                    | <b>Required</b>, the names have to be 8.3. See @ref dos-content
 Web                | `emscripten`             | Typically with `--shareware-only` for the public demo

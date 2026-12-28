@@ -1498,8 +1498,9 @@ else()
 	elseif(PLATFORM_XBOX360)
 		set_target_properties(${NCINE_APP} PROPERTIES SUFFIX ".elf")
 		target_link_libraries(${NCINE_APP} PRIVATE fat xenon m)
-		# Implementation of these two in libxenon doesn't work, see XenonPosix.c
-		target_link_options(${NCINE_APP} PRIVATE "LINKER:--wrap=access" "LINKER:--wrap=lstat")
+		# Implementation of these in libxenon doesn't work or is slow, see XenonPosix.c
+		target_link_options(${NCINE_APP} PRIVATE "LINKER:--wrap=access" "LINKER:--wrap=lstat"
+			"LINKER:--wrap=clock_gettime" "LINKER:--wrap=clock_getres")
 
 		# XeLL starts "xenon.elf" from the root of a USB drive. The segments have to be moved to the addresses they have
 		# with the address translation of XeLL, the same as "rules" of libxenon do. The game looks for its data in
