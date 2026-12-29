@@ -694,6 +694,8 @@ namespace Jazz2::Tiles
 			Either vertical tolerance can be negative to move that edge of the box past `y` to the other side.
 		*/
 		SuspendType GetTileSuspendState(float x, float y, float toleranceX, float toleranceUp, float toleranceDown, Vector2f& snapOffset);
+		/** @brief Returns the frame of the destructible animation a given tile is at, -1 if it isn't destructible */
+		std::int32_t GetDestructibleTileFrame(std::int32_t tx, std::int32_t ty) const;
 		/** @brief Advances destructible animation of a given tile */
 		bool AdvanceDestructibleTileAnimation(std::int32_t tx, std::int32_t ty, std::int32_t amount);
 
@@ -1085,8 +1087,8 @@ namespace Jazz2::Tiles
 
 		/** @brief Creates a checkpoint for eventual rollback */
 		void CreateCheckpointForRollback();
-		/** @brief Rolls back to the last checkpoint */
-		void RollbackToCheckpoint();
+		/** @brief Rolls back to the last checkpoint, @p keepsSetTiles leaves the tiles changed by @ref SetTile() as they are */
+		void RollbackToCheckpoint(bool keepsSetTiles = false);
 
 		/**
 		 * @brief Initializes tile map state from a stream
@@ -1710,6 +1712,7 @@ namespace Jazz2::Tiles
 
 		bool AdvanceDestructibleTileAnimation(LayerTile& tile, std::int32_t tx, std::int32_t ty, std::int32_t& amount, StringView soundName);
 		void AdvanceCollapsingTileTimers(float timeMult);
+		void AdvanceCollapsingTiles();
 		void SetTileDestructibleEventParams(LayerTile& tile, TileDestructType type, std::uint16_t tileParams);
 		std::int32_t GetTileDestructibleFrameCount(const LayerTile& tile);
 

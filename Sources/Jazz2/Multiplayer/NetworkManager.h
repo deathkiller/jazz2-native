@@ -213,6 +213,8 @@ namespace Jazz2::Multiplayer
 		bool HasLostConnection() const;
 		/** @brief Clears the restorable state of all retained disconnected peers (e.g., when a new round starts) */
 		void ClearDisconnectedPeerStates();
+		/** @brief Clears the points of all retained disconnected peers, when they start from zero for everybody */
+		void ClearDisconnectedPeerPoints();
 
 		/**
 		 * @brief Remembers the suspicion of cheating of a player, so it doesn't get rid of it by connecting again
@@ -243,8 +245,16 @@ namespace Jazz2::Multiplayer
 		void DiscardNextRoundOptions();
 		/** @brief Returns the rules the next round would have, or `nullptr` if they don't differ from the running one */
 		const RoundOptions* GetNextRoundOptions() const;
-		/** @brief Reloads server configuration from the source file, returns `false` if it can't be read and the current one stays */
-		bool RefreshServerConfiguration();
+		/** @brief What a reloaded configuration means for the running round, see @ref RefreshServerConfiguration() */
+		enum class RefreshResult {
+			Failed,			/**< The files can't be read, the current configuration stays */
+			RoundUnchanged,	/**< The rules of the round are the same */
+			RoundChanged,	/**< The round has other rules */
+			RoundRemoved	/**< The round isn't in the playlist anymore, the one after it comes next */
+		};
+
+		/** @brief Reloads server configuration from the source file */
+		RefreshResult RefreshServerConfiguration();
 		/**
 		 * @brief Changes admins, the whitelist or bans in the configuration file and applies them right away
 		 *
@@ -475,7 +485,9 @@ namespace Jazz2::Multiplayer
 		// Loads the files again, returns `nullptr` if anything of what the current configuration holds could be lost
 		std::shared_ptr<SavedConfiguration> ReloadConfigurationFiles() const;
 		// Changes the running configuration, returns whether the rules of the running round would be different
-		bool ApplySavedConfiguration(std::shared_ptr<SavedConfiguration>&& saved, ReloadScope scope);
+		bool ApplySavedConfiguration(std::shared_ptr<SavedConfiguration>&& saved, ReloadScope scope, bool* isEntryFound = nullptr);
+		// Replaces the variables of the welcome message
+		static String FillWelcomeMessage(StringView value, StringView serverName);
 		// Loads the configuration, the default one if the files can't be read, returns `false` then
 		static bool LoadSavedConfiguration(StringView path, SavedConfiguration& saved, ArrayView<const AdminGroup> knownGroups);
 		// Puts a reloaded playlist into the running configuration, so that the running entry stays the running one if it's still there

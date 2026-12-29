@@ -108,6 +108,55 @@ namespace Jazz2::Scripting
 			{ "jjPLAYER"_s, "timerFunction"_s, CallType::NamedFunction, PlayerMoveFlags::None }
 		};
 
+		struct StateFunction
+		{
+			StringView ObjectName;
+			StringView Name;
+			PlayerStateFlags Flags;
+		};
+
+		constexpr StateFunction StateFunctions[] = {
+			{ "jjPLAYER"_s, "set_ammo"_s, PlayerStateFlags::Ammo },
+			{ "jjPLAYER"_s, "set_powerup"_s, PlayerStateFlags::Upgrades },
+			{ "jjPLAYER"_s, "set_fastfire"_s, PlayerStateFlags::Upgrades },
+			// A health of 0 kills the player
+			{ "jjPLAYER"_s, "set_health"_s, PlayerStateFlags::Health | PlayerStateFlags::Damage },
+			{ "jjPLAYER"_s, "set_lives"_s, PlayerStateFlags::Lives },
+			{ "jjPLAYER"_s, "set_score"_s, PlayerStateFlags::Treasure },
+			{ "jjPLAYER"_s, "set_scoreDisplayed"_s, PlayerStateFlags::Treasure },
+			{ "jjPLAYER"_s, "setScore"_s, PlayerStateFlags::Treasure },
+			{ "jjPLAYER"_s, "set_coins"_s, PlayerStateFlags::Treasure },
+			{ "jjPLAYER"_s, "testForCoins"_s, PlayerStateFlags::Treasure },
+			{ "jjPLAYER"_s, "set_gems"_s, PlayerStateFlags::Treasure },
+			{ "jjPLAYER"_s, "testForGems"_s, PlayerStateFlags::Treasure },
+			{ "jjPLAYER"_s, "set_food"_s, PlayerStateFlags::Treasure },
+			{ "jjPLAYER"_s, "set_shieldType"_s, PlayerStateFlags::Shield },
+			{ "jjPLAYER"_s, "set_shieldTime"_s, PlayerStateFlags::Shield },
+			{ "jjPLAYER"_s, "set_invincibility"_s, PlayerStateFlags::Invulnerability },
+			{ "jjPLAYER"_s, "set_blink"_s, PlayerStateFlags::Invulnerability },
+			{ "jjPLAYER"_s, "extendInvincibility"_s, PlayerStateFlags::Invulnerability },
+			{ "jjPLAYER"_s, "startSugarRush"_s, PlayerStateFlags::Invulnerability },
+			{ "jjPLAYER"_s, "set_frozen"_s, PlayerStateFlags::Frozen },
+			{ "jjPLAYER"_s, "freeze"_s, PlayerStateFlags::Frozen },
+			{ "jjPLAYER"_s, "morph"_s, PlayerStateFlags::Character },
+			{ "jjPLAYER"_s, "morphTo"_s, PlayerStateFlags::Character },
+			{ "jjPLAYER"_s, "revertMorph"_s, PlayerStateFlags::Character },
+			{ "jjPLAYER"_s, "set_charOrig"_s, PlayerStateFlags::Character },
+			{ "jjPLAYER"_s, "set_fly"_s, PlayerStateFlags::Character },
+			{ "jjPLAYER"_s, "set_invisibility"_s, PlayerStateFlags::Visibility },
+			{ "jjPLAYER"_s, "set_spriteMode"_s, PlayerStateFlags::Visibility },
+			{ "jjPLAYER"_s, "set_spriteParam"_s, PlayerStateFlags::Visibility },
+			{ "jjPLAYER"_s, "hurt"_s, PlayerStateFlags::Damage },
+			{ "jjPLAYER"_s, "kill"_s, PlayerStateFlags::Damage },
+			{ {}, "get_jjPlayers"_s, PlayerStateFlags::Others },
+			{ {}, "jjPlayersWithClientID"_s, PlayerStateFlags::Others },
+			{ "Player"_s, "set_Score"_s, PlayerStateFlags::Treasure },
+			{ "Player"_s, "set_WeaponAmmo"_s, PlayerStateFlags::Ammo },
+			{ "Player"_s, "DecreaseHealth"_s, PlayerStateFlags::Health },
+			{ "Player"_s, "MorphTo"_s, PlayerStateFlags::Character },
+			{ "Player"_s, "MorphRevert"_s, PlayerStateFlags::Character }
+		};
+
 		// Not functions, so these are recognized by an access to the memory of the object
 		constexpr StringView MovingProperties[] = { "jumpStrength"_s, "helicopterElapsed"_s };
 
@@ -134,6 +183,7 @@ namespace Jazz2::Scripting
 		{
 			asIScriptFunction* Function = nullptr;
 			PlayerMoveFlags Flags = PlayerMoveFlags::None;
+			PlayerStateFlags StateFlags = PlayerStateFlags::None;
 			SmallVector<PlayerMoveTarget, 0> Targets;
 			// Indices of all functions this one can call
 			SmallVector<std::int32_t, 0> Calls;
@@ -168,6 +218,7 @@ namespace Jazz2::Scripting
 				}
 				PlayerMoves result = CollectSources();
 				UpdateRepeatability(result);
+				UpdateLocalState(result);
 				return result;
 			}
 
@@ -314,6 +365,18 @@ namespace Jazz2::Scripting
 				return false;
 			}
 
+			static PlayerStateFlags GetStateFlags(asIScriptFunction* func)
+			{
+				StringView objectName = func->GetObjectName();
+				StringView name = func->GetName();
+				for (const auto& item : StateFunctions) {
+					if (item.Name == name && item.ObjectName == objectName) {
+						return item.Flags;
+					}
+				}
+				return PlayerStateFlags::None;
+			}
+
 			static void AddTarget(FunctionInfo& info, TargetType type, float x, float y)
 			{
 				PlayerMoveTarget target = { type, x, y };
@@ -352,6 +415,7 @@ namespace Jazz2::Scripting
 				}
 				if (func->GetFuncType() == asFUNC_SYSTEM) {
 					info.HasUnknownInputs |= IsUnknownFunction(func);
+					info.StateFlags |= GetStateFlags(func);
 					if (const CalledFunction* called = FindCalledFunction(func)) {
 						// Its parameters aren't known then, and neither is when it's called
 						info.Flags |= called->Flags;
@@ -392,6 +456,7 @@ namespace Jazz2::Scripting
 			{
 				const CalledFunction* called = FindCalledFunction(func);
 				info.HasUnknownInputs |= IsUnknownFunction(func);
+				info.StateFlags |= GetStateFlags(func);
 				info.AddsObjects |= (called != nullptr && called->Type == CallType::AddObject);
 				if (called == nullptr) {
 					return;
@@ -865,6 +930,40 @@ namespace Jazz2::Scripting
 						if (info.AddsObjects && behaviorsChangePosition) {
 							// The object can be only on the client, so the server doesn't run it
 							result.CanBeRepeated = false;
+						}
+					}
+				}
+			}
+
+			// Everything that runs on the machine of the player, only the server runs the behaviors of objects and `onObjectHit()`
+			void UpdateLocalState(PlayerMoves& result) const
+			{
+				SmallVector<bool, 0> isVisited;
+				isVisited.resize(_functions.size(), false);
+				SmallVector<std::int32_t, 32> queue;
+				auto add = [&](std::int32_t index) {
+					if (!isVisited[index]) {
+						isVisited[index] = true;
+						queue.push_back(index);
+					}
+				};
+				for (std::size_t i = 0; i < _functions.size(); i++) {
+					const FunctionInfo& info = _functions[i];
+					if (info.Function->GetObjectType() != nullptr || IsBehavior(info) || info.Function->GetName() == "onObjectHit"_s) {
+						continue;
+					}
+					if (info.IsRoot || info.CallbackId != PlayerMoveSource::AnyTime || (_callsByName && CanBeCalledByName(info.Function))) {
+						add(std::int32_t(i));
+					}
+				}
+				while (!queue.empty()) {
+					const FunctionInfo& info = _functions[queue.back()];
+					queue.pop_back();
+					result.LocalState |= info.StateFlags;
+					for (std::int32_t index : info.Calls) {
+						// Methods of a class with a behavior can be called by the rest of the script too
+						if (_functions[index].Function->GetObjectType() != nullptr || !IsBehavior(_functions[index])) {
+							add(index);
 						}
 					}
 				}

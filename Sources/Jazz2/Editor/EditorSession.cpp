@@ -41,6 +41,10 @@ namespace Jazz2::Editor
 
 	EditorSession::~EditorSession()
 	{
+		if (_history != nullptr) {
+			// Changes that were neither saved nor thrown away are offered the next time
+			_files->SaveRecoveryCopyNow();
+		}
 		_files->ReleaseLock();
 		_settings.Tool = std::int32_t(_tools->GetChosenType());
 		_settings.PickerEvents = (_pickerPanel == PickerPanel::Events);
@@ -65,9 +69,7 @@ namespace Jazz2::Editor
 		String fullPath, levelName, filePath;
 		if (!editorInit.FilePath.empty()) {
 			fullPath = editorInit.FilePath;
-			String fileName = fs::GetFileNameWithoutExtension(fullPath);
-			StringUtils::lowercaseInPlace(fileName);
-			levelName = "unknown/"_s + fileName;
+			levelName = MakeLevelName(fullPath);
 		} else if (!editorInit.LevelName.empty()) {
 			levelName = editorInit.LevelName;
 			fullPath = resolver.FindContentFile(fs::CombinePath("Episodes"_s, String(fs::ToNativeSeparators(levelName) + ".j2l"_s)));
@@ -130,7 +132,7 @@ namespace Jazz2::Editor
 			filePath = fullPath;
 		}
 		// The recovery copy belongs to the file from now on
-		_files->SetFile(filePath, levelName);
+		_files->OnDocumentReplaced(filePath, levelName);
 
 		DocumentProblem problem;
 		if (!_document.Validate(&problem)) {
@@ -836,6 +838,24 @@ namespace Jazz2::Editor
 			_files->SaveRecoveryCopyNow();
 		}
 		_settings.Save();
+	}
+
+	bool EditorSession::OnQuitRequest()
+	{
+		if (_history == nullptr || !_history->IsDirty() || _surface == nullptr) {
+			return true;
+		}
+		if (!_playTest->IsEditing()) {
+			// While the level is played, the question couldn't be seen, there's a recovery copy then
+			if (!_files->IsRecoveryKept()) {
+				return true;
+			}
+			_playTest->Stop(false);
+		}
+		if (_quitQuestion == nullptr || !_surface->IsOverlayShown(_quitQuestion)) {
+			_quitQuestion = _files->ConfirmDiscard([]() { theApplication().Quit(); });
+		}
+		return false;
 	}
 
 	void EditorSession::OnKeyPressed(const KeyboardEvent& event)

@@ -76,6 +76,7 @@ namespace Jazz2::Editor
 #if defined(WITH_ANGELSCRIPT)
 namespace Jazz2::Scripting::Legacy
 {
+	class jjPLAYER;
 	class ScriptObjectHost;
 }
 #endif
@@ -166,6 +167,10 @@ namespace Jazz2::Actors
 		}
 		/** @brief Returns `true` if the override emits all lights instead of the object, see @ref OnEmitLights() */
 		virtual bool OwnsLights() const {
+			return false;
+		}
+		/** @brief Returns `true` if the lights of the override are those of @ref ActorState::Illuminated, clients make them themselves */
+		virtual bool IsIlluminated() const {
 			return false;
 		}
 		/** @brief Called when the object is out of reach of the players, returns `false` if the override handles it */
@@ -443,6 +448,8 @@ namespace Jazz2::Actors
 #if defined(WITH_ANGELSCRIPT)
 		// Drives objects by level script behaviors
 		friend class Jazz2::Scripting::Legacy::ScriptObjectHost;
+		// Reads how a player of another machine is shown
+		friend class Jazz2::Scripting::Legacy::jjPLAYER;
 #endif
 
 	public:
@@ -588,6 +595,8 @@ namespace Jazz2::Actors
 
 		/** @brief Adds the lights of the object and of its update override */
 		void EmitLights(SmallVectorImpl<LightEmitter>& lights);
+		/** @brief Adds the lights of the object and of its update override that have to be sent to clients, see @ref OnEmitRemotedLights() */
+		void EmitRemotedLights(SmallVectorImpl<LightEmitter>& lights);
 
 		/** @brief Returns `true` if the object was updated only in part the last time, see @ref OnUpdateOutOfView() */
 		bool IsAsleep() const noexcept {

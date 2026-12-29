@@ -40,7 +40,9 @@ Drawing hooks are called every frame for the view of each local player and get a
 - @ref onRoast() --- when a player dies
 - @ref onCheat() --- when a player enters a cheat code
 - @ref onLocalChat() --- when the local player says something in the chat
+- @ref onChat() --- when somebody else says something in the chat of a multiplayer game
 - @ref onReceive() --- when the script of another machine sends data in multiplayer, see @ref jjSendPacket()
+- @ref onGetPublicInterface() --- when a script asks for what the script offers to others, see @ref jjGetPublicInterface()
 
 A class implementing @ref jjBEHAVIORINTERFACE becomes a behavior of an object, the game then calls its
 @ref jjBEHAVIORINTERFACE::onBehave() method every tick, and optionally its @ref jjBEHAVIORINTERFACE::onDraw() and
@@ -50,12 +52,8 @@ A class implementing @ref jjBEHAVIORINTERFACE becomes a behavior of an object, t
 
 The following hooks of other games are never called, a script may define them, but they have no effect:
 
-- `onChat()` --- chat messages of other players
 - `onGameStart()`, `onGameStop()` --- starting and stopping of a multiplayer game
-- `onGetPublicInterface()` --- communication between scripts
 - `onHelp()` --- help pages
-- `onDrawGameModeHUD()` --- the game never draws this part of the HUD through a script
 
-@note A few hooks are called with less information than they could have, or not in all game modes, see
-@ref onRoast() and @ref onDrawScore().
+@note A few hooks are called with less information than they could have, see @ref onRoast() and @ref onLocalChat().
 */

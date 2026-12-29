@@ -272,6 +272,8 @@ namespace Jazz2
 
 		void BroadcastTriggeredEvent(Actors::ActorBase* initiator, EventType eventType, std::uint8_t* eventParams) override;
 		void BeginLevelChange(Actors::ActorBase* initiator, ExitType exitType, StringView nextLevel = {}) override;
+		/** @brief Called when the level script ends the level, the next one follows if @p nextLevel is empty */
+		virtual void HandleScriptLevelChange(ExitType exitType, StringView nextLevel);
 		bool CanTakeLevelExit(ExitType exitType, StringView nextLevel) const override;
 
 		void SendPacket(const Actors::ActorBase* self, ArrayView<const std::uint8_t> data) override;
@@ -385,6 +387,8 @@ namespace Jazz2
 		}
 		/** @brief Returns the part of the level the view of a given player shows, from its top left corner, the whole view without one */
 		Rectf GetCameraView(Actors::Player* player) const;
+		/** @brief Returns the player a given view is assigned to, or `nullptr` if there's none */
+		Actors::Player* GetPlayerOfView(const Viewport* view) const;
 
 		void OnAdvanceDestructibleTileAnimation(std::int32_t tx, std::int32_t ty, std::int32_t amount) override {}
 		void OnTileFrozen(std::int32_t x, std::int32_t y) override;
@@ -591,6 +595,7 @@ namespace Jazz2
 		std::unique_ptr<UI::InGameConsole> _console;
 		std::shared_ptr<UI::Menu::InGameMenu> _pauseMenu;
 		std::shared_ptr<Actors::Bosses::BossBase> _activeBoss;
+		std::int32_t _gamepadCount;
 		// The boss is defeated and gone, so the level ends in the next frame
 		bool _endsAfterBoss;
 		// Restored objects are being activated, their sounds are started afterwards only if they loop

@@ -8,6 +8,7 @@ namespace Jazz2::Scripting
 {
 	namespace Legacy
 	{
+		class jjCOLORMAP;
 		class jjPIXELMAP;
 
 		/**
@@ -97,6 +98,12 @@ namespace Jazz2::Scripting
 			 * collision (as bullets use); otherwise at least eight overlapping pixels are needed.
 			 */
 			bool doesCollide(std::int32_t xPos, std::int32_t yPos, std::int32_t direction, const jjANIMFRAME* frame2, std::int32_t xPos2, std::int32_t yPos2, std::int32_t direction2, bool always) const;
+			/**
+			 * @brief Makes the frame an emoji of the chat
+			 *
+			 * @partialsupport Currently not supported, always returns `false`.
+			 */
+			bool makeEmoji(const String& name) const;
 
 		private:
 			std::int32_t _refCount;
@@ -263,6 +270,10 @@ namespace Jazz2::Scripting
 			jjANIMSET* loadSheet(const jjPIXELMAP& sheet, std::uint32_t frameWidth, std::uint32_t frameHeight, std::uint32_t frameSpacingX,
 				std::uint32_t frameSpacingY, std::uint32_t startX, std::uint32_t startY, const CScriptArray& coldSpotYOffsets,
 				std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite);
+			/** @brief Loads 32-bit animations into this set from a sprite sheet, see @ref loadSheet() */
+			jjANIMSET* loadColorSheet(const jjCOLORMAP& sheet, std::uint32_t frameWidth, std::uint32_t frameHeight, std::uint32_t frameSpacingX,
+				std::uint32_t frameSpacingY, std::uint32_t startX, std::uint32_t startY, const CScriptArray& coldSpotYOffsets,
+				std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite);
 
 			/** @brief Index of the set's first animation in @ref jjAnimations, 0 if the set isn't loaded */
 			std::uint32_t firstAnim = 0;
@@ -281,6 +292,11 @@ namespace Jazz2::Scripting
 			bool _stateChanged;
 			// How many times a script loaded or allocated animations into the set, see AnimationTables::GetFrameLocation()
 			std::uint32_t _loadCount;
+
+			// Loads the animations of a sheet of palette indices, with `colors` as 32-bit ones, both are `width` × `height`
+			void LoadSheetFrames(const std::uint8_t* indices, const jjPALCOLOR* colors, std::uint32_t width, std::uint32_t height,
+				std::uint32_t frameWidth, std::uint32_t frameHeight, std::uint32_t frameSpacingX, std::uint32_t frameSpacingY, std::uint32_t startX,
+				std::uint32_t startY, const CScriptArray& coldSpotYOffsets, std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite);
 		};
 	}
 }

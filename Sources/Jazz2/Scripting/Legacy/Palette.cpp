@@ -111,7 +111,7 @@ namespace Jazz2::Scripting
 			return ClampChannel(l * 255.0f);
 		}
 
-		void jjPALCOLOR::swizzle(std::uint32_t redc, std::uint32_t greenc, std::uint32_t bluec) {
+		void jjPALCOLOR::swizzle(std::uint32_t redc, std::uint32_t greenc, std::uint32_t bluec, std::uint32_t alphac) {
 
 			std::uint8_t r = red;
 			std::uint8_t g = green;
@@ -129,10 +129,33 @@ namespace Jazz2::Scripting
 				case 0: blue = r; break;
 				case 1: blue = g; break;
 			}
+			switch (alphac) {
+				case 0: alpha = r; break;
+				case 1: alpha = g; break;
+				case 2: alpha = b; break;
+			}
 		}
 		void jjPALCOLOR::setHSL(std::int32_t hue, std::uint8_t sat, std::uint8_t light) {
 			// Hue wraps around the 0..255 range
 			HslToRgb((hue & 0xFF) / 255.0f, sat / 255.0f, light / 255.0f, red, green, blue);
+		}
+		std::uint8_t jjPALCOLOR::get_component(std::uint32_t component) const {
+			switch (component) {
+				case 0: return red;
+				case 1: return green;
+				case 2: return blue;
+				case 3: return alpha;
+				default: return 0;
+			}
+		}
+		std::uint8_t jjPALCOLOR::set_component(std::uint32_t component, std::uint8_t value) {
+			switch (component) {
+				case 0: red = value; break;
+				case 1: green = value; break;
+				case 2: blue = value; break;
+				case 3: alpha = value; break;
+			}
+			return value;
 		}
 
 		jjPALCOLOR& jjPALCOLOR::operator=(const jjPALCOLOR& other) {
@@ -498,7 +521,9 @@ namespace Jazz2::Scripting
 		engine->RegisterEnumValue("Component", "BLUE", 2);	///< Blue component
 		engine->RegisterEnumValue("Component", "ALPHA", 3);	///< Alpha component
 		engine->SetDefaultNamespace("");
-		engine->RegisterObjectMethod("jjPALCOLOR", "void swizzle(COLOR::Component red, COLOR::Component green, COLOR::Component blue)", asMETHOD(jjPALCOLOR, swizzle), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjPALCOLOR", "void swizzle(COLOR::Component red, COLOR::Component green, COLOR::Component blue, COLOR::Component alpha = COLOR::ALPHA)", asMETHOD(jjPALCOLOR, swizzle), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjPALCOLOR", "uint8 get_component(COLOR::Component) const", asMETHOD(jjPALCOLOR, get_component), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjPALCOLOR", "uint8 set_component(COLOR::Component, uint8)", asMETHOD(jjPALCOLOR, set_component), asCALL_THISCALL);
 
 		engine->RegisterObjectType("jjPAL", sizeof(jjPAL), asOBJ_REF);
 		engine->RegisterObjectBehaviour("jjPAL", asBEHAVE_FACTORY, "jjPAL@ f()", asFUNCTION(jjPAL::Create), asCALL_CDECL);

@@ -12,7 +12,7 @@ using namespace Jazz2::Tiles;
 namespace Jazz2::Actors::Bosses
 {
 	Bubba::Bubba()
-		: _state(State::Waiting), _ticks(0.0f), _tornadoSpeed(0.0f), _tornadoMoveTicks(0.0f), _fireballSpawned(false), _endText(0)
+		: _state(State::Waiting), _ticks(0.0f), _tornadoSpeed(0.0f), _tornadoMoveTicks(0.0f), _fireballSpawned(false), _tornadoNoisy(false), _endText(0)
 	{
 	}
 
@@ -27,8 +27,8 @@ namespace Jazz2::Actors::Bosses
 		_scoreValue = 4000;
 		_homePos = _pos;
 
-		// All movement is driven by the state machine, it passes through walls except for the landing
-		SetState(ActorState::CollideWithTilesetReduced | ActorState::ApplyGravitation, false);
+		// All movement is driven by the state machine, it passes through walls except for the landing, and it can't be hit before the fight
+		SetState(ActorState::CollideWithTilesetReduced | ActorState::ApplyGravitation | ActorState::CollideWithOtherActors, false);
 
 		async_await RequestMetadataAsync("Boss/Bubba"_s);
 		SetAnimation(AnimState::Idle);
@@ -60,6 +60,7 @@ namespace Jazz2::Actors::Bosses
 			SetHealthByDifficulty(HealthByDifficulty[GetDifficultyIndex()]);
 		}
 
+		SetState(ActorState::CollideWithOtherActors, true);
 		_homePos = _pos;
 		SetFacingLeft(false);
 		Decide();
@@ -106,10 +107,12 @@ namespace Jazz2::Actors::Bosses
 			return;
 		}
 
-		// The noise of a restored tornado starts again
-		if (_tornadoNoise == nullptr && (_state == State::TornadoWindUp || _state == State::TornadoMoving)) {
+		// The noise of a restored tornado starts again, once - a dedicated server gets no sound for it but its clients do
+		bool isTornado = (_state == State::TornadoWindUp || _state == State::TornadoMoving);
+		if (isTornado && !_tornadoNoisy) {
 			_tornadoNoise = PlaySfx("Tornado"_s);
 		}
+		_tornadoNoisy = isTornado;
 
 		float ticks = timeMult * TicksPerFrame;
 
@@ -328,6 +331,7 @@ namespace Jazz2::Actors::Bosses
 		_tornadoMoveTicks = (_tornadoTarget - _pos).Length() / speedPerTick;
 
 		_tornadoNoise = PlaySfx("Tornado"_s);
+		_tornadoNoisy = true;
 		SetTransition((AnimState)1073741830, false);
 	}
 

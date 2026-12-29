@@ -1,4 +1,5 @@
 #include "Announcement.h"
+#include "AccessEntry.h"
 
 #if defined(WITH_MULTIPLAYER)
 
@@ -109,7 +110,7 @@ namespace Jazz2::Multiplayer
 		if (value.Contains("Date"_s)) {
 			std::int32_t date[3];
 			if (!value.TryGet("Date"_s, text) || !TryReadNumbers(text.trimmed(), '-', date) || date[0] < 1970 ||
-				date[1] < 1 || date[1] > 12 || date[2] < 1 || date[2] > 31) {
+				date[1] < 1 || date[1] > 12 || date[2] < 1 || date[2] > GetDaysInMonth(date[0], date[1])) {
 				error = "\"Date\" has to be a date like \"2026-12-24\""_s;
 				return false;
 			}

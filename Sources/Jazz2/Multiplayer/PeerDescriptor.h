@@ -126,6 +126,8 @@ namespace Jazz2::Multiplayer
 		Vector2f SpawnPos;
 		/** @brief Server time in milliseconds until which the player can get back to @ref SpawnPos at once, the positions before it were still of the previous actor */
 		std::uint64_t SpawnReturnUntilMs = 0;
+		/** @brief Server time in milliseconds until which positions of the camera are ignored, the client sent them before it knew that it plays */
+		std::uint64_t CameraPosUntilMs = 0;
 		/** @brief Position the server moved the player to while the updates of the client are ignored, see @ref MpLevelHandler::SuspendPlayerUpdates() */
 		Vector2f SuspendedPos;
 		/** @brief Server time in milliseconds when the updates of the client started to be ignored */

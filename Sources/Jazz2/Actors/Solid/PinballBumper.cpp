@@ -106,13 +106,15 @@ namespace Jazz2::Actors::Solid
 
 					GiveScoreOnce(player);
 
-					// Resync the knockback to the owning client, otherwise remote players aren't affected in multiplayer
-					_levelHandler->HandlePlayerPushed(player);
+					// A client has its own copy of one from the event map, which pushes its player at once
+					if (!GetState(ActorState::IsCreatedFromEventMap)) {
+						_levelHandler->HandlePlayerPushed(player);
+					}
 				}
 				return true;
 			});
 
-			if (carrotPending) {
+			if (carrotPending && _levelHandler->IsServer()) {
 				std::uint8_t carrotParams[Events::EventSpawner::SpawnParamsSize] = { 0 };
 				std::shared_ptr<ActorBase> carrot = _levelHandler->EventSpawner()->SpawnEvent(EventType::Carrot, carrotParams,
 					ActorState::None, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - 10));
@@ -183,7 +185,9 @@ namespace Jazz2::Actors::Solid
 				player->SetState(ActorState::CanJump, false);
 				player->EndDamagingMove();
 			}
-			_levelHandler->HandlePlayerPushed(player);
+			if (!GetState(ActorState::IsCreatedFromEventMap)) {
+				_levelHandler->HandlePlayerPushed(player);
+			}
 
 			// The flash, the sound, the score and the carrot only once per hit
 			if (_cooldown <= 0.0f) {
@@ -197,7 +201,7 @@ namespace Jazz2::Actors::Solid
 			}
 		}
 
-		if (carrotPending) {
+		if (carrotPending && _levelHandler->IsServer()) {
 			std::uint8_t carrotParams[Events::EventSpawner::SpawnParamsSize] = { 0 };
 			std::shared_ptr<ActorBase> carrot = _levelHandler->EventSpawner()->SpawnEvent(EventType::Carrot, carrotParams,
 				ActorState::None, Vector3i((std::int32_t)_pos.X, (std::int32_t)_pos.Y, _renderer.GetLayer() - 10));

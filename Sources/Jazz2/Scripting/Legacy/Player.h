@@ -4,11 +4,17 @@
 
 #include "Canvas.h"
 #include "Objects.h"
-#include "../../WeaponDefinition.h"
 #include "../../LightEmitter.h"
+#include "../../PlayerType.h"
+#include "../../WeaponDefinition.h"
+
+#include <IO/Stream.h>
+
+using namespace Death::IO;
 
 namespace Jazz2::Scripting
 {
+	enum class PlayerStateFlags : std::uint16_t;
 	enum class ScriptPlayerChange : std::uint8_t;
 
 	namespace Legacy
@@ -174,7 +180,7 @@ namespace Jazz2::Scripting
 			bool startSugarRush(std::int32_t time);
 			/** @brief Returns how many hearts the player has left */
 			std::int8_t get_health() const;
-			/** @brief Sets how many hearts the player has left */
+			/** @brief Sets how many hearts the player has left, 0 kills the player, which takes no life then (unlike @ref kill()) */
 			std::int8_t set_health(std::int8_t value);
 
 			/**
@@ -343,9 +349,9 @@ namespace Jazz2::Scripting
 			 */
 			std::int32_t platform = 0;
 			/**
-			 * @brief Object ID of the flag the player carries
+			 * @brief Whether the player carries a flag of another team, 0 if it doesn't
 			 *
-			 * @partialsupport Currently always 0.
+			 * @partialsupport 1 while the player carries one, there's no object of the flag.
 			 */
 			std::int32_t flag = 0;
 			/**
@@ -568,7 +574,11 @@ namespace Jazz2::Scripting
 			 * player at once. @ref furGet() and @ref furSet() work with the four indices separately.
 			 */
 			std::uint32_t get_fur() const;
-			/** @brief Sets the player's fur colors packed into one number */
+			/**
+			 * @brief Sets the player's fur colors packed into one number
+			 *
+			 * @partialsupport In an online game, the other machines don't see it.
+			 */
 			std::uint32_t set_fur(std::uint32_t value);
 			/**
 			 * @brief Reads the player's four fur colors
@@ -580,6 +590,7 @@ namespace Jazz2::Scripting
 			 * @brief Changes the player's four fur colors
 			 *
 			 * Each argument is the palette index of one fur section. The player is recolored at once.
+			 * @partialsupport In an online game, the other machines don't see it.
 			 */
 			void setFur(std::uint8_t a, std::uint8_t b, std::uint8_t c, std::uint8_t d);
 
@@ -1052,6 +1063,10 @@ namespace Jazz2::Scripting
 			 * The game has no privileges of their own, an administrator (@ref get_isAdmin()) has every one.
 			 */
 			bool hasPrivilege(const String& privilege, std::uint32_t moduleID) const;
+			/** @brief Returns the icon shown next to the name of the player, always `null` @partialsupport */
+			jjANIMFRAME* iconGet() const;
+			/** @brief Shows an icon next to the name of the player (currently ignored) @partialsupport */
+			void iconSet(jjANIMFRAME* icon, std::uint8_t param, bool wide);
 
 			/**
 			 * @brief Returns whether the player touches the given object
@@ -1096,7 +1111,8 @@ namespace Jazz2::Scripting
 			/**
 			 * @brief Returns the sprite mode the player is drawn with
 			 *
-			 * A @ref SPRITE::Mode value, @ref SPRITE::NORMAL by default. @ref SPRITE::INVISIBLE hides the player.
+			 * A @ref SPRITE::Mode value, @ref SPRITE::PLAYER by default. @ref SPRITE::INVISIBLE hides the player. The mode the
+			 * script gives the player of its machine is seen by all players of an online game.
 			 * @partialsupport The game draws the player itself only in its own colors, in any other mode the level
 			 * draws its frame in that mode once per tick (as `jjDrawSprite()` would), following the player between ticks.
 			 */
@@ -1106,7 +1122,10 @@ namespace Jazz2::Scripting
 			/** @brief Hides the player while `onPlayerDraw()` of the script draws it in another frame */
 			void SetDrawnByScript(bool value);
 			/**
-			 * @brief Returns the parameter of the sprite mode, see @ref get_spriteMode() */
+			 * @brief Returns the parameter of the sprite mode, see @ref get_spriteMode()
+			 *
+			 * The number of the player by default, @ref SPRITE::PLAYER draws the player in the colors of its fur by it.
+			 */
 			std::uint8_t get_spriteParam() const;
 			/** @brief Sets the parameter of the sprite mode */
 			std::uint8_t set_spriteParam(std::uint8_t value);
@@ -1156,6 +1175,14 @@ namespace Jazz2::Scripting
 			void CatchUpSpeedChanges();
 			/** @brief Hands what the script changed of the plain properties over to the player, after each call of the script */
 			void ApplyScriptFields();
+			/** @brief On a client, starts to follow what the script changes of the state of the player the server has to know */
+			void BeginStateReport();
+			/** @brief Adds what changed since @ref BeginStateReport() to the next report, unless @p discard */
+			void EndStateReport(bool discard);
+			/** @brief Writes what the script changed since the last report, returns `false` if there's nothing the server has to know */
+			bool WriteStateReport(Stream& dest);
+			/** @brief On the server, takes over what the script changed on the client of the player, of what's in @p allowed */
+			void ApplyStateReport(Stream& src, PlayerStateFlags allowed);
 			/** @brief Shows the player pushing an object a behavior made solid, see @ref jjOBJ::beSolid() */
 			void SetPushingSolidObject();
 			/** @brief Takes the times of the laps the player finished, once per tick, see @ref get_lapTimes() */
@@ -1170,6 +1197,9 @@ namespace Jazz2::Scripting
 		private:
 			// Hands the update of a hidden player back to the player and adds the light a script gave it
 			class PlayerOverride;
+			// What the server is told of the player of a client, and what of it the script changed, see WriteStateReport()
+			enum class ReportedState : std::uint8_t;
+			struct StateReport;
 
 			LevelScriptLoader* _levelScriptLoader;
 			Actors::Player* _player;
@@ -1219,8 +1249,9 @@ namespace Jazz2::Scripting
 			// The object the player pushed in that tick, `platform` names it (see jjOBJ::beSolid())
 			std::int32_t _pushedObject = 0;
 			std::int32_t _pushedTick = INT32_MIN;
-			// SPRITE::NORMAL and its parameter (`_spriteParam`)
-			std::uint32_t _spriteMode = 0;
+			// `spriteMode` and `spriteParam` a script gave the player, -1 if it didn't
+			std::int32_t _spriteMode;
+			std::int32_t _spriteParam;
 			// `lightType` and `light` (`_light`), LIGHT::PLAYER with no size is the light of the game
 			std::uint32_t _lightType;
 			// What `onPlayerDraw()` changed of the light in this tick (with `_tickLight`), used instead of the above while
@@ -1234,7 +1265,6 @@ namespace Jazz2::Scripting
 			std::int32_t _lapTimeBest;
 			// The ammo JJ2+ shows of each weapon of `jjWEAPON::infinite`, the player has unlimited ammo of it
 			std::uint16_t _infiniteAmmo[std::int32_t(WeaponType::Count)] = {};
-			std::uint8_t _spriteParam = 0;
 			std::int8_t _light;
 			std::int8_t _tickLight;
 			bool _tickLightSet;
@@ -1252,24 +1282,44 @@ namespace Jazz2::Scripting
 			bool _drawnInMode;
 			// `invisibility`, the player isn't drawn
 			bool _invisible = false;
+			// The player is played on this machine, `isLocal` also if the server stands in for the one it's played on
+			bool _isOfThisMachine;
+			// `onPlayerDraw()` of the script draws the player without its name in this tick
+			bool _nameHidden;
 			// On a client, the number of a player of another machine it stands for, -1 for none (see GetRemoteActor())
 			std::int32_t _remotePlayerID;
 			// The fur a script gave a player that isn't in the game, and the row of the palette of it (-1 for none), scripts draw by it
 			std::uint32_t _absentFur;
 			std::int32_t _absentPaletteOffset;
+			// Made on a client once a script runs
+			std::unique_ptr<StateReport> _stateReport;
 
 			void ApplyYSpeed(float value);
+			// The client ID of the player of this client, which isn't in the level yet
+			void SyncAbsentLocalPlayer();
 			// Moves the player on the axis as if the speed set in a tick had moved it from the start of the tick
 			void CatchUpTickStart(std::int32_t axis);
 			// Returns the actor of the player of another machine it stands for, `nullptr` if it's none or not here
 			Actors::ActorBase* GetRemoteActor() const;
+			// Of a player of another machine as it's shown, in pixels per tick
+			Vector2f GetRemoteSpeed() const;
+			// Returns the character the player has now, also of a player of another machine
+			PlayerType GetCurrentPlayerType() const;
 			// On the server, tells the client of the player of a change a script made to it
 			void ForwardChange(ScriptPlayerChange change, float value);
 			void ForwardChange(ScriptPlayerChange change, std::int32_t value);
 			// On the server, sends what a script changed of a player to the client of it, the shield to everyone
-			enum class ForwardedState { WeaponAmmo, WeaponUpgrades, Score, Lives, Shield };
+			enum class ForwardedState { Health, WeaponAmmo, WeaponUpgrades, Score, Lives, Shield };
 			void ForwardState(ForwardedState state, std::int32_t weaponIndex = 0);
 			void ForwardSuckerTube(std::int32_t xSpeed, std::int32_t ySpeed, std::int32_t flags);
+			// The states of StateReport, a time is in frames
+			std::int32_t GetReportedState(ReportedState state) const;
+			void SetReportedState(ReportedState state, std::int32_t value);
+			// Tells the client what the state really is, if it differs from what it told the server
+			void ForwardReportedState(ReportedState state);
+			static PlayerStateFlags GetReportedStateFlag(ReportedState state);
+			// On a client, asks the server to hurt the player, returns whether it probably will (INT32_MAX kills)
+			bool RequestHurt(std::int32_t damage, bool forced, const jjPLAYER* attacker);
 			// Finds the animation of the original the player shows and the frame of it, false if it's none of them
 			bool FindShownFrame(std::uint32_t& anim, std::uint32_t& position, std::uint32_t& firstFrame) const;
 			// Returns the count of gems of a GEM::Color, `nullptr` if there's no such color or player
@@ -1279,6 +1329,8 @@ namespace Jazz2::Scripting
 			static void EmitPlayerLight(Actors::Player* player, std::uint32_t lightType, std::int8_t light, SmallVectorImpl<LightEmitter>& lights);
 			// Installs, updates or removes the override, the player is hidden while it's invisible or drawn by the script
 			void UpdateDrawOverride();
+			// The player leaves, the next one with its number looks as usual
+			void ResetLook();
 			// Whether the player draws itself in its sprite mode, other modes are drawn by DrawInSpriteMode()
 			bool IsSpriteModeDrawnByGame() const;
 
@@ -1584,7 +1636,8 @@ namespace Jazz2::Scripting
 	/**
 	 * @brief Returns the current player
 	 *
-	 * The first local player. Prefer @ref jjLocalPlayers or @ref jjPlayers, which work with more than one player.
+	 * The player whose callback is running, otherwise the first local one. Prefer the parameter of the callback,
+	 * @ref jjLocalPlayers or @ref jjPlayers.
 	 */
 	jjPLAYER* get_jjP();
 	/**

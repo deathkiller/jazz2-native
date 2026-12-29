@@ -124,6 +124,10 @@ namespace Jazz2
 		virtual bool CanPlayersCollide() const = 0;
 		/** @brief Returns level bounds including camera limits */
 		virtual Recti GetLevelBounds() const = 0;
+		/** @brief Returns the bounds a player is kept in, @ref GetLevelBounds() unless the limited view is of somebody else */
+		virtual Recti GetBoundsOfPlayer(Actors::Player* player) {
+			return GetLevelBounds();
+		}
 		/** @brief Returns number of elapsed frames */
 		virtual float GetElapsedFrames() const = 0;
 		/** @brief Returns current gravity force */

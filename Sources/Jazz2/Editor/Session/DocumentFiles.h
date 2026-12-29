@@ -18,6 +18,7 @@ namespace Jazz2
 
 namespace Jazz2::UI::Windows
 {
+	class Dialog;
 	struct FileRoot;
 }
 
@@ -50,8 +51,8 @@ namespace Jazz2::Editor
 		virtual void ReplaceDocument(LevelDocument&& document, StringView path, StringView levelName) = 0;
 		/** @brief Called when the script of the level changed on disk, a play-test kept to resume runs the old one */
 		virtual void OnScriptChanged() = 0;
-		/** @brief Loads a tile set of the level again, after another program changed it */
-		virtual void ReloadTileSet(StringView name) = 0;
+		/** @brief Loads a tile set of the level again, after another program changed it, returns `false` if it can't be read */
+		virtual bool ReloadTileSet(StringView name) = 0;
 	};
 
 	/**
@@ -109,10 +110,12 @@ namespace Jazz2::Editor
 		 * can't be read.
 		 */
 		bool RestoreRecoveryCopy(StringView recoveryPath, StringView filePath, StringView levelName);
+		/** @overload */
+		bool RestoreRecoveryCopy(Death::IO::Stream& s, StringView filePath, StringView levelName);
 		/** @brief Offers to restore a recovery copy of the level, returns `false` if there is none */
 		bool OfferRecovery();
-		/** @brief Asks whether to save unsaved changes, then proceeds unless cancelled */
-		void ConfirmDiscard(Function<void()>&& proceed);
+		/** @brief Asks whether to save unsaved changes, then proceeds unless cancelled, returns the question if it's shown */
+		UI::Windows::Dialog* ConfirmDiscard(Function<void()>&& proceed);
 		/** @brief Leaves the editor for the main menu, asking about unsaved changes first */
 		void ExitEditor();
 		/** @brief Shows a dialog to open a level */
@@ -120,8 +123,8 @@ namespace Jazz2::Editor
 		/** @brief Shows a dialog to make a new level */
 		void ShowNewLevelDialog();
 
-		/** @brief Saves the level to its file, or as a new file if it can't be saved there */
-		void Save();
+		/** @brief Saves the level to its file, or as a new file if it can't be saved there, @p onSaved is called once it's saved */
+		void Save(Function<void()>&& onSaved = {});
 		/** @brief Saves the level to a file, with @p exportOnly without the data only the editor uses */
 		bool SaveTo(StringView path, bool exportOnly);
 		/**
@@ -146,8 +149,12 @@ namespace Jazz2::Editor
 
 		/** @brief Writes the recovery copy when it's time to, unless the copy kept from before wasn't chosen about */
 		void UpdateAutosave(float timeMult);
-		/** @brief Writes the recovery copy now, before the application may be ended, unless the copy kept from before wasn't chosen about */
+		/** @brief Writes the recovery copy now, before the application may be ended, unless the copy kept from before wasn't chosen about or the changes were thrown away */
 		void SaveRecoveryCopyNow();
+		/** @brief Returns `true` if a recovery copy from before wasn't chosen about, so the changes made since aren't in any */
+		bool IsRecoveryKept() const {
+			return _recoveryKept;
+		}
 		/** @brief Returns what keeps the recovery copy */
 		AutosaveService& GetAutosave() {
 			return _autosave;
@@ -206,6 +213,8 @@ namespace Jazz2::Editor
 		// The script with the lines of the weapons as they're now, `false` if the weapons weren't changed or the lines are the same
 		bool GetUpdatedScript(String& path, String& text, String& updated) const;
 		void RememberSavedWeapons();
+		// Remembers the weapons of a level file instead of the edited level
+		void RememberSavedWeapons(StringView path);
 #if defined(WITH_LEVEL_PACKS)
 		// Name of a level pack or its level in the file dialog, see FileRoot::LabelFunc
 		static String GetLevelPackLabel(StringView path, bool isDirectory);
@@ -228,11 +237,16 @@ namespace Jazz2::Editor
 		AutosaveService _autosave;
 		// Whether the offer to restore unsaved changes was closed without a choice, the copy isn't written over then
 		bool _recoveryKept = false;
+		// State of the level the user chose not to save, so it isn't kept in a recovery copy either, see CommandHistory::GetRevision()
+		std::uint32_t _discardedRevision = 0;
+		std::uint32_t _discardedOutsideChanges = 0;
 		// Export marks the level so the editor doesn't open it, see LevelFlags::NotEditable
 		bool _exportNotEditable = false;
 		// Files of the level watched for changes on disk, see UpdateFileWatches()
 		SmallVector<WatchedTileSet, 2> _watchedTileSets;
 		std::int64_t _watchedScriptTime = 0;
+		// When the file of the level was opened or saved last, see Save()
+		std::int64_t _watchedLevelTime = 0;
 		float _watchTime = 0.0f;
 		// The chunk of the weapons as it was when the level was opened or saved last
 		SmallVector<std::uint8_t, 0> _savedWeapons;

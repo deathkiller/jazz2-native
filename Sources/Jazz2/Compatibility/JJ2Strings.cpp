@@ -3,6 +3,7 @@
 #include "../../nCine/Base/Algorithms.h"
 
 #include <Containers/GrowableArray.h>
+#include <Containers/SmallVector.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 #include <IO/FileSystem.h>
@@ -10,6 +11,9 @@
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
 using namespace nCine;
+
+// A color and a character take up to 18 bytes
+static constexpr std::size_t MaxRecodedCharLength = 24;
 
 static const std::uint16_t Windows1250_Utf8[256] = {
 	0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 0x0008, 0x0009, 0x000a, 0x000b, 0x000c, 0x000d, 0x000e, 0x000f,
@@ -187,15 +191,17 @@ namespace Jazz2::Compatibility
 		// `#` starts the colors, every character but a space then takes the next one (the first after the default
 		// color), as does every `|` - `~` freezes the color, another `~` goes back to the default color
 		// without colors. Nothing else changes them, `|` and `~` aren't drawn even without colors.
-		char buffer[1024];
+		// Enough for a color and a character in place of every character, some texts have far more than others
+		SmallVector<char, 1024> storage;
+		storage.resize_for_overwrite(text.size() * MaxRecodedCharLength);
+		char* buffer = storage.data();
 		std::int32_t colorIndex = 0;
 		bool colorRandom = false;
 		bool colorEmitted = true;
 		bool colorFrozen = false;
 		std::size_t length = text.size();
 		std::size_t j = 0;
-		// A color and a character take up to 18 bytes
-		for (std::size_t i = 0; i < length && j < sizeof(buffer) - 24; i++) {
+		for (std::size_t i = 0; i < length && j + MaxRecodedCharLength <= storage.size(); i++) {
 			char current = text[i];
 
 			if (current == '@') {
@@ -285,13 +291,15 @@ namespace Jazz2::Compatibility
 		// default color, there's none before the first `|` - a message starts in the first one (as measured in JJ2+)
 		constexpr std::int32_t ColorBeforeFirst = 2;
 
-		char buffer[1024];
+		// Enough for a color and a character in place of every character, some texts have far more than others
+		SmallVector<char, 1024> storage;
+		storage.resize_for_overwrite(text.size() * MaxRecodedCharLength);
+		char* buffer = storage.data();
 		std::int32_t colorIndex = (asMessage ? ColorBeforeFirst + 1 : ColorBeforeFirst);
 		bool colorEmitted = !asMessage;
 		std::size_t length = text.size();
 		std::size_t j = 0;
-		// A color and a character take up to 18 bytes
-		for (std::size_t i = 0; i < length && j < sizeof(buffer) - 24; i++) {
+		for (std::size_t i = 0; i < length && j + MaxRecodedCharLength <= storage.size(); i++) {
 			char current = text[i];
 			if (current == '\n') {
 				// `@` is no new line (it's drawn as it is)

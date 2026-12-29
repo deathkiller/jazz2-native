@@ -554,14 +554,19 @@ namespace Jazz2::Multiplayer
 		return (_peerDesc.size() > 1);
 	}
 
-	bool NetworkManager::RefreshServerConfiguration()
+	NetworkManager::RefreshResult NetworkManager::RefreshServerConfiguration()
 	{
 		auto saved = ReloadConfigurationFiles();
 		if (saved == nullptr) {
-			return false;
+			return RefreshResult::Failed;
 		}
-		ApplySavedConfiguration(Death::move(saved), ReloadScope::Everything);
-		return true;
+		auto isPlaylistUsed = [this]() {
+			return (_serverConfig->PlaylistIndex >= 0 && _serverConfig->PlaylistIndex < std::int32_t(_serverConfig->Playlist.size()));
+		};
+		bool wasPlaylistUsed = isPlaylistUsed(), isEntryFound = false;
+		bool isRoundAffected = ApplySavedConfiguration(Death::move(saved), ReloadScope::Everything, &isEntryFound);
+		return (wasPlaylistUsed && isPlaylistUsed() && !isEntryFound ? RefreshResult::RoundRemoved
+			: (isRoundAffected ? RefreshResult::RoundChanged : RefreshResult::RoundUnchanged));
 	}
 
 	bool NetworkManager::ChangeAccess(Function<void(JsonValue&)>&& change)
@@ -685,7 +690,7 @@ namespace Jazz2::Multiplayer
 		return (found >= 0);
 	}
 
-	bool NetworkManager::ApplySavedConfiguration(std::shared_ptr<SavedConfiguration>&& saved, ReloadScope scope)
+	bool NetworkManager::ApplySavedConfiguration(std::shared_ptr<SavedConfiguration>&& saved, ReloadScope scope, bool* isEntryFound)
 	{
 		// Changed aside and swapped in under the lock, because the network and discovery threads read it meanwhile
 		ServerConfiguration serverConfig = *_serverConfig;
@@ -712,10 +717,16 @@ namespace Jazz2::Multiplayer
 					option.Copy(reloaded, serverConfig);
 				}
 			}
+			if (serverConfig.WelcomeMessage == reloaded.WelcomeMessage) {
+				serverConfig.WelcomeMessageFormat = reloaded.WelcomeMessageFormat;
+			}
 
 			bool wasPlaylistUsed = (serverConfig.PlaylistIndex >= 0 && serverConfig.PlaylistIndex < std::int32_t(serverConfig.Playlist.size()));
 			RoundOptions previousRound = (wasPlaylistUsed ? serverConfig.Playlist[serverConfig.PlaylistIndex] : static_cast<const RoundOptions&>(previous));
 			bool isPlaylistUsed = ReplacePlaylist(previous, serverConfig, reloaded);
+			if (isEntryFound != nullptr) {
+				*isEntryFound = isPlaylistUsed;
+			}
 			const RoundOptions& reloadedRound = (isPlaylistUsed ? serverConfig.Playlist[serverConfig.PlaylistIndex] : wasPlaylistUsed ? previousRound : static_cast<const RoundOptions&>(reloaded));
 
 			// Rules of the running round don't change under the hands of the players, only when they were asked for
@@ -847,15 +858,36 @@ namespace Jazz2::Multiplayer
 	void NetworkManager::SetServerName(StringView value)
 	{
 		String serverName = value;
-		std::unique_lock<Spinlock> l(_lock);
-		_serverConfig->ServerName = Death::move(serverName);
+		String welcomeMessage = FillWelcomeMessage(_serverConfig->WelcomeMessageFormat, serverName);
+		{
+			std::unique_lock<Spinlock> l(_lock);
+			_serverConfig->ServerName = Death::move(serverName);
+			if (!welcomeMessage.empty()) {
+				_serverConfig->WelcomeMessage = Death::move(welcomeMessage);
+			}
+		}
+		if (_webhook != nullptr) {
+			_webhook->UpdateConfiguration();
+		}
 	}
 
 	void NetworkManager::SetWelcomeMessage(StringView value)
 	{
 		String welcomeMessage = value;
 		std::unique_lock<Spinlock> l(_lock);
-		_serverConfig->WelcomeMessage = Death::move(welcomeMessage);
+		if (_serverConfig->WelcomeMessage != welcomeMessage) {
+			_serverConfig->WelcomeMessage = Death::move(welcomeMessage);
+			_serverConfig->WelcomeMessageFormat = {};
+		}
+	}
+
+	String NetworkManager::FillWelcomeMessage(StringView value, StringView serverName)
+	{
+		auto playerName = PreferencesCache::GetEffectivePlayerName();
+		if (playerName.empty()) {
+			playerName = "Unknown"_s;
+		}
+		return StringUtils::replaceAll(StringUtils::replaceAll(value, "{PlayerName}"_s, playerName), "{ServerName}"_s, serverName);
 	}
 
 	PublicServerInfo NetworkManager::GetPublicServerInfo() const
@@ -981,8 +1013,9 @@ namespace Jazz2::Multiplayer
 		serverConfig.ServerName = StringUtils::replaceAll(serverConfig.ServerName, "{PlayerName}"_s, playerName);
 		//serverConfig.ServerName = StringUtils::replaceAll(serverConfig.ServerName, "\\f"_s, "\f"_s);
 
-		serverConfig.WelcomeMessage = StringUtils::replaceAll(serverConfig.WelcomeMessage, "{PlayerName}"_s, playerName);
-		serverConfig.WelcomeMessage = StringUtils::replaceAll(serverConfig.WelcomeMessage, "{ServerName}"_s, serverConfig.ServerName);
+		// Kept, so the message has the right name also if the server is renamed later
+		serverConfig.WelcomeMessageFormat = serverConfig.WelcomeMessage;
+		serverConfig.WelcomeMessage = FillWelcomeMessage(serverConfig.WelcomeMessage, serverConfig.ServerName);
 		//serverConfig.WelcomeMessage = StringUtils::replaceAll(serverConfig.WelcomeMessage, "\\f"_s, "\f"_s);
 
 		for (AdminGroup& group : serverConfig.AdminGroups) {
@@ -1719,7 +1752,7 @@ namespace Jazz2::Multiplayer
 			l.unlock();
 
 			// Left before its player spawned, the level handler retains the others once it took their player out of the game
-			if (peerDesc != nullptr && peerDesc->HasCarryOver) {
+			if (peerDesc != nullptr && peerDesc->Player == nullptr && (peerDesc->HasCarryOver || peerDesc->Points > 0)) {
 				RetainDisconnectedPeer(peerDesc, reason);
 			}
 
@@ -1746,7 +1779,7 @@ namespace Jazz2::Multiplayer
 		}
 
 		// A window of zero (or less) disables reconnect resume entirely
-		if (!peerDesc->HasCarryOver || reconnectWindowSecs <= 0) {
+		if ((!peerDesc->HasCarryOver && peerDesc->Points == 0) || reconnectWindowSecs <= 0) {
 			return;
 		}
 		if (IsKickedOff(reason)) {
@@ -1781,10 +1814,11 @@ namespace Jazz2::Multiplayer
 		// Reconnect: if this player disconnected recently (and no new round invalidated it), restore
 		// their progression (weapons, lives, score, gems) and championship points so they resume
 		if (auto previous = ReclaimDisconnectedPeer(peerDesc.UniquePlayerID)) {
+			// The championship goes on also in the next rounds
+			peerDesc.Points = previous->Points;
 			if (previous->HasCarryOver) {
 				peerDesc.CarryOver = previous->CarryOver;
 				peerDesc.HasCarryOver = true;
-				peerDesc.Points = previous->Points;
 				// It's still the same round (see ClearDisconnectedPeerStates()), so leaving it doesn't clear deaths, lives or roles
 				static_cast<MpPlayerState&>(peerDesc) = static_cast<const MpPlayerState&>(*previous);
 				// A player who left while spectating carries the spectator actor's type in the snapshot,
@@ -1944,6 +1978,14 @@ namespace Jazz2::Multiplayer
 		std::unique_lock<Spinlock> l(_lock);
 		for (auto& [uuid, peerDesc] : _disconnectedPeers) {
 			peerDesc->HasCarryOver = false;
+		}
+	}
+
+	void NetworkManager::ClearDisconnectedPeerPoints()
+	{
+		std::unique_lock<Spinlock> l(_lock);
+		for (auto& [uuid, peerDesc] : _disconnectedPeers) {
+			peerDesc->Points = 0;
 		}
 	}
 }

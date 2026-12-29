@@ -127,7 +127,7 @@ namespace Jazz2::UI::Menu
 		nameInput->Value = [this]() -> String {
 #if (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)) || defined(DEATH_TARGET_UNIX)
 			if (DiscordRpcClient::Get().IsSupported()) {
-				StringView discordUserName = DiscordRpcClient::Get().GetUserDisplayName();
+				String discordUserName = DiscordRpcClient::Get().GetUserDisplayName();
 				if (!discordUserName.empty()) {
 					return String(discordUserName);
 				}

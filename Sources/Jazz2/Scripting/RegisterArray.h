@@ -95,10 +95,12 @@ namespace Jazz2::Scripting
 
 	protected:
 #ifndef DOXYGEN_GENERATING_OUTPUT
+		friend struct ArrayBusyScope;
+
 		mutable int refCount;
 		mutable bool gcFlag;
-		// The elements are being compared by the script, which must not take them away
-		bool isSorting;
+		// The elements are being compared, created or destroyed by the script, which must not add or take away any
+		mutable bool isBusy;
 		asITypeInfo* objType;
 		SArrayBuffer* buffer;
 		std::int32_t elementSize;
@@ -119,7 +121,7 @@ namespace Jazz2::Scripting
 		void  Swap(void* a, void* b);
 		void  Precache();
 		bool  CheckMaxSize(std::uint32_t numElements);
-		bool  CheckNotSorting();
+		bool  CheckNotBusy();
 		void  Resize(std::int32_t delta, std::uint32_t at);
 		void  CreateBuffer(SArrayBuffer** buf, std::uint32_t numElements);
 		void  DeleteBuffer(SArrayBuffer* buf);

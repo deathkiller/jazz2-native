@@ -653,7 +653,7 @@ namespace nCine
 		if (hr == CO_E_NOTINITIALIZED) {
 			LOGW("CoCreateInstance() failed with error CO_E_NOTINITIALIZED");
 			hr = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED | COINIT_DISABLE_OLE1DDE);
-			if (FAILED(hr)) {
+			if (SUCCEEDED(hr)) {
 				hr = ::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,  CLSCTX_ALL, IID_PPV_ARGS(&_pEnumerator));
 				if (FAILED(hr)) {
 					LOGE("CoCreateInstance() failed with error 0x{:.8x}", hr);

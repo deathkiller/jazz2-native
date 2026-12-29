@@ -152,7 +152,7 @@ namespace nCine::Backends
 			void SimulateAxesEvents(int joyId, int numAxes, const float* axesValues);
 
 		private:
-			static const unsigned int MaxNumButtons = 16;
+			static const unsigned int MaxNumButtons = 34;
 			static const unsigned int MaxNumHats = 4;
 			static const unsigned int MaxNumAxes = 10;
 			/** @brief Minimum difference between two axis readings in order to trigger an event */

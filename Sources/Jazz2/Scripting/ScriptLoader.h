@@ -153,6 +153,34 @@ namespace Jazz2::Scripting
 #endif
 
 	/**
+		@brief Keeps memory freed by a script valid until the script returns
+
+		A function of a container or of a value of any type can run a script (a constructor, a destructor), which can destroy the
+		very thing the function works with. What the scripts free while an instance of this class exists is given back only after
+		the outermost call of the script ends, so also a reference the function returns to the script stays valid.
+	*/
+	class ScriptMemoryScope
+	{
+	public:
+		/** @brief Does nothing if @p isNeeded is `false`, the memory has to be given back at once if no script can run */
+		explicit ScriptMemoryScope(bool isNeeded);
+		~ScriptMemoryScope();
+
+		ScriptMemoryScope(const ScriptMemoryScope&) = delete;
+		ScriptMemoryScope& operator=(const ScriptMemoryScope&) = delete;
+
+		/** @brief Allocates memory of the scripts, `nullptr` if there's none left */
+		static void* Allocate(std::size_t size);
+		/** @brief Frees memory of the scripts */
+		static void Free(void* ptr);
+		/** @brief Gives back what is kept if no script runs anymore */
+		static void OnScriptReturned();
+
+	private:
+		bool _isNeeded;
+	};
+
+	/**
 		@brief Generic **AngelScript** script loader with `#include` and `#pragma` directive support
 	
 		@experimental

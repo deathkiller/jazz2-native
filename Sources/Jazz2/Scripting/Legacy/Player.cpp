@@ -27,12 +27,14 @@
 #	include "../../Multiplayer/MpLevelHandler.h"
 #	include "../../Multiplayer/Teams.h"
 #	include "../../Actors/Multiplayer/MpPlayer.h"
+#	include "../../Actors/Multiplayer/RemoteActor.h"
 #endif
 
 #include "../../../nCine/Base/Algorithms.h"
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <Containers/StringConcatenable.h>
 
@@ -51,22 +53,38 @@ namespace Jazz2::Scripting
 			std::int32_t Deaths = 0;
 		};
 
+#if defined(WITH_MULTIPLAYER)
+		// What a client knows of the player of another machine, nullptr if it's none
+		const Multiplayer::MpLevelHandler::PlayerName* GetRemoteInfo(LevelScriptLoader* levelScripts, std::int32_t remotePlayerID)
+		{
+			auto* mpHandler = (remotePlayerID >= 0 ? runtime_cast<Multiplayer::MpLevelHandler>(levelScripts->GetLevelHandler()) : nullptr);
+			return (mpHandler != nullptr ? mpHandler->GetRemotePlayerInfo(std::uint32_t(remotePlayerID)) : nullptr);
+		}
+#endif
+
 		// Role of the player in a multiplayer game mode, all zero outside of one
-		PlayerModeInfo GetPlayerModeInfo(Actors::Player* player)
+		PlayerModeInfo GetPlayerModeInfo(LevelScriptLoader* levelScripts, Actors::Player* player, std::int32_t remotePlayerID)
 		{
 			PlayerModeInfo info;
 #if defined(WITH_MULTIPLAYER)
 			using Jazz2::Multiplayer::GameModes::PlayerModeFlags;
+			std::uint8_t modeFlags = 0;
 			if (auto* mpPlayer = runtime_cast<Actors::Multiplayer::MpPlayer>(player)) {
 				if (auto peerDesc = mpPlayer->GetPeerDescriptor()) {
-					info.Jailed = (peerDesc->ModeFlags & (std::uint8_t)PlayerModeFlags::Jailed) != 0;
-					info.Zombie = (peerDesc->ModeFlags & (std::uint8_t)PlayerModeFlags::Zombie) != 0;
-					info.Out = (peerDesc->ModeFlags & (std::uint8_t)PlayerModeFlags::Eliminated) != 0;
+					modeFlags = peerDesc->ModeFlags;
 					info.Lives = peerDesc->ModeLives;
 					info.Kills = (std::int32_t)peerDesc->Kills;
 					info.Deaths = (std::int32_t)peerDesc->Deaths;
 				}
+			} else if (const auto* remote = GetRemoteInfo(levelScripts, remotePlayerID)) {
+				modeFlags = remote->ModeFlags;
+				info.Lives = remote->ModeLives;
+				info.Kills = (std::int32_t)remote->Kills;
+				info.Deaths = (std::int32_t)remote->Deaths;
 			}
+			info.Jailed = (modeFlags & (std::uint8_t)PlayerModeFlags::Jailed) != 0;
+			info.Zombie = (modeFlags & (std::uint8_t)PlayerModeFlags::Zombie) != 0;
+			info.Out = (modeFlags & (std::uint8_t)PlayerModeFlags::Eliminated) != 0;
 #endif
 			return info;
 		}
@@ -129,6 +147,58 @@ namespace Jazz2::Scripting
 		// LIGHT::PLAYER, the light a player has by default
 		static constexpr std::uint32_t LightTypePlayer = 10;
 
+		// Some are a few in a row, the count of the ones before the fire delay is relative to what the server has
+		enum class jjPLAYER::ReportedState : std::uint8_t {
+			Health,
+			Lives,
+			Score,
+			Coins,
+			Food,
+			Gems,
+			Ammo = Gems + 4,
+			Upgrades = Ammo + std::uint8_t(WeaponType::Count),
+			FireDelay = Upgrades + std::uint8_t(WeaponType::Count),
+			Shield,
+			ShieldTime,
+			InvulnerabilityType,
+			InvulnerabilityTime,
+			SugarRushTime,
+			FrozenTime,
+			Character,
+			OriginalCharacter,
+			Modifier,
+			NoFire,
+			Invisibility,
+			SpriteMode,
+			SpriteParam,
+
+			Count
+		};
+
+		struct jjPLAYER::StateReport {
+			struct Change {
+				std::int32_t Before;
+				std::int32_t After;
+				bool IsPending;
+				// Of a time, what the server got last and when
+				std::int32_t SentTime;
+				TimeStamp SentAt;
+			};
+			struct HurtRequest {
+				std::int32_t Damage;
+				std::int32_t AttackerID;
+				bool IsForced;
+			};
+
+			static constexpr std::size_t MaxHurts = 16;
+
+			std::int32_t Captured[std::int32_t(ReportedState::Count)];
+			Change Changes[std::int32_t(ReportedState::Count)];
+			SmallVector<HurtRequest, 0> Hurts;
+			// Of the last hurt that wasn't forced and the last kill, the script goes on asking until the answer comes
+			TimeStamp HurtAt, KillAt;
+		};
+
 		// The vertical speeds of a player under reversed gravity point along it, scripts see them in the world
 		static float GravitySign(const Actors::Player* player) {
 			return (player->IsGravityFlipped() ? -1.0f : 1.0f);
@@ -136,9 +206,9 @@ namespace Jazz2::Scripting
 
 		jjPLAYER::jjPLAYER(LevelScriptLoader* levelScripts, Actors::Player* player)
 			: jumpStrength(-10.0f), _levelScriptLoader(levelScripts), _player(player), _timerCallback(nullptr), _override(nullptr),
-				_launchSpeed(Vector2f::Zero), _seenSpringLaunches(player != nullptr ? player->_springLaunchCount : 0), _hasLaunchSpeed{false, false}, _timerState(0), _timerLeft(0.0f), _syncedJumpStrength(-10.0f), _lightType(LightTypePlayer), _tickLightType(0),
+				_launchSpeed(Vector2f::Zero), _seenSpringLaunches(player != nullptr ? player->_springLaunchCount : 0), _hasLaunchSpeed{false, false}, _timerState(0), _timerLeft(0.0f), _syncedJumpStrength(-10.0f), _spriteMode(-1), _spriteParam(-1), _lightType(LightTypePlayer), _tickLightType(0),
 				_lapsSeen(0), _lapStartTick(-1), _lapTimes{}, _lapTimeBest(0), _light(0), _tickLight(0), _tickLightSet(false),
-				_timerPersists(false), _bossLostByDeath(false), _drawnInMode(false), _remotePlayerID(-1), _absentFur(0), _absentPaletteOffset(-1) {
+				_timerPersists(false), _bossLostByDeath(false), _drawnInMode(false), _isOfThisMachine(true), _nameHidden(false), _remotePlayerID(-1), _absentFur(0), _absentPaletteOffset(-1) {
 			// Without a player, it stands for the players that aren't in the game, see LevelScriptLoader::GetPlayerBackingStore()
 			isLocal = (player != nullptr);
 			isActive = (player != nullptr);
@@ -186,11 +256,7 @@ namespace Jazz2::Scripting
 		}
 
 		std::int32_t jjPLAYER::setScore(std::int32_t value) {
-			if (_player == nullptr) {
-				return {};
-			}
-			_player->_score = value;
-			return _player->_score;
+			return set_score(value);
 		}
 
 		float jjPLAYER::get_xPos() const {
@@ -296,7 +362,7 @@ namespace Jazz2::Scripting
 
 		float jjPLAYER::get_xSpeed() {
 			if (_player == nullptr) {
-				return {};
+				return GetRemoteSpeed().X;
 			}
 			return (_hasLaunchSpeed[0] ? _launchSpeed.X : _player->_speed.X) * PlayerSpeedToTicks;
 		}
@@ -312,7 +378,7 @@ namespace Jazz2::Scripting
 		}
 		float jjPLAYER::get_ySpeed() {
 			if (_player == nullptr) {
-				return {};
+				return GetRemoteSpeed().Y;
 			}
 			if (_hasPendingYSpeed) {
 				return _pendingYSpeed;
@@ -552,7 +618,13 @@ namespace Jazz2::Scripting
 		}
 		std::int8_t jjPLAYER::get_health() const {
 			if (_player == nullptr) {
-				return {};
+				// A client isn't told how much health the others have
+				Actors::ActorBase* remote = GetRemoteActor();
+				if (remote == nullptr || (remote->_currentAnimation != nullptr && remote->_currentAnimation->State == AnimState::TransitionDeath)) {
+					return 0;
+				}
+				auto players = _levelScriptLoader->GetPlayers();
+				return std::int8_t(players.empty() ? 5 : std::clamp<std::int32_t>(players[0]->GetMaxHealth(), 1, INT8_MAX));
 			}
 			return (std::int8_t)_player->_health;
 		}
@@ -560,7 +632,25 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			_player->SetHealth(value);
+			if (_player->_health <= 0) {
+				// Dying already, it comes back with full health
+				return value;
+			}
+			if (value == 0) {
+				// Measured in JJ2+: the player dies of it, also an invincible one, but it takes no life as kill() does
+				_player->_keepsLifeOnDeath = !_levelScriptLoader->IsScriptOfServer();
+				kill();
+				if (_player->_health > 0) {
+					_player->_keepsLifeOnDeath = false;
+				}
+				return value;
+			}
+			// Nothing happens with a negative one there until the next hit, which is the last one
+			std::int32_t health = std::max<std::int32_t>(value, 1);
+			if (_player->_health != health) {
+				_player->SetHealth(health);
+				ForwardState(ForwardedState::Health);
+			}
 			return value;
 		}
 
@@ -570,7 +660,7 @@ namespace Jazz2::Scripting
 
 		std::int32_t jjPLAYER::get_fastfire() const {
 			if (_player == nullptr) {
-				return {};
+				return (_remotePlayerID >= 0 ? std::int32_t(Actors::Player::FireBaseHoldTicks) : 0);
 			}
 			std::int32_t count = (_player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
 			if (_player->_exactFireTicks > 0 && count == _player->_exactFireCount) {
@@ -588,10 +678,15 @@ namespace Jazz2::Scripting
 			std::uint8_t& upgrades = _player->_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster];
 			std::uint8_t prevUpgrades = upgrades;
 			upgrades = (std::uint8_t)((upgrades & 0x1) | (count << 1));
-			_player->_exactFireTicks = std::clamp<std::int32_t>(value, 1, UINT8_MAX);
+			std::int32_t ticks = std::clamp<std::int32_t>(value, 1, UINT8_MAX);
+			bool ticksChanged = (_player->_exactFireTicks != ticks || _player->_exactFireCount != count);
+			_player->_exactFireTicks = ticks;
 			_player->_exactFireCount = count;
 			if (upgrades != prevUpgrades) {
 				ForwardState(ForwardedState::WeaponUpgrades, (std::int32_t)WeaponType::Blaster);
+			}
+			if (ticksChanged) {
+				ForwardChange(ScriptPlayerChange::FireDelay, ticks);
 			}
 			return value;
 		}
@@ -607,7 +702,8 @@ namespace Jazz2::Scripting
 
 		std::int8_t jjPLAYER::get_currWeapon() const {
 			if (_player == nullptr) {
-				return {};
+				// A client isn't told what weapon the others hold, scripts index arrays by it
+				return (isActive ? 1 : 0);
 			}
 			return std::int8_t(std::int32_t(_player->_currentWeapon) + 1);
 		}
@@ -712,7 +808,10 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			_player->_inventory.FoodEaten = value;
+			if (_player->_inventory.FoodEaten != value) {
+				_player->_inventory.FoodEaten = value;
+				ForwardChange(ScriptPlayerChange::Food, value);
+			}
 			return _player->_inventory.FoodEaten;
 		}
 		std::int32_t jjPLAYER::get_coins() const {
@@ -725,7 +824,10 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			_player->_inventory.Coins = value;
+			if (_player->_inventory.Coins != value) {
+				_player->_inventory.Coins = value;
+				ForwardChange(ScriptPlayerChange::Coins, value);
+			}
 			return _player->_inventory.Coins;
 		}
 
@@ -757,14 +859,17 @@ namespace Jazz2::Scripting
 			if (count == nullptr) {
 				return 0;
 			}
-			*count = value;
+			if (*count != value) {
+				*count = value;
+				ForwardChange(ScriptPlayerChange(std::uint32_t(ScriptPlayerChange::RedGems) + type - 1), value);
+			}
 			return value;
 		}
 		bool jjPLAYER::testForGems(std::int32_t numberOfGems, std::uint32_t type) {
 			std::int32_t* count = GetGemCount(type);
 			if (count != nullptr && numberOfGems <= *count) {
 				if (numberOfGems > 0) {
-					*count -= numberOfGems;
+					set_gems(type, *count - numberOfGems);
 				}
 				return true;
 			}
@@ -858,6 +963,10 @@ namespace Jazz2::Scripting
 		std::int32_t jjPLAYER::set_doubleJumpCount(std::int32_t value) {
 			if (_player != nullptr) {
 				_player->_doubleJumpCount = std::max<std::int32_t>(value, 0);
+				if (_levelScriptLoader->IsRunningOnServerOnly()) {
+					// Only its client counts the jumps, the rest of the script does the same there
+					ForwardChange(ScriptPlayerChange::DoubleJumpCount, _player->_doubleJumpCount);
+				}
 			}
 			return value;
 		}
@@ -870,7 +979,9 @@ namespace Jazz2::Scripting
 				_player->_doubleJumpCount = (value
 					? std::max<std::int32_t>(_player->_levelHandler->GetCharacterProfile(_player->_playerType).DoubleJumpCountMax, 1)
 					: 0);
-				ForwardChange(ScriptPlayerChange::DoubleJumped, std::int32_t(value ? 1 : 0));
+				if (_levelScriptLoader->IsRunningOnServerOnly()) {
+					ForwardChange(ScriptPlayerChange::DoubleJumped, std::int32_t(value ? 1 : 0));
+				}
 			}
 			return value;
 		}
@@ -985,9 +1096,8 @@ namespace Jazz2::Scripting
 						return peerDesc->Team;
 					}
 				}
-				StringView name; std::uint8_t team; std::uint32_t fur;
-				if (_player == nullptr && _remotePlayerID >= 0 && mpHandler->GetRemotePlayerInfo(std::uint32_t(_remotePlayerID), name, team, fur)) {
-					return team;
+				if (const auto* remote = GetRemoteInfo(_levelScriptLoader, _remotePlayerID)) {
+					return remote->Team;
 				}
 			}
 #endif
@@ -1124,7 +1234,7 @@ namespace Jazz2::Scripting
 			return false;
 		}
 		bool jjPLAYER::get_isOut() const {
-			return GetPlayerModeInfo(_player).Out;
+			return GetPlayerModeInfo(_levelScriptLoader, _player, _remotePlayerID).Out;
 		}
 		bool jjPLAYER::get_isSpectating() const {
 			// By choice, not forced by the server (out of the game)
@@ -1147,13 +1257,8 @@ namespace Jazz2::Scripting
 			if (auto peer = GetPlayerPeer(_player)) {
 				return peer->PlayerName;
 			}
-			if (_player == nullptr && _remotePlayerID >= 0) {
-				if (auto* mpHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler())) {
-					StringView name; std::uint8_t team; std::uint32_t fur;
-					if (mpHandler->GetRemotePlayerInfo(std::uint32_t(_remotePlayerID), name, team, fur)) {
-						return name;
-					}
-				}
+			if (const auto* remote = GetRemoteInfo(_levelScriptLoader, _remotePlayerID)) {
+				return remote->Name;
 			}
 #endif
 			if (_player == nullptr) {
@@ -1196,16 +1301,11 @@ namespace Jazz2::Scripting
 		std::uint32_t jjPLAYER::get_fur() const {
 			if (_player == nullptr) {
 #if defined(WITH_MULTIPLAYER)
-				if (_remotePlayerID >= 0) {
-					if (auto* mpHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler())) {
-						StringView name; std::uint8_t team; std::uint32_t fur;
-						if (mpHandler->GetRemotePlayerInfo(std::uint32_t(_remotePlayerID), name, team, fur)) {
-							return fur;
-						}
-					}
+				if (const auto* remote = GetRemoteInfo(_levelScriptLoader, _remotePlayerID)) {
+					return remote->FurColor;
 				}
 #endif
-				return {};
+				return _absentFur;
 			}
 			// The engine packs one fur-section start index per byte, matching the JJ2+ 4-byte fur model
 			return _player->_furColor;
@@ -1219,7 +1319,7 @@ namespace Jazz2::Scripting
 			return value;
 		}
 		void jjPLAYER::getFur(std::uint8_t& a, std::uint8_t& b, std::uint8_t& c, std::uint8_t& d) const {
-			std::uint32_t fur = (_player != nullptr ? _player->_furColor : _absentFur);
+			std::uint32_t fur = get_fur();
 			a = (std::uint8_t)(fur & 0xFF);
 			b = (std::uint8_t)((fur >> 8) & 0xFF);
 			c = (std::uint8_t)((fur >> 16) & 0xFF);
@@ -1253,7 +1353,10 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			_player->_weaponAllowed = !value;
+			if (_player->_weaponAllowed == value) {
+				_player->_weaponAllowed = !value;
+				ForwardChange(ScriptPlayerChange::NoFire, std::int32_t(value ? 1 : 0));
+			}
 			return value;
 		}
 		bool jjPLAYER::get_antiGrav() const {
@@ -1284,9 +1387,13 @@ namespace Jazz2::Scripting
 		}
 		bool jjPLAYER::set_invisibility(bool value) {
 			if (_player == nullptr) {
-				return {};
+				// Of a player of another machine only here
+				_invisible = (value && _remotePlayerID >= 0);
+				UpdateDrawOverride();
+				return _invisible;
 			}
 			_invisible = value;
+			_player->_scriptHidesName = value;
 			UpdateDrawOverride();
 			ForwardChange(ScriptPlayerChange::Invisibility, std::int32_t(value ? 1 : 0));
 			return value;
@@ -1605,16 +1712,16 @@ namespace Jazz2::Scripting
 			return PlayerTypeToChar(_player->_playerType);
 		}
 		std::uint32_t jjPLAYER::get_charCurr() const {
-			if (_player == nullptr) {
+			if (!isActive) {
 				return {};
 			}
-			return PlayerTypeToChar(_player->_playerType, _levelScriptLoader->IsTSF());
+			return PlayerTypeToChar(GetCurrentPlayerType(), _levelScriptLoader->IsTSF());
 		}
 		std::uint32_t jjPLAYER::get_charOrig() const {
-			if (_player == nullptr) {
+			if (!isActive) {
 				return {};
 			}
-			return PlayerTypeToChar(_player->_playerTypeOriginal);
+			return PlayerTypeToChar(_player != nullptr ? _player->_playerTypeOriginal : GetCurrentPlayerType());
 		}
 		std::uint32_t jjPLAYER::set_charOrig(std::uint32_t value) {
 			if (_player == nullptr) {
@@ -1623,7 +1730,10 @@ namespace Jazz2::Scripting
 			PlayerType playerType = CharToPlayerType(value);
 			// Only a rabbit can be what the player reverts to, a temporary form is never anyone's original character
 			if (playerType == PlayerType::Jazz || playerType == PlayerType::Spaz || playerType == PlayerType::Lori) {
-				_player->_playerTypeOriginal = playerType;
+				if (_player->_playerTypeOriginal != playerType) {
+					_player->_playerTypeOriginal = playerType;
+					ForwardChange(ScriptPlayerChange::OriginalCharacter, std::int32_t(playerType));
+				}
 			}
 			return value;
 		}
@@ -1632,12 +1742,27 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return;
 			}
-			_player->DecreaseHealth(INT32_MAX);
+			if (_levelScriptLoader->IsScriptOfServer()) {
+				RequestHurt(INT32_MAX, true, nullptr);
+				return;
+			}
+			_player->TakeDamage(INT32_MAX, 0.0f, true);
 		}
 		bool jjPLAYER::hurt(std::int8_t damage, bool forceHurt, jjPLAYER* attacker) {
 			if (_player == nullptr) {
 				return {};
 			}
+			if (_levelScriptLoader->IsScriptOfServer()) {
+				return RequestHurt(damage, forceHurt, attacker);
+			}
+#if defined(WITH_MULTIPLAYER)
+			// Hit by the other one as by its bullet, which gets the roast then
+			auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler());
+			if (mpHandler != nullptr && attacker != nullptr && attacker->_player != nullptr && attacker != this &&
+				!mpHandler->SetPlayerAttacker(_player, attacker->_player)) {
+				return false;
+			}
+#endif
 			// Whether the player was hurt, scripts act on it (bombs explode then) - one blinking after
 			// a hit is hurt only when forced
 			if (forceHurt && _player->_invulnerableTime > 0.0f) {
@@ -1705,10 +1830,11 @@ namespace Jazz2::Scripting
 			SetTimerCallback(static_cast<asIScriptFunction*>(function));
 		}
 		void jjPLAYER::SetTimerCallback(asIScriptFunction* function) {
-			if (_timerCallback != nullptr) {
-				static_cast<asIScriptFunction*>(_timerCallback)->Release();
+			// Released last, a delegate releases its object and the destructor of that can set the callback again
+			auto* previous = static_cast<asIScriptFunction*>(std::exchange(_timerCallback, function));
+			if (previous != nullptr) {
+				previous->Release();
 			}
-			_timerCallback = function;
 		}
 
 		bool jjPLAYER::activateBoss(bool activate) {
@@ -1729,7 +1855,15 @@ namespace Jazz2::Scripting
 				return {};
 			}
 
-			_levelScriptLoader->_levelHandler->LimitCameraView(_player, _player->_pos, left * Tiles::TileSet::DefaultTileSize, width * Tiles::TileSet::DefaultTileSize);
+			std::int32_t leftPx = left * Tiles::TileSet::DefaultTileSize, widthPx = width * Tiles::TileSet::DefaultTileSize;
+#if defined(WITH_MULTIPLAYER)
+			// Only the view of this player, not of all as in a boss fight of the game
+			if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler())) {
+				mpHandler->LimitCameraViewOfPlayer(_player, leftPx, widthPx);
+				return true;
+			}
+#endif
+			_levelScriptLoader->_levelHandler->LimitCameraView(_player, _player->_pos, leftPx, widthPx);
 			return true;
 		}
 		// An axis given by a bool is let go of if it's true, and left as it is otherwise
@@ -1769,11 +1903,11 @@ namespace Jazz2::Scripting
 		void jjPLAYER::showText(const String& text, std::uint32_t size) {
 			// In the colors and the encoding of the texts of the level, as JJ2+ shows them
 			auto recodedText = Compatibility::JJ2Strings::RecodeString(text);
-			_levelScriptLoader->ShowLevelText(recodedText, size);
+			_levelScriptLoader->ShowLevelText(recodedText, size, _player);
 		}
 		void jjPLAYER::showTextByID(std::uint32_t textID, std::uint32_t offset, std::uint32_t size) {
 			auto text = _levelScriptLoader->_levelHandler->GetLevelText(textID, offset, '|');
-			_levelScriptLoader->ShowLevelText(text, size);
+			_levelScriptLoader->ShowLevelText(text, size, _player);
 		}
 
 		// FLIGHT::NONE is 0, FLYCARROT 1 (any copter) and AIRBOARD -1
@@ -1897,8 +2031,13 @@ namespace Jazz2::Scripting
 				return 0;
 			}
 			if (depleteAmmo && !infinite) {
+				std::uint16_t prevAmmo = ammo;
 				ammo = std::uint16_t(ammo >= 256 ? ammo - 256 : 0);
 				ForwardState(ForwardedState::WeaponAmmo, index);
+				if (_stateReport != nullptr) {
+					// The server spends it for the shot too
+					_stateReport->Captured[std::int32_t(ReportedState::Ammo) + index] -= prevAmmo - ammo;
+				}
 			}
 			// The weapon waits for the next shot as after one the player fired (see Player::FireCurrentWeapon())
 			_player->_weaponCooldown = std::max(_player->_weaponCooldown, _player->GetFastFireIntervalFrames());
@@ -1923,14 +2062,14 @@ namespace Jazz2::Scripting
 			return _levelScriptLoader->_levelHandler->GetCameraView(_player).Y;
 		}
 		std::int32_t jjPLAYER::get_deaths() const {
-			return GetPlayerModeInfo(_player).Deaths;
+			return GetPlayerModeInfo(_levelScriptLoader, _player, _remotePlayerID).Deaths;
 		}
 
 		bool jjPLAYER::get_isJailed() const {
-			return GetPlayerModeInfo(_player).Jailed;
+			return GetPlayerModeInfo(_levelScriptLoader, _player, _remotePlayerID).Jailed;
 		}
 		bool jjPLAYER::get_isZombie() const {
-			return GetPlayerModeInfo(_player).Zombie;
+			return GetPlayerModeInfo(_levelScriptLoader, _player, _remotePlayerID).Zombie;
 		}
 		std::int32_t jjPLAYER::get_lrsLives() const {
 #if defined(WITH_MULTIPLAYER)
@@ -1939,14 +2078,14 @@ namespace Jazz2::Scripting
 				auto mode = mpHandler->GetGameMode();
 				if (mode == Jazz2::Multiplayer::MpGameMode::LastRabbitStanding || mode == Jazz2::Multiplayer::MpGameMode::ExtendedLastRabbitStanding ||
 					mode == Jazz2::Multiplayer::MpGameMode::TeamLastRabbitStanding) {
-					return GetPlayerModeInfo(_player).Lives;
+					return GetPlayerModeInfo(_levelScriptLoader, _player, _remotePlayerID).Lives;
 				}
 			}
 #endif
 			return -1;
 		}
 		std::int32_t jjPLAYER::get_roasts() const {
-			return GetPlayerModeInfo(_player).Kills;
+			return GetPlayerModeInfo(_levelScriptLoader, _player, _remotePlayerID).Kills;
 		}
 		std::int32_t jjPLAYER::get_laps() const {
 #if defined(WITH_MULTIPLAYER)
@@ -2013,6 +2152,16 @@ namespace Jazz2::Scripting
 		bool jjPLAYER::hasPrivilege(const String& privilege, std::uint32_t moduleID) const {
 			// The game has no privileges of their own, an administrator has all of them
 			return get_isAdmin();
+		}
+		jjANIMFRAME* jjPLAYER::iconGet() const {
+			noop(); return nullptr;
+		}
+		void jjPLAYER::iconSet(jjANIMFRAME* icon, std::uint8_t param, bool wide) {
+			noop();
+			if (icon != nullptr) {
+				// A handle passed to a native function is the function's to release
+				icon->Release();
+			}
 		}
 
 		bool jjPLAYER::doesCollide(const jjOBJ* object, bool always) const {
@@ -2118,6 +2267,11 @@ namespace Jazz2::Scripting
 					runtime_cast<Actors::Multiplayer::MpPlayer>(_player) != nullptr && runtime_cast<Actors::Multiplayer::MpPlayer>(victim->_player) != nullptr) {
 					return mpHandler->CanPlayerDamagePlayer(victim->_player, _player);
 				}
+			} else if (victim != nullptr && victim != this && isActive && victim->isActive) {
+				// A client knows only the teams of the others
+				auto* mpHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler());
+				return (mpHandler != nullptr && !mpHandler->IsServer() && mpHandler->GetGameMode() != Jazz2::Multiplayer::MpGameMode::Cooperation &&
+					(!Jazz2::Multiplayer::IsTeamGameMode(mpHandler->GetGameMode()) || mpHandler->GetServerConfiguration().FriendlyFire || get_team() != victim->get_team()));
 			}
 #endif
 			// Nobody is an enemy in single player
@@ -2125,7 +2279,8 @@ namespace Jazz2::Scripting
 		}
 
 		std::uint32_t jjPLAYER::get_spriteMode() const {
-			return _spriteMode;
+			// Measured in JJ2+, a number without a player has zeros
+			return (_spriteMode >= 0 ? std::uint32_t(_spriteMode) : std::uint32_t(isActive ? spriteType_PLAYER : spriteType_NORMAL));
 		}
 		class jjPLAYER::PlayerOverride : public Actors::IActorUpdateOverride
 		{
@@ -2154,10 +2309,15 @@ namespace Jazz2::Scripting
 		};
 
 		void jjPLAYER::UpdateDrawOverride() {
+			bool hidden = (_spriteMode == std::int32_t(spriteType_INVISIBLE) || _invisible || _drawnByScript || _drawnInMode);
 			if (_player == nullptr) {
+#if defined(WITH_MULTIPLAYER)
+				if (auto* remote = runtime_cast<Actors::Multiplayer::RemoteActor>(GetRemoteActor())) {
+					remote->SetHiddenByScript(hidden, _nameHidden || _invisible);
+				}
+#endif
 				return;
 			}
-			bool hidden = (_spriteMode == spriteType_INVISIBLE || _invisible || _drawnByScript || _drawnInMode);
 			// The light of the game unless a script gave the player another one, LIGHT::PLAYER with no size keeps it
 			std::uint32_t lightType = (_tickLightSet ? _tickLightType : _lightType);
 			std::int8_t light = (_tickLightSet ? _tickLight : _light);
@@ -2189,38 +2349,54 @@ namespace Jazz2::Scripting
 				player->_pos, gameTick, lights);
 		}
 		bool jjPLAYER::IsSpriteModeDrawnByGame() const {
-			// The fur of the player itself is how it draws itself, translucent with SPRITE::INVISIBLE hides it anyway
-			return (_spriteMode == spriteType_NORMAL || _spriteMode == spriteType_INVISIBLE ||
-				(_spriteMode == spriteType_PLAYER && _player != nullptr && _spriteParam == _levelScriptLoader->GetScriptPlayerID(_player)));
+			// The fur of the player itself is how it draws itself, SPRITE::INVISIBLE hides it anyway
+			std::uint32_t mode = get_spriteMode();
+			return (mode == spriteType_INVISIBLE || !isActive || (mode == spriteType_PLAYER && get_spriteParam() == std::uint8_t(get_playerID())));
+		}
+		void jjPLAYER::ResetLook() {
+			_invisible = false;
+			_spriteMode = _spriteParam = -1;
+			_lightType = LightTypePlayer;
+			_light = 0;
 		}
 		void jjPLAYER::DrawInSpriteMode() {
-			if (_player == nullptr) {
+			Actors::ActorBase* actor = (_player != nullptr ? _player : GetRemoteActor());
+			if (actor == nullptr) {
 				return;
+			}
+			if (_player == nullptr) {
+				RefreshRemotePlayer();
 			}
 			// A player in another sprite mode is drawn by the level canvas in that mode, it follows the player between ticks
 			bool drawn = false;
-			if (!_drawnByScript && !IsSpriteModeDrawnByGame() && !_invisible && _player->_renderer.IsDrawEnabled() &&
+			if (!_drawnByScript && !IsSpriteModeDrawnByGame() && !_invisible && actor->_renderer.IsDrawEnabled() &&
 				!ContentResolver::Get().IsHeadless()) {
 				std::uint32_t frame = get_curFrame();
 				std::int32_t cell = 0;
 				if (auto* graphics = (frame != 0 ? _levelScriptLoader->GetAnimationTables().ResolveFrame(frame, cell) : nullptr)) {
-					ScriptWorldCanvas::SpriteDraw sprite = { graphics, cell, 0.0f, 0.0f, 1, _player->IsFacingLeft() ? -1.0f : 1.0f,
-						_player->IsGravityFlipped() ? -1.0f : 1.0f, 0, _spriteMode, _spriteParam, _levelScriptLoader->GetLayerDrawZ(4),
-						_levelScriptLoader->GetSpritePaletteOffset(_spriteMode, _spriteParam), _player };
+					bool flipped = (_player != nullptr ? _player->IsGravityFlipped() : actor->_renderer.IsFlippedY());
+					std::uint32_t mode = get_spriteMode();
+					std::uint8_t param = get_spriteParam();
+					ScriptWorldCanvas::SpriteDraw sprite = { graphics, cell, 0.0f, 0.0f, 1, actor->IsFacingLeft() ? -1.0f : 1.0f,
+						flipped ? -1.0f : 1.0f, 0, mode, param, _levelScriptLoader->GetLayerDrawZ(4),
+						_levelScriptLoader->GetSpritePaletteOffset(mode, param), actor };
 					_levelScriptLoader->GetWorldCanvas().AddSprite(sprite);
 					drawn = true;
 				}
 			}
-			if (_drawnInMode != drawn) {
+			// The actor of a player of another machine is made again whenever it comes back into view
+			if (_drawnInMode != drawn || _player == nullptr) {
 				_drawnInMode = drawn;
 				UpdateDrawOverride();
 			}
 		}
 		void jjPLAYER::ApplyPlayerDraw(const jjPLAYERDRAW& draw, const jjPLAYERDRAW& original) {
+			// For this tick only, the next call of onPlayerDraw() starts over
+			_nameHidden = !draw.name;
 			if (_player == nullptr) {
 				return;
 			}
-			// For this tick only, the next call of onPlayerDraw() starts over
+			_player->_scriptHidesName = (_nameHidden || _invisible);
 			_player->_scriptHidesFlare = !draw.gunFlash;
 			_player->_scriptHidesTrail = !draw.trail;
 			_player->_scriptHidesSugarRush = !draw.sugarRush;
@@ -2257,12 +2433,12 @@ namespace Jazz2::Scripting
 
 		std::uint32_t jjPLAYER::set_spriteMode(std::uint32_t value) {
 			// INVISIBLE hides the player, the modes it can't draw itself in are drawn by DrawInSpriteMode()
-			_spriteMode = value;
+			_spriteMode = std::int32_t(value & UINT8_MAX);
 			UpdateDrawOverride();
 			return value;
 		}
 		std::uint8_t jjPLAYER::get_spriteParam() const {
-			return _spriteParam;
+			return (_spriteParam >= 0 ? std::uint8_t(_spriteParam) : std::uint8_t(isActive ? get_playerID() : 0));
 		}
 		std::uint8_t jjPLAYER::set_spriteParam(std::uint8_t value) {
 			_spriteParam = value;
@@ -2277,21 +2453,22 @@ namespace Jazz2::Scripting
 		}
 
 		bool jjPLAYER::FindShownFrame(std::uint32_t& anim, std::uint32_t& position, std::uint32_t& firstFrame) const {
-			if (_player == nullptr) {
+			const Actors::ActorBase* actor = (_player != nullptr ? _player : GetRemoteActor());
+			if (actor == nullptr) {
 				return false;
 			}
 			auto& tables = _levelScriptLoader->GetAnimationTables();
-			anim = tables.FindAnimationOfGraphics(_player->_renderer.FrameSource);
-			if (anim == 0 && _player->_currentTransition != nullptr && _player->_currentAnimation != nullptr) {
+			anim = tables.FindAnimationOfGraphics(actor->_renderer.FrameSource);
+			if (anim == 0 && actor->_currentTransition != nullptr && actor->_currentAnimation != nullptr) {
 				// A transition the original has no animation of (`jump_shoot_end` of the remastered content after a shot in
 				// the air), the animation it leads to then - scripts that draw the player themselves would draw nothing
-				anim = tables.FindAnimationOfGraphics(_player->_currentAnimation->Base);
+				anim = tables.FindAnimationOfGraphics(actor->_currentAnimation->Base);
 			}
 			std::uint32_t frameCount;
 			if (anim == 0 || !tables.GetAnimationFrames(anim, frameCount, firstFrame) || frameCount == 0) {
 				return false;
 			}
-			position = std::uint32_t(std::max<std::int32_t>(_player->_renderer.CurrentFrame, 0)) % frameCount;
+			position = std::uint32_t(std::max<std::int32_t>(actor->_renderer.CurrentFrame, 0)) % frameCount;
 			return true;
 		}
 		std::uint16_t jjPLAYER::get_curAnim() const {
@@ -2334,7 +2511,7 @@ namespace Jazz2::Scripting
 			jjOBJ* standingOn = (_player->_carryingObject != nullptr && _player->GetHealth() > 0
 				? _levelScriptLoader->GetObjectView(_player->_carryingObject) : nullptr);
 			platform = (standingOn != nullptr ? standingOn->objectID : 0);
-			if (platform == 0 && _pushedTick >= _levelScriptLoader->GetGameTick() - 1) {
+			if (platform == 0 && _levelScriptLoader->IsRecentTick(_pushedTick)) {
 				platform = _pushedObject;
 			}
 			// In pixels per tick, up is negative; a change of the script not handed over yet stays
@@ -2348,13 +2525,22 @@ namespace Jazz2::Scripting
 #if defined(WITH_MULTIPLAYER)
 			// A player of the server's machine is of client 0, one of another machine of the number the server gave it
 			if (auto peer = GetPlayerPeer(_player)) {
-				isLocal = !peer->RemotePeer;
+				auto* mpHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler());
+				_isOfThisMachine = !peer->RemotePeer;
+				isLocal = (_isOfThisMachine || _levelScriptLoader->StandsInFor(_player));
 				if (peer->RemotePeer) {
 					clientID = std::int32_t(peer->ClientID);
 				} else {
-					auto* mpHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler());
 					clientID = (mpHandler != nullptr && !mpHandler->IsServer() ? std::int32_t(mpHandler->GetLocalClientID()) : 0);
 				}
+				flag = (mpHandler != nullptr && mpHandler->IsCarryingFlag(std::uint32_t(_levelScriptLoader->GetScriptPlayerID(_player))) ? 1 : 0);
+			}
+#endif
+		}
+		void jjPLAYER::SyncAbsentLocalPlayer() {
+#if defined(WITH_MULTIPLAYER)
+			if (auto* mpHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler())) {
+				clientID = std::int32_t(mpHandler->GetLocalClientID());
 			}
 #endif
 		}
@@ -2377,6 +2563,7 @@ namespace Jazz2::Scripting
 			if (jumpStrength != _syncedJumpStrength) {
 				_player->_jumpStrength = -jumpStrength * Actors::Player::LegacyFrameRateScale;
 				_syncedJumpStrength = jumpStrength;
+				ForwardChange(ScriptPlayerChange::JumpStrength, jumpStrength);
 			}
 		}
 		void jjPLAYER::SetPushingSolidObject() {
@@ -2459,6 +2646,15 @@ namespace Jazz2::Scripting
 		return player->GetPlayerIndex();
 	}
 
+	bool LevelScriptLoader::IsCooperation() const
+	{
+#if defined(WITH_MULTIPLAYER)
+		auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelHandler);
+		return (mpHandler != nullptr && mpHandler->GetGameMode() == Multiplayer::MpGameMode::Cooperation);
+#else
+		return false;
+#endif
+	}
 	bool LevelScriptLoader::IsLocalPlayer(const Actors::Player* player) const
 	{
 #if defined(WITH_MULTIPLAYER)
@@ -2480,7 +2676,7 @@ namespace Jazz2::Scripting
 
 	jjPLAYER* get_jjP() {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		return owner->GetLocalPlayerBackingStore(0);
+		return owner->GetHookPlayer();
 	}
 	jjPLAYER* get_jjPlayers(std::uint8_t index) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
@@ -2489,6 +2685,30 @@ namespace Jazz2::Scripting
 	jjPLAYER* get_jjLocalPlayers(std::uint8_t index) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		return owner->GetLocalPlayerBackingStore(std::int32_t(index));
+	}
+
+	CScriptArray* LevelScriptLoader::jjPlayersWithClientID(std::int32_t clientID)
+	{
+#if defined(WITH_MULTIPLAYER)
+		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_this->_levelHandler);
+		if (mpHandler != nullptr && mpHandler->IsServer() && !mpHandler->IsLocalSession()) {
+			SmallVector<jjPLAYER*, 4> players;
+			for (Actors::Player* player : _this->GetPlayers()) {
+				auto peer = GetPlayerPeer(player);
+				if ((peer != nullptr && peer->RemotePeer ? std::int32_t(peer->ClientID) : 0) == clientID) {
+					players.push_back(_this->GetPlayerBackingStore(player));
+				}
+			}
+			CScriptArray* arr = CScriptArray::Create(_this->GetCachedTypeInfo("array<jjPLAYER@>"), std::uint32_t(players.size()));
+			for (std::size_t i = 0; i < players.size(); i++) {
+				arr->SetValue(std::uint32_t(i), &players[i]);
+			}
+			return arr;
+		}
+#endif
+		// As in JJ2+, only a server knows them
+		return nullptr;
 	}
 
 	bool LevelScriptLoader::FirePlayerWeapon(Actors::Player* player, WeaponType weaponType)
@@ -2767,11 +2987,11 @@ namespace Jazz2::Scripting
 		_bulletKeys.erase(bullet);
 	}
 
-	void LevelScriptLoader::SendEffectToClients(Vector2f pos, ArrayView<const std::uint8_t> data)
+	void LevelScriptLoader::SendEffectToClients(Vector2f pos, ArrayView<const std::uint8_t> data, Actors::Player* player)
 	{
 #if defined(WITH_MULTIPLAYER)
 		if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelHandler)) {
-			mpHandler->SendScriptEffect(pos, data);
+			mpHandler->SendScriptEffect(pos, data, player);
 		}
 #endif
 	}
@@ -2786,6 +3006,79 @@ namespace Jazz2::Scripting
 		data.WriteVariableInt32(volume);
 		data.WriteVariableInt32(frequency);
 		SendEffectToClients(pos, arrayView(data.GetBuffer(), std::size_t(data.GetSize())));
+	}
+
+	void LevelScriptLoader::BeginPlayerStateReport()
+	{
+		// Only the outermost call, what the scripts called from it do is a part of it
+		if (_reportsPlayerState && _scriptCallDepth++ == 0 && !_levelHandler->_players.empty()) {
+			GetLocalPlayerBackingStore(0)->BeginStateReport();
+		}
+	}
+
+	void LevelScriptLoader::EndPlayerStateReport()
+	{
+		if (_reportsPlayerState && --_scriptCallDepth == 0 && !_levelHandler->_players.empty()) {
+			GetLocalPlayerBackingStore(0)->EndStateReport(_discardsPlayerState);
+		}
+	}
+
+	bool LevelScriptLoader::WriteLocalPlayerState(Stream& dest)
+	{
+		if (!_reportsPlayerState || _levelHandler->_players.empty()) {
+			return false;
+		}
+		jjPLAYER* p = GetLocalPlayerBackingStore(0);
+		if (_scriptCallDepth == 0) {
+			return p->WriteStateReport(dest);
+		}
+		// A running script asks for something that depends on what it did before
+		p->EndStateReport(_discardsPlayerState);
+		bool written = p->WriteStateReport(dest);
+		p->BeginStateReport();
+		return written;
+	}
+
+	void LevelScriptLoader::ApplyClientPlayerState(Actors::Player* player, Stream& src)
+	{
+		GetPlayerBackingStore(player)->ApplyStateReport(src, GetPlayerMoves().LocalState);
+	}
+
+	bool LevelScriptLoader::IsPlayerInvisible(Actors::Player* player) const
+	{
+		jjPLAYER* p = FindPlayerBackingStore(player);
+		return (p != nullptr && p->_invisible);
+	}
+
+	std::int32_t LevelScriptLoader::GetPlayerSpriteMode(Actors::Player* player) const
+	{
+		jjPLAYER* p = FindPlayerBackingStore(player);
+		if (p == nullptr || (p->_spriteMode < 0 && p->_spriteParam < 0)) {
+			return -1;
+		}
+		std::uint32_t mode = p->get_spriteMode();
+		std::uint8_t param = p->get_spriteParam();
+		return (mode == Legacy::spriteType_PLAYER && param == std::uint8_t(p->get_playerID()) ? -1 : std::int32_t((mode << 8) | param));
+	}
+
+	void LevelScriptLoader::SetRemotePlayerSpriteMode(std::uint32_t playerID, std::int32_t spriteMode)
+	{
+		if (GetContextType() != ScriptContextType::Legacy || playerID >= UINT8_MAX) {
+			return;
+		}
+		auto it = _remotePlayerBackingStore.find(std::uint8_t(playerID));
+		if (it == _remotePlayerBackingStore.end()) {
+			if (spriteMode < 0) {
+				return;
+			}
+			// Its actor can come later
+			it = _remotePlayerBackingStore.emplace(std::uint8_t(playerID), std::make_unique<jjPLAYER>(this, nullptr)).first;
+			it->second->SetRemotePlayer(std::int32_t(playerID));
+		}
+		jjPLAYER* p = it->second.get();
+		p->_spriteMode = (spriteMode >= 0 ? (spriteMode >> 8) & UINT8_MAX : -1);
+		p->_spriteParam = (spriteMode >= 0 ? spriteMode & UINT8_MAX : -1);
+		p->UpdateDrawOverride();
 	}
 
 	bool LevelScriptLoader::ApplyRemotePlayerChanges(Stream& src)
@@ -2821,6 +3114,25 @@ namespace Jazz2::Scripting
 				case ScriptPlayerChange::Helicopter: p->set_helicopter(src.ReadVariableInt32()); break;
 				case ScriptPlayerChange::Invisibility: p->set_invisibility(src.ReadVariableInt32() != 0); break;
 				case ScriptPlayerChange::NoclipMode: p->set_noclipMode(src.ReadVariableInt32() != 0); break;
+				case ScriptPlayerChange::NoFire: p->set_noFire(src.ReadVariableInt32() != 0); break;
+				case ScriptPlayerChange::FireDelay: p->set_fastfire(src.ReadVariableInt32()); break;
+				case ScriptPlayerChange::JumpStrength: p->jumpStrength = readFloat(); p->ApplyScriptFields(); break;
+				case ScriptPlayerChange::DoubleJumpCount: p->set_doubleJumpCount(src.ReadVariableInt32()); break;
+				case ScriptPlayerChange::OriginalCharacter: {
+					std::int32_t playerType = src.ReadVariableInt32();
+					if (p->_player != nullptr) {
+						p->SetReportedState(jjPLAYER::ReportedState::OriginalCharacter, playerType);
+					}
+					break;
+				}
+				case ScriptPlayerChange::Food: p->set_food(src.ReadVariableInt32()); break;
+				case ScriptPlayerChange::Coins: p->set_coins(src.ReadVariableInt32()); break;
+				case ScriptPlayerChange::RedGems:
+				case ScriptPlayerChange::GreenGems:
+				case ScriptPlayerChange::BlueGems:
+				case ScriptPlayerChange::PurpleGems:
+					p->set_gems(std::uint32_t(change) - std::uint32_t(ScriptPlayerChange::RedGems) + 1, src.ReadVariableInt32());
+					break;
 				case ScriptPlayerChange::SuckerTube: {
 					std::int32_t xSpeed = src.ReadVariableInt32();
 					std::int32_t ySpeed = src.ReadVariableInt32();
@@ -2840,6 +3152,25 @@ namespace Jazz2::Scripting
 	{
 		Actors::ActorBase* jjPLAYER::GetRemoteActor() const {
 			return (_remotePlayerID >= 0 ? _levelScriptLoader->GetRemotePlayerActor(_remotePlayerID) : nullptr);
+		}
+		Vector2f jjPLAYER::GetRemoteSpeed() const {
+#if defined(WITH_MULTIPLAYER)
+			if (auto* remote = runtime_cast<Actors::Multiplayer::RemoteActor>(GetRemoteActor())) {
+				return remote->GetShownSpeed() * PlayerSpeedToTicks;
+			}
+#endif
+			return Vector2f::Zero;
+		}
+		PlayerType jjPLAYER::GetCurrentPlayerType() const {
+			if (_player != nullptr) {
+				return _player->_playerType;
+			}
+#if defined(WITH_MULTIPLAYER)
+			if (auto* remote = runtime_cast<Actors::Multiplayer::RemoteActor>(GetRemoteActor())) {
+				return remote->GetPlayerType();
+			}
+#endif
+			return PlayerType::Jazz;
 		}
 		void jjPLAYER::ForwardChange(ScriptPlayerChange change, float value) {
 #if defined(WITH_MULTIPLAYER)
@@ -2876,6 +3207,7 @@ namespace Jazz2::Scripting
 				return;
 			}
 			switch (state) {
+				case ForwardedState::Health: mpHandler->HandlePlayerSetHealth(_player, _player->_health); break;
 				case ForwardedState::WeaponAmmo: mpHandler->HandlePlayerRefreshAmmo(_player, WeaponType(weaponIndex)); break;
 				case ForwardedState::WeaponUpgrades: mpHandler->HandlePlayerRefreshWeaponUpgrades(_player, WeaponType(weaponIndex)); break;
 				case ForwardedState::Score: mpHandler->HandlePlayerSetScore(_player, _player->_score); break;
@@ -2896,6 +3228,418 @@ namespace Jazz2::Scripting
 			}
 #endif
 		}
+		std::int32_t jjPLAYER::GetReportedState(ReportedState state) const {
+			// No time is longer than this
+			static constexpr float MaxTime = 1 << 24;
+
+			const auto& inventory = _player->_inventory;
+			std::int32_t index = std::int32_t(state);
+			if (state >= ReportedState::Gems && state < ReportedState::Ammo) {
+				return inventory.Gems[index - std::int32_t(ReportedState::Gems)];
+			}
+			if (state >= ReportedState::Ammo && state < ReportedState::Upgrades) {
+				return inventory.WeaponAmmo[index - std::int32_t(ReportedState::Ammo)];
+			}
+			if (state >= ReportedState::Upgrades && state < ReportedState::FireDelay) {
+				return inventory.WeaponUpgrades[index - std::int32_t(ReportedState::Upgrades)];
+			}
+			auto toFrames = [](float time) {
+				return std::int32_t(std::ceil(std::clamp(time, 0.0f, MaxTime)));
+			};
+			switch (state) {
+				case ReportedState::Health: return _player->_health;
+				case ReportedState::Lives: return _player->_lives;
+				case ReportedState::Score: return _player->_score;
+				case ReportedState::Coins: return inventory.Coins;
+				case ReportedState::Food: return inventory.FoodEaten;
+				case ReportedState::FireDelay: {
+					std::int32_t count = (inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
+					return (count == _player->_exactFireCount ? _player->_exactFireTicks : 0);
+				}
+				case ReportedState::Shield: return std::int32_t(_player->_activeShield);
+				case ReportedState::ShieldTime: return toFrames(_player->_activeShieldTime);
+				case ReportedState::InvulnerabilityType: return std::int32_t(_player->GetInvulnerableType());
+				case ReportedState::InvulnerabilityTime: return toFrames(_player->_invulnerableTime);
+				case ReportedState::SugarRushTime: return toFrames(_player->_sugarRushLeft);
+				case ReportedState::FrozenTime: return toFrames(_player->_frozenTimeLeft);
+				case ReportedState::Character: return std::int32_t(_player->_playerType);
+				case ReportedState::OriginalCharacter: return std::int32_t(_player->_playerTypeOriginal);
+				case ReportedState::Modifier: return std::int32_t(_player->_activeModifier);
+				case ReportedState::NoFire: return (_player->_weaponAllowed ? 0 : 1);
+				case ReportedState::Invisibility: return (_invisible ? 1 : 0);
+				case ReportedState::SpriteMode: return std::int32_t(get_spriteMode());
+				case ReportedState::SpriteParam: return get_spriteParam();
+				default: return 0;
+			}
+		}
+		void jjPLAYER::SetReportedState(ReportedState state, std::int32_t value) {
+			// Not the overrides of the server that tell the client, it knows already
+			constexpr std::int32_t MaxCount = 999999999;
+
+			auto& inventory = _player->_inventory;
+			std::int32_t index = std::int32_t(state);
+			std::int32_t count = std::clamp(value, -MaxCount, MaxCount);
+			if (state >= ReportedState::Gems && state < ReportedState::Ammo) {
+				inventory.Gems[index - std::int32_t(ReportedState::Gems)] = count;
+				return;
+			}
+			if (state >= ReportedState::Ammo && state < ReportedState::Upgrades) {
+				inventory.WeaponAmmo[index - std::int32_t(ReportedState::Ammo)] = std::uint16_t(std::clamp<std::int32_t>(value, 0, UINT16_MAX));
+				return;
+			}
+			if (state >= ReportedState::Upgrades && state < ReportedState::FireDelay) {
+				std::uint8_t& upgrades = inventory.WeaponUpgrades[index - std::int32_t(ReportedState::Upgrades)];
+				std::int32_t fastFires = (state == ReportedState::Upgrades ? std::clamp<std::int32_t>((value & 0xFF) >> 1, 0, MaxFastFires) : (upgrades >> 1));
+				upgrades = std::uint8_t((value & 0x01) | (fastFires << 1));
+				return;
+			}
+			switch (state) {
+				case ReportedState::Health:
+					if (value > 0) {
+						_player->SetHealth(std::min<std::int32_t>(value, INT8_MAX));
+					} else {
+						kill();
+					}
+					break;
+				case ReportedState::Lives: _player->_lives = std::clamp<std::int32_t>(value, 0, PlayerCarryOver::InfiniteLives); break;
+				case ReportedState::Score: _player->_score = count; break;
+				case ReportedState::Coins: inventory.Coins = count; break;
+				case ReportedState::Food: inventory.FoodEaten = count; break;
+				case ReportedState::FireDelay:
+					_player->_exactFireTicks = std::clamp<std::int32_t>(value, 0, UINT8_MAX);
+					_player->_exactFireCount = (inventory.WeaponUpgrades[(std::int32_t)WeaponType::Blaster] >> 1);
+					break;
+				case ReportedState::Shield:
+					if (value >= 0 && value < std::int32_t(ShieldType::Count)) {
+						_player->_activeShield = ShieldType(value);
+					}
+					break;
+				case ReportedState::ShieldTime: _player->_activeShieldTime = float(std::max<std::int32_t>(value, 0)); break;
+				case ReportedState::SugarRushTime:
+					if (value > 0) {
+						_player->ActivateSugarRush(float(value));
+					} else {
+						_player->DeactivateSugarRush();
+					}
+					break;
+				case ReportedState::FrozenTime:
+					if (value > 0 || _player->_frozenTimeLeft > 0.0f) {
+						_player->Actors::Player::Freeze(float(std::max<std::int32_t>(value, 0)));
+#if defined(WITH_MULTIPLAYER)
+						if (auto peer = GetPlayerPeer(_player)) {
+							// Only a freeze by the server says when the player can't move
+							peer->AntiCheat.FrozenSinceMs = 0;
+						}
+#endif
+					}
+					break;
+				case ReportedState::Character:
+					if (value >= std::int32_t(PlayerType::Jazz) && value <= std::int32_t(PlayerType::Bird2)) {
+						_player->MorphTo(PlayerType(value));
+					}
+					break;
+				case ReportedState::OriginalCharacter:
+					if (value >= std::int32_t(PlayerType::Jazz) && value <= std::int32_t(PlayerType::Lori)) {
+						_player->_playerTypeOriginal = PlayerType(value);
+					}
+					break;
+				case ReportedState::Modifier: {
+					Actors::Player::Modifier modifier = Actors::Player::Modifier(value);
+					if (modifier == Actors::Player::Modifier::None || modifier == Actors::Player::Modifier::Airboard || modifier == Actors::Player::Modifier::Copter) {
+						_player->SetModifier(modifier);
+					}
+					break;
+				}
+				case ReportedState::NoFire: _player->_weaponAllowed = (value == 0); break;
+				case ReportedState::Invisibility:
+					_invisible = (value != 0);
+					UpdateDrawOverride();
+					break;
+				case ReportedState::SpriteMode: set_spriteMode(std::uint32_t(value)); break;
+				case ReportedState::SpriteParam: set_spriteParam(std::uint8_t(value)); break;
+				default: break;
+			}
+		}
+		void jjPLAYER::ForwardReportedState(ReportedState state) {
+			std::int32_t index = std::int32_t(state);
+			if (state >= ReportedState::Gems && state < ReportedState::Ammo) {
+				index -= std::int32_t(ReportedState::Gems);
+				ForwardChange(ScriptPlayerChange(std::int32_t(ScriptPlayerChange::RedGems) + index), _player->_inventory.Gems[index]);
+				return;
+			}
+			if (state >= ReportedState::Ammo && state < ReportedState::Upgrades) {
+				ForwardState(ForwardedState::WeaponAmmo, index - std::int32_t(ReportedState::Ammo));
+				return;
+			}
+			if (state >= ReportedState::Upgrades && state < ReportedState::FireDelay) {
+				ForwardState(ForwardedState::WeaponUpgrades, index - std::int32_t(ReportedState::Upgrades));
+				return;
+			}
+			switch (state) {
+				case ReportedState::Health: ForwardState(ForwardedState::Health); break;
+				case ReportedState::Lives: ForwardState(ForwardedState::Lives); break;
+				case ReportedState::Score: ForwardState(ForwardedState::Score); break;
+				case ReportedState::Coins: ForwardChange(ScriptPlayerChange::Coins, _player->_inventory.Coins); break;
+				case ReportedState::Food: ForwardChange(ScriptPlayerChange::Food, _player->_inventory.FoodEaten); break;
+				default: break;
+			}
+		}
+		PlayerStateFlags jjPLAYER::GetReportedStateFlag(ReportedState state) {
+			if (state >= ReportedState::Ammo && state < ReportedState::Upgrades) {
+				return PlayerStateFlags::Ammo;
+			}
+			if (state >= ReportedState::Upgrades && state <= ReportedState::FireDelay) {
+				return PlayerStateFlags::Upgrades;
+			}
+			switch (state) {
+				case ReportedState::Health: return PlayerStateFlags::Health;
+				case ReportedState::Lives: return PlayerStateFlags::Lives;
+				case ReportedState::Shield:
+				case ReportedState::ShieldTime: return PlayerStateFlags::Shield;
+				case ReportedState::InvulnerabilityType:
+				case ReportedState::InvulnerabilityTime:
+				case ReportedState::SugarRushTime: return PlayerStateFlags::Invulnerability;
+				case ReportedState::FrozenTime: return PlayerStateFlags::Frozen;
+				case ReportedState::Character:
+				case ReportedState::OriginalCharacter:
+				case ReportedState::Modifier: return PlayerStateFlags::Character;
+				// Nobody gains anything by not firing
+				case ReportedState::NoFire: return PlayerStateFlags::None;
+				case ReportedState::Invisibility:
+				case ReportedState::SpriteMode:
+				case ReportedState::SpriteParam: return PlayerStateFlags::Visibility;
+				default: return PlayerStateFlags::Treasure;
+			}
+		}
+		void jjPLAYER::BeginStateReport() {
+			if (_player == nullptr) {
+				return;
+			}
+			if (_stateReport == nullptr) {
+				_stateReport = std::make_unique<StateReport>();
+			}
+			for (std::int32_t i = 0; i < std::int32_t(ReportedState::Count); i++) {
+				_stateReport->Captured[i] = GetReportedState(ReportedState(i));
+			}
+		}
+		void jjPLAYER::EndStateReport(bool discard) {
+			if (_player == nullptr || _stateReport == nullptr || discard) {
+				return;
+			}
+			for (std::int32_t i = 0; i < std::int32_t(ReportedState::Count); i++) {
+				std::int32_t captured = _stateReport->Captured[i];
+				std::int32_t current = GetReportedState(ReportedState(i));
+				if (current == captured) {
+					continue;
+				}
+				StateReport::Change& change = _stateReport->Changes[i];
+				if (!change.IsPending) {
+					change.IsPending = true;
+					change.Before = captured;
+					change.After = current;
+				} else if (change.After == captured || ReportedState(i) >= ReportedState::Upgrades) {
+					change.After = current;
+				} else {
+					// The server changed it in between, only what the script did counts
+					change.After = std::int32_t(std::clamp<std::int64_t>(std::int64_t(change.After) + current - captured, INT32_MIN, INT32_MAX));
+				}
+			}
+		}
+		bool jjPLAYER::WriteStateReport(Stream& dest) {
+			// A time runs out on both sides, so it's told again only if the server would be this far off. One the script keeps
+			// renewing (invincible while it stands somewhere) is told ahead then.
+			constexpr std::int32_t MaxTimeDifference = 15, RenewedTime = 21, LowTime = 4;
+			constexpr float MaxRenewIntervalMs = 500.0f;
+
+			if (_stateReport == nullptr) {
+				return false;
+			}
+			StateReport& report = *_stateReport;
+			if (_player == nullptr || _player->_health <= 0) {
+				// The server decides about a dead player. What it had goes away at the end of the animation, what the script gives
+				// it after that is told once it lives again, so is what a death doesn't take away (see ApplyStateReport()).
+				report.Hurts.clear();
+				if (_player == nullptr || (_player->_currentTransition != nullptr && _player->_currentTransition->State == AnimState::TransitionDeath)) {
+					for (std::int32_t i = 0; i < std::int32_t(ReportedState::Count); i++) {
+						if (_player == nullptr || (ReportedState(i) != ReportedState::Score && ReportedState(i) < ReportedState::NoFire)) {
+							report.Changes[i].IsPending = false;
+						}
+					}
+				}
+				return false;
+			}
+			ReportedState states[std::int32_t(ReportedState::Count)];
+			std::uint32_t count = 0;
+			for (std::int32_t i = 0; i < std::int32_t(ReportedState::Count); i++) {
+				ReportedState state = ReportedState(i);
+				StateReport::Change& change = report.Changes[i];
+				if (!change.IsPending) {
+					continue;
+				}
+				change.IsPending = false;
+				if (change.Before == change.After) {
+					continue;
+				}
+				if (state == ReportedState::ShieldTime || state == ReportedState::InvulnerabilityTime || state == ReportedState::SugarRushTime ||
+					state == ReportedState::FrozenTime) {
+					float sentMs = change.SentAt.GetMillisecondsSince();
+					if (change.After > change.Before) {
+						std::int32_t left = std::max<std::int32_t>(change.SentTime - std::int32_t(std::min(sentMs, 1e6f) * 0.06f), 0);
+						if (left >= LowTime && change.After - left <= MaxTimeDifference) {
+							continue;
+						}
+						if (sentMs < MaxRenewIntervalMs) {
+							change.After = std::max(change.After, RenewedTime);
+						}
+					}
+					change.SentTime = change.After;
+					change.SentAt = TimeStamp::Now();
+				}
+				states[count++] = state;
+			}
+			if (count == 0 && report.Hurts.empty()) {
+				return false;
+			}
+
+			dest.WriteVariableUint32(count);
+			for (std::uint32_t i = 0; i < count; i++) {
+				const StateReport::Change& change = report.Changes[std::int32_t(states[i])];
+				dest.WriteValue<std::uint8_t>(std::uint8_t(states[i]));
+				dest.WriteVariableInt32(change.Before);
+				dest.WriteVariableInt32(change.After);
+				if (states[i] == ReportedState::InvulnerabilityTime) {
+					dest.WriteValue<std::uint8_t>(std::uint8_t(_player->GetInvulnerableType()));
+				}
+			}
+			dest.WriteVariableUint32(std::uint32_t(report.Hurts.size()));
+			for (const auto& hurt : report.Hurts) {
+				dest.WriteVariableInt32(hurt.Damage);
+				dest.WriteVariableInt32(hurt.AttackerID);
+				dest.WriteValue<std::uint8_t>(hurt.IsForced ? 1 : 0);
+			}
+			report.Hurts.clear();
+			return true;
+		}
+		void jjPLAYER::ApplyStateReport(Stream& src, PlayerStateFlags allowed) {
+			if (_player == nullptr || _player->_playerType == PlayerType::Spectate) {
+				return;
+			}
+			bool shieldChanged = false;
+			std::uint32_t count = std::min<std::uint32_t>(src.ReadVariableUint32(), std::uint32_t(ReportedState::Count));
+			for (std::uint32_t i = 0; i < count; i++) {
+				ReportedState state = ReportedState(src.ReadValue<std::uint8_t>());
+				std::int32_t before = src.ReadVariableInt32();
+				std::int32_t after = src.ReadVariableInt32();
+				std::uint8_t type = (state == ReportedState::InvulnerabilityTime ? src.ReadValue<std::uint8_t>() : 0);
+				if (state >= ReportedState::Count || src.GetPosition() > src.GetSize()) {
+					return;
+				}
+				if (_player->_health <= 0 && state != ReportedState::Score && state < ReportedState::NoFire) {
+					// Died here before the client knew it, only what a death doesn't take away still counts
+					continue;
+				}
+				PlayerStateFlags flag = GetReportedStateFlag(state);
+				if ((allowed & flag) != flag) {
+					LOGD("Refused state {} of player {}, the script doesn't change it", std::int32_t(state), _player->GetPlayerIndex());
+					ForwardReportedState(state);
+					continue;
+				}
+
+				std::int32_t current = GetReportedState(state);
+				if (current == after) {
+					// The script does the same here, or the server spent the ammo of the shot already
+					continue;
+				}
+				std::int32_t value = after;
+				bool isUnlimited = (state == ReportedState::Lives
+					? (current == PlayerCarryOver::InfiniteLives || before == PlayerCarryOver::InfiniteLives || after == PlayerCarryOver::InfiniteLives)
+					: (state >= ReportedState::Ammo && (current == UINT16_MAX || before == UINT16_MAX || after == UINT16_MAX)));
+				if (state < ReportedState::Upgrades && current != before && !isUnlimited) {
+					value = std::int32_t(std::clamp<std::int64_t>(std::int64_t(current) + after - before, INT32_MIN, INT32_MAX));
+				}
+				if (state == ReportedState::InvulnerabilityTime) {
+					if (type <= std::uint8_t(Actors::Player::InvulnerableType::Shielded)) {
+						_player->Actors::Player::SetInvulnerability(float(std::max<std::int32_t>(value, 0)), Actors::Player::InvulnerableType(type));
+					}
+					continue;
+				}
+				SetReportedState(state, value);
+				shieldChanged |= (state == ReportedState::Shield || state == ReportedState::ShieldTime);
+#if defined(WITH_MULTIPLAYER)
+				if (state == ReportedState::Coins) {
+					// The others share them in cooperation
+					auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler());
+					if (mpHandler != nullptr && mpHandler->GetGameMode() == Multiplayer::MpGameMode::Cooperation) {
+						mpHandler->HandlePlayerCoins(_player, current, _player->_inventory.Coins);
+						continue;
+					}
+				}
+#endif
+				if (GetReportedState(state) != after) {
+					ForwardReportedState(state);
+				}
+			}
+			if (shieldChanged) {
+				ForwardState(ForwardedState::Shield);
+			}
+
+			if ((allowed & PlayerStateFlags::Damage) != PlayerStateFlags::Damage) {
+				return;
+			}
+			std::uint32_t hurtCount = std::min<std::uint32_t>(src.ReadVariableUint32(), std::uint32_t(StateReport::MaxHurts));
+			for (std::uint32_t i = 0; i < hurtCount && _player->_health > 0; i++) {
+				std::int32_t damage = src.ReadVariableInt32();
+				std::int32_t attackerID = src.ReadVariableInt32();
+				bool isForced = (src.ReadValue<std::uint8_t>() != 0);
+				if (src.GetPosition() > src.GetSize()) {
+					return;
+				}
+				if (damage == INT32_MAX) {
+					kill();
+				} else if (damage > 0) {
+					Actors::Player* attacker = _levelScriptLoader->GetPlayerByScriptID(attackerID);
+					hurt(std::int8_t(std::min<std::int32_t>(damage, INT8_MAX)), isForced, attacker != nullptr ? _levelScriptLoader->GetPlayerBackingStore(attacker) : nullptr);
+				}
+			}
+		}
+		bool jjPLAYER::RequestHurt(std::int32_t damage, bool forced, const jjPLAYER* attacker) {
+			// The answer comes in a moment, a script that goes on asking until then would hurt the player more than once
+			constexpr float AnswerTimeMs = 500.0f;
+
+			bool isKill = (damage == INT32_MAX);
+			if (_player->_health <= 0 || damage <= 0 || (!isKill && _player->_sugarRushLeft > 0.0f) ||
+				(!forced && _player->GetState(Actors::ActorState::IsInvulnerable))) {
+				return false;
+			}
+			// A shield takes the hit, the server charges it
+			bool willBeHurt = (isKill || _player->_activeShieldTime <= 0.0f);
+			const jjOBJ* object = _levelScriptLoader->_effectObject;
+			bool isOwnObject = (object != nullptr && object->_clientLocal && !object->_replica);
+			if ((_levelScriptLoader->_objectBehaviorDepth > 0 && !isOwnObject) || _levelScriptLoader->_discardsPlayerState) {
+				// The server runs the behaviors of the objects but those only this client has, and in cooperation also this callback
+				return willBeHurt;
+			}
+			if (_stateReport == nullptr) {
+				_stateReport = std::make_unique<StateReport>();
+			}
+			StateReport& report = *_stateReport;
+			TimeStamp& requestedAt = (isKill ? report.KillAt : report.HurtAt);
+			if ((isKill || !forced) && requestedAt.GetMillisecondsSince() < AnswerTimeMs) {
+				return false;
+			}
+			if (report.Hurts.size() >= StateReport::MaxHurts) {
+				return false;
+			}
+			if (isKill || !forced) {
+				requestedAt = TimeStamp::Now();
+			}
+			std::int32_t attackerID = -1;
+			if (attacker != nullptr) {
+				attackerID = (attacker->_player != nullptr ? _levelScriptLoader->GetScriptPlayerID(attacker->_player) : attacker->_remotePlayerID);
+			}
+			report.Hurts.push_back({ damage, attackerID, forced });
+			return willBeHurt;
+		}
 		void jjPLAYER::SetRemotePlayer(std::int32_t playerID) {
 			_remotePlayerID = playerID;
 			isLocal = false;
@@ -2903,6 +3647,13 @@ namespace Jazz2::Scripting
 		}
 		bool jjPLAYER::RefreshRemotePlayer() {
 			isActive = (GetRemoteActor() != nullptr);
+#if defined(WITH_MULTIPLAYER)
+			if (const auto* remote = GetRemoteInfo(_levelScriptLoader, _remotePlayerID)) {
+				clientID = std::int32_t(remote->ClientID);
+			}
+			auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelScriptLoader->GetLevelHandler());
+			flag = (mpHandler != nullptr && mpHandler->IsCarryingFlag(std::uint32_t(_remotePlayerID)) ? 1 : 0);
+#endif
 			return isActive;
 		}
 		void jjPLAYER::LeaveBossFight() {
@@ -2917,6 +3668,9 @@ namespace Jazz2::Scripting
 			isActive = (player != nullptr);
 			_seenSpringLaunches = (player != nullptr ? player->_springLaunchCount : 0);
 			_hasLaunchSpeed[0] = _hasLaunchSpeed[1] = false;
+			if (player != nullptr) {
+				UpdateDrawOverride();
+			}
 		}
 	}
 
@@ -3312,7 +4066,7 @@ namespace Jazz2::Scripting
 		/**
 		 * @brief Kind of a chat message
 		 *
-		 * @partialsupport @ref onLocalChat() always gets @ref NORMAL, `onChat()` isn't called.
+		 * @partialsupport @ref onLocalChat() and `onChat()` always get @ref NORMAL, the game has no other messages.
 		 */
 		engine->RegisterEnum("Type");
 		engine->RegisterEnumValue("Type", "NORMAL", 0);	///< Message to everyone
@@ -3325,8 +4079,12 @@ namespace Jazz2::Scripting
 		engine->RegisterObjectMethod("jjPLAYER", "void kill()", asMETHOD(jjPLAYER, kill), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjPLAYER", "bool hurt(int8 damage = 1, bool forceHurt = false, jjPLAYER@ attacker = null)", asMETHOD(jjPLAYER, hurt), asCALL_THISCALL);
 
-		// TODO
-		//engine->RegisterGlobalFunction("array<jjPLAYER@>@ jjPlayersWithClientID(int clientID)", asFUNCTION(getPlayersWithClientID), asCALL_CDECL);*/
+		/**
+		 * @brief Returns the players of the given client, see @ref jjPLAYER::clientID
+		 *
+		 * Those of the server's own machine for 0. Returns `null` everywhere but on the server of an online game.
+		 */
+		engine->RegisterGlobalFunction("array<jjPLAYER@>@ jjPlayersWithClientID(int clientID)", asFUNCTION(jjPlayersWithClientID), asCALL_CDECL);
 
 		engine->SetDefaultNamespace("TIMER");
 		/** @brief State of a player's timer */

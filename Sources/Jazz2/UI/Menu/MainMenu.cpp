@@ -86,6 +86,10 @@ namespace Jazz2::UI::Menu
 
 	MainMenu::~MainMenu()
 	{
+		// A section with unsaved changes applies them by the menu, so it can't outlive it
+		_transition.Skip();
+		_sections.clear();
+
 		_canvasBackground->SetParent(nullptr);
 		_canvasClipped->SetParent(nullptr);
 		_canvasOverlay->SetParent(nullptr);

@@ -195,6 +195,8 @@ namespace Jazz2::Multiplayer::GameModes
 		virtual std::uint8_t GetCtfFlagState(std::uint8_t team) const = 0;
 		/** @brief Returns a spawn position appropriate for the specified player (its type and assigned team) */
 		virtual Vector2f GetSpawnPoint(Actors::Player* player) = 0;
+		/** @brief Returns the position the specified player gets back into the round at, see @ref IGameMode::OnPlayerSpawned() */
+		virtual Vector2f GetRespawnPos(Actors::Player* player) const = 0;
 		/** @brief Returns the elapsed frames since the level started */
 		virtual float GetElapsedFrames() const = 0;
 		/** @brief Ends the round with the specified winning player (may be `nullptr` for a draw) */
@@ -313,6 +315,8 @@ namespace Jazz2::Multiplayer::GameModes
 		virtual void DrawPositionInRound(const Rectf& view, Actors::Player* player) = 0;
 		/** @brief Draws an arrow near the player pointing to a position in the level, nothing if it's on the screen */
 		virtual void DrawTargetArrow(const Rectf& view, Actors::Player* player, Vector2f targetPos, const Colorf& color) = 0;
+		/** @brief Returns the horizontal distance between the scores of teams at the top of the view */
+		virtual float GetTeamScoreSpacing() const = 0;
 	};
 
 	/**

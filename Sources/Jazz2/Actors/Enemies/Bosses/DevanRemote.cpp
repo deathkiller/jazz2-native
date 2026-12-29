@@ -10,7 +10,7 @@
 namespace Jazz2::Actors::Bosses
 {
 	DevanRemote::DevanRemote()
-		: _introText(0), _endText(0), _ending(false), _endDelay(0.0f)
+		: _introText(0), _endText(0), _ending(false), _fighting(false), _endDelay(0.0f)
 	{
 	}
 
@@ -47,8 +47,18 @@ namespace Jazz2::Actors::Bosses
 		StringView text = _levelHandler->GetLevelText(_introText);
 		_levelHandler->ShowLevelText(text);
 
+		_fighting = true;
+		ActivateRobot();
+		return true;
+	}
+
+	void DevanRemote::ActivateRobot()
+	{
 		auto actors = _levelHandler->GetActors();
 		for (auto& actor : actors) {
+			if (actor->GetState(ActorState::IsDestroyed)) {
+				continue;
+			}
 			if (auto robot = runtime_cast<Robot>(actor)) {
 				_robot = Death::move(robot);
 				_robot->Activate();
@@ -59,8 +69,6 @@ namespace Jazz2::Actors::Bosses
 				break;
 			}
 		}
-
-		return true;
 	}
 
 	bool DevanRemote::OnPlayerDied()
@@ -75,7 +83,7 @@ namespace Jazz2::Actors::Bosses
 
 		// An exploding robot isn't stored, its fight goes on from the end
 		bool robotExploding = (!_ending && _robot != nullptr && _robot->GetHealth() <= 0);
-		ar.Flags8(_ending, robotExploding);
+		ar.Flags8(_ending, robotExploding, _fighting);
 		ar.ValueAsLE(_endDelay);
 		ar.Ref(_robot);
 		std::uint32_t transition = (_currentTransition != nullptr ? (std::uint32_t)_currentTransition->State : UINT32_MAX);
@@ -105,7 +113,13 @@ namespace Jazz2::Actors::Bosses
 		BossBase::OnUpdate(timeMult);
 
 		if (!_ending) {
+			if (_robot != nullptr && _robot->GetState(ActorState::IsDestroyed) && !_robot->IsDeathFinished()) {
+				_robot = nullptr;
+			}
 			if (_robot == nullptr) {
+				if (_fighting) {
+					ActivateRobot();
+				}
 				return;
 			}
 

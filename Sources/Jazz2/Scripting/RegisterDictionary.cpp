@@ -18,6 +18,24 @@ namespace Jazz2::Scripting
 	// through 1999 for this purpose, so we should be fine.
 	const asPWORD DICTIONARY_CACHE = 1003;
 
+	// Holds a dictionary while the script does something with it, which can release the last handle
+	struct DictionaryHolder
+	{
+		const CScriptDictionary& Dictionary;
+
+		explicit DictionaryHolder(const CScriptDictionary& dictionary)
+			: Dictionary(dictionary) {
+			Dictionary.AddRef();
+		}
+		~DictionaryHolder() {
+			Dictionary.Release();
+		}
+
+		DictionaryHolder(const DictionaryHolder&) = delete;
+		DictionaryHolder& operator=(const DictionaryHolder&) = delete;
+	};
+
+
 	// This cache holds the object type of the dictionary type and array type
 	// so it isn't necessary to look this up each time the dictionary or array
 	// is created.
@@ -51,6 +69,22 @@ namespace Jazz2::Scripting
 			}
 		}
 	};
+
+	// Whether copying or releasing an object of the type can run a script
+	static bool CanRunScript(asIScriptEngine* engine, std::int32_t typeId)
+	{
+		asITypeInfo* type = ((typeId & asTYPEID_MASK_OBJECT) != 0 ? engine->GetTypeInfoById(typeId) : nullptr);
+		if (type == nullptr) {
+			return false;
+		}
+		asQWORD flags = type->GetFlags();
+		if ((flags & asOBJ_REF) != 0) {
+			return ((flags & asOBJ_NOCOUNT) == 0);
+		}
+		// A value can hold an object of the script too (`jjBEHAVIOR`), only strings are known not to
+		auto* cache = static_cast<SDictionaryCache*>(engine->GetUserData(DICTIONARY_CACHE));
+		return ((flags & asOBJ_POD) == 0 && (cache == nullptr || type != cache->keyType));
+	}
 
 	//--------------------------------------------------------------------------
 	// CScriptDictionary implementation
@@ -255,6 +289,11 @@ namespace Jazz2::Scripting
 		constexpr std::int32_t MaxCopyDepth = 32;
 		static std::int32_t copyDepth = 0;
 
+		if (&other == this) {
+			return *this;
+		}
+		DictionaryHolder holder(*this), otherHolder(other);
+
 		// Clear everything we had before
 		DeleteAll();
 
@@ -267,16 +306,18 @@ namespace Jazz2::Scripting
 		}
 		copyDepth++;
 
-		// Do a shallow copy of the dictionary
-		dictMap_t::const_iterator it;
-		for (it = other.dict.begin(); it != other.dict.end(); it++) {
+		// Do a shallow copy of the dictionary, by the keys as copying a value may run a script that changes the other one
+		dictMap_t::const_iterator it = other.dict.begin();
+		while (it != other.dict.end()) {
+			dictKey_t key = it->first;
 			if (it->second.m_typeId & asTYPEID_OBJHANDLE) {
-				Set(it->first, (void*)&it->second.m_valueObj, it->second.m_typeId);
+				Set(key, (void*)&it->second.m_valueObj, it->second.m_typeId);
 			} else if (it->second.m_typeId & asTYPEID_MASK_OBJECT) {
-				Set(it->first, (void*)it->second.m_valueObj, it->second.m_typeId);
+				Set(key, (void*)it->second.m_valueObj, it->second.m_typeId);
 			} else {
-				Set(it->first, (void*)&it->second.m_valueInt, it->second.m_typeId);
+				Set(key, (void*)&it->second.m_valueInt, it->second.m_typeId);
 			}
+			it = other.dict.upper_bound(key);
 		}
 
 		copyDepth--;
@@ -307,12 +348,13 @@ namespace Jazz2::Scripting
 
 	void CScriptDictionary::Set(const dictKey_t& key, void* value, std::int32_t typeId)
 	{
-		dictMap_t::iterator it;
-		it = dict.find(key);
-		if (it == dict.end()) {
-			it = dict.insert(dictMap_t::value_type(key, CScriptDictValue())).first;
-		}
-		it->second.Set(engine, value, typeId);
+		// Copying the value may run a script that changes the dictionary
+		DictionaryHolder holder(*this);
+		CScriptDictValue newValue(engine, value, typeId);
+		CScriptDictValue& slot = dict[key];
+		CScriptDictValue previous(Death::move(slot));
+		slot = Death::move(newValue);
+		previous.FreeValue(engine);
 	}
 
 	// This overloaded method is implemented so that all integer and
@@ -398,8 +440,10 @@ namespace Jazz2::Scripting
 		dictMap_t::iterator it;
 		it = dict.find(key);
 		if (it != dict.end()) {
-			it->second.FreeValue(engine);
+			// It's not in the dictionary anymore when its destructor runs
+			CScriptDictValue value(Death::move(it->second));
 			dict.erase(it);
+			value.FreeValue(engine);
 			return true;
 		}
 
@@ -408,11 +452,13 @@ namespace Jazz2::Scripting
 
 	void CScriptDictionary::DeleteAll()
 	{
-		dictMap_t::iterator it;
-		for (it = dict.begin(); it != dict.end(); it++) {
-			it->second.FreeValue(engine);
+		// The dictionary is empty already when the destructors of the values run, and it can be gone after the first one
+		asIScriptEngine* valueEngine = engine;
+		dictMap_t values;
+		values.swap(dict);
+		for (auto& [key, value] : values) {
+			value.FreeValue(valueEngine);
 		}
-		dict.clear();
 	}
 
 	CScriptArray* CScriptDictionary::GetKeys() const
@@ -479,10 +525,12 @@ namespace Jazz2::Scripting
 	{
 		// If it is a handle or a ref counted object, call release
 		if (m_typeId & asTYPEID_MASK_OBJECT) {
-			// Let the engine release the object
-			engine->ReleaseScriptObject(m_valueObj, engine->GetTypeInfoById(m_typeId));
+			// Let the engine release the object, its destructor may use this value
+			void* obj = m_valueObj;
+			asITypeInfo* type = engine->GetTypeInfoById(m_typeId);
 			m_valueObj = 0;
 			m_typeId = 0;
+			engine->ReleaseScriptObject(obj, type);
 		}
 
 		// For primitives, there's nothing to do
@@ -502,17 +550,21 @@ namespace Jazz2::Scripting
 
 	void CScriptDictValue::Set(asIScriptEngine* engine, void* value, std::int32_t typeId)
 	{
-		FreeValue(engine);
+		// A script that runs meanwhile can remove this value from where it's stored
+		ScriptMemoryScope memoryScope(CanRunScript(engine, typeId) || CanRunScript(engine, m_typeId));
+		// The previous object is released last, it may be all that holds the new one
+		CScriptDictValue previous(Death::move(*this));
 
-		m_typeId = typeId;
+		CScriptDictValue newValue;
+		newValue.m_typeId = typeId;
 		if (typeId & asTYPEID_OBJHANDLE) {
 			// We're receiving a reference to the handle, so we need to dereference it
-			m_valueObj = *(void**)value;
-			engine->AddRefScriptObject(m_valueObj, engine->GetTypeInfoById(typeId));
+			newValue.m_valueObj = *(void**)value;
+			engine->AddRefScriptObject(newValue.m_valueObj, engine->GetTypeInfoById(typeId));
 		} else if (typeId & asTYPEID_MASK_OBJECT) {
 			// Create a copy of the object
-			m_valueObj = engine->CreateScriptObjectCopy(value, engine->GetTypeInfoById(typeId));
-			if (m_valueObj == 0) {
+			newValue.m_valueObj = engine->CreateScriptObjectCopy(value, engine->GetTypeInfoById(typeId));
+			if (newValue.m_valueObj == 0) {
 				asIScriptContext* ctx = asGetActiveContext();
 				if (ctx != nullptr) {
 					ctx->SetException("Cannot create copy of object");
@@ -522,12 +574,20 @@ namespace Jazz2::Scripting
 			// Copy the primitive value
 			// We receive a pointer to the value.
 			std::int32_t size = engine->GetSizeOfPrimitiveType(typeId);
-			memcpy(&m_valueInt, value, size);
+			memcpy(&newValue.m_valueInt, value, size);
 		}
+
+		// The script could have stored something else here meanwhile, it's released then too
+		*this = Death::move(newValue);
+		newValue.FreeValue(engine);
+		previous.FreeValue(engine);
 	}
 
 	void CScriptDictValue::Set(asIScriptEngine* engine, CScriptDictValue& value)
 	{
+		if (&value == this) {
+			return;
+		}
 		if (value.m_typeId & asTYPEID_OBJHANDLE) {
 			Set(engine, (void*)&value.m_valueObj, value.m_typeId);
 		} else if (value.m_typeId & asTYPEID_MASK_OBJECT) {
@@ -554,6 +614,34 @@ namespace Jazz2::Scripting
 	void CScriptDictValue::Set(asIScriptEngine* engine, const double& value)
 	{
 		Set(engine, const_cast<double*>(&value), asTYPEID_DOUBLE);
+	}
+
+	// An enum can be stored as any integer type
+	static std::int64_t ReadEnum(asIScriptEngine* engine, std::int32_t typeId, const void* value)
+	{
+		switch (engine->GetTypeInfoById(typeId)->GetUnderlyingTypeId()) {
+			case asTYPEID_INT8: return *static_cast<const std::int8_t*>(value);
+			case asTYPEID_UINT8: return *static_cast<const std::uint8_t*>(value);
+			case asTYPEID_INT16: return *static_cast<const std::int16_t*>(value);
+			case asTYPEID_UINT16: return *static_cast<const std::uint16_t*>(value);
+			case asTYPEID_UINT32: return *static_cast<const std::uint32_t*>(value);
+			case asTYPEID_INT64:
+			case asTYPEID_UINT64: return *static_cast<const std::int64_t*>(value);
+			default: return *static_cast<const std::int32_t*>(value);
+		}
+	}
+
+	static void WriteEnum(asIScriptEngine* engine, std::int32_t typeId, void* value, std::int64_t number)
+	{
+		switch (engine->GetTypeInfoById(typeId)->GetUnderlyingTypeId()) {
+			case asTYPEID_INT8:
+			case asTYPEID_UINT8: *static_cast<std::uint8_t*>(value) = std::uint8_t(number); break;
+			case asTYPEID_INT16:
+			case asTYPEID_UINT16: *static_cast<std::uint16_t*>(value) = std::uint16_t(number); break;
+			case asTYPEID_INT64:
+			case asTYPEID_UINT64: *static_cast<std::int64_t*>(value) = number; break;
+			default: *static_cast<std::int32_t*>(value) = std::int32_t(number); break;
+		}
 	}
 
 	bool CScriptDictValue::Get(asIScriptEngine* engine, void* value, std::int32_t typeId) const
@@ -604,10 +692,7 @@ namespace Jazz2::Scripting
 					std::memcpy(&localValue, &m_valueInt, sizeof(std::int8_t));
 					*(double*)value = localValue ? 1.0 : 0.0;
 				} else if (m_typeId > asTYPEID_DOUBLE && (m_typeId & asTYPEID_MASK_OBJECT) == 0) {
-					// Use memcpy instead of type cast to make sure the code is endianess agnostic
-					int localValue;
-					std::memcpy(&localValue, &m_valueInt, sizeof(std::int32_t));
-					*(double*)value = double(localValue); // enums are 32bit
+					*(double*)value = double(ReadEnum(engine, m_typeId, &m_valueInt));
 				} else {
 					// The stored type is an object
 					// TODO: Check if the object has a conversion operator to a primitive value
@@ -624,10 +709,7 @@ namespace Jazz2::Scripting
 					std::memcpy(&localValue, &m_valueInt, sizeof(std::int8_t));
 					*(std::int64_t*)value = localValue ? 1 : 0;
 				} else if (m_typeId > asTYPEID_DOUBLE && (m_typeId & asTYPEID_MASK_OBJECT) == 0) {
-					// Use memcpy instead of type cast to make sure the code is endianess agnostic
-					std::int32_t localValue;
-					std::memcpy(&localValue, &m_valueInt, sizeof(std::int32_t));
-					*(std::int64_t*)value = localValue; // enums are 32bit
+					*(std::int64_t*)value = ReadEnum(engine, m_typeId, &m_valueInt);
 				} else {
 					// The stored type is an object
 					// TODO: Check if the object has a conversion operator to a primitive value
@@ -636,25 +718,21 @@ namespace Jazz2::Scripting
 				}
 				return true;
 			} else if (typeId > asTYPEID_DOUBLE && (m_typeId & asTYPEID_MASK_OBJECT) == 0) {
-				// The desired type is an enum. These are always 32bit integers
 				if (m_typeId == asTYPEID_DOUBLE) {
-					*(std::int32_t*)value = std::int32_t(m_valueFlt);
+					WriteEnum(engine, typeId, value, std::int64_t(m_valueFlt));
 				} else if (m_typeId == asTYPEID_INT64) {
-					*(std::int32_t*)value = std::int32_t(m_valueInt);
+					WriteEnum(engine, typeId, value, m_valueInt);
 				} else if (m_typeId == asTYPEID_BOOL) {
 					// Use memcpy instead of type cast to make sure the code is endianess agnostic
 					std::int8_t localValue;
 					std::memcpy(&localValue, &m_valueInt, sizeof(std::int8_t));
-					*(std::int32_t*)value = localValue ? 1 : 0;
+					WriteEnum(engine, typeId, value, localValue ? 1 : 0);
 				} else if (m_typeId > asTYPEID_DOUBLE && (m_typeId & asTYPEID_MASK_OBJECT) == 0) {
-					// Use memcpy instead of type cast to make sure the code is endianess agnostic
-					std::int32_t localValue;
-					std::memcpy(&localValue, &m_valueInt, sizeof(std::int32_t));
-					*(std::int32_t*)value = localValue; // enums are 32bit
+					WriteEnum(engine, typeId, value, ReadEnum(engine, m_typeId, &m_valueInt));
 				} else {
 					// The stored type is an object
 					// TODO: Check if the object has a conversion operator to a primitive value
-					*(std::int32_t*)value = 0;
+					WriteEnum(engine, typeId, value, 0);
 					return false;
 				}
 				return true;

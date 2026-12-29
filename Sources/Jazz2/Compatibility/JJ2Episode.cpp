@@ -132,7 +132,10 @@ namespace Jazz2::Compatibility
 	void JJ2Episode::Convert(StringView targetPath, Function<JJ2Level::LevelToken(StringView)>&& levelTokenConversion, Function<String(JJ2Episode*)>&& episodeNameConversion, Function<Pair<String, String>(JJ2Episode*)>&& episodePrevNext)
 	{
 		auto so = fs::Open(targetPath, FileAccess::Write);
-		DEATH_ASSERT(so->IsValid(), "Cannot open file for writing", );
+		if (!so->IsValid()) {
+			LOGE("Episode \"{}\" cannot be written to \"{}\"", Name, targetPath);
+			return;
+		}
 
 		so->WriteValueAsLE<std::uint64_t>(0x2095A59FF0BFBBEF);
 		so->WriteValue<std::uint8_t>(ContentFileType::Episode);

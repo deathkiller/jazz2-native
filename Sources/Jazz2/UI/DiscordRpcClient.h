@@ -4,6 +4,7 @@
 
 #if (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)) || defined(DEATH_TARGET_UNIX) || defined(DOXYGEN_GENERATING_OUTPUT)
 
+#include <Threading/Spinlock.h>
 #include <Threading/Thread.h>
 
 #include <atomic>
@@ -57,7 +58,7 @@ namespace Jazz2::UI
 		/** @brief Returns a user ID of the logged-in user */
 		std::uint64_t GetUserId() const;
 		/** @brief Returns a display name of the logged-in user */
-		StringView GetUserDisplayName() const;
+		String GetUserDisplayName() const;
 		/** @brief Sets rich presence */
 		bool SetRichPresence(const RichPresence& richPresence);
 
@@ -89,6 +90,8 @@ namespace Jazz2::UI
 		String _clientId;
 		std::uint64_t _userId;
 		String _userDisplayName;
+		// The name is received by another thread
+		mutable Spinlock _userLock;
 
 		void ProcessInboundFrame(const char* json, std::size_t length, std::size_t allocated);
 		bool WriteFrame(Opcodes opcode, const char* buffer, std::uint32_t bufferSize);

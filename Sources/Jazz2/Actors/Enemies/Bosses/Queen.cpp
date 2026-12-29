@@ -253,12 +253,19 @@ namespace Jazz2::Actors::Bosses
 			}
 		}
 
-		// The players cannot get past a wall in front of her
-		auto players = _levelHandler->GetPlayers();
-		for (auto* player : players) {
-			float limit = _pos.X - WallDistance;
-			if (player->GetHealth() > 0 && player->GetPos().X > limit) {
-				player->MoveInstantly(Vector2f(limit - player->GetPos().X, 0.0f), MoveType::Relative);
+		// The players cannot get past a wall in front of her, somebody far behind her or above came there by another way
+		constexpr float WallDepth = 128.0f;
+		constexpr float PushIntervalFrames = 6.0f;
+		float limit = _pos.X - WallDistance;
+		float elapsedFrames = _levelHandler->GetElapsedFrames();
+		bool canPush = (std::floor(elapsedFrames / PushIntervalFrames) != std::floor((elapsedFrames - timeMult) / PushIntervalFrames));
+		for (auto* player : _levelHandler->GetPlayers()) {
+			Vector2f pos = player->GetPos();
+			if (player->GetHealth() > 0 && pos.X > limit && pos.X < limit + WallDepth && pos.Y > _originPos.Y - RegionTop) {
+				player->MoveInstantly(Vector2f(limit - pos.X, 0.0f), MoveType::Relative);
+				if (canPush) {
+					_levelHandler->HandlePlayerPushed(player);
+				}
 			}
 		}
 	}

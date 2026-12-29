@@ -143,6 +143,10 @@ namespace Jazz2::UI::Administration
 							// TRANSLATORS: Warning in the administration panel, keep $include as it is
 							text = _x("admin", "A file loaded by $include can't be read, what it holds is missing.");
 							break;
+						case AdminWarningType::UnreadableConfig:
+							// TRANSLATORS: Warning in the administration panel
+							text = _x("admin", "The configuration file can't be read, nothing can be saved until it's repaired.");
+							break;
 						case AdminWarningType::InvalidAddress:
 							// TRANSLATORS: Warning in the administration panel, {} is what is in the list of banned addresses
 							text = _fx("admin", "\"{}\" isn't a valid address, nobody is banned by it.", warning.Text);

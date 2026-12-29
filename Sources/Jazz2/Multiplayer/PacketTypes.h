@@ -65,7 +65,8 @@ namespace Jazz2::Multiplayer
 		// Level scripts
 		ScriptPacket = 130,				/**< Data a level script sends to the server (`jjSendPacket()`) */
 		PlayerScriptedFire,				/**< The player fired the bullets of a weapon a level script controls, see @ref Scripting::ScriptedFire */
-		PlayerScriptedHit				/**< A bullet of a weapon a level script controls hit an object as the client saw it */
+		PlayerScriptedHit,				/**< A bullet of a weapon a level script controls hit an object as the client saw it */
+		PlayerScriptState				/**< What the level script changed of the state of the player on its machine, see @ref Scripting::LevelScriptLoader::WriteLocalPlayerState() */
 	};
 
 	/**
@@ -226,6 +227,7 @@ namespace Jazz2::Multiplayer
 		Overtime,			/**< Time the remaining players have left to finish a race after the first one did */
 		Countdown,			/**< Step of the big countdown in the middle of the screen, shown by a game mode */
 		SpectateFocus,		/**< Player an admin locked the camera of all spectators onto, see `/focus` */
+		WaterLevel,			/**< Height of the water now and where it rises or falls to */
 
 		Count				/**< Count of supported property types */
 	};
@@ -261,6 +263,7 @@ namespace Jazz2::Multiplayer
 		ModeState,			/**< Role, score, carried amount and lives defined by the game mode */
 		GravityFlipped,		/**< Whether gravity pulls the player up */
 		HeldAt,				/**< Position the player is held at without control, and for how long */
+		SpriteMode,			/**< Sprite mode a level script draws the player in, see @ref Scripting::LevelScriptLoader::GetPlayerSpriteMode() */
 
 		WeaponAmmo = 30,	/**< Ammo of a weapon */
 		WeaponUpgrades,		/**< Upgrades of a weapon */

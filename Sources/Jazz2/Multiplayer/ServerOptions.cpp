@@ -71,6 +71,9 @@ namespace Jazz2::Multiplayer
 		constexpr std::uint32_t TeamModes = Modes(MpGameMode::TeamBattle, MpGameMode::TeamRace, MpGameMode::TeamTreasureHunt, MpGameMode::CaptureTheFlag,
 			MpGameMode::TeamLastRabbitStanding, MpGameMode::Jailbreak, MpGameMode::DeathCaptureTheFlag, MpGameMode::FlagRun, MpGameMode::Domination, MpGameMode::HeadHunters);
 		constexpr std::uint32_t ScoreModes = NotCooperation & ~(RaceModes | TreasureModes | LivesModes);
+		// The score of a team is made of kills in these
+		constexpr std::uint32_t TeamKillModes = Modes(MpGameMode::TeamBattle, MpGameMode::DeathCaptureTheFlag);
+		constexpr std::uint32_t OvertimeModes = NotCooperation & ~(TreasureModes | Modes(MpGameMode::CaptureTheFlag, MpGameMode::DeathCaptureTheFlag));
 
 		struct GameModeName
 		{
@@ -418,20 +421,20 @@ namespace Jazz2::Multiplayer
 			Integer<&RoundOptions::TotalKills>("TotalKills"_s, Live, 1, INT32_MAX, ScoreModes),
 			With(Integer<&RoundOptions::TotalLaps>("TotalLaps"_s, Live, 1, MaxLapCount, RaceModes), ReadTotalLaps),
 			Integer<&RoundOptions::TotalTreasureCollected>("TotalTreasureCollected"_s, Live, 0, INT32_MAX, TreasureModes),
-			With(Integer<&RoundOptions::OvertimeSecs>("OvertimeSecs"_s, Round, -1, INT32_MAX, NotCooperation), ReadOvertimeSecs),
+			With(Integer<&RoundOptions::OvertimeSecs>("OvertimeSecs"_s, Round, -1, INT32_MAX, OvertimeModes), ReadOvertimeSecs),
 			Integer<&RoundOptions::PlayerLives>("PlayerLives"_s, Round, 1, 100, LivesModes),
 			Integer<&RoundOptions::TeamLives>("TeamLives"_s, Round, 1, 100, Modes(MpGameMode::TeamLastRabbitStanding)),
 			Integer<&RoundOptions::MaxTeamPlayersWithLives>("MaxTeamPlayersWithLives"_s, Round, 1, 32, Modes(MpGameMode::TeamLastRabbitStanding)),
 			Bool<&RoundOptions::LateJoinersCanPlay>("LateJoinersCanPlay"_s, Round, LivesModes | Modes(MpGameMode::Pestilence)),
 			Bool<&RoundOptions::ResetAllTeams>("ResetAllTeams"_s, Round, Modes(MpGameMode::DeathCaptureTheFlag, MpGameMode::Jailbreak)),
 			Bool<&RoundOptions::AmplifyDamage>("AmplifyDamage"_s, Round, NotCooperation),
-			Bool<&RoundOptions::AllowPassing>("AllowPassing"_s, Round, FlagModes | Modes(MpGameMode::HeadHunters)),
+			Bool<&RoundOptions::AllowPassing>("AllowPassing"_s, Round, Modes(MpGameMode::FlagRun, MpGameMode::HeadHunters)),
 			Integer<&RoundOptions::FlagPickupCooldownSecs>("FlagPickupCooldownSecs"_s, Round, 0, INT32_MAX, FlagModes),
 			Integer<&RoundOptions::ExtraDroppedGems>("ExtraDroppedGems"_s, Round, 1, 10, Modes(MpGameMode::HeadHunters)),
 			Bool<&RoundOptions::TransferDroppedGems>("TransferDroppedGems"_s, Round, Modes(MpGameMode::HeadHunters)),
-			Bool<&RoundOptions::PunishSelfDeaths>("PunishSelfDeaths"_s, Round, NotCooperation),
-			Bool<&RoundOptions::SelfDeathCostsTeamPoint>("SelfDeathCostsTeamPoint"_s, Round, TeamModes),
-			Bool<&RoundOptions::FriendlyFireCostsTeamPoint>("FriendlyFireCostsTeamPoint"_s, Round, TeamModes)
+			Bool<&RoundOptions::PunishSelfDeaths>("PunishSelfDeaths"_s, Round, (NotCooperation & ~TeamModes) | TeamKillModes),
+			Bool<&RoundOptions::SelfDeathCostsTeamPoint>("SelfDeathCostsTeamPoint"_s, Round, TeamKillModes),
+			Bool<&RoundOptions::FriendlyFireCostsTeamPoint>("FriendlyFireCostsTeamPoint"_s, Round, TeamKillModes)
 		};
 	}
 

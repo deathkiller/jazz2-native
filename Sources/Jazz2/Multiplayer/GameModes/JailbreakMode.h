@@ -34,6 +34,7 @@ namespace Jazz2::Multiplayer::GameModes
 
 		void OnRoundStarted(IGameModeContext& ctx) override;
 		void OnUpdate(IGameModeContext& ctx, float timeMult) override;
+		void OnPlayerSpawned(IGameModeContext& ctx, Actors::Player* player) override;
 		void OnPlayerKilled(IGameModeContext& ctx, Actors::Player* victim, Actors::Player* killer) override;
 		void OnPlayerLeft(IGameModeContext& ctx) override;
 		void OnPlayerTeamChanged(IGameModeContext& ctx, Actors::Player* player) override;
@@ -78,7 +79,8 @@ namespace Jazz2::Multiplayer::GameModes
 		void JailPlayer(IGameModeContext& ctx, Actors::Player* player);
 		void ReleaseAll(IGameModeContext& ctx);
 		void CheckTeamsJailed(IGameModeContext& ctx);
-		bool AllTeamsHavePlayers(IGameModeContext& ctx, bool freeOnly = false);
+		bool AllTeamsHavePlayers(IGameModeContext& ctx);
+		std::int32_t CountFreeTeams(IGameModeContext& ctx);
 	};
 }
 

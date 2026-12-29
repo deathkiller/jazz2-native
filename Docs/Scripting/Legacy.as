@@ -153,6 +153,25 @@ bool onCheat(string &in cheat);
 bool onLocalChat(string &in text, CHAT::Type type);
 
 /**
+	@brief Called when a player of another machine says something in the chat of a multiplayer game
+
+	@param clientID The client that said it (see @ref jjPLAYER::clientID), 0 for the server
+	@param text     What was said
+	@param type     Kind of the message
+	@callback
+	@partialsupport `type` is always @ref CHAT::NORMAL.
+*/
+void onChat(int clientID, string &in text, CHAT::Type type);
+
+/**
+	@brief Called when a script asks for the interface of this one by @ref jjGetPublicInterface()
+
+	@return An object of a class that implements an interface shared by both scripts
+	@callback
+*/
+jjPUBLICINTERFACE@ onGetPublicInterface();
+
+/**
 	@brief Called when the script of another machine sent data by @ref jjSendPacket()
 
 	A client gets what the server sends, the server what any client sends.
@@ -248,7 +267,6 @@ bool onDrawLives(jjPLAYER@ player, jjCANVAS@ canvas);
 	@return `true` if the script drew its own version and the game should skip the default one, `false` to draw
 		the default one too
 	@callback
-	@partialsupport The HUD of multiplayer games doesn't call it.
 */
 bool onDrawScore(jjPLAYER@ player, jjCANVAS@ canvas);
 
@@ -270,7 +288,6 @@ bool onDrawPlayerTimer(jjPLAYER@ player, jjCANVAS@ canvas);
 	@param canvas   Canvas covering the view of the player
 	@return `true` if the script drew its own version and the game should skip the default one
 	@callback
-	@partialsupport Never called by the game.
 */
 bool onDrawGameModeHUD(jjPLAYER@ player, jjCANVAS@ canvas);
 
@@ -554,10 +571,11 @@ interface jjBEHAVIORINTERFACE {
 
 // Help pages
 
-/** @enum HELP::Position
-@brief Where the image of a help paragraph is placed next to its text
+/** @enum HELP::Image
+@brief Where the image of a help paragraph is placed
 
-Values are `LEFT`, `RIGHT`, @ref FLOATLEFT and @ref FLOATRIGHT. Kept for compatibility, the game has no help screen. */
+Values are `FLOATLEFT`, `FLOATRIGHT`, `TOPLEFT`, `TOPCENTER`, `TOPRIGHT`, `LEFT` and `RIGHT`. Kept for compatibility, the
+game has no help screen. */
 
 /** @class jjHELPPARAGRAPH
 @brief A paragraph of a help page
@@ -565,35 +583,14 @@ Values are `LEFT`, `RIGHT`, @ref FLOATLEFT and @ref FLOATRIGHT. Kept for compati
 A block of text, optionally with an image or an animation next to it. The game keeps this type so that scripts that
 build help pages still compile, but it has no help screen and never shows them.
 
-The first constructor takes the text, its size and alignment, an optional still image and its position. The second
-takes an animation in place of the image. */
-
-/** @property jjHELPPARAGRAPH::text
-@brief Text of the paragraph */
-
-/** @property jjHELPPARAGRAPH::textSize
-@brief Size of the text */
-
-/** @property jjHELPPARAGRAPH::textAlignment
-@brief Alignment of the text */
-
-/** @property jjHELPPARAGRAPH::image
-@brief Still image shown next to the text, `null` for none */
-
-/** @property jjHELPPARAGRAPH::animation
-@brief Animation shown next to the text, `null` for none */
-
-/** @property jjHELPPARAGRAPH::position
-@brief Where the image or the animation is placed next to the text */
+The first constructor takes the text, an optional still image and its position, and the size and alignment of the text.
+The second takes an animation in place of the image. */
 
 /** @class jjHELPPAGE
 @brief A page of help
 
-A list of paragraphs with tags. The game keeps this type so that scripts that build help pages still compile, but it
-has no help screen and never shows them. */
-
-/** @property jjHELPPAGE::paragraphs
-@brief Paragraphs of the page */
+A list of paragraphs with tags and an optional title. The game keeps this type so that scripts that build help pages
+still compile, but it has no help screen and never shows them. */
 
 /** @property jjHELPPAGE::tags
 @brief Tags of the page

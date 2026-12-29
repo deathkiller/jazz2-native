@@ -182,6 +182,13 @@ namespace Jazz2::Actors::Environment
 
 	void RollingRock::Roll()
 	{
+		constexpr float MaxDepthBelowLevel = 400.0f;
+		if (_pos.Y > _levelHandler->GetLevelBounds().H + MaxDepthBelowLevel) {
+			// Fell out of the level, it would go on falling for good
+			_speedPerTick = Vector2f::Zero;
+			return;
+		}
+
 		// It moves first and speeds up after, there's no friction
 		MoveInstantly(_speedPerTick, MoveType::Relative | MoveType::Force);
 		_speedPerTick.X = std::clamp(_speedPerTick.X + _accelerationX, -MaxRollSpeed, MaxRollSpeed);

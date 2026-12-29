@@ -562,6 +562,7 @@ namespace nCine
 
 		auto& mapping = _assignedMappings[event.JoyId];
 		mapping.isValid = false;
+		_mappedJoyStates[event.JoyId] = JoyMappedState();
 
 		if (joyGuid.IsValid()) {
 			const std::int32_t index = FindMappingByGuid(joyGuid);
@@ -716,10 +717,13 @@ namespace nCine
 		// Compacting the array of mapping indices
 		for (std::int32_t i = event.JoyId; i < MaxNumJoysticks - 1; i++) {
 			_assignedMappings[i] = _assignedMappings[i + 1];
+			_mappedJoyStates[i] = _mappedJoyStates[i + 1];
 		}
 		_assignedMappings[MaxNumJoysticks - 1].isValid = false;
+		_mappedJoyStates[MaxNumJoysticks - 1] = JoyMappedState();
 #else
 		_assignedMappings[event.JoyId].isValid = false;
+		_mappedJoyStates[event.JoyId] = JoyMappedState();
 #endif
 	}
 

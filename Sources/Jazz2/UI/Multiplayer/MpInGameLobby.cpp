@@ -2,6 +2,7 @@
 
 #if defined(WITH_MULTIPLAYER)
 
+#include "../../ContentResolver.h"
 #include "../../LevelHandler.h"
 #include "../../PreferencesCache.h"
 #include "../Menu/IMenuContainer.h"
@@ -331,6 +332,12 @@ namespace Jazz2::UI::Multiplayer
 
 	void MpInGameLobby::SetAllowedPlayerTypes(std::uint8_t playerTypes)
 	{
+		constexpr std::uint8_t LoriFlag = 1 << 2;
+		ContentResolver::SpriteSheet sheet;
+		if ((playerTypes & ~LoriFlag) != 0 && !ContentResolver::Get().ReadSpriteSheet("Lori/idle.aura"_s, sheet, false)) {
+			// Older versions of the game don't have her
+			playerTypes &= ~LoriFlag;
+		}
 		_allowedPlayerTypes = playerTypes;
 	}
 

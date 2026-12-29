@@ -5,6 +5,7 @@
 #include "../../ContentResolver.h"
 #include "../../LevelHandler.h"
 #include "../../Actors/Multiplayer/MpPlayer.h"
+#include "../../Actors/Multiplayer/RemoteActor.h"
 #include "../../Actors/Multiplayer/RemotePlayerOnServer.h"
 #include "../../Multiplayer/SpectatorCamera.h"
 
@@ -47,7 +48,7 @@ namespace Jazz2::UI::Multiplayer
 
 		if (_levelHandler->_isServer) {
 			for (auto& [peer, peerDesc] : _levelHandler->_networkManager->GetPeers()) {
-				if (peerDesc->RemotePeer && peerDesc->Player && peerDesc->Player->_renderer.IsEnabled()) {
+				if (peerDesc->RemotePeer && peerDesc->Player && peerDesc->Player->_renderer.IsEnabled() && !peerDesc->Player->IsNameHiddenByScript()) {
 					auto pos = peerDesc->Player->GetPos();
 					// In team modes the name is tinted with the player's team color; the in-menu/idle status
 					// colors take precedence so they remain a clear at-a-glance cue
@@ -72,6 +73,10 @@ namespace Jazz2::UI::Multiplayer
 			for (auto& [actorId, playerName] : _levelHandler->_playerNames) {
 				auto it = _levelHandler->_remoteActors.find(actorId);
 				if (it != _levelHandler->_remoteActors.end() && it->second->_renderer.IsEnabled()) {
+					auto* remoteActor = runtime_cast<RemoteActor>(it->second.get());
+					if (remoteActor != nullptr && !remoteActor->IsNameShown()) {
+						continue;
+					}
 					auto pos = it->second->GetPos();
 					Colorf color = (teamMode ? GetTeamColor(playerName.Team) : Font::DefaultColor);
 					// If player is in menu or console, show their name in red

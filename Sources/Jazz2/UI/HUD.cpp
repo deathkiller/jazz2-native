@@ -876,8 +876,12 @@ namespace Jazz2::UI
 	void HUD::OnDrawScore(const Rectf& view, Actors::Player* player)
 	{
 #if defined(WITH_ANGELSCRIPT)
-		if (_levelHandler->_scripts != nullptr && _levelHandler->_scripts->OnDraw(this, player, view, Scripting::DrawType::Score)) {
-			return;
+		if (_levelHandler->_scripts != nullptr) {
+			bool scoreDrawn = _levelHandler->_scripts->OnDraw(this, player, view, Scripting::DrawType::Score);
+			_levelHandler->_scripts->OnDraw(this, player, view, Scripting::DrawType::GameModeHUD);
+			if (scoreDrawn) {
+				return;
+			}
 		}
 #endif
 
@@ -1733,6 +1737,11 @@ namespace Jazz2::UI
 
 		if (player->_weaponWheelState == Actors::Player::WeaponWheelState::Hidden && player->_sugarRushLeft <= 0.0f && state.Anim >= WeaponWheelAnimDuration * 0.1f) {
 			player->_weaponWheelState = Actors::Player::WeaponWheelState::Opening;
+		}
+
+		if (state.WeaponCount <= 0) {
+			// The player lost the weapons while it was closing
+			return;
 		}
 
 		float scale = std::min(std::min(view.W, view.H) * 0.0034f, 1.0f);

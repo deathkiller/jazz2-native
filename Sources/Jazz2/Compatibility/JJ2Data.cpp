@@ -6,6 +6,7 @@
 
 #include "../../nCine/Base/Algorithms.h"
 
+#include <Base/Memory.h>
 #include <Containers/GrowableArray.h>
 #include <Containers/StringConcatenable.h>
 #include <IO/FileSystem.h>
@@ -44,7 +45,7 @@ namespace Jazz2::Compatibility
 
 		std::int32_t baseOffset = (std::int32_t)s->GetPosition();
 
-		while (s->GetPosition() < s->GetSize()) {
+		while (!headerBlock.ReachedEndOfStream() && s->GetPosition() < s->GetSize()) {
 			StringView name = headerBlock.ReadString(32, true);
 
 			std::uint32_t type = headerBlock.ReadUInt32();
@@ -52,6 +53,10 @@ namespace Jazz2::Compatibility
 			/*std::uint32_t fileCRC =*/ headerBlock.ReadUInt32();
 			std::int32_t filePackedSize = headerBlock.ReadInt32();
 			std::int32_t fileUnpackedSize = headerBlock.ReadInt32();
+			if (fileUnpackedSize < 0) {
+				LOGE("Item \"{}\" is damaged", name);
+				return false;
+			}
 
 			s->Seek(baseOffset + offset, SeekOrigin::Begin);
 
@@ -124,12 +129,22 @@ namespace Jazz2::Compatibility
 		HashMap<std::uint32_t, std::uint32_t> sampleToIndex;
 		SmallVector<std::uint32_t> indexToSample;
 
+		// The entries are stored as little-endian
+		auto readEntry = [&item](std::int32_t index) {
+			SoundFXList sfx;
+			std::memcpy(&sfx, &item.Blob[index * sizeof(SoundFXList)], sizeof(SoundFXList));
+			sfx.Frame = Death::Memory::AsLE(sfx.Frame);
+			sfx.Sample = Death::Memory::AsLE(sfx.Sample);
+			sfx.Volume = Death::Memory::AsLE(sfx.Volume);
+			sfx.Panning = Death::Memory::AsLE(sfx.Panning);
+			return sfx;
+		};
+
 		std::int32_t itemCount = item.Size / sizeof(SoundFXList);
 		std::int32_t itemRealCount = 0;
 		std::int32_t sampleCount = 0;
 		for (std::int32_t i = 0; i < itemCount; i++) {
-			SoundFXList sfx;
-			std::memcpy(&sfx, &item.Blob[i * sizeof(SoundFXList)], sizeof(SoundFXList));
+			SoundFXList sfx = readEntry(i);
 			if (sfx.Frame == UINT32_MAX) {
 				break;
 			}
@@ -159,9 +174,7 @@ namespace Jazz2::Compatibility
 
 		so.WriteValueAsLE<std::uint16_t>(itemRealCount);
 		for (std::int32_t i = 0; i < itemRealCount; i++) {
-			SoundFXList sfx;
-			std::memcpy(&sfx, &item.Blob[i * sizeof(SoundFXList)], sizeof(SoundFXList));
-					
+			SoundFXList sfx = readEntry(i);
 			so.WriteVariableUint32(sfx.Frame);
 
 			auto it = sampleToIndex.find(sfx.Sample);

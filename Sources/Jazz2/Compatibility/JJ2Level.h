@@ -121,7 +121,7 @@ namespace Jazz2::Compatibility
 		/** @brief Opens and parses the specified level file */
 		bool Open(StringView path, bool strictParser);
 
-		/** @brief Returns 	rue if the level has the layer with events, it can't be converted without it */
+		/** @brief Returns `true` if the level has the layer with events, it can't be converted without it */
 		bool HasSpriteLayer() const {
 			return (_layers.size() > 3 && _layers[3].Width > 0 && _layers[3].Height > 0);
 		}
@@ -143,8 +143,10 @@ namespace Jazz2::Compatibility
 		 * (`TEXTURE::Texture`, from 1) and returns `false` if there's no such texture, a textured layer of a level made
 		 * for JJ2+ gets the texture it names. Without it, or without the texture, the layer gets a texture made up of
 		 * smooth noise in the same colors, which ripples a reflection alike.
+		 *
+		 * Returns `false` if the level cannot be written.
 		 */
-		void Convert(StringView targetPath, EventConverter& eventConverter, Function<LevelToken(StringView)>&& levelTokenConversion = {},
+		bool Convert(StringView targetPath, EventConverter& eventConverter, Function<LevelToken(StringView)>&& levelTokenConversion = {},
 			Function<std::shared_ptr<const Formats::TileSetData>(StringView, ArrayView<const std::int32_t>, std::int32_t&)>&& tilesetLookup = {},
 			Function<bool(std::int32_t, std::uint8_t*)>&& textureLookup = {});
 		/** @brief Marks the level text with the specified ID as a level token */

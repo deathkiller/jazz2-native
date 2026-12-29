@@ -61,7 +61,8 @@ namespace Jazz2::Actors::Bosses
 		_endText = details.Params[1];
 		_originPos = _pos;
 
-		SetState(ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects | ActorState::CanBeFrozen | ActorState::ApplyGravitation, false);
+		// It can't be hit before the fight
+		SetState(ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects | ActorState::CanBeFrozen | ActorState::ApplyGravitation | ActorState::CollideWithOtherActors, false);
 
 		_scoreValue = 3000;
 
@@ -118,6 +119,7 @@ namespace Jazz2::Actors::Bosses
 	bool Bolly::OnActivatedBoss()
 	{
 		SetHealthByDifficulty(80);
+		SetState(ActorState::CollideWithOtherActors, true);
 		MoveInstantly(_originPos, MoveType::Absolute | MoveType::Force);
 		_state = StateChasing;
 		_ticks = 0.0f;
@@ -239,6 +241,16 @@ namespace Jazz2::Actors::Bosses
 		StringView text = _levelHandler->GetLevelText(_endText);
 		_levelHandler->ShowLevelText(text);
 
+		// The level holds the boss for a while, its parts would stay there
+		if (_bottom != nullptr) {
+			_bottom->SetState(ActorState::IsDestroyed, true);
+		}
+		for (auto& part : _chain) {
+			if (part != nullptr) {
+				part->SetState(ActorState::IsDestroyed, true);
+			}
+		}
+
 		return BossBase::OnPerish(collider);
 	}
 
@@ -270,10 +282,8 @@ namespace Jazz2::Actors::Bosses
 	{
 		Player* player = FindNearestPlayer(TargetDistanceSqr);
 		if (player == nullptr) {
-			auto players = _levelHandler->GetPlayers();
-			if (!players.empty()) {
-				player = players[0];
-			}
+			// The nearest living one, however far
+			player = FindNearestPlayer(FLT_MAX);
 		}
 
 		if (player != nullptr) {

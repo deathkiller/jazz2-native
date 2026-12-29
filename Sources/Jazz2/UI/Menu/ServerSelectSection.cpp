@@ -720,7 +720,7 @@ namespace Jazz2::UI::Menu
 				float halfW = viewSize.X * 0.5f;
 				std::size_t itemsCount = _items.size();
 				for (std::int32_t i = 0; i < itemsCount; i++) {
-					if (std::abs(_touchLast.X - halfW) < 200.0f && std::abs(_touchLast.Y - _items[i].Y) < 22.0f) {
+					if (std::abs(_touchLast.X - halfW) < 200.0f && std::abs(_touchLast.Y - _items[i].Y) <= ItemHeight * 0.5f) {
 						if (_selectedIndex == i) {
 							ExecuteSelected();
 						} else {

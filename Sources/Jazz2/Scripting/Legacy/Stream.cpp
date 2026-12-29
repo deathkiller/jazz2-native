@@ -477,6 +477,41 @@ namespace Jazz2::Scripting
 		return false;
 	}
 
+	asIScriptObject* LevelScriptLoader::jjGetPublicInterface(const String& moduleName)
+	{
+		// The script of the level is the only module, its parts find each other by it
+		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		if (!StringUtils::equalsIgnoreCase(moduleName, String(fs::GetFileName(_this->_levelHandler->GetLevelName()) + ".j2as"_s))) {
+			return nullptr;
+		}
+		asIScriptEngine* engine = _this->GetEngine();
+		asIScriptFunction* func = _this->GetMainModule()->GetFunctionByName("onGetPublicInterface");
+		if (func == nullptr || func->GetParamCount() != 0) {
+			return nullptr;
+		}
+		// It can return also an interface or a class of the script that implements the one of the game
+		std::int32_t typeId = func->GetReturnTypeId();
+		asITypeInfo* type = engine->GetTypeInfoById(typeId);
+		if (type == nullptr || (typeId & asTYPEID_OBJHANDLE) == 0 || !type->Implements(engine->GetTypeInfoByName("jjPUBLICINTERFACE"))) {
+			return nullptr;
+		}
+
+		asIScriptObject* result = nullptr;
+		asIScriptContext* ctx = engine->RequestContext();
+		ctx->Prepare(func);
+		std::int32_t r = ctx->Execute();
+		if (r == asEXECUTION_EXCEPTION) {
+			_this->LogException(ctx);
+		} else if (r == asEXECUTION_FINISHED) {
+			result = static_cast<asIScriptObject*>(ctx->GetReturnObject());
+			if (result != nullptr) {
+				result->AddRef();
+			}
+		}
+		engine->ReturnContext(ctx);
+		return result;
+	}
+
 	void LevelScriptLoader::RegisterLegacyStream(asIScriptEngine* engine)
 	{
 		engine->RegisterObjectType("jjSTREAM", sizeof(jjSTREAM), asOBJ_REF);
@@ -538,8 +573,6 @@ namespace Jazz2::Scripting
 		engine->RegisterGlobalFunction("bool jjZlibCompress(const jjSTREAM &in input, jjSTREAM &out output)", asFUNCTION(jjSTREAM::ZlibCompress), asCALL_CDECL);
 		engine->RegisterGlobalFunction("bool jjZlibUncompress(const jjSTREAM &in input, jjSTREAM &out output, uint size)", asFUNCTION(jjSTREAM::ZlibUncompress), asCALL_CDECL);
 		engine->RegisterGlobalFunction("uint jjCRC32(const jjSTREAM &in input, uint crc = 0)", asFUNCTION(jjSTREAM::CRC32), asCALL_CDECL);
-		// TODO
-		//engine->RegisterGlobalFunction("bool jjTakeScreenshot(const string &in filename = '')", asFUNCTION(requestScreenshot), asCALL_CDECL);
 
 		engine->RegisterObjectType("jjRNG", sizeof(jjRNG), asOBJ_REF);
 		engine->RegisterObjectBehaviour("jjRNG", asBEHAVE_FACTORY, "jjRNG@ f(uint64 seed = 5489)", asFUNCTION(jjRNG::Create), asCALL_CDECL);
@@ -556,7 +589,7 @@ namespace Jazz2::Scripting
 		 *
 		 * To call further methods, the other module casts the handle to a `shared` type both modules declare in the
 		 * same way.
-		 * @partialsupport Obtaining the interface of another module isn't supported yet.
+		 * @partialsupport The level has one module of scripts, there are no mutators.
 		 */
 		engine->RegisterInterface("jjPUBLICINTERFACE");
 		/**
@@ -565,8 +598,12 @@ namespace Jazz2::Scripting
 		 * Implementations should return a fixed, descriptive string, e.g. `"1.0"` for the first release.
 		 */
 		engine->RegisterInterfaceMethod("jjPUBLICINTERFACE", "string getVersion() const");
-		// TODO
-		//engine->RegisterGlobalFunction("jjPUBLICINTERFACE@ jjGetPublicInterface(const string &in moduleName)", asFUNCTION(getPublicInterface), asCALL_CDECL);
+		/**
+		 * @brief Returns the interface of a script module, what its `onGetPublicInterface()` returns
+		 *
+		 * The name is the one of its file with the extension, letter case is ignored. Returns `null` if there's no such module.
+		 */
+		engine->RegisterGlobalFunction("jjPUBLICINTERFACE@ jjGetPublicInterface(const string &in moduleName)", asFUNCTION(jjGetPublicInterface), asCALL_CDECL);
 	}
 }
 

@@ -498,6 +498,7 @@ namespace Jazz2::Scripting::Legacy
 		}
 	}
 
+
 	void EmitObjectLight(const jjOBJ& obj, Vector2f pos, std::int32_t gameTick, SmallVectorImpl<LightEmitter>& lights)
 	{
 		EmitScriptLight(obj.lightType, obj.light, std::uint32_t(obj.objectID), obj.direction, pos, gameTick, lights);
@@ -652,6 +653,23 @@ namespace Jazz2::Scripting::Legacy
 			// and powered up)
 			{ aPLAYERLASER, 16.0f, 0.0f, 4.0f, 0.0f, 3, lightLASERBEAM, 8, 8, 14 }
 		};
+
+		// The light other templates have in JJ2+, as measured
+		struct PresetLight
+		{
+			std::uint8_t EventID;
+			std::uint8_t LightType;
+			std::int8_t Light;
+		};
+
+		constexpr PresetLight PresetLights[] = {
+			{ aEXPLOSION, lightPOINT, 0 }, { aBIRD, lightPOINT2, 0 }, { aBOMB, lightPOINT2, 0 }, { aTNT, lightPOINT, 0 },
+			{ aBIRDCAGE, lightPOINT2, 0 }, { aEXTRALIFE, lightLASER, 0 }, { aSTEADYLIGHT, lightNORMAL, 20 },
+			{ aPULZELIGHT, lightNORMAL, 0 }, { aFLICKERLIGHT, lightFLICKER, 0 }
+		};
+
+		// The light of an object of a light event by the type in its parameters, as measured in JJ2+
+		constexpr std::uint8_t EventLightTypes[] = { lightNORMAL, lightPOINT, lightPOINT2, lightFLICKER, lightBRIGHT, lightLASER, lightRING, lightRING2 };
 
 		// Ticks a bullet freezes what it hits for before a script changes its template, 200 as measured (powered-up unmeasured)
 		std::uint8_t GetPresetBulletFreeze(std::uint8_t eventId)
@@ -869,10 +887,16 @@ namespace Jazz2::Scripting::Legacy
 		}
 		// What the scripts draw for it in its last tick goes to the clients of an online game too
 		LevelScriptLoader::ObjectDrawList* previousDraws = _levelScripts->BeginObjectDraws(actor);
+		std::int32_t scriptTick = _levelScripts->_scriptTick;
+		WorldDrawCounts drawCounts = _levelScripts->GetWorldDrawCounts();
 		while (_nextTick <= currentTick) {
+			// Each one has its own number, also if a frame has a few of them (scripts do something in every n-th tick)
+			_levelScripts->_scriptTick = _nextTick;
 			_nextTick++;
-			_levelScripts->RestartObjectDraws();
-			if (!UpdateTick(actor)) {
+			_levelScripts->RestartObjectDraws(drawCounts);
+			bool goesOn = UpdateTick(actor);
+			_levelScripts->_scriptTick = scriptTick;
+			if (!goesOn) {
 				_levelScripts->EndObjectDraws(actor, previousDraws);
 				return;
 			}
@@ -1124,7 +1148,7 @@ namespace Jazz2::Scripting::Legacy
 				continue;
 			}
 			jjPLAYER* p = _levelScripts->GetPlayerBackingStore(player);
-			_obj->_touchTick = _levelScripts->GetGameTick();
+			_obj->_touchTick = _levelScripts->GetRunningTick();
 			CallObjectHit(_levelScripts, *_obj, nullptr, p, GetTouchForce(_levelScripts, *_obj, *player));
 		}
 	}
@@ -1142,9 +1166,8 @@ namespace Jazz2::Scripting::Legacy
 			if (player.IsButtstompStarting()) {
 				return 0;
 			}
-			std::int32_t tick = levelScripts->GetGameTick();
-			bool first = (obj._stompTouchTick < tick - 1);
-			obj._stompTouchTick = tick;
+			bool first = !levelScripts->IsRecentTick(obj._stompTouchTick);
+			obj._stompTouchTick = levelScripts->GetRunningTick();
 			return (first ? 1 : 0);
 		}
 		if (move != Actors::Player::SpecialMoveType::None) {
@@ -1193,7 +1216,7 @@ namespace Jazz2::Scripting::Legacy
 			}
 			jjPLAYER* p = levelScripts->GetPlayerBackingStore(player);
 			std::int32_t force = (handling == hSPECIAL ? GetTouchForce(levelScripts, obj, *player) : 0);
-			obj._touchTick = levelScripts->GetGameTick();
+			obj._touchTick = levelScripts->GetRunningTick();
 			CallObjectHit(levelScripts, obj, nullptr, p, force);
 		}
 	}
@@ -1201,7 +1224,7 @@ namespace Jazz2::Scripting::Legacy
 	void ScriptObjectHost::TouchStandingPlayer(LevelScriptLoader* levelScripts, jjOBJ& obj, Actors::Player& player)
 	{
 		std::uint32_t handling = (obj._playerHandlingSet ? ResolveSetPlayerHandling(obj._playerHandling) : GetDefaultPlayerHandling(obj.eventID));
-		std::int32_t tick = levelScripts->GetGameTick();
+		std::int32_t tick = levelScripts->GetRunningTick();
 		if (!obj._scriptedCollisions || (handling != hSPECIAL && handling != hPICKUP) || obj._touchTick == tick || player.GetHealth() <= 0) {
 			return;
 		}
@@ -1399,11 +1422,11 @@ namespace Jazz2::Scripting::Legacy
 				// made a bomb doesn't knock the enemy it's born in over, which would leave the shell of that enemy too)
 				return ((obj.behavior.function != nullptr || obj.behavior.object != nullptr) && !_ranOwnBehavior);
 			}
-			if (_lastBlast == tnt) {
+			if (_lastBlast.lock().get() == tnt) {
 				// A blast hits once, the TNT still touching it afterwards doesn't
 				return true;
 			}
-			_lastBlast = tnt;
+			_lastBlast = tnt->shared_from_this();
 			// The blast of TNT, as JJ2+ has it: an object a script made unblastable ignores it, one that isn't there for
 			// collisions too, a special object with `scriptedCollisions` is told of it with the TNT as the bullet
 			std::uint32_t handling = (obj._playerHandlingSet ? ResolveSetPlayerHandling(obj._playerHandling) : GetDefaultPlayerHandling(obj.eventID));
@@ -1775,7 +1798,12 @@ namespace Jazz2::Scripting::Legacy
 	bool ScriptObjectHost::OwnsLights() const
 	{
 		// A bullet of a weapon of a script is lit as the script says (see IsScriptedBullet())
-		return (_ownsLights || IsScriptedBullet());
+		return (_ownsLights || IsScriptedBullet() || (_obj->_synced.LightType != 0 && _obj->HasScriptLight()));
+	}
+
+	bool ScriptObjectHost::IsIlluminated() const
+	{
+		return (_obj->lightType == lightLASER && (OwnsLights() || _obj->HasScriptLight()));
 	}
 
 	bool ScriptObjectHost::OnTileDeactivated(Actors::ActorBase* actor)
@@ -1795,7 +1823,7 @@ namespace Jazz2::Scripting::Legacy
 	void ScriptObjectHost::OnEmitLights(Actors::ActorBase* actor, SmallVectorImpl<LightEmitter>& lights)
 	{
 		// The object of the game lights itself as it does in the game, unless it's illuminated or a bullet of a script
-		if (OwnsLights() || _obj->lightType != _obj->_synced.LightType) {
+		if (OwnsLights() || _obj->HasScriptLight()) {
 			EmitObjectLight(*_obj, actor->_pos, _levelScripts->GetGameTick(), lights);
 		}
 	}
@@ -1813,7 +1841,7 @@ namespace Jazz2::Scripting::Legacy
 	bool ScriptObjectHost::GetPlatformBox(AABBf& box)
 	{
 		// A platform only while the behavior makes it one, in every tick
-		if (_platformTick == NoPlatform || _levelScripts->GetGameTick() - _platformTick > 1 || !UpdateFrameBounds()) {
+		if (_platformTick == NoPlatform || !_levelScripts->IsRecentTick(_platformTick) || !UpdateFrameBounds()) {
 			return false;
 		}
 		// As wide as its frame, the top where the feet of a player stand (see GetPlatformTop())
@@ -1838,7 +1866,7 @@ namespace Jazz2::Scripting::Legacy
 		if (_platformTick == NoPlatform) {
 			_solidBeforePlatform = _actor->GetState(Actors::ActorState::IsSolidObject);
 		}
-		_platformTick = _levelScripts->GetGameTick();
+		_platformTick = _levelScripts->GetRunningTick();
 		_platformWidth = std::int16_t(std::clamp<std::int32_t>(width, 0, INT16_MAX));
 		_platformHeight = std::int16_t(std::clamp<std::int32_t>(height, 0, INT16_MAX));
 		AABBf box;
@@ -2544,7 +2572,7 @@ namespace Jazz2::Scripting::Legacy
 			if (obj.curAnim != std::int16_t(obj.killAnim)) {
 				obj.curAnim = std::int16_t(obj.killAnim);
 				obj.frameID = 0;
-			} else if ((_levelScripts->GetGameTick() & 7) == 0) {
+			} else if ((_levelScripts->GetRunningTick() & 7) == 0) {
 				obj.frameID++;
 			}
 			if (obj.curAnim <= 0 || !tables.GetAnimationFrames(std::uint32_t(obj.curAnim), frameCount, firstFrame) ||
@@ -2751,7 +2779,7 @@ namespace Jazz2::Scripting::Legacy
 		bool ending = (obj.behavior.function == nullptr && obj.behavior.object == nullptr &&
 			(behaviorId == aUNKNOWN || behaviorId == aEXPLOSION || behaviorId == BehaviorExplosion2 || behaviorId == BehaviorWalkingEnemy));
 		return (obj.behavior.function != nullptr || obj.behavior.object != nullptr || ending || obj._skinAnim > 0 ||
-			obj._scriptedCollisions || obj._playerHandlingSet || obj._bulletHandlingSet || obj.lightType != obj._synced.LightType ||
+			obj._scriptedCollisions || obj._playerHandlingSet || obj._bulletHandlingSet || obj.HasScriptLight() ||
 			(obj._isTargetSet && !obj._isTarget));
 	}
 
@@ -3541,6 +3569,11 @@ namespace Jazz2::Scripting::Legacy
 		}
 
 		LevelScriptLoader::EffectScope effectScope(levelScripts, &obj);
+		// In JJ2+ every machine has the object, which does something to its own player only, so all players are local for it and
+		// the nearest one is `jjLocalPlayers[0]`
+		bool isServerOnly = levelScripts->IsReplicatingEffects();
+		Actors::Player* nearestPlayer = (isServerOnly ? levelScripts->FindNearestPlayer(Vector2f(obj.xPos, obj.yPos)) : nullptr);
+		LevelScriptLoader::StandInScope standIn(levelScripts, nearestPlayer != nullptr ? levelScripts->GetPlayerBackingStore(nearestPlayer) : nullptr, isServerOnly);
 		Vector2f drawShift = GetCreatorDrawShift(levelScripts, obj);
 		ScriptWorldCanvas* canvas = (drawShift != Vector2f::Zero ? &levelScripts->GetWorldCanvas() : levelScripts->_worldCanvas.get());
 		Vector2f previousDrawShift = Vector2f::Zero;
@@ -3555,6 +3588,11 @@ namespace Jazz2::Scripting::Legacy
 		std::int32_t r = asSUCCESS;
 		const void* previousBehavior = obj._runningBehavior;
 		obj._runningBehavior = (behavior.object != nullptr ? static_cast<const void*>(behavior.object) : static_cast<const void*>(behavior.function));
+		// The server doesn't have the objects a client made for its player, so it's told what they do to it
+		bool reportsState = (obj._clientLocal && !obj._replica);
+		if (reportsState) {
+			levelScripts->BeginPlayerStateReport();
+		}
 		levelScripts->_objectBehaviorDepth++;
 		if (behavior.object != nullptr) {
 			// The object may lose its behavior while it runs, which would free the instance
@@ -3583,6 +3621,9 @@ namespace Jazz2::Scripting::Legacy
 		}
 		obj._runningBehavior = previousBehavior;
 		levelScripts->_objectBehaviorDepth--;
+		if (reportsState) {
+			levelScripts->EndPlayerStateReport();
+		}
 		if (canvas != nullptr) {
 			canvas->DrawShift = previousDrawShift;
 		}
@@ -3629,18 +3670,20 @@ namespace Jazz2::Scripting::Legacy
 	bool ScriptObjectHost::CallObjectHit(LevelScriptLoader* levelScripts, jjOBJ& obj, jjOBJ* bullet, jjPLAYER* player, std::int32_t force)
 	{
 		// The server stands in for the machine of the player, which has the object in JJ2+ (a ring of fire throws only a local player)
-		struct StandInScope {
-			jjPLAYER* Player;
-			bool WasLocal;
-			~StandInScope() {
-				if (Player != nullptr) {
-					Player->isLocal = WasLocal;
+		LevelScriptLoader::StandInScope standIn(levelScripts, player);
+
+		// As for the behavior of an object only a client has, see CallScriptBehavior()
+		struct ReportScope {
+			LevelScriptLoader* LevelScripts;
+			~ReportScope() {
+				if (LevelScripts != nullptr) {
+					LevelScripts->EndPlayerStateReport();
 				}
 			}
 		};
-		StandInScope standIn = { player, (player != nullptr && player->isLocal) };
-		if (player != nullptr && !player->isLocal && levelScripts->IsServerOfOnlineGame()) {
-			player->isLocal = true;
+		ReportScope reportScope = { obj._clientLocal && !obj._replica ? levelScripts : nullptr };
+		if (reportScope.LevelScripts != nullptr) {
+			levelScripts->BeginPlayerStateReport();
 		}
 
 		LevelScriptLoader::EffectScope effectScope(levelScripts, &obj);
@@ -3743,6 +3786,7 @@ namespace Jazz2::Scripting::Legacy
 		_skinAnim = (preset.curAnim > 0 && preset.curAnim != preset._synced.CurAnim ? preset.curAnim : 0);
 		_ownFrame = (_skinAnim == 0 && preset.curFrame != 0 && preset.curFrame != preset._synced.CurFrame);
 		_synced.LightType = preset._synced.LightType;
+		_synced.Light = preset._synced.Light;
 	}
 }
 
@@ -4047,9 +4091,7 @@ namespace Jazz2::Scripting
 		_lookDrawnFrame = 0;
 		_lookGameBehavior = false;
 		_lookLines = 0;
-		// Before the first update jjGameTicks is -1, scripts index arrays by it
-		std::int32_t gameTicks = _onLevelUpdateLastFrame;
-		_onLevelUpdateLastFrame = std::max<std::int32_t>(gameTicks, 0);
+		std::int32_t scriptTick = _scriptTick;
 		// With onDraw(), some scripts choose the animation only there
 		Legacy::ScriptObjectHost::CallScriptBehavior(this, *obj, behavior, true);
 		look.CurAnim = obj->curAnim;
@@ -4066,13 +4108,13 @@ namespace Jazz2::Scripting
 			if (obj->behavior.function == nullptr && obj->behavior.object == nullptr && IsStillUntilUsed(obj->behavior.behaviorId)) {
 				break;
 			}
-			_onLevelUpdateLastFrame++;
+			_scriptTick++;
 			_lookDrawnFrame = 0;
 			behavior = obj->behavior;
 			look.Steady = (Legacy::ScriptObjectHost::CallScriptBehavior(this, *obj, behavior, true) && !_lookGameBehavior &&
 				(_lookDrawnFrame != 0 ? _lookDrawnFrame : obj->curFrame) == shown);
 		}
-		_onLevelUpdateLastFrame = gameTicks;
+		_scriptTick = scriptTick;
 		_lookObject = nullptr;
 		obj->Release();
 		if (_lookLines > MaxLookLines) {
@@ -4214,6 +4256,12 @@ namespace Jazz2::Scripting
 				}
 			}
 			Legacy::InitPresetBullet(*preset);
+			for (const Legacy::PresetLight& presetLight : Legacy::PresetLights) {
+				if (presetLight.EventID == eventId) {
+					preset->lightType = presetLight.LightType;
+					preset->light = presetLight.Light;
+				}
+			}
 			// The color of a gem, which it's drawn by (SPRITE::GEM, var[0] - 1), as measured in JJ2+
 			switch (eventId) {
 				case Legacy::aREDGEM: case Legacy::aRECTREDGEM: case Legacy::aREDGEMTEMP: preset->set_var(0, 1); break;
@@ -4254,6 +4302,7 @@ namespace Jazz2::Scripting
 			preset->_synced.CurAnim = preset->curAnim;
 			preset->_synced.CurFrame = preset->curFrame;
 			preset->_synced.LightType = preset->lightType;
+			preset->_synced.Light = preset->light;
 		}
 		preset->AddRef();
 		return preset;
@@ -4412,6 +4461,24 @@ namespace Jazz2::Scripting
 			obj->lightType = Legacy::lightLASER;
 			obj->light = 1;
 			obj->_synced.LightType = obj->lightType;
+			obj->_synced.Light = obj->light;
+		}
+		// The light a light event has by its parameters, a behavior of a script changes it from there
+		if (slot.EventID == Legacy::aSTEADYLIGHT || slot.EventID == Legacy::aPULZELIGHT) {
+			Vector2i originTile = Legacy::ScriptObjectHost::GetOriginTile(*actor);
+			std::uint32_t tileWord = GetOriginalEvent(originTile.X, originTile.Y);
+			if ((tileWord & 0xFF) == slot.EventID) {
+				// Type (3 bits) and size (7), in a pulsing one after the speed (8) and the phase (4) and with a size of 5 bits
+				std::uint32_t params = tileWord >> Legacy::EventTranslator::ParamsShift;
+				bool isPulse = (slot.EventID == Legacy::aPULZELIGHT);
+				std::uint32_t type = (params >> (isPulse ? 12 : 0)) & 0x07;
+				std::int32_t size = std::int32_t((params >> (isPulse ? 15 : 3)) & (isPulse ? 0x1F : 0x7F));
+				obj->lightType = Legacy::EventLightTypes[type];
+				// As measured in JJ2+, twice the size
+				obj->light = std::int8_t(obj->lightType == Legacy::lightLASER ? 12 : (size == 0 ? 20 : std::min<std::int32_t>(size * 2, INT8_MAX)));
+				obj->_synced.LightType = obj->lightType;
+				obj->_synced.Light = obj->light;
+			}
 		}
 
 		UpdateEnemyProjectileView(slot, *obj, *actor, true);
@@ -4511,6 +4578,15 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::OnActorDestroyed(Actors::ActorBase* actor)
 	{
+		// What follows it is drawn until the next tick
+		if (_worldCanvas != nullptr) {
+			_worldCanvas->ReleaseAnchor(actor);
+		}
+		// A player standing on it would hang in the air (a rollback takes away also platforms of scripts)
+		for (Actors::Player* player : _levelHandler->_players) {
+			player->CancelCarryingObject(actor);
+		}
+
 		// The last look of the scripts at it before it's gone, the syncs may not see it destroyed (a collected pickup is a
 		// sparkle a while then, see ScriptObjectHost::PullFromActor())
 		auto it = _objectIdsByActor.find(actor);

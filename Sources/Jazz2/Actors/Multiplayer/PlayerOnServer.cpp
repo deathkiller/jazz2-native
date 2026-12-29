@@ -11,7 +11,7 @@ namespace Jazz2::Actors::Multiplayer
 {
 	PlayerOnServer::PlayerOnServer()
 		: _lastAttackerTimeout(0.0f), _canTakeDamage(true), _untouchableTime(0.0f), _justWarped(false), _bumpCooldown(0.0f), _bumpInitialized(false),
-			_sugarRushLastSent(false), _gemsLostOnHit(3), _respawnHealth(0)
+			_sugarRushLastSent(false), _spriteModeLastSent(-1), _gemsLostOnHit(3), _respawnHealth(0)
 	{
 	}
 
@@ -24,7 +24,8 @@ namespace Jazz2::Actors::Multiplayer
 		// still toggle it during transitions, which is intentional.
 		if (!_bumpInitialized) {
 			_bumpInitialized = true;
-			if (_playerType != PlayerType::Spectate) {
+			// One that was resumed dead gets it once it respawns
+			if (_playerType != PlayerType::Spectate && _health > 0) {
 				SetState(ActorState::CollideWithOtherActors, true);
 			}
 		}

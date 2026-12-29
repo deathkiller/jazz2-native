@@ -38,7 +38,8 @@ namespace nCine::Backends
 #endif
 
 	EglGfxDevice::EglGfxDevice(struct android_app* state, const ContextInfo& contextInfo, const DisplayMode& displayMode)
-		: IGfxDevice(WindowMode(0, 0, 0, 0, true, false, false), contextInfo, displayMode), _state(state)
+		: IGfxDevice(WindowMode(0, 0, 0, 0, true, false, false), contextInfo, displayMode),
+			_display(EGL_NO_DISPLAY), _surface(EGL_NO_SURFACE), _context(EGL_NO_CONTEXT), _config(nullptr), _state(state)
 	{
 		UpdateMonitors();
 		InitDevice();
@@ -110,6 +111,10 @@ namespace nCine::Backends
 	void EglGfxDevice::CreateSurface()
 	{
 		if (_state->window != nullptr) {
+			if (_surface != EGL_NO_SURFACE) {
+				// Of the window that was closed in the background
+				eglDestroySurface(_display, _surface);
+			}
 			_surface = eglCreateWindowSurface(_display, _config, _state->window, nullptr);
 			FATAL_ASSERT_MSG(_surface != EGL_NO_SURFACE, "eglCreateWindowSurface() returned EGL_NO_SURFACE");
 		}

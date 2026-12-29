@@ -105,6 +105,15 @@ namespace Jazz2::Multiplayer::GameModes
 		}
 	}
 
+	void TeamLastRabbitStandingMode::OnPlayerTeamChanged(IGameModeContext& ctx, Actors::Player* player)
+	{
+		// A team without anybody at the start of the round can win with the player who came from another one
+		const auto& state = ctx.GetPlayerState(player);
+		if (state.Team < MaxTeamCount && state.ModeLives > 0) {
+			_teamPlaying[state.Team] = true;
+		}
+	}
+
 	void TeamLastRabbitStandingMode::OnPlayerKilled(IGameModeContext& ctx, Actors::Player* victim, Actors::Player* killer)
 	{
 		// Hurting a player who is out changes nothing

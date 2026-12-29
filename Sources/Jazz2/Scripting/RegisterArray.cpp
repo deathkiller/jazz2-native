@@ -4,10 +4,13 @@
 #include "../../Main.h"
 #include "../../nCine/Base/Algorithms.h"
 
+#include <algorithm>
 #include <cstring>
 #include <new>
+#include <utility>
 #include <stdlib.h>
 
+#include <Containers/SmallVector.h>
 #include <Containers/StringConcatenable.h>
 
 #define AS_USE_ACCESSORS 1
@@ -28,6 +31,53 @@ namespace Jazz2::Scripting
 		asIScriptFunction* eqFunc;
 		std::int32_t cmpFuncReturnCode; // To allow better error message in case of multiple matches
 		std::int32_t eqFuncReturnCode;
+	};
+
+	// Holds an array while the script does something with it, which can release the last handle
+	struct ArrayHolder {
+		const CScriptArray& Target;
+
+		explicit ArrayHolder(const CScriptArray& array)
+			: Target(array) {
+			Target.AddRef();
+		}
+		~ArrayHolder() {
+			Target.Release();
+		}
+
+		ArrayHolder(const ArrayHolder&) = delete;
+		ArrayHolder& operator=(const ArrayHolder&) = delete;
+	};
+
+	// Holds an array and keeps the number of its elements while the script does something with them
+	struct ArrayBusyScope {
+		ArrayHolder Holder;
+		bool Previous;
+
+		explicit ArrayBusyScope(const CScriptArray& array)
+			: Holder(array), Previous(array.isBusy) {
+			array.isBusy = true;
+		}
+		~ArrayBusyScope() {
+			Holder.Target.isBusy = Previous;
+		}
+	};
+
+	// Holds what a handle in an array refers to while the script does something with it, the handle can be cleared
+	struct ElementHolder {
+		asITypeInfo* Type;
+		void* Object;
+
+		ElementHolder(asITypeInfo* type, void* object)
+			: Type(type), Object(object) {
+			Type->GetEngine()->AddRefScriptObject(Object, Type);
+		}
+		~ElementHolder() {
+			Type->GetEngine()->ReleaseScriptObject(Object, Type);
+		}
+
+		ElementHolder(const ElementHolder&) = delete;
+		ElementHolder& operator=(const ElementHolder&) = delete;
 	};
 
 	// We just define a number here that we assume nobody else is using for
@@ -329,11 +379,9 @@ namespace Jazz2::Scripting
 		 * @param count Number of elements to remove
 		 */
 		r = engine->RegisterObjectMethod("array<T>", "void removeRange(uint start, uint count)", asMETHOD(CScriptArray, RemoveRange), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
-		// TODO: Should length() and resize() be deprecated as the property accessors do the same thing?
 		// TODO: Register as size() for consistency with other types
-#if AS_USE_ACCESSORS != 1
+		/** @brief Returns the number of elements, the same as @ref array::length */
 		r = engine->RegisterObjectMethod("array<T>", "uint length() const", asMETHOD(CScriptArray, GetSize), asCALL_THISCALL); RETURN_ASSERT(r >= 0);
-#endif
 		/**
 		 * @brief Preallocates memory for the given number of elements
 		 *
@@ -498,10 +546,13 @@ namespace Jazz2::Scripting
 	{
 		// Only perform the copy if the array types are the same
 		if (&other != this && other.GetArrayObjectType() == GetArrayObjectType()) {
+			ArrayHolder holder(*this), otherHolder(other);
+
 			// Make sure the arrays are of the same size
 			Resize(other.buffer->numElements);
 
 			// Copy the value of each element
+			ArrayBusyScope busy(*this), otherBusy(other);
 			CopyBuffer(buffer, other.buffer);
 		}
 
@@ -515,7 +566,7 @@ namespace Jazz2::Scripting
 
 		refCount = 1;
 		gcFlag = false;
-		isSorting = false;
+		isBusy = false;
 		objType = ti;
 		objType->AddRef();
 		buffer = 0;
@@ -605,7 +656,7 @@ namespace Jazz2::Scripting
 
 		refCount = 1;
 		gcFlag = false;
-		isSorting = false;
+		isBusy = false;
 		objType = ti;
 		objType->AddRef();
 		buffer = 0;
@@ -637,7 +688,7 @@ namespace Jazz2::Scripting
 	{
 		refCount = 1;
 		gcFlag = false;
-		isSorting = false;
+		isBusy = false;
 		objType = other.objType;
 		objType->AddRef();
 		buffer = 0;
@@ -663,7 +714,7 @@ namespace Jazz2::Scripting
 
 		refCount = 1;
 		gcFlag = false;
-		isSorting = false;
+		isBusy = false;
 		objType = ti;
 		objType->AddRef();
 		buffer = 0;
@@ -704,6 +755,8 @@ namespace Jazz2::Scripting
 		if (ptr == nullptr) return;
 
 		if ((subTypeId & ~asTYPEID_MASK_SEQNBR) && !(subTypeId & asTYPEID_OBJHANDLE)) {
+			// The element has to be there until the script copied the value into it
+			ArrayBusyScope busy(*this);
 			asITypeInfo* subType = objType->GetSubType();
 			if (subType->GetFlags() & asOBJ_ASHANDLE) {
 				// For objects that should work as handles we must use the opHndlAssign method
@@ -777,7 +830,7 @@ namespace Jazz2::Scripting
 		if (maxElements <= buffer->maxElements)
 			return;
 
-		if (!CheckMaxSize(maxElements) || !CheckNotSorting())
+		if (!CheckMaxSize(maxElements) || !CheckNotBusy())
 			return;
 
 		// Allocate memory for the buffer
@@ -827,23 +880,11 @@ namespace Jazz2::Scripting
 			return;
 		}
 
-		if (!CheckNotSorting()) {
-			return;
-		}
-
 		// Cap count to the end of the array
 		if (count > buffer->numElements - start) {
 			count = buffer->numElements - start;
 		}
-
-		// Destroy the elements that are being removed
-		Destruct(buffer, start, start + count);
-
-		// Compact the elements
-		// As objects in arrays of objects are not stored inline, it is safe to use memmove here
-		// since we're just copying the pointers to objects and not the actual objects.
-		std::memmove(buffer->data + start * elementSize, buffer->data + (start + count) * elementSize, (buffer->numElements - start - count) * elementSize);
-		buffer->numElements -= count;
+		Resize(-(std::int32_t)count, start);
 	}
 
 	// Internal
@@ -866,8 +907,10 @@ namespace Jazz2::Scripting
 			}
 		}
 
-		if (delta == 0 || !CheckNotSorting()) return;
+		if (delta == 0 || !CheckNotBusy()) return;
 
+		// Constructors and destructors of the elements may use the array, so it's complete whenever they run
+		ArrayBusyScope busy(*this);
 		if (buffer->maxElements < buffer->numElements + delta) {
 			// Allocate memory for the buffer
 			SArrayBuffer* newBuffer = static_cast<SArrayBuffer*>(asAllocMem(sizeof(SArrayBuffer) - 1 + elementSize * (buffer->numElements + delta)));
@@ -883,30 +926,31 @@ namespace Jazz2::Scripting
 				return;
 			}
 
+			// Initialize the new elements with default values
+			Construct(newBuffer, at, at + delta);
+
 			// As objects in arrays of objects are not stored inline, it is safe to use memcpy here
 			// since we're just copying the pointers to objects and not the actual objects.
 			std::memcpy(newBuffer->data, buffer->data, at * elementSize);
 			if (at < buffer->numElements) {
 				std::memcpy(newBuffer->data + (at + delta) * elementSize, buffer->data + at * elementSize, (buffer->numElements - at) * elementSize);
 			}
-			// Initialize the new elements with default values
-			Construct(newBuffer, at, at + delta);
 
 			// Release the old buffer
 			asFreeMem(buffer);
 
 			buffer = newBuffer;
 		} else if (delta < 0) {
-			Destruct(buffer, at, at - delta);
-			// As objects in arrays of objects are not stored inline, it is safe to use memmove here
-			// since we're just copying the pointers to objects and not the actual objects.
-			std::memmove(buffer->data + at * elementSize, buffer->data + (at - delta) * elementSize, (buffer->numElements - (at - delta)) * elementSize);
+			// The removed elements are moved behind the new end first, only pointers of objects are stored inline
+			std::uint32_t prevElements = buffer->numElements;
+			std::rotate(buffer->data + at * elementSize, buffer->data + (at - delta) * elementSize, buffer->data + prevElements * elementSize);
 			buffer->numElements += delta;
+			Destruct(buffer, buffer->numElements, prevElements);
 		} else {
-			// As objects in arrays of objects are not stored inline, it is safe to use memmove here
-			// since we're just copying the pointers to objects and not the actual objects.
-			std::memmove(buffer->data + (at + delta) * elementSize, buffer->data + at * elementSize, (buffer->numElements - at) * elementSize);
-			Construct(buffer, at, at + delta);
+			// The new elements are created behind the end and moved to their place then
+			std::uint32_t prevElements = buffer->numElements;
+			Construct(buffer, prevElements, prevElements + delta);
+			std::rotate(buffer->data + at * elementSize, buffer->data + prevElements * elementSize, buffer->data + (prevElements + delta) * elementSize);
 			buffer->numElements += delta;
 		}
 	}
@@ -933,12 +977,12 @@ namespace Jazz2::Scripting
 	}
 
 	// Internal
-	bool CScriptArray::CheckNotSorting()
+	bool CScriptArray::CheckNotBusy()
 	{
-		if (isSorting) {
+		if (isBusy) {
 			asIScriptContext* ctx = asGetActiveContext();
 			if (ctx != nullptr) {
-				ctx->SetException("Array cannot be resized while it is being sorted");
+				ctx->SetException("Array cannot be resized while its elements are being sorted, created or destroyed");
 			}
 			return false;
 		}
@@ -957,7 +1001,7 @@ namespace Jazz2::Scripting
 
 	std::int32_t CScriptArray::GetElementTypeId() const
 	{
-		return subTypeId;
+		return objType->GetSubTypeId();
 	}
 
 	void CScriptArray::InsertAt(std::uint32_t index, void* value)
@@ -972,7 +1016,12 @@ namespace Jazz2::Scripting
 		}
 
 		// Make room for the new element
+		ArrayHolder holder(*this);
+		std::uint32_t prevElements = buffer->numElements;
 		Resize(1, index);
+		if (buffer->numElements == prevElements) {
+			return;
+		}
 
 		// Set the value of the new element
 		SetValue(index, value);
@@ -998,10 +1047,16 @@ namespace Jazz2::Scripting
 			return;
 		}
 
+		ArrayHolder holder(*this), otherHolder(arr);
 		std::uint32_t elements = arr.GetSize();
+		std::uint32_t prevElements = buffer->numElements;
 		Resize(elements, index);
+		if (buffer->numElements == prevElements) {
+			return;
+		}
 		if (&arr != this) {
-			for (std::uint32_t n = 0; n < arr.GetSize(); n++) {
+			// The script can add more to it meanwhile, there's no room for them
+			for (std::uint32_t n = 0; n < elements && n < arr.GetSize(); n++) {
 				// This const cast is allowed, since we know the
 				// value will only be used to make a copy of it
 				void* value = const_cast<void*>(arr.At(n));
@@ -1213,6 +1268,7 @@ namespace Jazz2::Scripting
 			return false;
 		}
 
+		ArrayBusyScope busy(*this), otherBusy(other);
 		asIScriptContext* cmpContext = 0;
 		bool isNested = false;
 
@@ -1283,6 +1339,8 @@ namespace Jazz2::Scripting
 				// Allow the find to work even if the array contains null handles
 				if (*(void**)a == *(void**)b) return true;
 			}
+			// The object of the parameter isn't held by the call
+			ElementHolder holder(objType->GetSubType(), (subTypeId & asTYPEID_OBJHANDLE) ? *(void**)b : nullptr);
 
 			// Execute object opEquals if available
 			if (cache != nullptr && cache->eqFunc != nullptr) {
@@ -1418,6 +1476,7 @@ namespace Jazz2::Scripting
 		}
 
 		// Find the matching element
+		ArrayBusyScope busy(*this);
 		std::int32_t ret = -1;
 		std::uint32_t size = GetSize();
 
@@ -1552,7 +1611,7 @@ namespace Jazz2::Scripting
 		}
 
 		// Check if we could access invalid item while sorting
-		if (startAt >= buffer->numElements || count > buffer->numElements - startAt || !CheckNotSorting()) {
+		if (startAt >= buffer->numElements || count > buffer->numElements - startAt || !CheckNotBusy()) {
 			asIScriptContext* ctx = asGetActiveContext();
 
 			// Throw an exception
@@ -1582,46 +1641,72 @@ namespace Jazz2::Scripting
 			if (cmpContext == nullptr) {
 				cmpContext = objType->GetEngine()->RequestContext();
 			}
-			// Do the sorting
-			struct {
-				bool asc;
-				asIScriptContext* cmpContext;
-				asIScriptFunction* cmpFunc;
-				bool operator()(void* a, void* b) const
-				{
-					if (!asc) {
-						// Swap items
-						void* TEMP = a;
-						a = b;
-						b = TEMP;
+
+			// Merge sort of a copy, it stays in its range even if the comparison of the script makes no sense, and the
+			// script can replace the handles in the array meanwhile, so the ones being sorted are held
+			ArrayBusyScope busy(*this);
+			asIScriptEngine* engine = objType->GetEngine();
+			asITypeInfo* subType = objType->GetSubType();
+			bool areHandles = ((subTypeId & asTYPEID_OBJHANDLE) != 0);
+			void** elements = (void**)GetArrayItemPointer(start);
+			SmallVector<void*, 0> items;
+			items.append(elements, elements + count);
+			SmallVector<void*, 0> merged(count);
+			if (areHandles) {
+				for (void* item : items) {
+					if (item != nullptr) {
+						engine->AddRefScriptObject(item, subType);
 					}
+				}
+			}
 
-					std::int32_t r = 0;
-
-					// Allow sort to work even if the array contains null handles
-					if (a == 0) return true;
-					if (b == 0) return false;
-
-					// Execute object opCmp
-					if (cmpFunc) {
-						// TODO: Add proper error handling
-						r = cmpContext->Prepare(cmpFunc); DEATH_ASSERT(r >= 0);
-						r = cmpContext->SetObject(a); DEATH_ASSERT(r >= 0);
-						r = cmpContext->SetArgObject(0, b); DEATH_ASSERT(r >= 0);
-						r = cmpContext->Execute();
-
-						if (r == asEXECUTION_FINISHED) {
-							return (std::int32_t)cmpContext->GetReturnDWord() < 0;
-						}
-					}
-
+			bool isFailed = false;
+			auto isLess = [&](void* a, void* b) {
+				if (!asc) {
+					std::swap(a, b);
+				}
+				// Allow sort to work even if the array contains null handles
+				if (a == nullptr || b == nullptr) {
+					return (a == nullptr && b != nullptr);
+				}
+				if (isFailed) {
 					return false;
 				}
-			} customLess = { asc, cmpContext, cache ? cache->cmpFunc : 0 };
+				// Execute object opCmp
+				std::int32_t r = cmpContext->Prepare(cache->cmpFunc); DEATH_ASSERT(r >= 0);
+				r = cmpContext->SetObject(a); DEATH_ASSERT(r >= 0);
+				r = cmpContext->SetArgObject(0, b); DEATH_ASSERT(r >= 0);
+				r = cmpContext->Execute();
+				if (r != asEXECUTION_FINISHED) {
+					// An exception or the script was stopped, the rest is left in the order it has
+					isFailed = true;
+					return false;
+				}
+				return ((std::int32_t)cmpContext->GetReturnDWord() < 0);
+			};
+			for (std::size_t width = 1; width < count; width *= 2) {
+				for (std::size_t left = 0; left < count; left += 2 * width) {
+					std::size_t middle = std::min<std::size_t>(left + width, count);
+					std::size_t right = std::min<std::size_t>(left + 2 * width, count);
+					std::size_t i = left, j = middle;
+					for (std::size_t k = left; k < right; k++) {
+						bool takeRight = (j < right && (i >= middle || isLess(items[j], items[i])));
+						merged[k] = (takeRight ? items[j++] : items[i++]);
+					}
+				}
+				std::swap(items, merged);
+			}
 
-			isSorting = true;
-			nCine::sort((void**)GetArrayItemPointer(start), (void**)GetArrayItemPointer(end), customLess);
-			isSorting = false;
+			for (std::size_t i = 0; i < count; i++) {
+				std::swap(elements[i], items[i]);
+			}
+			if (areHandles) {
+				for (void* item : items) {
+					if (item != nullptr) {
+						engine->ReleaseScriptObject(item, subType);
+					}
+				}
+			}
 
 			// Clean up
 			if (cmpContext != nullptr) {
@@ -1678,7 +1763,7 @@ namespace Jazz2::Scripting
 			}
 			return;
 		}
-		if (!CheckNotSorting()) {
+		if (!CheckNotBusy()) {
 			return;
 		}
 
@@ -1699,21 +1784,30 @@ namespace Jazz2::Scripting
 		}
 
 		// The callback can still write the elements, but not resize the array
-		isSorting = true;
+		ArrayBusyScope busy(*this);
+		func->AddRef();
+		bool isFailed = false;
+
+		auto isLess = [cmpContext, func, &isFailed](void* a, void* b) {
+			cmpContext->Prepare(func);
+			cmpContext->SetArgAddress(0, a);
+			cmpContext->SetArgAddress(1, b);
+			isFailed = (cmpContext->Execute() != asEXECUTION_FINISHED);
+			return (!isFailed && *(bool*)(cmpContext->GetAddressOfReturnValue()));
+		};
+		// The callback can clear the handles in the array while it still uses their objects
+		auto isLessHandle = [this, &isLess](void* a, void* b) {
+			ElementHolder first(objType->GetSubType(), a);
+			ElementHolder second(objType->GetSubType(), b);
+			return isLess(&a, &b);
+		};
 
 		// Bubble sort
 		// TODO: optimize: Use an efficient sort algorithm
-		for (std::uint32_t i = start; i + 1 < end; i++) {
+		for (std::uint32_t i = start; i + 1 < end && !isFailed; i++) {
 			std::uint32_t best = i;
-			for (std::uint32_t j = i + 1; j < end; j++) {
-				cmpContext->Prepare(func);
-				cmpContext->SetArgAddress(0, At(j));
-				cmpContext->SetArgAddress(1, At(best));
-				std::int32_t r = cmpContext->Execute();
-				if (r != asEXECUTION_FINISHED) {
-					break;
-				}
-				if (*(bool*)(cmpContext->GetAddressOfReturnValue())) {
+			for (std::uint32_t j = i + 1; j < end && !isFailed; j++) {
+				if ((subTypeId & asTYPEID_OBJHANDLE) != 0 ? isLessHandle(*(void**)At(j), *(void**)At(best)) : isLess(At(j), At(best))) {
 					best = j;
 				}
 			}
@@ -1724,8 +1818,7 @@ namespace Jazz2::Scripting
 				Swap(GetArrayItemPointer(i), GetArrayItemPointer(best));
 			}
 		}
-
-		isSorting = false;
+		func->Release();
 
 		if (cmpContext != nullptr) {
 			if (isNested) {
@@ -1815,6 +1908,10 @@ namespace Jazz2::Scripting
 	void CScriptArray::Precache()
 	{
 		subTypeId = objType->GetSubTypeId();
+		if (subTypeId > asTYPEID_DOUBLE && (subTypeId & asTYPEID_MASK_OBJECT) == 0) {
+			// An enum is handled as the number it's stored as, which can have fewer than 32 bits
+			subTypeId = objType->GetSubType()->GetUnderlyingTypeId();
+		}
 
 		// Check if it is an array of objects. Only for these do we need to cache anything
 		// Type ids for primitives and enums only has the sequence number part

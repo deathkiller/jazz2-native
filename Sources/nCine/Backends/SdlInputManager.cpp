@@ -8,6 +8,8 @@
 #include "../Application.h"
 #include "../../Main.h"
 
+#include <Utf8.h>
+
 #if defined(WITH_SDL3)
 #	if defined(__HAS_LOCAL_SDL3)
 #		include "SDL3/SDL.h"
@@ -220,7 +222,7 @@ namespace nCine::Backends
 		SDL_free(joystickIds);
 #else
 		const std::int32_t numJoysticks = SDL_NumJoysticks();
-		for (std::int32_t i = 0; i < numJoysticks; i++) {
+		for (std::int32_t i = 0; i < numJoysticks && i < MaxNumJoysticks; i++) {
 			_sdlJoysticks[i] = SDL_JoystickOpen(i);
 #if defined(DEATH_TRACE) && !defined(DEATH_TARGET_EMSCRIPTEN)
 			if (_sdlJoysticks[i] != nullptr) {
@@ -336,8 +338,21 @@ namespace nCine::Backends
 				if (!SdlGfxDevice::IsOwnWindow(event.text.windowID)) {
 					return;
 				}
-				_textInputEvent.Length = copyStringFirst(_textInputEvent.Text, event.text.text, 4);
-				break;
+				if (_inputEventHandler != nullptr) {
+					// An input method can commit more characters at once, each of them gets an event of its own
+					StringView text = event.text.text;
+					std::size_t cursor = 0;
+					while (cursor < text.size()) {
+						auto [codePoint, next] = Utf8::NextChar(text, cursor);
+						if (next - cursor <= sizeof(_textInputEvent.Text)) {
+							std::memcpy(_textInputEvent.Text, &text[cursor], next - cursor);
+							_textInputEvent.Length = std::int32_t(next - cursor);
+							_inputEventHandler->OnTextInput(_textInputEvent);
+						}
+						cursor = next;
+					}
+				}
+				return;
 			}
 			case SDL_MOUSEBUTTONDOWN:
 			case SDL_MOUSEBUTTONUP:
@@ -409,9 +424,6 @@ namespace nCine::Backends
 				break;
 			case SDL_KEYUP:
 				_inputEventHandler->OnKeyReleased(_keyboardEvent);
-				break;
-			case SDL_TEXTINPUT:
-				_inputEventHandler->OnTextInput(_textInputEvent);
 				break;
 			case SDL_MOUSEBUTTONDOWN:
 				_inputEventHandler->OnMouseDown(_mouseEvent);
@@ -643,7 +655,8 @@ namespace nCine::Backends
 					break;
 				}
 			}
-			if (deviceIndex < 0) {
+			// Those present at start are open already, but they're announced too
+			if (deviceIndex < 0 || JoyInstanceIdToDeviceIndex(event.jdevice.which) != -1) {
 				return;
 			}
 			_joyConnectionEvent.JoyId = deviceIndex;
@@ -659,15 +672,31 @@ namespace nCine::Backends
 					SDL_JoystickNumHats(joy), SDL_JoystickNumAxes(joy), SDL_JoystickNumButtons(joy), SDL_JoystickNumBalls(joy));
 #	endif
 #else
-			const std::int32_t deviceIndex = event.jdevice.which;
-			_joyConnectionEvent.JoyId = deviceIndex;
-
-			auto* prevInstance = _sdlJoysticks[deviceIndex];
-			_sdlJoysticks[deviceIndex] = SDL_JoystickOpen(deviceIndex);
-
-			if (prevInstance != nullptr) {
-				SDL_JoystickClose(prevInstance);
+			// The index in the event is the position in the list of SDL, which changes with every new device. So a device
+			// keeps the slot it has, and a new one gets the first free slot.
+			SDL_Joystick* newInstance = SDL_JoystickOpen(event.jdevice.which);
+			if (newInstance == nullptr) {
+				return;
 			}
+			std::int32_t deviceIndex = JoyInstanceIdToDeviceIndex(SDL_JoystickInstanceID(newInstance));
+			const bool isReattached = (deviceIndex != -1);
+			if (isReattached) {
+				// Only one more reference to the same device
+				SDL_JoystickClose(newInstance);
+			} else {
+				for (std::int32_t i = 0; i < MaxNumJoysticks; i++) {
+					if (_sdlJoysticks[i] == nullptr) {
+						deviceIndex = i;
+						break;
+					}
+				}
+				if (deviceIndex == -1) {
+					SDL_JoystickClose(newInstance);
+					return;
+				}
+				_sdlJoysticks[deviceIndex] = newInstance;
+			}
+			_joyConnectionEvent.JoyId = deviceIndex;
 
 #	if defined(DEATH_TRACE) && !defined(DEATH_TARGET_EMSCRIPTEN)
 			SDL_Joystick* joy = _sdlJoysticks[deviceIndex];
@@ -675,7 +704,7 @@ namespace nCine::Backends
 			const SDL_JoystickGUID joystickGuid = SDL_JoystickGetGUID(joy);
 			SDL_JoystickGetGUIDString(joystickGuid, _joyGuidString, 33);
 			LOGI("Gamepad {} [{}] \"{}\" [{}] has been {} - {} hats, {} axes, {} buttons, {} balls",
-					deviceIndex, playerIndex, SDL_JoystickName(joy), _joyGuidString, prevInstance != nullptr ? "reattached" : "connected",
+					deviceIndex, playerIndex, SDL_JoystickName(joy), _joyGuidString, isReattached ? "reattached" : "connected",
 					SDL_JoystickNumHats(joy), SDL_JoystickNumAxes(joy), SDL_JoystickNumButtons(joy), SDL_JoystickNumBalls(joy));
 #	endif
 #endif
@@ -707,8 +736,7 @@ namespace nCine::Backends
 	{
 		std::int32_t deviceIndex = -1;
 		for (std::int32_t i = 0; i < MaxNumJoysticks; i++) {
-			SDL_JoystickID id = SDL_JoystickInstanceID(_sdlJoysticks[i]);
-			if (instanceId == id) {
+			if (_sdlJoysticks[i] != nullptr && instanceId == SDL_JoystickInstanceID(_sdlJoysticks[i])) {
 				deviceIndex = i;
 				break;
 			}

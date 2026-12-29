@@ -31,6 +31,7 @@ namespace Jazz2::Actors::Multiplayer
 
 			EnableContinuousJump = 0x200,	/**< Continuous jump is enabled */
 			GravityFlipped = 0x400,		/**< Gravity pulls the player up */
+			IsSpectating = 0x800,		/**< Player spectates, so its position is the one of the camera */
 
 			InMenu = 0x1000,			/**< Player has a menu open */
 			InConsole = 0x2000			/**< Player has the console open */
@@ -42,6 +43,10 @@ namespace Jazz2::Actors::Multiplayer
 		std::uint64_t PressedKeys;
 		/** @brief Previously pressed keys */
 		std::uint64_t PressedKeysLast;
+		/** @brief Keys the client sent last, @ref PressedKeys has also those released again in the same frame */
+		std::uint64_t ReceivedKeys;
+		/** @brief Limit of the view the client was told last, see @ref ILevelHandler::LimitCameraView() */
+		std::int32_t LimitedViewLeft, LimitedViewWidth;
 
 		DEATH_PRIVATE_ENUM_FLAGS(PlayerFlags);
 

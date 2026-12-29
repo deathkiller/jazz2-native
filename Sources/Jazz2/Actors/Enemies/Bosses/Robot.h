@@ -50,6 +50,7 @@ namespace Jazz2::Actors::Bosses
 		void OnUpdateHitbox() override;
 		void OnHealthChanged(ActorBase* collider) override;
 		bool OnPerish(ActorBase* collider) override;
+		bool OnTileDeactivated() override;
 
 	private:
 		static constexpr std::int32_t StateWaiting = 0;

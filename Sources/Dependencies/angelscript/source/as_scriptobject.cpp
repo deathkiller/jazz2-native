@@ -266,9 +266,8 @@ static void ScriptObject_Assignment_Generic(asIScriptGeneric *gen)
 	asCScriptObject *other = *(asCScriptObject**)gen->GetAddressOfArg(0);
 	asCScriptObject *self = (asCScriptObject*)gen->GetObject();
 
-	*self = *other;
-
-	*(asCScriptObject**)gen->GetAddressOfReturnLocation() = self;
+	// Death™
+	*(asCScriptObject**)gen->GetAddressOfReturnLocation() = &ScriptObject_Assignment(other, self);
 }
 
 static void ScriptObject_Construct_Generic(asIScriptGeneric *gen)
@@ -856,9 +855,11 @@ void asCScriptObject::ReleaseAllHandles(asIScriptEngine *engine)
 				if (*ptr)
 				{
 					asASSERT((prop->type.GetTypeInfo()->flags & asOBJ_NOCOUNT) || prop->type.GetBehaviour()->release);
-					if (prop->type.GetBehaviour()->release)
-						((asCScriptEngine*)engine)->CallObjectMethod(*ptr, prop->type.GetBehaviour()->release);
+					// Death™: the destructor may use the property
+					void *prev = *ptr;
 					*ptr = 0;
+					if (prop->type.GetBehaviour()->release)
+						((asCScriptEngine*)engine)->CallObjectMethod(prev, prop->type.GetBehaviour()->release);
 				}
 			}
 			else if ((prop->type.GetTypeInfo()->flags & asOBJ_VALUE) && (prop->type.GetTypeInfo()->flags & asOBJ_GC))
@@ -880,8 +881,10 @@ void asCScriptObject::ReleaseAllHandles(asIScriptEngine *engine)
 			asCScriptFunction **ptr = (asCScriptFunction**)(((char*)this) + prop->byteOffset);
 			if (*ptr)
 			{
-				(*ptr)->Release();
+				// Death™: a delegate releases its object, whose destructor may use the property
+				asCScriptFunction *prev = *ptr;
 				*ptr = 0;
+				prev->Release();
 			}
 		}
 	}
@@ -889,6 +892,14 @@ void asCScriptObject::ReleaseAllHandles(asIScriptEngine *engine)
 
 asCScriptObject &ScriptObject_Assignment(asCScriptObject *other, asCScriptObject *self)
 {
+	// Death™: a handle in a local variable is read last, the expression of the destination can have cleared it
+	if( other == 0 )
+	{
+		asIScriptContext *ctx = asGetActiveContext();
+		if( ctx )
+			ctx->SetException(TXT_NULL_POINTER_ACCESS);
+		return *self;
+	}
 	return (*self = *other);
 }
 
@@ -945,11 +956,13 @@ int asCScriptObject::CopyFromAs(const asCScriptObject *other, asCObjectType *in_
 				{
 					asCScriptFunction **dst = (asCScriptFunction**)(((char*)this) + prop->byteOffset);
 					asCScriptFunction **src = (asCScriptFunction**)(const_cast<char*>((const char*)other) + prop->byteOffset);
-					if (*dst)
-						(*dst)->Release();
+					// Death™: the previous one is released last, a delegate releases its object, whose destructor may use the property
+					asCScriptFunction *prev = *dst;
 					*dst = *const_cast<asCScriptFunction**>(src);
 					if (*dst)
 						(*dst)->AddRef();
+					if (prev)
+						prev->Release();
 				}
 				else
 				{
@@ -1128,11 +1141,13 @@ void asCScriptObject::CopyHandle(asPWORD *src, asPWORD *dst, asCObjectType *in_o
 	// asOBJ_NOCOUNT doesn't have addref or release behaviours
 	asASSERT( (in_objType->flags & asOBJ_NOCOUNT) || (in_objType->beh.release && in_objType->beh.addref) );
 
-	if( *dst && in_objType->beh.release )
-		engine->CallObjectMethod(*(void**)dst, in_objType->beh.release);
+	// Death™: the previous object is released last, it may be all that holds the new one
+	void *prev = *(void**)dst;
 	*dst = *src;
 	if( *dst && in_objType->beh.addref )
 		engine->CallObjectMethod(*(void**)dst, in_objType->beh.addref);
+	if( prev && in_objType->beh.release )
+		engine->CallObjectMethod(prev, in_objType->beh.release);
 }
 
 // TODO: weak: Should move to its own file

@@ -20,8 +20,14 @@ namespace Jazz2::Actors::Multiplayer
 		/** @brief Whether current weapon is being changed by the server */
 		bool ChangingWeaponFromServer;
 
+		/** @brief Whether the server says that the player is hurt, nothing else can hurt it */
+		bool TakingDamageFromServer;
+
 		/** @brief Whether the player should be respawned */
 		bool RespawnPending;
+
+		/** @brief Whether the level went back to a checkpoint with that respawn */
+		bool RespawnReloadsLevel;
 
 		/** @brief The position at which the player should respawn */
 		Vector2f RespawnPos;
@@ -39,6 +45,7 @@ namespace Jazz2::Actors::Multiplayer
 		void MoveRemotely(Vector2f pos, Vector2f speed, Vector2f externalForce = Vector2f::Zero);
 
 		bool Respawn(Vector2f pos) override;
+		bool TakeDamage(std::int32_t amount, float pushForce = 0.0f, bool ignoreInvulnerable = false) override;
 
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;

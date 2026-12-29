@@ -9,6 +9,9 @@
 #include "Formats/TileSetFile.h"
 #include "Formats/WeaponsChunk.h"
 #include "LevelHandler.h"
+#if defined(WITH_LEVEL_PACKS)
+#	include "LevelPacks/LevelPackLibrary.h"
+#endif
 #include "Tiles/TileSet.h"
 #include "Compatibility/AssetConverter.h"
 #include "Compatibility/JJ2Anims.h"
@@ -948,23 +951,21 @@ namespace Jazz2
 
 	void ContentResolver::RemountPaks()
 	{
-		// Unload all already loaded .paks
-		_mountedPaks.clear();
-
 		// Load all .paks from user `Content`, `Content` and `Cache` directory, in order of priority
-		auto mountPaksIn = [this](StringView path) {
+		SmallVector<std::shared_ptr<PakFile>> paks;
+		auto mountPaksIn = [&paks](StringView path) {
 			for (auto item : fs::Directory(path, fs::EnumerationOptions::SkipDirectories)) {
 				auto extension = fs::GetExtension(item);
 				if (extension != "pak"_s) {
 					continue;
 				}
 
-				auto& pak = _mountedPaks.emplace_back(std::make_unique<PakFile>(item));
+				auto pak = std::make_shared<PakFile>(item);
 				if (pak->IsValid()) {
 					LOGI("File \"{}\" mounted successfully", item);
+					paks.push_back(Death::move(pak));
 				} else {
 					LOGE("Failed to mount file \"{}\"", item);
-					_mountedPaks.pop_back();
 				}
 			}
 		};
@@ -973,14 +974,22 @@ namespace Jazz2
 		if (!userContentPath.empty()) {
 			mountPaksIn(userContentPath);
 		}
-		_userPakCount = _mountedPaks.size();
+		std::size_t userPakCount = paks.size();
 		mountPaksIn(GetContentPath());
-		_cachePakStart = _mountedPaks.size();
+		std::size_t cachePakStart = paks.size();
 		mountPaksIn(GetCachePath());
+
+		// The previous ones are unloaded outside of the lock
+		std::unique_lock<Threading::Spinlock> lock(_mountedPaksLock);
+		std::swap(_mountedPaks, paks);
+		_userPakCount = userPakCount;
+		_cachePakStart = cachePakStart;
+		lock.unlock();
 	}
 
 	void ContentResolver::UnmountCachePaks()
 	{
+		std::unique_lock<Threading::Spinlock> lock(_mountedPaksLock);
 		_mountedPaks.pop_back_n(_mountedPaks.size() - _cachePakStart);
 	}
 
@@ -988,11 +997,18 @@ namespace Jazz2
 	{
 		// The user Content directory (its .paks, then its files) has priority over everything, so it can replace
 		// any shipped file. Then the remaining .paks are searched, then Content directory and Cache directory.
+		SmallVector<std::shared_ptr<PakFile>> paks;
+		std::size_t userPakCount;
+		{
+			std::unique_lock<Threading::Spinlock> lock(_mountedPaksLock);
+			paks = _mountedPaks;
+			userPakCount = _userPakCount;
+		}
 		auto openFromPaks = [&](std::size_t from, std::size_t to) -> std::unique_ptr<Stream> {
 			for (std::size_t i = from; i < to; i++) {
-				auto mountPoint = _mountedPaks[i]->GetMountPoint();
+				auto mountPoint = paks[i]->GetMountPoint();
 				if (path.hasPrefix(mountPoint)) {
-					auto packedFile = _mountedPaks[i]->OpenFile(path.exceptPrefix(mountPoint.size()), bufferSize);
+					auto packedFile = paks[i]->OpenFile(path.exceptPrefix(mountPoint.size()), bufferSize);
 					if (packedFile != nullptr && packedFile->IsValid()) {
 						return packedFile;
 					}
@@ -1001,7 +1017,7 @@ namespace Jazz2
 			return nullptr;
 		};
 
-		if (auto packedFile = openFromPaks(0, _userPakCount)) {
+		if (auto packedFile = openFromPaks(0, userPakCount)) {
 			return packedFile;
 		}
 
@@ -1024,7 +1040,7 @@ namespace Jazz2
 			}
 		}
 
-		if (auto packedFile = openFromPaks(_userPakCount, _mountedPaks.size())) {
+		if (auto packedFile = openFromPaks(userPakCount, paks.size())) {
 			return packedFile;
 		}
 
@@ -2437,7 +2453,13 @@ namespace Jazz2
 			fullPath = _pathHandler(String(path + ".j2t"_s));
 		}
 		if (fullPath.empty()) {
-			return OpenFoundContentFile(fs::CombinePath("Tilesets"_s, String(path + ".j2t"_s)), fullPath, 16 * 1024);
+			if (auto s = OpenFoundContentFile(fs::CombinePath("Tilesets"_s, String(path + ".j2t"_s)), fullPath, 16 * 1024)) {
+				return s;
+			}
+			fullPath = FindTileSet(path);
+			if (fullPath.empty()) {
+				return nullptr;
+			}
 		}
 
 		auto s = fs::Open(fullPath, FileAccess::Read, 16 * 1024);
@@ -2445,6 +2467,26 @@ namespace Jazz2
 			return nullptr;
 		}
 		return s;
+	}
+
+	String ContentResolver::FindTileSet(StringView path)
+	{
+		String contentPath = fs::CombinePath("Tilesets"_s, String(path + ".j2t"_s));
+		String fullPath = FindContentFile(contentPath);
+#if defined(NCINE_HAS_WRITABLE_CACHE)
+		if (fullPath.empty() && !_isContentPrebaked && Formats::LevelFile::IsSafeTileSetPath(path)) {
+			String sourcePath = fs::FindPathCaseInsensitive(fs::CombinePath(GetSourcePath(), String(path + ".j2t"_s)));
+			if (fs::IsReadableFile(sourcePath)) {
+				LOGI("Converting tile set \"{}\"...", path);
+				String targetPath = fs::CombinePath(GetCachePath(), contentPath);
+				fs::CreateDirectories(fs::GetDirectoryName(targetPath));
+				if (Compatibility::AssetConverter::ConvertTileSet(sourcePath, targetPath)) {
+					fullPath = Death::move(targetPath);
+				}
+			}
+		}
+#endif
+		return fullPath;
 	}
 
 	std::unique_ptr<Tiles::TileSet> ContentResolver::RequestTileSet(Stream& s, StringView path, std::uint16_t captionTileId, bool applyPalette,
@@ -3628,67 +3670,79 @@ namespace Jazz2
 	}
 #endif
 
-	std::unique_ptr<AudioStreamPlayer> ContentResolver::GetMusic(StringView path)
+	std::unique_ptr<AudioStreamPlayer> ContentResolver::GetMusic(StringView path, StringView levelName)
 	{
 #if defined(WITH_AUDIO)
 		// Don't load sounds in headless mode
-		if (_isHeadless || !Formats::LevelFile::IsSafeTileSetPath(path)) {
-			return nullptr;
+		if (!_isHeadless) {
+			String fullPath = FindMusic(path, levelName);
+			if (!fullPath.empty()) {
+				return std::make_unique<AudioStreamPlayer>(fullPath);
+			}
+		}
+#endif
+		return nullptr;
+	}
+
+	String ContentResolver::FindMusic(StringView path, StringView levelName)
+	{
+		if (!Formats::LevelFile::IsSafeTileSetPath(path)) {
+			return {};
 		}
 
 		String fullPath;
-		bool found = false;
 		if (_pathHandler) {
 			fullPath = _pathHandler(path);
+			if (!fullPath.empty()) {
+				return (fs::IsReadableFile(fullPath) ? fullPath : String());
+			}
 		}
-		if (fullPath.empty()) {
-#	if defined(NCINE_HAS_NATIVE_AUDIO)
-			// The console cannot decode any of the original module formats; the asset packer converts every track
-			// it can into a ".xm64" module, which the audio device plays with its instruments streamed from the
-			// cartridge, and pre-renders the rest into a compressed ".wav64" recording
-			StringView stem = fs::GetFileNameWithoutExtension(path);
-			for (StringView extension : { "xm64"_s, "wav64"_s }) {
-				fullPath = fs::CombinePath({ GetContentPath(), "Music"_s, String(stem + "."_s + extension) });
-				if (fs::IsReadableFile(fullPath)) {
-					found = true;
-					break;
-				}
+#if defined(NCINE_HAS_NATIVE_AUDIO)
+		// The console cannot decode any of the original module formats; the asset packer converts every track
+		// it can into a ".xm64" module, which the audio device plays with its instruments streamed from the
+		// cartridge, and pre-renders the rest into a compressed ".wav64" recording
+		StringView stem = fs::GetFileNameWithoutExtension(path);
+		for (StringView extension : { "xm64"_s, "wav64"_s }) {
+			fullPath = fs::CombinePath({ GetContentPath(), "Music"_s, String(stem + "."_s + extension) });
+			if (fs::IsReadableFile(fullPath)) {
+				return fullPath;
 			}
-#	else
-			StringView userContentPath = GetUserContentPath();
-			if (!userContentPath.empty()) {
-				fullPath = fs::CombinePath({ userContentPath, "Music"_s, path });
-				found = fs::IsReadableFile(fullPath);
-			}
-			if (!found) {
-				fullPath = fs::CombinePath({ GetContentPath(), "Music"_s, path });
-				found = fs::IsReadableFile(fullPath);
-			}
-#		if defined(WITH_LEVEL_PACKS)
-			if (!found && path.contains('~')) {
-				// Music of level packs is played from their stored original files
-				String levelPacksPath = GetLevelPacksPath(false);
-				if (!levelPacksPath.empty()) {
-					fullPath = fs::CombinePath({ levelPacksPath, "Files"_s, path });
-					found = fs::IsReadableFile(fullPath);
-				}
-			}
-#		endif
-			if (!found) {
-				// "Source" directory must be case in-sensitive
-				fullPath = fs::FindPathCaseInsensitive(fs::CombinePath(GetSourcePath(), path));
-				found = fs::IsReadableFile(fullPath);
-			}
-#	endif
-		} else {
-			found = fs::IsReadableFile(fullPath);
 		}
-		if (!found) {
-			return nullptr;
-		}
-		return std::make_unique<AudioStreamPlayer>(fullPath);
+		return {};
 #else
-		return nullptr;
+#	if defined(WITH_LEVEL_PACKS)
+		// Scripts and events refer to a file of the pack by its original name
+		fullPath = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(levelName, path);
+		if (!fullPath.empty() && fs::IsReadableFile(fullPath)) {
+			return fullPath;
+		}
+#	endif
+		StringView userContentPath = GetUserContentPath();
+		if (!userContentPath.empty()) {
+			fullPath = fs::CombinePath({ userContentPath, "Music"_s, path });
+			if (fs::IsReadableFile(fullPath)) {
+				return fullPath;
+			}
+		}
+		fullPath = fs::CombinePath({ GetContentPath(), "Music"_s, path });
+		if (fs::IsReadableFile(fullPath)) {
+			return fullPath;
+		}
+#	if defined(WITH_LEVEL_PACKS)
+		if (path.contains('~')) {
+			// Music of level packs is played from their stored original files
+			String levelPacksPath = GetLevelPacksPath(false);
+			if (!levelPacksPath.empty()) {
+				fullPath = fs::CombinePath({ levelPacksPath, "Files"_s, path });
+				if (fs::IsReadableFile(fullPath)) {
+					return fullPath;
+				}
+			}
+		}
+#	endif
+		// "Source" directory must be case in-sensitive
+		fullPath = fs::FindPathCaseInsensitive(fs::CombinePath(GetSourcePath(), path));
+		return (fs::IsReadableFile(fullPath) ? fullPath : String());
 #endif
 	}
 

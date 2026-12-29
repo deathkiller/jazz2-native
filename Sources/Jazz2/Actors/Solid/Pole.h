@@ -26,6 +26,7 @@ namespace Jazz2::Actors::Solid
 
 		/** @brief Creates a new instance */
 		Pole();
+		~Pole();
 
 		bool OnHandleCollision(ActorBase* other) override;
 		bool CanCauseDamage(ActorBase* collider) override;

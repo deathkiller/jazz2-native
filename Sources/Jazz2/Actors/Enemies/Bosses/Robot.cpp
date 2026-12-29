@@ -33,8 +33,8 @@ namespace Jazz2::Actors::Bosses
 		SetAnimation(AnimState::Idle);
 
 		_renderer.SetDrawEnabled(false);
-		// It waits in place until the fight starts
-		SetState(ActorState::ApplyGravitation, false);
+		// It waits in place until the fight starts, nothing can hit it until then
+		SetState(ActorState::ApplyGravitation | ActorState::CollideWithOtherActors, false);
 
 		async_return true;
 	}
@@ -101,6 +101,7 @@ namespace Jazz2::Actors::Bosses
 
 		// It descends at a constant speed without gravity
 		SetState(ActorState::ApplyGravitation, false);
+		SetState(ActorState::CollideWithOtherActors, true);
 		MoveInstantly(_originPos, MoveType::Absolute);
 
 		SetAnimation((AnimState)1073741828);
@@ -112,6 +113,13 @@ namespace Jazz2::Actors::Bosses
 		_renderer.SetDrawEnabled(false);
 		_state = StateWaiting;
 		SetState(ActorState::ApplyGravitation, true);
+		SetState(ActorState::CollideWithOtherActors, false);
+	}
+
+	bool Robot::OnTileDeactivated()
+	{
+		// Not in the middle of the fight, however far from its place it is
+		return (_state == StateWaiting);
 	}
 
 	bool Robot::IsDeathFinished() const

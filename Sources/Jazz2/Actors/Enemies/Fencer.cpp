@@ -112,6 +112,7 @@ namespace Jazz2::Actors::Enemies
 		ar.ValueAsLE(_stateTime);
 		bool isAttacking = (_currentTransition != nullptr);
 		ar.Bool(isAttacking);
+		ar.Bool(_airborne);
 
 		if (ar.IsLoading() && isAttacking) {
 			// The attack jump is stopped in its transition callback

@@ -32,6 +32,10 @@ the template. For questions, join us on [Discord](https://discord.gg/Y7SBvkD).
 * Follow the style of the surrounding code. Formatting rules are in `.editorconfig`.
 * Mass refactoring, rewrites and conversions to other programming languages are not accepted.
 
+Every contribution is appreciated, but not every one can be merged. Maintainers have the final say on what becomes part
+of the game and may decline any pull request at their discretion, even a well-made one, and may not always be able to
+give a detailed reason.
+
 Maintainers don't have to open an issue first or disclose their use of AI.
 
 ## Translations

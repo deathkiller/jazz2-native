@@ -2310,6 +2310,30 @@ int asCCompiler::PrepareArgument(asCDataType *paramType, asCExprContext *ctx, as
 	return 0;
 }
 
+// Death™: a copy runs operators and destructors of the script, which can clear everything that holds one of the objects. A handle keeps it
+// alive until the end of the expression. The address of the object has to be on the top of the stack, where it stays.
+void asCCompiler::HoldObject(asCExprContext *object, asCExprContext *ctx)
+{
+	const asCExprValue &type = object->type;
+	if( type.isVariable || type.isTemporary || type.isRefSafe || type.dataType.IsReference() || type.dataType.IsFuncdef() ||
+		!type.dataType.SupportHandles() || (type.dataType.GetTypeInfo()->flags & (asOBJ_SCOPED | asOBJ_ASHANDLE)) )
+		return;
+
+	asCDataType dt = type.dataType;
+	dt.MakeHandle(true);
+	dt.MakeReadOnly(false);
+	int offset = AllocateVariableNotIn(dt, true, false, ctx);
+	ctx->bc.InstrSHORT(asBC_PSF, (short)offset);
+	ctx->bc.InstrPTR(asBC_REFCPY, dt.GetTypeInfo());
+
+	asSDeferredParam deferred;
+	deferred.origExpr = 0;
+	deferred.argInOutFlags = asTM_INREF;
+	deferred.argNode = 0;
+	deferred.argType.SetVariable(dt, offset, true);
+	object->deferredParams.PushLast(deferred);
+}
+
 int asCCompiler::PrepareFunctionCall(int funcId, asCByteCode *bc, asCArray<asCExprContext *> &args)
 {
 	// When a match has been found, compile the final byte code using correct parameter types
@@ -2344,6 +2368,9 @@ int asCCompiler::PrepareFunctionCall(int funcId, asCByteCode *bc, asCArray<asCEx
 		}
 
 		int r = PrepareArgument2(&e, args[n], &descr->parameterTypes[realParamIdx], true, descr->inOutFlags[realParamIdx], makingCopy);
+		// Death™: only its address is on the stack
+		if( r >= 0 && makingCopy && (descr->inOutFlags[realParamIdx] & asTM_INREF) )
+			HoldObject(args[n], &e);
 		reservedVariables.SetLength(l);
 
 		if (r < 0)
@@ -6901,6 +6928,10 @@ void asCCompiler::PrepareForAssignment(asCDataType *lvalue, asCExprContext *rctx
 		{
 			// If the assignment will be made with the copy behaviour then the rvalue must not be a reference
 			asASSERT(!lvalue->IsObject() || !rctx->type.dataType.IsReference());
+
+			// Death™
+			if( lvalue->IsObject() && !lvalue->IsObjectHandle() )
+				HoldObject(rctx, rctx);
 		}
 	}
 
@@ -10160,12 +10191,28 @@ int asCCompiler::DoAssignment(asCExprContext *ctx, asCExprContext *lctx, asCExpr
 
 			PerformAssignment(&lctx->type, &rctx->type, &ctx->bc, opNode);
 
-			ReleaseTemporaryVariable(rctx->type, &ctx->bc);
+			// Death™: the destructor of the previous object can clear the destination again, so the handle left on the stack is held
+			// until the end of the expression
+			if( rctx->type.isTemporary && !lctx->type.isVariable )
+			{
+				asSDeferredParam deferred;
+				deferred.origExpr = 0;
+				deferred.argInOutFlags = asTM_INREF;
+				deferred.argNode = 0;
+				deferred.argType = rctx->type;
+				ctx->deferredParams.PushLast(deferred);
+				rctx->type.isTemporary = false;
+			}
+			else
+				ReleaseTemporaryVariable(rctx->type, &ctx->bc);
 
 			ctx->type = lctx->type;
 
 			// After the handle assignment the original handle is left on the stack
 			ctx->type.dataType.MakeReference(false);
+
+			// Death™: so there's no address of a handle, a condition with two such expressions took the object for one
+			ctx->type.isLValue = false;
 		}
 	}
 	else // if( lctx->type.dataType.IsObject() )
@@ -10270,6 +10317,18 @@ int asCCompiler::DoAssignment(asCExprContext *ctx, asCExprContext *lctx, asCExpr
 
 			if( rctx->type.dataType.IsReference() && (!(rctx->type.isVariable || rctx->type.isTemporary) || IsVariableOnHeap(rctx->type.stackOffset)) )
 				rctx->bc.Instr(asBC_RDSPtr);
+		}
+
+		// Death™: members of the destination are released one by one, and its expression runs after the one of the source
+		if( lctx->type.dataType.SupportHandles() )
+		{
+			int l = int(reservedVariables.GetLength());
+			lctx->bc.GetVarsUsed(reservedVariables);
+			HoldObject(rctx, rctx);
+			reservedVariables.SetLength(l);
+
+			Dereference(lctx, true);
+			HoldObject(lctx, lctx);
 		}
 
 		MergeExprBytecode(ctx, rctx);
@@ -13256,6 +13315,19 @@ int asCCompiler::CompileFunctionCall(asCScriptNode *node, asCExprContext *ctx, a
 	SYMBOLTYPE symbolType = SymbolLookup(name, scope, objectType, &lookupResult, node);
 	if (symbolType < 0)
 		return -1;
+	if (symbolType == SL_CLASSPROPACCESS)
+	{
+		// Death™: a registered type can have a method and an accessor of the same name, a call means the method
+		asCObjectType *memberOf = CastToObjectType(lookupResult.type.dataType.GetTypeInfo());
+		for (asUINT n = 0; memberOf && n < memberOf->methods.GetLength(); n++)
+		{
+			if (engine->scriptFunctions[memberOf->methods[n]]->name == name)
+			{
+				symbolType = SL_CLASSMETHOD;
+				break;
+			}
+		}
+	}
 	if (symbolType == SL_NOMATCH)
 	{
 		// Death™: obj.f(args) calls a mixin function f(obj, args) if the type has no member f
@@ -15937,7 +16009,12 @@ int asCCompiler::MakeFunctionCall(asCExprContext *ctx, int funcId, asCObjectType
 	asCByteCode objBC(engine);
 	objBC.AddCode(&ctx->bc);
 
+	// Death™: the code of the object runs after the arguments, so it mustn't use the variable of HoldObject()
+	int l = int(reservedVariables.GetLength());
+	if( descr->name == "opAssign" )
+		objBC.GetVarsUsed(reservedVariables);
 	int r = PrepareFunctionCall(funcId, &ctx->bc, args);
+	reservedVariables.SetLength(l);
 	if (r < 0)
 		return r;
 

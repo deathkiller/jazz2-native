@@ -75,6 +75,13 @@ namespace Jazz2::Editor
 					prepare(document);
 				}
 				LevelDocument::OverrideRefs overrides = document.CaptureOverrideRefs();
+				if (document.ExtraTileSets.empty()) {
+					// The file can have more tiles than an undo put back, tiles of extra tile sets are numbered after them
+					std::int32_t tileCount = session.GetTileSetLibrary().GetTileCount(document.Properties.DefaultTileSet);
+					if (tileCount > 0) {
+						document.DefaultTileCount = tileCount;
+					}
+				}
 				change(document);
 				cleared = document.RemapTiles(overrides, remap);
 				document.FitTileIdSpace();
@@ -1396,6 +1403,11 @@ namespace Jazz2::Editor
 			}, Death::move(remap), Death::move(prepare));
 			if (embedded) {
 				session.InvalidateTileSet(name);
+			}
+			if (isDefault && !document.ExtraTileSets.empty()) {
+				// The file can't be changed back, an undo would shift the tiles of the extra tile sets
+				session.GetHistory().Clear();
+				session.GetHistory().MarkDirty();
 			}
 
 			first = replacement;

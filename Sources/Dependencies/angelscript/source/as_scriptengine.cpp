@@ -5852,6 +5852,28 @@ void *asCScriptEngine::CreateUninitializedScriptObject(const asITypeInfo *type)
 	return obj;
 }
 
+// Death™: holds an object of a reference type during a copy, a script that runs in it can release the last reference
+struct asSCopiedObjectHolder
+{
+	asSCopiedObjectHolder(asCScriptEngine *_engine, void *_obj, const asCObjectType *_type) : engine(_engine), obj(0), type(_type)
+	{
+		if( (type->flags & asOBJ_REF) && !(type->flags & (asOBJ_NOCOUNT | asOBJ_SCOPED)) && type->beh.addref && type->beh.release )
+		{
+			obj = _obj;
+			engine->CallObjectMethod(obj, type->beh.addref);
+		}
+	}
+	~asSCopiedObjectHolder()
+	{
+		if( obj )
+			engine->CallObjectMethod(obj, type->beh.release);
+	}
+
+	asCScriptEngine *engine;
+	void *obj;
+	const asCObjectType *type;
+};
+
 // interface
 void *asCScriptEngine::CreateScriptObjectCopy(void *origObj, const asITypeInfo *type)
 {
@@ -5860,6 +5882,7 @@ void *asCScriptEngine::CreateScriptObjectCopy(void *origObj, const asITypeInfo *
 	const asCObjectType* ot = CastToObjectType(const_cast<asCTypeInfo*>(reinterpret_cast<const asCTypeInfo*>(type)));
 	if (ot == 0) return 0;
 
+	asSCopiedObjectHolder origHolder(this, origObj, ot); // Death™
 	void *newObj = 0;
 
 	if ((ot->flags & asOBJ_SCRIPT_OBJECT) && ot->beh.copyfactory)
@@ -5963,6 +5986,7 @@ int asCScriptEngine::AssignScriptObject(void *dstObj, void *srcObj, const asITyp
 	}
 
 	// Must not copy if the opAssign is not available and the object is not a POD object
+	asSCopiedObjectHolder dstHolder(this, dstObj, objType), srcHolder(this, srcObj, objType); // Death™
 	if (objType->beh.copy)
 	{
 		asCScriptFunction* func = scriptFunctions[objType->beh.copy];

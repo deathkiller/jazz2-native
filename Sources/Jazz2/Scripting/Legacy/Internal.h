@@ -10,6 +10,7 @@
 #	include "../../LevelPacks/LevelPackLibrary.h"
 #endif
 
+#include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 
 // What only the sources of the parts of the API of JJ2+ share
@@ -21,6 +22,22 @@
 
 namespace Jazz2::Scripting
 {
+	// Returns the name a file of a level pack had, it's stored with the beginning of its hash as `name~<16 digits>.ext`
+	inline String GetOriginalFileName(StringView fileName) {
+		StringView found = fileName.findLast('~');
+		if (found != nullptr) {
+			StringView rest = fileName.suffix(found.end());
+			std::size_t length = 0;
+			while (length < rest.size() && ((rest[length] >= '0' && rest[length] <= '9') || (rest[length] >= 'a' && rest[length] <= 'f'))) {
+				length++;
+			}
+			if (length == 16 && (rest.size() == 16 || rest[16] == '.')) {
+				return String(fileName.prefix(found.begin()) + rest.exceptPrefix(16));
+			}
+		}
+		return fileName;
+	}
+
 	// Returns the name of the converted tile set of a file name of the original - the tile sets are converted by their names
 	// in lower case, without the extension (see Compatibility::JJ2Level) - or an empty string if it can't be one
 	inline String GetTileSetName(StringView fileName) {
@@ -28,17 +45,25 @@ namespace Jazz2::Scripting
 		if (name.hasSuffix(".j2t"_s)) {
 			name = String(name.exceptSuffix(".j2t"_s));
 		}
-#if defined(WITH_LEVEL_PACKS)
 		// A tile set of a pack is converted under a name of its own
 		if (asGetActiveContext() != nullptr) {
 			if (auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>()) {
+#if defined(WITH_LEVEL_PACKS)
 				String packTileSet = LevelPacks::LevelPackLibrary::Get().FindTileSet(owner->GetLevelHandler()->GetLevelName(), name);
 				if (!packTileSet.empty()) {
 					return packTileSet;
 				}
+#endif
+				// Players without the pack have the one the level uses from the server
+				if (auto* tileMap = owner->GetLevelHandler()->TileMap()) {
+					for (StringView path : tileMap->GetUsedTileSetPaths()) {
+						if (path.size() > name.size() && GetOriginalFileName(path) == name) {
+							return path;
+						}
+					}
+				}
 			}
 		}
-#endif
 		return (Formats::LevelFile::IsSafeTileSetPath(name) ? name : String());
 	}
 

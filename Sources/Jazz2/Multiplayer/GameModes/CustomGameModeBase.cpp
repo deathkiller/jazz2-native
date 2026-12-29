@@ -276,8 +276,8 @@ namespace Jazz2::Multiplayer::GameModes
 		if (teamCount < 2 || team >= teamCount) {
 			return;
 		}
-		constexpr float Spacing = 54.0f;
-		float x = view.X + view.W * 0.5f - Spacing * (teamCount - 1) * 0.5f + team * Spacing;
+		float spacing = hud.GetTeamScoreSpacing();
+		float x = view.X + view.W * 0.5f - spacing * (teamCount - 1) * 0.5f + team * spacing;
 		hud.DrawHudText(GameModeFontType::Small, text, x, view.Y + 26.0f, 1.0f, UI::Alignment::Top, GetTeamColor(team), 0.7f, 0.88f);
 	}
 

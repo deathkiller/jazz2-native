@@ -19,7 +19,7 @@ namespace Jazz2::Multiplayer::GameModes
 		const StringView flagStateText[] = { _("home"), _("taken") };
 		std::uint8_t teamCount = ctx.GetCtfFlagStateCount();
 		if (teamCount >= 2) {
-			float spacing = 54.0f;
+			float spacing = hud.GetTeamScoreSpacing();
 			float startX = view.X + view.W * 0.5f - spacing * (teamCount - 1) * 0.5f;
 			for (std::uint8_t team = 0; team < teamCount; team++) {
 				float x = startX + team * spacing;

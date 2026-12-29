@@ -49,10 +49,10 @@ namespace Jazz2::Scripting
 			 * @brief Rearranges the color components
 			 *
 			 * Each parameter names the @ref COLOR::Component whose current value goes into red, green and blue
-			 * respectively, e.g. `swizzle(COLOR::BLUE, COLOR::GREEN, COLOR::RED)` swaps red and blue. Alpha isn't
-			 * changed, and @ref COLOR::ALPHA as a source leaves that component as it is.
+			 * respectively, e.g. `swizzle(COLOR::BLUE, COLOR::GREEN, COLOR::RED)` swaps red and blue, optionally also into
+			 * alpha. @ref COLOR::ALPHA as a source leaves that component as it is.
 			 */
-			void swizzle(std::uint32_t redc, std::uint32_t greenc, std::uint32_t bluec);
+			void swizzle(std::uint32_t redc, std::uint32_t greenc, std::uint32_t bluec, std::uint32_t alphac);
 			/**
 			 * @brief Sets the color from hue, saturation and lightness
 			 *
@@ -60,6 +60,11 @@ namespace Jazz2::Scripting
 			 * 258 and -254 equal 2.
 			 */
 			void setHSL(std::int32_t hue, std::uint8_t sat, std::uint8_t light);
+
+			/** @brief Returns the given @ref COLOR::Component of the color */
+			std::uint8_t get_component(std::uint32_t component) const;
+			/** @brief Sets the given @ref COLOR::Component of the color */
+			std::uint8_t set_component(std::uint32_t component, std::uint8_t value);
 
 			/** @brief Copies all four components of another color */
 			jjPALCOLOR& operator=(const jjPALCOLOR& other);

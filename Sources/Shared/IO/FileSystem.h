@@ -260,7 +260,12 @@ namespace Death { namespace IO {
 		}
 #endif
 
-		/** @brief Returns an absolute path from a relative one */
+		/**
+		 * @brief Returns an absolute path from a relative one
+		 *
+		 * The file or directory doesn't have to exist. Symbolic links in the part of the path that exists are resolved,
+		 * except on Windows. Returns an empty string if the path cannot be resolved.
+		 */
 		static Containers::String GetAbsolutePath(Containers::StringView path);
 		/** @brief Returns `true` if the specified path is not empty and is absolute */
 		static bool IsAbsolutePath(Containers::StringView path);

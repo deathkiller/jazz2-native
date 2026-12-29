@@ -49,9 +49,9 @@ namespace Jazz2::Actors::Multiplayer
 	}
 
 	RemoteActor::RemoteActor()
-		: _lastAnim(AnimState::Idle), _lastAnimStarts(-1), _isTransitionShown(false), _isAttachedLocally(false), _alwaysInterpolate(false),
-			_isShownAhead(false), _isRevealedLater(false), _shotPositions(0), _revealTime(0), _furColor(0),
-			_paletteOffset(-1), _blendingPreset(DrawableNode::BlendingPreset::Alpha),
+		: _shownSpeed(Vector2f::Zero), _hiddenTime(0.0f), _lastAnim(AnimState::Idle), _lastAnimStarts(-1), _isTransitionShown(false),
+			_isAttachedLocally(false), _alwaysInterpolate(false), _isHiddenByScript(false), _isNameHiddenByScript(false), _isShownAhead(false),
+			_isRevealedLater(false), _shotPositions(0), _revealTime(0), _furColor(0), _paletteOffset(-1), _blendingPreset(DrawableNode::BlendingPreset::Alpha),
 			_activeShield(ShieldType::None), _activeShieldTime(0.0f), _sugarRushLeft(0.0f), _sugarRushStarsTime(0.0f),
 			_revUpTime(0.0f), _revUpSparkCooldown(0.0f)
 	{
@@ -107,7 +107,7 @@ namespace Jazz2::Actors::Multiplayer
 
 		// Acquire the new (shared, reference-counted) palette before releasing the old one, so an unchanged fur color
 		// keeps its slot; players with the same color and character share a single palette
-		PlayerType playerType = (_metadata != nullptr ? GetPlayerTypeFromMetadataPath(_metadata->Path) : PlayerType::Jazz);
+		PlayerType playerType = GetPlayerType();
 		std::int32_t newOffset = (IsRecolored(playerType, _furColor) ? resolver.AcquirePaletteOffset(_furColor, playerType) : -1);
 		if (_paletteOffset >= 0) {
 			resolver.ReleasePaletteOffset(_paletteOffset);
@@ -137,7 +137,10 @@ namespace Jazz2::Actors::Multiplayer
 
 	void RemoteActor::OnUpdate(float timeMult)
 	{
+		_hiddenTime = (_renderer.IsDrawEnabled() ? 0.0f : _hiddenTime + timeMult);
+
 		if (!_isAttachedLocally) {
+			Vector2f previousPos = _pos;
 			std::int64_t now = StateInterpolationBuffer::Now();
 			if (_revealTime != 0 && now >= _revealTime) {
 				_revealTime = 0;
@@ -149,6 +152,9 @@ namespace Jazz2::Actors::Multiplayer
 				MoveInstantly(_stateBuffer.Extrapolate(now), MoveType::Absolute | MoveType::Force);
 			} else if (_stateBuffer.Sample(now - StateInterpolationBuffer::ServerDelay, pos)) {
 				MoveInstantly(pos, MoveType::Absolute | MoveType::Force);
+			}
+			if (timeMult > 0.0f) {
+				_shownSpeed = (_pos - previousPos) / timeMult;
 			}
 		}
 
@@ -213,6 +219,10 @@ namespace Jazz2::Actors::Multiplayer
 
 	bool RemoteActor::OnDraw(RenderQueue& renderQueue)
 	{
+		if (_isHiddenByScript) {
+			return true;
+		}
+
 		// Remote players carry the same shield decoration as the local player; reuse the shared renderer so it looks
 		// identical. Skipped for non-player remote actors, which never receive a shield (and lack the shield anims).
 		if (_activeShield != ShieldType::None && _metadata != nullptr) {
@@ -447,15 +457,35 @@ namespace Jazz2::Actors::Multiplayer
 		}
 	}
 
-	void RemoteActor::SyncLightsWithServer(ArrayView<const LightEmitter> lights)
+	void RemoteActor::SyncLightsWithServer(ArrayView<const LightEmitter> lights, bool hasSwarm)
 	{
 		_lights.assign(lights.begin(), lights.end());
+
+		// The one the level gives an object is told when it's made and stays
+		if (!GetState(ActorState::Illuminated)) {
+			if (!hasSwarm) {
+				_illuminateLights.Clear();
+			} else if (_illuminateLights.IsEmpty()) {
+				_illuminateLights.Create(_levelHandler->GetElapsedFrames());
+			}
+		}
 	}
 
 	void RemoteActor::SetShield(ShieldType shieldType, float timeLeft)
 	{
 		_activeShield = shieldType;
 		_activeShieldTime = (shieldType != ShieldType::None ? timeLeft : 0.0f);
+	}
+
+	PlayerType RemoteActor::GetPlayerType() const
+	{
+		return (_metadata != nullptr ? GetPlayerTypeFromMetadataPath(_metadata->Path) : PlayerType::Jazz);
+	}
+
+	void RemoteActor::SetHiddenByScript(bool isHidden, bool isNameHidden)
+	{
+		_isHiddenByScript = isHidden;
+		_isNameHiddenByScript = isNameHidden;
 	}
 
 	void RemoteActor::SetSugarRush(float timeLeft)

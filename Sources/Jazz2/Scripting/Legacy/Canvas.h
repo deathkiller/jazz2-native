@@ -56,6 +56,8 @@ namespace Jazz2::Scripting
 			bool monospace;
 			/** @brief Whether a `#` at the very start of the text is left out (currently ignored) @partialsupport */
 			bool skipInitialHash;
+			/** @brief Whether names between colons are drawn as emojis (currently ignored) @partialsupport */
+			bool emoji;
 
 			/**
 			 * @brief Treatment of the `@` character
@@ -112,6 +114,8 @@ namespace Jazz2::Scripting
 			 * @partialsupport Ignored for text in a built-in size, and @ref STRING::SPECIALSIGN works as @ref STRING::HIDESIGN.
 			 */
 			ch_ tilde = ch_HIDE;
+			/** @brief Treatment of the `\` character (currently ignored) @partialsupport */
+			ch_ backslashColor = ch_HIDE;
 			/**
 			 * @brief Horizontal alignment of the text
 			 *

@@ -148,6 +148,8 @@ namespace nCine
 				if (state->destroyRequested) {
 					LOGD("android_app->destroyRequested not equal to zero");
 					app.Quit();
+					// The activity is paused before, so the next poll would wait forever
+					break;
 				}
 			}
 

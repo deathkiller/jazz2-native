@@ -969,12 +969,15 @@ namespace Jazz2::Compatibility
 		}
 	}
 
-	void JJ2Level::Convert(StringView targetPath, EventConverter& eventConverter, Function<LevelToken(StringView)>&& levelTokenConversion,
+	bool JJ2Level::Convert(StringView targetPath, EventConverter& eventConverter, Function<LevelToken(StringView)>&& levelTokenConversion,
 		Function<std::shared_ptr<const Formats::TileSetData>(StringView, ArrayView<const std::int32_t>, std::int32_t&)>&& tilesetLookup,
 		Function<bool(std::int32_t, std::uint8_t*)>&& textureLookup)
 	{
 		auto so = fs::Open(targetPath, FileAccess::Write);
-		DEATH_ASSERT(so->IsValid(), "Cannot open file for writing", );
+		if (!so->IsValid()) {
+			LOGE("Level \"{}\" cannot be written to \"{}\"", LevelName, targetPath);
+			return false;
+		}
 
 		// Preprocess events first, so they can change some level properties
 		bool hasMultiplayerSpawnPoints = false;
@@ -1524,7 +1527,8 @@ namespace Jazz2::Compatibility
 			writer.WriteChunks(chunks, false);
 		}
 
-		if (!writer.Finish()) {
+		bool success = writer.Finish();
+		if (!success) {
 			LOGE("Level \"{}\" cannot be written to \"{}\"", LevelName, targetPath);
 		}
 
@@ -1577,6 +1581,8 @@ namespace Jazz2::Compatibility
 			}
 		}*/
 #endif
+
+		return success;
 	}
 
 	void JJ2Level::AddLevelTokenTextID(std::uint8_t textId)

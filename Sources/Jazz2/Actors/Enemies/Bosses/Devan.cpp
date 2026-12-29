@@ -378,10 +378,7 @@ namespace Jazz2::Actors::Bosses
 			_demonTicks = 0.0f;
 			Player* player = FindNearestPlayer(DemonNoticeDistanceSqr);
 			if (player == nullptr) {
-				auto players = _levelHandler->GetPlayers();
-				if (!players.empty()) {
-					player = players[0];
-				}
+				player = FindNearestPlayer(FLT_MAX);
 			}
 			if (player != nullptr) {
 				_demonTarget = player->shared_from_this();

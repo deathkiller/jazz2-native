@@ -35,6 +35,9 @@ namespace Jazz2::Actors::Bosses
 		_endText = details.Params[1];
 		_scoreValue = 5000;
 
+		// It can't be hit before the fight
+		SetState(ActorState::CollideWithOtherActors, false);
+
 		async_await RequestMetadataAsync("Boss/TurtleBoss"_s);
 		SetAnimation(AnimState::Idle);
 
@@ -46,6 +49,7 @@ namespace Jazz2::Actors::Bosses
 	bool TurtleBoss::OnActivatedBoss()
 	{
 		SetHealthByDifficulty(100);
+		SetState(ActorState::CollideWithOtherActors, true);
 		// It starts to the right like other walking enemies, unless a player is close enough to turn to
 		SetFacingLeft(false);
 		StartWalking();

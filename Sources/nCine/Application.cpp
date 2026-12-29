@@ -1112,6 +1112,9 @@ static void AppendMessageColor(char* dest, std::int32_t& length, TraceLevel leve
 // Shutdown handlers are needed even without `DEATH_TRACE`, e.g. for a dedicated server to exit cleanly
 #if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
 
+// Set once the application is shut down, see OnHandleConsoleEvent()
+static std::atomic<bool> _shutdownFinished{false};
+
 static BOOL WINAPI OnHandleConsoleEvent(DWORD signal)
 {
 	if (signal == CTRL_C_EVENT || signal == CTRL_BREAK_EVENT ||
@@ -1121,6 +1124,12 @@ static BOOL WINAPI OnHandleConsoleEvent(DWORD signal)
 		if (!app.ShouldQuit()) {
 			LOGW("Received console close event to shut down the application");
 			app.Quit();
+			if (signal != CTRL_C_EVENT && signal != CTRL_BREAK_EVENT) {
+				// The process ends as soon as this returns, and after 5 seconds anyway
+				for (std::int32_t i = 0; i < 48 && !_shutdownFinished; i++) {
+					::Sleep(100);
+				}
+			}
 			return TRUE;
 		}
 	}
@@ -1781,6 +1790,9 @@ namespace nCine
 			RenderDocCapture::RemoveHooks();
 #endif
 			RenderResources::Dispose();
+			// Before the graphics device, which ends the whole library together with the gamepads and its audio
+			_inputManager = nullptr;
+			theServiceLocator().UnregisterAudioDevice();
 			_gfxDevice = nullptr;
 		}
 
@@ -1802,6 +1814,9 @@ namespace nCine
 
 #if defined(DEATH_TRACE)
 		ShutdownTrace();
+#endif
+#if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT)
+		_shutdownFinished = true;
 #endif
 	}
 

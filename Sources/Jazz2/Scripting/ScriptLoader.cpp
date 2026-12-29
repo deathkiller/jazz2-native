@@ -103,6 +103,87 @@ namespace Jazz2::Scripting
 	};
 #endif
 
+	namespace
+	{
+		// What the scripts freed while a ScriptMemoryScope exists, of each thread that runs them. It has no destructor, the
+		// memory of the scripts is freed also when a thread or the game ends.
+		struct KeptMemory
+		{
+			void** Blocks;
+			std::uint32_t Count;
+			std::uint32_t Capacity;
+			std::int32_t ScopeDepth;
+		};
+
+		DEATH_THREAD_LOCAL KeptMemory keptMemory;
+	}
+
+	ScriptMemoryScope::ScriptMemoryScope(bool isNeeded)
+		: _isNeeded(isNeeded)
+	{
+		if (_isNeeded) {
+			keptMemory.ScopeDepth++;
+		}
+	}
+
+	ScriptMemoryScope::~ScriptMemoryScope()
+	{
+		// A script that goes on replacing objects in one call would take all the memory
+		constexpr std::uint32_t MaxBlocks = 1024 * 1024;
+
+		if (!_isNeeded) {
+			return;
+		}
+		keptMemory.ScopeDepth--;
+		if DEATH_UNLIKELY(keptMemory.Count > MaxBlocks) {
+			if (asIScriptContext* ctx = asGetActiveContext()) {
+				ctx->SetException("Too many objects replaced in one call");
+			}
+		}
+		OnScriptReturned();
+	}
+
+	void* ScriptMemoryScope::Allocate(std::size_t size)
+	{
+		// A script can read variables and objects nobody wrote to yet, and send it to its server. What the game had in that
+		// memory before must not be there.
+		return std::calloc(1, size);
+	}
+
+	void ScriptMemoryScope::Free(void* ptr)
+	{
+		KeptMemory& kept = keptMemory;
+		if DEATH_UNLIKELY(kept.ScopeDepth > 0 && ptr != nullptr) {
+			if (kept.Count == kept.Capacity) {
+				std::uint32_t capacity = std::max<std::uint32_t>(kept.Capacity * 2, 64);
+				void** blocks = static_cast<void**>(std::realloc(kept.Blocks, capacity * sizeof(void*)));
+				if (blocks == nullptr) {
+					// Lost rather than freed too early
+					return;
+				}
+				kept.Blocks = blocks;
+				kept.Capacity = capacity;
+			}
+			kept.Blocks[kept.Count++] = ptr;
+			return;
+		}
+		std::free(ptr);
+	}
+
+	void ScriptMemoryScope::OnScriptReturned()
+	{
+		KeptMemory& kept = keptMemory;
+		if DEATH_LIKELY(kept.Count == 0 || kept.ScopeDepth > 0 || asGetActiveContext() != nullptr) {
+			return;
+		}
+		for (std::uint32_t i = 0; i < kept.Count; i++) {
+			std::free(kept.Blocks[i]);
+		}
+		std::free(kept.Blocks);
+		kept.Blocks = nullptr;
+		kept.Count = kept.Capacity = 0;
+	}
+
 	ScriptLoader::ScriptLoader()
 		: _module(nullptr), _scriptContextType(ScriptContextType::Unknown),
 #if defined(WITH_THREADS)
@@ -114,9 +195,7 @@ namespace Jazz2::Scripting
 			, _watchNotificationsOpened(false), _watchCheckPending(false)
 #endif
 	{
-		// A script can read variables and objects nobody wrote to yet, and send it to its server. What the game had in that
-		// memory before must not be there.
-		static const std::int32_t memoryResult = asSetGlobalMemoryFunctions([](std::size_t size) -> void* { return std::calloc(1, size); }, std::free);
+		static const std::int32_t memoryResult = asSetGlobalMemoryFunctions(ScriptMemoryScope::Allocate, ScriptMemoryScope::Free);
 		static_cast<void>(memoryResult);
 
 		_engine = asCreateScriptEngine();
@@ -346,12 +425,10 @@ namespace Jazz2::Scripting
 			return ScriptContextType::Unknown;
 		}
 
-		// Include each file only once
-		auto it = _includedFiles.find(absolutePath);
-		if (it != _includedFiles.end()) {
+		// Include each file only once, also if its name is written in another case
+		if (!_includedFiles.emplace(NormalizePath(absolutePath), true).second) {
 			return ScriptContextType::AlreadyIncluded;
 		}
-		_includedFiles.emplace(absolutePath, true);
 
 		String scriptContent;
 		if (!OnReadScript(absolutePath, scriptContent)) {
@@ -626,6 +703,17 @@ namespace Jazz2::Scripting
 			// Load all included scripts
 			_includeDepth++;
 			for (auto& include : includes) {
+				// As in JJ2+, the script goes on without a file that isn't there
+				if (fs::GetFileSize(include) <= 0) {
+					String str = "Included file \""_s + fs::GetFileName(include) + "\" was not found"_s;
+					_engine->WriteMessage(path.data(), 0, 0, asMSGTYPE_WARNING, str.data());
+#if defined(WITH_ANGELSCRIPT_HOT_RELOAD)
+					// The script is read again once the file is there
+					std::int64_t lastModified = fs::GetLastModificationTime(include).ToUnixMilliseconds();
+					_collecting->WatchedFiles.push_back({ fs::GetAbsolutePath(include), {}, lastModified, 0, lastModified, 0 });
+#endif
+					continue;
+				}
 				if (AddScriptFromFile(include, definedSymbols) == ScriptContextType::Unknown) {
 					_includeDepth--;
 					return ScriptContextType::Unknown;
@@ -688,6 +776,14 @@ namespace Jazz2::Scripting
 		return ScriptBuildResult::Success;
 	}
 
+	// Another declaration of the same name replaces the metadata of the previous one
+	static void StoreMetadata(HashMap<std::int32_t, Array<String>>& map, std::int32_t key, ArrayView<const String> metadata)
+	{
+		Array<String> copy(ValueInit, metadata.size());
+		std::copy(metadata.begin(), metadata.end(), copy.begin());
+		map[key] = Death::move(copy);
+	}
+
 	void ScriptLoader::UpdatePlayerMoves()
 	{
 		_playerMoves = PlayerMoveAnalyzer::Analyze(_engine, _module);
@@ -710,8 +806,7 @@ namespace Jazz2::Scripting
 				case MetadataType::Type: {
 					std::int32_t typeId = _module->GetTypeIdByDecl(decl.Declaration.data());
 					if (typeId >= 0) {
-						auto entry = _typeMetadataMap.emplace(typeId, Array<String>(NoInit, decl.Metadata.size())).first;
-						std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+						StoreMetadata(_typeMetadataMap, typeId, decl.Metadata);
 					}
 					break;
 				}
@@ -719,8 +814,7 @@ namespace Jazz2::Scripting
 					if (decl.ParentClass.empty()) {
 						asIScriptFunction* func = _module->GetFunctionByDecl(decl.Declaration.data());
 						if (func != nullptr) {
-							auto entry = _funcMetadataMap.emplace(func->GetId(), Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(_funcMetadataMap, func->GetId(), decl.Metadata);
 						}
 					} else {
 						std::int32_t typeId = _module->GetTypeIdByDecl(decl.ParentClass.data());
@@ -736,8 +830,7 @@ namespace Jazz2::Scripting
 								it = _classMetadataMap.emplace(typeId, ClassMetadata()).first;
 							}
 
-							auto entry = it->second.FuncMetadataMap.emplace(func->GetId(), Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(it->second.FuncMetadataMap, func->GetId(), decl.Metadata);
 						}
 					}
 					break;
@@ -746,13 +839,11 @@ namespace Jazz2::Scripting
 					if (decl.ParentClass.empty()) {
 						asIScriptFunction* func = _module->GetFunctionByName(String("get_"_s + decl.Declaration).data());
 						if (func != nullptr) {
-							auto entry = _funcMetadataMap.emplace(func->GetId(), Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_copy(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(_funcMetadataMap, func->GetId(), decl.Metadata);
 						}
 						func = _module->GetFunctionByName(String("set_"_s + decl.Declaration).data());
 						if (func != nullptr) {
-							auto entry = _funcMetadataMap.emplace(func->GetId(), Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(_funcMetadataMap, func->GetId(), decl.Metadata);
 						}
 					} else {
 						std::int32_t typeId = _module->GetTypeIdByDecl(decl.ParentClass.data());
@@ -768,13 +859,11 @@ namespace Jazz2::Scripting
 						}
 						asIScriptFunction* func = type->GetMethodByName(String("get_" + decl.Declaration).data());
 						if (func != nullptr) {
-							auto entry = it->second.FuncMetadataMap.emplace(func->GetId(), Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_copy(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(it->second.FuncMetadataMap, func->GetId(), decl.Metadata);
 						}
 						func = type->GetMethodByName(String("set_" + decl.Declaration).data());
 						if (func != nullptr) {
-							auto entry = it->second.FuncMetadataMap.emplace(func->GetId(), Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(it->second.FuncMetadataMap, func->GetId(), decl.Metadata);
 						}
 					}
 					break;
@@ -783,8 +872,7 @@ namespace Jazz2::Scripting
 					if (decl.ParentClass.empty()) {
 						std::int32_t varIdx = _module->GetGlobalVarIndexByName(decl.Declaration.data());
 						if (varIdx >= 0) {
-							auto entry = _varMetadataMap.emplace(varIdx, Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(_varMetadataMap, varIdx, decl.Metadata);
 						}
 					} else {
 						std::int32_t typeId = _module->GetTypeIdByDecl(decl.ParentClass.data());
@@ -809,8 +897,7 @@ namespace Jazz2::Scripting
 						}
 
 						if (idx >= 0) {
-							auto entry = it->second.VarMetadataMap.emplace(idx, Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(it->second.VarMetadataMap, idx, decl.Metadata);
 						}
 					}
 					break;
@@ -819,13 +906,11 @@ namespace Jazz2::Scripting
 					if (decl.ParentClass .empty()) {
 						std::int32_t varIdx = _module->GetGlobalVarIndexByName(decl.Name.data());
 						if (varIdx >= 0) {
-							auto entry = _varMetadataMap.emplace(varIdx, Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(_varMetadataMap, varIdx, decl.Metadata);
 						} else {
 							asIScriptFunction* func = _module->GetFunctionByDecl(decl.Declaration.data());
 							if (func != nullptr) {
-								auto entry = _funcMetadataMap.emplace(func->GetId(), Array<String>(NoInit, decl.Metadata.size())).first;
-								std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+								StoreMetadata(_funcMetadataMap, func->GetId(), decl.Metadata);
 							}
 						}
 					} else {
@@ -851,13 +936,11 @@ namespace Jazz2::Scripting
 						}
 
 						if (idx >= 0) {
-							auto entry = it->second.VarMetadataMap.emplace(idx, Array<String>(NoInit, decl.Metadata.size())).first;
-							std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+							StoreMetadata(it->second.VarMetadataMap, idx, decl.Metadata);
 						} else {
 							asIScriptFunction* func = objectType->GetMethodByDecl(decl.Declaration.data());
 							if (func != nullptr) {
-								auto entry = it->second.FuncMetadataMap.emplace(func->GetId(), Array<String>(NoInit, decl.Metadata.size())).first;
-								std::uninitialized_move(decl.Metadata.begin(), decl.Metadata.end(), entry->second.data());
+								StoreMetadata(it->second.FuncMetadataMap, func->GetId(), decl.Metadata);
 							}
 						}
 					}
@@ -1355,40 +1438,6 @@ namespace Jazz2::Scripting
 							}
 						}
 					}
-				} else if (t == asTC_IDENTIFIER) {
-					// Convert all length() function calls to virtual properties for JJ2+ backward compatibility
-					auto identifier = MutableStringView(&scriptContent[pos], len);
-					if (identifier == "length"_s) {
-						std::int32_t pos1 = pos + len;
-						std::int32_t pos2 = pos1;
-						asUINT len2 = 0;
-						asETokenClass t2 = asTC_UNKNOWN;
-						while (pos2 < scriptSize) {
-							t2 = _engine->ParseToken(&scriptContent[pos2], scriptSize - pos2, &len2);
-							if (t2 != asTC_COMMENT && t2 != asTC_WHITESPACE) {
-								break;
-							}
-							pos2 += len2;
-						}
-						if (t2 == asTC_KEYWORD && scriptContent[pos2] == '(') {
-							std::int32_t pos3 = pos2 + len2;
-							asUINT len3 = 0;
-							asETokenClass t3 = asTC_UNKNOWN;
-							while (pos3 < scriptSize) {
-								t3 = _engine->ParseToken(&scriptContent[pos3], scriptSize - pos3, &len3);
-								if (t3 != asTC_COMMENT && t3 != asTC_WHITESPACE) {
-									break;
-								}
-								pos3 += len3;
-							}
-							if (t3 == asTC_KEYWORD && scriptContent[pos3] == ')') {
-								pos3 += len3;
-								std::memset(&scriptContent[pos + len], ' ', pos3 - pos1);
-								pos = pos3;
-								continue;
-							}
-						}
-					}
 				}
 
 				pos += len;
@@ -1536,7 +1585,7 @@ namespace Jazz2::Scripting
 						} else if (token == ")"_s) {
 							nestedParenthesis--;
 						}
-					} else if (t == asTC_IDENTIFIER) {
+					} else if (t == asTC_IDENTIFIER && nestedParenthesis == 0) {
 						name = token;
 					}
 
@@ -1802,6 +1851,7 @@ namespace Jazz2::Scripting
 
 		// Place the context into the pool for when it will be needed again
 		_this->_contextPool.push_back(ctx);
+		ScriptMemoryScope::OnScriptReturned();
 #if defined(WITH_THREADS)
 		if (--_this->_contextDepth == 0) {
 			_this->_callSerial.store(_this->_callSerial.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);

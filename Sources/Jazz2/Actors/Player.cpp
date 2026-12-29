@@ -112,7 +112,7 @@ namespace Jazz2::Actors
 		_jumpReleased(false), _poleEnteredOnSpring(false), _riseFromFloatUp(false), _inFloatUpArea(false),
 		_inGravityFlipArea(false), _inGravityFlipAreaPrev(false), _weaponAllowed(true), _missileFired(false), _birdPerched(false), _birdStanding(false), _birdCharging(false),
 		_levelExitSuppressed(false), _lightHiddenByScript(false), _scriptHidesFlare(false), _scriptHidesShield(false),
-		_scriptHidesTrail(false), _scriptHidesSugarRush(false)
+		_scriptHidesTrail(false), _scriptHidesSugarRush(false), _scriptHidesName(false), _keepsLifeOnDeath(false)
 	{
 	}
 
@@ -249,7 +249,14 @@ namespace Jazz2::Actors
 		// TODO: Spectate mode loads Jazz metadata, but the player is invisible
 		async_await RequestMetadataAsync(GetCharacterTraits(_playerType).Metadata, useIndexed);
 
-		SetAnimation(AnimState::Fall);
+		if (!SetAnimation(AnimState::Fall) && !SetAnimation(AnimState::Idle)) {
+			// Older versions of the game have no Lori, but somebody else can pick her
+			LOGW("Cannot play as player type {}, its sprites are not available", (std::int32_t)_playerType);
+			_playerType = _playerTypeOriginal = _checkpointPlayerType = _playerTypeBeforeMorph = PlayerType::Jazz;
+			RefreshCharacterProfile();
+			async_await RequestMetadataAsync(GetCharacterTraits(_playerType).Metadata, GetEffectiveFurColor() != 0);
+			SetAnimation(AnimState::Fall);
+		}
 
 		RefreshColorPalette();
 
@@ -390,6 +397,13 @@ namespace Jazz2::Actors
 			_controllable = true;
 			EndDamagingMove();
 		}
+	}
+
+	bool Player::IsWarping() const
+	{
+		return (_currentTransition != nullptr &&
+			(_currentTransition->State == AnimState::TransitionWarpIn || _currentTransition->State == AnimState::TransitionWarpOut ||
+			 _currentTransition->State == AnimState::TransitionWarpInFreefall || _currentTransition->State == AnimState::TransitionWarpOutFreefall));
 	}
 
 	bool Player::TryUseWarp(std::uint32_t warpId, bool fast, std::int32_t cost, Vector2f& target)
@@ -811,7 +825,7 @@ namespace Jazz2::Actors
 				_currentTransition->State != AnimState::TransitionWarpOut && _currentTransition->State != AnimState::TransitionWarpOutFreefall));
 		if (boundsApply) {
 			Vector2f lastPos = _pos;
-			Recti levelBounds = _levelHandler->GetLevelBounds();
+			Recti levelBounds = _levelHandler->GetBoundsOfPlayer(this);
 			if (lastPos.X < levelBounds.X) {
 				lastPos.X = float(levelBounds.X);
 				_pos = lastPos;
@@ -889,7 +903,7 @@ namespace Jazz2::Actors
 
 		// The original bounds where the move ends too, otherwise the player stands past a scroll limit by one move
 		if (boundsApply) {
-			Recti levelBounds = _levelHandler->GetLevelBounds();
+			Recti levelBounds = _levelHandler->GetBoundsOfPlayer(this);
 			float boundedX = std::clamp(_pos.X, float(levelBounds.X), float(levelBounds.X + levelBounds.W));
 			if (boundedX != _pos.X) {
 				MoveInstantly(Vector2f(boundedX - _pos.X, 0.0f), MoveType::Relative | MoveType::Force);
@@ -3841,9 +3855,7 @@ namespace Jazz2::Actors
 
 	void Player::OnEmitLights(SmallVectorImpl<LightEmitter>& lights)
 	{
-		if (!_lightHiddenByScript) {
-			OnEmitRemotedLights(lights);
-		}
+		OnEmitRemotedLights(lights);
 
 		// Local to every peer, a remote player emits them too, see Multiplayer::RemoteActor
 		if (!_scriptHidesShield) {
@@ -3861,6 +3873,9 @@ namespace Jazz2::Actors
 
 	void Player::OnEmitRemotedLights(SmallVectorImpl<LightEmitter>& lights)
 	{
+		if (_lightHiddenByScript) {
+			return;
+		}
 		// The trail is a local decoration, it's not synced
 		auto& light = lights.emplace_back();
 		light.Pos = _pos;
@@ -3882,6 +3897,8 @@ namespace Jazz2::Actors
 		}
 
 		SetState(ActorState::IsInvulnerable, true);
+		// Nothing can be picked up or used by the body, which would also replace the animation that respawns the player
+		SetState(ActorState::CollideWithOtherActors, false);
 
 		ForceCancelTransition();
 
@@ -4171,6 +4188,9 @@ namespace Jazz2::Actors
 
 	void Player::OnHitWall(float timeMult)
 	{
+		float speedX = _speed.X;
+		bool hitLeft = (speedX != 0.0f ? speedX < 0.0f : IsFacingLeft());
+
 		// Reset speed and show Push animation, but never inside a sucker tube or the player gets stuck in it
 		if (_inTubeTime <= 0.0f) {
 			_speed.X = 0.0f;
@@ -4185,8 +4205,8 @@ namespace Jazz2::Actors
 			CancelRevUp();
 		}
 
-		if (_levelHandler->EventMap()->IsHurting(_pos.X + (_speed.X > 0.0f ? 16.0f : -16.0f), _pos.Y, (_speed.X > 0.0f ? Direction::Left : Direction::Right))) {
-			TakeDamage(1, _speed.X * 0.25f);
+		if (_levelHandler->EventMap()->IsHurting(_pos.X + (hitLeft ? -16.0f : 16.0f), _pos.Y, (hitLeft ? Direction::Right : Direction::Left))) {
+			TakeDamage(1, speedX * 0.25f);
 		} else {
 			TryLedgeClimb();
 		}
@@ -4197,7 +4217,7 @@ namespace Jazz2::Actors
 		// The direction key must be held into the wall now, a carry (spring, pole) or a stale push doesn't count
 		float pushInput = (_controllable && _controllableExternal ? _levelHandler->PlayerHorizontalMovement(this) : 0.0f);
 		bool pushingIntoWall = (IsFacingLeft() ? pushInput < -0.4f : pushInput > 0.4f);
-		if (IsLedgeClimbAllowed() && _isActivelyPushing && pushingIntoWall && _suspendType == SuspendType::None && _activeModifier == Modifier::None && !CanJump() &&
+		if (IsLedgeClimbAllowed() && !IsGravityFlipped() && _isActivelyPushing && pushingIntoWall && _suspendType == SuspendType::None && _activeModifier == Modifier::None && !CanJump() &&
 			!_inWater && _currentSpecialMove == SpecialMoveType::None && (_currentTransition == nullptr || _currentTransition->State != AnimState::TransitionUppercutEnd) &&
 			_speed.Y >= -1.0f && _externalForce.Y >= 0.0f && _copterFramesLeft <= 0.0f && _keepRunningTime <= 0.0f && _fireFramesLeft <= 0.0f && _dizzyTime <= 0.0f) {
 
@@ -4351,7 +4371,9 @@ namespace Jazz2::Actors
 		std::int32_t sign = ((force.X + force.Y) > std::numeric_limits<float>::epsilon() ? 1 : -1);
 		if (std::abs(force.X) > 0.0f) {
 			// The spring itself doesn't move the player up or down, the air floor snap puts it on a floor close below
-			_copterFramesLeft = 0.0f;
+			if (_activeModifier == Modifier::None) {
+				_copterFramesLeft = 0.0f;
+			}
 			if (!_levelHandler->IsReforged()) {
 				// The original simply assigns the spring's speed
 				_speed.X = force.X;
@@ -5644,7 +5666,7 @@ namespace Jazz2::Actors
 						_speed.Y = std::max(_speed.Y - _levelHandler->GetGravity() * timeMult * 8.0f, -6.0f);
 					} else if (GetState(ActorState::ApplyGravitation)) {
 						float gravity = _levelHandler->GetGravity();
-						_externalForce.Y = -2.0f * gravity * timeMult;
+						_externalForce.Y = -2.0f * gravity;
 						_speed.Y = std::min(gravity * timeMult, _speed.Y);
 					} else {
 						_speed.Y = std::max(_speed.Y - _levelHandler->GetGravity() * timeMult, -6.0f);
@@ -5737,7 +5759,7 @@ namespace Jazz2::Actors
 			}
 		}
 
-		if ((pass & AreaEventPass::Effects) != AreaEventPass::Effects) {
+		if ((pass & AreaEventPass::Effects) != AreaEventPass::Effects || _health <= 0) {
 			return false;
 		}
 
@@ -5791,6 +5813,10 @@ namespace Jazz2::Actors
 				break;
 			}
 			case EventType::ModifierLimitCameraView: { // Left, Width
+				if (IsWarping()) {
+					// It leaves the place, the limit would hold it there after the warp
+					break;
+				}
 				// Parameters start at an odd offset, a direct uint16 load crashes on MIPS and SH-4
 				EventParamsReader eventParams(p);
 				std::uint16_t left = eventParams.GetUint16(0);
@@ -5943,9 +5969,7 @@ namespace Jazz2::Actors
 			}
 			case EventType::AreaCallback: { // Function, Param, Vanish
 				// Skip AreaCallbacks if player is currently warping
-				if (_currentTransition == nullptr ||
-					(_currentTransition->State != AnimState::TransitionWarpIn && _currentTransition->State != AnimState::TransitionWarpOut &&
-					 _currentTransition->State != AnimState::TransitionWarpInFreefall && _currentTransition->State != AnimState::TransitionWarpOutFreefall)) {
+				if (!IsWarping()) {
 					// Called once on entering the tile, not on every frame the player stays in it
 					if (TryEnterTile(_lastCallbackTile, x, y)) {
 						_levelHandler->BroadcastTriggeredEvent(this, EventType::AreaCallback, p);
@@ -6124,7 +6148,7 @@ namespace Jazz2::Actors
 			speed *= 2.0f;
 		}
 
-		auto levelBounds = _levelHandler->GetLevelBounds();
+		auto levelBounds = _levelHandler->GetBoundsOfPlayer(this);
 		_pos.X = std::clamp(_pos.X + speed.X * timeMult, float(levelBounds.X), float(levelBounds.X + levelBounds.W));
 		_pos.Y = std::clamp(_pos.Y + speed.Y * timeMult, float(levelBounds.Y), float(levelBounds.Y + levelBounds.H));
 	}
@@ -6194,8 +6218,12 @@ namespace Jazz2::Actors
 		_inShallowWater = -1;
 		_keepRunningTime = 0.0f;
 		_invulnerableTime = 0.0f;
+		// It could be blinking
+		_renderer.SetDrawEnabled(true);
 		_lastPoleTime = 0.0f;
 		_isAttachedToPole = false;
+		_inTubeTime = 0.0f;
+		_tubeWaitLeft = 0.0f;
 		SetDizzy(0.0f);
 		SetModifier(Modifier::None);
 		SetShield(ShieldType::None, 0.0f);
@@ -6208,10 +6236,12 @@ namespace Jazz2::Actors
 			_internalForceY = 0.0f;
 			_inShallowWater = -1;
 			_keepRunningTime = 0.0f;
-			_carryingObject = nullptr;
+			CancelCarryingObject();
 
-			if (_lives > 1 || !_levelHandler->IsLocalSession()) {
-				if (_lives > 1 && _lives != PlayerCarryOver::InfiniteLives) {
+			bool keepsLife = _keepsLifeOnDeath;
+			_keepsLifeOnDeath = false;
+			if (_lives > 1 || keepsLife || !_levelHandler->IsLocalSession()) {
+				if (_lives > 1 && _lives != PlayerCarryOver::InfiniteLives && !keepsLife) {
 					_lives--;
 				}
 
@@ -6268,7 +6298,7 @@ namespace Jazz2::Actors
 					if (_invulnerableTime <= 0.0f) {
 						SetState(ActorState::IsInvulnerable, false);
 					}
-					SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects, true);
+					SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects | ActorState::CollideWithOtherActors, true);
 					_controllable = true;
 
 					// Return to the last save point
@@ -7419,7 +7449,15 @@ namespace Jazz2::Actors
 	void Player::OnPersistState(ActorStateArchive& ar)
 	{
 		// Only the persistent state, temporary effects end with the level anyway
+		ActorState liveState = _state;
+		if (ar.IsSaving() && (_currentTransition != nullptr || _currentSpecialMove != SpecialMoveType::None || _inTubeTime > 0.0f)) {
+			// What the move turned off, nothing would turn it on again without the end of the move
+			SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects | ActorState::CollideWithTilesetReduced, true);
+		}
 		ActorBase::OnPersistState(ar);
+		if (ar.IsSaving()) {
+			_state = liveState;
+		}
 
 		PlayerType playerType = GetPersistentPlayerType();
 		ar.Value<std::uint8_t>(playerType);
@@ -7488,6 +7526,13 @@ namespace Jazz2::Actors
 			if (isCharacter(beforeMorph)) {
 				_playerTypeBeforeMorph = beforeMorph;
 			}
+		}
+
+		if (_health <= 0 && !_renderer.IsDrawEnabled()) {
+			// It died already and waits until the others end the fight with a boss, see OnPerishInner()
+			_controllable = false;
+			SetState(ActorState::IsInvulnerable, true);
+			SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithOtherActors, false);
 		}
 	}
 
@@ -7638,6 +7683,10 @@ namespace Jazz2::Actors
 
 	bool Player::Respawn(Vector2f pos)
 	{
+		if (_currentTransition != nullptr && (_currentTransition->State == AnimState::TransitionDeath || _currentTransition->State == AnimState::TransitionFromFrog)) {
+			// Still dying, the end of the animation would hide the player again
+			return false;
+		}
 		if ((GetState() & (ActorState::IsInvulnerable | ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithOtherActors)) != ActorState::IsInvulnerable) {
 			return false;
 		}
@@ -7649,7 +7698,7 @@ namespace Jazz2::Actors
 		_controllable = true;
 		_renderer.SetDrawEnabled(true);
 		SetState(ActorState::IsInvulnerable, false);
-		SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithOtherActors, true);
+		SetState(ActorState::ApplyGravitation | ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects | ActorState::CollideWithOtherActors, true);
 
 		ResetLegacyMovementState();
 
@@ -7723,7 +7772,9 @@ namespace Jazz2::Actors
 
 		SetPlayerTransition(_isFreefall ? AnimState::TransitionWarpOutFreefall : AnimState::TransitionWarpOut, false, true, SpecialMoveType::None, [this, flags]() {
 			_warpingTo = 0;
-			SetState(ActorState::IsInvulnerable, false);
+			if (_invulnerableTime <= 0.0f) {
+				SetState(ActorState::IsInvulnerable, false);
+			}
 			// Don't re-enable gravity if any modifier is active or a copter survived the warp
 			if (_activeModifier == Modifier::None && _copterFramesLeft <= 0.0f) {
 				SetState(ActorState::ApplyGravitation, true);
@@ -7741,7 +7792,9 @@ namespace Jazz2::Actors
 		// Outside Reforged, control returns shortly after the warp-out instead of waiting for the animation
 		// Must come after SetPlayerTransition(), which resets _controllableTimeout
 		if (!_levelHandler->IsReforged() && (flags & WarpFlags::Freeze) != WarpFlags::Freeze) {
-			SetState(ActorState::IsInvulnerable, false);
+			if (_invulnerableTime <= 0.0f) {
+				SetState(ActorState::IsInvulnerable, false);
+			}
 			// Not with a modifier or a copter that survived the warp, the copter owns the descent
 			if (_activeModifier == Modifier::None && _copterFramesLeft <= 0.0f) {
 				SetState(ActorState::ApplyGravitation, true);
@@ -7968,6 +8021,13 @@ namespace Jazz2::Actors
 			_activeModifierDecor->OnDetach(this);
 			_activeModifierDecor = nullptr;
 		}
+		if (modifier != Modifier::None) {
+			// A flying player lets go of a vine or a hook
+			if (_suspendType == SuspendType::SwingingVine) {
+				CancelCarryingObject();
+			}
+			_suspendType = SuspendType::None;
+		}
 
 		switch (modifier) {
 			case Modifier::Airboard: {
@@ -8135,7 +8195,12 @@ namespace Jazz2::Actors
 		if (_health > 0) {
 			_externalForce.X = pushForce;
 
-			if (IsBird()) {
+			if (_inTubeTime > 0.0f && !GetState(ActorState::CollideWithTileset)) {
+				// A tube through walls carries the player on, it would fall out into them
+				_externalForce.X = 0.0f;
+				_speed.X = speedXBeforeHit;
+				_speed.Y = speedYBeforeHit;
+			} else if (IsBird()) {
 				// Measured in the original: the bird is kept and thrown back and up, losing a few feathers
 				float direction = (pushForce != 0.0f ? (pushForce < 0.0f ? -1.0f : 1.0f) : (IsFacingLeft() ? 1.0f : -1.0f));
 				float maxSpeed = GetBirdMaxSpeed();
@@ -8164,6 +8229,7 @@ namespace Jazz2::Actors
 
 				SetState(ActorState::CollideWithTileset | ActorState::CollideWithSolidObjects, true);
 				if (!_inWater && _activeModifier == Modifier::None && !keepsSpecialMove) {
+					CancelSpecialMoveWindUp();
 					SetState(ActorState::ApplyGravitation, true);
 					SetAnimation(AnimState::Idle);
 				}
@@ -8176,7 +8242,10 @@ namespace Jazz2::Actors
 					_speed.X = speedXBeforeHit;
 				}
 			} else if (SetPlayerTransition(AnimState::Hurt, false, true, SpecialMoveType::None, [this, legacyHurt, invulnerableTime]() {
-				_controllable = true;
+				// A tube through walls gives the control back itself, the player would leave its path
+				if (_inTubeTime <= 0.0f || GetState(ActorState::CollideWithTileset)) {
+					_controllable = true;
+				}
 				// The original starts the blinking protection only once the hurt pose is over
 				if (legacyHurt && _invulnerableTime > invulnerableTime && GetInvulnerableType() == InvulnerableType::Blinking) {
 					SetInvulnerability(invulnerableTime, InvulnerableType::Blinking);
@@ -8279,12 +8348,21 @@ namespace Jazz2::Actors
 		SetInvulnerability(timeLeft, type);
 	}
 
+	void Player::CancelSpecialMoveWindUp()
+	{
+		if (_currentTransition != nullptr && _currentTransition->State == AnimState::TransitionUppercutA) {
+			// Any other animation would run the callback, which starts the move and turns off the gravity
+			ForceCancelTransition();
+		}
+	}
+
 	void Player::EndDamagingMove()
 	{
 		if (_currentSpecialMove == SpecialMoveType::None) {
 			return;
 		}
 
+		CancelSpecialMoveWindUp();
 		SetState(ActorState::ApplyGravitation, true);
 		SetAnimation(_currentAnimation->State & ~(AnimState::Uppercut | AnimState::Buttstomp));
 
@@ -9040,8 +9118,8 @@ namespace Jazz2::Actors
 		if (_carryingObject != nullptr && _carryingObject != actor) {
 			return;
 		}
-		// A bird flies past a swinging vine like any other vine
-		if (suspendType == SuspendType::SwingingVine && IsBird()) {
+		// A bird flies past a swinging vine like any other vine, a player with a modifier couldn't let it go
+		if (suspendType == SuspendType::SwingingVine && (IsBird() || _activeModifier != Modifier::None)) {
 			return;
 		}
 

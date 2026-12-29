@@ -39,8 +39,8 @@ namespace Jazz2::Multiplayer::GameModes
 
 	LevelExitAction TreasureHuntMode::OnLevelExitReached(IGameModeContext& ctx, Actors::Player* player)
 	{
-		// Reaching the exit only wins for a player holding enough treasure; bump them one ahead so they rank first,
-		// then let the host end the round (see MpLevelHandler::BeginLevelChange).
+		// Reaching the exit only wins for a player holding enough treasure, then the host ends the round
+		// (see MpLevelHandler::BeginLevelChange)
 		if (player == nullptr) {
 			// Only a player can escape with the treasure
 			return LevelExitAction::Ignore;
@@ -48,7 +48,12 @@ namespace Jazz2::Multiplayer::GameModes
 		const auto& config = ctx.GetServerConfiguration();
 		auto& state = ctx.GetPlayerState(player);
 		if (state.TreasureCollected >= config.TotalTreasureCollected) {
-			state.TreasureCollected++;
+			// The one who escaped ranks first, whatever the others hold
+			for (auto* other : ctx.GetPlayers()) {
+				if (other != player) {
+					state.TreasureCollected = std::max<std::uint32_t>(state.TreasureCollected, ctx.GetPlayerState(other).TreasureCollected + 1);
+				}
+			}
 			return LevelExitAction::EndGameForInitiator;
 		}
 		return LevelExitAction::Ignore;

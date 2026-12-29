@@ -106,6 +106,22 @@ namespace Jazz2::Actors
 		OnEmitLights(lights);
 	}
 
+	void ActorBase::EmitRemotedLights(SmallVectorImpl<LightEmitter>& lights)
+	{
+#if defined(WITH_ANGELSCRIPT)
+		if DEATH_UNLIKELY(_updateOverride != nullptr) {
+			if (!_updateOverride->OwnsLights()) {
+				OnEmitRemotedLights(lights);
+			}
+			if (!_updateOverride->IsIlluminated()) {
+				_updateOverride->OnEmitLights(this, lights);
+			}
+			return;
+		}
+#endif
+		OnEmitRemotedLights(lights);
+	}
+
 	bool ActorBase::IsFacingLeft() const
 	{
 		return GetState(ActorState::IsFacingLeft);

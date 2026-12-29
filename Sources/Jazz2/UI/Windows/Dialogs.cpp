@@ -1375,6 +1375,13 @@ namespace Jazz2::UI::Windows
 
 		if (ConfirmFunc) {
 			ConfirmFunc(path, [this, path]() { Choose(path); });
+		} else if (_mode == FileDialogMode::Save && fs::FileExists(path) && GetSurface() != nullptr) {
+			MessageDialog::Show(*GetSurface(), GetTitle(), String(_x("editor", "The file already exists.") + "\n"_s + _x("editor", "Do you want to continue?")),
+				{ _("Save"), _x("editor", "Cancel") }, [this, path](std::int32_t button) {
+				if (button == 0) {
+					Choose(path);
+				}
+			});
 		} else {
 			Choose(path);
 		}

@@ -89,6 +89,8 @@ namespace Jazz2::Actors::Solid
 		bool _isSwing;
 		bool _bodyHidden;
 		float _phase;
+		// The phase at the beginning of the level, a client keeps the platform where it is at the time of the server by it
+		float _startPhase;
 		Vector2f _originPos, _lastPos;
 
 		SmallVector<ChainPiece, 0> _pieces;

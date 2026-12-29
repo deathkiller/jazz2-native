@@ -1697,8 +1697,14 @@ namespace Jazz2::Scripting
 				LOGD("Global variable \"{}\" isn't restored", StringAt(global.NameOffset, global.NameLength));
 			}
 		}
+		// Dictionaries copy the values they're given, so what they hold is filled before them (it has a higher index)
 		for (ParsedObject& object : _objects) {
-			FillChildren(object);
+			if (object.Kind != ObjectKind::Dictionary) {
+				FillChildren(object);
+			}
+		}
+		for (std::size_t i = _objects.size(); i > 0; i--) {
+			FillChildren(_objects[i - 1]);
 		}
 		for (const Root& root : _roots) {
 			if (root.Address != nullptr && root.Parts < _values.size() && _values[root.Parts].Kind == ValueKind::Parts) {

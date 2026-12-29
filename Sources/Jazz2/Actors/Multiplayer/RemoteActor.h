@@ -5,6 +5,7 @@
 #include "../ActorBase.h"
 #include "StateInterpolationBuffer.h"
 #include "../Collectibles/CollectibleBase.h"
+#include "../../PlayerType.h"
 #include "../../ShieldType.h"
 
 namespace Jazz2::Actors::Multiplayer
@@ -83,9 +84,10 @@ namespace Jazz2::Actors::Multiplayer
 		/**
 		 * @brief Synchronizes the emitted lights with the server
 		 *
-		 * @param lights  Lights to emit, positioned relative to the actor
+		 * @param lights    Lights to emit, positioned relative to the actor
+		 * @param hasSwarm  Whether a level script gave it the swarm of lights of an illuminated collectible
 		 */
-		void SyncLightsWithServer(ArrayView<const LightEmitter> lights);
+		void SyncLightsWithServer(ArrayView<const LightEmitter> lights, bool hasSwarm);
 		/** @brief Sets the active shield shown around this remote player (synced from the server) */
 		void SetShield(ShieldType shieldType, float timeLeft);
 		/**
@@ -97,6 +99,22 @@ namespace Jazz2::Actors::Multiplayer
 		void SetModifierDecor(std::shared_ptr<ActorBase> decor);
 		/** @brief Starts (or ends with zero) the sugar rush of this remote player, whose star trail is replayed locally */
 		void SetSugarRush(float timeLeft);
+		/** @brief Returns the character of a remote player by its metadata */
+		PlayerType GetPlayerType() const;
+		/** @brief Returns how fast the actor moves as it's shown, in pixels per frame */
+		Vector2f GetShownSpeed() const {
+			return _shownSpeed;
+		}
+		/** @brief Returns the row of the shared palette texture with the colors of a remote player, -1 if it has none */
+		std::int32_t GetPaletteOffset() const {
+			return _paletteOffset;
+		}
+		/** @brief Hides the actor and the name of a remote player while a level script draws it */
+		void SetHiddenByScript(bool isHidden, bool isNameHidden);
+		/** @brief Returns whether the name of a remote player is shown, it isn't if the player can't be seen for longer than it blinks */
+		bool IsNameShown() const {
+			return (!_isNameHiddenByScript && _hiddenTime < MaxBlinkTime);
+		}
 		/** @brief Keeps the position interpolated also while the sprite is hidden, something else is drawn by it */
 		void SetAlwaysInterpolated(bool value) {
 			_alwaysInterpolate = value;
@@ -111,7 +129,11 @@ namespace Jazz2::Actors::Multiplayer
 
 	protected:
 #ifndef DOXYGEN_GENERATING_OUTPUT
+		static constexpr float MaxBlinkTime = 30.0f;
+
 		StateInterpolationBuffer _stateBuffer;
+		Vector2f _shownSpeed;
+		float _hiddenTime;
 		AnimState _lastAnim;
 		// Start of the animation shown last, -1 if the server hasn't sent any yet
 		std::int32_t _lastAnimStarts;
@@ -121,6 +143,9 @@ namespace Jazz2::Actors::Multiplayer
 		// position interpolation active, which is otherwise collapsed on every push while the renderer is hidden,
 		// making the position only step at (coinciding) packet arrivals instead of moving smoothly
 		bool _alwaysInterpolate;
+		// See SetHiddenByScript()
+		bool _isHiddenByScript;
+		bool _isNameHiddenByScript;
 		// See ShowAsShot()
 		bool _isShownAhead;
 		bool _isRevealedLater;
@@ -154,8 +179,8 @@ namespace Jazz2::Actors::Multiplayer
 		// of the object's logic, so it can only replay what it was told. Positions are relative to the actor, so
 		// they keep following the interpolated sprite between updates.
 		SmallVector<LightEmitter, 0> _lights;
-		// Swarm of lights around an illuminated collectible, seeded locally from the remoted
-		// ActorState::Illuminated - it's decoration nobody can tell apart from the server's own
+		// Swarm of lights around an illuminated collectible, seeded locally from the remoted ActorState::Illuminated or
+		// from what comes with the lights - it's decoration nobody can tell apart from the server's own
 		Collectibles::CollectibleBase::IlluminateLights _illuminateLights;
 #endif
 

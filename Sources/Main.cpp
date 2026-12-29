@@ -90,11 +90,8 @@ using namespace Jazz2::Multiplayer;
 #	include "TermLogo.h"
 #endif
 
-#if defined(DEATH_TARGET_WINDOWS) && !defined(WITH_QT5)
-#	include <cstdlib> // for `__argc` and `__argv`
-#endif
-
 #include <atomic>
+#include <cstdlib>
 
 #include <Containers/DateTime.h>
 #include <Containers/StringConcatenable.h>
@@ -186,6 +183,7 @@ public:
 	void OnMouseUp(const MouseEvent& event) override;
 	void OnMouseMove(const MouseState& state) override;
 	void OnMouseWheel(const ScrollEvent& event) override;
+	bool OnQuitRequest() override;
 
 	void InvokeAsync(Function<void()>&& callback) override;
 	void InvokeAsync(std::weak_ptr<void> reference, Function<void()>&& callback) override;
@@ -310,6 +308,11 @@ private:
 	std::atomic<std::uint32_t> _connectionId{0};
 #endif
 
+#if defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
+	// Whether the thread started in OnInitialize() is still running, see OnShutdown()
+	std::atomic<bool> _isInitializationRunning{false};
+#endif
+
 	void OnBeginInitialize();
 	void OnAfterInitialize();
 	void SetStateHandler(std::shared_ptr<IStateHandler>&& handler);
@@ -347,6 +350,8 @@ private:
 #if defined(WITH_MULTIPLAYER) && defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
 	void RunDedicatedServer(StringView configPath);
 	void StartProcessingStdin();
+	// The path is optional, other switches can be in place of it
+	static StringView FindServerConfigPath(const AppConfiguration& config, std::int32_t from);
 #endif
 	static void WriteCacheDescriptor(StringView path, std::uint64_t currentVersion, std::int64_t animsModified);
 	static void SaveEpisodeEnd(const LevelInitialization& levelInit);
@@ -591,6 +596,7 @@ void GameEventHandler::OnInitialize()
 
 #if defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
 	// If threading support is enabled, refresh cache during intro cinematics and don't allow skip until it's completed
+	_isInitializationRunning = true;
 	Thread thread([](void* arg) {
 		Thread::SetCurrentName("Parallel Initialization");
 
@@ -601,6 +607,7 @@ void GameEventHandler::OnInitialize()
 #	if defined(WITH_UPDATE_CHECK)
 		handler->CheckUpdates();
 #	endif
+		handler->_isInitializationRunning = false;
 	}, this);
 #else
 	OnAfterInitialize();
@@ -611,23 +618,7 @@ void GameEventHandler::OnInitialize()
 
 #if defined(WITH_MULTIPLAYER) && defined(DEDICATED_SERVER)
 	const AppConfiguration& config = theApplication().GetAppConfiguration();
-	StringView configPath;
-#	if defined(WITH_LEVEL_PACKS)
-	for (std::int32_t i = 0; i < config.GetArgc(); i++) {
-		bool takesValue;
-		if (IsLevelPackSwitch(config.GetArgv(i), takesValue)) {
-			i += (takesValue ? 1 : 0);
-			continue;
-		}
-		configPath = config.GetArgv(i);
-		break;
-	}
-#	else
-	if (config.GetArgc() > 0) {
-		configPath = config.GetArgv(0);
-	}
-#	endif
-	RunDedicatedServer(configPath);
+	RunDedicatedServer(FindServerConfigPath(config, 0));
 #else
 #	if defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_AMIGAOS) || defined(DEATH_TARGET_DOS) || (defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_WINDOWS_RT))
 	const AppConfiguration& config = theApplication().GetAppConfiguration();
@@ -718,11 +709,7 @@ void GameEventHandler::OnInitialize()
 		}
 #			if (!defined(DEATH_TARGET_WINDOWS) || defined(DEATH_DEBUG)) && defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
 		else if (arg == "/server"_s || arg == "--server"_s) {
-			StringView configPath;
-			if (i + 1 < config.GetArgc()) {
-				configPath = config.GetArgv(i + 1);
-			}
-			RunDedicatedServer(configPath);
+			RunDedicatedServer(FindServerConfigPath(config, i + 1));
 			return;
 		}
 #			endif
@@ -960,6 +947,20 @@ void GameEventHandler::OnShutdown()
 #if defined(WITH_ANGELSCRIPT_DEBUGGER)
 	Scripting::ScriptDebugger::Stop();
 #endif
+
+#if defined(WITH_THREADS) && !defined(DEATH_TARGET_EMSCRIPTEN)
+	// The thread started in OnInitialize() uses this object and everything that is about to be released
+	for (std::int32_t i = 0; _isInitializationRunning; i++) {
+#	if (defined(DEATH_TARGET_ANDROID) || defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_WINDOWS)) && !defined(WITH_LIBRETRO)
+		if (i >= 20) {
+			// It could convert the original files for a while, what isn't finished is converted by the next start
+			LOGI("Exiting without waiting for the end of initialization");
+			std::_Exit(0);
+		}
+#	endif
+		Thread::Sleep(50);
+	}
+#endif
 }
 
 void GameEventHandler::OnSuspend()
@@ -1137,6 +1138,11 @@ void GameEventHandler::OnMouseMove(const MouseState& state)
 	if (_currentHandler != nullptr && state.WindowId == 0) {
 		_currentHandler->OnMouseMove(state);
 	}
+}
+
+bool GameEventHandler::OnQuitRequest()
+{
+	return (_currentHandler == nullptr || _currentHandler->OnQuitRequest());
 }
 
 void GameEventHandler::OnMouseWheel(const ScrollEvent& event)
@@ -1354,6 +1360,17 @@ void GameEventHandler::ChangeLevel(LevelInitialization&& levelInit)
 			// End of game
 			SaveEpisodeEnd(levelInit);
 
+#if defined(WITH_MULTIPLAYER)
+			if (QuitIfDedicatedServer(levelInit.LevelName)) {
+				return;
+			}
+			// The game is over for everybody, the others would wait on a server without a level
+			if (_networkManager != nullptr) {
+				_networkManager->Dispose();
+				_networkManager = nullptr;
+				_streamedAsset = nullptr;
+			}
+#endif
 			newHandler = std::make_shared<Cinematics>(this, "ending"_s, [levelInit = Death::move(levelInit)](IRootController* root, bool endOfStream) mutable {
 				auto* _this = static_cast<GameEventHandler*>(root);
 				_this->InvokeAsync([_this, levelInit = Death::move(levelInit)]() {
@@ -1468,6 +1485,9 @@ void GameEventHandler::ResumeStateFromStream(std::shared_ptr<Stream> src)
 				serverConfig.GameMode = MpGameMode::Cooperation;
 				serverConfig.MinPlayerCount = 1;
 				serverConfig.PreGameSecs = 0;
+				// The playlist is the one of the server
+				serverConfig.Playlist.clear();
+				serverConfig.PlaylistIndex = -1;
 				// There is no server to restrict anything in a local session, so the local preference decides alone
 				serverConfig.AllowLedgeClimb = PreferencesCache::EnableLedgeClimb;
 
@@ -1656,13 +1676,48 @@ void GameEventHandler::RunDedicatedServer(StringView configPath)
 	StartProcessingStdin();
 }
 
-#if !defined(DEATH_TARGET_WINDOWS)
+StringView GameEventHandler::FindServerConfigPath(const AppConfiguration& config, std::int32_t from)
+{
+	// A path can start with a slash too, so only known switches are skipped
+	static constexpr StringView Switches[] = { "/bypass-cache"_s, "/cheats"_s, "/cheats-lives"_s, "/cheats-unlock"_s, "/fullscreen"_s, "/log"_s, "/mute"_s,
+		"/no-rescale"_s, "/no-rgb"_s, "/no-vsync"_s, "/reset-config"_s, "/reset-controls"_s, "/server"_s, "--server"_s, "/windowed"_s };
+
+	for (std::int32_t i = from; i < config.GetArgc(); i++) {
+		StringView arg = config.GetArgv(i);
+		bool takesValue = (arg == "/config"_s || arg == "/gpu-workaround"_s);
+		bool isSwitch = (takesValue || arg.hasPrefix("/log:"_s) || arg.hasPrefix("/max-fps:"_s) || arg.hasPrefix("/script-debug"_s) ||
+			std::find(std::begin(Switches), std::end(Switches), arg) != std::end(Switches));
+#	if defined(WITH_LEVEL_PACKS)
+		isSwitch = (isSwitch || IsLevelPackSwitch(arg, takesValue));
+#	endif
+		if (!isSwitch) {
+			return arg;
+		}
+		i += (takesValue ? 1 : 0);
+	}
+	return {};
+}
+
 /** @brief Reads a single line from standard input, returns `false` on end of input or an error */
 static bool ReadLineFromStdin(String& line)
 {
 	static char buffer[4096];
 
-#	if defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX)
+#	if defined(DEATH_TARGET_WINDOWS)
+	HANDLE hStdIn = ::GetStdHandle(STD_INPUT_HANDLE);
+	DWORD consoleMode;
+	if (::GetConsoleMode(hStdIn, &consoleMode)) {
+		wchar_t bufferW[4096];
+		DWORD charsRead;
+		if (!::ReadConsoleW(hStdIn, bufferW, DWORD(arraySize(bufferW)), &charsRead, nullptr)) {
+			return false;
+		}
+		line = Utf8::FromUtf16(arrayView(bufferW, charsRead));
+		return true;
+	}
+#	endif
+
+#	if defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_WINDOWS)
 	// Reading the descriptor directly instead of using `fgets()` on purpose --- a thread parked in stdio keeps
 	// the lock of `stdin` held, and the stream cleanup that runs when the process exits then blocks on it, so
 	// the server would never finish shutting down unless the input happened to be closed first
@@ -1684,15 +1739,26 @@ static bool ReadLineFromStdin(String& line)
 			return true;
 		}
 
+#		if defined(DEATH_TARGET_WINDOWS)
+		// Input from a pipe or a file
+		DWORD bytesRead;
+		if (!::ReadFile(hStdIn, buffer + bufferLength, DWORD(sizeof(buffer) - bufferLength), &bytesRead, nullptr)) {
+			bytesRead = 0;
+		}
+#		else
 		ssize_t bytesRead = ::read(STDIN_FILENO, buffer + bufferLength, sizeof(buffer) - bufferLength);
-		if (bytesRead > 0) {
-			bufferLength += (std::size_t)bytesRead;
-		} else if (bytesRead < 0 && errno == EINTR) {
+		if (bytesRead < 0 && errno == EINTR) {
 			// Interrupted by a signal, e.g., by the handler that begins the shutdown
 			continue;
-		} else {
-			return false;
 		}
+#		endif
+		if (bytesRead <= 0) {
+			// The last line doesn't have to end with a new line
+			line = String(buffer, bufferLength);
+			bufferLength = 0;
+			return !line.empty();
+		}
+		bufferLength += (std::size_t)bytesRead;
 	}
 #	else
 	if (::fgets(buffer, sizeof(buffer), stdin) == nullptr) {
@@ -1702,7 +1768,6 @@ static bool ReadLineFromStdin(String& line)
 	return true;
 #	endif
 }
-#endif
 
 void GameEventHandler::StartProcessingStdin()
 {
@@ -1710,26 +1775,12 @@ void GameEventHandler::StartProcessingStdin()
 		auto _this = static_cast<GameEventHandler*>(arg);
 		DEATH_ASSERT(_this != nullptr);
 
-#		if defined(DEATH_TARGET_WINDOWS)
-		wchar_t bufferW[4096];
-		HANDLE hStdIn = ::GetStdHandle(STD_INPUT_HANDLE);
-#		endif
-
 		while (true) {
-#		if defined(DEATH_TARGET_WINDOWS)
-			DWORD charsRead;
-			if (!::ReadConsoleW(hStdIn, bufferW, DWORD(arraySize(bufferW)), &charsRead, nullptr)) {
-				LOGW("Failed to read from stdin");
-				break;
-			}
-			String buffer = Utf8::FromUtf16(arrayView(bufferW, charsRead));
-#		else
 			String buffer;
 			if (!ReadLineFromStdin(buffer)) {
 				LOGW("Failed to read from stdin");
 				break;
 			}
-#		endif
 
 			StringView line = buffer;
 			line = line.trimmed();
@@ -1843,38 +1894,73 @@ bool GameEventHandler::CreateServer(ServerInitialization&& serverInit)
 		serverInit.Configuration.ServerName = _("Untitled server");
 	}
 
-	if (serverInit.Configuration.PlaylistIndex >= 0 && serverInit.Configuration.PlaylistIndex < serverInit.Configuration.Playlist.size()) {
-		auto& playlistEntry = serverInit.Configuration.Playlist[serverInit.Configuration.PlaylistIndex];
-		serverInit.InitialLevel.LevelName = ContentResolver::Get().ResolveLevelName(playlistEntry.LevelName);
-
-		// Override properties
-		NetworkManager::ApplyPlaylistEntry(serverInit.Configuration, playlistEntry);
-		serverInit.Configuration.GameMode = playlistEntry.GameMode;
-	}
+	// Applies the first round of the playlist from the current one on whose level exists, the others are skipped as later
+	auto applyPlaylist = [](ServerConfiguration& serverConfig, LevelInitialization& levelInit, std::int32_t offset) {
+		std::int32_t count = std::int32_t(serverConfig.Playlist.size());
+		if (serverConfig.PlaylistIndex < 0 || serverConfig.PlaylistIndex >= count) {
+			return false;
+		}
+		for (std::int32_t i = offset; i < count; i++) {
+			std::int32_t index = (serverConfig.PlaylistIndex + i) % count;
+			PlaylistEntry playlistEntry = serverConfig.Playlist[index];
+			String levelName = ContentResolver::Get().ResolveLevelName(playlistEntry.LevelName);
+			if (!ContentResolver::Get().LevelExists(levelName)) {
+				LOGW("Level \"{}\" of the playlist doesn't exist, skipping the round", playlistEntry.LevelName);
+				continue;
+			}
+			serverConfig.PlaylistIndex = index;
+			NetworkManager::ApplyPlaylistEntry(serverConfig, playlistEntry);
+			serverConfig.GameMode = playlistEntry.GameMode;
+			levelInit.LevelName = Death::move(levelName);
+			levelInit.IsReforged = serverConfig.ReforgedGameplay;
+			return true;
+		}
+		return false;
+	};
+	bool usesPlaylist = applyPlaylist(serverInit.Configuration, serverInit.InitialLevel, 0);
 
 	if (serverInit.InitialLevel.LevelName.empty()) {
-		LOGE("Initial level is not specified");
+		LOGE("Initial level is not specified or doesn't exist");
+		_networkManager = nullptr;
 		return false;
 	} else if (!ContentResolver::Get().LevelExists(serverInit.InitialLevel.LevelName)) {
 		LOGE("Cannot find initial level \"{}\"", serverInit.InitialLevel.LevelName);
+		_networkManager = nullptr;
 		return false;
 	}
 
 	serverInit.InitialLevel.IsReforged = serverInit.Configuration.ReforgedGameplay;
 
 	if (!_networkManager->CreateServer(this, Death::move(serverInit.Configuration))) {
+		_networkManager = nullptr;
 		return false;
 	}
 
 	auto& serverConfig = _networkManager->GetServerConfiguration();
 	LOGI("Creating {} server \"{}\" on port {}...", serverConfig.IsPrivate ? "private"_s : "public"_s, serverConfig.ServerName, serverConfig.ServerPort);
 
-	InvokeAsync([this, serverInit = Death::move(serverInit)]() mutable {
+	InvokeAsync([this, serverInit = Death::move(serverInit), applyPlaylist, usesPlaylist]() mutable {
 		auto levelHandler = std::make_shared<MpLevelHandler>(this,
 			_networkManager.get(), MpLevelHandler::LevelState::InitialUpdatePending);
-		if (!levelHandler->Initialize(serverInit.InitialLevel)) {
-			LOGE("Failed to load initial level \"{}\", shutting down server", serverInit.InitialLevel.LevelName);
-			theApplication().Quit();
+		bool isLoaded = levelHandler->Initialize(serverInit.InitialLevel);
+		std::int32_t triesLeft = (usesPlaylist ? std::int32_t(_networkManager->GetServerConfiguration().Playlist.size()) - 1 : 0);
+		while (!isLoaded && triesLeft-- > 0 && applyPlaylist(_networkManager->GetServerConfiguration(), serverInit.InitialLevel, 1)) {
+			LOGW("Trying the next round of the playlist with level \"{}\"", serverInit.InitialLevel.LevelName);
+			levelHandler = std::make_shared<MpLevelHandler>(this, _networkManager.get(), MpLevelHandler::LevelState::InitialUpdatePending);
+			isLoaded = levelHandler->Initialize(serverInit.InitialLevel);
+		}
+		if (!isLoaded) {
+			if (QuitIfDedicatedServer(serverInit.InitialLevel.LevelName)) {
+				return;
+			}
+			LOGE("Failed to load initial level \"{}\", disposing network manager", serverInit.InitialLevel.LevelName);
+			levelHandler = nullptr;
+			_networkManager->Dispose();
+			_networkManager = nullptr;
+			InGameConsole::Clear();
+			auto mainMenu = std::make_shared<Menu::MainMenu>(this, false);
+			mainMenu->SwitchToSection<Menu::SimpleMessageSection>(_("\f[c:#704a4a]Cannot load specified level!\f[/c]\n\n\nMake sure all necessary files\nare accessible and try it again."), true);
+			SetStateHandler(Death::move(mainMenu));
 			return;
 		}
 		SetStateHandler(Death::move(levelHandler));
@@ -2290,10 +2376,11 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 				std::uint32_t totalLaps = packet.ReadVariableUint32();
 				std::uint32_t totalTreasureCollected = packet.ReadVariableUint32();
 				std::uint8_t allowedPlayerTypes = packet.ReadValue<std::uint8_t>();
+				std::uint32_t levelNumber = packet.ReadVariableUint32();
 
 				LOGI("Server requested to load level \"{}\" - flags: 0x{:.2x}, gameMode: {}", levelName, flags, gameMode);
 
-				InvokeAsync([this, connectionId = _connectionId.load(), flags, levelState, gameMode, lastExitType, levelName = Death::move(levelName), initialPlayerHealth, maxGameTimeSecs, totalKills, totalLaps, totalTreasureCollected, allowedPlayerTypes]() {
+				InvokeAsync([this, connectionId = _connectionId.load(), flags, levelState, gameMode, lastExitType, levelName = Death::move(levelName), initialPlayerHealth, maxGameTimeSecs, totalKills, totalLaps, totalTreasureCollected, allowedPlayerTypes, levelNumber]() {
 					if (_networkManager == nullptr || connectionId != _connectionId) {
 						// The player has left in the meantime
 						return;
@@ -2327,8 +2414,11 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 					serverConfig.TotalLaps = totalLaps;
 					serverConfig.TotalTreasureCollected = totalTreasureCollected;
 
+					ReleasePreviousHandler();
+
 					auto levelHandler = std::make_shared<MpLevelHandler>(this,
 						_networkManager.get(), levelState);
+					levelHandler->SetLevelNumber(levelNumber);
 					if (levelHandler->Initialize(levelInit)) {
 						SetStateHandler(Death::move(levelHandler));
 						return;
@@ -2656,7 +2746,9 @@ void GameEventHandler::RefreshCache()
 			animsPath = fs::FindPathCaseInsensitive(fs::CombinePath(resolver.GetSourcePath(), "AnimsSw.j2a"_s));
 		}
 		std::int64_t animsCached = s->ReadValueAsLE<std::int64_t>();
-		std::int64_t animsModified = fs::GetLastModificationTime(animsPath).ToUnixMilliseconds();
+		// The original files aren't needed anymore if everything is converted
+		DateTime animsDate = fs::GetLastModificationTime(animsPath);
+		std::int64_t animsModified = (animsDate.IsValid() ? animsDate.ToUnixMilliseconds() : animsCached);
 		if (animsModified != 0 && animsCached != animsModified) {
 			LOGI("Cache is outdated, recreating it (animations file modified)");
 			goto RecreateCache;
@@ -2741,6 +2833,11 @@ RecreateCache:
 
 		if (result == Compatibility::AssetConverter::Result::CannotWriteTarget) {
 			LOGE("Cannot open \"…{}Cache{}Source.pak\" file for writing! Please check if this file is accessible and try again.", fs::PathSeparator, fs::PathSeparator);
+			resolver.RemountPaks();
+			_flags |= Flags::IsVerified;
+			return;
+		} else if (result == Compatibility::AssetConverter::Result::IncompleteTarget) {
+			LOGE("Cannot write \"…{}Cache{}Source.pak\" file! Please check if there is enough free space and try again.", fs::PathSeparator, fs::PathSeparator);
 			resolver.RemountPaks();
 			_flags |= Flags::IsVerified;
 			return;
@@ -2847,6 +2944,9 @@ bool GameEventHandler::SetLevelHandler(const LevelInitialization& levelInit)
 		serverConfig.ReforgedGameplay = levelInit.IsReforged;
 		serverConfig.MinPlayerCount = 1;
 		serverConfig.PreGameSecs = 0;	// Start the round immediately, no waiting for remote players
+		// The playlist is the one of the server
+		serverConfig.Playlist.clear();
+		serverConfig.PlaylistIndex = -1;
 		// There is no server to restrict anything in a local session, so the local preference decides alone
 		serverConfig.AllowLedgeClimb = PreferencesCache::EnableLedgeClimb;
 
@@ -3002,7 +3102,12 @@ void GameEventHandler::SaveEpisodeContinue(const LevelInitialization& levelInit)
 	}
 
 	auto p = levelInit.LevelName.partition('/');
-	if (!levelInit.IsLocalSession || p[0] == "unknown"_s || levelInit.LevelName == "prince/trainer"_s) {
+	bool isLocalSession = levelInit.IsLocalSession;
+#if defined(WITH_MULTIPLAYER)
+	// Its levels are changed as the ones of an online session
+	isLocalSession |= ((MpGameMode)levelInit.LocalMultiplayerGameMode == MpGameMode::Cooperation);
+#endif
+	if (!isLocalSession || p[0] == "unknown"_s || levelInit.LevelName == "prince/trainer"_s) {
 		return;
 	}
 
@@ -3063,6 +3168,11 @@ void GameEventHandler::ExtractPakFile(StringView pakFile, StringView targetPath)
 	std::int32_t successCount = 0, errorCount = 0;
 	for (std::size_t i = 0; i < queue.size(); i++) {
 		for (auto childItem : PakFile::Directory(pak, queue[i])) {
+			if (!Jazz2::Formats::LevelFile::IsSafeTileSetPath(childItem)) {
+				LOGW("File \"{}\" has an unsafe path, skipping it", childItem);
+				errorCount++;
+				continue;
+			}
 			auto sourceFile = pak.OpenFile(childItem);
 			if (sourceFile != nullptr) {
 				auto targetFilePath = fs::CombinePath(targetPath, childItem);

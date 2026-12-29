@@ -72,7 +72,9 @@ namespace Jazz2::Scripting
 			AnimationLayout,
 			AnimationEntries,
 			TileMasks,
-			Cameras
+			Cameras,
+			Settings,
+			SpriteMappings
 		};
 
 		// How the objects of a type of the application are stored, see HandlerOf()

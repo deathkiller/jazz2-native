@@ -78,6 +78,9 @@ namespace Jazz2::Scripting
 			asIScriptObject* object = nullptr;
 			// The behavior BEHAVIOR::DEFAULT is for the objects of a template where comparing to it matters (scenery), 0 if none
 			std::uint32_t defaultId = 0;
+
+		private:
+			void Set(std::uint32_t newBehaviorId, asIScriptFunction* newFunction, asIScriptObject* newObject);
 		};
 
 		class jjOBJ;
@@ -388,8 +391,6 @@ namespace Jazz2::Scripting
 			std::uint32_t set_bulletHandling(std::uint32_t value);
 			/**
 			 * @brief Returns whether bullets bounce off the object
-			 *
-			 * @partialsupport The value is stored, but the game currently doesn't act on it.
 			 */
 			bool get_ricochet();
 			/** @brief Sets whether bullets bounce off the object */
@@ -417,11 +418,7 @@ namespace Jazz2::Scripting
 			 * For enemies, the number of hits the object can still take.
 			 */
 			std::int8_t energy = 0;
-			/**
-			 * @brief Size of the light emitted by the object, see @ref jjOBJ::lightType
-			 *
-			 * @partialsupport On an object of the game, a new size takes effect only together with another lightType.
-			 */
+			/** @brief Size of the light emitted by the object, see @ref jjOBJ::lightType */
 			std::int8_t light = 0;
 			/**
 			 * @brief Legacy object category
@@ -441,19 +438,11 @@ namespace Jazz2::Scripting
 			std::uint32_t get_playerHandling();
 			/** @brief Sets how the object reacts when a player touches it */
 			std::uint32_t set_playerHandling(std::uint32_t value);
-			/**
-			 * @brief Returns whether homing attacks go after the object
-			 *
-			 * @partialsupport The value is stored, but the game currently doesn't act on it.
-			 */
+			/** @brief Returns whether homing attacks go after the object */
 			bool get_isTarget();
 			/** @brief Sets whether homing attacks go after the object */
 			bool set_isTarget(bool value);
-			/**
-			 * @brief Returns whether the object sets off nearby TNT
-			 *
-			 * @partialsupport The value is stored, but the game currently doesn't act on it.
-			 */
+			/** @brief Returns whether the object sets off nearby TNT */
 			bool get_triggersTNT();
 			/** @brief Sets whether the object sets off nearby TNT */
 			bool set_triggersTNT(bool value);
@@ -564,6 +553,7 @@ namespace Jazz2::Scripting
 			 * @param shouldCheckForStompingLocalPlayers  A player buttstomping onto it is one more hit (force 1) for
 			 *                                            a behavior with @ref scriptedCollisions
 			 * @return -1 or 1 while a player pushes it left or right, 0 otherwise
+			 * @partialsupport In an online game, the players of clients go through it.
 			 */
 			std::int32_t beSolid(bool shouldCheckForStompingLocalPlayers);
 			/**
@@ -788,6 +778,7 @@ namespace Jazz2::Scripting
 				std::int8_t Direction, Energy, State;
 				// The light the object has in the game, of the template of its event (the object of the game lights itself)
 				std::uint8_t LightType;
+				std::int8_t Light;
 				// Ticks the object is frozen for, of a bullet how long it freezes what it hits (see ScriptObjectHost::PushToActor())
 				std::uint8_t Freeze;
 				// The animation has more frames than the graphics of the game, the frame is drawn as it is (see PullFromActor())
@@ -798,6 +789,10 @@ namespace Jazz2::Scripting
 			};
 			SyncedState _synced = {};
 
+			// Whether a script gave it another light than it has by itself
+			bool HasScriptLight() const {
+				return (lightType != _synced.LightType || light != _synced.Light);
+			}
 			// Takes over what an object gets of its template (jjObjectPresets), all but what makes it this object
 			void CopyTemplate(const jjOBJ& preset);
 		};

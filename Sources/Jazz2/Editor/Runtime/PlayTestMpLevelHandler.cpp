@@ -38,6 +38,9 @@ namespace Jazz2::Editor
 			serverConfig.MinPlayerCount = 1;
 			serverConfig.PreGameSecs = 0;
 			serverConfig.AllowLedgeClimb = options.LedgeClimb;
+			// The playlist is the one of the server
+			serverConfig.Playlist.clear();
+			serverConfig.PlaylistIndex = -1;
 
 			_playTestNetwork = std::make_unique<NetworkManager>();
 			_playTestNetwork->CreateLocalServer(this, Death::move(serverConfig));

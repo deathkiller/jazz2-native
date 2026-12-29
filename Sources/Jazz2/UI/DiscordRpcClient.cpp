@@ -4,6 +4,8 @@
 
 #include "../../nCine/Base/Algorithms.h"
 
+#include <mutex>
+
 #include <Core/Json/JsonDocument.h>
 
 #if defined(DEATH_TARGET_UNIX)
@@ -178,8 +180,9 @@ namespace Jazz2::UI
 		return _userId;
 	}
 
-	StringView DiscordRpcClient::GetUserDisplayName() const
+	String DiscordRpcClient::GetUserDisplayName() const
 	{
+		std::unique_lock<Spinlock> lock(_userLock);
 		return _userDisplayName;
 	}
 
@@ -261,8 +264,10 @@ namespace Jazz2::UI
 			StringView userId, userGlobalName;
 			if (user.TryGet("id"_s, userId) && user.TryGet("global_name"_s, userGlobalName)) {
 				_userId = stou64(userId.data(), userId.size());
-				_userDisplayName = userGlobalName;
-				LOGD("Connected to Discord as user \"{}\" ({})", _userDisplayName, _userId);
+				LOGD("Connected to Discord as user \"{}\" ({})", userGlobalName, _userId);
+				String userDisplayName = userGlobalName;
+				std::unique_lock<Spinlock> lock(_userLock);
+				_userDisplayName = Death::move(userDisplayName);
 			}
 		}
 	}

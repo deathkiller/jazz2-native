@@ -393,7 +393,7 @@ namespace nCine::Backends
 
 	AndroidJniClass_VibrationEffect AndroidJniClass_VibrationEffect::CreateOneShot(long milliseconds, int amplitude)
 	{
-		jobject vibrationEffect = AndroidJniHelper::jniEnv->CallStaticObjectMethod(_javaClass, _midCreateOneShot, milliseconds, amplitude);
+		jobject vibrationEffect = AndroidJniHelper::jniEnv->CallStaticObjectMethod(_javaClass, _midCreateOneShot, jlong(milliseconds), jint(amplitude));
 		return AndroidJniClass_VibrationEffect(vibrationEffect);
 	}
 
@@ -632,12 +632,15 @@ namespace nCine::Backends
 	{
 		jobject javaObject = AndroidJniHelper::jniEnv->NewObject(_javaClass, _midConstructor, action, code);
 		_javaObject = AndroidJniHelper::jniEnv->NewGlobalRef(javaObject);
+		// This thread never returns to Java, so nothing else releases it
+		AndroidJniHelper::jniEnv->DeleteLocalRef(javaObject);
 	}
 
 	AndroidJniClass_KeyEvent::AndroidJniClass_KeyEvent(long long int downTime, long long int eventTime, int action, int code, int repeat, int metaState, int deviceId, int scancode, int flags, int source)
 	{
 		jobject javaObject = AndroidJniHelper::jniEnv->NewObject(_javaClass, _midConstructor2, downTime, eventTime, action, code, repeat, metaState, deviceId, scancode, flags, source);
 		_javaObject = AndroidJniHelper::jniEnv->NewGlobalRef(javaObject);
+		AndroidJniHelper::jniEnv->DeleteLocalRef(javaObject);
 	}
 
 	int AndroidJniClass_KeyEvent::GetUnicodeChar(int metaState) const

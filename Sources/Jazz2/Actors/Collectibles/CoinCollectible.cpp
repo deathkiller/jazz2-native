@@ -67,6 +67,8 @@ namespace Jazz2::Actors::Collectibles
 		_scoreValue = (_isGold ? 500 : 100);
 
 		RequestMetadata("Collectible/Gems"_s);
+		// The states have the same numbers as the ones of the coins
+		_currentAnimation = nullptr;
 		SetAnimation((AnimState)(_isGold ? 1 : 0));
 		_renderer.SetAlphaF(0.7f);
 	}

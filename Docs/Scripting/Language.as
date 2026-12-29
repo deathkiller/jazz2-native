@@ -95,6 +95,9 @@ game keeps the state of the script with the level as it was saved or left, and r
 - The palette in use, the timer and other fields of the players only scripts see, the templates of the objects,
 	events written by `jjEventSet()`, the music in use, the color of the darkness, `jjEnabledASFunctions[]`,
 	`jjWeapons[]`, `jjCharacters[]` and the particles
+- The settings of the level - the water with its colors, layer, light and how players move in it, `jjEcho`,
+	`jjHelpStrings[]`, `jjDifficultyNext`, `jjWarpsTransmuteCoins`, `jjDelayGeneratedCrateOrigins` and the mappings of
+	`jjSpriteModeSetMapping()`
 - The layers - their properties, sprite modes, textures and order, the layers scripts made with their tiles, and
 	the tiles scripts wrote with `jjTileSet()` or `jjLAYER::tileSet()`
 - Animated tiles, tile types, and images and masks saved into tiles

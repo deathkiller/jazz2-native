@@ -340,8 +340,10 @@ namespace Jazz2::Editor
 							return;
 						}
 						// TRANSLATORS: Name of an undo step in the history, a text of the level changed in the Level Texts dialog
-						s->RecordSnapshotStep(_x("editor", "Level text"), SnapshotParts::Texts, [i, &unescaped](LevelDocument& document) {
+						s->RecordSnapshotStep(_x("editor", "Level text"), SnapshotParts::Texts | SnapshotParts::Chunks, [i, &unescaped](LevelDocument& document) {
 							document.Texts[i] = Death::move(unescaped);
+							// The script gets the changed one too
+							ChangeScriptTexts(document, [i](SmallVectorImpl<StringView>& texts) { texts[i] = {}; });
 							return true;
 						});
 					};
@@ -357,6 +359,30 @@ namespace Jazz2::Editor
 					down->Tooltip = _x("editor", "Moves the text down, the events showing it and its translations follow it");
 					down->IsEnabledFunc = [s, i]() { return (i + 1 < std::int32_t(s->GetDocument().Texts.size())); };
 				}
+			}
+
+			// Changes the texts a script reads in place of those of the level (see Formats::ScriptDataChunk), if there are any
+			static void ChangeScriptTexts(LevelDocument& document, Function<void(SmallVectorImpl<StringView>&)>&& change)
+			{
+				const Formats::ChunkRecord* chunk = document.FindChunk(Formats::ScriptDataChunk::Tag);
+				if (chunk == nullptr) {
+					return;
+				}
+				auto texts = Formats::ScriptDataChunk::ReadSection(chunk->Data, Formats::ScriptDataChunk::Section::Texts);
+				if (texts.empty()) {
+					return;
+				}
+				SmallVector<StringView, 0> list;
+				for (std::size_t i = 0; i < document.Texts.size(); i++) {
+					list.push_back(Formats::ScriptDataChunk::ReadText(texts, std::int32_t(i)));
+				}
+				change(list);
+				SmallVector<std::uint8_t, 0> newTexts, data;
+				Formats::ScriptDataChunk::WriteTexts(list, newTexts);
+				Formats::ScriptDataChunk::WriteSection(data, Formats::ScriptDataChunk::Section::Texts, newTexts);
+				Formats::ScriptDataChunk::WriteSection(data, Formats::ScriptDataChunk::Section::Recolors,
+					Formats::ScriptDataChunk::ReadSection(chunk->Data, Formats::ScriptDataChunk::Section::Recolors));
+				document.SetChunk(Formats::ScriptDataChunk::Tag, data);
 			}
 
 			// Swaps two texts, as one step with the events that show them and their translations
@@ -377,6 +403,7 @@ namespace Jazz2::Editor
 				history.BeginTransaction(_x("editor", "Move text"));
 				session.RecordSnapshotStep(_x("editor", "Move text"), SnapshotParts::Texts | SnapshotParts::Chunks, [a, b](LevelDocument& document) {
 					std::swap(document.Texts[a], document.Texts[b]);
+					ChangeScriptTexts(document, [a, b](SmallVectorImpl<StringView>& texts) { std::swap(texts[a], texts[b]); });
 					// The translations, as numbered as the texts
 					if (const Formats::ChunkRecord* chunk = document.FindChunk(Formats::LevelTextsChunk::Tag)) {
 						SmallVector<LocalizedLevelTexts, 0> languages;
@@ -1181,8 +1208,8 @@ namespace Jazz2::Editor
 		// TRANSLATORS: Button in the Level Texts dialog
 		buttons->Add<Button>(_x("editor", "Add Text"), EditorIcon::Plus, [s]() {
 			LevelDocument& document = s->GetDocument();
-			// Event parameters refer to a text by a byte
-			if (document.Texts.size() >= 256) {
+			// The number of texts is stored in a byte
+			if (document.Texts.size() >= UINT8_MAX) {
 				s->ShowMessage(_x("editor", "A level can't have more texts"));
 				return;
 			}
@@ -1206,8 +1233,22 @@ namespace Jazz2::Editor
 					return;
 				}
 				// TRANSLATORS: Name of an undo step in the history, the last text of the level removed
-				s->RecordSnapshotStep(_x("editor", "Remove Text"), SnapshotParts::Texts, [](LevelDocument& document) {
+				s->RecordSnapshotStep(_x("editor", "Remove Text"), SnapshotParts::Texts | SnapshotParts::Chunks, [](LevelDocument& document) {
 					document.Texts.pop_back();
+					// A text added later has the same number, so its translations go too
+					if (const Formats::ChunkRecord* chunk = document.FindChunk(Formats::LevelTextsChunk::Tag)) {
+						SmallVector<LocalizedLevelTexts, 0> languages;
+						if (Formats::LevelTextsChunk::Read(chunk->Data, languages)) {
+							for (LocalizedLevelTexts& language : languages) {
+								if (language.Texts.size() > document.Texts.size()) {
+									language.Texts.resize(document.Texts.size());
+								}
+							}
+							SmallVector<std::uint8_t, 0> data;
+							Formats::LevelTextsChunk::Write(languages, data);
+							document.SetChunk(Formats::LevelTextsChunk::Tag, data);
+						}
+					}
 					return true;
 				});
 			};

@@ -874,11 +874,11 @@ namespace nCine
 
 	bool MainApplication::EnablePlayStationExtendedSupport(bool enable)
 	{
-#if defined(WITH_SDL3)
-		// SDL3 merged the per-controller HIDAPI rumble hints into SDL_HINT_JOYSTICK_ENHANCED_REPORTS
+#if defined(SDL_HINT_JOYSTICK_ENHANCED_REPORTS)
+		// SDL 3.2 merged the per-controller HIDAPI rumble hints into this one
 		SDL_SetHint(SDL_HINT_JOYSTICK_ENHANCED_REPORTS, enable ? "1" : "0");
 		return true;
-#elif defined(WITH_SDL2)
+#elif defined(WITH_SDL2) || defined(WITH_SDL3)
 		SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, enable ? "1" : "0");
 		// SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE inherits value from SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE
 		//SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, enable ? "1" : "0");
@@ -950,7 +950,9 @@ namespace nCine
 			}, url.data(), url.size());
 			return true;
 #elif (defined(WITH_SDL2) || defined(WITH_SDL3))
-#	if SDL_VERSION_ATLEAST(2, 0, 14)
+#	if defined(WITH_SDL3)
+			return SDL_OpenURL(String::nullTerminatedView(url).data());
+#	elif SDL_VERSION_ATLEAST(2, 0, 14)
 			return SDL_OpenURL(String::nullTerminatedView(url).data()) == 0;
 #	endif
 #endif

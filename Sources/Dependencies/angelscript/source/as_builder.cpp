@@ -2040,7 +2040,8 @@ int asCBuilder::ValidateVirtualProperty(asCScriptFunction *func)
 	// It is allowed to have a real property of the same name, in which case the virtual property hides the real one.
 	int r;
 	if( func->objectType )
-		r = CheckNameConflictMember(func->objectType, func->name.SubString(4).AddressOf(), 0, 0, true, true);
+		// Death™: the application can register a method of the same name too, `length()` next to `length`
+		r = CheckNameConflictMember(func->objectType, func->name.SubString(4).AddressOf(), 0, 0, func->funcType != asFUNC_SYSTEM, true);
 	else
 		r = CheckNameConflict(func->name.SubString(4).AddressOf(), 0, 0, func->nameSpace, true, true, false);
 	if( r < 0 )

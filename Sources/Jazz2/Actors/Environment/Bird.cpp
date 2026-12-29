@@ -266,9 +266,10 @@ namespace Jazz2::Actors::Environment
 						break;
 					}
 				}
+				// One enemy is enough
+				return false;
 			}
 			return true;
 		});
-
 	}
 }

@@ -79,7 +79,7 @@ namespace Jazz2::Actors::Enemies
 			std::weak_ptr<Witch> _owner;
 			float _time;
 
-			void FollowNearestPlayer();
+			void FollowNearestPlayer(float timeMult);
 		};
 #endif
 

@@ -3328,19 +3328,19 @@ static const void *const dispatch_table[256] = {
 			m_regs.stackPointer      = l_sp;
 			m_regs.stackFramePointer = l_fp;
 
-			// Update ref counter for object types that require it
-			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) )
-			{
-				// Release previous object held by destination pointer
-				if( *d != 0 && beh->release )
-					m_engine->CallObjectMethod(*d, beh->release);
-				// Increase ref counter of wanted object
-				if( s != 0 && beh->addref )
-					m_engine->CallObjectMethod(s, beh->addref);
-			}
+			// Death™: the previous object is released last, its destructor may use the destination
+			void *prev = *d;
+
+			// Increase ref counter of wanted object, for object types that require it
+			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) && s != 0 && beh->addref )
+				m_engine->CallObjectMethod(s, beh->addref);
 
 			// Set the new object in the destination
 			*d = s;
+
+			// Release previous object held by destination pointer
+			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) && prev != 0 && beh->release )
+				m_engine->CallObjectMethod(prev, beh->release);
 		}
 		l_bc += 1+AS_PTR_SIZE;
 		NEXT_INSTRUCTION();
@@ -4643,19 +4643,19 @@ static const void *const dispatch_table[256] = {
 			m_regs.stackPointer      = l_sp;
 			m_regs.stackFramePointer = l_fp;
 
-			// Update ref counter for object types that require it
-			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) )
-			{
-				// Release previous object held by destination pointer
-				if( *d != 0 && beh->release )
-					m_engine->CallObjectMethod(*d, beh->release);
-				// Increase ref counter of wanted object
-				if( s != 0 && beh->addref )
-					m_engine->CallObjectMethod(s, beh->addref);
-			}
+			// Death™: the previous object is released last, its destructor may use the destination
+			void *prev = *d;
+
+			// Increase ref counter of wanted object, for object types that require it
+			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) && s != 0 && beh->addref )
+				m_engine->CallObjectMethod(s, beh->addref);
 
 			// Set the new object in the destination
 			*d = s;
+
+			// Release previous object held by destination pointer
+			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) && prev != 0 && beh->release )
+				m_engine->CallObjectMethod(prev, beh->release);
 		}
 		l_bc += 1+AS_PTR_SIZE;
 		NEXT_INSTRUCTION();

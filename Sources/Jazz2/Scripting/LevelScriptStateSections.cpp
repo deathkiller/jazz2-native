@@ -124,6 +124,69 @@ namespace Jazz2::Scripting
 			}
 		}
 
+		// The settings of the level scripts change while it's played, and once, so nothing else would set them again
+		struct SettingsState {
+			std::int32_t WaterInteraction, WaterLighting, WaterLayer, Echo, NextDifficulty, EnforcedLighting;
+			float WaterChangeSpeed;
+			Vector3f WaterColorTop, WaterColorBottom;
+			bool WarpsTransmuteCoins, DelayGeneratedCrateOrigins, PlayersStickToSlopes, SugarRushAllowed;
+			SmallVector<std::pair<std::uint32_t, String>, 0> HelpStrings;
+		};
+
+		void PersistSettings(StateArchive& ar, SettingsState& settings)
+		{
+			for (std::int32_t* value : { &settings.WaterInteraction, &settings.WaterLighting, &settings.WaterLayer, &settings.Echo,
+				&settings.NextDifficulty, &settings.EnforcedLighting }) {
+				ar.VariableInt32(*value);
+			}
+			ar.ValueAsLE(settings.WaterChangeSpeed);
+			for (Vector3f* color : { &settings.WaterColorTop, &settings.WaterColorBottom }) {
+				ar.ValueAsLE(color->X);
+				ar.ValueAsLE(color->Y);
+				ar.ValueAsLE(color->Z);
+			}
+			ar.Flags8(settings.WarpsTransmuteCoins, settings.DelayGeneratedCrateOrigins, settings.PlayersStickToSlopes, settings.SugarRushAllowed);
+			std::uint32_t count = std::uint32_t(settings.HelpStrings.size());
+			ar.Count(count, 2);
+			if (ar.IsLoading()) {
+				settings.HelpStrings.resize(count);
+			}
+			for (auto& [index, text] : settings.HelpStrings) {
+				ar.VariableUint32(index);
+				std::uint32_t size = std::uint32_t(text.size());
+				ar.Count(size);
+				if (ar.IsLoading()) {
+					text = String(NoInit, size);
+				}
+				ar.Bytes(text.data(), size);
+			}
+		}
+
+		// A mapping of the colors of sprites (`jjSpriteModeSetMapping()`), a byte for each index and with a palette 3 for each color
+		struct SpriteMappingEntry {
+			std::uint8_t Index;
+			bool HasPalette;
+			std::uint8_t Indices[256];
+			std::uint8_t Colors[256 * 3];
+		};
+
+		void PersistSpriteMappings(StateArchive& ar, SmallVectorImpl<SpriteMappingEntry>& mappings)
+		{
+			std::uint32_t count = std::uint32_t(mappings.size());
+			ar.Count(count, 2 + sizeof(SpriteMappingEntry::Indices));
+			if (ar.IsLoading()) {
+				mappings.resize(count);
+			}
+			for (SpriteMappingEntry& mapping : mappings) {
+				ar.Value(mapping.Index);
+				ar.Bool(mapping.HasPalette);
+				ar.Bytes(mapping.Indices, sizeof(mapping.Indices));
+				if (mapping.HasPalette) {
+					ar.Bytes(mapping.Colors, sizeof(mapping.Colors));
+				}
+			}
+		}
+
 		struct TileMaskEntry {
 			std::int32_t TileId;
 			// A bit for each pixel, row after row, the lowest bit first
@@ -491,13 +554,15 @@ namespace Jazz2::Scripting
 		SmallVector<TileImageEntry, 0> TileImages;
 		SmallVector<TileMaskEntry, 0> TileMasks;
 		SmallVector<CameraEntry, 0> Cameras;
+		SettingsState Settings;
+		SmallVector<SpriteMappingEntry, 0> SpriteMappings;
 		AnimationLayoutState AnimationLayout;
 		AnimationEntriesState AnimationEntries;
 		ScriptStateRestorer Globals;
 	};
 
 	LevelScriptLoader::StateSession::Sections::Sections(asIScriptModule* module, IScriptStateMapper* mapper)
-		: Present(0), GameFrames(0.0f), NextTick(0), EnabledCallbacks{}, BossAreaActivated(false), VerticalSplitscreen(false), Layers{}, AnimationLayout{}, AnimationEntries{}, Globals(module, mapper)
+		: Present(0), GameFrames(0.0f), NextTick(0), EnabledCallbacks{}, BossAreaActivated(false), VerticalSplitscreen(false), Layers{}, Settings{}, AnimationLayout{}, AnimationEntries{}, Globals(module, mapper)
 	{
 	}
 
@@ -552,7 +617,7 @@ namespace Jazz2::Scripting
 	void LevelScriptLoader::StateSession::Sections::PersistEventWrites(StateArchive& ar, SmallVectorImpl<EventWriteEntry>& writes)
 	{
 		std::uint32_t count = std::uint32_t(writes.size());
-		ar.Count(count, 4 + sizeof(EventWrite::Params));
+		ar.Count(count, 5 + sizeof(EventWrite::Params));
 		if (ar.IsLoading()) {
 			writes.resize(count);
 		}
@@ -561,6 +626,10 @@ namespace Jazz2::Scripting
 			ar.ValueAsLE<std::uint16_t>(entry.Write.Type);
 			ar.VariableUint32(entry.Write.Flags);
 			ar.Bytes(entry.Write.Params, sizeof(entry.Write.Params));
+			ar.Bool(entry.Write.IsInCheckpoint);
+			if (ar.IsLoading()) {
+				entry.Write.IsActive = false;
+			}
 		}
 	}
 
@@ -824,6 +893,43 @@ namespace Jazz2::Scripting
 		bool verticalSplitscreen = loader._verticalSplitscreen;
 		write(Section::Flags, [&](StateArchive& ar) { ar.Flags8(bossAreaActivated, verticalSplitscreen); });
 
+		SettingsState settings = {};
+		settings.WaterInteraction = loader.waterInteraction;
+		settings.WaterLighting = loader.waterLightMode;
+		settings.WaterLayer = loader._waterLayer;
+		settings.Echo = loader.levelEcho;
+		settings.NextDifficulty = loader.DifficultyForNextLevel;
+		settings.EnforcedLighting = loader.enforceAmbientLighting;
+		settings.WaterChangeSpeed = levelHandler->_waterChangeSpeed;
+		settings.WaterColorTop = levelHandler->_waterColorTop;
+		settings.WaterColorBottom = levelHandler->_waterColorBottom;
+		settings.WarpsTransmuteCoins = loader.warpsTransmuteCoins;
+		settings.DelayGeneratedCrateOrigins = loader.delayGeneratedCrateOrigins;
+		settings.PlayersStickToSlopes = loader.playersStickToSlopes;
+		settings.SugarRushAllowed = loader.g_levelHasFood;
+		for (auto& [index, text] : loader._helpStringWrites) {
+			settings.HelpStrings.emplace_back(index, text);
+		}
+		write(Section::Settings, [&](StateArchive& ar) { PersistSettings(ar, settings); });
+
+		SmallVector<SpriteMappingEntry, 0> spriteMappings;
+		for (std::int32_t i = 0; loader._spriteModeMappings != nullptr && i < 256; i++) {
+			const SpriteModeMapping& mapping = loader._spriteModeMappings[i];
+			if (!mapping.Used) {
+				continue;
+			}
+			SpriteMappingEntry& entry = spriteMappings.emplace_back();
+			entry.Index = std::uint8_t(i);
+			entry.HasPalette = mapping.HasPalette;
+			std::memcpy(entry.Indices, mapping.Indices, sizeof(entry.Indices));
+			for (std::int32_t j = 0; j < 256; j++) {
+				entry.Colors[j * 3] = mapping.Colors[j].red;
+				entry.Colors[j * 3 + 1] = mapping.Colors[j].green;
+				entry.Colors[j * 3 + 2] = mapping.Colors[j].blue;
+			}
+		}
+		write(Section::SpriteMappings, [&](StateArchive& ar) { PersistSpriteMappings(ar, spriteMappings); });
+
 		// The particles in use, `jjParticles`
 		SmallVector<ParticleEntry, 0> particles;
 		for (std::int32_t i = 0; loader._particles != nullptr && i < MaxParticles; i++) {
@@ -988,6 +1094,8 @@ namespace Jazz2::Scripting
 			case Section::AnimationEntries: PersistAnimationEntries(ar, sections.AnimationEntries, data.data()); break;
 			case Section::TileMasks: PersistTileMasks(ar, sections.TileMasks); break;
 			case Section::Cameras: PersistCameras(ar, sections.Cameras); break;
+			case Section::Settings: PersistSettings(ar, sections.Settings); break;
+			case Section::SpriteMappings: PersistSpriteMappings(ar, sections.SpriteMappings); break;
 			default:
 				// Of a later version, it's left out
 				return true;
@@ -1010,6 +1118,7 @@ namespace Jazz2::Scripting
 			loader._lastElapsedFrames = levelHandler->_elapsedFrames;
 			loader._rolledBackFrames = sections.GameFrames - loader._lastElapsedFrames;
 			loader._onLevelUpdateLastFrame = sections.NextTick;
+			loader._scriptTick = sections.NextTick - 1;
 		}
 		bool animationLayoutKept = true;
 		if (sections.Has(Section::ScriptLoads) || sections.Has(Section::AnimationLayout)) {
@@ -1062,6 +1171,42 @@ namespace Jazz2::Scripting
 		if (sections.Has(Section::Flags)) {
 			loader._bossAreaActivated = sections.BossAreaActivated;
 			loader._verticalSplitscreen = sections.VerticalSplitscreen;
+		}
+		if (sections.Has(Section::Settings)) {
+			const SettingsState& settings = sections.Settings;
+			loader.waterInteraction = settings.WaterInteraction;
+			loader.waterLightMode = settings.WaterLighting;
+			if (loader._waterLayer != settings.WaterLayer) {
+				loader._waterLayer = settings.WaterLayer;
+				loader._waterLayerPending = true;
+			}
+			loader.levelEcho = settings.Echo;
+			levelHandler->SetSfxEcho(settings.Echo > 0 ? 1.0f : 0.0f);
+			loader.DifficultyForNextLevel = settings.NextDifficulty;
+			loader.enforceAmbientLighting = settings.EnforcedLighting;
+			levelHandler->_waterChangeSpeed = settings.WaterChangeSpeed;
+			loader.SetWaterColors(settings.WaterColorTop, settings.WaterColorBottom);
+			loader.warpsTransmuteCoins = settings.WarpsTransmuteCoins;
+			loader.delayGeneratedCrateOrigins = settings.DelayGeneratedCrateOrigins;
+			loader.playersStickToSlopes = settings.PlayersStickToSlopes;
+			loader.g_levelHasFood = settings.SugarRushAllowed;
+			for (const auto& [index, text] : settings.HelpStrings) {
+				loader.SetHelpString(index, text);
+			}
+		}
+		if (sections.Has(Section::SpriteMappings)) {
+			for (const SpriteMappingEntry& entry : sections.SpriteMappings) {
+				SpriteModeMapping& mapping = loader.GetSpriteModeMapping(entry.Index);
+				ReleaseMappingPalette(mapping);
+				mapping.Used = true;
+				mapping.HasPalette = entry.HasPalette;
+				std::memcpy(mapping.Indices, entry.Indices, sizeof(mapping.Indices));
+				for (std::int32_t i = 0; entry.HasPalette && i < 256; i++) {
+					mapping.Colors[i].red = entry.Colors[i * 3];
+					mapping.Colors[i].green = entry.Colors[i * 3 + 1];
+					mapping.Colors[i].blue = entry.Colors[i * 3 + 2];
+				}
+			}
 		}
 		if (sections.Has(Section::Particles)) {
 			// The particles of the level made already are replaced by those of the state
@@ -1356,7 +1501,12 @@ namespace Jazz2::Scripting
 	bool LevelScriptLoader::RestoreState(ArrayView<const std::uint8_t> state, ArrayView<const std::weak_ptr<Actors::ActorBase>> restoredActors)
 	{
 		StateSession session(*this, false);
-		return session.Restore(state, restoredActors);
+		if (!session.Restore(state, restoredActors)) {
+			return false;
+		}
+		// The state is from after the level began
+		_levelBeginDone = true;
+		return true;
 	}
 
 	void LevelScriptLoader::LoadAnimSet(Legacy::jjANIMSET& set, std::uint32_t fileSetID, StringView filename, std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite)

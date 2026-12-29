@@ -107,7 +107,8 @@ namespace Jazz2::Multiplayer::GameModes
 			return;
 		}
 		auto* carrier = ctx.FindPlayerByIndex(_carrierIndex);
-		if (carrier == nullptr || ctx.IsSpectating(carrier) || carrier->GetHealth() <= 0) {
+		if (carrier == nullptr || ctx.IsSpectating(carrier) || carrier->GetHealth() <= 0 || !HasFlag(ctx, carrier, PlayerModeFlags::CarriesFlag)) {
+			// The host takes the flag from a player who starts again as another character
 			ReturnFlag(ctx);
 			return;
 		}

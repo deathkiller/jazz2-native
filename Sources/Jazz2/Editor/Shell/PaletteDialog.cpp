@@ -799,6 +799,13 @@ namespace Jazz2::Editor
 
 	namespace
 	{
+		// Whether a tile set is drawn through a palette of the level, `AlternatePalette` says which one
+		bool UsesAdditionalPalettes(const Formats::ExtraTileSetRecord& tileSet)
+		{
+			constexpr std::uint8_t UsesPalette = (Formats::ExtraTileSetRecord::Remapped | Formats::ExtraTileSetRecord::TrueColor);
+			return ((tileSet.Flags & UsesPalette) == UsesPalette);
+		}
+
 		// How many layers are drawn through an additional palette, by their renderer or as a textured layer
 		std::int32_t CountAdditionalPaletteUsers(IEditorContext& session, std::int32_t index)
 		{
@@ -836,11 +843,23 @@ namespace Jazz2::Editor
 		{
 			// The layers drawn through the palettes after it keep theirs, those drawn through it are drawn as they are
 			// TRANSLATORS: Name of an undo step in the history, an additional palette of the level was removed
-			bool removed = session.RecordSnapshotStep(_x("editor", "Remove palette"), SnapshotParts::Properties | SnapshotParts::Layers, [index](LevelDocument& document) {
+			bool removed = session.RecordSnapshotStep(_x("editor", "Remove palette"), SnapshotParts::Properties | SnapshotParts::Layers | SnapshotParts::TileSets, [index](LevelDocument& document) {
 				if (index < 0 || index >= std::int32_t(document.AdditionalPalettes.size())) {
 					return false;
 				}
 				document.AdditionalPalettes.erase(document.AdditionalPalettes.begin() + index);
+				for (Formats::ExtraTileSetRecord& tileSet : document.ExtraTileSets) {
+					if (!UsesAdditionalPalettes(tileSet)) {
+						continue;
+					}
+					if (tileSet.AlternatePalette > index) {
+						tileSet.AlternatePalette--;
+					} else if (tileSet.AlternatePalette == index) {
+						// In its own palette then
+						tileSet.Flags &= ~Formats::ExtraTileSetRecord::Remapped;
+						tileSet.AlternatePalette = 0;
+					}
+				}
 				for (DocumentLayer& layer : document.Layers) {
 					Formats::LayerRecord& record = layer.Record;
 					if (record.RendererType == std::uint8_t(Tiles::LayerRendererType::PaletteMapping)) {
@@ -858,7 +877,7 @@ namespace Jazz2::Editor
 					}
 				}
 				return true;
-			}, DocumentChangeKind::Palette | DocumentChangeKind::LayerProperties);
+			}, DocumentChangeKind::Palette | DocumentChangeKind::LayerProperties | DocumentChangeKind::TileSets);
 			if (removed) {
 				EditedPaletteIndex() = std::min(index, std::int32_t(session.GetDocument().AdditionalPalettes.size()) - 1);
 			}
@@ -933,7 +952,15 @@ namespace Jazz2::Editor
 					return (count == 0 ? String(_x("editor", "The level has no additional palettes - layers drawn through one keep their colors whatever happens to this one"))
 						: String(_fnx("editor", "The level has {} additional palette", "The level has {} additional palettes", count, count)));
 				}
-				std::int32_t count = CountAdditionalPaletteUsers(*s, EditedPaletteIndex());
+				std::int32_t index = EditedPaletteIndex();
+				std::int32_t count = CountAdditionalPaletteUsers(*s, index);
+				if (count == 0) {
+					for (const Formats::ExtraTileSetRecord& tileSet : s->GetDocument().ExtraTileSets) {
+						if (UsesAdditionalPalettes(tileSet) && tileSet.AlternatePalette == index) {
+							return String(_x("editor", "A tile set is drawn through it"));
+						}
+					}
+				}
 				return (count == 0 ? String(_x("editor", "No layer is drawn through it")) : String(_fnx("editor", "{} layer is drawn through it", "{} layers are drawn through it", count, count)));
 			};
 		}

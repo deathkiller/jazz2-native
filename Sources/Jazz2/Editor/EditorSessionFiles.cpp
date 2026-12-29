@@ -41,6 +41,11 @@ namespace Jazz2::Editor
 		return _files->SaveAsFile(path, move);
 	}
 
+	String EditorSession::GetUnsavedScript() const
+	{
+		return _files->GetUnsavedScript();
+	}
+
 	bool EditorSession::CanSaveInPlace() const
 	{
 		return _files->CanSaveInPlace();
@@ -83,13 +88,38 @@ namespace Jazz2::Editor
 #endif
 	}
 
-	void EditorSession::ReloadTileSet(StringView name)
+	bool EditorSession::ReloadTileSet(StringView name)
 	{
+		// The other program may still be writing it, the level couldn't be shown without it
+		Formats::TileSetData tileSet;
+		{
+			auto s = fs::Open(ContentTileSetLibrary::FindTileSetFile(name), FileAccess::Read);
+			if (!s->IsValid() || !Formats::TileSetFile::Read(*s, tileSet)) {
+				ShowMessage(_x("editor", "The tile set can't be read"));
+				return false;
+			}
+		}
+
+		std::int32_t cleared = 0;
 		InvalidateTileSet(name);
+		if (StringUtils::equalsIgnoreCase(name, _document.Properties.DefaultTileSet) && _document.DefaultTileCount != tileSet.TileCount) {
+			// Tiles of the extra tile sets are numbered after its tiles, and an undo can't change the file back
+			LevelDocument::OverrideRefs overrides = _document.CaptureOverrideRefs();
+			Function<bool(TileRef&)> remap = [](TileRef&) { return true; };
+			_document.DefaultTileCount = tileSet.TileCount;
+			cleared = _document.RemapTiles(overrides, remap);
+			_document.FitTileIdSpace();
+			_history->Clear();
+			_history->MarkDirty();
+		}
 		_tileLod->Invalidate();
 		_maskOverlay->Invalidate();
 		RebuildRuntime();
 		RememberAppliedOverrides();
+		if (cleared > 0) {
+			ShowMessage(_fnx("editor", "{} tile that isn't in the tile sets anymore was cleared", "{} tiles that aren't in the tile sets anymore were cleared", cleared, cleared));
+		}
+		return true;
 	}
 
 	void EditorSession::StoreViewState()

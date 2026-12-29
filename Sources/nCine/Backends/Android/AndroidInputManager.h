@@ -92,8 +92,8 @@ namespace nCine::Backends
 		static constexpr unsigned int MaxNameLength = 256;
 		/** @brief Maximum number of buttons, covering all `AKEYCODE_BUTTON_*` plus `AKEYCODE_BACK` */
 		static constexpr int MaxButtons = AKEYCODE_ESCAPE - AKEYCODE_BUTTON_A + 1;
-		static constexpr int MaxAxes = 10;
 		static constexpr int NumAxesToMap = 12;
+		static constexpr int MaxAxes = NumAxesToMap;
 		static const int AxesToMap[NumAxesToMap];
 
 		int _deviceId;

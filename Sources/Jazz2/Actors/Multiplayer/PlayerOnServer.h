@@ -54,6 +54,8 @@ namespace Jazz2::Actors::Multiplayer
 		bool _bumpInitialized;
 		/** @brief Whether sugar rush was active when it was last sent to the peers, to only resync on change */
 		bool _sugarRushLastSent;
+		/** @brief Sprite mode the clients know, see @ref Scripting::LevelScriptLoader::GetPlayerSpriteMode() */
+		std::int32_t _spriteModeLastSent;
 		/** @brief Gems the next hit takes in Treasure Hunt, as the weapon of the shot says (see @ref WeaponOptions::GemsLost) */
 		std::int32_t _gemsLostOnHit;
 		/** @brief Health the player gets when it's back from the current death, 0 for all of it */

@@ -20,7 +20,7 @@ namespace Jazz2::Actors::Weapons
 	CustomShot::CustomShot()
 		: _slot(WeaponType::Blaster), _basedOn(WeaponType::Blaster), _pierceLeft(0), _bouncesLeft(0),
 			_baseStrength(0), _lookStep(0.0f), _particleSpawnTime(0.0f),
-			_farPoint(Vector2f::Zero), _direction(1.0f, 0.0f), _detonated(false), _bubbleInWater(false), _isBubble(false),
+			_farPoint(Vector2f::Zero), _direction(1.0f, 0.0f), _detonated(false), _exploded(false), _bubbleInWater(false), _isBubble(false),
 			_altSprite(false), _flipX(false)
 	{
 	}
@@ -543,7 +543,16 @@ namespace Jazz2::Actors::Weapons
 
 	bool CustomShot::OnPerish(ActorBase* collider)
 	{
+		if (_exploded) {
+			// The objects around end the shot too, as by a direct hit
+			return true;
+		}
+		_exploded = true;
+
 		if (_options.AreaRadius > 0.0f) {
+			// They're hit by the blast, not by the shot
+			std::int32_t strength = _strength;
+			_strength = _options.AreaStrength;
 			_levelHandler->FindCollisionActorsByRadius(_pos.X, _pos.Y, _options.AreaRadius, [this](ActorBase* actor) {
 				if (actor == this) {
 					return true;
@@ -564,6 +573,7 @@ namespace Jazz2::Actors::Weapons
 				}
 				return true;
 			});
+			_strength = strength;
 
 			auto* tiles = _levelHandler->TileMap();
 			if (tiles != nullptr && _options.AreaStrength > 0) {

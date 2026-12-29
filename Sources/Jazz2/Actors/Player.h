@@ -241,6 +241,11 @@ namespace Jazz2::Actors
 			return (_sugarRushLeft > 0.0f);
 		}
 
+		/** @brief Returns `true` if a level script draws the player without its name or made it invisible */
+		bool IsNameHiddenByScript() const {
+			return _scriptHidesName;
+		}
+
 		/** @brief Returns `true` if the player can jump */
 		bool CanJump() const;
 		/** @brief Returns `true` if the player can bread solid objects */
@@ -260,6 +265,8 @@ namespace Jazz2::Actors
 		 * made of warps is seamless, as in the original.
 		 */
 		bool TryUseWarp(std::uint32_t warpId, bool fast, std::int32_t cost, Vector2f& target);
+		/** @brief Returns `true` while the player disappears into a warp or appears from it */
+		bool IsWarping() const;
 		/** @brief Returns `true` if a buttstomp is still in its start transition */
 		bool IsButtstompStarting() const;
 		/** @brief Returns `true` if the player runs into a frozen @p target fast enough to break it */
@@ -1527,6 +1534,9 @@ namespace Jazz2::Actors
 		bool _scriptHidesShield : 1;
 		bool _scriptHidesTrail : 1;
 		bool _scriptHidesSugarRush : 1;
+		bool _scriptHidesName : 1;
+		// A script killed the player by setting its health, which costs no life
+		bool _keepsLifeOnDeath : 1;
 #endif
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
@@ -1596,6 +1606,8 @@ namespace Jazz2::Actors
 		void EndHold();
 		/** @brief Ends active damaging move */
 		void EndDamagingMove();
+		// Drops the wind-up of an uppercut or a sidekick without starting the move
+		void CancelSpecialMoveWindUp();
 
 		/** @brief Fires currently equipped weapon, returns `true` if it fired in the shooting pose (see @ref IsFiredInShootingPose()) */
 		virtual bool FireCurrentWeapon(WeaponType weaponType);

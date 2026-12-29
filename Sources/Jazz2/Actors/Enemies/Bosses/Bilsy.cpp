@@ -35,7 +35,8 @@ namespace Jazz2::Actors::Bosses
 		_originPos = _pos;
 		_scoreValue = 3000;
 
-		SetState(ActorState::ApplyGravitation, false);
+		// It can't be hit before the fight
+		SetState(ActorState::ApplyGravitation | ActorState::CollideWithOtherActors, false);
 
 		switch (_theme) {
 			case 0:
@@ -55,6 +56,7 @@ namespace Jazz2::Actors::Bosses
 	bool Bilsy::OnActivatedBoss()
 	{
 		SetHealthByDifficulty(120);
+		SetState(ActorState::CollideWithOtherActors, true);
 
 		// Measured in JJ2+: it stands on the floor below where the level puts it
 		OnUpdateHitbox();

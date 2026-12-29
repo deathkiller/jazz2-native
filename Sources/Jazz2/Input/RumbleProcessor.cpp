@@ -1,9 +1,9 @@
 #include "RumbleProcessor.h"
-#include "ControlScheme.h"
 #include "../PreferencesCache.h"
 #include "../../nCine/Application.h"
 #include "../../nCine/Base/FrameTimer.h"
 #include "../../nCine/Input/IInputManager.h"
+#include "../../nCine/Input/JoyMapping.h"
 
 using namespace nCine;
 
@@ -26,7 +26,7 @@ namespace Jazz2::Input
 		}
 
 		auto& inputManager = theApplication().GetInputManager();
-		for (std::int32_t j = 0; j < ControlScheme::MaxConnectedGamepads; j++) {
+		for (std::int32_t j = 0; j < JoyMapping::MaxNumJoysticks; j++) {
 			inputManager.JoystickRumble(j, 0.0f, 0.0f, 0);
 			inputManager.JoystickRumbleTriggers(j, 0.0f, 0.0f, 0);
 		}
@@ -67,7 +67,7 @@ namespace Jazz2::Input
 			return;
 		}
 
-		for (std::int32_t j = 0; j < ControlScheme::MaxConnectedGamepads; j++) {
+		for (std::int32_t j = 0; j < JoyMapping::MaxNumJoysticks; j++) {
 			if (!inputManager.IsJoyPresent(j)) {
 				// Allow rumble only for connected gamepads
 				for (std::size_t i = 0; i < _activeRumble.size(); i++) {

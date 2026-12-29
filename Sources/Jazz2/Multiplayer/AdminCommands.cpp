@@ -261,6 +261,10 @@ namespace Jazz2::Multiplayer
 			return;
 		}
 
+		if (args.size() > 2 && args.hasPrefix('"') && args.hasSuffix('"')) {
+			args = args.exceptPrefix(1).exceptSuffix(1);
+		}
+
 		auto* administration = _networkManager.GetAdministration();
 		String removed;
 		AccessResult result = administration->Unban(_actor, args, removed);

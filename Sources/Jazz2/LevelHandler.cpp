@@ -79,6 +79,8 @@ namespace Jazz2
 		constexpr std::uint16_t LevelStateVersion = 4;
 		// Flag of a level state left through a secret exit, the secret level returns to it from any level exit
 		constexpr std::uint8_t LevelStateLeftBySecretExit = 0x08;
+		// Flag of a level state whose coins a bonus warp turned into gems
+		constexpr std::uint8_t LevelStateCoinsTransmuted = 0x10;
 
 		void WriteSnapshotString(Stream& dest, StringView value)
 		{
@@ -259,7 +261,7 @@ namespace Jazz2
 #if defined(WITH_AUDIO)
 			_musicStartDelay(0), _sfxEcho(0.0f),
 #endif
-			_endsAfterBoss(false), _activatingRestoredActors(false), _checkpointSnapshotPending(false), _pressedKeys(ValueInit, (std::size_t)Keys::Count),
+			_gamepadCount(0), _endsAfterBoss(false), _activatingRestoredActors(false), _checkpointSnapshotPending(false), _pressedKeys(ValueInit, (std::size_t)Keys::Count),
 			_overrideActions(0), _overrideMovement(0.0f, 0.0f)
 #if defined(WITH_ADMIN_PANEL)
 			, _wasInputTaken(false)
@@ -684,9 +686,10 @@ namespace Jazz2
 		// How close the feet must be to the other player's head to count as standing/landing on it
 		constexpr float StandThreshold = 6.0f;
 
-		// Only grab onto another player while falling or already resting, never while moving up (jumping off)
+		// Only grab onto another player while falling or already resting, never while moving up (jumping off), a flying or
+		// swimming one would stick to it
 		Vector2f speed = player->GetSpeed();
-		if (speed.Y < -0.1f) {
+		if (speed.Y < -0.1f || player->CanMoveVertically()) {
 			return nullptr;
 		}
 
@@ -697,7 +700,7 @@ namespace Jazz2
 		// Treat the other player as a one-way platform: stand on it if our feet are at (or about to cross) its head
 		// this frame, with enough horizontal overlap that we're really on top of it (not just brushing its side).
 		for (auto* other : _players) {
-			if (other == player || other->GetPlayerType() == PlayerType::Spectate) {
+			if (other == player || other->GetPlayerType() == PlayerType::Spectate || other->GetHealth() <= 0) {
 				continue;
 			}
 			const AABBf& o = other->AABBInner;
@@ -849,7 +852,7 @@ namespace Jazz2
 
 #if defined(WITH_AUDIO)
 		if (!_musicCurrentPath.empty() && !IsSandbox()) {
-			_music = ContentResolver::Get().GetMusic(_musicCurrentPath);
+			_music = ContentResolver::Get().GetMusic(_musicCurrentPath, _levelName);
 			if (_music != nullptr) {
 				_music->SetLooping(true);
 				_music->SetGain(PreferencesCache::MasterVolume * PreferencesCache::MusicVolume);
@@ -1158,7 +1161,13 @@ namespace Jazz2
 			UpdatePressedActions();
 
 			bool isGamepad;
-			if DEATH_UNLIKELY(PlayerActionHit(nullptr, PlayerAction::Menu)) {
+			// Every player here can open the menu, by its own gamepad too
+			bool menuHit = false;
+			std::int32_t inputCount = std::clamp<std::int32_t>((std::int32_t)_players.size(), 1, ControlScheme::MaxSupportedPlayers);
+			for (std::int32_t i = 0; i < inputCount; i++) {
+				menuHit |= ((_playerInputs[i].PressedActions & ~_playerInputs[i].PressedActionsLast & (1ull << (std::int32_t)PlayerAction::Menu)) != 0);
+			}
+			if DEATH_UNLIKELY(menuHit) {
 				if (_console->IsVisible()) {
 					HideConsole();
 				} else if (_nextLevelType == ExitType::None) {
@@ -1566,7 +1575,8 @@ namespace Jazz2
 
 		// A limited view is at least as wide as the viewports, which are known only now (a restored level is limited before)
 		if (!_players.empty() && _tileMap != nullptr && (_levelBounds.X != 0 || _levelBounds.W != _tileMap->GetLevelBounds().X)) {
-			LimitCameraView(_players[0], _players[0]->GetPos(), _levelBounds.X, _levelBounds.W);
+			// Only the views of this machine, the limit itself stays as it is
+			LevelHandler::LimitCameraView(_players[0], _players[0]->GetPos(), _levelBounds.X, _levelBounds.W);
 		}
 
 		// Viewports must be registered in reverse order (registered later = drawn earlier). The scene pass composites
@@ -2131,6 +2141,11 @@ namespace Jazz2
 		}
 	}
 
+	void LevelHandler::HandleScriptLevelChange(ExitType exitType, StringView nextLevel)
+	{
+		BeginLevelChange(nullptr, exitType, nextLevel);
+	}
+
 	bool LevelHandler::CanTakeLevelExit(ExitType exitType, StringView nextLevel) const
 	{
 		if (_completedSpecialLevels.empty() || ReturnsFromSecretLevel(exitType)) {
@@ -2290,6 +2305,11 @@ namespace Jazz2
 		if (IsLocalSession()) {
 			_eventMap->CreateCheckpointForRollback();
 			_tileMap->CreateCheckpointForRollback();
+#if defined(WITH_ANGELSCRIPT)
+			if (_scripts != nullptr) {
+				_scripts->OnCheckpointCreated();
+			}
+#endif
 			// The checkpoint is activated in the middle of the frame, actors are stored once they're all updated
 			_checkpointSnapshotPending = true;
 		}
@@ -2315,10 +2335,13 @@ namespace Jazz2
 				}
 			}
 
-			bool bossDefeated = false;
+			bool bossDefeated = false, bossFromEvent = false;
+			Vector2i bossTile;
 			if (_activeBoss != nullptr && _activeBoss->GetState(Actors::ActorState::IsDestroyed)) {
 				_activeBoss->OnDeactivatedBoss();
 				bossDefeated = _activeBoss->IsDefeated();
+				bossFromEvent = _activeBoss->GetState(Actors::ActorState::IsCreatedFromEventMap);
+				bossTile = _activeBoss->_originTile;
 				_activeBoss = nullptr;
 			}
 
@@ -2329,8 +2352,9 @@ namespace Jazz2
 			RestoreCheckpointSnapshot();
 
 			if (bossDefeated) {
-				// A boss defeated before the checkpoint doesn't come back, nothing else would end the level then
-				_endsAfterBoss = true;
+				// A boss defeated before the checkpoint doesn't come back, nothing else would end the level then, one defeated
+				// after it has its event again and is spawned later
+				_endsAfterBoss = !(bossFromEvent && _eventMap->HasEventByPosition(bossTile.X, bossTile.Y));
 				for (const auto& actor : _actors) {
 					if (!actor->GetState(Actors::ActorState::IsDestroyed) && runtime_cast<Actors::Bosses::BossBase>(actor) != nullptr) {
 						_endsAfterBoss = false;
@@ -2414,7 +2438,9 @@ namespace Jazz2
 
 	void LevelHandler::HandleCreateEffect(const Effects::EffectEvent& e)
 	{
-		if (auto* effects = GetEffects()) {
+		// Those of far players would take the place of the ones that are seen on a server
+		auto* effects = GetEffects();
+		if (effects != nullptr && IsNearView(e.Pos)) {
 			effects->Spawn(e);
 		}
 	}
@@ -2593,7 +2619,14 @@ namespace Jazz2
 
 		std::int32_t joyIdx = ControlScheme::GetGamepadForPlayer(player->GetPlayerIndex());
 		if (joyIdx >= 0) {
-			_rumble.ExecuteEffect(joyIdx, it->second);
+			// The bindings refer to mapped gamepads in order (see UpdatePressedActions()), not to joystick IDs
+			auto& input = theApplication().GetInputManager();
+			for (std::int32_t i = 0; i < JoyMapping::MaxNumJoysticks; i++) {
+				if (input.IsJoyMapped(i) && joyIdx-- == 0) {
+					_rumble.ExecuteEffect(i, it->second);
+					break;
+				}
+			}
 		}
 #endif
 	}
@@ -2625,7 +2658,7 @@ namespace Jazz2
 
 		// The boss is stored with the other objects in the middle of its fight, which goes on with it, a defeated one only ends the level
 		Actors::Bosses::BossBase* boss = _activeBoss.get();
-		if (boss != nullptr && boss->IsDefeated() && !boss->CountsDownDeath()) {
+		if (_endsAfterBoss || (_nextLevelType & ExitType::TypeMask) == ExitType::Boss || (boss != nullptr && boss->IsDefeated() && !boss->CountsDownDeath())) {
 			dest.WriteValue<std::uint8_t>(2);
 		} else if (boss != nullptr && !boss->GetState(Actors::ActorState::IsDestroyed) && boss->GetHealth() > 0) {
 			dest.WriteValue<std::uint8_t>(1);
@@ -2868,6 +2901,7 @@ namespace Jazz2
 		dest.WriteValueAsLE<float>(_waterLevelTarget);
 		dest.WriteValue<std::uint8_t>((std::uint8_t)_weatherType);
 		dest.WriteValue<std::uint8_t>(_weatherIntensity);
+		dest.WriteValue<std::uint8_t>(_coinsTransmuted ? 1 : 0);
 		Actors::ActorStateContext context(this);
 		SerializeActorsToStream(dest, true, context);
 		AssignSnapshotData(_checkpointSnapshot, dest);
@@ -2880,6 +2914,7 @@ namespace Jazz2
 		_waterLevelTarget = src.ReadValueAsLE<float>();
 		_weatherType = (WeatherType)src.ReadValue<std::uint8_t>();
 		_weatherIntensity = src.ReadValue<std::uint8_t>();
+		_coinsTransmuted = (src.ReadValue<std::uint8_t>() != 0);
 		Actors::ActorStateContext context(this);
 		InitializeActorsFromStream(src, context);
 	}
@@ -3169,6 +3204,7 @@ namespace Jazz2
 		if (_cheatsUsed) flags |= 0x02;
 		if (_checkpointCreated) flags |= 0x04;
 		if (secretExit) flags |= LevelStateLeftBySecretExit;
+		if (_coinsTransmuted) flags |= LevelStateCoinsTransmuted;
 		dest.WriteValue<std::uint8_t>(flags);
 		dest.WriteValueAsLE<float>(_elapsedFrames);
 		dest.WriteValueAsLE<float>(_checkpointFrames);
@@ -3244,6 +3280,7 @@ namespace Jazz2
 		_isReforged = levelInit.IsReforged;
 		_cheatsUsed = (levelInit.CheatsUsed || (flags & 0x02) != 0);
 		_checkpointCreated = ((flags & 0x04) != 0);
+		_coinsTransmuted = ((flags & LevelStateCoinsTransmuted) != 0);
 		float elapsedFrames = src.ReadValueAsLE<float>();
 		_checkpointFrames = src.ReadValueAsLE<float>();
 		float waterLevel = src.ReadValueAsLE<float>();
@@ -3384,6 +3421,18 @@ namespace Jazz2
 		// The level was left after it began, onLevelBegin() won't run again, see ProcessEvents()
 		if (_checkpointCreated) {
 			ApplyPendingScriptState();
+#if defined(WITH_ANGELSCRIPT)
+			if (_scripts != nullptr) {
+				_scripts->OnLevelResumed();
+			}
+#endif
+		}
+
+		for (Actors::ActorBase* player : _players) {
+			if (player->_health <= 0 && player->_renderer.IsDrawEnabled()) {
+				// Saved while it was dying, the death starts again, because only its end respawns the player
+				player->OnPerish(nullptr);
+			}
 		}
 
 		return true;
@@ -3415,6 +3464,16 @@ namespace Jazz2
 			));
 			AddActor(iceBlock);
 		}
+	}
+
+	Actors::Player* LevelHandler::GetPlayerOfView(const Viewport* view) const
+	{
+		for (const auto& viewport : _assignedViewports) {
+			if (viewport->_view.get() == view) {
+				return runtime_cast<Actors::Player>(viewport->_targetActor);
+			}
+		}
+		return nullptr;
 	}
 
 #if defined(TILEMAP_LAYER_EFFECTS)
@@ -3590,6 +3649,7 @@ namespace Jazz2
 				_tileMap->CreateCheckpointForRollback();
 #if defined(WITH_ANGELSCRIPT)
 				if (_scripts != nullptr) {
+					_scripts->OnCheckpointCreated();
 					_scripts->OnLevelBegin();
 				}
 #endif
@@ -3851,6 +3911,10 @@ namespace Jazz2
 			}
 			if (actor->GetState(Actors::ActorState::IsDestroyed)) {
 				BeforeActorDestroyed(actor);
+				if (actor == _activeBoss.get()) {
+					// It's held until the level ends, but it must not go on fighting (a mounted copter is kept by its rider instead)
+					actor->SetParent(nullptr);
+				}
 				if (actor->_collisionProxyID != Collisions::NullNode) {
 					_collisions.DestroyProxy(actor->_collisionProxyID);
 					actor->_collisionProxyID = Collisions::NullNode;
@@ -3896,6 +3960,10 @@ namespace Jazz2
 				if (((actorA->GetState() | actorB->GetState()) & (Actors::ActorState::CollideWithOtherActors | Actors::ActorState::IsDestroyed)) != Actors::ActorState::CollideWithOtherActors) {
 					return;
 				}
+				// One of them is enough, but the body of a player touches nothing
+				if (IsBodyOfPlayer(actorA) || IsBodyOfPlayer(actorB)) {
+					return;
+				}
 
 				// The swept tests catch the pair that a fast object skipped over between two frames, which
 				// the plain overlap test at the end positions cannot see (a spring or another small object
@@ -3911,6 +3979,10 @@ namespace Jazz2
 						actorB->OnHandleCollision(actorA);
 					}
 				}
+			}
+
+			static bool IsBodyOfPlayer(Actors::ActorBase* actor) {
+				return (!actor->GetState(Actors::ActorState::CollideWithOtherActors) && runtime_cast<Actors::Player>(actor) != nullptr);
 			}
 		};
 		UpdatePairsHelper helper;
@@ -4171,7 +4243,7 @@ namespace Jazz2
 		}
 
 		if (!path.empty()) {
-			_music = ContentResolver::Get().GetMusic(path);
+			_music = ContentResolver::Get().GetMusic(path, _levelName);
 			if (_music != nullptr) {
 				_music->SetLooping(true);
 				_music->SetGain(PreferencesCache::MasterVolume * PreferencesCache::MusicVolume);
@@ -4205,6 +4277,11 @@ namespace Jazz2
 				joyStates[joyStatesCount++] = &input.GetJoyMappedState(i);
 			}
 		}
+		if (joyStatesCount < _gamepadCount && _assignedViewports.size() > 1 && _pauseMenu == nullptr && IsPausable()) {
+			// The gamepads are taken in order, so the next one would control the player who lost theirs
+			PauseGame();
+		}
+		_gamepadCount = joyStatesCount;
 
 #if defined(WITH_ADMIN_PANEL)
 		// The game goes on, but the players do nothing meanwhile

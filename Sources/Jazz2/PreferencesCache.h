@@ -755,6 +755,7 @@ namespace Jazz2
 		static bool _logFileOverridden;
 #endif
 
+		static BoolOptions GetBoolOptions();
 		static void TryLoadPreferredLanguage();
 #if defined(WITH_MULTIPLAYER)
 		// Creates missing identities and derives the unique IDs from them, returns `true` if any was created

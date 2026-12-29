@@ -394,21 +394,21 @@ namespace Jazz2::Multiplayer
 			-   In Race, the time the remaining players get to finish after the first one does, **0** ends the round as soon as the first player finishes
 			-   In other modes, the time a round gets when it runs out of time without a winner, in most modes the HUD then shows the score that wins it
 			-   Omit it (or set it to **-1**) and the game mode decides: **60** seconds in Race and Team Race, no overtime everywhere else
-			-   Give it explicitly and that value applies in every mode
+			-   Give it explicitly and that value applies in every mode but the Capture The Flag and Treasure Hunt ones, which have no overtime
 		-   @cpp "PlayerLives" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Number of lives of every player, 1-100 (default is **5**, Last Rabbit Standing modes)
 			-   In Team Last Rabbit Standing, the most lives a player can have
 		-   @cpp "TeamLives" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Number of lives of every team, 1-100 (default is **30**, Team Last Rabbit Standing)
 		-   @cpp "MaxTeamPlayersWithLives" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Maximum number of players of a team that can have lives at once, 1-32 (default is **16**, Team Last Rabbit Standing)
 		-   @cpp "LateJoinersCanPlay" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players who join a running round can play (default is **false**)
-			-   Otherwise they're out in Last Rabbit Standing modes and zombies in Pestilence
+			-   Otherwise they're out in Last Rabbit Standing modes and zombies in Pestilence, in Last Rabbit Standing they can play only while more than 3 players have lives left
 		-   @cpp "ResetAllTeams" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether all teams start over after a capture in Death Capture The Flag or a point in Jailbreak, otherwise only the losing ones (default is **true**)
 		-   @cpp "AmplifyDamage" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether every shot does 1 more heart of damage (default is **false**)
 			-   Battle, Team Battle, Roast Tag, Pestilence and the Last Rabbit Standing modes also turn it on in overtime
-		-   @cpp "AllowPassing" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether an injured player passes the flag (Capture The Flag modes, Flag Run) or the gems (Head Hunters) to a nearby teammate with full health (default is **false**)
+		-   @cpp "AllowPassing" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether an injured player passes the flag (Flag Run) or the gems (Head Hunters) to a nearby teammate with full health (default is **false**)
 		-   @cpp "FlagPickupCooldownSecs" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Time after (re)spawning in which a player can't pick up a flag, in seconds (default is **5** seconds)
 		-   @cpp "ExtraDroppedGems" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Number of gems a roasted player drops on top of the carried ones, 1-10 (default is **1**, Head Hunters)
 		-   @cpp "TransferDroppedGems" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether the dropped gems go straight to the attacker (default is **false**, Head Hunters)
-		-   @cpp "PunishSelfDeaths" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether every death by own fault costs a point, also on spikes or by an enemy, and in team modes a point of the team (default is **false**)
+		-   @cpp "PunishSelfDeaths" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether every death by own fault costs a point, also on spikes or by an enemy, and a point of the team in Team Battle and Death Capture The Flag (default is **false**)
 			-   Regardless of it, a pit costs an own roast in every mode but Cooperation and the ones with lives, a player without any comes back with 1 health in Battle, Roast Tag and Pestilence, as does one whose team has no points in Team Battle
 		-   @cpp "SelfDeathCostsTeamPoint" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether such a death costs the own team a point, otherwise the other teams gain one (default is **true**)
 		-   @cpp "FriendlyFireCostsTeamPoint" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether roasting a teammate with @cpp "FriendlyFire" @ce costs the own team a point, otherwise the other teams gain one (default is **false**)
@@ -487,6 +487,8 @@ namespace Jazz2::Multiplayer
 		String ServerPassword;
 		/** @brief Welcome message displayed to players upon joining */
 		String WelcomeMessage;
+		/** @brief Welcome message with variables, empty if it was changed only in the running configuration */
+		String WelcomeMessageFormat;
 		/** @brief Maximum number of players allowed to join */
 		std::uint32_t MaxPlayerCount;
 		/** @brief Minimum number of players to start a round */

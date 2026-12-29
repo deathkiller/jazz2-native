@@ -93,8 +93,11 @@ namespace Jazz2::Actors::Weapons
 	{
 		std::int32_t n = GetMovementSubstepCount(timeMult);
 		TileCollisionParams params = { TileDestructType::Weapon, _speed.Y >= 0.0f, WeaponType::Freezer, _strength };
-		for (std::int32_t i = 0; i < n; i++) {
+		for (std::int32_t i = 0; i < n && _health > 0; i++) {
 			TryMovement(timeMult / n, params);
+		}
+		if (_health <= 0) {
+			return;
 		}
 
 		ShotBase::OnUpdate(timeMult);

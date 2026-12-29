@@ -72,8 +72,9 @@ namespace Jazz2::Multiplayer::GameModes
 			}
 		}
 
-		// While a team has no free player (except at the end of a round) the jails stay open, then for 10 more seconds
-		if (_releaseTimeLeft <= 0.0f && !AllTeamsHavePlayers(ctx, true)) {
+		// While only one team has a free player (except at the end of a round) the jails stay open, then for 10 more seconds,
+		// also if there's nobody in a team. More teams go on against each other, the last one with a free player scores.
+		if (_releaseTimeLeft <= 0.0f && (!AllTeamsHavePlayers(ctx) || CountFreeTeams(ctx) <= 1)) {
 			if (_openTimeLeft <= 0.0f) {
 				ctx.SetTrigger(ReleaseTrigger, true);
 			}
@@ -130,6 +131,16 @@ namespace Jazz2::Multiplayer::GameModes
 					_lastFreeTime[team] = 0.0f;
 				}
 			}
+		}
+	}
+
+	void JailbreakMode::OnPlayerSpawned(IGameModeContext& ctx, Actors::Player* player)
+	{
+		// The start positions are in the jail, whoever joins a running round there waits with the others. A player who died is
+		// moved there only after this.
+		std::uint8_t team = ctx.GetPlayerState(player).Team;
+		if (_releaseTimeLeft <= 0.0f && team < MaxTeamCount && !HasFlag(ctx, player, PlayerModeFlags::Jailed) && IsInJail(team, ctx.GetRespawnPos(player))) {
+			JailPlayer(ctx, player);
 		}
 	}
 
@@ -346,7 +357,8 @@ namespace Jazz2::Multiplayer::GameModes
 			}
 		}
 
-		if (jailedTeams == 0) {
+		if (jailedTeams == 0 || freeTeams > 1) {
+			// The last free team wins
 			return;
 		}
 
@@ -370,19 +382,27 @@ namespace Jazz2::Multiplayer::GameModes
 		ctx.SyncTeamScores();
 	}
 
-	bool JailbreakMode::AllTeamsHavePlayers(IGameModeContext& ctx, bool freeOnly)
+	bool JailbreakMode::AllTeamsHavePlayers(IGameModeContext& ctx)
 	{
 		std::uint8_t teamCount = ctx.GetTeamCount();
 		for (std::uint8_t team = 0; team < teamCount; team++) {
-			std::int32_t count = ctx.CountPlayersWithRole(PlayerModeFlags::None, team);
-			if (freeOnly) {
-				count -= ctx.CountPlayersWithRole(PlayerModeFlags::Jailed, team);
-			}
-			if (count <= 0) {
+			if (ctx.CountPlayersWithRole(PlayerModeFlags::None, team) <= 0) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	std::int32_t JailbreakMode::CountFreeTeams(IGameModeContext& ctx)
+	{
+		std::int32_t count = 0;
+		std::uint8_t teamCount = ctx.GetTeamCount();
+		for (std::uint8_t team = 0; team < teamCount; team++) {
+			if (ctx.CountPlayersWithRole(PlayerModeFlags::None, team) > ctx.CountPlayersWithRole(PlayerModeFlags::Jailed, team)) {
+				count++;
+			}
+		}
+		return count;
 	}
 }
 

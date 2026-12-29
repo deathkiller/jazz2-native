@@ -822,8 +822,10 @@ namespace Jazz2::Rendering
 		float viewCenterY = lerp(_cameraViewCenterY, focusPos.Y, centerOnTarget);
 		const auto alignView = [](float pos) { return (PreferencesCache::UnalignedViewport ? pos : floorFast(pos)); };
 		_centerOnTargetOffset = Vector2f::Zero;
+		Vector2f fixedPos = _viewBounds.Center();
 		if (_viewBounds.W > halfWorld.X * 2.0f) {
 			const float minX = _viewBounds.X + halfWorld.X, maxX = _viewBounds.X + _viewBounds.W - halfWorld.X;
+			fixedPos.X = std::clamp(_cameraFixedPos.X, minX, maxX);
 			const float cameraX = std::clamp(focusPos.X + roundFast(lookAhead.X), minX, maxX);
 			_cameraPos.X = alignView(cameraX + _shakeOffset.X + _legacyQuakeShown.X);
 			_centerOnTargetOffset.X = alignView(std::clamp(focusPos.X, minX, maxX)) - alignView(cameraX);
@@ -832,6 +834,7 @@ namespace Jazz2::Rendering
 		}
 		if (_viewBounds.H > halfWorld.Y * 2.0f) {
 			const float minY = _viewBounds.Y + halfWorld.Y - 1.0f, maxY = _viewBounds.Y + _viewBounds.H - halfWorld.Y - 2.0f;
+			fixedPos.Y = std::clamp(_cameraFixedPos.Y, minY, maxY);
 			// The vertical anchor is off the player by whole pixels too - floored on its own while it eases back onto the
 			// player, it stepped in other frames than the player did, which shook by a pixel on a moving platform
 			const float cameraY = std::clamp(focusPos.Y + roundFast(viewCenterY - focusPos.Y + lookAhead.Y), minY, maxY);
@@ -845,15 +848,15 @@ namespace Jazz2::Rendering
 			_centerOnTargetOffset = Vector2f::Zero;
 		}
 
-		// A script may fix the camera on an axis (cameraFreeze() of JJ2+), not kept in the level there, and the view doesn't
+		// A script may fix the camera on an axis (cameraFreeze() of JJ2+), it stays in the level there too, and the view doesn't
 		// move onto the player for the wheel either. It's followed underneath all the same, so letting go of the camera
 		// eases back to where it would be by then.
 		if (_cameraFixedX) {
-			_cameraPos.X = alignView(_cameraFixedPos.X + _shakeOffset.X);
+			_cameraPos.X = alignView(fixedPos.X + _shakeOffset.X);
 			_centerOnTargetOffset.X = 0.0f;
 		}
 		if (_cameraFixedY) {
-			_cameraPos.Y = alignView(_cameraFixedPos.Y + _shakeOffset.Y);
+			_cameraPos.Y = alignView(fixedPos.Y + _shakeOffset.Y);
 			_centerOnTargetOffset.Y = 0.0f;
 		}
 		// Getting there, or back onto the player, eased in and out, unless it was instant

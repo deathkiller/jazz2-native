@@ -21,6 +21,7 @@
 #include <Containers/StringView.h>
 #include <IO/PakFile.h>
 #include <IO/Stream.h>
+#include <Threading/Spinlock.h>
 
 #include "../nCine/Graphics/RHI/RhiFwd.h"
 
@@ -590,6 +591,12 @@ namespace Jazz2
 		 * Returns `nullptr` if there is no such tile set.
 		 */
 		std::unique_ptr<Stream> OpenTileSetFile(StringView path);
+		/**
+		 * @brief Returns full path of specified tile set, or an empty string if it cannot be found
+		 *
+		 * A tile set of the original game that wasn't needed by any converted level is converted first.
+		 */
+		String FindTileSet(StringView path);
 		/** @brief Returns `true` if specified level exists */
 		bool LevelExists(StringView levelName);
 		/**
@@ -642,8 +649,14 @@ namespace Jazz2
 		std::optional<Episode> GetEpisode(StringView name, bool withImages = false);
 		/** @brief Returns specified episode by full path */
 		std::optional<Episode> GetEpisodeByPath(StringView path, bool withImages = false);
-		/** @brief Loads specified music */
-		std::unique_ptr<AudioStreamPlayer> GetMusic(StringView path);
+		/** @brief Loads specified music, see @ref FindMusic() */
+		std::unique_ptr<AudioStreamPlayer> GetMusic(StringView path, StringView levelName = {});
+		/**
+		 * @brief Returns full path of specified music, or an empty string if it cannot be found
+		 *
+		 * If the level belongs to a level pack, the files of the pack go before the ones of the game.
+		 */
+		String FindMusic(StringView path, StringView levelName = {});
 		/** @brief Returns specified font type */
 		UI::Font* GetFont(FontType fontType);
 		/** @brief Returns specified precompiled shader */
@@ -918,7 +931,9 @@ namespace Jazz2
 		std::int32_t _retainedResources = 0;
 		std::unique_ptr<UI::Font> _fonts[(std::int32_t)FontType::Count];
 		std::unique_ptr<Shader> _precompiledShaders[(std::int32_t)PrecompiledShader::Count];
-		SmallVector<std::unique_ptr<PakFile>> _mountedPaks;
+		// Also the thread that converts the original files mounts the packages
+		Threading::Spinlock _mountedPaksLock;
+		SmallVector<std::shared_ptr<PakFile>> _mountedPaks;
 		// Number of leading entries in _mountedPaks that come from the user "Content" directory
 		std::size_t _userPakCount = 0;
 		// Index of the first entry in _mountedPaks that comes from the "Cache" directory

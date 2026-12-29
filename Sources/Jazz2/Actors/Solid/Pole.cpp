@@ -15,6 +15,15 @@ namespace Jazz2::Actors::Solid
 	{
 	}
 
+	Pole::~Pole()
+	{
+		if (_levelHandler != nullptr) {
+			for (auto* player : _levelHandler->GetPlayers()) {
+				player->CancelCarryingObject(this);
+			}
+		}
+	}
+
 	void Pole::Preload(const ActorActivationDetails& details)
 	{
 		std::uint8_t theme = details.Params[0];

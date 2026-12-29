@@ -3,6 +3,7 @@
 #include "Sound.h"
 #include "Internal.h"
 
+#include "../../Actors/Player.h"
 #include "../../Compatibility/AnimSetMapping.h"
 #include "../../PreferencesCache.h"
 
@@ -27,12 +28,20 @@ namespace Jazz2::Scripting
 			return false;
 		}
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		if (!forceReload && StringUtils::equalsIgnoreCase(fs::GetFileName(filename), fs::GetFileName(_this->_levelHandler->_musicDefaultPath))) {
+		if (!forceReload && StringUtils::equalsIgnoreCase(fs::GetFileName(filename), GetOriginalFileName(fs::GetFileName(_this->_levelHandler->_musicDefaultPath)))) {
 			// The music of the level already, nothing happens and it doesn't count as loaded, as in JJ2+ (scripts load it in every
 			// tick, the music they stopped stays stopped and the tune of a sugar rush plays on)
 			return false;
 		}
-		bool result = _this->_levelHandler->BeginPlayMusic(filename, !temporary, forceReload);
+		auto& resolver = ContentResolver::Get();
+		if (_this->_levelHandler->_musicCurrentPath != filename && !resolver.IsHeadless() &&
+			resolver.FindMusic(filename, _this->_levelHandler->GetLevelName()).empty()) {
+			// The current one plays on, as in JJ2+
+			return false;
+		}
+		// The clients run most of the script themselves, the server tells them only of the music of the rest
+		bool result = (_this->IsRunningOnServerOnly() ? _this->_levelHandler->BeginPlayMusic(filename, !temporary, forceReload)
+			: _this->_levelHandler->LevelHandler::BeginPlayMusic(filename, !temporary, forceReload));
 		// The music that already plays is kept, which counts as success
 		return (result || (_this->_levelHandler->_music != nullptr && _this->_levelHandler->_musicCurrentPath == filename));
 #else
@@ -135,6 +144,39 @@ namespace Jazz2::Scripting
 #endif
 	}
 
+	void LevelScriptLoader::PlayPrioritySample(std::int32_t sampleId)
+	{
+		// A bit more than half of the view of a player
+		constexpr float MaxDistance = 640.0f;
+
+		if (_inRemoteCallback) {
+			// The client of the player calls the function too
+			return;
+		}
+		if (IsReplicatingEffects()) {
+			Vector2f pos = Vector2f(_effectObject->xPos, _effectObject->yPos);
+			bool isHeardHere = (_standInPlayer == nullptr);
+			if (_standsInForEveryone) {
+				isHeardHere = false;
+				for (auto* player : _levelHandler->_players) {
+					isHeardHere |= (IsLocalPlayer(player) && (player->GetPos() - pos).Length() < MaxDistance);
+				}
+			}
+			if (_standsInForEveryone || _standInPlayer != nullptr) {
+				MemoryStream data(16);
+				data.WriteValue<std::uint8_t>(std::uint8_t(RemoteEffect::PrioritySample));
+				data.WriteValueAsLE<float>(pos.X);
+				data.WriteValueAsLE<float>(pos.Y);
+				data.WriteVariableInt32(sampleId);
+				SendEffectToClients(pos, arrayView(data.GetBuffer(), std::size_t(data.GetSize())), _standsInForEveryone ? nullptr : _standInPlayer);
+			}
+			if (!isHeardHere) {
+				return;
+			}
+		}
+		PlaySample(Vector2f::Zero, sampleId, 63, 0, true);
+	}
+
 	std::int32_t LevelScriptLoader::PlayLoopedSample(const Vector2f& pos, std::int32_t sampleId, std::int32_t channel, std::int32_t volume, std::int32_t frequency)
 	{
 #if defined(WITH_AUDIO)
@@ -217,9 +259,8 @@ namespace Jazz2::Scripting
 		return owner->PlayLoopedSample(Vector2f(xPixel, yPixel), sample, channel, volume, frequency);
 	}
 	void playPrioritySample(std::int32_t sample) {
-		// Priority samples play non-positionally (relative to the listener) at full volume
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		owner->PlaySample(Vector2f(0.0f, 0.0f), sample, 63, 0, true);
+		owner->PlayPrioritySample(sample);
 	}
 	bool isSampleLoaded(std::int32_t sample) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();

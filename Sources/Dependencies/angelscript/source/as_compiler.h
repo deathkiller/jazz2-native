@@ -311,6 +311,8 @@ protected:
 	int       CompileFormatCall(asCScriptNode *field, asCScriptNode *specNode, asCExprContext *value, asCExprContext *ctx);
 	asCString GetFormatStringText(asCScriptNode *part, bool trimFirstLine, bool trimLastLine);
 	int       CompileMixinCall(asCScriptNode *node, const asCString &name, asCObjectType *objectType, asCExprContext *ctx);
+	// Death™: keeps an object alive while it's copied, see as_compiler.cpp
+	void      HoldObject(asCExprContext *object, asCExprContext *ctx);
 	int  CompileFunctionCall(asCScriptNode *node, asCExprContext *out, asCObjectType *objectType, bool objIsConst, const asCString &scope = "");
 	int  CompileConstructCall(asCScriptNode *node, asCExprContext *out);
 	int  CompileConversion(asCScriptNode *node, asCExprContext *out);

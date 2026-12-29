@@ -105,6 +105,16 @@ namespace Jazz2::Scripting
 			return;
 		}
 
+		if (_isLevelRestored && !_restoredEvents.contains(x + y * size.X)) {
+			const auto& tile = eventMap->GetEventTile(x, y);
+			EventWrite& restored = _restoredEvents[x + y * size.X];
+			restored.Type = tile.Event;
+			restored.Flags = tile.EventFlags;
+			std::memcpy(restored.Params, tile.EventParams, sizeof(restored.Params));
+			restored.IsActive = tile.IsEventActive;
+			restored.IsInCheckpoint = false;
+		}
+
 		Compatibility::ConversionResult converted = GetEventTranslator().FromOriginal(eventId, eventWord >> Legacy::EventTranslator::ParamsShift);
 		// As the converter keeps them, see GetOriginalEvent()
 		Compatibility::EventConverter::KeepOriginalParams(converted.Type, converted.Params, eventWord >> Legacy::EventTranslator::ParamsShift);
@@ -127,6 +137,15 @@ namespace Jazz2::Scripting
 		kept.Type = converted.Type;
 		kept.Flags = flags;
 		std::memcpy(kept.Params, converted.Params, sizeof(kept.Params));
+		kept.IsActive = ((eventWord & Legacy::EventTranslator::ActiveBit) != 0);
+		kept.IsInCheckpoint = false;
+	}
+
+	void LevelScriptLoader::OnCheckpointCreated()
+	{
+		for (auto& [position, write] : _eventWrites) {
+			write.IsInCheckpoint = true;
+		}
 	}
 
 	void LevelScriptLoader::ReapplyEventWrites()
@@ -138,6 +157,10 @@ namespace Jazz2::Scripting
 		Vector2i size = eventMap->GetSize();
 
 		for (auto& [position, write] : _eventWrites) {
+			if (write.IsInCheckpoint) {
+				// It came back with the checkpoint, or it was collected before that
+				continue;
+			}
 			std::int32_t x = position % size.X;
 			std::int32_t y = position / size.X;
 			eventMap->StoreTileEvent(x, y, write.Type, write.Flags, write.Params);
@@ -153,7 +176,7 @@ namespace Jazz2::Scripting
 				continue;
 			}
 			auto it = _eventWrites.find(originTile.X + originTile.Y * size.X);
-			if (it == _eventWrites.end()) {
+			if (it == _eventWrites.end() || it->second.IsInCheckpoint) {
 				continue;
 			}
 			if (it->second.Type == actor->GetSpawnEventType() &&

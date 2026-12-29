@@ -1840,7 +1840,7 @@ namespace Jazz2::UI::Windows
 	{
 		char buffer[32];
 		std::int32_t length = std::snprintf(buffer, sizeof(buffer), "%.*f", Decimals, value);
-		return String(buffer, std::size_t(std::max<std::int32_t>(length, 0)));
+		return String(buffer, std::size_t(std::clamp<std::int32_t>(length, 0, sizeof(buffer) - 1)));
 	}
 
 	Rectf ResizeEdges::GetHitBounds(const Rectf& bounds, float scale)

@@ -49,10 +49,12 @@ namespace Jazz2::Scripting
 		struct jjCANVAS;
 		class jjPLAYER;
 		struct jjPLAYERDRAW;
+		class ScriptLegacyObject;
 		class ScriptObjectHost;
 		class EventTranslator;
 		class ScriptWorldCanvas;
 		class ScriptLayerCanvas;
+		struct WorldDrawCounts;
 	}
 
 	/**
@@ -132,7 +134,18 @@ namespace Jazz2::Scripting
 		Helicopter,		/**< `helicopter` */
 		SuckerTube,		/**< `suckerTube()` */
 		Invisibility,	/**< `invisibility` */
-		NoclipMode		/**< `noclipMode` */
+		NoclipMode,		/**< `noclipMode` */
+		NoFire,			/**< `noFire` */
+		FireDelay,		/**< `fastfire`, the delay itself (the count of fast fires is an upgrade of the blaster) */
+		JumpStrength,	/**< `jumpStrength` */
+		DoubleJumpCount,	/**< `doubleJumpCount` */
+		OriginalCharacter,	/**< `charOrig` */
+		Food,			/**< `food` */
+		Coins,			/**< `coins` */
+		RedGems,		/**< `gems[GEM::RED]` */
+		GreenGems,		/**< `gems[GEM::GREEN]` */
+		BlueGems,		/**< `gems[GEM::BLUE]` */
+		PurpleGems		/**< `gems[GEM::PURPLE]` */
 	};
 
 	/**
@@ -183,6 +196,8 @@ namespace Jazz2::Scripting
 		std::int32_t Angle;
 		/** @brief Curvature of a vine */
 		std::int32_t Curvature;
+		/** @brief Only player that sees it, as scripts know it, -1 for everybody, set by @ref LevelScriptLoader::RecordObjectDraw() */
+		std::int8_t PlayerID;
 		/** @brief Text */
 		String Text;
 	};
@@ -198,8 +213,10 @@ namespace Jazz2::Scripting
 		friend class Legacy::jjPAL;
 		friend class Legacy::jjLAYER;
 		friend class Legacy::jjTILE;
+		friend class Legacy::jjANIMSET;
 		friend class Legacy::jjPIXELMAP;
 		friend class Legacy::jjCOLORMAP;
+		friend class Legacy::ScriptLegacyObject;
 		friend class Legacy::ScriptObjectHost;
 		friend class PlayerScriptSandbox;
 
@@ -280,6 +297,13 @@ namespace Jazz2::Scripting
 		 * Loads and caches the sample on first use. Returns the player, or `nullptr` if the sample couldn't be played.
 		 */
 		std::shared_ptr<AudioBufferPlayer> PlaySample(const Vector2f& pos, std::int32_t sampleId, std::int32_t volume, std::int32_t frequency, bool sourceRelative);
+		/**
+		 * @brief Plays a sample at full volume without a position, as `jjSamplePriority()`
+		 *
+		 * If only the server runs the script, the sample plays where it would in JJ2+: on the machine of the player the object
+		 * works with, a behavior of an object is heard by everybody near it.
+		 */
+		void PlayPrioritySample(std::int32_t sampleId);
 		/**
 		 * @brief Keeps a looped sample playing on a channel for this tick, as `jjSampleLooped()`
 		 *
@@ -407,8 +431,14 @@ namespace Jazz2::Scripting
 		ObjectDrawList* BeginObjectDraws(Actors::ActorBase* actor);
 		/** @brief Ends recording what the scripts draw for the object, the draws are relative to where it is now */
 		void EndObjectDraws(Actors::ActorBase* actor, ObjectDrawList* previous);
-		/** @brief Drops what was recorded since @ref BeginObjectDraws(), another tick of the object runs */
-		void RestartObjectDraws();
+		/**
+		 * @brief Drops what was recorded since @ref BeginObjectDraws(), another tick of the object runs
+		 *
+		 * Also what it drew into the level since @ref GetWorldDrawCounts() returned @p counts, a frame shows only the last tick.
+		 */
+		void RestartObjectDraws(const Legacy::WorldDrawCounts& counts);
+		/** @brief Returns how much the scripts drew into the level in this frame so far */
+		Legacy::WorldDrawCounts GetWorldDrawCounts() const;
 		/** @brief Returns `true` while the scripts draw for an object whose draws are recorded */
 		bool IsRecordingObjectDraws() const {
 			return (_recordingDraws != nullptr);
@@ -494,6 +524,59 @@ namespace Jazz2::Scripting
 			return (_recordsObjectDraws && _effectObject != nullptr && !_effectObject->_scriptedBullet && !_effectObject->_replica &&
 				!_effectObject->_mirrored);
 		}
+		/** @brief Returns `true` while a script runs that only the server runs, what it changes in the level goes to the clients then */
+		bool IsRunningOnServerOnly() const {
+			return (_inRemoteCallback || IsReplicatingEffects());
+		}
+		/**
+		 * @brief Makes the server stand in for the machine of a player of a client while it exists
+		 *
+		 * JJ2+ runs the objects on the machine of every player, where the scripts tell their player by `isLocal` and
+		 * `jjLocalPlayers[0]`, here only the server runs them. With @p everyone all players are local for them.
+		 */
+		class StandInScope
+		{
+		public:
+			StandInScope(LevelScriptLoader* owner, const jjPLAYER* player, bool everyone = false);
+			~StandInScope();
+
+			StandInScope(const StandInScope&) = delete;
+			StandInScope& operator=(const StandInScope&) = delete;
+
+		private:
+			LevelScriptLoader* _owner;
+			Actors::Player* _previousPlayer;
+			bool _previousEveryone;
+
+			void Refresh();
+		};
+		/** @brief Makes the player the one whose callback is running while it exists, see @ref GetHookPlayer() */
+		class HookPlayerScope
+		{
+		public:
+			HookPlayerScope(LevelScriptLoader* owner, jjPLAYER* player)
+				: _owner(owner), _previous(owner->_hookPlayer)
+			{
+				owner->_hookPlayer = player;
+			}
+			~HookPlayerScope()
+			{
+				_owner->_hookPlayer = _previous;
+			}
+
+			HookPlayerScope(const HookPlayerScope&) = delete;
+			HookPlayerScope& operator=(const HookPlayerScope&) = delete;
+
+		private:
+			LevelScriptLoader* _owner;
+			jjPLAYER* _previous;
+		};
+		/** @brief Returns whether the server stands in for the machine of the player now, see @ref StandInScope */
+		bool StandsInFor(const Actors::Player* player) const {
+			return (_standsInForEveryone || (_standInPlayer != nullptr && _standInPlayer == player));
+		}
+		/** @brief Returns the living player nearest to the position, `nullptr` if there's none */
+		Actors::Player* FindNearestPlayer(Vector2f pos) const;
 		/** @brief Tells the clients of a sample a script of an object played, see @ref IsReplicatingEffects() */
 		void ReplicateSample(Vector2f pos, std::int32_t sampleId, std::int32_t volume, std::int32_t frequency);
 		/** @brief Tells the clients of a frame a script of an object burst into particles, see @ref IsReplicatingEffects() */
@@ -514,6 +597,25 @@ namespace Jazz2::Scripting
 		 * Returns `true` if the player was moved, which the server waits for as for a warp.
 		 */
 		bool ApplyRemotePlayerChanges(Stream& src);
+		/**
+		 * @brief On a client, writes what the script changed of the state of the player of this client since the last call
+		 *
+		 * The callbacks of a player run only on its own machine, as in JJ2+, but the server fires its shots and counts its
+		 * health. Returns `false` if there's nothing to tell.
+		 */
+		bool WriteLocalPlayerState(Stream& dest);
+		/**
+		 * @brief On the server, takes over what the script changed on the client of @p player, see @ref WriteLocalPlayerState()
+		 *
+		 * Only what the script of the level can really change there, see @ref PlayerMoves::LocalState.
+		 */
+		void ApplyClientPlayerState(Actors::Player* player, Stream& src);
+		/** @brief Returns `true` if a script made the player invisible, the other machines don't draw it either then */
+		bool IsPlayerInvisible(Actors::Player* player) const;
+		/** @brief Returns the sprite mode a script gave the player and its parameter in the low byte, -1 if the player looks as usual */
+		std::int32_t GetPlayerSpriteMode(Actors::Player* player) const;
+		/** @brief On a client, draws a player of another machine as its script does, see @ref GetPlayerSpriteMode() */
+		void SetRemotePlayerSpriteMode(std::uint32_t playerID, std::int32_t spriteMode);
 		/**
 		 * @brief Returns `true` if the scripts make the weather of the level, the level doesn't draw it then
 		 *
@@ -671,7 +773,7 @@ namespace Jazz2::Scripting
 		 *
 		 * MEDIUM is how the game shows the texts of the level, SMALL is smaller and LARGE bigger.
 		 */
-		void ShowLevelText(StringView text, std::uint32_t size);
+		void ShowLevelText(StringView text, std::uint32_t size, Actors::Player* player = nullptr);
 
 		/**
 		 * @brief Spawns a script-controlled object whose behavior function drives it each frame
@@ -890,12 +992,22 @@ namespace Jazz2::Scripting
 		jjPLAYER* GetPlayerBackingStore(Actors::Player* player);
 		/** @brief Returns script backing store for specified player if it has one, without syncing it */
 		jjPLAYER* FindPlayerBackingStore(Actors::Player* player) const;
-		/** @brief Detaches the backing store of a player whose actor is gone, before it's destroyed */
-		void OnPlayerRemoved(Actors::Player* player);
+		/** @brief Draws the players whose sprite mode only the scripts can draw */
+		void DrawPlayersInSpriteMode();
+		/**
+		 * @brief Detaches the backing store of a player whose actor is gone, before it's destroyed
+		 *
+		 * With @p isLeaving the next player with its number is somebody else, who doesn't look as the scripts made this one.
+		 */
+		void OnPlayerRemoved(Actors::Player* player, bool isLeaving = false);
 		/** @brief Returns script backing store for the player scripts know by the number (see @ref GetScriptPlayerID()) */
 		jjPLAYER* GetPlayerBackingStore(std::int32_t playerID);
 		/** @brief Returns script backing store for the local player of the index, the one for absent players if there is none */
 		jjPLAYER* GetLocalPlayerBackingStore(std::int32_t localIndex);
+		/** @brief Returns script backing store of the player whose callback is running, otherwise of the first local player */
+		jjPLAYER* GetHookPlayer() {
+			return (_hookPlayer != nullptr ? _hookPlayer : GetLocalPlayerBackingStore(0));
+		}
 		/** @brief Returns the number scripts know the player by, the same on every machine of a multiplayer game */
 		std::int32_t GetScriptPlayerID(const Actors::Player* player) const;
 		/** @brief Returns the player scripts know by the number, `nullptr` if it isn't in the level on this machine */
@@ -904,15 +1016,30 @@ namespace Jazz2::Scripting
 		Actors::ActorBase* GetRemotePlayerActor(std::int32_t playerID) const;
 		/** @brief Returns whether the player is played on this machine */
 		bool IsLocalPlayer(const Actors::Player* player) const;
+		/** @brief Returns `true` in online or local cooperation */
+		bool IsCooperation() const;
 		/** @brief Returns count of players played on this machine */
 		std::int32_t GetLocalPlayerCount() const;
 
 		/** @brief Called when a level is loaded */
 		void OnLevelLoad();
-		/** @brief Called when a level begins */
+		/** @brief Called when a level begins, only the first call has an effect */
 		void OnLevelBegin();
+		/** @brief Called when a saved level goes on after it began, the script begins again if its state wasn't restored */
+		void OnLevelResumed();
 		/** @brief Called when a level reloads */
 		void OnLevelReload();
+		/** @brief Called after the level as it is now became what it goes back to, including the events the script wrote */
+		void OnCheckpointCreated();
+		/**
+		 * @brief On a server, called after the level was reset before a round starts
+		 *
+		 * JJ2+ resets nothing then, so the events and triggers the script wrote are written again. The objects it made or
+		 * drives have to stay too, see @ref IsObjectOfScript().
+		 */
+		void OnRoundStarting();
+		/** @brief Returns `true` if the object was made by a script or is driven by one */
+		bool IsObjectOfScript(const Actors::ActorBase* actor) const;
 		/**
 		 * @brief On a client of an online game, called when its player respawns
 		 *
@@ -925,6 +1052,8 @@ namespace Jazz2::Scripting
 		bool OnCheat(StringView cheat);
 		/** @brief Called when the local player says something in the chat (`onLocalChat()`), returns `true` if the script took it, it isn't said then */
 		bool OnLocalChat(StringView text);
+		/** @brief Called when a player of any machine said something in the chat (`onChat()`), players of the server are of client 0 */
+		void OnChat(std::int32_t clientID, StringView text);
 		/** @brief Called when the script of another machine sent data (`onReceive()`), the server is client 0 */
 		void OnReceivePacket(std::int32_t fromClientID, ArrayView<const std::uint8_t> data);
 		/**
@@ -936,8 +1065,16 @@ namespace Jazz2::Scripting
 		void OnReplacing();
 		/** @brief Called when a level updates (on the beginning of each frame) */
 		void OnLevelUpdate(float timeMult);
-		/** @brief Returns the number of the current tick of the scripts of JJ2+, 70 of them in a second (`jjGameTicks`) */
+		/** @brief Returns the number of the last tick of the scripts of JJ2+ in this frame, 70 of them in a second */
 		std::int32_t GetGameTick() const;
+		/** @brief Returns the tick whose callbacks and behaviors are running (`jjGameTicks`), otherwise the last one that ran */
+		std::int32_t GetRunningTick() const {
+			return _scriptTick;
+		}
+		/** @brief Returns `true` if what happened in the tick goes on in the running one, a frame can have a few of them */
+		bool IsRecentTick(std::int32_t tick) const {
+			return (tick >= std::min<std::int32_t>(_scriptTick - 1, _previousFrameTick));
+		}
 		/**
 		 * @brief Returns how many frames ago the tick whose callbacks are running began, 0 outside of them
 		 *
@@ -959,6 +1096,10 @@ namespace Jazz2::Scripting
 		std::int32_t GetNextTick() const {
 			return _onLevelUpdateLastFrame;
 		}
+		/** @brief Returns the first tick that ran, or -1 if none did yet */
+		std::int32_t GetFirstTick() const {
+			return _firstTick;
+		}
 		/**
 		 * @brief Returns the sandbox that repeats the script for a player of another machine, it's created if needed
 		 *
@@ -968,6 +1109,14 @@ namespace Jazz2::Scripting
 		 * Returns `nullptr` if the script can't be repeated, see @ref PlayerScriptSandbox.
 		 */
 		PlayerScriptSandbox* GetPlayerSandbox(Actors::Player* player, std::uint64_t ownerId);
+		/**
+		 * @brief Remembers when the script of a client started, only the first call for each client has an effect
+		 *
+		 * @param ownerId	ID of the client
+		 * @param firstTick	The first tick that ran on the client
+		 * @param nowMs		Current time in milliseconds
+		 */
+		void SetSandboxStart(std::uint64_t ownerId, std::int32_t firstTick, std::uint64_t nowMs);
 		/** @brief Runs all sandboxes for what happened since the last time, must be called once per frame if any is used */
 		void UpdatePlayerSandboxes(std::uint64_t nowMs);
 		/** @brief Adds a packet the server sent to a client to the sandbox of its player, if there is any */
@@ -1002,11 +1151,18 @@ namespace Jazz2::Scripting
 		void OnBeforeScriptCall();
 		/** @brief Called after a script function is called */
 		void OnAfterScriptCall();
+		/** @brief On a client, starts to follow what the script changes of the player, a part of @ref OnBeforeScriptCall() */
+		void BeginPlayerStateReport();
+		/** @brief On a client, takes what the script changed of the player into the next report, a part of @ref OnAfterScriptCall() */
+		void EndPlayerStateReport();
 
 	private:
 		LevelHandler* _levelHandler;
 		asIScriptFunction* _onLevelUpdate;
 		std::int32_t _onLevelUpdateLastFrame;
+		std::int32_t _firstTick;
+		// `jjGameTicks`, the tick whose callbacks and behaviors are running, otherwise the last one that ran
+		std::int32_t _scriptTick;
 		// The elapsed frames of the level as they were last, and the frames the level went back by since (it goes back to
 		// a checkpoint when a player dies), so the ticks of the scripts go on (see GetGameTick())
 		mutable float _lastElapsedFrames = 0.0f;
@@ -1064,13 +1220,30 @@ namespace Jazz2::Scripting
 		HashMap<std::int32_t, asITypeInfo*> _eventTypeToTypeInfo;
 		BitArray _enabledCallbacks;
 		HashMap<std::uint8_t, std::unique_ptr<jjPLAYER>> _playerBackingStore;
+		// On a client, the server is told what the script changes of its player, how many calls of the script are running and
+		// whether the server runs the current one too (see WriteLocalPlayerState())
+		bool _reportsPlayerState;
+		bool _discardsPlayerState;
+		std::int32_t _scriptCallDepth;
+		// See StandInScope
+		Actors::Player* _standInPlayer;
+		bool _standsInForEveryone;
+		// On the server, a callback of a player of a client is running, what it does to the level goes to all clients
+		bool _inRemoteCallback;
 		// See GetPlayerSandbox(), by the index of the player
 		HashMap<std::uint8_t, std::unique_ptr<PlayerScriptSandbox>> _playerSandboxes;
+		// When the script of each client started, it begins with its player
+		struct SandboxStart {
+			std::int32_t Tick;
+			std::uint64_t TimeMs;
+		};
+		HashMap<std::uint64_t, SandboxStart> _sandboxStarts;
 		PlayerScriptSandbox* _activeSandbox = nullptr;
 		Array<std::uint8_t> _sandboxBytecode;
 		std::uint32_t _sandboxRevision = 0;
-		// Time the sandboxes take in a frame on average
+		// Time the sandboxes take in a frame on average, and what those that catch up took in this one, they share it and it isn't counted
 		float _sandboxFrameMs = 0.0f;
+		float _sandboxCatchUpMs = 0.0f;
 		// The script can't be repeated at all, or it takes too long
 		bool _areSandboxesDisabled = false;
 		// On a client, `jjPlayers` of the players of other machines, read from their actors (see jjPLAYER::GetRemoteActor())
@@ -1079,6 +1252,8 @@ namespace Jazz2::Scripting
 		std::int32_t _objectBehaviorDepth = 0;
 		// How many callbacks of a local player are running (`onPlayer()`, `onPlayerInput()`), see CanAddObjects()
 		std::int32_t _localPlayerHookDepth;
+		// The player of such a callback, see GetHookPlayer()
+		jjPLAYER* _hookPlayer;
 		// The callbacks of a tick are running in OnLevelUpdate(), see GetTickLagFrames()
 		bool _inLevelTick;
 		// A frame that took longer is a hitch, the ticks of it aren't caught up further
@@ -1123,8 +1298,9 @@ namespace Jazz2::Scripting
 		};
 		HashMap<std::int32_t, LoopedSample> _loopedSamples;
 		std::int32_t _lastLoopChannel = 0;
-		// Tick of the last level update, a looped sample no script played since then is stopped
+		// Tick of the last level update, a looped sample no script played since then is stopped, and of the one before
 		std::int32_t _loopCheckTick = INT32_MIN;
+		std::int32_t _previousFrameTick = INT32_MIN;
 		// Stops the looped samples no script played since the update of the tick
 		void StopUnusedLoopedSamples(std::int32_t sinceTick);
 
@@ -1148,8 +1324,17 @@ namespace Jazz2::Scripting
 			EventType Type;
 			Actors::ActorState Flags;
 			std::uint8_t Params[16];
+			// Marked as active, so the level makes no object there as long as the one of the script is there
+			bool IsActive;
+			// The last checkpoint has it, with what was collected since the script wrote it
+			bool IsInCheckpoint;
 		};
 		HashMap<std::int32_t, EventWrite> _eventWrites;
+		// Tiles onLevelLoad() writes events to while a saved level is restored, as they were, see OnLevelLoad()
+		HashMap<std::int32_t, EventWrite> _restoredEvents;
+		bool _isLevelRestored;
+		// Triggers scripts wrote, with the last state, see OnRoundStarting()
+		HashMap<std::uint8_t, bool> _triggerWrites;
 		// Writes the events a script wrote again after the level went back to a checkpoint, the objects that came back on
 		// those tiles go
 		void ReapplyEventWrites();
@@ -1183,6 +1368,8 @@ namespace Jazz2::Scripting
 		SmallVector<ScriptLoad, 0> _scriptLoads;
 		// onLevelLoad() ran, what a script loads from then on is recorded
 		bool _levelLoadDone;
+		// onLevelBegin() ran, no tick runs before it
+		bool _levelBeginDone;
 		// Writes and restores the state of the script, see SerializeState()
 		class StateSession;
 
@@ -1258,6 +1445,9 @@ namespace Jazz2::Scripting
 		HashMap<const Actors::ActorBase*, std::unique_ptr<ObjectDrawList>> _objectDraws;
 		ObjectDrawList* _recordingDraws;
 		bool _recordsObjectDraws;
+		// The only player that sees what the script is drawing in the level, -1 for everybody, see DrawPlayerScope
+		std::int8_t _drawPlayerID;
+		struct DrawPlayerScope;
 		// The object whose script runs, see EffectScope
 		Legacy::jjOBJ* _effectObject;
 		// Client: what the scripts of the server drew for the objects, drawn by them in every tick (see SetRemoteObjectDraws())
@@ -1275,7 +1465,8 @@ namespace Jazz2::Scripting
 		enum class RemoteEffect : std::uint8_t {
 			Sample,
 			PixelExplosion,
-			DeathEffect
+			DeathEffect,
+			PrioritySample
 		};
 		FiringBullet _firingBullet = {};
 		// The object ID of each object of the level that has one, an entry of an object that's gone stays until its ID is
@@ -1320,6 +1511,10 @@ namespace Jazz2::Scripting
 		void SpawnWeatherParticles();
 		// Takes the weather the level has now, changed by an area of weather, into the variables of the scripts
 		void PullWeather(bool force = false);
+		// Gives the level the weather the scripts set, the clients are told only of what they don't run themselves
+		void PushWeather(bool forClients);
+		// Everything about the clients is from the previous script once it's reloaded
+		void ResetReloadedSandboxes();
 		// Palette offsets of the sprite modes by the mode (0 for PALSHIFT, 1 for SINGLEHUE) and the parameter, -1 if no row
 		// was free, each holds a reference (see GetSpritePaletteOffset())
 		HashMap<std::uint32_t, std::int32_t> _spritePaletteOffsets;
@@ -1406,8 +1601,8 @@ namespace Jazz2::Scripting
 		void AddRemoteObjectDraws();
 		// Returns the bounds of the frames drawn where the object itself is, `false` if none is
 		bool GetRemoteObjectBounds(const RemoteObjectDraws& entry, Vector2f origin, AABBf& bounds);
-		// Sends an effect to the clients near it, see ReplicateSample()
-		void SendEffectToClients(Vector2f pos, ArrayView<const std::uint8_t> data);
+		// Sends an effect to the clients near it, or only to the one of the player, see ReplicateSample()
+		void SendEffectToClients(Vector2f pos, ArrayView<const std::uint8_t> data, Actors::Player* player = nullptr);
 		// Adds a file the script needs, see GetRequiredFiles()
 		void AddRequiredFile(StringView fileName, StringView fullPath, bool optional);
 		// Returns full path of a file the script names, as the script finds it, empty if it isn't found
@@ -1481,6 +1676,9 @@ namespace Jazz2::Scripting
 			std::int32_t PaletteOffset = -1;
 		};
 		std::unique_ptr<SpriteModeMapping[]> _spriteModeMappings;
+		// Texts of the level a script changed (`jjHelpStrings`)
+		HashMap<std::uint32_t, String> _helpStringWrites;
+		void SetHelpString(std::uint32_t index, const String& text);
 		SpriteModeMapping& GetSpriteModeMapping(std::uint8_t index);
 		// Returns the palette offset sprites of SPRITE::MAPPING are drawn with, see GetSpritePaletteOffset()
 		std::int32_t GetMappingPaletteOffset(std::uint8_t index);
@@ -1584,6 +1782,7 @@ namespace Jazz2::Scripting
 
 		bool warpsTransmuteCoins = true;
 		bool delayGeneratedCrateOrigins = false;
+		bool playersStickToSlopes = true;
 
 		bool g_levelHasFood = false;
 		std::int32_t enforceAmbientLighting = 0;
@@ -1666,6 +1865,10 @@ namespace Jazz2::Scripting
 		static void jjPrint(const String& text, bool timestamp);
 		static void jjDebug(const String& text, bool timestamp);
 		static void jjChat(const String& text, bool teamchat);
+		static bool jjIsValidCheat(const String& text);
+		static bool get_jjFriendlyFire();
+		static CScriptArray* jjPlayersWithClientID(std::int32_t clientID);
+		static asIScriptObject* jjGetPublicInterface(const String& moduleName);
 		// Runs a chat command of JJ2+ a script sent (`jjChat("/...")`) without the slash
 		void ProcessChatCommand(StringView line);
 		static void jjConsole(const String& text, bool sendToAll);

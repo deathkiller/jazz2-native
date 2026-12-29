@@ -38,8 +38,8 @@ namespace Jazz2::Compatibility
 		/** @brief Opens and parses the specified tile set file */
 		bool Open(StringView path, bool strictParser);
 
-		/** @brief Converts the tile set and writes the result to the specified target path */
-		void Convert(StringView targetPath) const;
+		/** @brief Converts the tile set and writes the result to the specified target path, returns `false` if it cannot be written */
+		bool Convert(StringView targetPath) const;
 		/** @brief Copies the converted tile set, the same data the overload above writes */
 		void Convert(Formats::TileSetData& data) const;
 

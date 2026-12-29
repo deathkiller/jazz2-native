@@ -86,8 +86,8 @@ namespace Jazz2::LevelPacks
 		LevelPackLibrary(const LevelPackLibrary&) = delete;
 		LevelPackLibrary& operator=(const LevelPackLibrary&) = delete;
 
-		/** @brief Reads the records of the installed packs again */
-		void Refresh();
+		/** @brief Reads the records of the installed packs again, returns `false` if any of them cannot be read */
+		bool Refresh();
 		/** @brief Returns the installed packs, sorted by title */
 		SmallVector<std::shared_ptr<const LevelPackManifest>, 0> GetPacks();
 		/** @brief Returns an installed pack by its identifier */

@@ -1,10 +1,12 @@
 ﻿#if defined(WITH_ANGELSCRIPT)
 
 #include "RegisterRef.h"
+#include "ScriptLoader.h"
 #include "../../Main.h"
 
 #include <cstring>
 #include <new>
+#include <utility>
 
 namespace Jazz2::Scripting
 {
@@ -69,13 +71,16 @@ namespace Jazz2::Scripting
 	void CScriptHandle::ReleaseHandle()
 	{
 		if (m_ref != nullptr && m_type != nullptr) {
-			asIScriptEngine* engine = m_type->GetEngine();
-			engine->ReleaseScriptObject(m_ref, m_type);
-
-			engine->Release();
-
+			// The destructor of the object may use this handle
+			void* ref = m_ref;
+			asITypeInfo* type = m_type;
 			m_ref = nullptr;
 			m_type = nullptr;
+
+			asIScriptEngine* engine = type->GetEngine();
+			engine->ReleaseScriptObject(ref, type);
+
+			engine->Release();
 		}
 	}
 
@@ -102,7 +107,12 @@ namespace Jazz2::Scripting
 	{
 		if (m_ref == ref) return;
 
-		ReleaseHandle();
+		// The destructor of the previous object can remove this handle from where it's stored, the script still gets a reference to it
+		ScriptMemoryScope memoryScope(m_ref != nullptr);
+		// The previous object is released last, it may be all that holds the new one
+		CScriptHandle previous;
+		std::swap(previous.m_ref, m_ref);
+		std::swap(previous.m_type, m_type);
 
 		m_ref = ref;
 		m_type = type;

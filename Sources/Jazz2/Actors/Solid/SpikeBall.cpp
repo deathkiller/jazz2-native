@@ -5,6 +5,8 @@
 
 #include "../../../nCine/Graphics/RenderQueue.h"
 
+#include <cmath>
+
 namespace Jazz2::Actors::Solid
 {
 	SpikeBall::SpikeBall()
@@ -24,7 +26,8 @@ namespace Jazz2::Actors::Solid
 		std::uint8_t sync = params.GetUint8(0);
 		_isSwing = params.GetBool(3);
 		// The same angle as of a moving platform
-		_phase = ((_isSwing ? 0 : 1) - (std::int32_t)sync) * fPiOver2 - _speed * _levelHandler->GetElapsedFrames();
+		_startPhase = ((_isSwing ? 0 : 1) - (std::int32_t)sync) * fPiOver2;
+		_phase = _startPhase - _speed * _levelHandler->GetElapsedFrames();
 		_shade = params.GetBool(4);
 
 		_originPos = _pos;
@@ -58,7 +61,8 @@ namespace Jazz2::Actors::Solid
 
 	void SpikeBall::OnUpdate(float timeMult)
 	{
-		_phase -= _speed * timeMult;
+		_phase = (_levelHandler->IsServer() ? _phase - _speed * timeMult
+			: float(std::fmod(_startPhase - double(_speed) * _levelHandler->GetElapsedFrames(), double(fTwoPi))));
 		if (_speed > 0.0f) {
 			if (_phase < -fTwoPi) {
 				_phase += fTwoPi;

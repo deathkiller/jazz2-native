@@ -141,12 +141,13 @@ namespace Jazz2::Actors::Enemies
 				return;
 			}
 			_awake = true;
+			_targetIndex = static_cast<std::uint8_t>(nearestIndex);
 		}
 
-		if (_targetIndex >= players.size()) {
-			_targetIndex = 0;
+		if (nearest != nullptr && (_targetIndex >= players.size() || players[_targetIndex]->GetHealth() <= 0)) {
+			_targetIndex = static_cast<std::uint8_t>(nearestIndex);
 		}
-		if (players.empty()) {
+		if (_targetIndex >= players.size()) {
 			return;
 		}
 
@@ -207,9 +208,9 @@ namespace Jazz2::Actors::Enemies
 
 		ar.ValueAsLE(_attackTime);
 		ar.ValueAsLE(_moveTime);
+		ar.Bool(_awake);
 
 		if (ar.IsLoading()) {
-			_awake = true;
 			// The copter was created again at the spawn position
 			if (_copter != nullptr) {
 				_copter->MoveInstantly(Vector2f(_pos.X, _pos.Y + 4.0f), MoveType::Absolute | MoveType::Force);

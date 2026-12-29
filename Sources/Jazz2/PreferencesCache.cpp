@@ -12,6 +12,7 @@
 #include "../nCine/Base/Random.h"
 #include "../nCine/Graphics/RHI/RhiFwd.h"	// RHI_CAP_POSTPROCESSING, RHI_LOW_POWER_GPU (header macros, not build defines)
 
+#include <Base/Memory.h>
 #include <Containers/SmallVector.h>
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringStl.h>
@@ -55,6 +56,11 @@ extern "C" {
 #endif
 #if defined(WITH_LIBRETRO)
 #	include "../nCine/Backends/Libretro/LibretroApplication.h"
+#endif
+
+#if (defined(DEATH_TARGET_ANDROID) || defined(DEATH_TARGET_APPLE) || defined(DEATH_TARGET_UNIX) || defined(DEATH_TARGET_WINDOWS)) && \
+		!defined(DEATH_TARGET_EMSCRIPTEN) && (defined(WITH_LEVEL_PACKS) || defined(WITH_MULTIPLAYER))
+#	define PREFERENCES_USE_ATOMIC_FILE
 #endif
 
 using namespace Death::Containers::Literals;
@@ -102,17 +108,19 @@ namespace Jazz2
 	bool PreferencesCache::VolumetricEffects = false;
 #if defined(DEATH_TARGET_VITA)
 	// Half-resolution lighting is a quarter of the cost and barely visible
-	std::uint8_t PreferencesCache::LightingResolutionPercent = 50;
+	static constexpr std::uint8_t DefaultLightingResolutionPercent = 50;
 	// 480x272, fewer fragments and a clean 2x upscale
-	std::uint8_t PreferencesCache::RenderingResolutionPercent = 50;
+	static constexpr std::uint8_t DefaultRenderingResolutionPercent = 50;
 #elif defined(DEATH_TARGET_XBOX) && defined(WITH_RHI_SOFTWARE)
-	std::uint8_t PreferencesCache::LightingResolutionPercent = 100;
+	static constexpr std::uint8_t DefaultLightingResolutionPercent = 100;
 	// 320x240, every pixel is drawn by the CPU, and it's a clean 2x upscale
-	std::uint8_t PreferencesCache::RenderingResolutionPercent = 50;
+	static constexpr std::uint8_t DefaultRenderingResolutionPercent = 50;
 #else
-	std::uint8_t PreferencesCache::LightingResolutionPercent = 100;
-	std::uint8_t PreferencesCache::RenderingResolutionPercent = 100;
+	static constexpr std::uint8_t DefaultLightingResolutionPercent = 100;
+	static constexpr std::uint8_t DefaultRenderingResolutionPercent = 100;
 #endif
+	std::uint8_t PreferencesCache::LightingResolutionPercent = DefaultLightingResolutionPercent;
+	std::uint8_t PreferencesCache::RenderingResolutionPercent = DefaultRenderingResolutionPercent;
 #if !defined(WITH_RHI_GXM) && !defined(RHI_CAP_POSTPROCESSING)
 	// Not used by this renderer, only saved back for the others that share the config file
 	static std::uint8_t SavedRenderingResolutionPercent = PreferencesCache::RenderingResolutionPercent;
@@ -162,9 +170,10 @@ namespace Jazz2
 	bool PreferencesCache::_enableLogFileInitial = false;
 	bool PreferencesCache::_logFileOverridden = false;
 #endif
-	float PreferencesCache::MasterVolume = 0.7f;
-	float PreferencesCache::SfxVolume = 0.8f;
-	float PreferencesCache::MusicVolume = 0.4f;
+	static constexpr float DefaultMasterVolume = 0.7f, DefaultSfxVolume = 0.8f, DefaultMusicVolume = 0.4f;
+	float PreferencesCache::MasterVolume = DefaultMasterVolume;
+	float PreferencesCache::SfxVolume = DefaultSfxVolume;
+	float PreferencesCache::MusicVolume = DefaultMusicVolume;
 #if defined(DEATH_TARGET_3DS)
 	// Half the mixing cost, samples are 11-22 kHz anyway and the DSP resamples in hardware
 	std::int32_t PreferencesCache::AudioSampleRate = 22050;
@@ -1135,6 +1144,7 @@ namespace
 
 		// Version of an older config file, so a backup can be made before it's overwritten
 		DEATH_UNUSED std::uint8_t upgradedFromVersion = 0;
+		DEATH_UNUSED bool isDamaged = false;
 
 		// Try to read config file
 		if (!resetConfig) {
@@ -1157,7 +1167,12 @@ namespace
 
 					DeflateStream uc(*s);
 
-					BoolOptions boolOptions = (BoolOptions)uc.ReadValueAsLE<std::uint64_t>();
+					// A damaged file can end even before them, everything would be turned off then
+					BoolOptions boolOptions = GetBoolOptions();
+					std::uint64_t savedOptions = 0;
+					if (uc.Read(&savedOptions, sizeof(savedOptions)) == sizeof(savedOptions)) {
+						boolOptions = (BoolOptions)Death::Memory::AsLE(savedOptions);
+					}
 
 #if !defined(DEATH_TARGET_EMSCRIPTEN)
 					EnableFullscreen = ((boolOptions & BoolOptions::EnableFullscreen) == BoolOptions::EnableFullscreen);
@@ -1174,7 +1189,9 @@ namespace
 					UnalignedViewport = ((boolOptions & BoolOptions::UnalignedViewport) == BoolOptions::UnalignedViewport);
 					PreferVerticalSplitscreen = ((boolOptions & BoolOptions::PreferVerticalSplitscreen) == BoolOptions::PreferVerticalSplitscreen);
 					PreferZoomOut = ((boolOptions & BoolOptions::PreferZoomOut) == BoolOptions::PreferZoomOut);
-					ExtendUltrawideView = ((boolOptions & BoolOptions::ExtendUltrawideView) == BoolOptions::ExtendUltrawideView);
+					if (version >= 20) {
+						ExtendUltrawideView = ((boolOptions & BoolOptions::ExtendUltrawideView) == BoolOptions::ExtendUltrawideView);
+					}
 					VolumetricEffects = ((boolOptions & BoolOptions::VolumetricEffects) == BoolOptions::VolumetricEffects);
 					Dithering = DitheringScope((std::uint64_t(boolOptions) >> DitheringShift) & 0x03);
 					if (Dithering == DitheringScope::None && (boolOptions & BoolOptions::Reserved) == BoolOptions::Reserved) {
@@ -1433,8 +1450,32 @@ namespace
 
 					// Identities (v21+), the unique IDs are derived from them
 					if (version >= 21) {
-						uc.Read(PlayerIdentitySeed.data(), PlayerIdentitySeed.size());
-						uc.Read(ServerIdentitySeed.data(), ServerIdentitySeed.size());
+						std::int64_t playerSeedSize = uc.Read(PlayerIdentitySeed.data(), PlayerIdentitySeed.size());
+						std::int64_t serverSeedSize = uc.Read(ServerIdentitySeed.data(), ServerIdentitySeed.size());
+						if (playerSeedSize != std::int64_t(PlayerIdentitySeed.size())) {
+							PlayerIdentitySeed = {};
+						}
+						if (serverSeedSize != std::int64_t(ServerIdentitySeed.size())) {
+							// The end is missing, so the controls can be missing as well
+							LOGE("Config file \"{}\" is damaged", _configPath);
+							ServerIdentitySeed = {};
+							ControlScheme::Reset();
+							// They were read as zeros, the game would be blurred, dark and silent
+							LightingResolutionPercent = DefaultLightingResolutionPercent;
+							RenderingResolutionPercent = DefaultRenderingResolutionPercent;
+#if !defined(WITH_RHI_GXM) && !defined(RHI_CAP_POSTPROCESSING)
+							SavedRenderingResolutionPercent = DefaultRenderingResolutionPercent;
+#endif
+							Particles = DefaultParticleQuality;
+							MasterVolume = DefaultMasterVolume;
+							SfxVolume = DefaultSfxVolume;
+							MusicVolume = DefaultMusicVolume;
+							GamepadRumble = 1;
+							PlayerColors = PlayerColorMode::AllLocalPlayers;
+							isDamaged = true;
+							resetConfig = true;
+							upgradedFromVersion = 0;
+						}
 					}
 
 #if defined(NCINE_HAS_LOG_FILE)
@@ -1449,6 +1490,12 @@ namespace
 				resetConfig = true;
 			}
 		}
+
+#if defined(PREFERENCES_USE_ATOMIC_FILE)
+		if (isDamaged) {
+			fs::Copy(_configPath, String(_configPath + ".damaged"_s));
+		}
+#endif
 
 #if defined(NCINE_HAS_LOG_FILE)
 		// Attached only now that the preference is known, entries logged until then are kept in the startup history
@@ -1684,37 +1731,8 @@ namespace
 	}
 #endif
 
-	void PreferencesCache::Save()
+	PreferencesCache::BoolOptions PreferencesCache::GetBoolOptions()
 	{
-		// `FirstRun` is true only if config file doesn't exist yet
-		FirstRun = false;
-
-#if !defined(DEATH_TARGET_DREAMCAST) && !defined(DEATH_TARGET_N64)
-		// Not needed for memory cards or the EEPROM
-		fs::CreateDirectories(fs::GetDirectoryName(_configPath));
-#endif
-
-#if defined(DEATH_TARGET_DREAMCAST)
-		DescribeNextMemoryCardFile("Jazz2 Settings"_s, "Jazz2 Resurrection - Settings"_s);
-#elif defined(DEATH_TARGET_GAMECUBE)
-		DescribeNextMemoryCardFile("Jazz² Resurrection"_s, "Settings and progress"_s);
-#endif
-
-#if defined(WITH_MULTIPLAYER)
-		// The identities of the player and the server are in it
-		Utils::AtomicFile::MakePrivate(_configPath);
-#endif
-		auto so = fs::Open(_configPath, FileAccess::Write);
-		if (!so->IsValid()) {
-			return;
-		}
-
-		so->WriteValueAsLE<std::uint64_t>(0x2095A59FF0BFBBEF);
-		so->WriteValue<std::uint8_t>(ContentFileType::Config);
-		so->WriteValue<std::uint8_t>(FileVersion);
-
-		DeflateWriter co(*so);
-
 		BoolOptions boolOptions = BoolOptions::None;
 		if (EnableFullscreen) boolOptions |= BoolOptions::EnableFullscreen;
 		if (PerformanceMetrics != PerformanceMetricsLevel::Off) boolOptions |= BoolOptions::ShowPerformanceMetrics;
@@ -1756,7 +1774,45 @@ namespace
 #if defined(NCINE_HAS_LOG_FILE)
 		if (EnableLogFile) boolOptions |= BoolOptions::EnableLogFile;
 #endif
-		co.WriteValueAsLE<std::uint64_t>(std::uint64_t(boolOptions));
+		return boolOptions;
+	}
+
+	void PreferencesCache::Save()
+	{
+		// `FirstRun` is true only if config file doesn't exist yet
+		FirstRun = false;
+
+#if !defined(DEATH_TARGET_DREAMCAST) && !defined(DEATH_TARGET_N64)
+		// Not needed for memory cards or the EEPROM
+		fs::CreateDirectories(fs::GetDirectoryName(_configPath));
+#endif
+
+#if defined(DEATH_TARGET_DREAMCAST)
+		DescribeNextMemoryCardFile("Jazz2 Settings"_s, "Jazz2 Resurrection - Settings"_s);
+#elif defined(DEATH_TARGET_GAMECUBE)
+		DescribeNextMemoryCardFile("Jazz² Resurrection"_s, "Settings and progress"_s);
+#endif
+
+#if defined(PREFERENCES_USE_ATOMIC_FILE)
+		// Replaced at once by the finished one, the progress and the identities of the player and the server are in it
+		auto so = std::make_unique<MemoryStream>(16 * 1024);
+#else
+#	if defined(WITH_MULTIPLAYER)
+		Utils::AtomicFile::MakePrivate(_configPath);
+#	endif
+		auto so = fs::Open(_configPath, FileAccess::Write);
+		if (!so->IsValid()) {
+			return;
+		}
+#endif
+
+		so->WriteValueAsLE<std::uint64_t>(0x2095A59FF0BFBBEF);
+		so->WriteValue<std::uint8_t>(ContentFileType::Config);
+		so->WriteValue<std::uint8_t>(FileVersion);
+
+		DeflateWriter co(*so);
+
+		co.WriteValueAsLE<std::uint64_t>(std::uint64_t(GetBoolOptions()));
 
 		if (Language[0] != '\0') {
 			co.Write(Language, sizeof(Language));
@@ -1860,6 +1916,11 @@ namespace
 		co.Write(ServerIdentitySeed.data(), ServerIdentitySeed.size());
 
 		co.Dispose();
+#if defined(PREFERENCES_USE_ATOMIC_FILE)
+		if (!Utils::AtomicFile::Write(_configPath, so->GetBuffer(), so->GetSize(), false, true)) {
+			LOGE("Config file \"{}\" cannot be written", _configPath);
+		}
+#endif
 		so->Dispose();
 
 #if defined(DEATH_TARGET_EMSCRIPTEN)

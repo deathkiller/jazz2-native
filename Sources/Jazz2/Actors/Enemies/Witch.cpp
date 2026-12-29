@@ -150,10 +150,7 @@ namespace Jazz2::Actors::Enemies
 
 		ar.ValueAsLE(_attackTime);
 		ar.Bool(_playerHit);
-
-		if (ar.IsLoading()) {
-			_awake = true;
-		}
+		ar.Bool(_awake);
 	}
 
 	void Witch::OnUpdateHitbox()
@@ -229,7 +226,7 @@ namespace Jazz2::Actors::Enemies
 			DecreaseHealth(INT32_MAX);
 		} else {
 			_time -= timeMult;
-			FollowNearestPlayer();
+			FollowNearestPlayer(timeMult);
 		}
 	}
 
@@ -268,7 +265,7 @@ namespace Jazz2::Actors::Enemies
 		light.RadiusFar = 30.0f;
 	}
 
-	void Witch::MagicBullet::FollowNearestPlayer()
+	void Witch::MagicBullet::FollowNearestPlayer(float timeMult)
 	{
 		bool found = false;
 		Vector2f targetPos;
@@ -288,7 +285,7 @@ namespace Jazz2::Actors::Enemies
 
 		if (found) {
 			Vector2f diff = (targetPos - _pos).Normalized();
-			Vector2f speed = (_speed + diff * 0.8f).Normalized();
+			Vector2f speed = (_speed + diff * (0.8f * timeMult)).Normalized();
 			_speed = speed * 5.0f;
 			_renderer.SetRotation(atan2Approx(_speed.Y, _speed.X));
 		}

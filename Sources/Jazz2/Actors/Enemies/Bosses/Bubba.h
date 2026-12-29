@@ -134,6 +134,7 @@ namespace Jazz2::Actors::Bosses
 		float _tornadoSpeed;
 		float _tornadoMoveTicks;
 		bool _fireballSpawned;
+		bool _tornadoNoisy;
 		std::uint8_t _endText;
 		std::weak_ptr<ActorBase> _target;
 		std::shared_ptr<AudioBufferPlayer> _tornadoNoise;

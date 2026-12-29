@@ -2,6 +2,9 @@
 
 #if defined(WITH_ANGELSCRIPT) || defined(DOXYGEN_GENERATING_OUTPUT)
 
+#include "ScriptLoader.h"
+
+#include <cstdlib>
 #include <map>
 
 #include <angelscript.h>
@@ -16,10 +19,41 @@ namespace Jazz2::Scripting
 	class CScriptDictionary;
 	class CScriptDictValue;
 
+	/** @brief Allocates the entries of a dictionary as the memory of the scripts, see @ref ScriptMemoryScope */
+	template<class T>
+	struct ScriptMemoryAllocator
+	{
+		typedef T value_type;
+
+		ScriptMemoryAllocator() = default;
+		template<class U>
+		ScriptMemoryAllocator(const ScriptMemoryAllocator<U>&) noexcept {}
+
+		T* allocate(std::size_t count) {
+			void* ptr = ScriptMemoryScope::Allocate(count * sizeof(T));
+			if DEATH_UNLIKELY(ptr == nullptr) {
+				std::abort();
+			}
+			return static_cast<T*>(ptr);
+		}
+		void deallocate(T* ptr, std::size_t) noexcept {
+			ScriptMemoryScope::Free(ptr);
+		}
+
+		template<class U>
+		bool operator==(const ScriptMemoryAllocator<U>&) const noexcept {
+			return true;
+		}
+		template<class U>
+		bool operator!=(const ScriptMemoryAllocator<U>&) const noexcept {
+			return false;
+		}
+	};
+
 	typedef String dictKey_t;
 	// Scripts get the address of a value (opIndex), so the values must never move in the memory, not even when the map
 	// grows. The keys are also always listed in the same order.
-	typedef std::map<dictKey_t, CScriptDictValue> dictMap_t;
+	typedef std::map<dictKey_t, CScriptDictValue, std::less<dictKey_t>, ScriptMemoryAllocator<std::pair<const dictKey_t, CScriptDictValue>>> dictMap_t;
 
 	/**
 		@brief **AngelScript** dictionary value

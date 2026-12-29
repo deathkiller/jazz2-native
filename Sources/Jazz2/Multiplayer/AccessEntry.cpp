@@ -47,13 +47,13 @@ namespace Jazz2::Multiplayer
 			value = value.exceptPrefix(1);
 			return true;
 		}
+	}
 
-		std::int32_t GetDaysInMonth(std::int32_t year, std::int32_t month)
-		{
-			constexpr std::int32_t Days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-			bool isLeapYear = ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0);
-			return (month == 2 && isLeapYear ? 29 : Days[month - 1]);
-		}
+	std::int32_t GetDaysInMonth(std::int32_t year, std::int32_t month)
+	{
+		constexpr std::int32_t Days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+		bool isLeapYear = ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0);
+		return (month == 2 && isLeapYear ? 29 : Days[month - 1]);
 	}
 
 	AccessEntry AccessEntry::Read(const JsonValue& value)

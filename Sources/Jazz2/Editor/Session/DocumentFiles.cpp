@@ -339,6 +339,27 @@ namespace Jazz2::Editor
 			return (normalizedA == normalizedB);
 #endif
 		}
+
+		// Reads a single chunk of a level file, returns `false` if there's none
+		bool ReadChunk(Stream& s, std::uint32_t tag, SmallVectorImpl<std::uint8_t>& data)
+		{
+			Formats::LevelHeader header;
+			if (!s.IsValid() || !Formats::LevelFile::ReadHeader(s, header)) {
+				return false;
+			}
+			Formats::LevelReader reader(s, header);
+			SmallVector<Formats::ChunkRecord, 0> chunks;
+			if (reader.SkipToChunks()) {
+				reader.ReadChunks(chunks, true);
+			}
+			for (const Formats::ChunkRecord& chunk : chunks) {
+				if (chunk.Tag == tag) {
+					data.assign(chunk.Data.begin(), chunk.Data.end());
+					return true;
+				}
+			}
+			return false;
+		}
 	}
 
 	String IEditorContext::GetHotkeysPath()
@@ -348,9 +369,13 @@ namespace Jazz2::Editor
 
 	String IEditorContext::MakeLevelName(StringView path)
 	{
-		String episode = fs::GetFileName(fs::GetDirectoryName(path));
-		String name = fs::GetFileNameWithoutExtension(path);
-		String levelName = (episode.empty() ? String("unknown"_s) : episode) + "/"_s + name;
+		StringView directory = fs::GetDirectoryName(path);
+		StringView episode = fs::GetFileName(directory);
+		if (episode.empty() || !StringUtils::equalsIgnoreCase(fs::GetFileName(fs::GetDirectoryName(directory)), "Episodes"_s)) {
+			// The game lists levels of other folders only among the custom ones
+			episode = "unknown"_s;
+		}
+		String levelName = episode + "/"_s + fs::GetFileNameWithoutExtension(path);
 		StringUtils::lowercaseInPlace(levelName);
 		return levelName;
 	}
@@ -390,6 +415,7 @@ namespace Jazz2::Editor
 	{
 		_filePath = path;
 		_levelName = levelName;
+		_watchedLevelTime = GetModificationTime(_filePath);
 		_autosave.SetSource(_filePath);
 	}
 
@@ -411,6 +437,15 @@ namespace Jazz2::Editor
 			_savedWeapons.assign(chunk->Data.begin(), chunk->Data.end());
 		} else {
 			_savedWeapons.clear();
+		}
+	}
+
+	void DocumentFiles::RememberSavedWeapons(StringView path)
+	{
+		_savedWeapons.clear();
+		if (!path.empty()) {
+			auto s = fs::Open(path, FileAccess::Read);
+			ReadChunk(*s, Formats::WeaponsChunk::Tag, _savedWeapons);
 		}
 	}
 
@@ -645,32 +680,29 @@ namespace Jazz2::Editor
 
 	void DocumentFiles::OpenRecoveryCopy(StringView recoveryPath)
 	{
-		// The file the copy belongs to is kept in the copy
-		String filePath;
+		// Read whole now, both answers to the question below remove the copy of the edited level
+		auto recoveryCopy = std::make_shared<MemoryStream>();
 		{
 			auto s = fs::Open(recoveryPath, FileAccess::Read);
-			Formats::LevelHeader header;
-			if (s->IsValid() && Formats::LevelFile::ReadHeader(*s, header)) {
-				Formats::LevelReader reader(*s, header);
-				SmallVector<Formats::ChunkRecord, 0> chunks;
-				if (reader.SkipToChunks()) {
-					reader.ReadChunks(chunks, true);
-				}
-				for (const Formats::ChunkRecord& chunk : chunks) {
-					if (chunk.Tag == AutosaveService::RecoveryChunk) {
-						filePath = String(reinterpret_cast<const char*>(chunk.Data.data()), chunk.Data.size());
-					}
-				}
+			if (s->IsValid()) {
+				recoveryCopy->FetchFromStream(*s);
 			}
+		}
+		// The file the copy belongs to is kept in the copy
+		String filePath;
+		SmallVector<std::uint8_t, 0> source;
+		recoveryCopy->Seek(0, SeekOrigin::Begin);
+		if (ReadChunk(*recoveryCopy, AutosaveService::RecoveryChunk, source)) {
+			filePath = String(reinterpret_cast<const char*>(source.data()), source.size());
 		}
 		// A file that is gone is saved as a new level
 		if (!filePath.empty() && !fs::FileExists(filePath)) {
 			filePath = {};
 		}
-		String recoveryCopy = recoveryPath;
 		ConfirmDiscard([this, recoveryCopy, filePath]() {
 			String levelName = (filePath.empty() ? String("unknown/untitled"_s) : IEditorContext::MakeLevelName(filePath));
-			if (!RestoreRecoveryCopy(recoveryCopy, filePath, levelName)) {
+			recoveryCopy->Seek(0, SeekOrigin::Begin);
+			if (!RestoreRecoveryCopy(*recoveryCopy, filePath, levelName)) {
 				_context.ShowMessage(_x("editor", "The changes couldn't be restored"));
 			}
 		});
@@ -678,12 +710,23 @@ namespace Jazz2::Editor
 
 	bool DocumentFiles::RestoreRecoveryCopy(StringView recoveryPath, StringView filePath, StringView levelName)
 	{
-		LevelDocument document;
+		MemoryStream recoveryCopy;
 		{
 			auto s = fs::Open(recoveryPath, FileAccess::Read);
-			if (!s->IsValid() || !document.Load(*s, &_context.GetTileSetLibrary())) {
+			if (!s->IsValid()) {
 				return false;
 			}
+			recoveryCopy.FetchFromStream(*s);
+			recoveryCopy.Seek(0, SeekOrigin::Begin);
+		}
+		return RestoreRecoveryCopy(recoveryCopy, filePath, levelName);
+	}
+
+	bool DocumentFiles::RestoreRecoveryCopy(Stream& s, StringView filePath, StringView levelName)
+	{
+		LevelDocument document;
+		if (!document.Load(s, &_context.GetTileSetLibrary())) {
+			return false;
 		}
 		// The history of the changes is kept in the copy, so they can be undone, it's not a part of the level
 		SmallVector<std::uint8_t, 0> archive;
@@ -695,6 +738,8 @@ namespace Jazz2::Editor
 		// The path and the name may be those of the level edited until now, which are replaced
 		String filePathCopy = filePath, levelNameCopy = levelName;
 		_host.ReplaceDocument(Death::move(document), filePathCopy, levelNameCopy);
+		// The script has the weapons of the file, not those of the copy
+		RememberSavedWeapons(filePathCopy);
 		// Restored, so it was chosen about, the copy is written again with what follows
 		_recoveryKept = false;
 		CommandHistory& history = _context.GetHistory();
@@ -737,32 +782,27 @@ namespace Jazz2::Editor
 		return true;
 	}
 
-	void DocumentFiles::ConfirmDiscard(Function<void()>&& proceed)
+	Dialog* DocumentFiles::ConfirmDiscard(Function<void()>&& proceed)
 	{
 		if (!_context.GetHistory().IsDirty()) {
 			proceed();
-			return;
+			return nullptr;
 		}
 
 		auto sharedProceed = std::make_shared<Function<void()>>(Death::move(proceed));
-		MessageDialog::Show(*_context.GetSurface(), _x("editor", "Unsaved Changes"), _x("editor", "The level was changed since it was saved.\nDo you want to save the changes?"),
+		return MessageDialog::Show(*_context.GetSurface(), _x("editor", "Unsaved Changes"), _x("editor", "The level was changed since it was saved.\nDo you want to save the changes?"),
 			// TRANSLATORS: Buttons of the message box asking to save the changed level before leaving it
 			{ _("Save"), _x("editor", "Don't Save"), _x("editor", "Cancel") }, [this, sharedProceed](std::int32_t button) {
 			if (button == 0) {
-				if (CanSaveInPlace()) {
-					if (SaveTo(_filePath, false)) {
-						(*sharedProceed)();
-					} else {
-						_context.ShowMessage(_x("editor", "The level couldn't be saved"));
-					}
-				} else {
-					ShowSaveAsDialog(false, [sharedProceed]() { (*sharedProceed)(); });
-				}
+				Save([sharedProceed]() { (*sharedProceed)(); });
 			} else if (button == 1) {
 				if (!_recoveryKept) {
 					// Changes kept from before, not chosen about yet, aren't these
 					_autosave.Discard();
 				}
+				// Only this state, what follows can be cancelled and the level edited further
+				_discardedRevision = _context.GetHistory().GetRevision();
+				_discardedOutsideChanges = _context.GetHistory().GetOutsideChangeCount();
 				(*sharedProceed)();
 			}
 		});
@@ -865,16 +905,32 @@ namespace Jazz2::Editor
 		ShowModal(*_context.GetSurface(), Death::move(dialog));
 	}
 
-	void DocumentFiles::Save()
+	void DocumentFiles::Save(Function<void()>&& onSaved)
 	{
 		if (!CanSaveInPlace()) {
 			// A level of the game itself is saved as a new one, so the original stays as it is
-			ShowSaveAsDialog(false);
+			ShowSaveAsDialog(false, Death::move(onSaved));
+			return;
+		}
+		std::int64_t levelTime = GetModificationTime(_filePath);
+		if (_watchedLevelTime != 0 && levelTime != 0 && levelTime != _watchedLevelTime && _context.GetSurface() != nullptr) {
+			auto sharedOnSaved = std::make_shared<Function<void()>>(Death::move(onSaved));
+			MessageDialog::Show(*_context.GetSurface(), _x("editor", "Unsaved Changes"), _x("editor", "The level was changed outside of the editor since it was opened.\nDo you want to replace it?"),
+				{ _("Save"), _x("editor", "Cancel") }, [this, levelTime, sharedOnSaved](std::int32_t button) {
+				if (button == 0) {
+					_watchedLevelTime = levelTime;
+					Save(Death::move(*sharedOnSaved));
+				}
+			});
 			return;
 		}
 		if (SaveTo(_filePath, false)) {
 			UpdateScriptWeapons();
 			RememberSavedWeapons();
+			if (onSaved) {
+				onSaved();
+				return;
+			}
 			// TRANSLATORS: Status message after the level was saved
 			_context.ShowMessage(_x("editor", "Saved"));
 		} else {
@@ -910,10 +966,12 @@ namespace Jazz2::Editor
 		if (exportOnly && IsSameFile(path, _filePath)) {
 			// The file of the level now lacks what only the editor uses, it has to be saved again to keep it
 			history.MarkDirty();
+			_watchedLevelTime = GetModificationTime(path);
 			UpdateWindowTitle();
 		}
 		if (!exportOnly) {
 			history.MarkSaved();
+			_watchedLevelTime = GetModificationTime(path);
 			_autosave.Discard();
 			// Saved on purpose, changes kept from before are older than the file now, saving copies goes on
 			_recoveryKept = false;
@@ -964,6 +1022,8 @@ namespace Jazz2::Editor
 					}
 				} else if (!fs::FileExists(scriptTo)) {
 					fs::Copy(scriptFrom, scriptTo, false);
+				} else {
+					_context.ShowMessage(_x("editor", "There's another script next to the saved level already, the script of the level wasn't copied"));
 				}
 			}
 		}
@@ -1241,9 +1301,11 @@ namespace Jazz2::Editor
 
 	void DocumentFiles::SaveRecoveryCopyNow()
 	{
-		if (!_recoveryKept) {
+		CommandHistory& history = _context.GetHistory();
+		bool isDiscarded = (history.GetRevision() == _discardedRevision && history.GetOutsideChangeCount() == _discardedOutsideChanges);
+		if (!_recoveryKept && !isDiscarded) {
 			// Written before the application may be ended, not on a thread
-			_autosave.SaveNow(_context.GetDocument(), _context.GetHistory(), true);
+			_autosave.SaveNow(_context.GetDocument(), history, true);
 		}
 	}
 
@@ -1461,8 +1523,7 @@ namespace Jazz2::Editor
 			MessageDialog::Show(*surface, _x("editor", "Tile Set Changed"), _fx("editor", "The tile set \"{}\" was changed outside of the editor.\nDo you want to load it again?", name),
 				// TRANSLATORS: Buttons of the message box about a tile set changed outside of the editor
 				{ _x("editor", "Load Again"), _x("editor", "Not Now") }, [this, name](std::int32_t button) {
-				if (button == 0) {
-					_host.ReloadTileSet(name);
+				if (button == 0 && _host.ReloadTileSet(name)) {
 					_context.ShowMessage(_fx("editor", "The tile set \"{}\" was loaded again", name));
 				}
 			});

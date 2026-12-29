@@ -233,8 +233,10 @@ namespace nCine
 
 		// It's decoded as a whole, and a small file can be hours long
 		constexpr std::int64_t MaxBufferSize = 32 * 1024 * 1024;
-		if DEATH_UNLIKELY(std::int64_t(audioLoader.GetSampleCount()) * _numChannels * _bytesPerSample > MaxBufferSize) {
-			LOGE("Cannot decode audio buffer: {} samples are too many", audioLoader.GetSampleCount());
+		// A module doesn't know how long it is, it can only be streamed
+		if DEATH_UNLIKELY(audioLoader.GetSampleCount() < 0 ||
+			std::int64_t(audioLoader.GetSampleCount()) * _numChannels * _bytesPerSample > MaxBufferSize) {
+			LOGE("Cannot decode audio buffer: {} samples are too many, or their number is unknown", audioLoader.GetSampleCount());
 			return false;
 		}
 

@@ -11,7 +11,7 @@ namespace Jazz2::Actors::Multiplayer
 {
 	RemotePlayerOnServer::RemotePlayerOnServer(std::shared_ptr<PeerDescriptor> peerDesc)
 		: Flags(PlayerFlags::None), PressedKeys(0),
-			PressedKeysLast(0), _gravityFlipRequested(false)
+			PressedKeysLast(0), ReceivedKeys(0), LimitedViewLeft(0), LimitedViewWidth(0), _gravityFlipRequested(false)
 	{
 		_peerDesc = Death::move(peerDesc);
 		_peerDesc->Player = this;
@@ -31,6 +31,11 @@ namespace Jazz2::Actors::Multiplayer
 
 	void RemotePlayerOnServer::OnUpdate(float timeMult)
 	{
+		if DEATH_UNLIKELY(GetState(ActorState::IsDestroyed)) {
+			// It left in this frame and is out of the level, the bounds would put it in a corner of it, on the events there
+			return;
+		}
+
 		_displayPos = GetDisplayPosAt(StateInterpolationBuffer::Now());
 
 		// Ground this server-side shadow on the player it stands on (if any) so it doesn't apply gravity and play a
@@ -137,6 +142,14 @@ namespace Jazz2::Actors::Multiplayer
 	void RemotePlayerOnServer::SyncWithServer(Vector2f pos, Vector2f speed, PlayerFlags flags, std::int64_t clientTime)
 	{
 		std::int64_t sentTime = _clientClock.ToLocal(clientTime, StateInterpolationBuffer::Now());
+		Flags = flags;
+
+		if (_playerType == PlayerType::Spectate) {
+			// It has no health either, but what it's sent goes by where it is
+			_pos = pos;
+			ResetPathTracking();
+			return;
+		}
 		if (_health <= 0) {
 			// Don't sync dead players to avoid cheating
 			return;
@@ -146,8 +159,6 @@ namespace Jazz2::Actors::Multiplayer
 			pos = _holdPos;
 			speed = Vector2f::Zero;
 		}
-
-		Flags = flags;
 
 		// Not the virtual one, the client's own change isn't sent back to it
 		bool gravityFlipped = (flags & PlayerFlags::GravityFlipped) == PlayerFlags::GravityFlipped;

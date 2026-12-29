@@ -6,6 +6,7 @@
 #include "../Input/JoyMapping.h"
 #include "../Application.h"
 
+#include <algorithm>
 #include <cstring>	// for memset() and memcpy()
 #include <cmath>	// for fabsf()
 
@@ -412,6 +413,11 @@ namespace nCine::Backends
 
 	void GlfwInputManager::FramebufferSizeCallback(GLFWwindow* window, int width, int height)
 	{
+		if (width <= 0 || height <= 0) {
+			// A minimized window on Windows, its views have to keep their size
+			return;
+		}
+
 		GlfwGfxDevice& gfxDevice = static_cast<GlfwGfxDevice&>(theApplication().GetGfxDevice());
 		gfxDevice._drawableWidth = width;
 		gfxDevice._drawableHeight = height;
@@ -651,6 +657,8 @@ namespace nCine::Backends
 
 	void GlfwInputManager::JoystickEventsSimulator::SimulateButtonsEvents(int joyId, int numButtons, const unsigned char* buttons)
 	{
+		// Some devices that are no gamepads have more of them
+		numButtons = std::min(numButtons, int(MaxNumButtons));
 		for (int buttonId = 0; buttonId < numButtons; buttonId++) {
 			if (_inputEventHandler != nullptr && _buttonsState[joyId][buttonId] != buttons[buttonId]) {
 				_joyButtonEvent.JoyId = joyId;
@@ -672,6 +680,7 @@ namespace nCine::Backends
 
 	void GlfwInputManager::JoystickEventsSimulator::SimulateHatsEvents(int joyId, int numHats, const unsigned char* hats)
 	{
+		numHats = std::min(numHats, int(MaxNumHats));
 		for (int hatId = 0; hatId < numHats; hatId++) {
 			if (_inputEventHandler != nullptr && _hatsState[joyId][hatId] != hats[hatId]) {
 				_joyHatEvent.JoyId = joyId;
@@ -690,6 +699,7 @@ namespace nCine::Backends
 
 	void GlfwInputManager::JoystickEventsSimulator::SimulateAxesEvents(int joyId, int numAxes, const float* axesValues)
 	{
+		numAxes = std::min(numAxes, int(MaxNumAxes));
 		for (int axisId = 0; axisId < numAxes; axisId++) {
 			if (_inputEventHandler != nullptr && fabsf(_axesValuesState[joyId][axisId] - axesValues[axisId]) > AxisEventTolerance) {
 				_joyAxisEvent.JoyId = joyId;

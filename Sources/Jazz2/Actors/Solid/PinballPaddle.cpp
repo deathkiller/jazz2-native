@@ -147,8 +147,10 @@ namespace Jazz2::Actors::Solid
 						}
 					}
 
-					// Resync the paddle launch to the owning client, otherwise remote players aren't affected in multiplayer
-					_levelHandler->HandlePlayerPushed(player);
+					// A client has its own copy of one from the event map, which launches its player at once
+					if (!GetState(ActorState::IsCreatedFromEventMap)) {
+						_levelHandler->HandlePlayerPushed(player);
+					}
 				}
 			}
 		}

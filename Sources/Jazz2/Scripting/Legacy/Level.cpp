@@ -26,6 +26,7 @@ namespace Jazz2::Scripting
 
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		_this->_levelHandler->SetTrigger(id, value);
+		_this->_triggerWrites[id] = value;
 		return value;
 	}
 	bool LevelScriptLoader::jjSwitchTrigger(std::uint8_t id) {
@@ -33,7 +34,9 @@ namespace Jazz2::Scripting
 
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		_this->_levelHandler->SetTrigger(id, !_this->_levelHandler->GetTrigger(id));
-		return _this->_levelHandler->GetTrigger(id);
+		bool newState = _this->_levelHandler->GetTrigger(id);
+		_this->_triggerWrites[id] = newState;
+		return newState;
 	}
 
 	bool LevelScriptLoader::isNumberedASFunctionEnabled(std::uint8_t id) {
@@ -159,7 +162,7 @@ namespace Jazz2::Scripting
 			}
 		}
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		_this->_levelHandler->BeginLevelChange(nullptr, exitType, StringUtils::lowercase(name));
+		_this->_levelHandler->HandleScriptLevelChange(exitType, StringUtils::lowercase(name));
 	}
 	void LevelScriptLoader::jjNxt(bool warp, bool fast)
 	{
@@ -169,7 +172,7 @@ namespace Jazz2::Scripting
 		}
 
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		_this->_levelHandler->BeginLevelChange(nullptr, exitType, {});
+		_this->_levelHandler->HandleScriptLevelChange(exitType, {});
 	}
 
 	// Returns the bits of an event word a parameter of JJ2+ means, by its offset from the first bit of the parameters and
@@ -441,7 +444,8 @@ namespace Jazz2::Scripting
 		 * @brief Ends the level and continues with the given level
 		 *
 		 * The file name may include the `.j2l` extension. With `warp`, the level is left as through a warp exit. With
-		 * `fast`, the transition to the next level is shortened.
+		 * `fast`, the transition to the next level is shortened. In an online game only the server can do it, in any
+		 * game mode, on clients it has no effect.
 		 * @partialsupport A name without an episode is looked for in the current episode only.
 		 */
 		engine->RegisterGlobalFunction("void jjNxt(const string &in filename, bool warp = false, bool fast = false)", asFUNCTION(cycleTo), asCALL_CDECL);
@@ -449,7 +453,8 @@ namespace Jazz2::Scripting
 		 * @brief Ends the level and continues with the next one
 		 *
 		 * With `warp`, the level is left as through a warp exit. With `fast`, the transition to the next level is
-		 * shortened.
+		 * shortened. In an online game only the server can do it, in any game mode, on clients it has no effect. If
+		 * the server has a playlist, its next round follows, except in cooperation, which goes on through the episode.
 		 */
 		engine->RegisterGlobalFunction("void jjNxt(bool warp = false, bool fast = false)", asFUNCTION(jjNxt), asCALL_CDECL);
 
@@ -479,6 +484,13 @@ namespace Jazz2::Scripting
 		 * @ref jjOBJ::yOrg follow it until it first stands on the ground.
 		 */
 		engine->RegisterGlobalProperty("bool jjDelayGeneratedCrateOrigins", &delayGeneratedCrateOrigins);
+		/**
+		 * @brief Whether players stay on the ground when they run down a slope
+		 *
+		 * `true` by default.
+		 * @partialsupport Currently has no effect, the way down a slope is the same in JJ2+ too, only @ref jjPLAYER::ySpeed differs.
+		 */
+		engine->RegisterGlobalProperty("bool jjPlayersStickToSlopes", &playersStickToSlopes);
 		/**
 		 * @brief Whether the background layer moves by its own speeds
 		 *

@@ -73,6 +73,10 @@ namespace Jazz2::UI::Menu
 		bool _shouldStart;
 		ScrollView* _list;
 		SmallVector<EpisodeData> _episodes;
+#if defined(WITH_LEVEL_PACKS)
+		// Identifiers of the packs whose episodes are listed
+		String _levelPackIds;
+#endif
 
 		std::int32_t GetSelectedRow() const;
 		void DrawEpisodeRow(IMenuContainer* root, Canvas* canvas, const Rectf& bounds, std::int32_t& charOffset, bool isSelected, std::int32_t row);
@@ -80,6 +84,7 @@ namespace Jazz2::UI::Menu
 		void HandleTap(std::int32_t row, Vector2i touchPos);
 		void OnAfterTransition();
 		void AddEpisode(StringView episodeFile);
+		void LoadEpisodes();
 #if defined(WITH_LEVEL_PACKS)
 		void AddLevelPacksItem();
 #endif

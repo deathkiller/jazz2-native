@@ -60,7 +60,7 @@ namespace Jazz2::Editor
 
 	String ContentTileSetLibrary::FindTileSetFile(StringView name)
 	{
-		return ContentResolver::Get().FindContentFile(fs::CombinePath("Tilesets"_s, String(fs::ToNativeSeparators(name) + ".j2t"_s)));
+		return ContentResolver::Get().FindTileSet(fs::ToNativeSeparators(name));
 	}
 
 	String ContentTileSetLibrary::GetWritablePath(StringView name, bool create)

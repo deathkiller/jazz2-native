@@ -9,7 +9,7 @@
 namespace Jazz2::Actors::Multiplayer
 {
 	RemotablePlayer::RemotablePlayer(std::shared_ptr<PeerDescriptor> peerDesc)
-		: ChangingWeaponFromServer(false), RespawnPending(false), _warpPending(false)
+		: ChangingWeaponFromServer(false), TakingDamageFromServer(false), RespawnPending(false), RespawnReloadsLevel(false), _warpPending(false)
 	{
 		_peerDesc = Death::move(peerDesc);
 		_peerDesc->Player = this;
@@ -179,6 +179,11 @@ namespace Jazz2::Actors::Multiplayer
 	bool RemotablePlayer::Respawn(Vector2f pos)
 	{
 		bool success = MpPlayer::Respawn(pos);
+		if (!success && _health > 0 && (_currentTransition == nullptr || _currentTransition->State != AnimState::TransitionDeath)) {
+			// The other players brought it back already, so it's only moved
+			MoveInstantly(pos, MoveType::Absolute | MoveType::Force);
+			return true;
+		}
 		if (!success) {
 			// Player didn't have enough time to die completely, respawn it when HandlePlayerDied() will be called
 			RespawnPos = pos;
@@ -187,6 +192,12 @@ namespace Jazz2::Actors::Multiplayer
 		}
 
 		return true;
+	}
+
+	bool RemotablePlayer::TakeDamage(std::int32_t amount, float pushForce, bool ignoreInvulnerable)
+	{
+		// The server sees the same spikes and pits, a player who died only here would never be respawned
+		return (TakingDamageFromServer && MpPlayer::TakeDamage(amount, pushForce, ignoreInvulnerable));
 	}
 }
 

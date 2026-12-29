@@ -37,7 +37,7 @@ namespace Jazz2::Multiplayer::GameModes
 			}
 
 			if (aliveTeams <= 1) {
-				return { true, true, nullptr, lastAliveTeam };
+				return (aliveTeams == 1 ? GameEndResult::TeamWins(lastAliveTeam) : GameEndResult::Draw());
 			}
 			return GameEndResult::None();
 		}

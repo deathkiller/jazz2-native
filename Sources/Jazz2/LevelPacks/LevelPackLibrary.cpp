@@ -215,8 +215,9 @@ namespace Jazz2::LevelPacks
 		}
 	}
 
-	void LevelPackLibrary::Refresh()
+	bool LevelPackLibrary::Refresh()
 	{
+		bool success = true;
 		String storePath = ContentResolver::Get().GetLevelPacksPath(false);
 
 		SmallVector<std::shared_ptr<const LevelPackManifest>, 0> packs;
@@ -231,6 +232,7 @@ namespace Jazz2::LevelPacks
 					packs.push_back(Death::move(manifest));
 				} else {
 					LOGW("Level pack \"{}\" cannot be read", item);
+					success = false;
 				}
 			}
 		}
@@ -242,6 +244,7 @@ namespace Jazz2::LevelPacks
 		_packs = Death::move(packs);
 		_storePath = Death::move(storePath);
 		_loaded = true;
+		return success;
 	}
 
 	SmallVector<std::shared_ptr<const LevelPackManifest>, 0> LevelPackLibrary::GetPacks()
@@ -436,8 +439,7 @@ namespace Jazz2::LevelPacks
 					sameAsOriginal = (HashFile(originalPath, originalSha256) && originalSha256 == file.Sha256);
 				}
 				if (sameAsOriginal && file.Kind == LevelPackFileKind::TileSet) {
-					// Only tile sets that a level of the original game uses are converted
-					sameAsOriginal = !resolver.FindContentFile(fs::CombinePath("Tilesets"_s, file.Name)).empty();
+					sameAsOriginal = !resolver.FindTileSet(GetKeyStem(file.Name, ".j2t"_s)).empty();
 				}
 			}
 			if (!sameAsOriginal) {
@@ -478,10 +480,11 @@ namespace Jazz2::LevelPacks
 			return LevelPackResult::CannotWrite;
 		}
 
-		Refresh();
 		if (wasInstalled) {
 			// Files only the previous version of the pack had
 			CollectGarbage();
+		} else {
+			Refresh();
 		}
 
 		LOGI("Level pack \"{}\" ({}) installed with {} levels and {} episodes", manifest.Title, manifest.Id, manifest.Levels.size(), manifest.Episodes.size());
@@ -553,37 +556,19 @@ namespace Jazz2::LevelPacks
 			}
 			String targetPath = fs::CombinePath(tileSetsPath, String(pair.second + ".j2t"_s));
 			if (!fs::IsReadableFile(targetPath)) {
-				JJ2Tileset tileSet;
-				String tempPath = targetPath + ".tmp"_s;
-				if (tileSet.Open(fs::CombinePath(stagingPath, String(pair.first + ".j2t"_s)), false)) {
-					tileSet.Convert(tempPath);
-					fs::RemoveFile(targetPath);
-					if (!fs::Move(tempPath, targetPath)) {
-						fs::RemoveFile(tempPath);
-						LOGW("Tile set \"{}\" cannot be stored", targetPath);
-					}
-				} else {
-					LOGW("Tile set \"{}\" of the pack cannot be read", pair.first);
-				}
+				AssetConverter::ConvertTileSet(fs::CombinePath(stagingPath, String(pair.first + ".j2t"_s)), targetPath);
 			}
 			tileSetProgress.ReportStep(++tileSetsDone, std::int32_t(tileSetPaths.size()));
 		}
 
 		manifest.MissingAssets.clear();
 		for (const String& name : conversion.UsedTileSets) {
-			if (!tileSetPaths.contains(name) && resolver.FindContentFile(fs::CombinePath("Tilesets"_s, String(name + ".j2t"_s))).empty()) {
+			if (!tileSetPaths.contains(name) && resolver.FindTileSet(name).empty()) {
 				manifest.MissingAssets.push_back(String(name + ".j2t"_s));
 			}
 		}
-		StringView userContentPath = resolver.GetUserContentPath();
 		for (const String& name : conversion.UsedMusic) {
-			if (musicNames.contains(name) || manifest.FindFile(name) != nullptr) {
-				continue;
-			}
-			bool found = (!userContentPath.empty() && fs::IsReadableFile(fs::CombinePath({ userContentPath, "Music"_s, name }))) ||
-				fs::IsReadableFile(fs::CombinePath({ resolver.GetContentPath(), "Music"_s, name })) ||
-				fs::IsReadableFile(fs::FindPathCaseInsensitive(fs::CombinePath(resolver.GetSourcePath(), name)));
-			if (!found) {
+			if (!musicNames.contains(name) && manifest.FindFile(name) == nullptr && resolver.FindMusic(name).empty()) {
 				manifest.MissingAssets.push_back(name);
 			}
 		}
@@ -652,7 +637,6 @@ namespace Jazz2::LevelPacks
 		PreferencesCache::RemoveEpisodeContinue(pack->GetEpisodePrefix());
 		PreferencesCache::Save();
 
-		Refresh();
 		CollectGarbage();
 		LOGI("Level pack \"{}\" ({}) removed", pack->Title, pack->Id);
 		return LevelPackResult::Success;
@@ -721,7 +705,6 @@ namespace Jazz2::LevelPacks
 			}
 		}
 
-		Refresh();
 		CollectGarbage();
 		return converted;
 	}
@@ -747,7 +730,6 @@ namespace Jazz2::LevelPacks
 				}
 			}
 		}
-		Refresh();
 		CollectGarbage();
 	}
 
@@ -774,6 +756,10 @@ namespace Jazz2::LevelPacks
 
 	void LevelPackLibrary::CollectGarbage()
 	{
+		// Another process could have installed a pack meanwhile, and files of a pack that can't be read now aren't garbage
+		if (!Refresh()) {
+			return;
+		}
 		auto packs = GetPacks();
 		HashMap<String, bool> referenced;
 		for (const auto& pack : packs) {

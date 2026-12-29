@@ -28,6 +28,26 @@ namespace Jazz2::Scripting
 
 	DEATH_ENUM_FLAGS(PlayerMoveFlags);
 
+	/** @brief What of the state of a player a level script can change, see @ref PlayerMoves::LocalState */
+	enum class PlayerStateFlags : std::uint16_t
+	{
+		None = 0,
+		Ammo = 0x01,			/**< Ammo of the weapons */
+		Upgrades = 0x02,		/**< Power-ups of the weapons and the fast fire */
+		Health = 0x04,			/**< Health */
+		Lives = 0x08,			/**< Lives */
+		Treasure = 0x10,		/**< Score, coins, gems and food */
+		Shield = 0x20,			/**< Shield */
+		Invulnerability = 0x40,	/**< Invulnerability, blinking and sugar rush */
+		Frozen = 0x80,			/**< Whether the player is frozen */
+		Character = 0x100,		/**< Character, copter and airboard */
+		Visibility = 0x200,		/**< Whether the player is drawn and how */
+		Damage = 0x400,			/**< Hurts or kills the player */
+		Others = 0x800			/**< Nothing changes, but the players of other machines are looked at */
+	};
+
+	DEATH_ENUM_FLAGS(PlayerStateFlags);
+
 	/** @brief Known place a level script can move a player to, see @ref PlayerMoveAnalyzer */
 	struct PlayerMoveTarget
 	{
@@ -84,6 +104,12 @@ namespace Jazz2::Scripting
 		bool CanBeRepeated = false;
 		/** @brief Whether that part uses something the server doesn't know, e.g., random numbers or the mouse */
 		bool HasUnknownInputs = false;
+		/**
+		 * @brief What that part can change of the state of the player
+		 *
+		 * The server takes over only this from a client, see @ref LevelScriptLoader::ApplyClientPlayerState().
+		 */
+		PlayerStateFlags LocalState = PlayerStateFlags::None;
 
 		/** @brief Returns `true` if the script has no influence on the movement at all */
 		bool IsEmpty() const {

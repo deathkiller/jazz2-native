@@ -445,6 +445,11 @@ namespace Jazz2::Actors::Bosses
 	bool Uterus::ShieldPart::OnHandleCollision(ActorBase* other)
 	{
 		if (auto* shotBase = runtime_cast<Weapons::ShotBase>(other)) {
+			if (LastShot.lock().get() == shotBase) {
+				return true;
+			}
+			LastShot = shotBase->shared_from_this();
+
 			if (shotBase->GetFrozenDuration() > 0.0f) {
 				DecreaseHealth(shotBase->GetStrength(), shotBase);
 			} else {

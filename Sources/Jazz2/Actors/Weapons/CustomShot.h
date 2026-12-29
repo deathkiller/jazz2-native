@@ -72,6 +72,7 @@ namespace Jazz2::Actors::Weapons
 		// An enemy is hit once while the shot passes through it
 		SmallVector<std::weak_ptr<ActorBase>, MaxRememberedHits> _hitActors;
 		bool _detonated;
+		bool _exploded;
 		bool _bubbleInWater;
 		bool _isBubble;
 		bool _altSprite;

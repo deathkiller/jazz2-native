@@ -260,6 +260,7 @@ namespace Jazz2::Multiplayer
 		IncompleteConfig,	/**< An included configuration file can't be read, what it holds is missing */
 		InvalidAddress,		/**< The text isn't a valid address, nobody is banned by it */
 		MissingLevel,		/**< The level of the playlist doesn't exist */
+		UnreadableConfig,	/**< The configuration file can't be read, the last version of it is shown */
 
 		Count				/**< Count of warnings */
 	};

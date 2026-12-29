@@ -8,10 +8,12 @@
 #include "SimpleMessageSection.h"
 #include "../../PreferencesCache.h"
 #include "../../Multiplayer/NetworkManager.h"
+#include "../../Multiplayer/ServerConfigStore.h"
 
 #include "../../../nCine/Base/Random.h"
 
 #include <Core/I18n.h>
+#include <IO/FileSystem.h>
 #include <Utf8.h>
 
 using namespace Jazz2::Multiplayer;
@@ -356,7 +358,12 @@ namespace Jazz2::UI::Menu
 					if (std::abs(x - halfWidth) < 150.0f && std::abs(y - _items[i].TouchY) < 30.0f) {
 						switch (i) {
 							case 0: {
-								std::int32_t selectedSubitem = (x < halfWidth - 50.0f ? 0 : (x > halfWidth + 50.0f ? 2 : 1));
+								std::int32_t selectedSubitem;
+								if (_availableCharacters == 2) {
+									selectedSubitem = (x < halfWidth ? 0 : 1);
+								} else {
+									selectedSubitem = (x < halfWidth - 50.0f ? 0 : (x > halfWidth + 50.0f ? 2 : 1));
+								}
 								if (_selectedPlayerType != selectedSubitem) {
 									StartImageTransition();
 									_selectedPlayerType = selectedSubitem;
@@ -425,6 +432,15 @@ namespace Jazz2::UI::Menu
 	{
 		ServerInitialization serverInit;
 		serverInit.Configuration = NetworkManager::CreateDefaultServerConfiguration();
+		const auto& saved = serverInit.Configuration.Saved;
+		if (serverInit.Configuration.IsIncomplete || (saved != nullptr && saved->Files.empty() &&
+			fs::FileExists(fs::CombinePath(PreferencesCache::GetDirectory(), serverInit.Configuration.FilePath)))) {
+			// The defaults have no password, bans nor admins, so they can't stand in for a file that is only damaged
+			_shouldStart = false;
+			_transitionTime = 0.0f;
+			_root->SwitchToSection<SimpleMessageSection>(_("\f[c:#704a4a]Cannot create the server!\f[/c]\n\n\nServer configuration cannot be read.\nPlease review the file and try it again."), true);
+			return;
+		}
 		serverInit.Configuration.GameMode = _gameMode;
 		serverInit.Configuration.IsPrivate = _privateServer;
 #if defined(DEATH_TARGET_PSP)
@@ -438,11 +454,10 @@ namespace Jazz2::UI::Menu
 
 		if (_levelName == FromPlaylist) {
 			if (serverInit.Configuration.PlaylistIndex < 0 || serverInit.Configuration.PlaylistIndex >= serverInit.Configuration.Playlist.size()) {
-				if (serverInit.Configuration.RandomizePlaylist) {
-					serverInit.Configuration.PlaylistIndex = Random().Next(0, (std::uint32_t)serverInit.Configuration.Playlist.size());
-				} else {
-					serverInit.Configuration.PlaylistIndex = 0;
-				}
+				serverInit.Configuration.PlaylistIndex = 0;
+			}
+			if (serverInit.Configuration.RandomizePlaylist) {
+				Random().Shuffle<PlaylistEntry>(serverInit.Configuration.Playlist);
 			}
 			if (serverInit.Configuration.Playlist.empty()) {
 				_shouldStart = false;

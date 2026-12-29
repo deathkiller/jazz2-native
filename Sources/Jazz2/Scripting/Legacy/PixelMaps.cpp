@@ -1012,6 +1012,7 @@ namespace Jazz2::Scripting
 		engine->RegisterObjectMethod("jjCOLORMAP", "jjCOLORMAP& trim(uint8 = 0)", asMETHOD(jjCOLORMAP, trimBasic), asCALL_THISCALL);
 		engine->RegisterObjectBehaviour("jjPIXELMAP", asBEHAVE_FACTORY, "jjPIXELMAP@ f(const jjCOLORMAP &in colorMap, const jjPAL &in palette = jjPalette)", asFUNCTION(jjPIXELMAP::CreateFromColorMap), asCALL_CDECL);
 		engine->RegisterObjectMethod("jjANIMSET", "jjANIMSET @load(const jjPIXELMAP &in, uint frameWidth, uint frameHeight, uint frameSpacingX = 0, uint frameSpacingY = 0, uint startX = 0, uint startY = 0, const array<int> &in coldSpotYOffsets = array<int>(), int firstAnimToOverwrite = -1, int firstFrameToOverwrite = -1)", asMETHOD(jjANIMSET, loadSheet), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjANIMSET", "jjANIMSET @load(const jjCOLORMAP &in, uint frameWidth, uint frameHeight, uint frameSpacingX = 0, uint frameSpacingY = 0, uint startX = 0, uint startY = 0, const array<int> &in coldSpotYOffsets = array<int>(), int firstAnimToOverwrite = -1, int firstFrameToOverwrite = -1)", asMETHOD(jjANIMSET, loadColorSheet), asCALL_THISCALL);
 
 		engine->RegisterObjectType("jjMASKMAP", sizeof(jjMASKMAP), asOBJ_REF);
 		engine->RegisterObjectBehaviour("jjMASKMAP", asBEHAVE_FACTORY, "jjMASKMAP@ f(bool filled = false)", asFUNCTION(jjMASKMAP::CreateFromBool), asCALL_CDECL);

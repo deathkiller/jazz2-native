@@ -10,6 +10,7 @@
 
 #include <Base/Format.h>
 #include <Containers/DateTime.h>
+#include <Containers/StringUtils.h>
 #include <Core/Json/JsonWriter.h>
 #include <IO/WebRequest.h>
 #include <Utf8.h>
@@ -602,7 +603,11 @@ namespace Jazz2::Multiplayer
 
 		JsonWriter payload;
 		payload.BeginObject();
-		payload.Write("username"_s, serverIdentity);
+		String identityLowercase = StringUtils::lowercase(serverIdentity);
+		if (!identityLowercase.contains("discord"_s) && !identityLowercase.contains("clyde"_s)) {
+			// Such names are refused with the whole message, the webhook has a name of its own then
+			payload.Write("username"_s, serverIdentity);
+		}
 		// Player-controlled content must never ping anyone in the channel
 		payload.BeginObject("allowed_mentions"_s);
 		payload.BeginArray("parse"_s);

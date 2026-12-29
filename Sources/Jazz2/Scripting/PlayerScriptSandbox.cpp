@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 #include <Containers/StringConcatenable.h>
 #include <IO/MemoryStream.h>
@@ -81,9 +82,10 @@ namespace Jazz2::Scripting
 		constexpr float MaxTickRate = 1.05f;
 		constexpr std::int32_t MaxClientTick = 1 << 30;
 		constexpr std::size_t MaxKeyChanges = 256;
-		// Before the first move
-		constexpr std::int32_t MaxCatchUpTicks = 4200;
-		constexpr float MaxCatchUpMs = 10.0f;
+		// See CatchUp()
+		constexpr std::int32_t MaxMissedTicks = 42000;
+		constexpr float MaxCatchUpFrameMs = 3.0f;
+		constexpr float MaxCatchUpMs = 1000.0f;
 
 		struct KeyAction
 		{
@@ -195,8 +197,9 @@ namespace Jazz2::Scripting
 	PlayerScriptSandbox::PlayerScriptSandbox(LevelScriptLoader* loader, std::uint64_t ownerId, ArrayView<const std::uint8_t> bytecode, bool hasUnknownInputs)
 		: _loader(loader), _module(nullptr), _context(nullptr), _ownerId(ownerId), _lastMoveMs(0), _lastClientMs(0), _nowMs(0), _hasUnknownInputs(hasUnknownInputs),
 			_isFailed(false), _isLoaded(false), _onMain(nullptr), _onPlayer(nullptr), _onPlayerInput(nullptr), _pendingTicks(0.0f),
-			_lastClientTick(-1), _firstClientMs(0), _tickReserve(FirstTickReserve), _allowedTicks(FirstTickReserve), _pressedKeys(0), _triggers(0), _hasTriggers(false),
-			_actor(nullptr), _player(nullptr), _hasSpeed{}, _isNoclip(false), _wallsUntilMs(0), _anywhereUntilMs(0), _timerState(0), _timerTicks(0),
+			_lastClientTick(-1), _firstClientMs(0), _tickReserve(FirstTickReserve), _allowedTicks(FirstTickReserve), _missedTick(0), _missedTickEnd(0),
+			_catchUpMs(0.0f), _pressedKeys(0), _triggers(0), _hasTriggers(false), _actor(nullptr), _player(nullptr), _hasSpeed{}, _awaitedMoveUntilMs(0),
+			_hasMoved(false), _isNoclip(false), _wallsUntilMs(0), _anywhereUntilMs(0), _timerState(0), _timerTicks(0),
 			_timerCallback(nullptr), _timerPersists(false), _unexplainedDistance(0.0f), _unexplainedMs(0), _playerType(nullptr), _executedLines(0)
 	{
 		asIScriptEngine* engine = loader->GetEngine();
@@ -226,7 +229,10 @@ namespace Jazz2::Scripting
 		_playerType = engine->GetTypeInfoByName("jjPLAYER");
 		_context = engine->CreateContext();
 		_onMain = _module->GetFunctionByDecl("void onMain()");
-		_onPlayer = _module->GetFunctionByDecl("void onPlayer(jjPLAYER@)");
+		_onPlayer = _module->GetFunctionByDecl("void onPlayer()");
+		if (_onPlayer == nullptr) {
+			_onPlayer = _module->GetFunctionByDecl("void onPlayer(jjPLAYER@)");
+		}
 		_onPlayerInput = _module->GetFunctionByDecl("void onPlayerInput(jjPLAYER@)");
 		CollectGlobalVariables();
 		for (asUINT i = 0; i < _module->GetGlobalVarCount(); i++) {
@@ -258,11 +264,13 @@ namespace Jazz2::Scripting
 		}
 	}
 
-	void PlayerScriptSandbox::AddMove(Vector2f from, Vector2f to, std::uint64_t clientMs, std::int32_t lastTick, bool isJump, std::uint64_t nowMs)
+	void PlayerScriptSandbox::AddMove(Vector2f from, Vector2f to, std::uint64_t clientMs, std::int32_t lastTick, bool isJump, bool isUnexplained, std::uint64_t nowMs)
 	{
 		// The client says how many ticks there were, but it can't be more than what fits in the time on the server
 		if (_lastMoveMs != 0 && nowMs > _lastMoveMs) {
-			_allowedTicks = std::min(_allowedTicks + float(nowMs - _lastMoveMs) * TicksPerMs * MaxTickRate, MaxPendingTicks);
+			float elapsedTicks = float(nowMs - _lastMoveMs) * TicksPerMs * MaxTickRate;
+			// Longer only after a pause without any move, the time of the script would stay behind the client then
+			_allowedTicks = std::min(_allowedTicks + elapsedTicks, std::max(elapsedTicks, MaxPendingTicks));
 		}
 		_lastMoveMs = nowMs;
 		// Some moves aren't here at all, e.g., of a dead player, but the script on the client runs even then
@@ -284,8 +292,20 @@ namespace Jazz2::Scripting
 			} else {
 				ticks = 1.0f;
 				_firstClientMs = clientMs;
+				auto start = _loader->_sandboxStarts.find(_ownerId);
+				if (start != _loader->_sandboxStarts.end() && nowMs >= start->second.TimeMs) {
+					// Not more than what fits in the time either, the client could choose when its script does something
+					float maxTicks = float(nowMs - start->second.TimeMs) * TicksPerMs * MaxTickRate + FirstTickReserve;
+					_missedTick = std::max(start->second.Tick, lastTick - std::int32_t(std::min(maxTicks, float(MaxMissedTicks))));
+					_missedTickEnd = lastTick;
+				}
 			}
 			_lastClientTick = lastTick;
+		}
+		if (ticks > MaxTicksOfMove && lastTick >= 0 && _moves.empty() && _missedTick >= _missedTickEnd) {
+			_missedTick = lastTick - std::int32_t(std::min(ticks, float(MaxMissedTicks))) + 1;
+			_missedTickEnd = lastTick - std::int32_t(MaxTicksOfMove) + 1;
+			_catchUpMs = 0.0f;
 		}
 		ticks = std::min(std::min(ticks, MaxTicksOfMove), _allowedTicks);
 		if (_isFailed || ticks <= 0.0f || _pendingTicks + ticks > MaxPendingTicks) {
@@ -293,7 +313,7 @@ namespace Jazz2::Scripting
 		}
 		_allowedTicks -= ticks;
 		_pendingTicks += ticks;
-		_moves.push_back({ from, to, ticks, lastTick, isJump });
+		_moves.push_back({ from, to, ticks, lastTick, isJump, isUnexplained });
 	}
 
 	void PlayerScriptSandbox::AddKeys(std::int32_t tick, std::uint32_t pressedKeys)
@@ -362,15 +382,30 @@ namespace Jazz2::Scripting
 		PlayerScriptSandbox* previousSandbox = _loader->_activeSandbox;
 		_loader->_activeSandbox = this;
 		std::int32_t currentTick = _loader->_onLevelUpdateLastFrame;
+		std::int32_t scriptTick = _loader->_scriptTick;
 		// Nothing else runs until the end, so it's enough to do it once for all ticks
 		ProtectAll();
 
 		if (!_isLoaded) {
 			_isLoaded = true;
+			_loader->_scriptTick = 0;
 			Load();
-			if (!_moves.empty() && _moves[0].LastTick >= 0) {
-				CatchUp(_moves[0].LastTick - 1);
-			}
+		}
+		if (CatchUp()) {
+			RunPending(currentTick);
+		}
+		RestoreProtected();
+		_loader->_scriptTick = scriptTick;
+		_loader->_activeSandbox = previousSandbox;
+		_player = nullptr;
+		_actor = nullptr;
+	}
+
+	void PlayerScriptSandbox::RunPending(std::int32_t currentTick)
+	{
+		if (_lastClientTick >= 0) {
+			// The callbacks have the time of the client too
+			_loader->_scriptTick = _lastClientTick;
 		}
 		for (const Call& call : _calls) {
 			if (_isFailed) {
@@ -383,39 +418,41 @@ namespace Jazz2::Scripting
 		float ticksLeft = _pendingTicks;
 		float carriedTicks = 0.0f;
 		for (const Move& move : _moves) {
+			if (_isFailed) {
+				break;
+			}
 			Vector2f speed = (move.To - move.From) / move.Ticks;
-			if (!move.IsJump) {
+			if (move.IsJump) {
+				speed = _lastSpeed;
+			} else {
 				_lastSpeed = speed;
 			}
 			if (move.LastTick >= 0) {
 				std::int32_t count = std::int32_t(move.Ticks);
 				for (std::int32_t i = 1; i <= count && !_isFailed; i++) {
-					_loader->_onLevelUpdateLastFrame = move.LastTick - count + i;
-					RunTick(move.From + (move.IsJump ? _lastSpeed : speed) * float(i));
+					_loader->_scriptTick = move.LastTick - count + i;
+					RunTick(move.From + speed * float(i), GetPressedKeys(_loader->_scriptTick));
 				}
-				ticksLeft -= move.Ticks;
-				continue;
+			} else {
+				// The rest of the previous move is a part of the first tick
+				float position = 1.0f - carriedTicks;
+				for (; position <= move.Ticks && !_isFailed; position += 1.0f) {
+					_loader->_scriptTick = currentTick - std::int32_t(ticksLeft - position);
+					RunTick(move.From + speed * position, GetPressedKeys(_loader->_scriptTick));
+				}
+				carriedTicks = move.Ticks - (position - 1.0f);
 			}
-			// The rest of the previous move is a part of the first tick
-			float position = 1.0f - carriedTicks;
-			for (; position <= move.Ticks && !_isFailed; position += 1.0f) {
-				_loader->_onLevelUpdateLastFrame = currentTick - std::int32_t(ticksLeft - position);
-				RunTick(move.From + (move.IsJump ? _lastSpeed : speed) * position);
-			}
-			carriedTicks = move.Ticks - (position - 1.0f);
 			ticksLeft -= move.Ticks;
-			if (_isFailed) {
-				break;
+			if (move.IsUnexplained && !IsExpected(move.To)) {
+				// What the script waits for can get here a few ticks later than to the client. It wouldn't move the player anywhere
+				// then, because the player is already there.
+				_awaitedMove = move.From - move.To;
+				_awaitedMoveUntilMs = _nowMs + ExpectedAfterMs;
 			}
 		}
 		_moves.clear();
 		// Less than one tick is left
 		_pendingTicks = 0.0f;
-		RestoreProtected();
-		_loader->_onLevelUpdateLastFrame = currentTick;
-		_loader->_activeSandbox = previousSandbox;
-		_player = nullptr;
-		_actor = nullptr;
 	}
 
 	bool PlayerScriptSandbox::ExplainsMove(Vector2f from, Vector2f to, float distance, float excess, std::uint64_t timeMs)
@@ -520,20 +557,39 @@ namespace Jazz2::Scripting
 		_loader->isServer = false;
 	}
 
-	void PlayerScriptSandbox::CatchUp(std::int32_t lastTick)
+	bool PlayerScriptSandbox::CatchUp()
 	{
-		if (_onMain == nullptr) {
-			return;
+		if (_missedTick >= _missedTickEnd) {
+			return true;
 		}
+
+		// The script of a client runs also while the player is dead or spectates, but it's not known where the player is and what it does
 		TimeStamp start = TimeStamp::Now();
-		for (std::int32_t tick = std::max<std::int32_t>(lastTick - MaxCatchUpTicks, 0) + 1; tick <= lastTick && !_isFailed; tick++) {
-			_loader->_onLevelUpdateLastFrame = tick;
-			_pressedKeys = 0;
-			RunWithPlayer(_onMain);
-			if ((tick & 0x0F) == 0 && start.GetMillisecondsSince() > MaxCatchUpMs) {
-				break;
-			}
+		bool isDone = true;
+		if (!_moves.empty()) {
+			_pos = _moves[0].From;
 		}
+		for (; _missedTick < _missedTickEnd && !_isFailed; _missedTick++) {
+			if ((_missedTick & 0x0F) == 0) {
+				float elapsedMs = start.GetMillisecondsSince();
+				if (_catchUpMs + elapsedMs > MaxCatchUpMs) {
+					// It would take too long, so it goes on without the rest
+					_missedTick = _missedTickEnd;
+					break;
+				}
+				if (_loader->_sandboxCatchUpMs + elapsedMs > MaxCatchUpFrameMs) {
+					isDone = false;
+					break;
+				}
+			}
+			_loader->_scriptTick = _missedTick;
+			bool areKeysKnown = (!_keyChanges.empty() && _keyChanges[0].Tick <= _missedTick);
+			RunTick(_pos, areKeysKnown ? GetPressedKeys(_missedTick) : 0);
+		}
+		float elapsedMs = start.GetMillisecondsSince();
+		_catchUpMs += elapsedMs;
+		_loader->_sandboxCatchUpMs += elapsedMs;
+		return isDone;
 	}
 
 	std::uint32_t PlayerScriptSandbox::GetPressedKeys(std::int32_t tick) const
@@ -570,18 +626,25 @@ namespace Jazz2::Scripting
 		_triggerChanges.resize(count);
 	}
 
-	void PlayerScriptSandbox::RunTick(Vector2f pos)
+	void PlayerScriptSandbox::RunTick(Vector2f pos, std::uint32_t pressedKeys)
 	{
 		if (!_triggerChanges.empty()) {
 			ApplyTriggerChanges();
 		}
-		_pos = pos;
-		_pressedKeys = GetPressedKeys(_loader->_onLevelUpdateLastFrame);
+		if (_nowMs > _awaitedMoveUntilMs) {
+			_awaitedMove = {};
+		}
+		_pos = pos + _awaitedMove;
+		_hasMoved = false;
+		_pressedKeys = pressedKeys;
 		_hasSpeed[0] = _hasSpeed[1] = false;
 		RunWithPlayer(_onPlayerInput);
 		RunWithPlayer(_onMain);
 		RunWithPlayer(_onPlayer);
 		RunTimer();
+		if (_hasMoved) {
+			_awaitedMove = {};
+		}
 	}
 
 	void PlayerScriptSandbox::RunTimer()
@@ -663,12 +726,24 @@ namespace Jazz2::Scripting
 		_context->Unprepare();
 	}
 
+	bool PlayerScriptSandbox::IsExpected(Vector2f to) const
+	{
+		for (const ExpectedMove& move : _expectedMoves) {
+			// It could move on from there since then
+			if (_nowMs <= move.LastMs + ExpectedBeforeMs && ((to - move.To).SqrLength() <= MaxExpectedStep * MaxExpectedStep ||
+				(move.WarpId >= 0 && _loader->_levelHandler->EventMap()->IsNearWarpTarget(std::uint32_t(move.WarpId), to, MaxExpectedStep)))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	void PlayerScriptSandbox::SetTimerCallback(asIScriptFunction* func)
 	{
-		if (_timerCallback != nullptr) {
-			_timerCallback->Release();
+		asIScriptFunction* previous = std::exchange(_timerCallback, func);
+		if (previous != nullptr) {
+			previous->Release();
 		}
-		_timerCallback = func;
 	}
 
 	void PlayerScriptSandbox::SetPosition(Vector2f pos, std::int32_t warpId)
@@ -693,6 +768,7 @@ namespace Jazz2::Scripting
 		if (distance < MinExpectedMove && warpId < 0) {
 			return;
 		}
+		_hasMoved = true;
 		if (!_expectedMoves.empty()) {
 			ExpectedMove& last = _expectedMoves.back();
 			if (last.WarpId == warpId && (last.To - pos).SqrLength() < 64.0f && _nowMs - last.LastMs <= ExpectedAfterMs) {

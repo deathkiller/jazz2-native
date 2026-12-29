@@ -30,6 +30,7 @@ namespace Jazz2::Compatibility
 		enum class Result {
 			Success,				/**< Everything was converted */
 			CannotWriteTarget,		/**< The output .pak file could not be opened for writing */
+			IncompleteTarget,		/**< The output .pak file could not be written whole, such as on a full disk */
 			UnsupportedVersion		/**< The provided Jazz Jackrabbit 2 version is not supported */
 		};
 
@@ -170,6 +171,8 @@ namespace Jazz2::Compatibility
 		 * Every level gets a preview. The tile sets aren't converted, only listed in @ref LevelPackConversion::UsedTileSets.
 		 */
 		static void ConvertLevelPack(StringView sourcePath, StringView targetPath, LevelPackConversion& pack, ConversionProgress progress = {});
+		/** @brief Converts a single tile set, the target path gets only a complete one */
+		static bool ConvertTileSet(StringView sourcePath, StringView targetPath);
 
 	private:
 		static void ConvertLevelsInternal(StringView sourcePath, StringView targetPath, bool recreateAll, const ConversionOptions& options,

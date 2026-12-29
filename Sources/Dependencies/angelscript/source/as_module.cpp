@@ -492,7 +492,12 @@ void asCModule::UninitializeGlobalProp(asCGlobalProperty *prop)
 			{
 				asASSERT((ot->flags & asOBJ_NOCOUNT) || ot->beh.release);
 				if (ot->beh.release)
-					m_engine->CallObjectMethod(*obj, ot->beh.release);
+				{
+					// Death™: the destructor may use the variable
+					void *prev = *obj;
+					*obj = 0;
+					m_engine->CallObjectMethod(prev, ot->beh.release);
+				}
 			}
 			else
 			{
@@ -511,8 +516,10 @@ void asCModule::UninitializeGlobalProp(asCGlobalProperty *prop)
 		asCScriptFunction **func = (asCScriptFunction**)prop->GetAddressOfValue();
 		if (*func)
 		{
-			(*func)->Release();
+			// Death™: a delegate releases its object, whose destructor may use the variable
+			asCScriptFunction *prev = *func;
 			*func = 0;
+			prev->Release();
 		}
 	}
 }

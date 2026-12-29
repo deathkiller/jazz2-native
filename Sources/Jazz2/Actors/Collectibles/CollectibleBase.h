@@ -42,6 +42,10 @@ namespace Jazz2::Actors::Collectibles
 
 			/** @brief Seeds the swarm at @p elapsedFrames of the level, every swarm is in the same phase at the same time */
 			void Create(float elapsedFrames);
+			/** @brief Takes the swarm away */
+			void Clear() {
+				_lights.clear();
+			}
 			/** @brief Returns `true` if the swarm hasn't been seeded yet */
 			bool IsEmpty() const {
 				return _lights.empty();

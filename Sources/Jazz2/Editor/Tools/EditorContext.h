@@ -125,6 +125,8 @@ namespace Jazz2::Editor
 		virtual void OpenRecoveryCopy(StringView recoveryPath) = 0;
 		/** @brief Saves the level into another file and edits that one from then on, see @ref EditorSession::SaveAsFile() */
 		virtual bool SaveAsFile(StringView path, bool move) = 0;
+		/** @brief Returns the script of the level with weapons that aren't saved yet, empty if the file of the script has them already */
+		virtual String GetUnsavedScript() const = 0;
 		/** @brief Returns `true` if the level can be saved to its file */
 		virtual bool CanSaveInPlace() const = 0;
 		/** @brief Shows a dialog to save the level as a new file, or to export it, @p onSaved is called once it's saved */

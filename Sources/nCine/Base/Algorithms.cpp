@@ -224,15 +224,13 @@ namespace nCine
 
 	void ftos(double value, char* buffer, std::int32_t bufferSize)
 	{
-#if defined(DEATH_TARGET_WINDOWS) && !defined(DEATH_TARGET_MINGW)
-		std::int32_t length = sprintf_s(buffer, bufferSize, "%f", value);
-#else
 		std::int32_t length = snprintf(buffer, bufferSize, "%f", value);
-#endif
 		if (length <= 0) {
 			buffer[0] = '\0';
 			return;
 		}
+		// A number too long for the buffer is cut, the returned length is of all of it
+		length = std::min(length, bufferSize - 1);
 
 		std::int32_t n = length - 1;
 		while (n >= 0 && buffer[n] == '0') {

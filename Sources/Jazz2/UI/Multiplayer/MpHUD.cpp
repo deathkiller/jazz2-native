@@ -13,6 +13,10 @@
 #include "../../PreferencesCache.h"
 #include "../../Tiles/TileSet.h"
 
+#if defined(WITH_ANGELSCRIPT)
+#	include "../../Scripting/LevelScriptLoader.h"
+#endif
+
 #include "../../../nCine/Application.h"
 #include "../../../nCine/Input/IInputManager.h"
 
@@ -422,16 +426,20 @@ namespace Jazz2::UI::Multiplayer
 
 	void MpHUD::OnDrawScore(const Rectf& view, Actors::Player* player)
 	{
-#if defined(WITH_ANGELSCRIPT)
-		/*if (_levelHandler->_scripts != nullptr && _levelHandler->_scripts->OnDraw(this, player, view, Scripting::DrawType::Score)) {
-			return;
-		}*/
-#endif
-
 		std::int32_t charOffset = 0, charOffsetShadow = 0;
 
 		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
 		const auto& serverConfig = mpLevelHandler->_networkManager->GetServerConfiguration();
+
+		bool drawnByScript = false;
+#if defined(WITH_ANGELSCRIPT)
+		if (auto& scripts = mpLevelHandler->_scripts) {
+			// Cooperation shows only the score, what the other modes show belongs to the mode
+			bool scoreDrawn = scripts->OnDraw(this, player, view, Scripting::DrawType::Score);
+			bool modeDrawn = scripts->OnDraw(this, player, view, Scripting::DrawType::GameModeHUD);
+			drawnByScript = (serverConfig.GameMode == MpGameMode::Cooperation ? scoreDrawn : modeDrawn);
+		}
+#endif
 
 		if DEATH_UNLIKELY(mpLevelHandler->_levelState != MpLevelHandler::LevelState::Running) {
 			return;
@@ -441,11 +449,11 @@ namespace Jazz2::UI::Multiplayer
 		_hudScale = GetHudScale(view);
 
 		// Team score header (centered at the top) in team game modes
-		if (IsTeamGameMode(serverConfig.GameMode)) {
+		if (IsTeamGameMode(serverConfig.GameMode) && !drawnByScript) {
 			std::uint8_t teamCount = (std::uint8_t)mpLevelHandler->_teamScores.size();
 			if (teamCount >= 2) {
 				char teamBuffer[16];
-				float spacing = 54.0f * _hudScale;
+				float spacing = GetTeamScoreSpacing();
 				float startX = view.X + view.W * 0.5f - spacing * (teamCount - 1) * 0.5f;
 				for (std::uint8_t team = 0; team < teamCount; team++) {
 					float x = startX + team * spacing;
@@ -462,7 +470,9 @@ namespace Jazz2::UI::Multiplayer
 
 		// Each game mode draws its own score HUD via IGameMode::OnDrawHUD (dispatched here); when no game mode is
 		// active (MpGameMode::Unknown) there is nothing to draw.
-		mpLevelHandler->DrawActiveGameModeHUD(*this, player, view);
+		if (!drawnByScript) {
+			mpLevelHandler->DrawActiveGameModeHUD(*this, player, view);
+		}
 
 		// The minimap is not up to the game mode, the server decides whether it's allowed (see DrawMinimap())
 		DrawMinimap(view, player);

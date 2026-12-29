@@ -247,36 +247,35 @@ namespace Jazz2::Scripting
 		return StringView(tmpBuffer) + str;
 	}
 
+	// As the original writes numbers (`3`, `1234.57`, `1e-07`)
+	static StringView DoubleToText(double f, char (&buffer)[32])
+	{
+		std::int32_t length = snprintf(buffer, arraySize(buffer), "%g", f);
+		return { buffer, std::size_t(std::max<std::int32_t>(length, 0)) };
+	}
+
 	static String& AssignDoubleToString(double f, String& dest)
 	{
 		char tmpBuffer[32];
-		ftos(f, tmpBuffer, arraySize(tmpBuffer));
-		dest = String(tmpBuffer);
+		dest = DoubleToText(f, tmpBuffer);
 		return dest;
 	}
 
 	static String& AddAssignDoubleToString(double f, String& dest)
 	{
 		char tmpBuffer[32];
-		ftos(f, tmpBuffer, arraySize(tmpBuffer));
-		dest += StringView(tmpBuffer);
+		dest += DoubleToText(f, tmpBuffer);
 		return dest;
 	}
 
 	static String& AssignFloatToString(float f, String& dest)
 	{
-		char tmpBuffer[32];
-		ftos(f, tmpBuffer, arraySize(tmpBuffer));
-		dest = String(tmpBuffer);
-		return dest;
+		return AssignDoubleToString(f, dest);
 	}
 
 	static String& AddAssignFloatToString(float f, String& dest)
 	{
-		char tmpBuffer[32];
-		ftos(f, tmpBuffer, arraySize(tmpBuffer));
-		dest += StringView(tmpBuffer);
-		return dest;
+		return AddAssignDoubleToString(f, dest);
 	}
 
 	static String& AssignBoolToString(bool b, String& dest)
@@ -294,29 +293,23 @@ namespace Jazz2::Scripting
 	static String AddStringDouble(const String& str, double f)
 	{
 		char tmpBuffer[32];
-		ftos(f, tmpBuffer, arraySize(tmpBuffer));
-		return str + StringView(tmpBuffer);
+		return str + DoubleToText(f, tmpBuffer);
 	}
 
 	static String AddDoubleString(double f, const String& str)
 	{
 		char tmpBuffer[32];
-		ftos(f, tmpBuffer, arraySize(tmpBuffer));
-		return StringView(tmpBuffer) + str;
+		return DoubleToText(f, tmpBuffer) + str;
 	}
 
 	static String AddStringFloat(const String& str, float f)
 	{
-		char tmpBuffer[32];
-		ftos(f, tmpBuffer, arraySize(tmpBuffer));
-		return str + StringView(tmpBuffer);
+		return AddStringDouble(str, f);
 	}
 
 	static String AddFloatString(float f, const String& str)
 	{
-		char tmpBuffer[32];
-		ftos(f, tmpBuffer, arraySize(tmpBuffer));
-		return StringView(tmpBuffer) + str;
+		return AddDoubleString(f, str);
 	}
 
 	static String AddStringBool(const String& str, bool b)
@@ -807,8 +800,7 @@ namespace Jazz2::Scripting
 			case '\0':
 				if (spec.Precision < 0) {
 					// The same text as a number added to a string
-					ftos(magnitude, body, std::int32_t(arraySize(body)));
-					length = std::int32_t(std::strlen(body));
+					length = std::snprintf(body, sizeof(body), "%g", magnitude);
 				} else {
 					length = std::snprintf(body, sizeof(body), "%.*f", precision, magnitude);
 				}
@@ -1153,9 +1145,8 @@ namespace Jazz2::Scripting
 		r = engine->RegisterObjectMethod("string", "string opAdd(const string &in) const", asFUNCTION(StringConcat), asCALL_CDECL_OBJFIRST); RETURN_ASSERT(r >= 0);
 
 		// The string length can be accessed through methods or through virtual property
-#if AS_USE_ACCESSORS != 1
+		/** @brief Returns the length of the string in bytes, the same as @ref string::length */
 		r = engine->RegisterObjectMethod("string", "uint length() const", asFUNCTION(StringSize), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
-#endif
 		/**
 		 * @brief Changes the length of the string
 		 *
@@ -1176,6 +1167,8 @@ namespace Jazz2::Scripting
 		//r = engine->RegisterObjectMethod("string", "bool empty() const", asMETHOD(string, empty), asCALL_THISCALL); RETURN_ASSERT( r >= 0 );
 		/** @brief Returns `true` if the string has no content */
 		r = engine->RegisterObjectMethod("string", "bool empty() const", asFUNCTION(StringIsEmpty), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
+		/** @brief Returns `true` if the string has no content, same as @ref string::empty() */
+		r = engine->RegisterObjectMethod("string", "bool isEmpty() const", asFUNCTION(StringIsEmpty), asCALL_CDECL_OBJLAST); RETURN_ASSERT(r >= 0);
 
 		// Register the index operator, both as a mutator and as an inspector
 		// Note that we don't register the operator[] directly, as it doesn't do bounds checking

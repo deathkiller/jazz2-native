@@ -96,7 +96,8 @@ namespace Jazz2::Multiplayer
 	}
 
 	ServerAdministration::ServerAdministration(NetworkManager& networkManager)
-		: _networkManager(networkManager), _host(nullptr), _configRevision(0), _missingLevelsMs(0), _endpointsMs(0), _presetsMs(0)
+		: _networkManager(networkManager), _host(nullptr), _isConfigUnreadable(false), _configRevision(0), _missingLevelsMs(0),
+			_endpointsMs(0), _presetsMs(0)
 	{
 	}
 
@@ -1538,7 +1539,15 @@ namespace Jazz2::Multiplayer
 	{
 		SmallVector<ConfigurationFile, 0> files;
 		bool isIncomplete;
+		_isConfigUnreadable = false;
 		if (!ServerConfigStore::Load(_networkManager.GetServerConfiguration().FilePath, files, isIncomplete)) {
+			if (fs::FileExists(fs::CombinePath(PreferencesCache::GetDirectory(), _networkManager.GetServerConfiguration().FilePath))) {
+				// Somebody made a mistake in it, nothing can be saved then
+				_isConfigUnreadable = true;
+				if (!_configText.empty()) {
+					return;
+				}
+			}
 			// It doesn't have to exist yet
 			files.push_back(ConfigurationFile{ _networkManager.GetServerConfiguration().FilePath, JsonValue::MakeObject() });
 		}
@@ -1645,6 +1654,9 @@ namespace Jazz2::Multiplayer
 					overview.Endpoints.append(_endpoints.begin(), _endpoints.end());
 					if (serverConfig.IsIncomplete) {
 						overview.Warnings.push_back(AdminWarning{ AdminWarningType::IncompleteConfig, {} });
+					}
+					if (_isConfigUnreadable) {
+						overview.Warnings.push_back(AdminWarning{ AdminWarningType::UnreadableConfig, {} });
 					}
 					FindMissingLevels();
 					for (const String& levelName : _missingLevels) {

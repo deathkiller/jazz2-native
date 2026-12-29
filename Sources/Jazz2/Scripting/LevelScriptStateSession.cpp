@@ -15,6 +15,7 @@
 #include "../LevelHandler.h"
 #include "../StateArchive.h"
 #include "../Actors/Player.h"
+#include "../Actors/Enemies/Bosses/BossBase.h"
 #include "../Events/EventMap.h"
 
 #include <algorithm>
@@ -189,9 +190,14 @@ namespace Jazz2::Scripting
 		if (actor == nullptr || actor->GetState(Actors::ActorState::IsDestroyed) || runtime_cast<Actors::Player>(actor.get()) != nullptr) {
 			return false;
 		}
-		// Objects of the level, those a script made, and those the level keeps by their kind (bullets)
+		// Objects of the level, those a script made or goes on with alone (a broken crate), and those the level keeps by their kind (bullets)
 		bool fromLevel = ((actor->GetState() & (Actors::ActorState::IsCreatedFromEventMap | Actors::ActorState::IsFromGenerator)) != Actors::ActorState::None);
-		return (slot.CreatedByScript || fromLevel || (std::size_t(objectId) < _savedActorIndices.size() && _savedActorIndices[objectId] >= 0));
+		bool isScriptOnly = (slot.Object != nullptr && slot.Object->_wrapper != nullptr);
+		if (actor->GetHealth() <= 0 && !isScriptOnly && actor->GetUpdateOverride() == nullptr && runtime_cast<Actors::Bosses::BossBase>(actor.get()) == nullptr) {
+			// A crate that breaks gave its content already, the level leaves out what dies too. The level needs its boss to end.
+			return false;
+		}
+		return (slot.CreatedByScript || isScriptOnly || fromLevel || (std::size_t(objectId) < _savedActorIndices.size() && _savedActorIndices[objectId] >= 0));
 	}
 
 	std::int32_t LevelScriptLoader::StateSession::PresetIndexOf(const Legacy::jjOBJ* obj) const
@@ -262,8 +268,8 @@ namespace Jazz2::Scripting
 		parts.push_back({ "timerPersists", &player->_timerPersists, asTYPEID_BOOL });
 		parts.push_back({ "timerCallback", &player->_timerCallback, _timerCallbackTypeId });
 		parts.push_back({ "name", &player->_nameOverride, _stringTypeId });
-		parts.push_back({ "spriteMode", &player->_spriteMode, asTYPEID_UINT32 });
-		parts.push_back({ "spriteParam", &player->_spriteParam, asTYPEID_UINT8 });
+		parts.push_back({ "spriteMode", &player->_spriteMode, asTYPEID_INT32 });
+		parts.push_back({ "spriteParam", &player->_spriteParam, asTYPEID_INT32 });
 		parts.push_back({ "lightType", &player->_lightType, asTYPEID_UINT32 });
 		parts.push_back({ "light", &player->_light, asTYPEID_INT8 });
 		parts.push_back({ "invisible", &player->_invisible, asTYPEID_BOOL });
@@ -535,8 +541,10 @@ namespace Jazz2::Scripting
 
 		RootKind kind;
 		std::int32_t storedIndex = -1;
-		if (slot.CreatedByScript) {
-			kind = (view != nullptr && view->_wrapper != nullptr ? RootKind::ScriptOnly : RootKind::Script);
+		if (view != nullptr && view->_wrapper != nullptr) {
+			kind = RootKind::ScriptOnly;
+		} else if (slot.CreatedByScript) {
+			kind = RootKind::Script;
 		} else if (actor->GetState(Actors::ActorState::IsFromGenerator)) {
 			kind = RootKind::Generator;
 		} else if (actor->GetState(Actors::ActorState::IsCreatedFromEventMap)) {
@@ -593,10 +601,10 @@ namespace Jazz2::Scripting
 		}
 
 		auto& slots = _loader._objectSlots;
-		auto findByOrigin = [this, &slots](Vector2i originTile, Actors::ActorState stateFlag) -> std::int32_t {
+		auto findByOrigin = [this, &slots, eventId](Vector2i originTile, Actors::ActorState stateFlag) -> std::int32_t {
 			for (std::int32_t i = 1; i < std::int32_t(slots.size()); i++) {
 				std::shared_ptr<Actors::ActorBase> actor = slots[i].Actor.lock();
-				if (actor == nullptr || actor->GetState(Actors::ActorState::IsDestroyed) || !actor->GetState(stateFlag) ||
+				if (actor == nullptr || actor->GetState(Actors::ActorState::IsDestroyed) || !actor->GetState(stateFlag) || slots[i].EventID != eventId ||
 					Legacy::ScriptObjectHost::GetOriginTile(*actor) != originTile) {
 					continue;
 				}
@@ -621,12 +629,25 @@ namespace Jazz2::Scripting
 				}
 				Actors::ActorState stateFlag = (kind == RootKind::Generator ? Actors::ActorState::IsFromGenerator : Actors::ActorState::IsCreatedFromEventMap);
 				newId = findByOrigin(originTile, stateFlag);
-				if (newId == 0 && kind == RootKind::EventMap) {
-					// Not seen by the player yet, it's made as the player would see it
-					if (auto* events = _loader._levelHandler->EventMap()) {
-						events->ActivateEvents(originTile.X, originTile.Y, originTile.X, originTile.Y, false);
+				Vector2f pos;
+				if (auto* events = _loader._levelHandler->EventMap()) {
+					Vector2i eventPos = events->GetEventPosition(originTile.X, originTile.Y);
+					pos = eventPos.As<float>();
+					if (newId == 0 && kind == RootKind::EventMap) {
+						// Not seen by the player yet, it's made as the player would see it. An off-grid event has a tile of its own below
+						// the level, but it's activated with the tile it lies in.
+						Vector2i eventTile = eventPos / Tiles::TileSet::DefaultTileSize;
+						events->ActivateEvents(eventTile.X, eventTile.Y, eventTile.X, eventTile.Y, false);
 						newId = findByOrigin(originTile, stateFlag);
 					}
+				}
+				if (newId == 0 && kind == RootKind::EventMap) {
+					// The script took its event away or wrote another one there, the object went on without it
+					newId = _loader.AddObjectFromEvent(eventId, pos.X, pos.Y);
+					if (newId <= 0) {
+						newId = _loader.AddScriptControlledObject(eventId, pos.X, pos.Y, nullptr);
+					}
+					_loader.MarkCreatedByScript(newId);
 				}
 				break;
 			}

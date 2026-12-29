@@ -267,6 +267,7 @@
 #if defined(BACKWARD_TARGET_WINDOWS)
 
 #include <condition_variable>
+#include <atomic>
 #include <mutex>
 #include <thread>
 
@@ -5055,7 +5056,7 @@ namespace Death { namespace Backward {
 		std::mutex _lock;
 		std::condition_variable _cv;
 		HANDLE _crashedThread;
-		HandlerStatus _status;
+		std::atomic<HandlerStatus> _status;
 		std::int32_t _skipFrames;
 
 		static DWORD WINAPI OnExceptionHandlerThread(void* lpParameter) {
@@ -5136,7 +5137,8 @@ namespace Death { namespace Backward {
 			{
 				std::unique_lock<std::mutex> lk(_this->_lock);
 				if (_this->_status >= HandlerStatus::Crashed) {
-					// Crash handler was already called, wait until it finishes
+					// Crash handler was already called, wait until it finishes, the reporter needs the lock for that
+					lk.unlock();
 					while (_this->_status == HandlerStatus::Crashed) {
 						::Sleep(10);
 					}
@@ -5175,7 +5177,8 @@ namespace Death { namespace Backward {
 			{
 				std::unique_lock<std::mutex> lk(_this->_lock);
 				if (_this->_status >= HandlerStatus::Crashed) {
-					// Crash handler was already called, wait until it finishes
+					// Crash handler was already called, wait until it finishes, the reporter needs the lock for that
+					lk.unlock();
 					while (_this->_status == HandlerStatus::Crashed) {
 						::Sleep(10);
 					}

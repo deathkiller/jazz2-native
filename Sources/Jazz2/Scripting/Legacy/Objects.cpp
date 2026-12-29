@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <utility>
 
 #include <Containers/StringConcatenable.h>
 
@@ -170,7 +171,7 @@ namespace Jazz2::Scripting
 					right = left + float(frameRect.W);
 				}
 				float top = ScriptObjectHost::GetPlatformTop(obj, height);
-				_platformTick = _levelScripts->GetGameTick();
+				_platformTick = _levelScripts->GetRunningTick();
 				ScriptObjectHost::CarryPlayers(_levelScripts, this, obj, AABBf(left, top, right, top + 8.0f), Vector2f(obj.xPos - xOld, obj.yPos - yOld));
 			}
 			void ClearPlatform() {
@@ -184,7 +185,7 @@ namespace Jazz2::Scripting
 			}
 			// Makes the object solid by its frame for this tick, as jjOBJ::beSolid() (see RunTick())
 			void BeSolid() {
-				_solidTick = _levelScripts->GetGameTick();
+				_solidTick = _levelScripts->GetRunningTick();
 				SetState(Actors::ActorState::IsSolidObject | Actors::ActorState::SkipPerPixelCollisions | Actors::ActorState::IsDirty, true);
 			}
 			bool GetSolidBox(AABBf& box) const {
@@ -228,10 +229,14 @@ namespace Jazz2::Scripting
 				// What the scripts draw for it in its last tick goes to the clients of an online game too
 				bool ticked = (_nextTick <= currentTick);
 				LevelScriptLoader::ObjectDrawList* previousDraws = (ticked ? _levelScripts->BeginObjectDraws(this) : nullptr);
+				std::int32_t scriptTick = _levelScripts->_scriptTick;
+				WorldDrawCounts drawCounts = _levelScripts->GetWorldDrawCounts();
 				while (_nextTick <= currentTick && !GetState(Actors::ActorState::IsDestroyed)) {
+					_levelScripts->_scriptTick = _nextTick;
 					_nextTick++;
-					_levelScripts->RestartObjectDraws();
+					_levelScripts->RestartObjectDraws(drawCounts);
 					RunTick();
+					_levelScripts->_scriptTick = scriptTick;
 				}
 
 				// Apply the (possibly script-adjusted) position/facing to the actor
@@ -295,12 +300,12 @@ namespace Jazz2::Scripting
 				// A copy keeps the behavior alive while it runs, it may replace itself
 				jjBEHAVIOR behavior = _obj->behavior;
 				_drawnByBehavior = ScriptObjectHost::CallScriptBehavior(_levelScripts, *_obj, behavior);
-				if (_solidTick != INT32_MIN && _solidTick < _levelScripts->GetGameTick()) {
+				if (_solidTick != INT32_MIN && _solidTick < _levelScripts->GetRunningTick()) {
 					// The behavior doesn't make it solid any more
 					_solidTick = INT32_MIN;
 					SetState(Actors::ActorState::IsSolidObject, false);
 				}
-				if (_platformTick != INT32_MIN && _platformTick < _levelScripts->GetGameTick()) {
+				if (_platformTick != INT32_MIN && _platformTick < _levelScripts->GetRunningTick()) {
 					// Nor a platform
 					ClearPlatform();
 				}
@@ -614,7 +619,7 @@ namespace Jazz2::Scripting
 							return;
 						}
 					}
-					if ((_levelScripts->GetGameTick() & 3) == 0 && hasFrames) {
+					if ((_levelScripts->GetRunningTick() & 3) == 0 && hasFrames) {
 						obj.frameID = std::int8_t((std::uint32_t(obj.frameID) + 1) % frameCount);
 					}
 				}
@@ -830,7 +835,7 @@ namespace Jazz2::Scripting
 					return;
 				}
 				if (draw && obj.curFrame != 0) {
-					float bob = 4.0f * std::sin(float(_levelScripts->GetGameTick() + obj.objectID * 8) * fTwoPi / 64.0f);
+					float bob = 4.0f * std::sin(float(_levelScripts->GetRunningTick() + obj.objectID * 8) * fTwoPi / 64.0f);
 					ScriptObjectHost::DrawFrame(_levelScripts, obj, bob);
 				}
 			}
@@ -1178,7 +1183,7 @@ namespace Jazz2::Scripting
 					if (obj.curAnim != std::int16_t(obj.killAnim)) {
 						obj.curAnim = std::int16_t(obj.killAnim);
 						obj.frameID = 0;
-					} else if ((_levelScripts->GetGameTick() & 7) == 0) {
+					} else if ((_levelScripts->GetRunningTick() & 7) == 0) {
 						obj.frameID++;
 					}
 					if (obj.curAnim <= 0 || !tables.GetAnimationFrames(std::uint32_t(obj.curAnim), frameCount, firstFrame) ||
@@ -1650,12 +1655,7 @@ namespace Jazz2::Scripting
 		}
 
 		jjBEHAVIOR::~jjBEHAVIOR() {
-			if (function != nullptr) {
-				function->Release();
-			}
-			if (object != nullptr) {
-				object->Release();
-			}
+			Set(0, nullptr, nullptr);
 		}
 
 		jjBEHAVIOR::jjBEHAVIOR(const jjBEHAVIOR& other)
@@ -1668,67 +1668,43 @@ namespace Jazz2::Scripting
 			}
 		}
 
+		void jjBEHAVIOR::Set(std::uint32_t newBehaviorId, asIScriptFunction* newFunction, asIScriptObject* newObject) {
+			if (newFunction != nullptr) {
+				newFunction->AddRef();
+			}
+			if (newObject != nullptr) {
+				newObject->AddRef();
+			}
+			asIScriptFunction* previousFunction = std::exchange(function, newFunction);
+			asIScriptObject* previousObject = std::exchange(object, newObject);
+			behaviorId = newBehaviorId;
+
+			// Released last, the destructor of the script can set the behavior again or remove it from where it's stored
+			ScriptMemoryScope memoryScope(previousFunction != nullptr || previousObject != nullptr);
+			if (previousFunction != nullptr) {
+				previousFunction->Release();
+			}
+			if (previousObject != nullptr) {
+				previousObject->Release();
+			}
+		}
 		jjBEHAVIOR& jjBEHAVIOR::operator=(const jjBEHAVIOR& other) {
 			if (this != &other) {
-				if (other.function != nullptr) {
-					other.function->AddRef();
-				}
-				if (other.object != nullptr) {
-					other.object->AddRef();
-				}
-				if (function != nullptr) {
-					function->Release();
-				}
-				if (object != nullptr) {
-					object->Release();
-				}
-				behaviorId = other.behaviorId;
-				function = other.function;
-				object = other.object;
 				defaultId = other.defaultId;
+				Set(other.behaviorId, other.function, other.object);
 			}
 			return *this;
 		}
 		jjBEHAVIOR& jjBEHAVIOR::operator=(std::uint32_t other) {
-			if (function != nullptr) {
-				function->Release();
-				function = nullptr;
-			}
-			if (object != nullptr) {
-				object->Release();
-				object = nullptr;
-			}
-			behaviorId = other;
+			Set(other, nullptr, nullptr);
 			return *this;
 		}
 		jjBEHAVIOR& jjBEHAVIOR::operator=(asIScriptFunction* other) {
-			if (other != nullptr) {
-				other->AddRef();
-			}
-			if (function != nullptr) {
-				function->Release();
-			}
-			if (object != nullptr) {
-				object->Release();
-				object = nullptr;
-			}
-			function = other;
-			behaviorId = 0;
+			Set(0, other, nullptr);
 			return *this;
 		}
 		jjBEHAVIOR& jjBEHAVIOR::operator=(asIScriptObject* other) {
-			if (other != nullptr) {
-				other->AddRef();
-			}
-			if (object != nullptr) {
-				object->Release();
-			}
-			if (function != nullptr) {
-				function->Release();
-				function = nullptr;
-			}
-			object = other;
-			behaviorId = 0;
+			Set(0, nullptr, other);
 			return *this;
 		}
 		bool jjBEHAVIOR::operator==(const jjBEHAVIOR& other) const {
@@ -1960,7 +1936,7 @@ namespace Jazz2::Scripting
 				}
 			}
 
-			if ((owner->GetGameTick() & 7) == 0) {
+			if ((owner->GetRunningTick() & 7) == 0) {
 				frameID++;
 			}
 			std::uint32_t frameCount, firstFrame;
@@ -2934,7 +2910,7 @@ namespace Jazz2::Scripting
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 			LevelHandler* levelHandler = owner->GetLevelHandler();
 			constexpr float Reach = 2.0f;
-			std::int32_t tick = owner->GetGameTick();
+			std::int32_t tick = owner->GetRunningTick();
 			const AABBf box = actor->AABBInner;
 			for (Actors::Player* player : owner->GetPlayers()) {
 				const AABBf& p = player->AABBInner;
@@ -4641,6 +4617,11 @@ namespace Jazz2::Scripting
 	{
 		engine->RegisterObjectType("jjPARTICLE", sizeof(jjPARTICLE), asOBJ_REF | asOBJ_NOCOUNT);
 		engine->RegisterGlobalFunction("jjPARTICLE @get_jjParticles(int)", asFUNCTION(GetParticle), asCALL_CDECL);
+		/**
+		 * @brief Makes a particle of the type and returns it, `null` if there's no free one
+		 *
+		 * @partialsupport In an online game, the server runs the behaviors of the objects, the particles they make are seen only there.
+		 */
 		engine->RegisterGlobalFunction("jjPARTICLE @jjAddParticle(PARTICLE::Type type)", asFUNCTION(AddParticle), asCALL_CDECL);
 		engine->RegisterObjectProperty("jjPARTICLE", "float xPos", asOFFSET(jjPARTICLE, xPos));
 		engine->RegisterObjectProperty("jjPARTICLE", "float yPos", asOFFSET(jjPARTICLE, yPos));

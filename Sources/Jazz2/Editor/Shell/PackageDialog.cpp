@@ -17,6 +17,9 @@
 #include "../../UI/Windows/VirtualList.h"
 #include "../UI/EditorUi.h"
 #include "../../ContentResolver.h"
+#if defined(WITH_LEVEL_PACKS)
+#	include "../../LevelPacks/LevelPackLibrary.h"
+#endif
 
 #include <Containers/StaticArray.h>
 #include <Containers/StringConcatenable.h>
@@ -48,6 +51,8 @@ namespace Jazz2::Editor
 			String ArchivePath;
 			// File it's read from, empty for the level being edited
 			String SourcePath;
+			// Text it has instead of the one of the file, if it isn't saved yet
+			String Text;
 			// Why it can't be in the package, if it can't
 			String Problem;
 		};
@@ -201,15 +206,129 @@ namespace Jazz2::Editor
 			AddItem(state, archivePath, {}, _x("editor", "not found"));
 		}
 
-		void AddScript(PackageState& state, StringView episode, StringView levelPath)
+		String ReadScript(StringView path)
+		{
+			auto s = fs::Open(path, FileAccess::Read);
+			std::int64_t size = (s->IsValid() ? s->GetSize() : 0);
+			if (size <= 0 || size > 16 * 1024 * 1024) {
+				return {};
+			}
+			String text{NoInit, std::size_t(size)};
+			return (s->Read(text.data(), size) == size ? text : String());
+		}
+
+		// Finds a file a script loads the same way as the game does
+		String FindScriptFile(StringView name, StringView scriptPath, StringView levelName)
+		{
+			String path = fs::FindPathCaseInsensitive(fs::CombinePath(fs::GetDirectoryName(scriptPath), name));
+			if (fs::IsReadableFile(path)) {
+				return path;
+			}
+			auto& resolver = ContentResolver::Get();
+#if defined(WITH_LEVEL_PACKS)
+			path = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(levelName, name);
+			if (!path.empty() && fs::IsReadableFile(path)) {
+				return path;
+			}
+#endif
+			path = resolver.FindContentFile(name);
+			if (path.empty()) {
+				path = fs::FindPathCaseInsensitive(fs::CombinePath(resolver.GetSourcePath(), name));
+			}
+			return (fs::IsReadableFile(path) ? path : String());
+		}
+
+		// Adds the files a script includes or requires (`#include`, `#pragma require` and `#pragma offer`), and theirs
+		void AddScriptFiles(PackageState& state, StringView episode, StringView text, StringView scriptPath, StringView levelName)
+		{
+			// Files of the original game, the others among them came with other levels
+			static constexpr StringView GameFiles[] = { "anims.j2a"_s, "animssw.j2a"_s, "plus.j2a"_s, "data.j2d"_s, "plus.j2d"_s };
+			static constexpr StringView MusicExtensions[] = { "j2b"_s, "it"_s, "s3m"_s, "xm"_s, "mod"_s, "mo3"_s, "mptm"_s, "umx"_s, "mp3"_s, "ogg"_s };
+
+			for (StringView line : text.split('\n')) {
+				line = line.trimmed();
+				bool isInclude = line.hasPrefix("#include"_s), isOptional = false;
+				if (!isInclude) {
+					if (!line.hasPrefix("#pragma"_s)) {
+						continue;
+					}
+					line = line.exceptPrefix("#pragma"_s).trimmed();
+					isOptional = line.hasPrefix("offer"_s);
+					if (!isOptional && !line.hasPrefix("require"_s)) {
+						continue;
+					}
+				}
+				StringView start = line.findAny("\"'"_s);
+				StringView end = (start != nullptr ? line.suffix(start.end()).find(start[0]) : StringView());
+				if (end == nullptr || start.end() == end.begin()) {
+					continue;
+				}
+				String name = line.slice(start.end(), end.begin());
+				if (!isInclude && line.suffix(end.end()).contains("MLLE-Generated"_s)) {
+					// Already in the level
+					continue;
+				}
+				if (isInclude && name.hasPrefix("MLLE-Include-"_s) && name.hasSuffix(".asc"_s)) {
+					// Built in, only the one with weapons needs a library that isn't
+					if (!name.hasSuffix("w.asc"_s)) {
+						continue;
+					}
+					name = "SEweapon.asc"_s;
+				}
+
+				String extension = fs::GetExtension(name);
+				if (extension == "j2t"_s) {
+					AddTileSet(state, StringUtils::lowercase(StringView(name.exceptSuffix(4))));
+					continue;
+				}
+				String path = (Formats::LevelFile::IsSafeTileSetPath(name) ? FindScriptFile(name, scriptPath, levelName) : String());
+				bool isMusic = false;
+				for (StringView musicExtension : MusicExtensions) {
+					isMusic |= (extension == musicExtension);
+				}
+				if (isMusic) {
+					if (!path.empty() && !IsOfGame(path)) {
+						AddItem(state, "Music/"_s + fs::FromNativeSeparators(name), path);
+					} else {
+						AddMusic(state, name);
+					}
+					continue;
+				}
+				bool isGameFile = false;
+				for (StringView gameFile : GameFiles) {
+					isGameFile |= StringUtils::equalsIgnoreCase(fs::GetFileName(name), gameFile);
+				}
+				if (isGameFile) {
+					continue;
+				}
+
+				std::size_t count = state.Items.size();
+				String archivePath = "Episodes/"_s + episode + "/"_s + fs::FromNativeSeparators(name);
+				if (!path.empty()) {
+					AddItem(state, archivePath, path);
+				} else if (!isOptional) {
+					AddItem(state, archivePath, {}, _x("editor", "not found"));
+				}
+				if (state.Items.size() > count && !path.empty() && (isInclude || extension == "asc"_s || extension == "j2as"_s)) {
+					AddScriptFiles(state, episode, ReadScript(path), path, levelName);
+				}
+			}
+		}
+
+		void AddScript(PackageState& state, StringView episode, StringView levelPath, StringView unsavedText = {})
 		{
 			if (levelPath.empty()) {
 				return;
 			}
 			String stem = fs::GetFileNameWithoutExtension(levelPath);
 			String script = fs::CombinePath(fs::GetDirectoryName(levelPath), String(stem + ".j2as"_s));
-			if (fs::IsReadableFile(script)) {
+			if (!unsavedText.empty() || fs::IsReadableFile(script)) {
 				AddItem(state, "Episodes/"_s + episode + "/"_s + stem + ".j2as"_s, script);
+				if (!unsavedText.empty()) {
+					state.Items.back().Text = unsavedText;
+				}
+				String text = (!unsavedText.empty() ? String(unsavedText) : ReadScript(script));
+				AddScriptFiles(state, episode, text, script, String(episode + "/"_s + stem));
 			}
 		}
 
@@ -228,7 +347,7 @@ namespace Jazz2::Editor
 			// The level being edited, as it is now
 			AddItem(state, "Episodes/"_s + episode + "/"_s + levelStem + ".j2l"_s, {});
 			state.Levels.push_back(episode + "/"_s + levelStem);
-			AddScript(state, episode, filePath);
+			AddScript(state, episode, filePath, session.GetUnsavedScript());
 			AddTileSet(state, document.Properties.DefaultTileSet);
 			for (const Formats::ExtraTileSetRecord& tileSet : document.ExtraTileSets) {
 				if ((tileSet.Flags & Formats::ExtraTileSetRecord::Embedded) == 0) {
@@ -371,6 +490,12 @@ namespace Jazz2::Editor
 					}
 					if (item.SourcePath.empty()) {
 						if (!zip.AddFile(item.ArchivePath, ArrayView<const std::uint8_t>(level.GetBuffer(), std::size_t(level.GetSize())))) {
+							return false;
+						}
+						continue;
+					}
+					if (!item.Text.empty()) {
+						if (!zip.AddFile(item.ArchivePath, ArrayView<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(item.Text.data()), item.Text.size()))) {
 							return false;
 						}
 						continue;

@@ -75,6 +75,12 @@ namespace Jazz2::Scripting
 			return (_colors != nullptr);
 		}
 
+		bool jjANIMFRAME::makeEmoji(const String& name) const
+		{
+			noop();
+			return false;
+		}
+
 		bool jjANIMFRAME::doesCollide(std::int32_t xPos, std::int32_t yPos, std::int32_t direction, const jjANIMFRAME* frame2, std::int32_t xPos2, std::int32_t yPos2, std::int32_t direction2, bool always) const
 		{
 			if (frame2 == nullptr) {
@@ -213,19 +219,39 @@ namespace Jazz2::Scripting
 			std::uint32_t frameSpacingY, std::uint32_t startX, std::uint32_t startY, const CScriptArray& coldSpotYOffsets,
 			std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite)
 		{
+			LoadSheetFrames(const_cast<jjPIXELMAP&>(sheet).GetPixel(0, 0), nullptr, sheet.width, sheet.height, frameWidth, frameHeight,
+				frameSpacingX, frameSpacingY, startX, startY, coldSpotYOffsets, firstAnimToOverwrite, firstFrameToOverwrite);
 			// The handle returned is a new reference
 			AddRef();
+			return this;
+		}
+
+		jjANIMSET* jjANIMSET::loadColorSheet(const jjCOLORMAP& sheet, std::uint32_t frameWidth, std::uint32_t frameHeight, std::uint32_t frameSpacingX,
+			std::uint32_t frameSpacingY, std::uint32_t startX, std::uint32_t startY, const CScriptArray& coldSpotYOffsets,
+			std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite)
+		{
+			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+			auto indices = sheet.ToIndices(owner->jjPalette);
+			LoadSheetFrames(indices.get(), const_cast<jjCOLORMAP&>(sheet).GetPixel(0, 0), sheet.width, sheet.height, frameWidth, frameHeight,
+				frameSpacingX, frameSpacingY, startX, startY, coldSpotYOffsets, firstAnimToOverwrite, firstFrameToOverwrite);
+			AddRef();
+			return this;
+		}
+
+		void jjANIMSET::LoadSheetFrames(const std::uint8_t* indices, const jjPALCOLOR* colors, std::uint32_t width, std::uint32_t height,
+			std::uint32_t frameWidth, std::uint32_t frameHeight, std::uint32_t frameSpacingX, std::uint32_t frameSpacingY, std::uint32_t startX,
+			std::uint32_t startY, const CScriptArray& coldSpotYOffsets, std::int32_t firstAnimToOverwrite, std::int32_t firstFrameToOverwrite)
+		{
 			if (frameWidth == 0 || frameHeight == 0 || frameWidth > UINT16_MAX || frameHeight > UINT16_MAX) {
-				return this;
+				return;
 			}
 
-			jjPIXELMAP& source = const_cast<jjPIXELMAP&>(sheet);
-			auto isCellEmpty = [&source, frameWidth, frameHeight](std::uint32_t left, std::uint32_t top) {
+			// Only for cells within the sheet
+			auto isCellEmpty = [indices, width, frameWidth, frameHeight](std::uint32_t left, std::uint32_t top) {
 				for (std::uint32_t y = 0; y < frameHeight; y++) {
-					for (std::uint32_t x = 0; x < frameWidth; x++) {
-						if (*source.GetPixel(left + x, top + y) != 0) {
-							return false;
-						}
+					const std::uint8_t* row = &indices[std::size_t(top + y) * width + left];
+					if (std::any_of(row, row + frameWidth, [](std::uint8_t index) { return index != 0; })) {
+						return false;
 					}
 				}
 				return true;
@@ -233,9 +259,9 @@ namespace Jazz2::Scripting
 
 			// Each row an animation, up to the first row without a frame
 			SmallVector<std::uint32_t, 16> counts;
-			for (std::uint64_t top = startY; top + frameHeight <= sheet.height; top += std::uint64_t(frameHeight) + frameSpacingY) {
+			for (std::uint64_t top = startY; top + frameHeight <= height; top += std::uint64_t(frameHeight) + frameSpacingY) {
 				std::uint32_t count = 0;
-				for (std::uint64_t left = startX; left + frameWidth <= sheet.width && !isCellEmpty(std::uint32_t(left), std::uint32_t(top));
+				for (std::uint64_t left = startX; left + frameWidth <= width && !isCellEmpty(std::uint32_t(left), std::uint32_t(top));
 					left += std::uint64_t(frameWidth) + frameSpacingX) {
 					count++;
 				}
@@ -245,7 +271,7 @@ namespace Jazz2::Scripting
 				counts.push_back(count);
 			}
 			if (counts.empty()) {
-				return this;
+				return;
 			}
 
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
@@ -257,6 +283,7 @@ namespace Jazz2::Scripting
 			}
 
 			SmallVector<std::uint8_t, 0> pixels(std::size_t(frameWidth) * frameHeight);
+			SmallVector<jjPALCOLOR, 0> pixelColors(colors != nullptr ? pixels.size() : 0);
 			std::uint32_t nextOverwrittenFrame = std::uint32_t(firstFrameToOverwrite);
 			for (std::uint32_t row = 0; row < counts.size(); row++) {
 				jjANIMATION* anim = tables.GetAnimation(firstAnimIndex + row);
@@ -280,15 +307,21 @@ namespace Jazz2::Scripting
 				for (std::uint32_t i = 0; i < counts[row]; i++) {
 					std::uint32_t left = startX + i * (frameWidth + frameSpacingX);
 					for (std::uint32_t y = 0; y < frameHeight; y++) {
-						for (std::uint32_t x = 0; x < frameWidth; x++) {
-							pixels[std::size_t(y) * frameWidth + x] = *source.GetPixel(left + x, top + y);
+						std::size_t source = std::size_t(top + y) * width + left;
+						std::copy_n(&indices[source], frameWidth, &pixels[std::size_t(y) * frameWidth]);
+						if (colors != nullptr) {
+							std::copy_n(&colors[source], frameWidth, &pixelColors[std::size_t(y) * frameWidth]);
 						}
 					}
 					jjANIMFRAME* frame = tables.GetFrame(firstFrameIndex + i);
 					if (frame == nullptr) {
 						break;
 					}
-					tables.SetFramePixels(*frame, pixels.data(), frameWidth, frameHeight);
+					if (colors != nullptr) {
+						tables.SetFrameColors(*frame, pixelColors.data(), pixels.data(), frameWidth, frameHeight);
+					} else {
+						tables.SetFramePixels(*frame, pixels.data(), frameWidth, frameHeight);
+					}
 					frame->hotSpotX = std::int16_t(-std::int32_t(frameWidth / 2));
 					frame->hotSpotY = std::int16_t(-std::int32_t(frameHeight / 2));
 					frame->coldSpotX = frame->hotSpotX;
@@ -297,7 +330,6 @@ namespace Jazz2::Scripting
 					frame->Release();
 				}
 			}
-			return this;
 		}
 	}
 
@@ -336,6 +368,9 @@ namespace Jazz2::Scripting
 		engine->RegisterObjectMethod("jjANIMFRAME", "bool set_transparent(bool)", asMETHOD(jjANIMFRAME, set_transparent), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjANIMFRAME", "bool get_is32Bit() const", asMETHOD(jjANIMFRAME, get_is32Bit), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjANIMFRAME", "bool doesCollide(int xPos, int yPos, int direction, const jjANIMFRAME@ frame2, int xPos2, int yPos2, int direction2, bool always = false) const", asMETHOD(jjANIMFRAME, doesCollide), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjANIMFRAME", "bool makeEmoji(const ::string &in name) const", asMETHOD(jjANIMFRAME, makeEmoji), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjPLAYER", "jjANIMFRAME@ iconGet() const", asMETHOD(jjPLAYER, iconGet), asCALL_THISCALL);
+		engine->RegisterObjectMethod("jjPLAYER", "void iconSet(jjANIMFRAME@ icon, uint8 param = 232, bool wide = false)", asMETHOD(jjPLAYER, iconSet), asCALL_THISCALL);
 		engine->RegisterObjectType("jjANIMATION", sizeof(jjANIMATION), asOBJ_REF /*| asOBJ_NOCOUNT*/);
 		engine->RegisterObjectBehaviour("jjANIMATION", asBEHAVE_ADDREF, "void f()", asMETHOD(jjANIMATION, AddRef), asCALL_THISCALL);
 		engine->RegisterObjectBehaviour("jjANIMATION", asBEHAVE_RELEASE, "void f()", asMETHOD(jjANIMATION, Release), asCALL_THISCALL);

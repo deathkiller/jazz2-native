@@ -210,9 +210,12 @@ namespace Jazz2::Scripting::Legacy
 		/**
 		 * @brief Returns `true` for an object the level illuminates, which lights as JJ2+ has it (`LIGHT::LASER`)
 		 *
-		 * The game's own light of an illuminated object brightens its surroundings beyond full light, JJ2+ doesn't.
+		 * The game's own light of an illuminated object brightens its surroundings beyond full light, JJ2+ doesn't. Also for
+		 * an object with a light in JJ2+ (a light of the level, a bullet) once a script gave it another one.
 		 */
 		bool OwnsLights() const override;
+		/** @brief Returns `true` if the light the object has now is the one of an illuminated object */
+		bool IsIlluminated() const override;
 		/**
 		 * @brief Tells the behavior to deactivate the object, as JJ2+ does by `STATE::DEACTIVATE`
 		 *
@@ -455,7 +458,7 @@ namespace Jazz2::Scripting::Legacy
 		const Actors::ActorBase* _bulletHitShot = nullptr;
 		std::int32_t _bulletHitTick = INT32_MIN;
 		// The TNT whose blast the object took last, for comparison only (see OnCollision())
-		const Actors::ActorBase* _lastBlast = nullptr;
+		std::weak_ptr<Actors::ActorBase> _lastBlast;
 		// The tick the behavior made the object a platform in, and how wide and high (0 as its frame), see BePlatform()
 		static constexpr std::int32_t NoPlatform = INT32_MIN;
 		std::int32_t _platformTick = NoPlatform;

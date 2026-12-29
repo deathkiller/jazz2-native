@@ -8,6 +8,9 @@
 #include "Internal.h"
 
 #include "../../Actors/Player.h"
+#if defined(WITH_MULTIPLAYER)
+#	include "../../Actors/Multiplayer/RemoteActor.h"
+#endif
 #include "../../Compatibility/JJ2Strings.h"
 #include "../../Tiles/TileMap.h"
 #include "../../UI/HUD.h"
@@ -510,6 +513,29 @@ namespace Jazz2::Scripting
 			return *this;
 		}
 
+		UI::Canvas* ScriptViewCanvas::BeginView(RenderQueue& renderQueue)
+		{
+			std::uint32_t frame = theApplication().GetFrameCount();
+			if (_viewFrame != frame) {
+				_viewFrame = frame;
+				_viewCount = 0;
+			}
+			std::uint32_t index = _viewCount++;
+			if (index == 0) {
+				Canvas::OnDraw(renderQueue);
+				return this;
+			}
+			if (index > _viewCanvases.size()) {
+				_viewCanvases.push_back(std::make_unique<UI::Canvas>());
+			}
+			UI::Canvas* canvas = _viewCanvases[index - 1].get();
+			canvas->OrderedDraws = OrderedDraws;
+			canvas->BatchedDraws = BatchedDraws;
+			canvas->AnimTime = AnimTime;
+			canvas->OnDraw(renderQueue);
+			return canvas;
+		}
+
 		void ScriptWorldCanvas::AddSprite(SpriteDraw draw)
 		{
 			if (_sprites.size() >= MaxDraws) {
@@ -522,6 +548,7 @@ namespace Jazz2::Scripting
 			} else {
 				draw.AnchorStart = draw.Anchor->GetPos();
 			}
+			draw.PlayerID = DrawPlayerID;
 			_sprites.push_back(draw);
 		}
 
@@ -538,16 +565,28 @@ namespace Jazz2::Scripting
 
 		bool ScriptWorldCanvas::OnDraw(RenderQueue& renderQueue)
 		{
-			Canvas::OnDraw(renderQueue);
+			UI::Canvas* canvas = BeginView(renderQueue);
 			ScriptPhaseTimer timer(ScriptPhase::Draw);
 
+			const Actors::Player* viewPlayer = (EffectsOwner != nullptr ? EffectsOwner->GetPlayerOfView(RenderResources::GetCurrentViewport()) : nullptr);
+			std::int32_t viewPlayerID = (viewPlayer != nullptr && Owner != nullptr ? Owner->GetScriptPlayerID(viewPlayer) : -1);
+			auto isHidden = [viewPlayerID](std::int8_t playerID) {
+				return (playerID >= 0 && viewPlayerID >= 0 && playerID != viewPlayerID);
+			};
+
 			for (const SolidDraw& draw : _solids) {
+				if (isHidden(draw.PlayerID)) {
+					continue;
+				}
 				Colorf color = SpriteModeToSolidColor(draw.Color, draw.Mode, draw.Param);
 				UI::BlendMode blending = SpriteModeToBlendMode(draw.Mode, draw.Param, color);
-				DrawSolid(Vector2f(draw.X, draw.Y), draw.Z, Vector2f(draw.Width, draw.Height), color, blending, draw.Angle);
+				canvas->DrawSolid(Vector2f(draw.X, draw.Y), draw.Z, Vector2f(draw.Width, draw.Height), color, blending, draw.Angle);
 			}
 			for (const TileDraw& draw : _tiles) {
-				DrawTileQuad(this, draw.Z, draw.TileMap, draw.Tile, draw.Quadrant, draw.X, draw.Y);
+				if (isHidden(draw.PlayerID)) {
+					continue;
+				}
+				DrawTileQuad(canvas, draw.Z, draw.TileMap, draw.Tile, draw.Quadrant, draw.X, draw.Y);
 			}
 
 			// SPRITE::CHROMAKEY goes a depth past what it overlaps on its layer, where the scene is copied for it
@@ -574,6 +613,9 @@ namespace Jazz2::Scripting
 			// Farther than an object moves between two ticks of the script, it was moved there (a warp, a respawn)
 			constexpr float MaxAnchorFollow = 64.0f;
 			for (const SpriteDraw& draw : _sprites) {
+				if (isHidden(draw.PlayerID)) {
+					continue;
+				}
 				// Following the object in every frame, not only in the ticks of the script (a player drawn by `onPlayerDraw()`),
 				// but not where it was moved to, that's drawn by the next tick
 				Vector2f anchor = Vector2f::Zero;
@@ -609,19 +651,22 @@ namespace Jazz2::Scripting
 				}
 #endif
 				if (draw.VineLength > 0) {
-					DrawSwingingVineFrame(this, z, draw.Graphics, draw.Cell, anchor.X + draw.X, anchor.Y + draw.Y, draw.VineLength,
+					DrawSwingingVineFrame(canvas, z, draw.Graphics, draw.Cell, anchor.X + draw.X, anchor.Y + draw.Y, draw.VineLength,
 						draw.VineCurvature, draw.Mode, draw.Param, draw.PaletteOffset, draw.TranslucentFrame);
 					continue;
 				}
-				DrawSpriteFrame(this, z, draw.Graphics, draw.Cell, anchor.X + draw.X, anchor.Y + draw.Y, draw.Direction, draw.ScaleX,
+				DrawSpriteFrame(canvas, z, draw.Graphics, draw.Cell, anchor.X + draw.X, anchor.Y + draw.Y, draw.Direction, draw.ScaleX,
 					draw.ScaleY, draw.Angle, draw.Mode, draw.Param, draw.PaletteOffset, draw.TranslucentFrame, 0, 0, keyed);
 			}
 			for (const TextDraw& draw : _texts) {
+				if (isHidden(draw.PlayerID)) {
+					continue;
+				}
 				// Where the HUD puts text of the size against the position (see jjCANVAS::DrawScriptText())
 				ScriptTextStyle style = GetScriptTextStyle(draw.Size);
 				if (style.Font != nullptr) {
 					std::int32_t charOffset = 0;
-					style.Font->DrawString(this, draw.Text, charOffset, draw.X, draw.Y + style.OffsetY, draw.Z, UI::Alignment::TopLeft,
+					style.Font->DrawString(canvas, draw.Text, charOffset, draw.X, draw.Y + style.OffsetY, draw.Z, UI::Alignment::TopLeft,
 						draw.Color, style.Scale, 0.0f, 0.0f, 0.0f, 0.0f, style.CharSpacing, style.LineSpacing);
 				}
 			}
@@ -630,8 +675,7 @@ namespace Jazz2::Scripting
 
 		bool ScriptLayerCanvas::OnDraw(RenderQueue& renderQueue)
 		{
-			Canvas::OnDraw(renderQueue);
-			_owner->OnDrawLayers(this);
+			_owner->OnDrawLayers(BeginView(renderQueue));
 			return true;
 		}
 
@@ -1142,9 +1186,25 @@ namespace Jazz2::Scripting
 
 	// TODO
 
+	// What a script draws in the level until the end of the scope is seen only by a player (`playerID`)
+	struct LevelScriptLoader::DrawPlayerScope
+	{
+		LevelScriptLoader* Owner;
+
+		DrawPlayerScope(LevelScriptLoader* owner, std::int8_t playerID)
+			: Owner(owner)
+		{
+			Owner->_drawPlayerID = playerID;
+		}
+
+		~DrawPlayerScope()
+		{
+			Owner->_drawPlayerID = -1;
+		}
+	};
+
 	// Draws in the level what a script draws by the functions of jjDraw*, see Legacy::ScriptWorldCanvas. The layer the
-	// coordinates follow (`layerXY`) and the player that sees it (`playerID`) aren't taken into account, the coordinates
-	// are those of the level and everyone sees it.
+	// coordinates follow (`layerXY`) isn't taken into account, the coordinates are those of the level.
 	static void DrawWorldSprite(LevelScriptLoader* owner, GenericGraphicResource* graphics, std::int32_t cell, float x, float y,
 		std::int8_t direction, float scaleX, float scaleY, std::int32_t angle, std::uint32_t mode, std::uint8_t param, std::int8_t layerZ, bool translucent)
 	{
@@ -1231,16 +1291,19 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::jjDrawPixel(float xPixel, float yPixel, std::uint8_t color, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		DrawWorldSolid(owner, xPixel, yPixel, 1.0f, 1.0f, color, mode, param, layerZ);
 	}
 
 	void LevelScriptLoader::jjDrawRectangle(float xPixel, float yPixel, std::int32_t width, std::int32_t height, std::uint8_t color, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		DrawWorldSolid(owner, xPixel, yPixel, float(width), float(height), color, mode, param, layerZ);
 	}
 
 	void LevelScriptLoader::jjDrawSprite(float xPixel, float yPixel, std::int32_t setID, std::uint8_t animation, std::uint8_t frame, std::int8_t direction, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		RecordSpriteDraw(owner, true, xPixel, yPixel, std::uint32_t(setID), animation, frame, direction, 1.0f, 1.0f, 0, mode, param, layerZ);
 		std::int32_t cell = 0;
 		bool translucent;
@@ -1250,6 +1313,7 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::jjDrawSpriteFromCurFrame(float xPixel, float yPixel, std::uint32_t sprite, std::int8_t direction, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		RecordSpriteDraw(owner, false, xPixel, yPixel, sprite, 0, 0, direction, 1.0f, 1.0f, 0, mode, param, layerZ);
 		std::int32_t cell = 0;
 		bool translucent;
@@ -1260,6 +1324,7 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::jjDrawResizedSprite(float xPixel, float yPixel, std::int32_t setID, std::uint8_t animation, std::uint8_t frame, float xScale, float yScale, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		RecordSpriteDraw(owner, true, xPixel, yPixel, std::uint32_t(setID), animation, frame, 0, xScale, yScale, 0, mode, param, layerZ);
 		std::int32_t cell = 0;
 		bool translucent;
@@ -1269,6 +1334,7 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::jjDrawResizedSpriteFromCurFrame(float xPixel, float yPixel, std::uint32_t sprite, float xScale, float yScale, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		RecordSpriteDraw(owner, false, xPixel, yPixel, sprite, 0, 0, 0, xScale, yScale, 0, mode, param, layerZ);
 		std::int32_t cell = 0;
 		bool translucent;
@@ -1279,6 +1345,7 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::jjDrawRotatedSprite(float xPixel, float yPixel, std::int32_t setID, std::uint8_t animation, std::uint8_t frame, std::int32_t angle, float xScale, float yScale, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		RecordSpriteDraw(owner, true, xPixel, yPixel, std::uint32_t(setID), animation, frame, 0, xScale, yScale, angle, mode, param, layerZ);
 		std::int32_t cell = 0;
 		bool translucent;
@@ -1288,6 +1355,7 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::jjDrawRotatedSpriteFromCurFrame(float xPixel, float yPixel, std::uint32_t sprite, std::int32_t angle, float xScale, float yScale, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		RecordSpriteDraw(owner, false, xPixel, yPixel, sprite, 0, 0, 0, xScale, yScale, angle, mode, param, layerZ);
 		std::int32_t cell = 0;
 		bool translucent;
@@ -1303,8 +1371,10 @@ namespace Jazz2::Scripting
 			// In the order the script draws, as in JJ2+ (a bomb drawn behind a pumpkin)
 			_worldCanvas->OrderedDraws = true;
 			_worldCanvas->EffectsOwner = _levelHandler;
+			_worldCanvas->Owner = this;
 			_worldCanvas->SetParent(_levelHandler->_rootNode.get());
 		}
+		_worldCanvas->DrawPlayerID = _drawPlayerID;
 		return *_worldCanvas;
 	}
 
@@ -1334,11 +1404,19 @@ namespace Jazz2::Scripting
 		_recordingDraws = previous;
 	}
 
-	void LevelScriptLoader::RestartObjectDraws()
+	void LevelScriptLoader::RestartObjectDraws(const Legacy::WorldDrawCounts& counts)
 	{
 		if (_recordingDraws != nullptr) {
 			_recordingDraws->Draws.clear();
 		}
+		if (_worldCanvas != nullptr) {
+			_worldCanvas->Truncate(counts);
+		}
+	}
+
+	Legacy::WorldDrawCounts LevelScriptLoader::GetWorldDrawCounts() const
+	{
+		return (_worldCanvas != nullptr ? _worldCanvas->GetCounts() : Legacy::WorldDrawCounts{});
 	}
 
 	void LevelScriptLoader::RecordObjectDraw(ObjectDraw draw)
@@ -1346,6 +1424,7 @@ namespace Jazz2::Scripting
 		// More than a sensible object draws in a tick isn't sent
 		constexpr std::size_t MaxDrawsPerObject = 256;
 		if (_recordingDraws != nullptr && _recordingDraws->Draws.size() < MaxDrawsPerObject) {
+			draw.PlayerID = _drawPlayerID;
 			_recordingDraws->Draws.push_back(Death::move(draw));
 		}
 	}
@@ -1364,6 +1443,8 @@ namespace Jazz2::Scripting
 	// Positions are in quarters of a pixel
 	static constexpr float ObjectDrawPositionScale = 4.0f;
 	static constexpr std::uint32_t MaxObjectDrawTextLength = 256;
+	// Written with the kind, the player that sees it follows
+	static constexpr std::uint8_t ObjectDrawHasPlayer = 0x80;
 
 	// A frame goes by where it is in its set, the indices of the frame table differ between the machines
 	static void WriteDrawnFrame(const Legacy::AnimationTables* tables, std::uint32_t frame, Stream& dest)
@@ -1401,7 +1482,10 @@ namespace Jazz2::Scripting
 		const ObjectDrawList& list = *it->second;
 		dest.WriteVariableUint32(std::uint32_t(list.Draws.size()));
 		for (const ObjectDraw& draw : list.Draws) {
-			dest.WriteValue<std::uint8_t>(std::uint8_t(draw.Kind));
+			dest.WriteValue<std::uint8_t>(std::uint8_t(draw.Kind) | (draw.PlayerID >= 0 ? ObjectDrawHasPlayer : 0));
+			if (draw.PlayerID >= 0) {
+				dest.WriteValue<std::int8_t>(draw.PlayerID);
+			}
 			dest.WriteVariableInt32(std::int32_t(std::lround((draw.X - list.Origin.X) * ObjectDrawPositionScale)));
 			dest.WriteVariableInt32(std::int32_t(std::lround((draw.Y - list.Origin.Y) * ObjectDrawPositionScale)));
 			dest.WriteValue<std::int8_t>(draw.LayerZ);
@@ -1476,7 +1560,9 @@ namespace Jazz2::Scripting
 		entry.Draws.clear();
 		for (std::uint32_t i = 0; i < count; i++) {
 			ObjectDraw draw = {};
-			draw.Kind = ObjectDraw::KindType(src.ReadValue<std::uint8_t>());
+			std::uint8_t kind = src.ReadValue<std::uint8_t>();
+			draw.Kind = ObjectDraw::KindType(kind & ~ObjectDrawHasPlayer);
+			draw.PlayerID = ((kind & ObjectDrawHasPlayer) != 0 ? src.ReadValue<std::int8_t>() : std::int8_t(-1));
 			draw.X = float(src.ReadVariableInt32()) / ObjectDrawPositionScale;
 			draw.Y = float(src.ReadVariableInt32()) / ObjectDrawPositionScale;
 			draw.LayerZ = src.ReadValue<std::int8_t>();
@@ -1618,6 +1704,9 @@ namespace Jazz2::Scripting
 				PlaySample(Vector2f(x, y), sampleId, volume, frequency, false);
 				break;
 			}
+			case RemoteEffect::PrioritySample:
+				PlayPrioritySample(src.ReadVariableInt32());
+				break;
 			case RemoteEffect::PixelExplosion: {
 				std::uint32_t frame = ReadDrawnFrame(GetAnimationTables(), src);
 				std::int32_t direction = src.ReadVariableInt32();
@@ -1649,6 +1738,7 @@ namespace Jazz2::Scripting
 			_remoteCanvas = std::make_unique<Legacy::ScriptWorldCanvas>();
 			_remoteCanvas->OrderedDraws = true;
 			_remoteCanvas->EffectsOwner = _levelHandler;
+			_remoteCanvas->Owner = this;
 			_remoteCanvas->SetParent(_levelHandler->_rootNode.get());
 		}
 		_remoteCanvas->Clear();
@@ -1673,6 +1763,7 @@ namespace Jazz2::Scripting
 			for (const ObjectDraw& draw : entry.Draws) {
 				float x = origin.X + draw.X, y = origin.Y + draw.Y;
 				std::uint16_t z = GetLayerDrawZ(draw.LayerZ);
+				_remoteCanvas->DrawPlayerID = draw.PlayerID;
 				switch (draw.Kind) {
 					case ObjectDraw::KindType::Platform: {
 						// The player of this client stands on it as on the server, as JJ2+ has its machine run bePlatform()
@@ -1860,6 +1951,12 @@ namespace Jazz2::Scripting
 						return std::max<std::int32_t>(player->GetPaletteOffset(), 0);
 					}
 				}
+#if defined(WITH_MULTIPLAYER)
+				// Of another machine on a client
+				if (auto* remote = runtime_cast<Actors::Multiplayer::RemoteActor>(GetRemotePlayerActor(param))) {
+					return std::max<std::int32_t>(remote->GetPaletteOffset(), 0);
+				}
+#endif
 				// A player that isn't in the game, by the fur a script gave it
 				if (param < arraySize(_absentPlayers) && _absentPlayers[param] != nullptr) {
 					return std::max<std::int32_t>(_absentPlayers[param]->_absentPaletteOffset, 0);
@@ -1993,6 +2090,7 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::jjDrawSwingingVineSpriteFromCurFrame(float xPixel, float yPixel, std::uint32_t sprite, std::int32_t length, std::int32_t curvature, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		if (length > 0 && owner->IsRecordingObjectDraws()) {
 			ObjectDraw recorded = ObjectDraw::Make(ObjectDraw::KindType::Vine, xPixel, yPixel, sprite, mode, param, layerZ);
 			recorded.Angle = length;
@@ -2018,6 +2116,7 @@ namespace Jazz2::Scripting
 
 	void LevelScriptLoader::jjDrawTile(float xPixel, float yPixel, std::uint16_t tile, std::uint32_t tileQuadrant, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		if (owner->IsRecordingObjectDraws()) {
 			ObjectDraw recorded = ObjectDraw::Make(ObjectDraw::KindType::Tile, xPixel, yPixel, tile, 0, 0, layerZ);
 			recorded.Animation = std::uint16_t(std::min<std::uint32_t>(tileQuadrant, 4));
@@ -2034,12 +2133,14 @@ namespace Jazz2::Scripting
 	void LevelScriptLoader::jjDrawString(float xPixel, float yPixel, const String& text, std::uint32_t size, std::uint32_t mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		// STRING::Mode, PALSHIFT shifts the colors of the font by the parameter (as on the HUD, see jjCANVAS::DrawTextBasicSize())
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		owner->AddWorldText(xPixel, yPixel, text, size, Legacy::GetTextColor(mode == 5 ? std::uint32_t(spriteType_PALSHIFT) : std::uint32_t(spriteType_NORMAL), param), layerZ);
 	}
 
 	void LevelScriptLoader::jjDrawStringEx(float xPixel, float yPixel, const String& text, std::uint32_t size, const jjTEXTAPPEARANCE& appearance, std::uint8_t param1, spriteType spriteMode, std::uint8_t param2, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID) {
 		// How the letters move isn't drawn in the level
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		DrawPlayerScope drawPlayer(owner, playerID);
 		owner->AddWorldText(xPixel, yPixel, text, size, Legacy::GetTextColor(std::uint32_t(spriteMode), param2), layerZ);
 	}
 
@@ -2083,6 +2184,7 @@ namespace Jazz2::Scripting
 		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "int spacing", asOFFSET(jjTEXTAPPEARANCE, spacing));
 		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "bool monospace", asOFFSET(jjTEXTAPPEARANCE, monospace));
 		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "bool skipInitialHash", asOFFSET(jjTEXTAPPEARANCE, skipInitialHash));
+		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "bool emoji", asOFFSET(jjTEXTAPPEARANCE, emoji));
 		engine->SetDefaultNamespace("STRING");
 		/** @brief How a special character of text is treated, see @ref jjTEXTAPPEARANCE */
 		engine->RegisterEnum("SignTreatment");
@@ -2103,6 +2205,7 @@ namespace Jazz2::Scripting
 		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "STRING::SignTreatment pipe", asOFFSET(jjTEXTAPPEARANCE, pipe));
 		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "STRING::SignTreatment section", asOFFSET(jjTEXTAPPEARANCE, section));
 		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "STRING::SignTreatment tilde", asOFFSET(jjTEXTAPPEARANCE, tilde));
+		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "STRING::SignTreatment backslashColor", asOFFSET(jjTEXTAPPEARANCE, backslashColor));
 		engine->RegisterObjectProperty("jjTEXTAPPEARANCE", "STRING::Alignment align", asOFFSET(jjTEXTAPPEARANCE, align));
 
 		engine->RegisterObjectType("jjCANVAS", sizeof(jjCANVAS), asOBJ_REF | asOBJ_NOCOUNT);
@@ -2126,9 +2229,8 @@ namespace Jazz2::Scripting
 		 * Unlike the @ref jjCANVAS methods, the `jjDraw*` functions only queue the drawing; it happens later in the
 		 * frame, in the order of the calls. Coordinates are in level pixels. `layerZ` selects the layer the graphic
 		 * appears in front of, 4 being the sprite layer; if the layer order was changed, its distance from 4 counts
-		 * from the sprite layer.
-		 * @partialsupport `layerXY` and `playerID` are currently ignored: the graphic always uses level coordinates and
-		 * every player sees it.
+		 * from the sprite layer. With `playerID`, only that player sees it.
+		 * @partialsupport `layerXY` is currently ignored: the graphic always uses level coordinates.
 		 */
 		engine->RegisterGlobalFunction("void jjDrawPixel(float xPixel, float yPixel, uint8 color, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawPixel), asCALL_CDECL);
 		/**
@@ -2136,14 +2238,14 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawRectangle(); see @ref jjDrawPixel() for the layer and player
 		 * parameters.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawRectangle(float xPixel, float yPixel, int width, int height, uint8 color, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawRectangle), asCALL_CDECL);
 		/**
 		 * @brief Draws a frame of an animation set into the level
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawSprite(); see @ref jjDrawPixel() for the layer and player parameters.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawSprite(float xPixel, float yPixel, int setID, uint8 animation, uint8 frame, int8 direction = 0, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawSprite), asCALL_CDECL);
 		/**
@@ -2151,7 +2253,7 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawSpriteFromCurFrame(); see @ref jjDrawPixel() for the layer and player
 		 * parameters.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawSpriteFromCurFrame(float xPixel, float yPixel, uint sprite, int8 direction = 0, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawSpriteFromCurFrame), asCALL_CDECL);
 		/**
@@ -2159,7 +2261,7 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawResizedSprite(); see @ref jjDrawPixel() for the layer and player
 		 * parameters.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawResizedSprite(float xPixel, float yPixel, int setID, uint8 animation, uint8 frame, float xScale, float yScale, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawResizedSprite), asCALL_CDECL);
 		/**
@@ -2167,7 +2269,7 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawResizedSpriteFromCurFrame(); see @ref jjDrawPixel() for the layer and
 		 * player parameters.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawResizedSpriteFromCurFrame(float xPixel, float yPixel, uint sprite, float xScale, float yScale, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawResizedSpriteFromCurFrame), asCALL_CDECL);
 		/**
@@ -2175,7 +2277,7 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawRotatedSprite(); see @ref jjDrawPixel() for the layer and player
 		 * parameters.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawRotatedSprite(float xPixel, float yPixel, int setID, uint8 animation, uint8 frame, int angle, float xScale = 1, float yScale = 1, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawRotatedSprite), asCALL_CDECL);
 		/**
@@ -2183,7 +2285,7 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawRotatedSpriteFromCurFrame(); see @ref jjDrawPixel() for the layer and
 		 * player parameters.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawRotatedSpriteFromCurFrame(float xPixel, float yPixel, uint sprite, int angle, float xScale = 1, float yScale = 1, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawRotatedSpriteFromCurFrame), asCALL_CDECL);
 
@@ -2192,7 +2294,7 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawSwingingVineSpriteFromCurFrame(); see @ref jjDrawPixel() for the layer
 		 * and player parameters.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawSwingingVineSpriteFromCurFrame(float xPixel, float yPixel, uint sprite, int length, int curvature, SPRITE::Mode mode = SPRITE::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawSwingingVineSpriteFromCurFrame), asCALL_CDECL);
 		/**
@@ -2200,7 +2302,7 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawTile(); see @ref jjDrawPixel() for the layer and player parameters.
 		 * The tile is only drawn, it doesn't become solid.
-		 * @partialsupport `layerXY` and `playerID` are ignored, as in @ref jjDrawPixel().
+		 * @partialsupport `layerXY` is ignored, as in @ref jjDrawPixel().
 		 */
 		engine->RegisterGlobalFunction("void jjDrawTile(float xPixel, float yPixel, uint16 tile, TILE::Quadrant tileQuadrant = TILE::ALLQUADRANTS, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawTile), asCALL_CDECL);
 		/**
@@ -2208,8 +2310,8 @@ namespace Jazz2::Scripting
 		 *
 		 * The level counterpart of @ref jjCANVAS::drawString(); see @ref jjDrawPixel() for the layer and player
 		 * parameters.
-		 * @partialsupport The string modes have no effect here, the text is drawn plain. `layerXY` and `playerID` are
-		 * ignored, and frames of the font a script replaced and `^` as ∞ aren't drawn.
+		 * @partialsupport The string modes have no effect here, the text is drawn plain. `layerXY` is ignored, and
+		 * frames of the font a script replaced and `^` as ∞ aren't drawn.
 		 */
 		engine->RegisterGlobalFunction("void jjDrawString(float xPixel, float yPixel, const ::string &in text, STRING::Size size = STRING::SMALL, STRING::Mode mode = STRING::NORMAL, uint8 param = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawString), asCALL_CDECL);
 		/**
@@ -2217,8 +2319,8 @@ namespace Jazz2::Scripting
 		 *
 		 * See @ref jjDrawPixel() for the layer and player parameters.
 		 * @partialsupport Only `spriteMode` and `param2` are used to color the text, with the subset of modes
-		 * @ref jjCANVAS::drawString() supports (`BLEND_LUMINANCE` isn't added to what's behind); the appearance, `param1`,
-		 * `layerXY` and `playerID` have no effect here.
+		 * @ref jjCANVAS::drawString() supports (`BLEND_LUMINANCE` isn't added to what's behind); the appearance, `param1`
+		 * and `layerXY` have no effect here.
 		 */
 		engine->RegisterGlobalFunction("void jjDrawString(float xPixel, float yPixel, const ::string &in text, STRING::Size size, const jjTEXTAPPEARANCE &in appearance, uint8 param1 = 0, SPRITE::Mode spriteMode = SPRITE::PALSHIFT, uint8 param2 = 0, int8 layerZ = 4, uint8 layerXY = 4, int8 playerID = -1)", asFUNCTION(jjDrawStringEx), asCALL_CDECL);
 		/**

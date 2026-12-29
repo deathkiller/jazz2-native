@@ -44,15 +44,15 @@ namespace Jazz2::UI::Menu
 		auto& input = theApplication().GetInputManager();
 
 		bool shouldExit = false;
-		const JoyMappedState* joyStates[ControlScheme::MaxConnectedGamepads];
 		std::int32_t jc = 0;
-		for (std::int32_t i = 0; i < JoyMapping::MaxNumJoysticks && jc < std::int32_t(arraySize(joyStates)); i++) {
-			if (input.IsJoyMapped(i)) {
-				joyStates[jc] = &input.GetJoyMappedState(i);
-				if (joyStates[jc]->IsButtonPressed(ButtonName::Start) && joyStates[jc]->IsButtonPressed(ExitButton)) {
-					shouldExit = true;
+		for (std::int32_t i = 0; i < JoyMapping::MaxNumJoysticks && jc < ControlScheme::MaxConnectedGamepads; i++) {
+			if (input.IsJoyPresent(i)) {
+				if (input.IsJoyMapped(i)) {
+					const JoyMappedState& joyState = input.GetJoyMappedState(i);
+					if (joyState.IsButtonPressed(ButtonName::Start) && joyState.IsButtonPressed(ExitButton)) {
+						shouldExit = true;
+					}
 				}
-
 				jc++;
 			}
 		}
@@ -89,15 +89,16 @@ namespace Jazz2::UI::Menu
 		// Show gamepad info
 		auto& input = theApplication().GetInputManager();
 
-		const JoyMappedState* joyStates[ControlScheme::MaxConnectedGamepads];
+		// Gamepads without a mapping are shown too, they can have any of the IDs
+		std::int32_t joyIds[ControlScheme::MaxConnectedGamepads];
 		std::int32_t jc = 0;
-		for (std::int32_t i = 0; i < JoyMapping::MaxNumJoysticks && jc < std::int32_t(arraySize(joyStates)); i++) {
+		for (std::int32_t i = 0; i < JoyMapping::MaxNumJoysticks && jc < std::int32_t(arraySize(joyIds)); i++) {
 			if (input.IsJoyPresent(i)) {
-				jc++;
+				joyIds[jc++] = i;
 			}
 		}
 
-		if (_itemCount == 0) {
+		if (_itemCount == 0 || jc == 0) {
 			_root->DrawStringShadow(_("No gamepads are detected!"), charOffset, center.X, topLine + 40.0f, IMenuContainer::FontLayer,
 				Alignment::Top, Colorf(0.62f, 0.44f, 0.34f, 0.5f), 0.9f, 0.4f, 0.6f, 0.6f, 0.6f, 0.9f, 1.2f);
 			return;
@@ -112,12 +113,13 @@ namespace Jazz2::UI::Menu
 		_root->DrawStringShadow(">", charOffset, center.X * 1.8f, center.Y * 1.2f, IMenuContainer::FontLayer,
 			Alignment::Center, Colorf(0.46f, 0.46f, 0.46f, _itemCount > 1 ? 0.5f : 0.36f), 0.8f, 0.0f, 4.0f, 4.0f, 0.4f, 0.88f);
 
-		const JoystickState& rawState = input.GetJoystickState(_selectedIndex);
-		const JoyMappedState& mappedState = input.GetJoyMappedState(_selectedIndex);
-		const char* joyName = input.GetJoyName(_selectedIndex);
-		std::int32_t numAxes = input.GetJoyAxisCount(_selectedIndex);
-		std::int32_t numButtons = input.GetJoyButtonCount(_selectedIndex);
-		std::int32_t numHats = input.GetJoyHatCount(_selectedIndex);
+		const std::int32_t joyId = joyIds[std::clamp<std::int32_t>(_selectedIndex, 0, jc - 1)];
+		const JoystickState& rawState = input.GetJoystickState(joyId);
+		const JoyMappedState& mappedState = input.GetJoyMappedState(joyId);
+		const char* joyName = input.GetJoyName(joyId);
+		std::int32_t numAxes = input.GetJoyAxisCount(joyId);
+		std::int32_t numButtons = input.GetJoyButtonCount(joyId);
+		std::int32_t numHats = input.GetJoyHatCount(joyId);
 
 		char buffer[128];
 		std::size_t length = formatInto(buffer, "{} ({} axes, {} buttons, {} hats)", joyName, numAxes, numButtons, numHats);
@@ -134,7 +136,7 @@ namespace Jazz2::UI::Menu
 		_root->DrawStringShadow({ buffer, length }, charOffset, x, topLine + 20.0f, IMenuContainer::FontLayer,
 			Alignment::Left, Font::RandomColor, size, 0.4f, 0.6f, 0.6f, 0.6f, 0.88f);
 
-		JoystickGuid joyGuid = input.GetJoyGuid(_selectedIndex);
+		JoystickGuid joyGuid = input.GetJoyGuid(joyId);
 		if (joyGuid == JoystickGuidType::Default) {
 			length = copyStringFirst(buffer, "GUID: default");
 		} else if (joyGuid == JoystickGuidType::Hidapi) {

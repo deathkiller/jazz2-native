@@ -211,17 +211,19 @@ namespace Jazz2::Compatibility
 		}
 	}
 
-	void JJ2Tileset::Convert(StringView targetPath) const
+	bool JJ2Tileset::Convert(StringView targetPath) const
 	{
 		auto so = fs::Open(targetPath, FileAccess::Write);
-		DEATH_ASSERT(so->IsValid(), "Cannot open file for writing", );
+		if (!so->IsValid()) {
+			return false;
+		}
 
 		// The image content goes in LZ4 blocks of one band of tiles each, see JJ2Anims::WriteImageContentLz4()
 		bool lz4 = false;
 #if defined(WITH_LZ4)
 		lz4 = (JJ2Anims::PreferredImageCompression == JJ2Anims::ImageCompression::Lz4);
 #endif
-		Formats::TileSetFile::Write(*so, _data, lz4);
+		return Formats::TileSetFile::Write(*so, _data, lz4);
 	}
 
 	void JJ2Tileset::Convert(Formats::TileSetData& data) const

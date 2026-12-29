@@ -358,7 +358,7 @@ namespace Jazz2::UI
 			}
 			case Keys::L: { // Clear history
 				if ((event.Mod & KeyMod::Ctrl) != KeyMod::None && (event.Mod & (KeyMod::Alt | KeyMod::Shift)) == KeyMod::None) {
-					_logHistory.clear();
+					Clear();
 				}
 				break;
 			}
@@ -392,8 +392,8 @@ namespace Jazz2::UI
 
 	void InGameConsole::OnTextInput(const TextInputEvent& event)
 	{
-		if (_textCursor + event.Length < MaxLineLength) {
-			std::size_t lengthAfter = std::strlen(&_currentLine[_textCursor]);
+		std::size_t lengthAfter = std::strlen(&_currentLine[_textCursor]);
+		if (_textCursor + event.Length + lengthAfter < MaxLineLength) {
 			if (lengthAfter > 0) {
 				std::memmove(&_currentLine[_textCursor + event.Length], &_currentLine[_textCursor], lengthAfter);
 			}
@@ -640,7 +640,7 @@ namespace Jazz2::UI
 		_scrollPos += amount;
 
 		if (_scrollPos > (std::int32_t)_logHistory.size() - 1) {
-			_scrollPos = (std::int32_t)_logHistory.size() - 1;
+			_scrollPos = std::max<std::int32_t>((std::int32_t)_logHistory.size() - 1, 0);
 		}
 	}
 

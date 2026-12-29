@@ -76,6 +76,8 @@ namespace Jazz2::Multiplayer
 	 * space and seconds can be left out. Returns `false` if it isn't one.
 	 */
 	bool TryParseTime(StringView value, DateTime& time);
+	/** @brief Returns number of days in a month from 1 to 12 */
+	std::int32_t GetDaysInMonth(std::int32_t year, std::int32_t month);
 	/** @brief Converts a date and time to the string representation in UTC */
 	String TimeToString(DateTime time);
 }

@@ -7,6 +7,8 @@
 
 #include "../../../nCine/Graphics/RenderQueue.h"
 
+#include <cmath>
+
 namespace Jazz2::Actors::Solid
 {
 	MovingPlatform::MovingPlatform()
@@ -47,13 +49,18 @@ namespace Jazz2::Actors::Solid
 		std::uint8_t sync = params.GetUint8(1);
 		_isSwing = params.GetBool(4);
 		// Measured in JJ2+: the angle is speed * ticks + sync quarter turns, its zero hangs straight down
-		_phase = ((_isSwing ? 0 : 1) - (std::int32_t)sync) * fPiOver2 - _speed * _levelHandler->GetElapsedFrames();
+		_startPhase = ((_isSwing ? 0 : 1) - (std::int32_t)sync) * fPiOver2;
+		_phase = _startPhase - _speed * _levelHandler->GetElapsedFrames();
 
 		_originPos = _pos;
 		_lastPos = _originPos;
 
 		IsOneWay = true;
 		SetState(ActorState::CollideWithTileset | ActorState::IsSolidObject | ActorState::ApplyGravitation, false);
+		if (!_levelHandler->IsLocalSession()) {
+			// Every machine moves its own copy, one frozen on the server would be elsewhere from then on
+			SetState(ActorState::CanBeFrozen, false);
+		}
 
 		switch (_type) {
 			default:
@@ -108,7 +115,8 @@ namespace Jazz2::Actors::Solid
 
 		_lastPos = _pos;
 		if (_frozenTimeLeft <= 0.0f) {
-			_phase -= _speed * timeMult;
+			_phase = (_levelHandler->IsServer() ? _phase - _speed * timeMult
+				: float(std::fmod(_startPhase - double(_speed) * _levelHandler->GetElapsedFrames(), double(fTwoPi))));
 			if (_speed > 0.0f) {
 				if (_phase < -fTwoPi) {
 					_phase += fTwoPi;

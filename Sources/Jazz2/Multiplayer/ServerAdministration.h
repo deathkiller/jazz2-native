@@ -256,6 +256,7 @@ namespace Jazz2::Multiplayer
 		SmallVector<ActionRequest, 0> _requests;		// Actions waiting to be done, see Update()
 		std::unique_ptr<LevelCatalog> _levels;			// Created when it's needed
 		String _configText;								// See UpdateConfigText()
+		bool _isConfigUnreadable;
 		std::uint64_t _configRevision;
 		SmallVector<String, 0> _missingLevels;			// Of the playlist, see FindMissingLevels()
 		std::uint64_t _missingLevelsMs;

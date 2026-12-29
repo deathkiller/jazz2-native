@@ -42,9 +42,12 @@ namespace Jazz2::Actors::Bosses
 
 		std::uint8_t _introText, _endText;
 		bool _ending;
+		bool _fighting;
 		float _endDelay;
 		std::shared_ptr<Robot> _robot;
 
+		// Starts the fight with the robot of the level, which isn't there yet if nobody was near its place
+		void ActivateRobot();
 		void WarpOut();
 	};
 }

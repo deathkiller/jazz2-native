@@ -112,13 +112,16 @@ namespace Jazz2::Actors::Weapons
 
 		std::int32_t n = GetMovementSubstepCount(moveTime);
 		TileCollisionParams params = { TileDestructType::Weapon, false, WeaponType::RF, _strength };
-		for (std::int32_t i = 0; i < n && moveTime > 0.0f && params.WeaponStrength > 0; i++) {
+		for (std::int32_t i = 0; i < n && moveTime > 0.0f && params.WeaponStrength > 0 && _health > 0 && _blastDelayLeft == BlastDelayUnarmed; i++) {
 			TryMovement(moveTime / n, params);
 		}
 		if (params.TilesDestroyed > 0) {
 			if (auto* player = runtime_cast<Player>(_owner.get())) {
 				player->AddScore(params.TilesDestroyed * 50);
 			}
+		}
+		if (_health <= 0) {
+			return;
 		}
 		if (params.WeaponStrength <= 0) {
 			DecreaseHealth(INT32_MAX);

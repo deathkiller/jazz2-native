@@ -5,6 +5,8 @@
 #include "Common.h"
 #include "../../UI/Canvas.h"
 
+#include <algorithm>
+
 namespace Jazz2
 {
 	class LevelHandler;
@@ -18,13 +20,47 @@ namespace Jazz2::Actors
 namespace Jazz2::Scripting::Legacy
 {
 	/**
+		@brief Canvas of a level script that can draw something else for each view of the level
+
+		All views are visited before any of them is drawn, so what's drawn into a canvas for a view would change what it
+		drew for the view before. The first view draws into the canvas itself, each of the others into one of its own.
+	*/
+	class ScriptViewCanvas : public UI::Canvas
+	{
+	protected:
+		ScriptViewCanvas()
+			: _viewFrame(UINT32_MAX), _viewCount(0) {}
+
+		/** @brief Returns the canvas for the view that is visited now, ready to be drawn into */
+		UI::Canvas* BeginView(RenderQueue& renderQueue);
+
+	private:
+		SmallVector<std::unique_ptr<UI::Canvas>, 0> _viewCanvases;
+		std::uint32_t _viewFrame;
+		std::uint32_t _viewCount;
+	};
+
+	/** @brief Count of what a level script drew into the level, see @ref ScriptWorldCanvas::GetCounts() */
+	struct WorldDrawCounts
+	{
+		/** @brief Sprites */
+		std::size_t Sprites;
+		/** @brief Rectangles */
+		std::size_t Solids;
+		/** @brief Tiles */
+		std::size_t Tiles;
+		/** @brief Texts */
+		std::size_t Texts;
+	};
+
+	/**
 		@brief Sprites and rectangles a level script draws in the level (`jjDrawSprite()` and the like)
 
 		Attached to the scene of the level, so what's drawn is in the level, at the depth of a layer. The script draws in
 		its updates, everything is drawn until the next update of the script clears it, as in JJ2+ where a draw lasts
 		one frame.
 	*/
-	class ScriptWorldCanvas : public UI::Canvas
+	class ScriptWorldCanvas : public ScriptViewCanvas
 	{
 	public:
 		/** @brief Frame of a sprite drawn in the level */
@@ -58,6 +94,8 @@ namespace Jazz2::Scripting::Legacy
 			std::int32_t VineLength = 0;
 			/** @brief Curvature of the swinging vine */
 			std::int32_t VineCurvature = 0;
+			/** @brief Only player that sees it, see @ref DrawPlayerID */
+			std::int8_t PlayerID = -1;
 		};
 
 		/** @brief Rectangle of a color of the palette drawn in the level */
@@ -73,6 +111,8 @@ namespace Jazz2::Scripting::Legacy
 			std::uint16_t Z;
 			/** @brief Angle in radians, turned about its center */
 			float Angle = 0.0f;
+			/** @brief Only player that sees it, see @ref DrawPlayerID */
+			std::int8_t PlayerID = -1;
 		};
 
 		/** @brief Tile drawn in the level */
@@ -86,6 +126,8 @@ namespace Jazz2::Scripting::Legacy
 			std::uint8_t Quadrant;
 			/** @brief Depth */
 			std::uint16_t Z;
+			/** @brief Only player that sees it, see @ref DrawPlayerID */
+			std::int8_t PlayerID = -1;
 		};
 
 		/** @brief Text drawn in the level */
@@ -100,6 +142,8 @@ namespace Jazz2::Scripting::Legacy
 			Colorf Color;
 			/** @brief Depth */
 			std::uint16_t Z;
+			/** @brief Only player that sees it, see @ref DrawPlayerID */
+			std::int8_t PlayerID = -1;
 		};
 
 		ScriptWorldCanvas()
@@ -118,6 +162,7 @@ namespace Jazz2::Scripting::Legacy
 			}
 			draw.X += DrawShift.X;
 			draw.Y += DrawShift.Y;
+			draw.PlayerID = DrawPlayerID;
 			_solids.push_back(draw);
 		}
 		/** @brief Draws a tile in the level until the next @ref Clear() */
@@ -127,6 +172,7 @@ namespace Jazz2::Scripting::Legacy
 			}
 			draw.X += DrawShift.X;
 			draw.Y += DrawShift.Y;
+			draw.PlayerID = DrawPlayerID;
 			_tiles.push_back(draw);
 		}
 		/** @brief Draws text in the level until the next @ref Clear() */
@@ -136,6 +182,7 @@ namespace Jazz2::Scripting::Legacy
 			}
 			draw.X += DrawShift.X;
 			draw.Y += DrawShift.Y;
+			draw.PlayerID = DrawPlayerID;
 			_texts.push_back(Death::move(draw));
 		}
 		/** @brief Leaves the sprites that follow an object where they are, before the object is destroyed */
@@ -146,6 +193,10 @@ namespace Jazz2::Scripting::Legacy
 		 * The player is drawn where it was a moment ago (see @ref Actors::Player::GetDrawnPosOffset()), a sword it holds goes along.
 		 */
 		Vector2f DrawShift;
+		/** @brief Only player that sees what's drawn by it from now on, as scripts know the player, -1 for everybody */
+		std::int8_t DrawPlayerID = -1;
+		/** @brief Script that draws, it knows the numbers of players */
+		const LevelScriptLoader* Owner = nullptr;
 		/** @brief Level whose views give the copy of the scene the sprites of `SPRITE::CHROMAKEY` are keyed against, see @ref OnDraw() */
 		LevelHandler* EffectsOwner = nullptr;
 
@@ -155,6 +206,17 @@ namespace Jazz2::Scripting::Legacy
 			_solids.clear();
 			_tiles.clear();
 			_texts.clear();
+		}
+		/** @brief Returns how much was drawn since the last @ref Clear() */
+		WorldDrawCounts GetCounts() const {
+			return { _sprites.size(), _solids.size(), _tiles.size(), _texts.size() };
+		}
+		/** @brief Removes everything drawn since @ref GetCounts() returned @p counts */
+		void Truncate(const WorldDrawCounts& counts) {
+			_sprites.truncate(std::min(_sprites.size(), counts.Sprites));
+			_solids.truncate(std::min(_solids.size(), counts.Solids));
+			_tiles.truncate(std::min(_tiles.size(), counts.Tiles));
+			_texts.truncate(std::min(_texts.size(), counts.Texts));
 		}
 
 		bool OnDraw(RenderQueue& renderQueue) override;
@@ -175,7 +237,7 @@ namespace Jazz2::Scripting::Legacy
 		Attached to the scene of the level, the functions are called whenever it's drawn for a view, so with the coordinates
 		of each layer in that view, and what they draw is at the depth of the layer, in front of its tiles.
 	*/
-	class ScriptLayerCanvas : public UI::Canvas
+	class ScriptLayerCanvas : public ScriptViewCanvas
 	{
 	public:
 		/** @brief Creates a new instance of a script */

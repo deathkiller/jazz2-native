@@ -45,6 +45,8 @@ namespace Jazz2::Actors::Solid
 		float _speed;
 		bool _isSwing;
 		float _phase;
+		// See MovingPlatform::_startPhase
+		float _startPhase;
 		Vector2f _originPos;
 		std::uint16_t _originLayer;
 

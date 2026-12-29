@@ -438,6 +438,29 @@ namespace Death { namespace IO {
 #endif
 		}
 
+		// Adds a part to an absolute path, returns `false` if it isn't a name - ".." removes the last one,
+		// but never the root, which isn't always only "/" (e.g., "ms0:/" or "\\?\C:\")
+		DEATH_UNUSED static bool AppendPathPart(String& path, StringView part)
+		{
+			if (part.empty() || part == "."_s) {
+				return false;
+			}
+			if (part == ".."_s) {
+				StringView parent = FileSystem::GetDirectoryName(path);
+				if (!parent.empty()) {
+					path = String{parent};
+				}
+				return false;
+			}
+			// CombinePath() would take a name like "D:" for another root
+			char last = path[path.size() - 1];
+			if (last != '/' && last != '\\') {
+				path += StringView{FileSystem::PathSeparator};
+			}
+			path += part;
+			return true;
+		}
+
 #if defined(DEATH_TARGET_WINDOWS)
 		static bool DeleteDirectoryInternal(ArrayView<wchar_t> path, bool recursive, std::int32_t depth)
 		{
@@ -1678,6 +1701,20 @@ namespace Death { namespace IO {
 		if (path.empty()) return {};
 
 #if defined(DEATH_TARGET_WINDOWS)
+		String nativePath = ToNativeSeparators(path);
+		std::size_t pathRootLength = GetPathRootLength(nativePath);
+		if (nativePath.hasPrefix("\\\\?\\"_s) && pathRootLength > 0 && nativePath[pathRootLength - 1] == '\\') {
+			// GetFullPathName() doesn't know where the root of such a path ends, ".." would remove also the drive
+			String result = nativePath.prefix(pathRootLength);
+			for (StringView part : nativePath.exceptPrefix(pathRootLength).split('\\')) {
+				AppendPathPart(result, part);
+			}
+			if (nativePath.hasSuffix('\\') && !result.hasSuffix('\\')) {
+				result += "\\"_s;
+			}
+			return result;
+		}
+
 		SmallVector<wchar_t, MAX_PATH + 1> pathW(DefaultInit, path.size() + 1);
 		Utf8::ToUtf16(pathW.data(), std::int32_t(pathW.size()), path.data(), std::int32_t(path.size()));
 
@@ -1739,6 +1776,7 @@ namespace Death { namespace IO {
 			}
 			std::memcpy(left, path.data(), path.size());
 			left[path.size()] = '\0';
+			pathRootLength = GetPathRootLength({result, resultLength});
 #	endif
 		}
 		std::size_t leftLength = std::strlen(left);
@@ -1772,10 +1810,11 @@ namespace Death { namespace IO {
 				continue;
 			}
 			if (strcmp(nextToken, "..") == 0) {
-				if (resultLength > 1) {
-					result[resultLength - 1] = '\0';
-					char* q = strrchr(result, '/') + 1;
-					resultLength = q - result;
+				// The root has no parent, it isn't always "/" (e.g., "sdmc:/")
+				if (resultLength > pathRootLength) {
+					do {
+						resultLength--;
+					} while (resultLength > pathRootLength && result[resultLength - 1] != '/');
 				}
 				continue;
 			}
@@ -1839,7 +1878,7 @@ namespace Death { namespace IO {
 #	endif
 		}
 
-		if (resultLength > 1 && result[resultLength - 1] == '/') {
+		if (resultLength > pathRootLength && result[resultLength - 1] == '/') {
 			resultLength--;
 		}
 		return String{result, resultLength};
@@ -1857,10 +1896,31 @@ namespace Death { namespace IO {
 		char buffer[PATH_MAX];
 #	endif
 		const char* resolvedPath = ::realpath(String::nullTerminatedView(path).data(), buffer);
-		if (resolvedPath == nullptr) {
+		if (resolvedPath != nullptr) {
+			return buffer;
+		}
+		if (errno != ENOENT) {
 			return {};
 		}
-		return buffer;
+
+		// Some part of the path doesn't exist, so it's resolved part by part - ".." after a part that is resolved already
+		// only removes it
+		std::size_t pathRootLength = GetPathRootLength(path);
+		String result = (pathRootLength > 0 ? String{path.prefix(pathRootLength)} : GetWorkingDirectory());
+		if (result.empty()) {
+			return {};
+		}
+		for (StringView part : path.exceptPrefix(pathRootLength).split('/')) {
+			if (!AppendPathPart(result, part)) {
+				continue;
+			}
+			if (::realpath(result.data(), buffer) != nullptr) {
+				result = buffer;
+			} else if (errno != ENOENT) {
+				return {};
+			}
+		}
+		return result;
 #endif
 	}
 
@@ -2536,6 +2596,10 @@ namespace Death { namespace IO {
 		auto nullTerminatedPath = String::nullTerminatedView(path);
 		struct stat sb;
 		return (::stat(nullTerminatedPath.data(), &sb) == 0 && (sb.st_flags & UF_IMMUTABLE) == UF_IMMUTABLE);
+#elif defined(DEATH_TARGET_UNIX)
+		// Nobody may write to it, the same as EntryAttributes::ReadOnly
+		struct stat sb;
+		return (::stat(String::nullTerminatedView(path).data(), &sb) == 0 && (sb.st_mode & (S_IWUSR | S_IWGRP | S_IWOTH)) == 0);
 #else
 		return false;
 #endif
@@ -2589,6 +2653,20 @@ namespace Death { namespace IO {
 		} else {
 			return ::chflags(nullTerminatedPath.data(), sb.st_flags & ~UF_IMMUTABLE) == 0;
 		}
+#elif defined(DEATH_TARGET_UNIX)
+		auto nullTerminatedPath = String::nullTerminatedView(path);
+		struct stat sb;
+		if (::stat(nullTerminatedPath.data(), &sb) != 0) {
+			return false;
+		}
+
+		constexpr mode_t WriteMask = (S_IWUSR | S_IWGRP | S_IWOTH);
+		if (readonly == ((sb.st_mode & WriteMask) == 0)) {
+			return true;
+		}
+		// Who else could write before isn't known anymore, so only the owner gets it back
+		mode_t mode = (sb.st_mode & 07777);
+		return (::chmod(nullTerminatedPath.data(), readonly ? (mode & ~WriteMask) : (mode | S_IWUSR)) == 0);
 #endif
 		return false;
 	}
@@ -2795,7 +2873,16 @@ namespace Death { namespace IO {
 		Utf8::ToUtf16(oldPathW.data(), std::int32_t(oldPathW.size()), oldPath.data(), std::int32_t(oldPath.size()));
 		SmallVector<wchar_t, MAX_PATH + 1> newPathW(newPath.size() + 1);
 		Utf8::ToUtf16(newPathW.data(), std::int32_t(newPathW.size()), newPath.data(), std::int32_t(newPath.size()));
-		return ::MoveFileExW(oldPathW.data(), newPathW.data(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED);
+		if (::MoveFileExW(oldPathW.data(), newPathW.data(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) {
+			return true;
+		}
+#	if defined(DEATH_TARGET_WINDOWS_RT)
+		// Files outside of the directories of the app (e.g., on an external drive) are accessible only through the broker
+		return (FileExists(newPath) ? ::ReplaceFileFromAppW(newPathW.data(), oldPathW.data(), NULL, 0, NULL, NULL)
+			: ::MoveFileFromAppW(oldPathW.data(), newPathW.data()));
+#	else
+		return false;
+#	endif
 #else
 		auto nullTerminatedOldPath = String::nullTerminatedView(oldPath);
 		auto nullTerminatedNewPath = String::nullTerminatedView(newPath);
@@ -2942,6 +3029,7 @@ namespace Death { namespace IO {
 
 		struct stat sb;
 		if (::fstat(sourceFd, &sb) != 0) {
+			::close(sourceFd);
 			return false;
 		}
 
@@ -2962,7 +3050,8 @@ namespace Death { namespace IO {
 		!defined(DEATH_TARGET_PS3) && !defined(DEATH_TARGET_PSP) && !defined(DEATH_TARGET_VITA) && \
 		!defined(DEATH_TARGET_DREAMCAST) && !defined(DEATH_TARGET_AMIGAOS) && !defined(DEATH_TARGET_AMIGAOS4) && \
 		!defined(DEATH_TARGET_MORPHOS) && !defined(DEATH_TARGET_DOS) && !defined(__FreeBSD__)
-		while (true) {
+		// Zero size is refused, there's nothing to reserve for an empty file
+		while (sb.st_size > 0) {
 			if (::fallocate(destFd, FALLOC_FL_KEEP_SIZE, 0, sb.st_size) == 0) {
 				break;
 			}
@@ -2971,6 +3060,8 @@ namespace Death { namespace IO {
 				break;
 			}
 			if (error != EINTR) {
+				::close(sourceFd);
+				::close(destFd);
 				return false;
 			}
 		}
@@ -2999,6 +3090,10 @@ namespace Death { namespace IO {
 				}
 
 				success = false;
+				break;
+			}
+			if (sz == 0) {
+				// The source file got shorter in the meantime
 				break;
 			}
 

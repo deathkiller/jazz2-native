@@ -858,9 +858,9 @@ namespace Jazz2::Editor
 				});
 				rename->Style = ButtonStyle::Flat;
 
-				// Where its links lead
+				// Where its links lead, not static, it refers to the level of this row
 				struct LinkField { String Label; const String* Value; };
-				static const LinkField fields[] = {
+				const LinkField fields[] = {
 					// TRANSLATORS: Kinds of links of a level to another level (next, secret and bonus level), shown before the name of the level linked
 					{ _x("editor", "Next"), &level.NextLevel },
 					{ _x("editor", "Secret"), &level.SecretLevel },

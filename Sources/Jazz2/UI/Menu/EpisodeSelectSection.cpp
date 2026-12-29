@@ -19,6 +19,7 @@
 #endif
 #if defined(WITH_LEVEL_PACKS)
 #	include "LevelPacksSection.h"
+#	include "../../LevelPacks/LevelPackLibrary.h"
 #	include "../../../nCine/Graphics/PngCodec.h"
 #endif
 
@@ -40,6 +41,27 @@ namespace Jazz2::UI::Menu
 		: _expandedAnimation(0.0f), _transitionTime(0.0f), _transitionFromEpisode(-1), _transitionFromEpisodeTime(0.0f),
 			_animation(0.0f), _mode(mode), _privateServer(privateServer), _expanded(false), _shouldStart(false), _list(nullptr)
 	{
+		LoadEpisodes();
+	}
+
+#if defined(WITH_LEVEL_PACKS)
+	static String GetLevelPackIds()
+	{
+		String result;
+		for (const auto& pack : LevelPacks::LevelPackLibrary::Get().GetPacks()) {
+			result += pack->Id + "/"_s;
+		}
+		return result;
+	}
+#endif
+
+	void EpisodeSelectSection::LoadEpisodes()
+	{
+		_episodes.clear();
+#if defined(WITH_LEVEL_PACKS)
+		_levelPackIds = GetLevelPackIds();
+#endif
+
 		auto& resolver = ContentResolver::Get();
 
 #if defined(WITH_AUDIO)
@@ -131,7 +153,17 @@ namespace Jazz2::UI::Menu
 		MenuSection::OnShow(root);
 
 		if (_content != nullptr) {
+#if defined(WITH_LEVEL_PACKS)
+			// A pack could be installed or removed since then
+			if (_levelPackIds == GetLevelPackIds()) {
+				return;
+			}
+			_expanded = false;
+			_transitionFromEpisode = -1;
+			LoadEpisodes();
+#else
 			return;
+#endif
 		}
 
 		auto list = std::make_unique<ScrollView>();

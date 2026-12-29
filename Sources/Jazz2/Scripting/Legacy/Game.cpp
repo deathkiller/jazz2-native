@@ -6,6 +6,7 @@
 
 #include "../../Actors/Player.h"
 #include "../../Compatibility/JJ2Strings.h"
+#include "../../Formats/LevelTextsChunk.h"
 #include "../../UI/HUD.h"
 #include "../../UI/InGameConsole.h"
 
@@ -57,7 +58,7 @@ namespace Jazz2::Scripting
 	}
 	std::uint32_t LevelScriptLoader::GetActiveGameTicks() {
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		return std::uint32_t(std::max<std::int32_t>(_this->_onLevelUpdateLastFrame, 0));
+		return std::uint32_t(std::max<std::int32_t>(_this->_scriptTick, 0));
 	}
 
 	String getLevelFileName() {
@@ -76,8 +77,9 @@ namespace Jazz2::Scripting
 	}
 	String LevelScriptLoader::get_jjMusicFileName() {
 
+		// A temporary music doesn't change it, all the names are in lower case, as in JJ2+
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		return _this->_levelHandler->_musicCurrentPath;
+		return StringUtils::lowercase(GetOriginalFileName(fs::GetFileName(_this->_levelHandler->_musicDefaultPath)));
 	}
 	String get_jjTilesetFileName() {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
@@ -86,7 +88,7 @@ namespace Jazz2::Scripting
 			return "";
 		}
 		auto paths = tileMap->GetUsedTileSetPaths();
-		return (paths.empty() ? String{} : String(paths[0]));
+		return (paths.empty() ? String{} : String(StringUtils::lowercase(GetOriginalFileName(paths[0])) + ".j2t"_s));
 	}
 
 	String LevelScriptLoader::get_jjHelpStrings(std::uint32_t index) {
@@ -96,10 +98,23 @@ namespace Jazz2::Scripting
 	}
 	void LevelScriptLoader::set_jjHelpStrings(std::uint32_t index, const String& text) {
 
+		ScriptLoader::FromActiveContext<LevelScriptLoader>()->SetHelpString(index, text);
+	}
+	void LevelScriptLoader::SetHelpString(std::uint32_t index, const String& text)
+	{
+		if (index >= Formats::LevelTextsChunk::MaxTexts) {
+			return;
+		}
 		// Read back as it is, shown in the formatting of the original game as the texts of the level
-		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		_this->_levelHandler->OverrideScriptText(index, text);
-		_this->_levelHandler->OverrideLevelText(index, Compatibility::JJ2Strings::RecodeString(text));
+		_helpStringWrites[index] = text;
+		_levelHandler->OverrideScriptText(index, text);
+		String recodedText = Compatibility::JJ2Strings::RecodeString(text);
+		if (IsRunningOnServerOnly()) {
+			_levelHandler->OverrideLevelText(index, recodedText);
+		} else {
+			// The clients run it themselves
+			_levelHandler->LevelHandler::OverrideLevelText(index, recodedText);
+		}
 	}
 
 	std::int32_t get_gameState() {
@@ -163,16 +178,17 @@ namespace Jazz2::Scripting
 		for (std::int32_t i = pointCount; i < 16; i++) {
 			_controlPoints[i] = {};
 		}
-		maxScore = (std::int32_t)mpHandler->GetServerConfiguration().TotalKills;
+		const auto& serverConfig = mpHandler->GetServerConfiguration();
+		maxScore = (std::int32_t)serverConfig.TotalKills;
 		switch (mpHandler->GetGameMode()) {
 			case Multiplayer::MpGameMode::Battle: gameMode = GM_BATTLE; break;
 			case Multiplayer::MpGameMode::TeamBattle: gameMode = GM_CTF; customMode = 11; break;
 			case Multiplayer::MpGameMode::Race:
-			case Multiplayer::MpGameMode::TeamRace: gameMode = GM_RACE; break;
+			case Multiplayer::MpGameMode::TeamRace: gameMode = GM_RACE; maxScore = (std::int32_t)serverConfig.TotalLaps; break;
 			case Multiplayer::MpGameMode::TreasureHunt:
-			case Multiplayer::MpGameMode::TeamTreasureHunt: gameMode = GM_TREASURE; break;
+			case Multiplayer::MpGameMode::TeamTreasureHunt: gameMode = GM_TREASURE; maxScore = (std::int32_t)serverConfig.TotalTreasureCollected; break;
 			case Multiplayer::MpGameMode::CaptureTheFlag: gameMode = GM_CTF; break;
-			case Multiplayer::MpGameMode::Cooperation: gameMode = GM_COOP; break;
+			case Multiplayer::MpGameMode::Cooperation: gameMode = GM_COOP; maxScore = 0; break;
 			case Multiplayer::MpGameMode::RoastTag: gameMode = GM_BATTLE; customMode = 1; break;
 			case Multiplayer::MpGameMode::LastRabbitStanding: gameMode = GM_BATTLE; customMode = 2; break;
 			case Multiplayer::MpGameMode::ExtendedLastRabbitStanding: gameMode = GM_BATTLE; customMode = 3; break;
@@ -209,10 +225,16 @@ namespace Jazz2::Scripting
 			return;
 		}
 #endif
-		if (size == SizeSmall) {
+		if (_this->_inRemoteCallback) {
+			// The client of the player calls the function too
+			return;
+		}
+		// Only the server runs an object, its text is for the player it works with
+		Actors::Player* player = (_this->IsReplicatingEffects() ? _this->_standInPlayer : nullptr);
+		if (size == SizeSmall && player == nullptr) {
 			_this->_levelHandler->_console->WriteLine(UI::MessageLevel::Info, recodedText);
 		} else {
-			_this->ShowLevelText(recodedText, size);
+			_this->ShowLevelText(recodedText, size, player);
 		}
 	}
 	void LevelScriptLoader::jjPrint(const String& text, bool timestamp) {
@@ -242,6 +264,23 @@ namespace Jazz2::Scripting
 #endif
 		// There's nobody to send it to, it's shown as a message of the player
 		_this->_levelHandler->_console->WriteLine(UI::MessageLevel::Info, Compatibility::JJ2Strings::RecodeScriptString(text, true));
+	}
+	bool LevelScriptLoader::jjIsValidCheat(const String& text) {
+		// Scripts block all cheats by it, so also those only JJ2+ or only this game has count
+		static constexpr StringView OtherCheats[] = { "jjcolor"_s, "jjending"_s, "jjfire"_s, "jjinv"_s, "jjlight"_s, "jjnowall"_s, "jjq"_s };
+
+		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		String line = StringUtils::lowercase(text);
+		return (std::find(std::begin(OtherCheats), std::end(OtherCheats), line) != std::end(OtherCheats) || _this->_levelHandler->ApplyCheat(line, {}));
+	}
+	bool LevelScriptLoader::get_jjFriendlyFire() {
+#if defined(WITH_MULTIPLAYER)
+		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+		if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_this->_levelHandler)) {
+			return mpHandler->GetServerConfiguration().FriendlyFire;
+		}
+#endif
+		return false;
 	}
 	void LevelScriptLoader::ProcessChatCommand(StringView line) {
 		auto parts = line.trimmed().partition(' ');
@@ -325,6 +364,10 @@ namespace Jazz2::Scripting
 
 	// TODO
 
+	bool requestScreenshot(const String& filename) {
+		noop(); return false;
+	}
+
 	std::int32_t get_teamScore(std::int32_t color) {
 #if defined(WITH_MULTIPLAYER)
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
@@ -343,6 +386,15 @@ namespace Jazz2::Scripting
 				auto peerDesc = mpPlayer->GetPeerDescriptor();
 				if (peerDesc != nullptr && (peerDesc->ModeFlags & flag) != 0) {
 					return owner->GetPlayerBackingStore(player);
+				}
+			}
+		}
+		// A client knows the roles of the others too
+		if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(owner->GetLevelHandler())) {
+			for (std::uint32_t i = 0; i < UINT8_MAX; i++) {
+				const auto* info = mpHandler->GetRemotePlayerInfo(i);
+				if (info != nullptr && (info->ModeFlags & flag) != 0) {
+					return owner->GetPlayerBackingStore(std::int32_t(i));
 				}
 			}
 		}
@@ -500,8 +552,18 @@ namespace Jazz2::Scripting
 		return GetCursorInView().Y;
 	}
 
-	void LevelScriptLoader::ShowLevelText(StringView text, std::uint32_t size)
+	void LevelScriptLoader::ShowLevelText(StringView text, std::uint32_t size, Actors::Player* player)
 	{
+#if defined(WITH_MULTIPLAYER)
+		auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelHandler);
+		if (mpHandler != nullptr && player != nullptr && !IsLocalPlayer(player)) {
+			// An object did it to a player of a client, which shows it - it calls the rest of the script itself
+			if (IsReplicatingEffects()) {
+				mpHandler->ShowAlertToPlayer(player, text);
+			}
+			return;
+		}
+#endif
 		// STRING::Size of JJ2+
 		constexpr std::uint32_t SizeSmall = 1;
 		constexpr std::uint32_t SizeLarge = 2;
@@ -535,8 +597,11 @@ namespace Jazz2::Scripting
 		/** @brief Returns the current UTC time as milliseconds since 1 January 1970 */
 		engine->RegisterGlobalFunction("uint64 jjUnixTimeMs()", asFUNCTION(unixTimeMs), asCALL_CDECL);
 
-		//engine->RegisterGlobalFunction("bool jjIsValidCheat(const string &in text)", asFUNCTION(stringIsCheat), asCALL_CDECL);
-		//engine->RegisterGlobalProperty("const bool jjDebugF10", &F10Debug);
+		/** @brief Returns whether the text is a cheat code, letter case is ignored */
+		engine->RegisterGlobalFunction("bool jjIsValidCheat(const string &in text)", asFUNCTION(jjIsValidCheat), asCALL_CDECL);
+		static bool debugF10 = false;
+		/** @brief Whether the debug display of the original game is on, always `false` */
+		engine->RegisterGlobalProperty("const bool jjDebugF10", &debugF10);
 
 		/**
 		 * @brief Checks whether a string is a valid regular expression
@@ -599,7 +664,7 @@ namespace Jazz2::Scripting
 		 * The game runs at 70 ticks per second. The counter never goes back, not even when a player dies and the level
 		 * returns to a checkpoint.
 		 */
-		engine->RegisterGlobalProperty("const int jjGameTicks", &_onLevelUpdateLastFrame);
+		engine->RegisterGlobalProperty("const int jjGameTicks", &_scriptTick);
 		/**
 		 * @brief Number of game ticks elapsed while the game was actually running
 		 *
@@ -657,9 +722,9 @@ namespace Jazz2::Scripting
 		engine->RegisterGlobalFunction("string get_jjLevelName()", asFUNCTION(getCurrLevelName), asCALL_CDECL);
 		engine->RegisterGlobalFunction("void set_jjLevelName(const string &in)", asFUNCTION(setCurrLevelName), asCALL_CDECL);
 		/**
-		 * @brief File name of the music currently playing
+		 * @brief File name of the music of the level in lower case
 		 *
-		 * To play a different track, use @ref jjMusicLoad().
+		 * To play a different track, use @ref jjMusicLoad(). A temporary one doesn't change it.
 		 */
 		engine->RegisterGlobalFunction("string get_jjMusicFileName()", asFUNCTION(get_jjMusicFileName), asCALL_CDECL);
 		engine->RegisterGlobalFunction("string get_jjTilesetFileName()", asFUNCTION(get_jjTilesetFileName), asCALL_CDECL);
@@ -785,13 +850,15 @@ namespace Jazz2::Scripting
 		 * Equal to @ref jjResolutionHeight with a single local player, smaller when the screen is split.
 		 */
 		engine->RegisterGlobalProperty("const int jjSubscreenHeight", &subVideoH);
+		/** @brief Saves a picture of the screen @partialsupport Currently not supported, always returns `false`. */
+		engine->RegisterGlobalFunction("bool jjTakeScreenshot(const string &in filename = '')", asFUNCTION(requestScreenshot), asCALL_CDECL);
 		engine->RegisterGlobalFunction("int get_jjBorderWidth()", asFUNCTION(getBorderWidth), asCALL_CDECL);
 		engine->RegisterGlobalFunction("int get_jjBorderHeight()", asFUNCTION(getBorderHeight), asCALL_CDECL);
 		engine->RegisterGlobalFunction("bool get_jjVerticalSplitscreen()", asFUNCTION(getSplitscreenType), asCALL_CDECL);
 		engine->RegisterGlobalFunction("bool set_jjVerticalSplitscreen(bool)", asFUNCTION(setSplitscreenType), asCALL_CDECL);
 
 		// There's no aiming by the mouse, scripts aim by the keys then (SE weapons ask for both)
-		static bool allowsMouseAim = true, mouseAim = false;
+		static bool allowsMouseAim = true, mouseAim = false, alwaysRunning = false;
 		/**
 		 * @brief Whether the server allows aiming by the mouse
 		 *
@@ -804,20 +871,29 @@ namespace Jazz2::Scripting
 		 * Always `false`, the game has no aiming by the mouse.
 		 */
 		engine->RegisterGlobalProperty("const bool jjMouseAim", &mouseAim);
-
-		// TODO
-		/*engine->RegisterGlobalProperty("const bool jjAllowsReady", &checkedAllowReady);
-		engine->RegisterGlobalProperty("const bool jjAllowsWalljump", &checkedAllowWalljump);
+		/**
+		 * @brief Whether the local player runs without holding the key
+		 *
+		 * Always `false`, the game has no such option.
+		 */
 		engine->RegisterGlobalProperty("const bool jjAlwaysRunning", &alwaysRunning);
-		engine->RegisterGlobalProperty("const bool jjAutoWeaponChange", &weaponChange);
-		engine->RegisterGlobalProperty("const bool jjFriendlyFire", &checkedFriendlyFire);
-		engine->RegisterGlobalProperty("const bool jjNoBlink", &checkedNoBlink);
-		engine->RegisterGlobalProperty("const bool jjNoMovement", &checkedNoMovement);
-		engine->RegisterGlobalProperty("const bool jjQuirks", &testQuirksMode);
-		engine->RegisterGlobalProperty("const bool jjShowMaxHealth", &showEmptyHearts);*/
+
+		/** @brief Whether players of the same team can hurt each other */
+		engine->RegisterGlobalFunction("bool get_jjFriendlyFire()", asFUNCTION(get_jjFriendlyFire), asCALL_CDECL);
 
 		// Options of a server of JJ2+, off as they're without one
-		static bool allowsFireball = false, strongPowerups = false;
+		static bool allowsFireball = false, strongPowerups = false, allowsReady = false, allowsWalljump = false, noBlink = false,
+			noMovement = false, quirks = false;
+		/** @brief Whether players can use the `/ready` command, always `false` */
+		engine->RegisterGlobalProperty("const bool jjAllowsReady", &allowsReady);
+		/** @brief Whether players can jump off walls, always `false` */
+		engine->RegisterGlobalProperty("const bool jjAllowsWalljump", &allowsWalljump);
+		/** @brief Whether players don't blink after a hit, always `false` */
+		engine->RegisterGlobalProperty("const bool jjNoBlink", &noBlink);
+		/** @brief Whether the server doesn't let players move, always `false` */
+		engine->RegisterGlobalProperty("const bool jjNoMovement", &noMovement);
+		/** @brief Whether the server keeps some errors of the original game tests are made for, always `false` */
+		engine->RegisterGlobalProperty("const bool jjQuirks", &quirks);
 		/**
 		 * @brief Whether weapon 8 is the fireball instead of the pepper spray
 		 *

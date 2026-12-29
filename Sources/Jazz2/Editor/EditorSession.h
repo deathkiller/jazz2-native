@@ -238,6 +238,8 @@ namespace Jazz2::Editor
 		 * was in is removed. Returns `false` if the level couldn't be saved, nothing is changed then.
 		 */
 		bool SaveAsFile(StringView path, bool move) override;
+		/** @brief Returns the script of the level with weapons that aren't saved yet, see @ref DocumentFiles::GetUnsavedScript() */
+		String GetUnsavedScript() const override;
 		/** @brief Returns `true` if the level can be saved to its file */
 		bool CanSaveInPlace() const override;
 		/** @brief Shows a dialog to save the level as a new file, or to export it, @p onSaved is called once it's saved */
@@ -317,6 +319,7 @@ namespace Jazz2::Editor
 		void OnMouseMove(const MouseState& state) override;
 		void OnMouseWheel(const ScrollEvent& event) override;
 		void OnSuspend() override;
+		bool OnQuitRequest() override;
 		CursorPolicy GetCursorPolicy() const override;
 
 		// IRootController
@@ -351,6 +354,8 @@ namespace Jazz2::Editor
 		EditorSettings _settings;
 		// The file of the level, its recovery copy, its lock and its script, see DocumentFiles
 		std::unique_ptr<DocumentFiles> _files;
+		// The question about unsaved changes shown when the window was closed, only to be compared
+		const Element* _quitQuestion = nullptr;
 		std::unique_ptr<ToolManager> _tools;
 		// A block grabbed by its corners with a key, as B of Jazz Creation Station
 		std::unique_ptr<BlockGrab> _blockGrab;
@@ -448,7 +453,7 @@ namespace Jazz2::Editor
 		void PrepareForSave() override;
 		void ReplaceDocument(LevelDocument&& document, StringView path, StringView levelName) override;
 		void OnScriptChanged() override;
-		void ReloadTileSet(StringView name) override;
+		bool ReloadTileSet(StringView name) override;
 
 		// IInputRouterHost
 		Rectf GetViewRect() const override;

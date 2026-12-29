@@ -106,6 +106,8 @@ namespace Jazz2::Actors::Bosses
 			float ReturnTime;
 			// The uterus it belongs to, until it's gone
 			Uterus* Owner;
+			// The shot that hit it last, it goes on through the part and hits it only once
+			std::weak_ptr<ActorBase> LastShot;
 
 			bool OnHandleCollision(ActorBase* other) override;
 			float GetAttackProtectionTime(bool isSpecialMove) const override {

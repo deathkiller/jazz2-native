@@ -483,12 +483,17 @@ namespace Jazz2::Compatibility
 	{
 		version = JJ2Version::Unknown;
 
-		PakWriter pakWriter(fs::CombinePath(targetPath, packageName), true);
-		if (!pakWriter.IsValid()) {
-			return Result::CannotWriteTarget;
+		String packagePath = fs::CombinePath(targetPath, packageName);
+		Result result;
+		{
+			PakWriter pakWriter(packagePath, true);
+			if (!pakWriter.IsValid()) {
+				return Result::CannotWriteTarget;
+			}
+			result = ConvertSourceAssets(animsPath, sourcePath, pakWriter, version, progress);
 		}
-
-		return ConvertSourceAssets(animsPath, sourcePath, pakWriter, version, progress);
+		// The index is written last, so it's missing if the disk is full
+		return (result == Result::Success && !PakFile(packagePath).IsValid() ? Result::IncompleteTarget : result);
 	}
 
 	AssetConverter::Result AssetConverter::ConvertSourceAssets(StringView animsPath, StringView sourcePath,
@@ -526,6 +531,24 @@ namespace Jazz2::Compatibility
 		ConvertLevelsInternal(sourcePath, targetPath, true, everything, &pack, progress);
 	}
 
+	bool AssetConverter::ConvertTileSet(StringView sourcePath, StringView targetPath)
+	{
+		JJ2Tileset tileSet;
+		if (!tileSet.Open(sourcePath, false)) {
+			LOGW("Tile set \"{}\" cannot be read", sourcePath);
+			return false;
+		}
+		// With an extension of its own instead of another one, some file systems take only one
+		StringView foundDot = targetPath.findLast('.');
+		String tempPath = targetPath.prefix(foundDot != nullptr ? foundDot.begin() : targetPath.end()) + ".tmp"_s;
+		if (!tileSet.Convert(tempPath) || !fs::Move(tempPath, targetPath)) {
+			LOGW("Tile set \"{}\" cannot be stored", targetPath);
+			fs::RemoveFile(tempPath);
+			return false;
+		}
+		return true;
+	}
+
 	void AssetConverter::ConvertLevelsInternal(StringView sourcePath, StringView targetPath, bool recreateAll, const ConversionOptions& options,
 		LevelPackConversion* pack, ConversionProgress progress)
 	{
@@ -560,7 +583,7 @@ namespace Jazz2::Compatibility
 
 		const bool filtering = (options.OriginalsOnly || options.SharewareOnly || options.SkipNonEpisodeLevels);
 		HashMap<String, EpisodeClaim> claims;
-		HashMap<String, bool> allowedLevels;
+		HashMap<String, bool> allowedLevels, packEpisodes;
 		for (auto item : fs::Directory(fs::FindPathCaseInsensitive(sourcePath), fs::EnumerationOptions::SkipDirectories)) {
 			auto extension = fs::GetExtension(item);
 			if (extension != "j2e"_s && extension != "j2pe"_s) {
@@ -570,6 +593,9 @@ namespace Jazz2::Compatibility
 			if (!episode.Open(item) || episode.Name == "home"_s) {
 				// "home" is the custom-levels entry and reaches nothing
 				continue;
+			}
+			if (pack != nullptr) {
+				packEpisodes.emplace(episode.Name, true);
 			}
 
 			HashMap<String, bool> reachable;
@@ -721,6 +747,11 @@ namespace Jazz2::Compatibility
 						String firstLevel = LevelTokenConversion(NormalizeLevelToken(episode.FirstLevel)).Level;
 						String displayName = EpisodeNameConversion(&episode);
 						String fullPath = fs::CombinePath(episodesPath, String(episodeName + ".j2e"_s));
+						// An episode the pack doesn't have could never be finished, so the next one would stay locked
+						for (String* linkedEpisode : { &episode.PreviousEpisode, &episode.NextEpisode }) {
+							String linkedName = NormalizeLevelToken(*linkedEpisode);
+							*linkedEpisode = (packEpisodes.contains(linkedName) ? MapPackEpisode(linkedName) : String());
+						}
 						episode.Convert(fullPath, LevelTokenConversion, EpisodeNameConversion, EpisodePrevNext);
 
 						auto& converted = pack->Episodes.emplace_back();
@@ -745,8 +776,12 @@ namespace Jazz2::Compatibility
 						episode.Position = UINT16_MAX - 1;
 					}
 
-					String fullPath = fs::CombinePath(episodesPath, String((episode.Name == "xmas98"_s ? "xmas99"_s : StringView(episode.Name)) + ".j2e"_s));
-					episode.Convert(fullPath, Death::move(LevelTokenConversion), Death::move(EpisodeNameConversion), Death::move(EpisodePrevNext));
+					StringView episodeName = (episode.Name == "xmas98"_s ? "xmas99"_s : StringView(episode.Name));
+					String tempPath = fs::CombinePath(episodesPath, String(episodeName + ".tmp"_s));
+					episode.Convert(tempPath, Death::move(LevelTokenConversion), Death::move(EpisodeNameConversion), Death::move(EpisodePrevNext));
+					if (!fs::Move(tempPath, fs::CombinePath(episodesPath, String(episodeName + ".j2e"_s)))) {
+						LOGE("Episode \"{}\" cannot be stored", episodeName);
+					}
 				}
 			} else if (extension == "j2l"_s) {
 				// Level
@@ -795,6 +830,7 @@ namespace Jazz2::Compatibility
 
 		// What the levels share is locked, the caches and the lists of what they use
 		ConversionMutex sharedLock;
+		SmallVector<Pair<String, String>, 0> convertedLevels;
 		std::int32_t levelsDone = 0;
 		auto lockedTextureLookup = [&sharedLock, &textureLookup](std::int32_t index, std::uint8_t* pixels) {
 			ConversionLock lock(sharedLock);
@@ -816,17 +852,27 @@ namespace Jazz2::Compatibility
 					level.MusicPathMapping = [pack](StringView name) { return pack->MusicPath ? pack->MusicPath(name) : String(name); };
 				}
 
+				// Gets its name only after all the tile sets are there, so the levels of an interrupted conversion are converted again
+				String levelPath = (pack != nullptr ? fullPath : fs::CombinePath({ episodesPath, episodeName, String(level.LevelName + ".tmp"_s) }));
+
 				fs::CreateDirectories(fs::GetDirectoryName(fullPath));
+				bool isConverted;
 				if (episodeName == "unknown"_s || pack != nullptr) {
 					// The list of custom levels shows the levels of no episode, each with its preview, and so does a level pack
-					level.Convert(fullPath, eventConverter, LevelTokenConversion, [&sharedLock, &previewTilesets](StringView name, ArrayView<const std::int32_t> tiles, std::int32_t& tileCount) {
+					isConverted = level.Convert(levelPath, eventConverter, LevelTokenConversion, [&sharedLock, &previewTilesets](StringView name, ArrayView<const std::int32_t> tiles, std::int32_t& tileCount) {
 						// A tile set of a pack is named "<name>~<hash>", the original file is "<name>.j2t"
 						StringView originalName = name.partition('~')[0];
 						ConversionLock lock(sharedLock);
 						return previewTilesets.Get(originalName, tiles, tileCount);
 					}, lockedTextureLookup);
 				} else {
-					level.Convert(fullPath, eventConverter, LevelTokenConversion, {}, lockedTextureLookup);
+					isConverted = level.Convert(levelPath, eventConverter, LevelTokenConversion, {}, lockedTextureLookup);
+				}
+				if (!isConverted) {
+					fs::RemoveFile(levelPath);
+					ConversionLock lock(sharedLock);
+					levelProgress.ReportStep(++levelsDone, std::int32_t(pendingLevels.size()));
+					return;
 				}
 
 				// Also copy level script file if exists
@@ -845,6 +891,8 @@ namespace Jazz2::Compatibility
 					auto& converted = pack->Levels.emplace_back();
 					converted.Name = episodeName + "/"_s + level.LevelName;
 					converted.DisplayName = Compatibility::JJ2Strings::RecodeString(level.DisplayName, true);
+				} else {
+					convertedLevels.emplace_back(Death::move(levelPath), fullPath);
 				}
 				usedTilesets.emplace(level.Tileset, true);
 				for (auto& extraTileset : level.ExtraTilesets) {
@@ -939,8 +987,8 @@ namespace Jazz2::Compatibility
 			String tilesetsPath = fs::CombinePath(targetPath, "Tilesets"_s);
 			if (recreateAll) {
 				fs::RemoveDirectoryRecursive(tilesetsPath);
-				fs::CreateDirectories(tilesetsPath);
 			}
+			fs::CreateDirectories(tilesetsPath);
 
 			SmallVector<String, 0> tilesetNames;
 			for (auto& pair : usedTilesets) {
@@ -952,14 +1000,19 @@ namespace Jazz2::Compatibility
 				String tilesetPath = fs::CombinePath(sourcePath, String(name + ".j2t"_s));
 				auto adjustedPath = fs::FindPathCaseInsensitive(tilesetPath);
 				if (fs::IsReadableFile(adjustedPath)) {
-					Compatibility::JJ2Tileset tileset;
-					if (tileset.Open(adjustedPath, false)) {
-						tileset.Convert(fs::CombinePath({ tilesetsPath, String(name + ".j2t"_s) }));
-					}
+					ConvertTileSet(adjustedPath, fs::CombinePath({ tilesetsPath, String(name + ".j2t"_s) }));
+				} else {
+					LOGW("Cannot find tile set \"{}\"", name);
 				}
 				ConversionLock lock(sharedLock);
 				tilesetProgress.ReportStep(++tilesetsDone, std::int32_t(tilesetNames.size()));
 			});
+		}
+
+		for (const auto& level : convertedLevels) {
+			if (!fs::Move(level.first(), level.second())) {
+				LOGE("Level cannot be stored as \"{}\"", level.second());
+			}
 		}
 
 		progress.Report(1.0f);

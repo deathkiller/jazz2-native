@@ -73,6 +73,8 @@ namespace Jazz2
 
 		/** @brief Called when the application is about to be suspended, before the resumable state is saved */
 		virtual void OnSuspend() {}
+		/** @brief Called when the user closes the window, returns `false` to keep the application running */
+		virtual bool OnQuitRequest() { return true; }
 		/**
 		 * @brief Called when another handler is about to be made in its place, before it loads what it needs
 		 *

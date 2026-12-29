@@ -35,6 +35,7 @@ namespace Jazz2::Multiplayer::GameModes
 		void OnUpdate(IGameModeContext& ctx, float timeMult) override;
 		void OnPlayerKilled(IGameModeContext& ctx, Actors::Player* victim, Actors::Player* killer) override;
 		void OnPlayerLeft(IGameModeContext& ctx) override;
+		void OnPlayerTeamChanged(IGameModeContext& ctx, Actors::Player* player) override;
 		RespawnDecision DecideRespawn(IGameModeContext& ctx, Actors::Player* player) override;
 		GameEndResult CheckGameEnds(IGameModeContext& ctx) override;
 		bool TryGetTeamScore(IGameModeContext& ctx, std::uint8_t team, std::uint32_t& score) override;

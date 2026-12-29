@@ -86,9 +86,10 @@ namespace Jazz2::Scripting
 		 * @param clientMs		Time of the client in milliseconds when the move ended
 		 * @param lastTick		The last tick the script on the client ran before the move was sent, or -1 if it isn't known
 		 * @param isJump		Whether the player didn't get there on its own, so it's not known where it was in the meantime
+		 * @param isUnexplained	Whether the script has to explain it, see @ref ExplainsMove()
 		 * @param nowMs			Current time in milliseconds
 		 */
-		void AddMove(Vector2f from, Vector2f to, std::uint64_t clientMs, std::int32_t lastTick, bool isJump, std::uint64_t nowMs);
+		void AddMove(Vector2f from, Vector2f to, std::uint64_t clientMs, std::int32_t lastTick, bool isJump, bool isUnexplained, std::uint64_t nowMs);
 		/**
 		 * @brief Adds a change of keys the player holds
 		 *
@@ -165,6 +166,7 @@ namespace Jazz2::Scripting
 			// Number of the last tick on the client, or -1
 			std::int32_t LastTick;
 			bool IsJump;
+			bool IsUnexplained;
 		};
 
 		struct KeyChange
@@ -252,6 +254,9 @@ namespace Jazz2::Scripting
 		float _tickReserve;
 		// Ticks that fit in the time on the server and weren't run yet
 		float _allowedTicks;
+		// Ticks the client ran without any move, see CatchUp()
+		std::int32_t _missedTick, _missedTickEnd;
+		float _catchUpMs;
 		SmallVector<KeyChange, 0> _keyChanges;
 		// Keys in the current tick, the script can change them until the next one
 		std::uint32_t _pressedKeys;
@@ -269,6 +274,10 @@ namespace Jazz2::Scripting
 		bool _hasSpeed[2];
 		// Pixels per tick in the last move the player made on its own
 		Vector2f _lastSpeed;
+		// A move of the client the script may still make here, until then the player is for it where it was before, see RunPending()
+		Vector2f _awaitedMove;
+		std::uint64_t _awaitedMoveUntilMs;
+		bool _hasMoved;
 		bool _isNoclip;
 		std::uint64_t _wallsUntilMs;
 		std::uint64_t _anywhereUntilMs;
@@ -307,10 +316,12 @@ namespace Jazz2::Scripting
 		void Load();
 		/** @brief Remembers everything the script could change, has to be reverted by @ref RestoreProtected() */
 		void ProtectAll();
-		void RunTick(Vector2f pos);
+		/** @brief Runs everything that was added */
+		void RunPending(std::int32_t currentTick);
+		void RunTick(Vector2f pos, std::uint32_t pressedKeys);
 		void ApplyTriggerChanges();
-		/** @brief Runs what the client did before the first move, but only for the player who isn't in the level yet */
-		void CatchUp(std::int32_t lastTick);
+		/** @brief Runs what the script of the client did without any move, a part of it in each frame, returns `true` once it's done */
+		bool CatchUp();
 		void RunCall(const Call& call);
 		void RunTimer();
 		/** @brief Runs a function with the player as its first parameter if it has any, and optionally with a `bool` or an integer */
@@ -319,6 +330,8 @@ namespace Jazz2::Scripting
 		void Run(asIScriptFunction* func, F&& setParameters);
 
 		std::uint32_t GetPressedKeys(std::int32_t tick) const;
+		/** @brief Returns `true` if the script already moved the player there a while ago */
+		bool IsExpected(Vector2f to) const;
 		void SetTimerCallback(asIScriptFunction* func);
 		void SetPosition(Vector2f pos, std::int32_t warpId = -1);
 		const CallInfo& GetCallInfo(asIScriptFunction* func);

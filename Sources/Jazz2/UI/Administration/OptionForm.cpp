@@ -29,6 +29,12 @@ namespace Jazz2::UI::Administration
 			return StringUtils::replaceAll(StringUtils::replaceAll(text, "\\f"_s, "\f"_s), "\\n"_s, "\n"_s);
 		}
 
+		// Only these are shown to players, "\n" and "\f" in the others are parts of a path or of a password
+		bool HasFormatting(const ServerOption& option)
+		{
+			return (option.Name == "ServerName"_s || option.Name == "WelcomeMessage"_s);
+		}
+
 		struct OptionGroup
 		{
 			StringView (*GetTitle)();
@@ -325,7 +331,7 @@ namespace Jazz2::UI::Administration
 				}
 				return result;
 			}
-			default: return EscapeText(value.AsString());
+			default: return (HasFormatting(option) ? EscapeText(value.AsString()) : String(value.AsString()));
 		}
 	}
 
@@ -526,7 +532,7 @@ namespace Jazz2::UI::Administration
 							return;
 						}
 					} else {
-						value = UnescapeText(text.trimmed());
+						value = (HasFormatting(*o) ? UnescapeText(text.trimmed()) : String(text.trimmed()));
 					}
 					source->SetValue(*o, value);
 				};
