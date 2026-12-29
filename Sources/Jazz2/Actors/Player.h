@@ -145,6 +145,9 @@ namespace Jazz2::Actors
 		/** @brief Returns constant per-character properties for a given player type */
 		static const CharacterTraits& GetCharacterTraits(PlayerType type);
 
+		/** @brief Ammo value that means unlimited */
+		static constexpr std::uint32_t AmmoUnlimited = UINT32_MAX;
+
 		/** @brief Collected items and weapon loadout of a player */
 		struct InventoryState {
 			/** @brief Number of collected coins */
@@ -153,8 +156,8 @@ namespace Jazz2::Actors
 			std::int32_t FoodEaten;
 			/** @brief Number of collected gems, by gem type */
 			std::int32_t Gems[4];
-			/** @brief Remaining weapon ammo (in 1/256 units), by weapon type; `UINT16_MAX` means unlimited */
-			std::uint16_t WeaponAmmo[(std::int32_t)WeaponType::Count];
+			/** @brief Remaining weapon ammo (in 1/256 units), by weapon type; @ref AmmoUnlimited means unlimited */
+			std::uint32_t WeaponAmmo[(std::int32_t)WeaponType::Count];
 			/** @brief Weapon upgrade flags, by weapon type */
 			std::uint8_t WeaponUpgrades[(std::int32_t)WeaponType::Count];
 		};
@@ -222,8 +225,21 @@ namespace Jazz2::Actors
 		}
 
 		/** @brief Return weapon ammo */
-		ArrayView<const std::uint16_t> GetWeaponAmmo() const {
+		ArrayView<const std::uint32_t> GetWeaponAmmo() const {
 			return _inventory.WeaponAmmo;
+		}
+
+		/** @brief Returns whether the 999 ammo limit applies, see @ref PreferencesCache::ExtendedAmmoLimit */
+		bool IsExtendedAmmoLimit() const;
+
+		/** @brief Converts ammo to the 16-bit form of network packets */
+		static std::uint16_t AmmoToWire(std::uint32_t ammo) {
+			return (ammo == AmmoUnlimited ? UINT16_MAX : std::uint16_t(std::min<std::uint32_t>(ammo, UINT16_MAX - 1)));
+		}
+
+		/** @brief Converts ammo from the 16-bit form of network packets */
+		static std::uint32_t AmmoFromWire(std::uint16_t ammo) {
+			return (ammo == UINT16_MAX ? AmmoUnlimited : ammo);
 		}
 
 		/** @brief Returns weapon upgrades */
@@ -2116,7 +2132,7 @@ namespace Jazz2::Actors
 		bool FireCustomWeapon(WeaponType weaponType, const WeaponDefinition& definition, std::uint16_t& ammoDecrease);
 		// Applies the ammo the level allows of each weapon to the inventory
 		void ApplyLevelWeaponRules();
-		static std::uint16_t GetAmmoLimit(const WeaponOptions& options);
+		std::uint32_t GetAmmoLimit(const WeaponOptions& options) const;
 
 		// Returns `true` if another (locally simulated) player stands on top of this one
 		bool IsBeingStoodOnByPlayer() const;

@@ -158,7 +158,7 @@ class GameEventHandler : public IAppEventHandler, public IInputEventHandler, pub
 #endif
 {
 public:
-	static constexpr std::uint16_t StateVersion = 7;
+	static constexpr std::uint16_t StateVersion = 8;
 	static constexpr StringView StateFileName = "Jazz2.resume"_s;
 
 #if defined(WITH_MULTIPLAYER)
@@ -3052,6 +3052,18 @@ void GameEventHandler::WriteCacheDescriptor(StringView path, std::uint64_t curre
 	so->WriteValueAsLE<std::uint64_t>(currentVersion);
 }
 
+// Whether a saved player has more ammo than the original 16-bit storage holds, which only the 999 limit gives
+static bool UsesExtendedAmmo(const PlayerCarryOver& player)
+{
+	for (std::uint32_t ammo : player.Ammo) {
+		// UINT32_MAX is unlimited
+		if (ammo != UINT32_MAX && ammo > UINT16_MAX - 1) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void GameEventHandler::SaveEpisodeEnd(const LevelInitialization& levelInit)
 {
 	if (levelInit.LastEpisodeName.empty() || levelInit.LastEpisodeName == "unknown"_s) {
@@ -3081,6 +3093,9 @@ void GameEventHandler::SaveEpisodeEnd(const LevelInitialization& levelInit)
 			episodeEnd->Flags = EpisodeContinuationFlags::IsCompleted;
 			if (levelInit.CheatsUsed) {
 				episodeEnd->Flags |= EpisodeContinuationFlags::CheatsUsed;
+			}
+			if (UsesExtendedAmmo(*firstPlayer)) {
+				episodeEnd->Flags |= EpisodeContinuationFlags::ExtendedAmmo;
 			}
 
 			episodeEnd->Lives = firstPlayer->Lives;
@@ -3133,6 +3148,9 @@ void GameEventHandler::SaveEpisodeContinue(const LevelInitialization& levelInit)
 		episodeContinue->State.Flags = EpisodeContinuationFlags::None;
 		if (levelInit.CheatsUsed) {
 			episodeContinue->State.Flags |= EpisodeContinuationFlags::CheatsUsed;
+		}
+		if (UsesExtendedAmmo(*firstPlayer)) {
+			episodeContinue->State.Flags |= EpisodeContinuationFlags::ExtendedAmmo;
 		}
 
 		episodeContinue->State.DifficultyAndPlayerType = ((std::int32_t)levelInit.Difficulty & 0x0f) | (((std::int32_t)firstPlayer->Type & 0x0f) << 4);

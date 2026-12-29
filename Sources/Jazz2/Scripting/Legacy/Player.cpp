@@ -1586,9 +1586,9 @@ namespace Jazz2::Scripting
 			if (_player == nullptr || index < 0) {
 				return 0;
 			}
-			// In 1/256 units, UINT16_MAX is unlimited: JJ2+ doesn't count the blaster's, the others keep their count
-			std::uint16_t ammo = _player->_inventory.WeaponAmmo[index];
-			if (ammo == UINT16_MAX) {
+			// In 1/256 units, AmmoUnlimited is unlimited: JJ2+ doesn't count the blaster's, the others keep their count
+			std::uint32_t ammo = _player->_inventory.WeaponAmmo[index];
+			if (ammo == Actors::Player::AmmoUnlimited) {
 				return _infiniteAmmo[index];
 			}
 			return ammo / 256;
@@ -1599,12 +1599,17 @@ namespace Jazz2::Scripting
 				return value;
 			}
 			// A weapon of `jjWEAPON::infinite` that the player has gets the unlimited ammo the HUD shows as such
-			std::uint16_t& ammo = _player->_inventory.WeaponAmmo[index];
-			std::uint16_t prevAmmo = ammo;
-			std::int32_t count = std::clamp<std::int32_t>(value, 0, UINT16_MAX / 256 - 1);
+			std::uint32_t& ammo = _player->_inventory.WeaponAmmo[index];
+			std::uint32_t prevAmmo = ammo;
+			// Without the 999 limit, the ammo has to fit the 16-bit packets, but ammo kept from before can still go down
+			std::int32_t maxCount = (_player->IsExtendedAmmoLimit() ? 999 : UINT16_MAX / 256 - 1);
+			if (prevAmmo != Actors::Player::AmmoUnlimited) {
+				maxCount = std::max(maxCount, std::int32_t(prevAmmo / 256));
+			}
+			std::int32_t count = std::clamp<std::int32_t>(value, 0, maxCount);
 			if (_levelScriptLoader->GetWeapon(std::uint8_t(index + 1))->Infinite) {
 				if (count > 0) {
-					ammo = UINT16_MAX;
+					ammo = Actors::Player::AmmoUnlimited;
 					_infiniteAmmo[index] = std::uint16_t(count);
 				} else if (index != std::int32_t(WeaponType::Blaster)) {
 					ammo = 0;
@@ -1612,7 +1617,7 @@ namespace Jazz2::Scripting
 					_infiniteAmmo[index] = 0;
 				}
 			} else {
-				ammo = std::uint16_t(count * 256);
+				ammo = std::uint32_t(count * 256);
 			}
 			// A pickup of a script runs on the server, the client of the player has to know of the ammo to fire it
 			if (ammo != prevAmmo) {
@@ -1981,7 +1986,7 @@ namespace Jazz2::Scripting
 			}
 			WeaponType weaponType = WeaponType(index);
 			auto& ammo = _player->_inventory.WeaponAmmo[index];
-			bool infinite = (weaponType == WeaponType::Blaster || ammo == UINT16_MAX);
+			bool infinite = (weaponType == WeaponType::Blaster || ammo == Actors::Player::AmmoUnlimited);
 			// The blaster's count is never spent, but JJ2+ still refuses it at 0
 			if (requireAmmo && (weaponType == WeaponType::Blaster ? get_ammo(std::uint8_t(index + 1)) <= 0 : (!infinite && ammo < 256))) {
 				return 0;
@@ -2031,8 +2036,8 @@ namespace Jazz2::Scripting
 				return 0;
 			}
 			if (depleteAmmo && !infinite) {
-				std::uint16_t prevAmmo = ammo;
-				ammo = std::uint16_t(ammo >= 256 ? ammo - 256 : 0);
+				std::uint32_t prevAmmo = ammo;
+				ammo = (ammo >= 256 ? ammo - 256 : 0);
 				ForwardState(ForwardedState::WeaponAmmo, index);
 				if (_stateReport != nullptr) {
 					// The server spends it for the shot too
@@ -3238,7 +3243,8 @@ namespace Jazz2::Scripting
 				return inventory.Gems[index - std::int32_t(ReportedState::Gems)];
 			}
 			if (state >= ReportedState::Ammo && state < ReportedState::Upgrades) {
-				return inventory.WeaponAmmo[index - std::int32_t(ReportedState::Ammo)];
+				// Reported in the 16-bit form of the packets, UINT16_MAX is unlimited
+				return Actors::Player::AmmoToWire(inventory.WeaponAmmo[index - std::int32_t(ReportedState::Ammo)]);
 			}
 			if (state >= ReportedState::Upgrades && state < ReportedState::FireDelay) {
 				return inventory.WeaponUpgrades[index - std::int32_t(ReportedState::Upgrades)];
@@ -3284,7 +3290,7 @@ namespace Jazz2::Scripting
 				return;
 			}
 			if (state >= ReportedState::Ammo && state < ReportedState::Upgrades) {
-				inventory.WeaponAmmo[index - std::int32_t(ReportedState::Ammo)] = std::uint16_t(std::clamp<std::int32_t>(value, 0, UINT16_MAX));
+				inventory.WeaponAmmo[index - std::int32_t(ReportedState::Ammo)] = Actors::Player::AmmoFromWire(std::uint16_t(std::clamp<std::int32_t>(value, 0, UINT16_MAX)));
 				return;
 			}
 			if (state >= ReportedState::Upgrades && state < ReportedState::FireDelay) {

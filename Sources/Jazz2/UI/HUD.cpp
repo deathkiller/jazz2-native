@@ -1468,8 +1468,8 @@ namespace Jazz2::UI
 
 	StringView HUD::FormatAmmoCount(Actors::Player* player, WeaponType weapon, char (&buffer)[32])
 	{
-		std::uint16_t ammo = player->_inventory.WeaponAmmo[(std::int32_t)weapon];
-		if (ammo == UINT16_MAX) {
+		std::uint32_t ammo = player->_inventory.WeaponAmmo[(std::int32_t)weapon];
+		if (ammo == Actors::Player::AmmoUnlimited) {
 			return "x∞"_s;
 		}
 		// The ammo a pickup gives is multiplied, so is the count shown divided (see WeaponOptions::Multiplier)
