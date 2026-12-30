@@ -93,6 +93,7 @@ namespace Jazz2
 #else
 	bool PreferencesCache::ShowMinimap = true;
 #endif
+	bool PreferencesCache::ExtendedAmmoLimit = false;
 	bool PreferencesCache::LowWaterQuality = false;
 	bool PreferencesCache::UnalignedViewport = false;
 	bool PreferencesCache::PreferVerticalSplitscreen = false;
@@ -294,7 +295,10 @@ namespace Jazz2
 		return result;
 	}
 
-	static void ReadEpisodeContinuationState(Stream& s, EpisodeContinuationState& state)
+	// Size of EpisodeContinuationState with 16-bit ammo, before FileVersion 22
+	static constexpr std::uint16_t LegacyEpisodeContinuationStateSize = sizeof(EpisodeContinuationState) - sizeof(EpisodeContinuationState::Ammo) / 2;
+
+	static void ReadEpisodeContinuationState(Stream& s, EpisodeContinuationState& state, bool legacyAmmo)
 	{
 		state.Flags = EpisodeContinuationFlags(s.ReadValue<std::uint8_t>());
 		state.DifficultyAndPlayerType = s.ReadValue<std::uint8_t>();
@@ -308,8 +312,13 @@ namespace Jazz2
 		for (std::size_t i = 0; i < arraySize(state.Gems); i++) {
 			state.Gems[i] = s.ReadValueAsLE<std::int32_t>();
 		}
-		for (std::size_t i = 0; i < arraySize(state.Ammo); i++) {
-			state.Ammo[i] = s.ReadValueAsLE<std::uint16_t>();
+		for (std::int32_t i = 0; i < (std::int32_t)WeaponType::Count; i++) {
+			if (legacyAmmo) {
+				std::uint16_t ammo = s.ReadValueAsLE<std::uint16_t>();
+				state.Ammo[i] = (ammo == UINT16_MAX ? UINT32_MAX : ammo);
+			} else {
+				state.Ammo[i] = s.ReadValueAsLE<std::uint32_t>();
+			}
 		}
 		for (std::size_t i = 0; i < arraySize(state.WeaponUpgrades); i++) {
 			state.WeaponUpgrades[i] = s.ReadValue<std::uint8_t>();
@@ -328,8 +337,8 @@ namespace Jazz2
 		for (std::size_t i = 0; i < arraySize(state.Gems); i++) {
 			s.WriteValueAsLE<std::int32_t>(state.Gems[i]);
 		}
-		for (std::size_t i = 0; i < arraySize(state.Ammo); i++) {
-			s.WriteValueAsLE<std::uint16_t>(state.Ammo[i]);
+		for (std::int32_t i = 0; i < (std::int32_t)WeaponType::Count; i++) {
+			s.WriteValueAsLE<std::uint32_t>(state.Ammo[i]);
 		}
 		for (std::size_t i = 0; i < arraySize(state.WeaponUpgrades); i++) {
 			s.WriteValue<std::uint8_t>(state.WeaponUpgrades[i]);
@@ -1193,6 +1202,7 @@ namespace
 						ExtendUltrawideView = ((boolOptions & BoolOptions::ExtendUltrawideView) == BoolOptions::ExtendUltrawideView);
 					}
 					VolumetricEffects = ((boolOptions & BoolOptions::VolumetricEffects) == BoolOptions::VolumetricEffects);
+					ExtendedAmmoLimit = ((boolOptions & BoolOptions::ExtendedAmmoLimit) == BoolOptions::ExtendedAmmoLimit);
 					Dithering = DitheringScope((std::uint64_t(boolOptions) >> DitheringShift) & 0x03);
 					if (Dithering == DitheringScope::None && (boolOptions & BoolOptions::Reserved) == BoolOptions::Reserved) {
 						// Dithering of the background layers of older versions
@@ -1362,6 +1372,7 @@ namespace
 					}
 
 					// Episode End
+					std::uint16_t stateSize = (version < 22 ? LegacyEpisodeContinuationStateSize : sizeof(EpisodeContinuationState));
 					std::uint16_t episodeEndSize = uc.ReadValueAsLE<std::uint16_t>();
 					std::uint16_t episodeEndCount = uc.ReadValueAsLE<std::uint16_t>();
 
@@ -1371,8 +1382,8 @@ namespace
 						uc.Read(episodeName.data(), nameLength);
 
 						EpisodeContinuationState state = {};
-						if (episodeEndSize == sizeof(EpisodeContinuationState)) {
-							ReadEpisodeContinuationState(uc, state);
+						if (episodeEndSize == stateSize) {
+							ReadEpisodeContinuationState(uc, state, version < 22);
 						} else {
 							// Struct has different size, so it's better to skip it
 							uc.Seek(episodeEndSize, SeekOrigin::Current);
@@ -1391,13 +1402,13 @@ namespace
 						String episodeName{NoInit, nameLength};
 						uc.Read(episodeName.data(), nameLength);
 
-						if (episodeContinueSize == sizeof(EpisodeContinuationState)) {
+						if (episodeContinueSize == stateSize) {
 							EpisodeContinuationStateWithLevel stateWithLevel = {};
 							nameLength = uc.ReadValue<std::uint8_t>();
 							stateWithLevel.LevelName = String(NoInit, nameLength);
 							uc.Read(stateWithLevel.LevelName.data(), nameLength);
 
-							ReadEpisodeContinuationState(uc, stateWithLevel.State);
+							ReadEpisodeContinuationState(uc, stateWithLevel.State, version < 22);
 							_episodeContinue.emplace(Death::move(episodeName), Death::move(stateWithLevel));
 						} else {
 							// Struct has different size, so it's better to skip it
@@ -1745,6 +1756,7 @@ namespace
 		if (PreferZoomOut) boolOptions |= BoolOptions::PreferZoomOut;
 		if (ExtendUltrawideView) boolOptions |= BoolOptions::ExtendUltrawideView;
 		if (VolumetricEffects) boolOptions |= BoolOptions::VolumetricEffects;
+		if (ExtendedAmmoLimit) boolOptions |= BoolOptions::ExtendedAmmoLimit;
 		boolOptions |= BoolOptions((std::uint64_t(Dithering) & 0x03) << DitheringShift);
 		if (EnableReforgedGameplay) boolOptions |= BoolOptions::EnableReforgedGameplay;
 		if (EnableReforgedCamera) boolOptions |= BoolOptions::EnableReforgedCamera;

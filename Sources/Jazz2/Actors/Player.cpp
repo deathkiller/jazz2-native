@@ -5,6 +5,9 @@
 #include "../Tiles/TileMap.h"
 #include "../PreferencesCache.h"
 #include "../Effects/EffectSystem.h"
+#if defined(WITH_MULTIPLAYER)
+#	include "../Multiplayer/MpLevelHandler.h"
+#endif
 #include "SolidObjectBase.h"
 #include "Explosion.h"
 #include "PlayerCorpse.h"
@@ -6853,7 +6856,7 @@ namespace Jazz2::Actors
 		OnWeaponFired(weaponType);
 
 		auto& currentAmmo = _inventory.WeaponAmmo[(std::int32_t)weaponType];
-		if (currentAmmo == UINT16_MAX) {
+		if (currentAmmo == AmmoUnlimited) {
 			ammoDecrease = 0;
 		} else if (ammoDecrease > currentAmmo) {
 			ammoDecrease = currentAmmo;
@@ -7333,31 +7336,47 @@ namespace Jazz2::Actors
 		}
 	}
 
-	std::uint16_t Player::GetAmmoLimit(const WeaponOptions& options)
+	bool Player::IsExtendedAmmoLimit() const
 	{
-		std::int32_t limit = options.GetMaximumAmmo() * std::max<std::int32_t>(options.Multiplier, 1) * 256;
-		return std::uint16_t(std::min<std::int32_t>(limit, UINT16_MAX - 1));
+		// Only in single-player and local cooperation
+		if (!PreferencesCache::ExtendedAmmoLimit || !_levelHandler->IsLocalSession()) {
+			return false;
+		}
+#if defined(WITH_MULTIPLAYER)
+		if (auto* mpLevelHandler = runtime_cast<Jazz2::Multiplayer::MpLevelHandler>(_levelHandler)) {
+			return (mpLevelHandler->GetGameMode() == Jazz2::Multiplayer::MpGameMode::Cooperation);
+		}
+#endif
+		return true;
+	}
+
+	std::uint32_t Player::GetAmmoLimit(const WeaponOptions& options) const
+	{
+		// The 999 of the original release, if the level keeps the default maximum
+		bool extended = (options.Maximum <= 0 && IsExtendedAmmoLimit());
+		std::int64_t limit = std::int64_t(extended ? 999 : options.GetMaximumAmmo()) * std::max<std::int32_t>(options.Multiplier, 1) * 256;
+		return std::uint32_t(std::min<std::int64_t>(limit, extended ? AmmoUnlimited - 1 : UINT16_MAX - 1));
 	}
 
 	void Player::ApplyLevelWeaponRules()
 	{
 		for (std::int32_t i = 0; i < std::int32_t(WeaponType::Count); i++) {
 			const WeaponDefinition& definition = _levelHandler->GetWeaponDefinition(WeaponType(i));
-			std::uint16_t limit = GetAmmoLimit(definition.Options);
+			std::uint32_t limit = GetAmmoLimit(definition.Options);
 			std::int32_t startAmmo = definition.StartAmmo * std::max<std::int32_t>(definition.Options.Multiplier, 1) * 256;
 			for (InventoryState* inventory : { &_inventory, &_inventoryCheckpoint }) {
-				std::uint16_t& ammo = inventory->WeaponAmmo[i];
+				std::uint32_t& ammo = inventory->WeaponAmmo[i];
 				if (!definition.Options.AllowedPowerup || !definition.Options.Allowed) {
 					inventory->WeaponUpgrades[i] &= ~0x01;
 				}
 				if (!definition.Options.Allowed) {
 					ammo = 0;
 				} else if (definition.Options.Infinite) {
-					ammo = UINT16_MAX;
-				} else if (ammo == UINT16_MAX || definition.Options.Replenishes) {
+					ammo = AmmoUnlimited;
+				} else if (ammo == AmmoUnlimited || definition.Options.Replenishes) {
 					ammo = limit;
 				} else {
-					ammo = std::uint16_t(std::clamp<std::int32_t>(std::max<std::int32_t>(ammo, startAmmo), 0, limit));
+					ammo = std::uint32_t(std::clamp<std::int64_t>(std::max<std::int64_t>(ammo, startAmmo), 0, limit));
 				}
 			}
 		}
@@ -7428,13 +7447,13 @@ namespace Jazz2::Actors
 			}
 			std::int32_t weaponCount = (std::int32_t)WeaponType::Count;
 			ar.VariableInt32(weaponCount);
-			// Ammo and upgrades take 3 bytes per weapon
-			if (ar.IsLoading() && (weaponCount < 0 || std::int64_t(weaponCount) * 3 > ar.GetRemainingBytes())) {
+			// Ammo and upgrades take 5 bytes per weapon
+			if (ar.IsLoading() && (weaponCount < 0 || std::int64_t(weaponCount) * 5 > ar.GetRemainingBytes())) {
 				ar.SetError();
 				weaponCount = 0;
 			}
 			for (std::int32_t i = 0; i < weaponCount; i++) {
-				std::uint16_t ammo = (i < (std::int32_t)WeaponType::Count ? inventory.WeaponAmmo[i] : 0);
+				std::uint32_t ammo = (i < (std::int32_t)WeaponType::Count ? inventory.WeaponAmmo[i] : 0);
 				std::uint8_t upgrades = (i < (std::int32_t)WeaponType::Count ? inventory.WeaponUpgrades[i] : 0);
 				ar.ValueAsLE(ammo);
 				ar.Value(upgrades);
@@ -8547,16 +8566,16 @@ namespace Jazz2::Actors
 			return false;
 		}
 		const WeaponDefinition& definition = _levelHandler->GetWeaponDefinition(weaponType);
-		std::uint16_t& ammo = _inventory.WeaponAmmo[(std::int32_t)weaponType];
-		std::uint16_t limit = GetAmmoLimit(definition.Options);
-		if (!definition.Options.Allowed || ammo == UINT16_MAX || ammo >= limit) {
+		std::uint32_t& ammo = _inventory.WeaponAmmo[(std::int32_t)weaponType];
+		std::uint32_t limit = GetAmmoLimit(definition.Options);
+		if (!definition.Options.Allowed || ammo == AmmoUnlimited || ammo >= limit) {
 			return false;
 		}
 
 		bool switchTo = (ammo == 0);
 
 		std::int32_t added = count * std::max<std::int32_t>(definition.Options.Multiplier, 1) * 256;
-		ammo = std::uint16_t(std::clamp<std::int32_t>(std::int32_t(ammo) + added, 0, limit));
+		ammo = std::uint32_t(std::clamp<std::int64_t>(std::int64_t(ammo) + added, 0, limit));
 
 		if (switchTo) {
 			// A shield with the blaster in hand keeps the blaster

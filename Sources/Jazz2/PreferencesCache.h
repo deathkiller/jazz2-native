@@ -190,7 +190,8 @@ namespace Jazz2
 		None = 0x00,				/**< None */
 
 		IsCompleted = 0x01,			/**< Episode is complete */
-		CheatsUsed = 0x02			/**< Cheats have been used */
+		CheatsUsed = 0x02,			/**< Cheats have been used */
+		ExtendedAmmo = 0x04			/**< Ammo doesn't fit the original 16-bit storage, see @ref PreferencesCache::ExtendedAmmoLimit */
 	};
 
 	/**
@@ -296,8 +297,8 @@ namespace Jazz2
 		std::uint64_t ElapsedMilliseconds;
 		/** @brief Gems collected */
 		std::int32_t Gems[4];
-		/** @brief Weapon ammo */
-		StaticArray<(std::int32_t)WeaponType::Count, std::uint16_t> Ammo;
+		/** @brief Weapon ammo, a plain array, because 32-bit elements aren't aligned in this packed structure */
+		std::uint32_t Ammo[(std::int32_t)WeaponType::Count];
 		/** @brief Weapon upgrades */
 		StaticArray<(std::int32_t)WeaponType::Count, std::uint8_t> WeaponUpgrades;
 	};
@@ -396,6 +397,8 @@ namespace Jazz2
 		static bool ShowPlayerTrails;
 		/** @brief Whether the minimap is shown in multiplayer (if provided by the server) */
 		static bool ShowMinimap;
+		/** @brief Whether the ammo limit is 999 instead of 99 in single-player and local cooperation */
+		static bool ExtendedAmmoLimit;
 		/** @brief Whether low quality water effects are enabled */
 		static bool LowWaterQuality;
 		/** @brief Whether viewport should be unaligned */
@@ -734,7 +737,8 @@ namespace Jazz2
 			SwapJumpAndChangeWeaponInMenu = 0x4000000000,
 			EnableLogFile = 0x8000000000,
 			ExtendUltrawideView = 0x10000000000,
-			VolumetricEffects = 0x20000000000
+			VolumetricEffects = 0x20000000000,
+			ExtendedAmmoLimit = 0x40000000000
 		};
 
 		DEATH_PRIVATE_ENUM_FLAGS(BoolOptions);
@@ -742,7 +746,7 @@ namespace Jazz2
 		// Where DitheringScope is in BoolOptions, Dithering0 is its lower bit
 		static constexpr std::uint32_t DitheringShift = 36;
 
-		static constexpr std::uint8_t FileVersion = 21;
+		static constexpr std::uint8_t FileVersion = 22;
 
 		PreferencesCache(const PreferencesCache&) = delete;
 		PreferencesCache& operator=(const PreferencesCache&) = delete;

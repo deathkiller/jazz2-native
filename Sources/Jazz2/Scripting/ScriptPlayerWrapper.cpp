@@ -184,13 +184,25 @@ namespace Jazz2::Scripting
 
 	std::int32_t ScriptPlayerWrapper::asGetWeaponAmmo(std::int32_t weaponType) const
 	{
-		return (HasPlayer() && weaponType >= 0 && weaponType < (std::int32_t)WeaponType::Count ? _player->_inventory.WeaponAmmo[weaponType] : -1);
+		if (!HasPlayer() || weaponType < 0 || weaponType >= (std::int32_t)WeaponType::Count) {
+			return -1;
+		}
+		// Scripts know UINT16_MAX as unlimited, so a finite 65535 reads as 65534
+		std::uint32_t ammo = _player->_inventory.WeaponAmmo[weaponType];
+		return (ammo == Actors::Player::AmmoUnlimited ? UINT16_MAX : std::int32_t(ammo == UINT16_MAX ? UINT16_MAX - 1 : ammo));
 	}
 
 	void ScriptPlayerWrapper::asSetWeaponAmmo(std::int32_t weaponType, std::int32_t value)
 	{
 		if (HasPlayer() && weaponType >= 0 && weaponType < (std::int32_t)WeaponType::Count) {
-			_player->_inventory.WeaponAmmo[weaponType] = value;
+			// Without the 999 limit, the ammo has to fit the 16-bit packets, but ammo kept from before can still go down
+			std::uint32_t& ammo = _player->_inventory.WeaponAmmo[weaponType];
+			std::uint32_t maxAmmo = (_player->IsExtendedAmmoLimit() ? Actors::Player::AmmoUnlimited - 1 : UINT16_MAX - 1);
+			if (ammo != Actors::Player::AmmoUnlimited) {
+				maxAmmo = std::max(maxAmmo, ammo);
+			}
+			ammo = (value == UINT16_MAX || value == -1
+				? Actors::Player::AmmoUnlimited : std::min<std::uint32_t>(std::uint32_t(std::max(value, 0)), maxAmmo));
 		}
 	}
 

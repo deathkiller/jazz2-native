@@ -104,7 +104,7 @@ namespace Jazz2::Multiplayer
 			packet.WriteVariableInt32(c.Gems[i]);
 		}
 		for (std::int32_t i = 0; i < PlayerCarryOver::WeaponCount; i++) {
-			packet.WriteValueAsLE<std::uint16_t>(c.Ammo[i]);
+			packet.WriteValueAsLE<std::uint16_t>(Actors::Player::AmmoToWire(c.Ammo[i]));
 		}
 		for (std::int32_t i = 0; i < PlayerCarryOver::WeaponCount; i++) {
 			packet.WriteValue<std::uint8_t>(c.WeaponUpgrades[i]);
@@ -137,7 +137,7 @@ namespace Jazz2::Multiplayer
 			c.Gems[i] = packet.ReadVariableInt32();
 		}
 		for (std::int32_t i = 0; i < PlayerCarryOver::WeaponCount; i++) {
-			c.Ammo[i] = packet.ReadValueAsLE<std::uint16_t>();
+			c.Ammo[i] = Actors::Player::AmmoFromWire(packet.ReadValueAsLE<std::uint16_t>());
 		}
 		for (std::int32_t i = 0; i < PlayerCarryOver::WeaponCount; i++) {
 			c.WeaponUpgrades[i] = packet.ReadValue<std::uint8_t>();
@@ -8433,7 +8433,7 @@ namespace Jazz2::Multiplayer
 		bool depleteAmmo = (!fromScript || (fire.Flags & Scripting::ScriptedFire::FlagsType::DepleteAmmo) == Scripting::ScriptedFire::FlagsType::DepleteAmmo);
 		bool requireAmmo = (!fromScript || (fire.Flags & Scripting::ScriptedFire::FlagsType::RequireAmmo) == Scripting::ScriptedFire::FlagsType::RequireAmmo);
 		auto& ammo = player->_inventory.WeaponAmmo[weaponIndex];
-		bool infinite = (fire.Weapon == WeaponType::Blaster || ammo == UINT16_MAX);
+		bool infinite = (fire.Weapon == WeaponType::Blaster || ammo == Actors::Player::AmmoUnlimited);
 		if (requireAmmo && !infinite && ammo == 0) {
 			return true;
 		}
@@ -8462,7 +8462,7 @@ namespace Jazz2::Multiplayer
 
 		// The client spent the ammo already, the same is spent here (see Player::FireCurrentWeapon())
 		if (depleteAmmo && !infinite) {
-			ammo = std::uint16_t(ammo >= 256 ? ammo - 256 : 0);
+			ammo = (ammo >= 256 ? ammo - 256 : 0);
 			if (ammo == 0) {
 				player->_inventory.WeaponUpgrades[weaponIndex] &= ~0x01;
 			}
@@ -10350,7 +10350,7 @@ namespace Jazz2::Multiplayer
 				std::uint16_t weaponAmmo = packet.ReadValueAsLE<std::uint16_t>();
 				InvokeAsync([this, weaponType, weaponAmmo]() {
 					if (!_players.empty() && weaponType < arraySize(_players[0]->_inventory.WeaponAmmo)) {
-						_players[0]->_inventory.WeaponAmmo[weaponType] = weaponAmmo;
+						_players[0]->_inventory.WeaponAmmo[weaponType] = Actors::Player::AmmoFromWire(weaponAmmo);
 					}
 				});
 				break;
@@ -12787,7 +12787,7 @@ namespace Jazz2::Multiplayer
 				packet.WriteValue<std::uint8_t>((std::uint8_t)PlayerPropertyType::WeaponAmmo);
 				packet.WriteVariableUint32(mpPlayer->_playerIndex);
 				packet.WriteValue<std::uint8_t>((std::uint8_t)weaponType);
-				packet.WriteValueAsLE<std::uint16_t>((std::uint16_t)mpPlayer->_inventory.WeaponAmmo[(std::uint8_t)weaponType]);
+				packet.WriteValueAsLE<std::uint16_t>(Actors::Player::AmmoToWire(mpPlayer->_inventory.WeaponAmmo[(std::uint8_t)weaponType]));
 				_networkManager->SendTo(peerDesc->RemotePeer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::PlayerSetProperty, packet);
 			}
 		}
@@ -12914,7 +12914,7 @@ namespace Jazz2::Multiplayer
 			packet.WriteValue<std::uint8_t>((std::uint8_t)PlayerPropertyType::WeaponAmmo);
 			packet.WriteVariableUint32(mpPlayer->_playerIndex);
 			packet.WriteValue<std::uint8_t>((std::uint8_t)i);
-			packet.WriteValueAsLE<std::uint16_t>(mpPlayer->_inventory.WeaponAmmo[i]);
+			packet.WriteValueAsLE<std::uint16_t>(Actors::Player::AmmoToWire(mpPlayer->_inventory.WeaponAmmo[i]));
 			_networkManager->SendTo(peerDesc->RemotePeer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::PlayerSetProperty, packet);
 
 			MemoryStream packet2(7);
