@@ -81,8 +81,10 @@ namespace Jazz2::Editor
 						"stroke # 1: rect 7.5 6.5 6 8 0.6; stroke # 1: M9 9.5 H12 M9 11.5 H12";
 				case EditorIcon::Cut: return "stroke # 1.5 round: M4 1.5 L9.6 9.6 M12 1.5 L6.4 9.6; stroke # 1.5: circle 4.6 12.3 1.9 circle 11.4 12.3 1.9";
 				case EditorIcon::Settings:
-					return "fill #: circle 8 8 5.3 rect 6 1 4 4 rect 6 11 4 4 rect 1 6 4 4 rect 11 6 4 4 M3.829 6.515 L1.707 4.393 L4.393 1.707 L6.515 3.829 Z M9.485 3.829 L11.607 1.707 L14.293 4.393 L12.171 6.515 Z M12.171 9.485 L14.293 11.607 L11.607 14.293 L9.485 12.171 Z M6.515 12.171 L4.393 14.293 L1.707 11.607 L3.829 9.485 Z; "
-						"clear: circle 8 8 2.4";
+					return "fill #: circle 8 8 5 M6.3 3.6 L7 1 L9 1 L9.7 3.6 Z M9.91 3.69 L12.24 2.34 L13.66 3.76 L12.31 6.09 Z M12.4 6.3 L15 7 L15 9 L12.4 9.7 Z "
+						"M12.31 9.91 L13.66 12.24 L12.24 13.66 L9.91 12.31 Z M9.7 12.4 L9 15 L7 15 L6.3 12.4 Z M6.09 12.31 L3.76 13.66 L2.34 12.24 L3.69 9.91 Z "
+						"M3.6 9.7 L1 9 L1 7 L3.6 6.3 Z M3.69 6.09 L2.34 3.76 L3.76 2.34 L6.09 3.69 Z; "
+						"clear: circle 8 8 2.5";
 				case EditorIcon::Parallax:
 					return "fill # 0.25: M8 3.5 L14.5 6.5 L8 9.5 L1.5 6.5 Z; "
 						"stroke # 1.25 round: M8 3.5 L14.5 6.5 L8 9.5 L1.5 6.5 Z M1.5 6.5 V9.5 L8 12.5 L14.5 9.5 V6.5";
@@ -128,6 +130,8 @@ namespace Jazz2::Editor
 						"fill #: M12 0.6 L15.2 3.8 H8.8 Z M12 15.4 L15.2 12.2 H8.8 Z";
 				case EditorIcon::ShapeLine: return "stroke # 2.2 round: M3 14 L14 3";
 				case EditorIcon::Ellipse: return "stroke # 1.2: ellipse 8 8 6.4 4.4";
+				case EditorIcon::Round: return "stroke # 1 0.45 round: M2 2.5 H4.5 M7 2.5 H9.5 M13.5 6.5 V9 M12 2.5 H13.5 V4; stroke # 1.8 round: M2.5 2.5 C9 2.5 13.5 7 13.5 13.5; fill #: circle 2.5 2.5 1.6; fill #: circle 13.5 13.5 1.6";
+				case EditorIcon::Slice: return "fill # 0.55: M1.5 4.5 H7.2 L4.6 12.5 H1.5 Z; fill # 0.55: M11.4 4.5 H14.5 V12.5 H8.8 Z; stroke # 1.4 round: M10.8 1.5 L9.9 4.2 M9 7 L8.1 9.7 M7.2 12.5 L6.6 14.5";
 				case EditorIcon::FilledEllipse: return "fill #: ellipse 8 8 7 5";
 				case EditorIcon::More: return "fill #: circle 3 7.5 1.5 circle 8 7.5 1.5 circle 13 7.5 1.5";
 				case EditorIcon::Debug:

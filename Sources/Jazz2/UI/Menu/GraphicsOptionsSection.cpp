@@ -4,6 +4,7 @@
 #include "../Font.h"
 #include "../../ContentResolver.h"
 #include "../../PreferencesCache.h"
+#include "../../Rendering/SplitscreenLayout.h"	// WITH_DYNAMIC_SPLITSCREEN (a header macro as well)
 #include "../../Rendering/UpscaleRenderPass.h"
 
 #include "../../../nCine/Application.h"
@@ -332,6 +333,34 @@ namespace Jazz2::UI::Menu
 				PreferencesCache::ShowPlayerTrails = !PreferencesCache::ShowPlayerTrails;
 				_isDirty = true;
 			});
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		// TRANSLATORS: Menu item in Options > Graphics section, local players who are close to each other share one view, the screen is split only if they are far
+		list->Add<ChoiceItem>(_("Dynamic Splitscreen"),
+			[]() -> StringView {
+				switch (PreferencesCache::DynamicSplitscreen) {
+					// TRANSLATORS: Option for on/off items in Options > Graphics section
+					default: return _("Disabled");
+					// TRANSLATORS: Option for Dynamic Splitscreen item in Options > Graphics section, used only in the cooperation game mode
+					case DynamicSplitscreenMode::CooperationOnly: return _("Cooperation Only");
+					// TRANSLATORS: Option for Dynamic Splitscreen item in Options > Graphics section, used in all game modes
+					case DynamicSplitscreenMode::AllGameModes: return _("All Game Modes");
+				}
+			},
+			[this](std::int32_t direction) {
+				constexpr std::int32_t Count = (std::int32_t)DynamicSplitscreenMode::AllGameModes + 1;
+				PreferencesCache::DynamicSplitscreen = (DynamicSplitscreenMode)(((std::int32_t)PreferencesCache::DynamicSplitscreen + direction + Count) % Count);
+				_root->ApplyPreferencesChanges(ChangedPreferencesType::Graphics);
+				_isDirty = true;
+			});
+		// TRANSLATORS: Menu item in Options > Graphics section, HUD of each player follows their view in Dynamic Splitscreen, otherwise it stays in a corner of the screen
+		list->Add<ChoiceItem>(_("Adaptive HUD"),
+			// TRANSLATORS: Option for on/off items in Options > Graphics section
+			[]() -> StringView { return (PreferencesCache::AdaptiveHud ? _("Enabled") : _("Disabled")); },
+			[this](std::int32_t) {
+				PreferencesCache::AdaptiveHud = !PreferencesCache::AdaptiveHud;
+				_isDirty = true;
+			});
+#endif
 #if defined(WITH_MULTIPLAYER)
 		// TRANSLATORS: Menu item in Options > Graphics section
 		list->Add<ChoiceItem>(_("Preferred Splitscreen"),

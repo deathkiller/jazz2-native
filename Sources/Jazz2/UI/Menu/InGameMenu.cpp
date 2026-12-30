@@ -4,6 +4,7 @@
 #include "../../Input/ControlScheme.h"
 #include "../../LevelHandler.h"
 #include "../../PreferencesCache.h"
+#include "../../Rendering/DynamicSplitscreen.h"
 #include "../../Rendering/PlayerViewport.h"
 #include "../HUD.h"
 
@@ -135,6 +136,32 @@ namespace Jazz2::UI::Menu
 		}
 	}
 
+	void InGameMenu::MenuBackgroundCanvas::DrawViewports()
+	{
+		auto& viewports = _owner->_root->_assignedViewports;
+		for (std::size_t i = 0; i < viewports.size(); i++) {
+			auto& viewport = viewports[i];
+			Rectf scopedView = viewport->GetHudBounds();
+#if defined(RHI_CAP_POSTPROCESSING)
+			// The blurred background behind the pause menu comes from the bloom blur chain, which only the full
+			// post-processing tier builds; the direct tier darkens the frozen scene with a solid overlay instead.
+			// The chain is shortened at a low lighting resolution, so the last level is not always the quarter-size one.
+			Texture* blurTexture = viewport->GetBlurredTarget();
+			if DEATH_LIKELY(blurTexture != nullptr) {
+				DrawTexture(*blurTexture, scopedView.GetLocation(), 500, scopedView.GetSize(), Vector4f(1.0f, 0.0f, 1.0f, 0.0f), Colorf(0.5f, 0.5f, 0.5f, std::min(AnimTime * 8.0f, 1.0f)));
+			} else
+#endif
+			{
+				DrawSolid(scopedView.GetLocation(), 500, scopedView.GetSize(), Colorf(0.0f, 0.0f, 0.0f, std::min(AnimTime * 8.0f, 0.7f)));
+			}
+
+			Vector4f ambientColor = viewport->_ambientLight;
+			if (ambientColor.W < 1.0f) {
+				DrawSolid(scopedView.GetLocation(), 502, scopedView.GetSize(), Colorf(ambientColor.X, ambientColor.Y, ambientColor.Z, (1.0f - powf(ambientColor.W, 1.6f)) * std::min(AnimTime * 8.0f, 1.0f)));
+			}
+		}
+	}
+
 	bool InGameMenu::MenuBackgroundCanvas::OnDraw(RenderQueue& renderQueue)
 	{
 		Canvas::OnDraw(renderQueue);
@@ -160,27 +187,13 @@ namespace Jazz2::UI::Menu
 		float logoTextTranslate = 0.0f;
 
 		// Show blurred viewports behind
-		auto& viewports = _owner->_root->_assignedViewports;
-		for (std::size_t i = 0; i < viewports.size(); i++) {
-			auto& viewport = viewports[i];
-			Rectf scopedView = viewport->GetHudBounds();
-#if defined(RHI_CAP_POSTPROCESSING)
-			// The blurred background behind the pause menu comes from the bloom blur chain, which only the full
-			// post-processing tier builds; the direct tier darkens the frozen scene with a solid overlay instead.
-			// The chain is shortened at a low lighting resolution, so the last level is not always the quarter-size one.
-			Texture* blurTexture = viewport->GetBlurredTarget();
-			if DEATH_LIKELY(blurTexture != nullptr) {
-				DrawTexture(*blurTexture, scopedView.GetLocation(), 500, scopedView.GetSize(), Vector4f(1.0f, 0.0f, 1.0f, 0.0f), Colorf(0.5f, 0.5f, 0.5f, std::min(AnimTime * 8.0f, 1.0f)));
-			} else
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_owner->_root->_dynamicSplitscreen != nullptr) {
+			_owner->_root->_dynamicSplitscreen->DrawMenuBackground(this, 500, AnimTime * 8.0f);
+		} else
 #endif
-			{
-				DrawSolid(scopedView.GetLocation(), 500, scopedView.GetSize(), Colorf(0.0f, 0.0f, 0.0f, std::min(AnimTime * 8.0f, 0.7f)));
-			}
-
-			Vector4f ambientColor = viewport->_ambientLight;
-			if (ambientColor.W < 1.0f) {
-				DrawSolid(scopedView.GetLocation(), 502, scopedView.GetSize(), Colorf(ambientColor.X, ambientColor.Y, ambientColor.Z, (1.0f - powf(ambientColor.W, 1.6f)) * std::min(AnimTime * 8.0f, 1.0f)));
-			}
+		{
+			DrawViewports();
 		}
 
 		HUD::DrawViewportSeparators(this, _owner->_root, ShadowLayer, 0.2f, 0.02f);

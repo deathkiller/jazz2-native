@@ -218,8 +218,6 @@ namespace Jazz2::Editor
 		 * layer, a reader skips those it doesn't know.
 		 */
 		static constexpr std::uint32_t LayerStateChunk = Formats::LevelFile::MakeChunkTag('e', 'l', 'a', '2');
-		/** @brief Chunk with the editor state of the layers written by 3.9.0, a byte for each layer, only read */
-		static constexpr std::uint32_t LegacyLayerStateChunk = Formats::LevelFile::MakeChunkTag('e', 'l', 'a', 'y');
 		/** @brief Level flags the events decide, the level is saved with them as @ref GetFlagsFromEvents() has them */
 		static constexpr LevelFlags EventFlags = LevelFlags::HasLaps | LevelFlags::HasCaptureTheFlag | LevelFlags::HasMultiplayerSpawnPoints;
 
@@ -422,7 +420,6 @@ namespace Jazz2::Editor
 
 	private:
 		bool LoadLayerStates(const Formats::ChunkRecord& chunk);
-		void LoadLegacyLayerStates(const Formats::ChunkRecord& chunk);
 		void WriteLayerStates(SmallVectorImpl<std::uint8_t>& data) const;
 	};
 }

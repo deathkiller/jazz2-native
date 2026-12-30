@@ -2,6 +2,7 @@
 
 #if defined(WITH_LOCAL_MULTIPLAYER)
 
+#include "CharacterColorsSection.h"
 #include "MainMenu.h"
 #include "MenuResources.h"
 #include "MultiplayerGameModeSelectSection.h"
@@ -278,6 +279,9 @@ namespace Jazz2::UI::Menu
 			row->Visible = (i < _playerCount);
 			_characterRows[i] = row;
 		}
+
+		// TRANSLATORS: Menu item in Create Local Splitscreen Game section, opens the list of players to edit their colors
+		list->Add<ListItem>(_("Character Colors"), [root]() { root->SwitchToSection<CharacterColorsSection>(); });
 
 		// TRANSLATORS: Menu item to select difficulty
 		list->Add<ChoiceItem>(_("Difficulty"),

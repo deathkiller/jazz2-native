@@ -99,7 +99,7 @@ namespace Jazz2::Actors
 	Player::Player()
 		:
 		// 0 = original colors, remote players get theirs from the network
-		_furColor(PreferencesCache::PlayerFurColor), _exactFireTicks(0), _exactFireCount(-1), _tubeCurled(false), _scriptShield(ShieldType::None), _jumpStrength(LegacyJumpSpeed),
+		_furColor(PreferencesCache::PlayerFurColors[0]), _exactFireTicks(0), _exactFireCount(-1), _tubeCurled(false), _scriptShield(ShieldType::None), _jumpStrength(LegacyJumpSpeed),
 		_warpingTo(0), _warpTargetPos(Vector2f::Zero), _warpTargetFlags(WarpFlags::Default), _lastTriggerZoneTile(INT32_MIN, INT32_MIN), _lastSpring(nullptr), _pushObjectHoldTime(0.0f), _pushGapTicks(0.0f), _crouchTime(0.0f), _specialMoveInputLeft(0.0f), _copterJumpTicks(1000.0f), _flyClimbSpeed(-LegacyFlyClimbDelay), _liftJumpLeft(0.0f), _carriedBird(0), _warpTurn(0), _springLaunchSpeed(Vector2f::Zero), _springLaunchCount(0), _tubeWaitLeft(0.0f), _tubeWaitTile(INT32_MIN, INT32_MIN), _timeSinceFire(1000.0f), _cooldownWeapon(WeaponType::Blaster), _toasterStrength(1), _birdPose(0), _birdChargeDirY(0), _blastTick(-1),
 		_isActivelyPushing(false), _wasActivelyPushing(false), _wasOnAccBelt(false), _pushContactThisFrame(false),
 		_kickPushedThisFrame(false), _kickWasPushing(false), _controllable(true), _controllableExternal(true),
@@ -170,24 +170,7 @@ namespace Jazz2::Actors
 		}
 
 		// Team modes may force a color even when the player picked none
-		std::uint32_t furColor = _levelHandler->GetPlayerFurColor(this, _furColor);
-
-		// Online always recolors; local games depend on the "Apply Colors" preference
-		if (furColor == 0) {
-			return 0;
-		}
-		if (!_levelHandler->IsLocalSession()) {
-			return furColor;
-		}
-		// A forced color ignores the "Apply Colors" preference
-		if (_levelHandler->IsPlayerColorForced(this)) {
-			return furColor;
-		}
-		switch (PreferencesCache::PlayerColors) {
-			case PlayerColorMode::FirstLocalPlayer: return (_playerIndex == 0 ? furColor : 0);
-			case PlayerColorMode::AllLocalPlayers: return furColor;
-			default: return 0; // OnlineOnly
-		}
+		return _levelHandler->GetPlayerFurColor(this, _furColor);
 	}
 
 	std::int32_t Player::GetPaletteOffset() const
@@ -242,6 +225,10 @@ namespace Jazz2::Actors
 		_checkpointPlayerType = _playerTypeOriginal;
 		_playerTypeBeforeMorph = _playerTypeOriginal;
 		_playerIndex = details.Params[1];
+		if (_levelHandler->IsLocalSession() && _playerIndex < PreferencesCache::MaxPlayerFurColors) {
+			// Every local player has its own color
+			_furColor = PreferencesCache::PlayerFurColors[_playerIndex];
+		}
 		RefreshCharacterProfile();
 
 		// Load indexed only when recolored, otherwise raw palette indices would be drawn

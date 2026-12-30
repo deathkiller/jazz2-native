@@ -32,7 +32,7 @@ namespace Jazz2::Editor
 			return true;
 		}
 
-		// Fields of a record, as both versions have them, returns false if they don't fit
+		// Fields every record has, returns false if they don't fit
 		bool ReadFields(const std::uint8_t*& p, const std::uint8_t* end, Annotation& annotation)
 		{
 			std::uint32_t length;
@@ -112,26 +112,8 @@ namespace Jazz2::Editor
 			}
 		}
 
-		// varuint count, then for each one: i32 X, i32 Y, u8 slot, varuint length and the text
-		void ReadLegacy(const Formats::ChunkRecord& chunk, SmallVectorImpl<Annotation>& annotations)
-		{
-			const std::uint8_t* p = chunk.Data.data();
-			const std::uint8_t* end = p + chunk.Data.size();
-			std::uint32_t count;
-			if (!ReadVarUint(p, end, count)) {
-				return;
-			}
-			for (std::uint32_t i = 0; i < count; i++) {
-				Annotation annotation;
-				if (!ReadFields(p, end, annotation)) {
-					return;
-				}
-				annotations.push_back(Death::move(annotation));
-			}
-		}
-
 		// u8 version, varuint count, then each record as a varuint size and its fields
-		void ReadVersioned(const Formats::ChunkRecord& chunk, SmallVectorImpl<Annotation>& annotations)
+		void ReadChunk(const Formats::ChunkRecord& chunk, SmallVectorImpl<Annotation>& annotations)
 		{
 			const std::uint8_t* p = chunk.Data.data();
 			const std::uint8_t* end = p + chunk.Data.size();
@@ -162,12 +144,8 @@ namespace Jazz2::Editor
 	void Annotation::Read(const LevelDocument& document, SmallVectorImpl<Annotation>& annotations)
 	{
 		annotations.clear();
-		// This version never writes the legacy chunk and drops it once it's read, so a level that has both was saved
-		// by 3.9.0 last, which wrote the legacy one anew and only kept the other one as it was
-		if (const Formats::ChunkRecord* legacy = document.FindChunk(LegacyChunk)) {
-			ReadLegacy(*legacy, annotations);
-		} else if (const Formats::ChunkRecord* chunk = document.FindChunk(Chunk)) {
-			ReadVersioned(*chunk, annotations);
+		if (const Formats::ChunkRecord* chunk = document.FindChunk(Chunk)) {
+			ReadChunk(*chunk, annotations);
 		}
 	}
 
@@ -208,44 +186,6 @@ namespace Jazz2::Editor
 		SmallVector<std::uint8_t, 0> data;
 		Serialize(annotations, data);
 		document.SetChunk(Chunk, data);
-		document.SetChunk(LegacyChunk, {});
-	}
-
-	void Annotation::UpgradeLegacyChunk(LevelDocument& document)
-	{
-		if (document.FindChunk(LegacyChunk) == nullptr) {
-			return;
-		}
-		SmallVector<Annotation, 0> annotations;
-		Read(document, annotations);
-
-		// What the legacy chunk has no room for (the color, the author, the replies) is taken from the older versioned one
-		// for the annotations 3.9.0 left as they were
-		if (const Formats::ChunkRecord* chunk = document.FindChunk(Chunk)) {
-			SmallVector<Annotation, 0> previous;
-			ReadVersioned(*chunk, previous);
-			SmallVector<bool, 0> used;
-			used.resize(previous.size());
-			for (bool& value : used) {
-				value = false;
-			}
-			for (Annotation& annotation : annotations) {
-				for (std::size_t i = 0; i < previous.size(); i++) {
-					const Annotation& match = previous[i];
-					if (!used[i] && match.X == annotation.X && match.Y == annotation.Y && match.Slot == annotation.Slot && match.Text == annotation.Text) {
-						used[i] = true;
-						annotation.Color = match.Color;
-						annotation.Author = match.Author;
-						annotation.Time = match.Time;
-						annotation.Resolved = match.Resolved;
-						annotation.Replies = Death::move(previous[i].Replies);
-						break;
-					}
-				}
-			}
-		}
-
-		Write(document, annotations);
 	}
 }
 

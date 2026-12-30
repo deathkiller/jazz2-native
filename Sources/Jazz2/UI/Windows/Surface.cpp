@@ -1188,8 +1188,8 @@ namespace Jazz2::UI::Windows
 				return true;
 			}
 		}
-		// The top overlay gets the keys, a dialog confirms itself by Enter
-		for (std::size_t i = _overlays.size(); i > 0; i--) {
+		// The top overlay gets the keys, a dialog confirms itself by Enter, but Esc is only for the windows that got it already
+		for (std::size_t i = (event.Sym != Keys::Escape ? _overlays.size() : 0); i > 0; i--) {
 			if (!IsActive(_overlays[i - 1])) {
 				continue;
 			}

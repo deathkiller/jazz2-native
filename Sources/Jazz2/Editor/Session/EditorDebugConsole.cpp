@@ -20,7 +20,10 @@
 #include "../Shell/TileSetApplyDialog.h"
 #include "../Shell/TileSetImportDialog.h"
 #include "../Shell/TileSetsDialog.h"
+#include "../Smart/TerrainBuilder.h"
+#include "../Smart/TerrainMaterials.h"
 #include "../Smart/TilePrefabs.h"
+#include "../Smart/TileShapes.h"
 #include "../Tools/EditorTool.h"
 #include "../../UI/Windows/Keyboard.h"
 #include "../../UI/Windows/RadialMenu.h"
@@ -1293,6 +1296,41 @@ namespace Jazz2::Editor
 				LOGI("Extra tile set {} (source {}): \"{}\", offset {}, count {} ({} in the game), flags 0x{:x}, alternate palette {}", i, i + 1, extra.Name,
 					extra.Offset, extra.Count, _session.GetEditHandler()->TileMap() != nullptr ? _session.GetEditHandler()->TileMap()->GetTileSetTileCount(std::int32_t(i) + 1) : -1,
 					extra.Flags, extra.AlternatePalette);
+			}
+			return DebugResult::Done;
+		} });
+		commands.push_back({ "/terrain"_s, 0, "/terrain"_s, [this](const Args&) {
+			// The terrain of the level, and how long it takes to find out what a moved node changes
+			EditorSession& session = _session;
+			TerrainBuilder builder(session.GetDocument(), [&session](StringView name) { return session.GetTileSetData(name); },
+				&session.GetSmartTiles(), &session.GetTileShapes());
+			const TerrainData& terrain = builder.GetTerrain();
+			LOGI("Terrain: {} shapes, {} materials, {} made tiles", terrain.Shapes.size(), terrain.Materials.size(), terrain.MadeTiles.size());
+			for (const TerrainLayer& layer : terrain.Layers) {
+				LOGI("Terrain of layer {}: {} cells", layer.Layer, layer.Cells.size());
+			}
+			const TerrainMaterials& materials = session.GetTerrainMaterials();
+			for (std::size_t i = 0; i < materials.GetEntries().size(); i++) {
+				const TerrainMaterial& material = materials.GetEntries()[i].Material;
+				LOGI("Material \"{}\": inside {}x{}, strips {} {} {} {}, {} decorations", materials.GetLabel(std::int32_t(i)), material.FillWidth, material.FillHeight,
+					material.Strips[0].Length, material.Strips[1].Length, material.Strips[2].Length, material.Strips[3].Length, material.Decorations.size());
+			}
+			TerrainBuilder::Layout layout;
+			for (std::size_t i = 0; i < terrain.Shapes.size(); i++) {
+				float longest = 0.0f, total = 0.0f;
+				std::size_t changes = 0;
+				for (std::size_t j = 0; j < terrain.Shapes[i].Nodes.size(); j++) {
+					TerrainData moved = terrain;
+					moved.Shapes[i].Nodes[j].Pos += Vector2f(5.0f, 7.0f);
+					TimeStamp start = TimeStamp::Now();
+					builder.Compute(moved, moved.Shapes[i].Layer, layout);
+					float time = start.GetMillisecondsSince();
+					longest = std::max(longest, time);
+					total += time;
+					changes = std::max(changes, layout.Changes.size());
+				}
+				LOGI("Terrain shape {}: {} nodes, a node moved in {:.2f} ms, {:.2f} ms at most, up to {} cells", i, terrain.Shapes[i].Nodes.size(),
+					total / float(terrain.Shapes[i].Nodes.size()), longest, changes);
 			}
 			return DebugResult::Done;
 		} });

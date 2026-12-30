@@ -171,6 +171,11 @@ namespace Jazz2::Editor
 				return true;
 			}
 
+			bool UsesRightButton(Vector2f pos) const override
+			{
+				return (GetIndexAt(pos) >= 0);
+			}
+
 			bool OnPointerDown(const PointerEvent& event) override
 			{
 				std::int32_t index = GetIndexAt(event.Pos);
@@ -525,7 +530,7 @@ namespace Jazz2::Editor
 			scroll->SetContent<PatternGrid>(session);
 		}
 
-		// Slope tags of the tiles of ground, for the ground line tool
+		// Slope tags of the tiles of ground, for the terrain tool
 		{
 			auto* page = content->Add<Stack>(Orientation::Vertical, Theme::Spacing);
 			page->IsVisibleFunc = [state]() { return (state->Page == RulesPage::Slopes); };
@@ -589,13 +594,13 @@ namespace Jazz2::Editor
 				tag.Left = state->SlopeLeft;
 				tag.Right = state->SlopeRight;
 				rules.SetSlope(index, &tag);
-			}))->Tooltip = _x("editor", "The ground line tool takes the brush tile as ground with these heights");
+			}))->Tooltip = _x("editor", "The Terrain tool takes the brush tile as ground with these heights when it lays existing tiles");
 			// TRANSLATORS: Button in the Slopes tab of the Terrain Rules dialog, the brush tile is never taken as ground (verb)
 			actions->Add<Button>(_x("editor", "Leave Out"), EditorIcon::Close, withBrushTile([](TerrainRules& rules, std::uint16_t index) {
 				TerrainRules::SlopeTag tag;
 				tag.Excluded = true;
 				rules.SetSlope(index, &tag);
-			}))->Tooltip = _x("editor", "The ground line tool never takes the brush tile as ground");
+			}))->Tooltip = _x("editor", "The Terrain tool never takes the brush tile as ground when it lays existing tiles");
 			// TRANSLATORS: Button in the Slopes tab of the Terrain Rules dialog, removes the tag of the brush tile (verb)
 			actions->Add<Button>(_x("editor", "Untag"), EditorIcon::Undo, withBrushTile([](TerrainRules& rules, std::uint16_t index) {
 				rules.SetSlope(index, nullptr);

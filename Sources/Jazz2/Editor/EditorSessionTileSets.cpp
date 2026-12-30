@@ -178,9 +178,10 @@ namespace Jazz2::Editor
 		SortByTileId(tiles);
 
 		if (tileMap != nullptr) {
-			// A tile of the level that's gone is as its tile set has it, which only loading the level again gives
+			// A tile of the level that's gone is as its tile set has it, which only loading the level again gives, but nothing
+			// shows one past the last tile of the level anymore
 			for (const AppliedTile& applied : _appliedLevelTiles) {
-				if (FindByTileId(tiles, applied.TileId) == nullptr) {
+				if (std::int32_t(applied.TileId) < _document.GetStaticTileCount() && FindByTileId(tiles, applied.TileId) == nullptr) {
 					return false;
 				}
 			}
@@ -207,6 +208,11 @@ namespace Jazz2::Editor
 		return _tileSetData.Get(_document, name);
 	}
 
+	std::uint32_t EditorSession::GetTileSetGeneration() const
+	{
+		return _tileSetData.GetGeneration();
+	}
+
 	void EditorSession::InvalidateTileSet(StringView name)
 	{
 		_tileSetData.Invalidate(name);
@@ -221,6 +227,7 @@ namespace Jazz2::Editor
 			_smartTiles = SmartTileModel();
 			_smartTilesUsed = false;
 			_tileShapes = TileShapes();
+			_terrainMaterials.Invalidate();
 		}
 	}
 
@@ -255,6 +262,20 @@ namespace Jazz2::Editor
 		_smartTiles.LearnDocument(_document, revision);
 		_smartTilesUsed = true;
 		return _smartTiles;
+	}
+
+	const TerrainMaterials& EditorSession::GetTerrainMaterials()
+	{
+		// Looked for again only if what's learned or the tile sets changed, see TerrainMaterials::Update()
+		SmartTileModel& model = GetSmartTiles();
+		TerrainTiles tiles(_document, [this](StringView name) { return GetTileSetData(name); });
+		_terrainMaterials.Update(tiles, model);
+		return _terrainMaterials;
+	}
+
+	std::uint32_t EditorSession::GetRevision() const
+	{
+		return (_history != nullptr ? _history->GetRevision() : 0);
 	}
 
 	Colorf EditorSession::GetAccentColor()

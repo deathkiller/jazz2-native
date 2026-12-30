@@ -940,8 +940,8 @@ namespace Jazz2::AssetPacker
 			const std::uint32_t Tags[] = {
 				LevelFile::PreviewChunk, LayerPropertiesChunk::Tag, LevelSettingsChunk::Tag, ScriptDataChunk::Tag, LevelTextsChunk::Tag, WeaponsChunk::Tag,
 				LevelFile::MakeChunkTag('e', 'd', 'o', 'c'),
-				LevelFile::MakeChunkTag('a', 'n', 'n', 'o'), LevelFile::MakeChunkTag('s', 'p', 'l', 'n'),
-				LevelFile::MakeChunkTag('e', 'l', 'a', 'y'), LevelFile::MakeChunkTag('r', 'c', 'o', 'v'),
+				LevelFile::MakeChunkTag('a', 'n', 'n', '2'), LevelFile::MakeChunkTag('t', 'e', 'r', 's'),
+				LevelFile::MakeChunkTag('e', 'l', 'a', '2'), LevelFile::MakeChunkTag('r', 'c', 'o', 'v'),
 				LevelFile::MakeChunkTag('G', 's', 'c', 'r'), LevelFile::MakeChunkTag('X', 'Y', 'Z', 'W')
 			};
 			const std::uint32_t count = (random.Below(4) == 0 ? random.Interesting() : random.Below(6));

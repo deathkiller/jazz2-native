@@ -7,6 +7,13 @@
 namespace Jazz2::Editor
 {
 	/**
+		@brief Name of the extra tile set a level stores in itself, see @ref Formats::ExtraTileSetRecord::Embedded
+
+		It can't be the name of a tile set file.
+	*/
+	inline constexpr char LevelTileSetName[] = ":level";
+
+	/**
 		@brief The tile set a source of tiles of a level takes them from, see @ref ResolveTileSource()
 
 		A tile of the source is the tile @cpp Offset + TileRef::Index @ce of the tile set.

@@ -31,6 +31,8 @@ namespace Jazz2::Editor
 		constexpr float TouchOptionSpacing = 4.0f;
 		// Width of a number in units
 		constexpr float NumberWidth = 38.0f;
+		// Width of a menu that shows what is chosen in it, which can be any name
+		constexpr float MenuWidth = 96.0f;
 
 		bool IsTouch(const Element& element)
 		{
@@ -429,6 +431,26 @@ namespace Jazz2::Editor
 				auto* box = row->Add<NumberBox>([get]() { return (*get)(); }, [set](float value, bool final) { (*set)(value, final); },
 					minValue, maxValue, step, 0);
 				box->Width = NumberWidth;
+				box->Tooltip = tooltipText;
+				return row;
+			}, false);
+		}
+
+		void AddMenu(StringView label, StringView tooltip, Function<String()>&& text, Function<void(SmallVectorImpl<MenuEntry>&)>&& fill) override
+		{
+			auto getText = std::make_shared<Function<String()>>(Death::move(text));
+			auto fillMenu = std::make_shared<Function<void(SmallVectorImpl<MenuEntry>&)>>(Death::move(fill));
+			String labelText = label;
+			String tooltipText = tooltip;
+			Push([getText, fillMenu, labelText, tooltipText](Element* parent, Form form) -> Element* {
+				auto* row = parent->Add<Stack>(Orientation::Horizontal, Theme::Spacing);
+				if (form == Form::List) {
+					AddListLabel(row, labelText);
+				} else {
+					row->Add<Label>(labelText, Theme::TextDim)->Tooltip = tooltipText;
+				}
+				auto* box = row->Add<Dropdown>([getText]() { return (*getText)(); }, [fillMenu](SmallVectorImpl<MenuEntry>& entries) { (*fillMenu)(entries); });
+				box->Width = MenuWidth;
 				box->Tooltip = tooltipText;
 				return row;
 			}, false);

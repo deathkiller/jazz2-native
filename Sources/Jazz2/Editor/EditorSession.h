@@ -18,6 +18,7 @@
 #include "Session/DocumentFiles.h"
 #include "Session/EditorInputRouter.h"
 #include "Smart/SmartTileModel.h"
+#include "Smart/TerrainMaterials.h"
 #include "Smart/TileShapes.h"
 #include "Tools/BlockGrab.h"
 #include "Tools/EditorContext.h"
@@ -53,6 +54,7 @@ namespace Jazz2::Editor
 	class PlayTestController;
 	class PlayTransition;
 	class SavedComparison;
+	class TerrainPreview;
 	class TileLod;
 	class ToolManager;
 
@@ -140,12 +142,16 @@ namespace Jazz2::Editor
 		Colorf GetAccentColor() override;
 		/** @brief Returns a whole tile set with the pixels and masks of its tiles, read once, or `nullptr` if it can't be read */
 		const Formats::TileSetData* GetTileSetData(StringView name) override;
+		std::uint32_t GetTileSetGeneration() const override;
 		/** @brief Returns the tile sets read whole for the level being edited, see @ref GetTileSetData() */
 		TileSetDataCache& GetTileSetDataCache() override {
 			return _tileSetData;
 		}
 		/** @brief Forgets what was read of a tile set, after its file was written */
 		void InvalidateTileSet(StringView name) override;
+		void InvalidateTerrainMaterials() override {
+			_terrainMaterials.Invalidate();
+		}
 		/** @brief Returns the path the player took in the last play-test */
 		const PlayPath& GetLastPlayPath() const;
 		/** @brief Returns the paths of the last play-tests, kept in the level */
@@ -288,12 +294,15 @@ namespace Jazz2::Editor
 		bool IsLayerEditable(std::int32_t layer) const override;
 		LayerView GetLayerView(std::int32_t layer) override;
 		TileStamp& GetStamp() override;
+		void GetKeptTiles(SmallVectorImpl<TileRef>& tiles) const override;
 		void SetStamp(TileStamp&& stamp) override;
 		TileSelection& GetSelection() override;
 		void Execute(std::unique_ptr<EditCommand> command, bool allowMerge = false) override;
 		void BeginChanges(String name) override;
 		void EndChanges() override;
 		void PreviewTile(std::int32_t layer, std::int32_t x, std::int32_t y, const TileRef& tile) override;
+		void BeginImagePreview() override;
+		bool PreviewImage(std::int32_t layer, std::int32_t x, std::int32_t y, const TerrainImage& image) override;
 		void RevertPreview(std::int32_t layer, const Recti& area) override;
 		Tiles::TileMap* GetTileMap() override;
 		Rendering::FreeCamera* GetCamera() override;
@@ -303,6 +312,8 @@ namespace Jazz2::Editor
 		EventPreviews& GetEventPreviews() override;
 		SmartTileModel& GetSmartTiles() override;
 		const TileShapes& GetTileShapes() override;
+		const TerrainMaterials& GetTerrainMaterials() override;
+		std::uint32_t GetRevision() const override;
 		float GetAnimTime() const override;
 
 		// IStateHandler
@@ -401,8 +412,12 @@ namespace Jazz2::Editor
 		SmartTileModel _smartTiles;
 		bool _smartTilesUsed = false;
 		TileShapes _tileShapes;
+		// What terrain can be drawn with, found in what was learned of the tiles
+		TerrainMaterials _terrainMaterials;
 		// Draws the layers as images from far away
 		std::unique_ptr<TileLod> _tileLod;
+		// Tiles shown while terrain is changed, before the level has them
+		std::unique_ptr<TerrainPreview> _terrainPreview;
 #if defined(WITH_ANGELSCRIPT)
 		// The sprites the script of the level gives the objects, taken again once it's marked, see UpdateScriptGraphics()
 		ScriptGraphics _scriptGraphics;
@@ -558,8 +573,6 @@ namespace Jazz2::Editor
 		void RetileSelection();
 		// Fills the empty cells right of the one under the pointer with the tiles the levels have there the most
 		void ContinueRow();
-		// Cuts ground to the ground line chosen last into tiles of this level, so the collision follows it exactly
-		void BakeGroundLine();
 		/** @brief Returns `true` if a layer is drawn differently while it's edited, see @ref UpdateLayerOverride() */
 		bool NeedsLayerOverride(const DocumentLayer& layer) const;
 		/** @brief Returns the handler that gets the frames and the input */

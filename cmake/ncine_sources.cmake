@@ -488,11 +488,15 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/Effects/EffectSystem.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/BlurRenderPass.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/CombineRenderer.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Rendering/DynamicSplitscreen.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/LightingRenderer.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/FreeCamera.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/PlayerViewport.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/PolylineRenderer.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Rendering/SplitscreenHud.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Rendering/SplitscreenLayout.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/UpscaleRenderPass.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/Rendering/ViewRescalePass.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/WaterRenderer.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Rendering/XRayMaskRenderer.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/Scripting/Legacy/AnimationTables.cpp
@@ -544,8 +548,11 @@ list(APPEND SOURCES
 	${NCINE_SOURCE_DIR}/Jazz2/UI/PerformanceOverlay.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/AboutSection.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/BeginSection.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/CharacterColorsSection.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/CharacterPreview.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/ControlsOptionsSection.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/CustomLevelSelectSection.cpp
+	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/EditCharacterColorsSection.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/EpisodeSelectSection.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/FirstRunSection.cpp
 	${NCINE_SOURCE_DIR}/Jazz2/UI/Menu/GameplayEnhancementsSection.cpp

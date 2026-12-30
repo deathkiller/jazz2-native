@@ -2488,7 +2488,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			auto it = _playerBackingStore.find(0);
 			if (it == _playerBackingStore.end()) {
 				it = _playerBackingStore.emplace(std::uint8_t(0), std::make_unique<jjPLAYER>(this, nullptr)).first;
-				it->second->_absentFur = PreferencesCache::PlayerFurColor;
+				it->second->_absentFur = PreferencesCache::PlayerFurColors[0];
 				it->second->SyncAbsentLocalPlayer();
 			}
 			it->second->isLocal = true;

@@ -117,7 +117,7 @@ namespace Jazz2::Editor::StampClipboard
 			text += StringView(buffer, std::size_t(length));
 		}
 
-		// The events on the grid as `"events":[...]`, those off it as `"offgrid":[...]` after them, older versions read only the first
+		// The events on the grid as `"events":[...]`, those off it as `"offgrid":[...]` after them
 		void AppendEvents(String& text, const EventStamp& stamp)
 		{
 			text += "\"events\":["_s;
@@ -220,7 +220,7 @@ namespace Jazz2::Editor::StampClipboard
 			text += "]"_s;
 		}
 
-		// Reads the tile sets written by AppendSources(), `false` if there are none, as from an older version
+		// Reads the tile sets written by AppendSources(), `false` if there are none
 		bool ReadSources(StringView text, SmallVectorImpl<SourceInfo>& sources)
 		{
 			sources.clear();
@@ -312,7 +312,7 @@ namespace Jazz2::Editor::StampClipboard
 		AppendTiles(text, stamp);
 		text += "]"_s;
 		// The events on the tiles, by their offsets, only those that aren't empty, the list being there means the stamp
-		// has events, the empty ones erase too; older versions read only the tiles
+		// has events, the empty ones erase too
 		if (stamp.HasEvents()) {
 			text += ",\"events\":["_s;
 			bool first = true;

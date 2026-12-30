@@ -104,12 +104,12 @@ namespace Jazz2::Editor
 
 		/** @brief Returns what is known about the tile sets of the game */
 		virtual ContentTileSetLibrary& GetTileSetLibrary() = 0;
-		/** @brief Returns a whole tile set with the pixels and masks of its tiles, read once, or `nullptr` if it can't be read */
-		virtual const Formats::TileSetData* GetTileSetData(StringView name) = 0;
 		/** @brief Returns the tile sets read whole for the level being edited, see @ref GetTileSetData() */
 		virtual TileSetDataCache& GetTileSetDataCache() = 0;
 		/** @brief Forgets what was read of a tile set, after its file was written */
 		virtual void InvalidateTileSet(StringView name) = 0;
+		/** @brief Reads the materials of terrain made by hand again, after they were changed */
+		virtual void InvalidateTerrainMaterials() = 0;
 
 		/** @brief Returns the path of the level file, may be empty */
 		virtual StringView GetFilePath() const = 0;

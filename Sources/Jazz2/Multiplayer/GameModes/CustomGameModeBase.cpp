@@ -273,12 +273,13 @@ namespace Jazz2::Multiplayer::GameModes
 	{
 		// The same place and look as the flag state in Capture The Flag (see CaptureTheFlagMode::OnDrawHUD())
 		std::uint8_t teamCount = ctx.GetTeamCount();
-		if (teamCount < 2 || team >= teamCount) {
+		Rectf scoreArea = hud.GetTeamScoreArea(view);
+		if (teamCount < 2 || team >= teamCount || scoreArea.W <= 0.0f) {
 			return;
 		}
 		float spacing = hud.GetTeamScoreSpacing();
-		float x = view.X + view.W * 0.5f - spacing * (teamCount - 1) * 0.5f + team * spacing;
-		hud.DrawHudText(GameModeFontType::Small, text, x, view.Y + 26.0f, 1.0f, UI::Alignment::Top, GetTeamColor(team), 0.7f, 0.88f);
+		float x = scoreArea.X + scoreArea.W * 0.5f - spacing * (teamCount - 1) * 0.5f + team * spacing;
+		hud.DrawHudText(GameModeFontType::Small, text, x, scoreArea.Y + 26.0f, 1.0f, UI::Alignment::Top, GetTeamColor(team), 0.7f, 0.88f);
 	}
 
 	void CustomGameModeBase::DrawStatusLine(IGameModeHUD& hud, const Rectf& view, StringView text, const Colorf& color)

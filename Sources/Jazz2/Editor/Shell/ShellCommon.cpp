@@ -243,11 +243,7 @@ namespace Jazz2::Editor
 
 	const SmallVectorImpl<Annotation>& AnnotationCache::Get(const LevelDocument& document)
 	{
-		// The chunk of the current version, or the one of 3.9.0 the level may still have
 		const Formats::ChunkRecord* chunk = document.FindChunk(Annotation::Chunk);
-		if (chunk == nullptr) {
-			chunk = document.FindChunk(Annotation::LegacyChunk);
-		}
 		std::size_t size = (chunk != nullptr ? chunk->Data.size() : 0);
 		// Asked for in every frame, by each row of a list of notes too, so the bytes are compared once a frame at most, a
 		// change is seen in the next frame then
@@ -258,11 +254,9 @@ namespace Jazz2::Editor
 		_checkedFrame = frame;
 		_document = &document;
 		_chunk = chunk;
-		std::uint32_t tag = (chunk != nullptr ? chunk->Tag : 0);
-		bool same =(_valid && _tag == tag && size == _data.size() && (size == 0 || std::memcmp(chunk->Data.data(), _data.data(), size) == 0));
+		bool same = (_valid && size == _data.size() && (size == 0 || std::memcmp(chunk->Data.data(), _data.data(), size) == 0));
 		if (!same) {
 			_valid = true;
-			_tag = tag;
 			_data.clear();
 			if (size > 0) {
 				_data.resize_for_overwrite(size);

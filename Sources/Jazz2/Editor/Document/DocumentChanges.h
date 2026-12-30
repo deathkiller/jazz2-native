@@ -34,8 +34,9 @@ namespace Jazz2::Editor
 		LevelProperties = 0x400,		/**< Level properties or flags */
 		EditorState = 0x800,			/**< State saved with the level only for the editor, such as hidden layers */
 		Chunks = 0x1000,				/**< Other chunks */
+		LevelTiles = 0x2000,			/**< The number of tiles the level stores in itself, its first ones too, no other tile set changed */
 
-		All = 0x1FFF					/**< Everything */
+		All = 0x3FFF					/**< Everything */
 	};
 
 	DEATH_ENUM_FLAGS(DocumentChangeKind);

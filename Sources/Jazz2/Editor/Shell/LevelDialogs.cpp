@@ -15,7 +15,7 @@
 #include "../Document/LevelDocument.h"
 #include "../Tools/EditorTool.h"
 #include "../Document/Commands.h"
-#include "../Document/TerrainSplines.h"
+#include "../Document/TerrainShapes.h"
 #include "../Runtime/TileDrawing.h"
 #include "LevelTextLanguages.h"
 #include "../../Formats/LevelTextsChunk.h"
@@ -736,12 +736,12 @@ namespace Jazz2::Editor
 							remap(tile);
 						}
 					}
-					// Ground lines remember the tiles they wrote, kept by the snapshot of the layers too
-					Function<bool(TileRef&)> remapLines = [&remap](TileRef& tile) {
+					// Terrain remembers the tiles it wrote, kept by the snapshot of the layers too
+					Function<bool(TileRef&)> remapTerrain = [&remap](TileRef& tile) {
 						remap(tile);
 						return true;
 					};
-					TerrainSpline::RemapTiles(document, remapLines);
+					TerrainData::RemapTiles(document, remapTerrain);
 					return true;
 				}, DocumentChangeKind::AnimationStructure);
 				// The brush goes on painting with the animated tiles it had, those after the removed one moved down

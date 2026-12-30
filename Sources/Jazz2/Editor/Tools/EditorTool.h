@@ -23,6 +23,7 @@ namespace Jazz2::UI::Windows
 {
 	class Dialog;
 	class Element;
+	struct MenuEntry;
 }
 
 namespace Jazz2::Editor
@@ -198,6 +199,12 @@ namespace Jazz2::Editor
 		/** @brief Adds a number the tool keeps, @p setter gets whether the value is final or only dragged */
 		virtual void AddNumber(StringView label, StringView tooltip, float minValue, float maxValue, float step,
 			Function<float()>&& getter, Function<void(float, bool)>&& setter) = 0;
+		/**
+		 * @brief Adds a menu that shows what is chosen in it, @p text returns that, @p fill the items whenever it's opened
+		 *
+		 * For a choice whose items aren't known when the options are made.
+		 */
+		virtual void AddMenu(StringView label, StringView tooltip, Function<String()>&& text, Function<void(SmallVectorImpl<UI::Windows::MenuEntry>&)>&& fill) = 0;
 		/** @brief Starts another group of options */
 		virtual void AddSeparator() = 0;
 	};
@@ -231,6 +238,8 @@ namespace Jazz2::Editor
 		virtual void OnKeyReleased(const KeyboardEvent& event);
 		/** @brief Cancels what the tool is doing */
 		virtual void Cancel();
+		/** @brief Takes back the last piece of what the tool is in the middle of, as a point just clicked, returns `false` if there's none, undo does it first */
+		virtual bool StepBack();
 		/** @brief Returns `true` if the tool is in the middle of something */
 		virtual bool IsBusy() const;
 		/**
@@ -244,6 +253,15 @@ namespace Jazz2::Editor
 		virtual void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid);
 		/** @brief Returns a hint of how the tool is used */
 		virtual String GetHint() const;
+		/** @brief Returns a hint of how the tool is used with a gamepad, shown before what its buttons always do, empty if they do only that */
+		virtual String GetGamepadHint() const;
+		/**
+		 * @brief Finds where the directional pad moves the pointer from a position in the level, by a step in each direction
+		 *
+		 * Returns `false` if it goes from tile to tile. A tool that works with points moves it by the corners of tiles
+		 * instead, the pointer then has @cpp KeyMod::Ctrl @ce as if it was held to use them.
+		 */
+		virtual bool GetPadPosition(Vector2f world, Vector2i step, Vector2f& result) const;
 		/** @brief Makes the options of the tool shown in the toolbar while it's chosen, none by default */
 		virtual void BuildOptions(ToolOptionsBuilder& builder);
 

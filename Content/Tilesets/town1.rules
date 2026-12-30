@@ -1,0 +1,72 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Sidewalk",
+			"angle": 76,
+			"fill": {"w": 2, "h": 1, "tiles": [654, 655]},
+			"top": {"n": 2, "r": 2, "depth": 18, "o": 19, "tiles": [628, 629, 644, 645]},
+			"bottom": {"n": 2, "r": 1, "random": 1, "tiles": [893, 895]},
+			"left": {"n": 1, "r": 1, "o": 22, "tiles": [882]},
+			"right": {"n": 1, "r": 1, "o": 23, "tiles": [881]},
+			"corners": {"tiles": [878, 871, 892, 896]},
+			"outline": 4
+		},
+		{
+			"name": "Red Bricks",
+			"angle": 76,
+			"shadow": 12,
+			"fill": {"w": 1, "h": 1, "tiles": [214]},
+			"top": {"n": 2, "r": 1, "depth": 18, "turned": true, "tiles": [204, 205]},
+			"bottom": {"n": 1, "r": 1, "straight": true, "tiles": [215]},
+			"left": {"n": 1, "r": 1, "straight": true, "tiles": [163]},
+			"right": {"n": 1, "r": 1, "straight": true, "tiles": [174]},
+			"outline": 4
+		},
+		{
+			"name": "Small Bricks",
+			"angle": 76,
+			"shadow": 12,
+			"fill": {"w": 1, "h": 1, "tiles": [281]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 25, "tiles": [291]}
+			],
+			"top": {"n": 2, "r": 1, "depth": 18, "turned": true, "tiles": [273, 274]},
+			"bottom": {"n": 1, "r": 1, "straight": true, "o": 1, "tiles": [284]},
+			"left": {"n": 1, "r": 1, "straight": true, "tiles": [261]},
+			"right": {"n": 1, "r": 1, "straight": true, "tiles": [262]},
+			"corners": {"tiles": [278, 275, 288, 285]},
+			"outline": 4
+		},
+		{
+			"name": "Grey Stone",
+			"angle": 76,
+			"shadow": 12,
+			"fill": {"w": 1, "h": 1, "tiles": [309]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 30, "tiles": [319]},
+				{"w": 1, "h": 1, "chance": 15, "tiles": [329]}
+			],
+			"top": {"n": 2, "r": 1, "depth": 11, "turned": true, "tiles": [543, 544]},
+			"left": {"n": 2, "r": 1, "straight": true, "random": 1, "tiles": [318, 328]},
+			"right": {"n": 2, "r": 1, "straight": true, "random": 1, "tiles": [310, 320]},
+			"corners": {"tiles": [0, 0, 307, 302]},
+			"outline": 4
+		},
+		{
+			"name": "Dark Red Wall",
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [195]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 40, "tiles": [196]}
+			],
+			"outline": 6
+		},
+		{
+			"name": "Dark Grey Wall",
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [327]},
+			"outline": 6
+		}
+	]
+}

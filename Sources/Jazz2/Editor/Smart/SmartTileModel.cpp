@@ -1223,6 +1223,42 @@ namespace Jazz2::Editor
 		return (GetCount(neighbors, spriteLayer, tile) > 0);
 	}
 
+	void SmartTileModel::GetUsedTiles(SmallVectorImpl<TileUsage>& tiles) const
+	{
+		tiles.clear();
+		SmallVector<std::uint32_t, 0> keys;
+		for (const auto& totals : _tileTotals) {
+			for (const auto& [key, count] : totals) {
+				if (count > 0) {
+					keys.push_back(key);
+				}
+			}
+		}
+		std::sort(keys.begin(), keys.end());
+		keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+		tiles.reserve(keys.size());
+		for (std::uint32_t key : keys) {
+			auto sprite = _tileTotals[1].find(key), other = _tileTotals[0].find(key);
+			tiles.push_back(TileUsage{ FromKey(key), sprite != _tileTotals[1].end() ? sprite->second : 0, other != _tileTotals[0].end() ? other->second : 0 });
+		}
+	}
+
+	void SmartTileModel::GetTilePairs(bool right, SmallVectorImpl<TilePair>& pairs) const
+	{
+		pairs.clear();
+		SmallVector<std::pair<std::uint64_t, std::uint32_t>, 0> sorted;
+		for (const auto& [key, count] : (right ? _rightPairs : _downPairs)) {
+			if (count > 0) {
+				sorted.push_back({ key, count });
+			}
+		}
+		std::sort(sorted.begin(), sorted.end());
+		pairs.reserve(sorted.size());
+		for (const auto& [key, count] : sorted) {
+			pairs.push_back(TilePair{ FromKey(std::uint32_t(key >> 32)), FromKey(std::uint32_t(key)), count });
+		}
+	}
+
 	std::uint32_t SmartTileModel::GetRightPair(const TileRef& left, const TileRef& right) const
 	{
 		if (!IsModelTile(left) || !IsModelTile(right)) {

@@ -6,10 +6,16 @@
 #include "../UI/EditorUi.h"
 
 #include <Containers/Containers.h>
+#include <Containers/SmallVector.h>
 
 #include <memory>
 
 using namespace nCine;
+
+namespace Jazz2::Formats
+{
+	struct TileSetData;
+}
 
 namespace Jazz2::Tiles
 {
@@ -29,6 +35,7 @@ namespace Jazz2::Rendering
 namespace Jazz2::Editor
 {
 #ifndef DOXYGEN_GENERATING_OUTPUT
+	using Death::Containers::SmallVectorImpl;
 	using Death::Containers::String;
 	using Death::Containers::StringView;
 #endif
@@ -38,10 +45,12 @@ namespace Jazz2::Editor
 	class EventSelection;
 	class LevelDocument;
 	class SmartTileModel;
+	class TerrainMaterials;
 	class TileSelection;
 	class TileShapes;
 	struct EventStamp;
 	struct LayerView;
+	struct TerrainImage;
 	struct TileRef;
 	struct TileStamp;
 
@@ -55,6 +64,8 @@ namespace Jazz2::Editor
 
 		/** @brief Returns the level being edited */
 		virtual LevelDocument& GetDocument() = 0;
+		/** @brief Returns a number that changes whenever the level does */
+		virtual std::uint32_t GetRevision() const = 0;
 		/** @brief Returns the layer being edited */
 		virtual std::int32_t GetCurrentLayer() const = 0;
 		/** @brief Returns `true` if a layer can be changed, it's not locked or hidden */
@@ -67,8 +78,14 @@ namespace Jazz2::Editor
 		virtual void EndChanges() = 0;
 		/** @brief Returns what knows how the tiles of the default tile set of the level fit together, it starts learning it */
 		virtual SmartTileModel& GetSmartTiles() = 0;
+		/** @brief Returns what terrain can be drawn with, of the default tile set of the level */
+		virtual const TerrainMaterials& GetTerrainMaterials() = 0;
 		/** @brief Returns the shapes of the masks of the default tile set of the level */
 		virtual const TileShapes& GetTileShapes() = 0;
+		/** @brief Returns a whole tile set with the pixels and masks of its tiles, read once, or `nullptr` if it can't be read */
+		virtual const Formats::TileSetData* GetTileSetData(StringView name) = 0;
+		/** @brief Returns a number that changes whenever a tile set outside of the level may have, @ref GetRevision() doesn't then */
+		virtual std::uint32_t GetTileSetGeneration() const = 0;
 	};
 
 	/**
@@ -83,6 +100,15 @@ namespace Jazz2::Editor
 		virtual LayerView GetLayerView(std::int32_t layer) = 0;
 		/** @brief Shows a tile in the view before it's changed in the level */
 		virtual void PreviewTile(std::int32_t layer, std::int32_t x, std::int32_t y, const TileRef& tile) = 0;
+		/** @brief Starts showing other images by @ref PreviewImage(), those of the last time make room for them */
+		virtual void BeginImagePreview() = 0;
+		/**
+		 * @brief Shows an image in the view as a tile the level doesn't have yet
+		 *
+		 * As with @ref PreviewTile(), only the view changes. Returns `false` if there's no room for more of them, nothing
+		 * is shown then.
+		 */
+		virtual bool PreviewImage(std::int32_t layer, std::int32_t x, std::int32_t y, const TerrainImage& image) = 0;
 		/** @brief Shows tiles of an area as the level has them, undoing a preview */
 		virtual void RevertPreview(std::int32_t layer, const Recti& area) = 0;
 		/** @brief Returns the shown level, or `nullptr` */
@@ -107,6 +133,8 @@ namespace Jazz2::Editor
 		virtual TileStamp& GetStamp() = 0;
 		/** @brief Sets the stamp of the brush */
 		virtual void SetStamp(TileStamp&& stamp) = 0;
+		/** @brief Adds all tiles that can be put into the level without being in it, those of the brush and those that were copied */
+		virtual void GetKeptTiles(SmallVectorImpl<TileRef>& tiles) const = 0;
 		/** @brief Returns the selected tiles */
 		virtual TileSelection& GetSelection() = 0;
 		/** @brief Returns the events the event tool places */

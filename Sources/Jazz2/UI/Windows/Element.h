@@ -206,6 +206,8 @@ namespace Jazz2::UI::Windows
 		virtual Rectf GetHitBounds() const;
 		/** @brief Returns `true` if the element takes the pointer itself */
 		virtual bool AcceptsPointer() const;
+		/** @brief Returns `true` if the right button does something at a position, a gamepad then presses it instead of closing the window it's in */
+		virtual bool UsesRightButton(Vector2f pos) const;
 		/** @brief Called when the pointer is pressed over the element, returns `true` to keep getting it until released */
 		virtual bool OnPointerDown(const PointerEvent& event);
 		/** @brief Called before the pointer is pressed over an element inside of this one, on each of its parents */

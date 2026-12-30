@@ -121,7 +121,7 @@ Keys | Action
 <kbd>Shift</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>B</kbd> | Grab a block added to / taken from the selection
 <kbd>Ctrl</kbd>+<kbd>E</kbd> / <kbd>Shift</kbd>+<kbd>E</kbd> | Take the event under the pointer / place it under the pointer, with any tool
 <kbd>M</kbd>, <kbd>W</kbd>, <kbd>Q</kbd>, <kbd>H</kbd> | Select, magic wand, events, hand
-<kbd>T</kbd>, <kbd>P</kbd>, <kbd>U</kbd>, <kbd>K</kbd>, <kbd>L</kbd> | Smart brush, ground line, measure, events along path, shapes
+<kbd>T</kbd>, <kbd>P</kbd>, <kbd>U</kbd>, <kbd>K</kbd>, <kbd>L</kbd> | Smart brush, terrain, measure, events along path, shapes
 <kbd>Space</kbd> / <kbd>Alt</kbd> (held) | Hand / eyedropper while held
 <kbd>X</kbd> / <kbd>Y</kbd> | Flip the stamp horizontally / vertically
 <kbd>Shift</kbd>+<kbd>R</kbd> | Turn the stamp clockwise
@@ -219,16 +219,19 @@ switches back.
 Gamepad | Action
 ------- | ------
 Left stick | Move the cursor, faster the further and longer it's pushed
-Directional pad | Move the cursor by one tile. Over a number, change it
+Directional pad | Move the cursor by one tile, with the terrain tool to the next corner of tiles. Over a number, change it
 Right stick | Move the view. Over a list, scroll it
 Left / right trigger | Zoom out / in at the cursor
 A | Use the tool, or press what the cursor is over
-B | Erase, or close what's open over the interface
+B | Erase, or close what's open over the interface. While A is held, cancel what it does. Over a tile a dialog lets you clear, clear it
 X | Pick the tile or event under the cursor
 Y | Next tool. Hold it for a tool ring (aim with the left stick, release to pick). Over a text field, open a keyboard
 Left / right bumper | Previous / next layer
 Back / left stick press | Undo / redo
 Start | Play
+
+The @ref editor-terrain-shapes "terrain tool" places points by A, with a curve if the stick is moved while it's held, and B lays
+the shape or opens the menu of the one under the cursor. While a shape is being drawn, Back takes back only the last point.
 
 While a dialog waits for an answer, the gamepad only moves the cursor and presses A and B. Text is typed with the
 system's on-screen keyboard where there is one, otherwise with the editor's own.
@@ -597,7 +600,8 @@ this level.
 
 The <b>tiles of this level</b> are an extra tile set stored inside the level, created when tiles are first added to it.
 
--   Its tiles are true color, with transparency.
+-   Its tiles are true color, with transparency. Only those made for @ref editor-terrain-shapes "terrain" are in the
+    palette of the level, if the tiles they're made of are.
 -   <b>Copy into This Level</b> in the window of any tile copies the tile there, and the level uses the copy instead.
     That way any tile can get true color changes in a single level.
 -   <b>Save Tile Changes into Tile Set</b> moves them into a tile set file.
@@ -738,7 +742,7 @@ Replacing events asks first. Each replacement is one undo step.
 solid, and lets you override it:
 
 -   Click assigns the brush tiles --- several of them alternate. Right-click restores the learned tile. The overrides
-    are used first by the Smart Brush and the Ground Line tool.
+    are used first by the Smart Brush, and by the Terrain tool with <b>Existing Tiles</b>.
 -   A tile set can have several <b>terrains</b>, such as ground, wall or cloud.
 -   <b>Slopes</b> tags a tile as a slope with heights at both edges, or excludes it from ground.
 -   <b>Try It</b> is a small sandbox. <b>Coverage</b> shows which of the 47 still need a rule, in red.
@@ -747,21 +751,121 @@ solid, and lets you override it:
 makes it the brush. <b>Save Copy of All Layers</b> keeps a copy of all layers with events, such as a warp pair or a
 base for Capture the Flag.
 
-Rules and prefabs are stored in `Tilesets/<name>.rules`. The game includes rules for `castle1`, `diam1` and `jungle2`.
+Rules and prefabs are stored in `Tilesets/<name>.rules`. The game includes rules for `castle1`, `diam1` and `jungle2`, and
+@ref editor-terrain-materials "terrain materials" for most of the original tile sets.
 
-@subsection editor-terrain-ground-line Ground Line tool
+@subsection editor-terrain-shapes Terrain tool
 
-The <b>Ground Line</b> tool (<kbd>P</kbd>) lays ground along a line. Click to add points (<kbd>Ctrl</kbd> snaps to
-tile corners), right-click to lay it.
+The <b>Terrain</b> tool (<kbd>P</kbd>) draws ground as shapes of straight lines and curves, and makes the tiles for them:
+the graphics and the collision follow the outline exactly, with no seams between the tiles. The shapes stay in the level,
+so the ground can be reshaped at any time.
 
--   The tiles along the line get the ground pieces whose masks follow it best, filled down to existing ground.
--   <b>Lays</b> --- <b>Ground</b> below the line, <b>Ceiling</b> above it, a <b>Band</b> as thick as the
-    <b>Depth</b>, or a closed <b>Shape</b>. <b>Smooth</b> makes it a curve.
--   The line stays editable: drag a point, click the line to add one, <kbd>Shift</kbd>+click to remove one, right-click
-    the line to remove its ground. Tiles edited by hand since are left alone.
--   Its collision surface is drawn over it, green where it matches, red where it misses.
--   <b>Make Tiles Along Ground Line</b> (<b>Edit</b> menu) makes tiles of this level so the collision follows the line
-    exactly. <b>Make Ground Line from Selection</b> traces existing ground, so it can be reshaped.
+-   <b>Drawing</b> --- click for a corner, drag for a curve. Click the first point, or use the right button, to finish.
+    <kbd>Ctrl</kbd> snaps to tile corners, <kbd>Shift</kbd> draws edges and curves straight or at 45 degrees,
+    <kbd>Backspace</kbd> takes the last point back. <b>Rectangle</b> and <b>Ellipse</b> in the toolbar drag a whole shape at
+    once, with <kbd>Shift</kbd> a square and a circle.
+-   <b>Lays</b> --- a closed <b>Shape</b>, <b>Ground</b> below a line down to the ground that's there, a <b>Ceiling</b>
+    above it, or a <b>Band</b> as thick as the <b>Depth</b>. A <b>Cutout</b> is taken away from the terrain that's there,
+    to make caves and holes, it can begin inside of a shape too.
+-   <b>Changing</b> --- click a shape to select it, then drag its points, the handles of its curves, its edges, or the
+    whole shape. A click on an edge adds a point, <kbd>Shift</kbd>+click removes one, a double click turns a corner into a
+    curve and back. With <kbd>Shift</kbd> held while dragging, a point goes to where the edges beside it are straight or at
+    45 degrees, a handle and a whole shape are moved so. <kbd>Del</kbd> removes the shape, and what was there before comes
+    back. Edges too steep to walk up are marked.
+-   <b>Round</b> --- drag a corner to make it round.
+-   <b>Slice</b> --- drag a line across terrain to make separate shapes of its parts. <kbd>Shift</kbd> keeps it straight or
+    at 45 degrees.
+-   The right button opens the menu of a shape: it can be <b>joined</b> with the others it touches, <b>cut out</b> of them,
+    brought to front or duplicated, and an edge can have the graphics of a surface, a wall or a ceiling, or none.
+-   <b>Bumps</b> make the top of the ground and ceilings uneven by so many pixels, <b>Decorations</b> put plants and other
+    things of the tile set on the ground, and hang them from ceilings, as many as the percentage says. Both are random, but
+    always the same for a shape.
+-   <b>Blending</b> --- how far, in pixels, grass gets thinner and walls run out where the outline turns from one into the
+    other, and how softly both go over into the inside. 0 ends them sharply.
+-   <b>Detail</b> --- how exactly the terrain follows its outline, so how many tiles it needs. <em>Full</em> follows it to a
+    pixel. With less of it, the outline crosses the borders of tiles only every 2 (<em>High</em>), 4 (<em>Medium</em>),
+    8 (<em>Low</em>) or 16 (<em>Lowest</em>) pixels and goes straight between them, and tiles that are nearly the same are
+    shared. <b>Use for All Terrain</b> in its menu draws all shapes of the level again with the chosen one.
+-   Shapes of the same material join where they overlap. A tile edited by hand since is left alone.
+-   Terrain goes on from ground laid by hand. Points snap to its edges if they're near, and the <b>Automatic</b> material
+    is the one of the ground beside the new shape. Tiles that ended there, as the end of a platform or a wall, are drawn as
+    a part of the terrain, also those that only look like the ground and have no mask. Under other things that stand there,
+    as blocks, the surface goes on.
+-   <b>Existing Tiles</b> makes no tiles, it lays the ones of the tile set whose masks follow the outline the closest.
+
+<b>Make Terrain from Selection</b> (<b>Edit</b> menu) traces the top of the selected ground, so it can be reshaped.
+
+Shapes are saved with the level, so they can still be changed when it's opened again. An exported level has only the
+finished tiles, without the shapes, so keep the saved level to change its terrain later.
+
+The tiles made for it are among the @ref editor-tiles-level "tiles of this level", so nothing else is needed to play or
+export it. Those not used anymore are used again. Flat ground along the tiles needs hardly any new ones, only a few if the
+tiles of its inside don't quite fit each other, a curve needs about 4 or 5 for every tile of its length with
+full <b>Detail</b>. The menu of it shows how many there are.
+
+@subsection editor-terrain-materials Terrain materials
+
+A <b>material</b> is what terrain is drawn with: tiles of its inside, which repeat, and tiles along its surface, its
+ceiling and its walls. The game comes with materials for most of the original tile sets. For any other one they're found
+automatically by how other levels use the tile set, the same levels the Smart Brush learns from, and by the outlines of the
+tiles, so the ends of islands are found even if no level uses them. What these levels have in the ground here and there is
+at random places of it, and what they have on it are its decorations, except for signs, poles to swing on, and what is only
+a part of something larger.
+
+What is along an edge is turned with it where it leans, so it's as thick on a slope as on flat ground and nothing on it is
+stretched. Where two parts meet, their colors are mixed into the nearest one the ground has, as wide as <b>Blending</b> says,
+and a little also between tiles of the inside that don't quite fit each other. On a slope the surface is drawn a few pixels
+above its collision, as in the original tile sets, so the player doesn't seem to float.
+
+Some materials are walls <b>behind the player</b>, as the dark wall of a castle or the wall of a room. Nothing of them is
+solid, and they're always behind the other terrain, whichever was drawn first. Terrain drops its shadow on them, and also on
+tiles laid by hand that look as such a wall, if its material has one. <b>Automatic</b> never takes such a wall, choose it.
+
+<b>Terrain Materials</b> in the <b>Edit</b> menu shows them with a preview, and lets you make your own:
+
+-   Click a part to take the tiles of the brush, right-click to leave it without any. A change of a found material makes a
+    copy of it.
+-   The parts in the corners are the ends of the surface and of the ceiling, as on the sides of an island. Take two tiles,
+    one above the other, for a surface that is higher than a tile.
+-   <b>Variations</b> are other tiles of the inside, up to 4 on a side, as cracks and gems. They're at random places, always
+    the same ones, and the mouse wheel tells how much of the inside they take.
+-   <b>Random Edges</b> puts the tiles along the edges in random order.
+-   <b>Decorations</b> are things that can stand on the surface, up to 4 tiles on a side. The narrow ones, as trees, stay
+    upright, the wide ones, as bushes, follow the slope. Those in <b>Hanging</b> hang from ceilings the same way.
+-   <b>Overhang</b> --- how many pixels of the surface stick out over the ground, as grass does. They aren't solid. It can
+    be more than a tile, as with ground that goes on behind the player. <b>Ceiling overhang</b> is the same for the pixels
+    that hang down from a ceiling.
+-   <b>Shadow</b> --- how far the shadow of the terrain falls on a wall behind it, down and to the right.
+-   <b>Background</b> makes the material a wall behind the player.
+-   <b>Steepest surface</b> --- the angle up to which an edge is a surface or a ceiling, a steeper one is a wall.
+-   A shape keeps the material it was drawn with. <b>Redraw Terrain</b> draws the terrain of this level again with a
+    material changed since.
+
+If a tile set has a tile twice, once with a background painted into it, the one that is transparent there is taken, so
+the terrain fits any background.
+
+Materials are stored in the same file as the terrain rules. With `"onlyMaterials": true` in it none are looked for besides
+those made by hand, as for the tile sets the game has materials for. The file can have more than the window shows, what
+isn't changed there stays as it is:
+
+Property | Description
+--- | ---
+`"innerCorners"` | Four tiles of the ground where a surface runs into a wall on its left and on its right, and the same for a ceiling, 0 for none. They're there if the surface is flat and the wall upright, otherwise one of both ends where it's seen the least. With `"row": 1` they're a tile lower. `"upper"` has the two tiles above those of the surface, if what grows on it goes over the wall
+`"lowerCorners"` | Tiles below the left and the right end of the surface, if it goes on in them
+`"outline"` | Width of a shade along edges without any tiles, up to 12 pixels, so bricks or a roof can be just cut off there
+`"around": true` | Walls without tiles of their own have those of the surface, turned to them
+`"animations"` | Tiles that are animated, each with its frames as `"tiles"`, the first one is that of the material, and `"speed"` in frames per second. A whole tile of the terrain becomes an animated one, which is added to the level if it isn't there
+`"chance"` | Of a decoration, how many of its places in percent it's really at
+
+And for the tiles along a side (`"top"`, `"bottom"`, `"left"` and `"right"`):
+
+Property | Description
+--- | ---
+`"depth"` | Pixels below the edge that are always drawn, on slopes too, as the shadow under a slab
+`"straight": true` | They're only along edges that don't lean
+`"turned": true` | They end with the tiles of the corners, which are turned with the edge as well, and don't get thinner where it turns into a wall, as with a pipe
+`"fitted": true` | Whole groups of them are between the corners of the edge, so each part of it begins and ends as they do, as hills of grass and slabs of rock
+`"clipped": true` | What sticks out of the edge isn't drawn
 
 @section editor-events Events
 
@@ -1135,12 +1239,12 @@ Tag | Contents
 @cpp "WPNS" @ce | Weapons of the level, kept on export (@ref Formats::WeaponsChunk): @cpp u8 @ce version (1), @cpp i16 @ce argument of the hook of the weapons of the script, @cpp varuint @ce number of weapons, each as @cpp u8 @ce weapon, @cpp varuint @ce size and its properties (@cpp u8 @ce id, @cpp varuint @ce size and the value; one that isn't there is as the weapon of the game has it), then @cpp varuint @ce number of images, each as @cpp varuint @ce size, frame width, height and count, @cpp f32 @ce speed of the animation, @cpp i16 @ce hotspot and a palette index of each pixel. A newer version is left alone by the game and kept as it is by the editor
 @cpp "ela2" @ce | Layer editor state (@ref Editor::LevelDocument::LayerStateChunk): @cpp u8 @ce version (1), @cpp varuint @ce number of layers, @cpp varuint @ce bytes of each layer, then those bytes of each layer --- hidden and locked flags, and the editor opacity if any layer has one
 @cpp "ann2" @ce | Bookmarks and notes (@ref Editor::Annotation): @cpp u8 @ce version (1), @cpp varuint @ce count, then each as a @cpp varuint @ce size and a record of @cpp i32 @ce X and Y in pixels, @cpp u8 @ce bookmark number (0 = note), @cpp varuint @ce length and text. Version 2 adds @cpp u32 @ce color, the author, @cpp i64 @ce time, @cpp u8 @ce flags (1 = done) and the replies, each with its author, time and text
-@cpp "spl2" @ce | Ground lines (@ref Editor::TerrainSpline): @cpp u8 @ce version (1), @cpp varuint @ce count, then each as a @cpp varuint @ce size and a record of @cpp i32 @ce layer, @cpp u8 @ce depth, @cpp u8 @ce kind (ground, ceiling, band, shape), @cpp u8 @ce flags (1 = smooth), @cpp varuint @ce point count and @cpp f32 @ce X and Y of each in layer pixels, @cpp varuint @ce count of written tiles and for each @cpp i32 @ce X and Y, then the written and previous tile, each as @cpp u16 @ce index, @cpp u8 @ce source and @cpp u8 @ce flags
+@cpp "ters" @ce | Shapes of terrain (@ref Editor::TerrainData): @cpp u8 @ce version (1), then the materials, the shapes, the layers and the made tiles, each as @cpp varuint @ce count and for each a @cpp varuint @ce size and a record. A tile is @cpp u16 @ce index, @cpp u8 @ce source and @cpp u8 @ce flags. A material: @cpp varuint @ce length and name, @cpp u8 @ce width, height and tiles of the inside, for the top, the bottom, the left and the right side @cpp u8 @ce length, rows, offset, tiles that stay together in a random order (0 = none), pixels below the edge that are always drawn, flags (1 = straight, 2 = turned, 4 = clipped, 8 = fitted) and tiles, the tiles of the four corners, those above the two upper ones, the four where a wall begins, those above the two upper ones of them, those below the two upper corners, @cpp u8 @ce row of tiles the ones at walls are in, steepest angle, flags (1 = behind the player, 2 = walls as the surface), pixels of its shadow and of its outline, @cpp varuint @ce count of animated tiles, each with @cpp u8 @ce frames per second, count of frames and tiles, @cpp varuint @ce count of decorations, each with @cpp u8 @ce width, height, flags (1 = hanging), percents of its places and tiles, @cpp varuint @ce count of variations of the inside, each with @cpp u8 @ce width, height, percents of it and tiles, @cpp varuint @ce count of tiles of the same ground, each with @cpp u8 @ce sides it ends on (1 top, 2 bottom, 4 left, 8 right). A shape: @cpp i32 @ce layer, @cpp u8 @ce kind (ground, ceiling, band, closed), flags (1 = existing tiles) and depth, @cpp i32 @ce material, @cpp u32 @ce seed, @cpp u8 @ce bumps and decorations, @cpp varuint @ce count of nodes, each with @cpp f32 @ce X and Y of its position in layer pixels and of its two handles relative to it, and @cpp u8 @ce kind (bits 0--3) and style of its edge (bits 4--7), then @cpp u8 @ce blending in pixels and @cpp u8 @ce detail (0 = full, 4 = lowest). A layer: @cpp i32 @ce index, @cpp varuint @ce count of cells, each with @cpp i32 @ce X and Y, the written and the previous tile and @cpp i32 @ce shape. Made tiles are a single record of @cpp varuint @ce count and tiles
 @cpp "edoc" @ce | View state, written on every save so the level opens as it was left (@ref Editor::DocumentViewState): @cpp u8 @ce version (1), @cpp u16 @ce flags (camera, grid, events, play path, flat layers, play settings), @cpp f32 @ce center X, Y and zoom relative to the game's, @cpp i32 @ce layer, @cpp u8 @ce mask mode, character, difficulty, game mode and players
 @cpp "ppth" @ce | Paths of the last play-tests (@ref Editor::PlayPathHistory): @cpp u8 @ce version (1), then up to 8 paths, each with its time, whether the level was finished, and up to 4096 points, each as a difference from the previous one with the speed of the player there (a @cpp varuint @ce in 1/16 px per frame, up to 1024 px per frame)
 @cpp "pkgi" @ce | What <b>Export Package</b> says of the package: @cpp u8 @ce version (1), then a JSON object
 @cpp "rcov" @ce | Path of the level a recovery copy belongs to (recovery copies only)
-@cpp "rhst" @ce | History of changes of a recovery copy (@ref Editor::CommandArchive): @cpp u8 @ce version (3), a fingerprint of the layout of the records and of how snapshots are written, @cpp varuint @ce number of commands, of those done and of those done when it was saved plus one, then each command as a @cpp varuint @ce size and its data, in the native byte order (recovery copies only)
+@cpp "rhst" @ce | History of changes of a recovery copy (@ref Editor::CommandArchive): @cpp u8 @ce version (6), a fingerprint of the layout of the records and of how snapshots are written, @cpp varuint @ce number of commands, of those done and of those done when it was saved plus one, then each command as a @cpp varuint @ce size and its data, in the native byte order (recovery copies only)
 
 A versioned chunk is read for any version but 0. A newer version only adds fields at the end of a record, which a
 reader skips. @cpp "edoc" @ce, @cpp "PRVW" @ce, @cpp "ppth" @ce, @cpp "rcov" @ce and @cpp "rhst" @ce are made anew

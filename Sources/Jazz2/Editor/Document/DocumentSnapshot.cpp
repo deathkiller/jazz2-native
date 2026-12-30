@@ -3,7 +3,7 @@
 #if defined(WITH_EDITOR)
 
 #include "DocumentViewState.h"
-#include "TerrainSplines.h"
+#include "TerrainShapes.h"
 
 #include <IO/MemoryStream.h>
 #include <IO/Compression/DeflateStream.h>
@@ -44,8 +44,7 @@ namespace Jazz2::Editor
 			// The path and the history of a recovery copy, they're only in the copy
 			{ Formats::LevelFile::MakeChunkTag('r', 'c', 'o', 'v'), true, false },
 			{ Formats::LevelFile::MakeChunkTag('r', 'h', 's', 't'), true, false },
-			{ TerrainSpline::Chunk, false, true },
-			{ TerrainSpline::LegacyChunk, false, true },
+			{ TerrainData::Chunk, false, true },
 		};
 
 		const ChunkTraits* FindChunkTraits(std::uint32_t tag)
@@ -387,7 +386,7 @@ namespace Jazz2::Editor
 			w.WriteArray(document.Events);
 			w.WriteArray(document.OffGridEvents);
 
-			// Chunks that belong to layers, such as the ground lines, which change with them
+			// Chunks that belong to layers, such as the terrain, which changes with them
 			std::uint32_t count = 0;
 			for (const Formats::ChunkRecord& chunk : document.Chunks) {
 				count += (DocumentSnapshot::IsLayerChunk(chunk.Tag) ? 1 : 0);

@@ -2,6 +2,7 @@
 #include "ContentResolver.h"
 #include "PreferencesCache.h"
 #include "Formats/LevelTextsChunk.h"
+#include "Rendering/DynamicSplitscreen.h"
 #include "Rendering/PlayerViewport.h"
 #include "Rendering/WaterRenderer.h"
 #include "UI/DiscordRpcClient.h"
@@ -250,7 +251,7 @@ namespace Jazz2
 #if defined(RHI_CAP_SHADERS) && defined(RHI_CAP_FRAMEBUFFERS)
 			_lightingMeshShader(nullptr), _blurShader(nullptr), _downsampleShader(nullptr),
 #endif
-			_combineShader(nullptr), _combineWithWaterShader(nullptr), _waterShader(nullptr), _hudOverlayActive(false),
+			_combineShader(nullptr), _combineWithWaterShader(nullptr), _waterShader(nullptr), _hudOverlayActive(false), _rescalesViews(false),
 			_difficulty(GameDifficulty::Default), _weatherType(WeatherType::None), _nextLevelType(ExitType::None),
 			_nextLevelTime(0.0f), _isReforged(false), _cheatsUsed(false), _checkpointCreated(false),
 			_coinsTransmuted(false), _waterLevelTarget(FLT_MAX), _waterChangeSpeed(WaterLevelSpeed), _eventSpawner(this), _maxWorldViewSize(DefaultWidth, DefaultHeight), _viewTransitionFromHeight(0),
@@ -280,7 +281,13 @@ namespace Jazz2
 			if (viewport->_combineRenderer != nullptr) {
 				viewport->_combineRenderer->SetParent(nullptr);
 			}
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+			viewport->_rescalePass = nullptr;
+#endif
 		}
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		_dynamicSplitscreen = nullptr;
+#endif
 		// Not created if the level failed to load
 		if (_hud != nullptr) {
 			_hud->SetParent(nullptr);
@@ -433,6 +440,15 @@ namespace Jazz2
 		constexpr float Margin = 240.0f;
 
 		for (const auto& viewport : _assignedViewports) {
+			if (viewport->IsInCell()) {
+				Rectf area = viewport->GetVisibleArea();
+				if (viewport->IsShown() && pos.X >= area.X - Margin && pos.X <= area.X + area.W + Margin &&
+					pos.Y >= area.Y - Margin && pos.Y <= area.Y + area.H + Margin) {
+					return true;
+				}
+				continue;
+			}
+
 			Vector2f reach = viewport->GetWorldViewSize() * 0.5f + Vector2f(Margin, Margin);
 			Vector2f distance = pos - viewport->GetCameraCenter();
 			if (std::abs(distance.X) <= reach.X && std::abs(distance.Y) <= reach.Y) {
@@ -475,11 +491,6 @@ namespace Jazz2
 	std::uint32_t LevelHandler::GetPlayerFurColor(const Actors::Player* player, std::uint32_t furColor) const
 	{
 		return furColor;
-	}
-
-	bool LevelHandler::IsPlayerColorForced(const Actors::Player* player) const
-	{
-		return false;
 	}
 
 	CharacterProfile LevelHandler::GetCharacterProfile(PlayerType type) const
@@ -769,6 +780,12 @@ namespace Jazz2
 		// Supersampling the shared framebuffer restores the per-player resolution; the logical coordinate space (and
 		// thus the HUD layout) stays unchanged.
 		setup.Supersample = (PreferencesCache::PreferZoomOut && _assignedViewports.size() >= 3 ? 2 : 1);
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (ShouldUseDynamicSplitscreen()) {
+			// The zoom changes there, so this is for its largest value
+			setup.Supersample = (GetMaxDynamicZoom(setup.SceneBound) > 1.0f ? 2 : 1);
+		}
+#endif
 		setup.NativeOutput = false;
 		return setup;
 	}
@@ -1345,6 +1362,13 @@ namespace Jazz2
 				for (auto& viewport : _assignedViewports) {
 					viewport->UpdateCamera(timeMult);
 				}
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+				if (_dynamicSplitscreen != nullptr && _dynamicSplitscreen->Update(timeMult)) {
+					// Only other views are rendered from now on, nothing else changes
+					Viewport::GetChain().clear();
+					RegisterViewports();
+				}
+#endif
 
 #if defined(WITH_AUDIO)
 				if (!_assignedViewports.empty()) {
@@ -1436,7 +1460,13 @@ namespace Jazz2
 		const bool sceneIsLarger = (_sceneSize != _viewSize);
 		// A whole-picture rescale shader shows the HUD together with the scene, see UpscaleRenderPass::SetOverlayInput()
 		const bool hudReadByScene = (sceneIsLarger && !setup.NativeOutput && Rendering::UpscaleRenderPass::RescalesWholePicture());
-		if (sceneIsLarger) {
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		// Pixels of the zoomed out views are smaller than those of the interface, but the shader has to see them as they are
+		_rescalesViews = (setup.Supersample > 1 && !setup.NativeOutput && Rendering::UpscaleRenderPass::GetEdgeRescaleShader() != nullptr);
+#endif
+		// The interface is then rescaled on its own too, where the shader has a variant for it
+		const bool hudIsSeparate = (sceneIsLarger || (_rescalesViews && Rendering::UpscaleRenderPass::HasExtendedView));
+		if (hudIsSeparate) {
 			// Straight to the screen, the scene isn't an integer multiple of the interface
 			_hudUpscalePass.Initialize(w, h, width, height, 1, true, setup.NativeOutput || hudReadByScene);
 			if (hudReadByScene) {
@@ -1444,20 +1474,22 @@ namespace Jazz2
 			}
 		}
 		_upscalePass.SetOverlayInput(hudReadByScene ? _hudUpscalePass.GetTargetTexture() : nullptr);
-		_upscalePass.Initialize(_sceneSize.X, _sceneSize.Y, width, height, setup.Supersample, false, setup.NativeOutput);
+		_upscalePass.SetInputRescaled(_rescalesViews);
+		_upscalePass.Initialize(_sceneSize.X, _sceneSize.Y, width, height, _rescalesViews ? 1 : setup.Supersample, false, setup.NativeOutput);
 		// Bars at the sides or an empty quarter of splitscreen aren't covered by any viewport
 		_upscalePass.SetClearEveryFrame(_assignedViewports.size() != 1 || _gameArea != Recti(0, 0, _sceneSize.X, _sceneSize.Y));
 
 		// When the scene is supersampled, the HUD and in-game menu are rendered through a separate overlay pass at the
 		// native resolution and then composited (nearest, so clean integer scaling) into the supersampled scene buffer,
-		// on top of the player viewports. The combined buffer is then upscaled to the window by the scene pass, so the
-		// rescale/upscale effect (HQ2x etc.) applies to everything at the end. When not supersampling, the HUD stays in
+		// on top of the player viewports. The combined buffer is then upscaled to the window by the scene pass, with the
+		// whole-picture rescale shaders applied to everything at the end. The others were already applied to every view
+		// (see _rescalesViews), and the overlay is then drawn straight to the screen. When not supersampling, the HUD stays in
 		// the scene pass directly as before. The pass can refuse to supersample (the direct tier renders straight into
 		// the screen framebuffer, and it is forced off on Vita), and there the overlay would render its UI before the
 		// scene instead of compositing on top of it, so it follows the factor the pass actually applied.
-		_hudOverlayActive = (_upscalePass.GetSupersample() > 1 || sceneIsLarger);
+		_hudOverlayActive = (_upscalePass.GetSupersample() > 1 || hudIsSeparate || _rescalesViews);
 		if (_hudOverlayActive) {
-			if (!sceneIsLarger) {
+			if (!hudIsSeparate) {
 				// The overlay renders at the logical size; its composite quad is also logical, so it fills the logical view
 				// and is rasterized into the (supersampled) scene buffer at an integer scale
 				_hudUpscalePass.Initialize(w, h, w, h, 1, true);
@@ -1547,6 +1579,15 @@ namespace Jazz2
 		// The water in front of a layer behind the others, on every tier as well - the console blocks of this program draw it
 		_waterShader = resolver.GetShader(PreferencesCache::LowWaterQuality ? PrecompiledShader::WaterLow : PrecompiledShader::Water);
 
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		const bool useDynamicSplitscreen = ShouldUseDynamicSplitscreen();
+		if (!useDynamicSplitscreen) {
+			_dynamicSplitscreen = nullptr;
+		} else if (_dynamicSplitscreen == nullptr) {
+			_dynamicSplitscreen = std::make_unique<Rendering::DynamicSplitscreen>(this);
+		}
+#endif
+
 		// The viewports in the coordinates of the HUD, by their place in the part of the scene the world is shown in
 		const Rectf& hudArea = _hudGameArea;
 		const float hudScaleX = hudArea.W / (float)std::max<std::int32_t>(_gameArea.W, 1);
@@ -1554,7 +1595,16 @@ namespace Jazz2
 		for (std::size_t i = 0; i < _assignedViewports.size(); i++) {
 			Rendering::PlayerViewport& viewport = *_assignedViewports[i];
 			Recti bounds = GetPlayerViewportBounds(_gameArea, (std::int32_t)i);
-			bool firstInitialized = viewport.Initialize(_rootNode.get(), _upscalePass.GetNode(), bounds, useHalfRes);
+			Vector2i renderedSize = (useHalfRes ? bounds.GetSize() * 2 : bounds.GetSize());
+			bool isInCell = false;
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+			if (useDynamicSplitscreen) {
+				bounds = _gameArea;
+				renderedSize = Rendering::DynamicSplitscreen::GetRenderedViewSize(bounds.GetSize(), GetMaxDynamicZoom(_sceneBound));
+				isInCell = true;
+			}
+#endif
+			bool firstInitialized = viewport.Initialize(_rootNode.get(), _upscalePass.GetNode(), bounds, renderedSize, isInCell);
 
 			float hudLeft = hudArea.X + roundf((bounds.X - _gameArea.X) * hudScaleX);
 			float hudTop = hudArea.Y + roundf((bounds.Y - _gameArea.Y) * hudScaleY);
@@ -1562,11 +1612,11 @@ namespace Jazz2
 				hudArea.Y + roundf((bounds.Y + bounds.H - _gameArea.Y) * hudScaleY) - hudTop);
 
 			if (firstInitialized) {
-				if (_viewTransitionFromHeight > 0) {
+				if (_viewTransitionFromHeight > 0 && !isInCell) {
 					viewport.StartViewTransition((float)_sceneSize.Y / (float)_viewTransitionFromHeight, true);
 				}
 				InitializeCamera(viewport);
-			} else if (liveTransitionScale > 0.0f) {
+			} else if (liveTransitionScale > 0.0f && !isInCell) {
 				viewport.StartViewTransition(liveTransitionScale, _viewTransitionFromHeight > 0);
 				// The camera was placed for the previous size
 				viewport.UpdateCamera(0.0f);
@@ -1579,6 +1629,43 @@ namespace Jazz2
 			LevelHandler::LimitCameraView(_players[0], _players[0]->GetPos(), _levelBounds.X, _levelBounds.W);
 		}
 
+		bool updateCameras = (_pauseMenu != nullptr);	// Force update camera if game is paused
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		updateCameras |= (_dynamicSplitscreen != nullptr);
+#endif
+		if (updateCameras) {
+			for (auto& viewport : _assignedViewports) {
+				viewport->UpdateCamera(0.0f);
+			}
+		}
+
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_dynamicSplitscreen != nullptr) {
+			_dynamicSplitscreen->Initialize(_upscalePass.GetNode());
+		}
+		if (_tileMap != nullptr && _assignedViewports.size() > 1) {
+			// The rendered views are larger there because of the zoom, but the layers have to stay where they are without it
+			Tiles::TileMapViewOptions options = _tileMap->GetViewOptions();
+			options.Placement = (_dynamicSplitscreen != nullptr ? Tiles::LayerPlacement::ReferenceView : Tiles::LayerPlacement::Gameplay);
+			options.ReferenceViewSize = _gameArea.GetSize();
+			_tileMap->SetViewOptions(options);
+		}
+#endif
+
+		RegisterViewports();
+
+		if DEATH_UNLIKELY(_pauseMenu != nullptr) {
+			_pauseMenu->OnInitializeViewport(_viewSize.X, _viewSize.Y);
+		}
+	}
+
+	bool LevelHandler::IsCooperativeGame() const
+	{
+		return true;
+	}
+
+	void LevelHandler::RegisterViewports()
+	{
 		// Viewports must be registered in reverse order (registered later = drawn earlier). The scene pass composites
 		// everything to the screen, so it is registered first; the overlay pass must render its UI texture before the
 		// scene pass reads it (to composite it into the scene buffer, or with a whole-picture rescale shader), so it is
@@ -1588,23 +1675,49 @@ namespace Jazz2
 			_hudUpscalePass.Register();
 		}
 
-		for (std::size_t i = 0; i < _assignedViewports.size(); i++) {
-			Rendering::PlayerViewport& viewport = *_assignedViewports[i];
-			viewport.Register();
-
-			if DEATH_UNLIKELY(_pauseMenu != nullptr) {
-				viewport.UpdateCamera(0.0f);	// Force update camera if game is paused
+		for (auto& viewport : _assignedViewports) {
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+			if (_dynamicSplitscreen != nullptr && !_dynamicSplitscreen->IsRendered(viewport.get())) {
+				continue;
 			}
+#endif
+			viewport->Register();
 		}
 
 		if (_tileMap != nullptr) {
 			_tileMap->OnInitializeViewport();
 		}
+	}
 
-		if DEATH_UNLIKELY(_pauseMenu != nullptr) {
-			_pauseMenu->OnInitializeViewport(_viewSize.X, _viewSize.Y);
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+	bool LevelHandler::ShouldUseDynamicSplitscreen() const
+	{
+		if (_assignedViewports.size() < 2 || _assignedViewports.size() > (std::size_t)Rendering::SplitscreenLayout::MaxViews) {
+			return false;
+		}
+#	if defined(WITH_EDITOR)
+		// Its tools need viewports that are shown whole
+		if (IsEditorPlayTest()) {
+			return false;
+		}
+#	endif
+		switch (PreferencesCache::DynamicSplitscreen) {
+			case DynamicSplitscreenMode::CooperationOnly: return IsCooperativeGame();
+			case DynamicSplitscreenMode::AllGameModes: return true;
+			default: return false;
 		}
 	}
+
+	float LevelHandler::GetMaxDynamicZoom(Vector2i sceneBound) const
+	{
+		return Rendering::DynamicSplitscreen::GetMaxZoom(sceneBound, _maxViewSize, (std::int32_t)_assignedViewports.size());
+	}
+
+	bool LevelHandler::IsPlayerWaiting(Actors::ActorBase* player) const
+	{
+		return (player->_health <= 0 && !player->_renderer.IsDrawEnabled());
+	}
+#endif
 
 	bool LevelHandler::OnConsoleCommand(StringView line)
 	{
@@ -3537,11 +3650,16 @@ namespace Jazz2
 			SmallVector<AABBf, ControlScheme::MaxSupportedPlayers> nearRects;
 			if (!ContentResolver::Get().IsHeadless()) {
 				for (auto& viewport : _assignedViewports) {
+					if (!viewport->IsShown()) {
+						// The same as another one
+						continue;
+					}
 					// `AABB` is the hitbox, which a sprite can overhang, so the rectangle is grown by a tile. That
 					// is still far inside the margin the activation box itself keeps beyond the edge of the view.
-					const Vector2f halfView = viewport->GetGameViewSize() * 0.5f;
+					const Rectf visibleArea = viewport->GetVisibleArea();
+					const Vector2f halfView = visibleArea.GetSize() * 0.5f;
 					const float slack = (float)TileSet::DefaultTileSize;
-					const Vector2f center = viewport->_cameraPos;
+					const Vector2f center = visibleArea.Center();
 					visibleRects.emplace_back(center.X - halfView.X - slack, center.Y - halfView.Y - slack,
 						center.X + halfView.X + slack, center.Y + halfView.Y + slack);
 
@@ -3780,7 +3898,10 @@ namespace Jazz2
 		playerZones.reserve(playerCount);
 		for (std::size_t i = 0; i < playerCount; i++) {
 			auto& viewport = _assignedViewports[i];
-			Rectf cullingRect = viewport->_view->GetCullingRect();
+			if (!viewport->IsShown()) {
+				continue;
+			}
+			Rectf cullingRect = (viewport->IsInCell() ? viewport->GetVisibleArea() : viewport->_view->GetCullingRect());
 			if (!viewport->IsFreeCamera() && viewport->GetCameraScale() > 1.0f) {
 				// Where the view ends up after it eased to its own size, so the weather is already there
 				Vector2f center = cullingRect.Center();
@@ -4102,7 +4223,7 @@ namespace Jazz2
 			Rendering::PlayerViewport* currentViewport = nullptr;
 			float maxViewWidth = 0.0f;
 			for (auto& viewport : _assignedViewports) {
-				auto size = viewport->GetViewportSize();
+				auto size = viewport->GetUnzoomedViewSize();
 				if (maxViewWidth < size.X) {
 					maxViewWidth = (float)size.X;
 				}
@@ -4167,6 +4288,12 @@ namespace Jazz2
 		// The view is placed by its center, half of it from there in whole pixels (see PlayerViewport::UpdateCamera())
 		for (auto& viewport : _assignedViewports) {
 			if (viewport->_targetActor == player) {
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+				if (viewport->IsInCell()) {
+					Vector2f size = viewport->GetUnzoomedViewSize().As<float>() * viewport->_cellZoom;
+					return Rectf(viewport->_cameraPos.X - floorf(size.X * 0.5f), viewport->_cameraPos.Y - floorf(size.Y * 0.5f), size.X, size.Y);
+				}
+#endif
 				Vector2f halfWorld = viewport->GetHalfWorldViewSize();
 				Vector2f worldSize = viewport->GetWorldViewSize();
 				return Rectf(viewport->_cameraPos.X - halfWorld.X, viewport->_cameraPos.Y - halfWorld.Y, worldSize.X, worldSize.Y);

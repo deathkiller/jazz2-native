@@ -66,6 +66,11 @@ namespace Jazz2::Editor
 			return _levelTilesGeneration;
 		}
 
+		/** @brief Returns a number that changes with each @ref Invalidate() */
+		std::uint32_t GetGeneration() const {
+			return _generation;
+		}
+
 		/** @brief Hashes bytes by FNV-1a, enough to tell whether they changed */
 		static std::uint64_t HashBytes(const void* data, std::size_t size, std::uint64_t hash = HashSeed);
 
@@ -87,6 +92,8 @@ namespace Jazz2::Editor
 		SmallVector<CachedTileSet, 0> _entries;
 		// Of the tile sets the level stores in itself, counts their changes
 		std::uint32_t _levelTilesGeneration;
+		// The same for those of files
+		std::uint32_t _generation;
 		// Counts the tile sets asked for, so the least recently used can be forgotten
 		std::uint64_t _useCounter;
 

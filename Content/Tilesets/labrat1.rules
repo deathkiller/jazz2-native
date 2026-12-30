@@ -1,0 +1,36 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Ground",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [25]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 27, "tiles": [26]},
+				{"w": 1, "h": 1, "chance": 26, "tiles": [35]},
+				{"w": 1, "h": 1, "chance": 18, "tiles": [36]}
+			],
+			"top": {"n": 4, "r": 2, "depth": 24, "o": 19, "random": 1, "tiles": [2, 5, 2, 6, 16, 15, 14, 16]},
+			"bottom": {"n": 2, "r": 1, "o": 12, "random": 1, "tiles": [54, 55]},
+			"left": {"n": 1, "r": 1, "tiles": [21]},
+			"right": {"n": 1, "r": 1, "tiles": [37]},
+			"corners": {"tiles": [{"i": 3, "f": 1}, 3, 53, 56]},
+			"innerCorners": {"tiles": [{"i": 34, "f": 1}, 34, 0, 0]}
+		},
+		{
+			"name": "Thin Ground",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [25]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 27, "tiles": [26]},
+				{"w": 1, "h": 1, "chance": 26, "tiles": [35]},
+				{"w": 1, "h": 1, "chance": 18, "tiles": [36]}
+			],
+			"top": {"n": 2, "r": 1, "tiles": [163, 179]},
+			"bottom": {"n": 2, "r": 1, "o": 12, "random": 1, "tiles": [54, 55]},
+			"left": {"n": 1, "r": 1, "tiles": [21]},
+			"right": {"n": 1, "r": 1, "tiles": [37]},
+			"corners": {"tiles": [162, 138, 53, 56]}
+		}
+	]
+}

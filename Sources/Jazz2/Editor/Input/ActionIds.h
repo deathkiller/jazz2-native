@@ -44,8 +44,8 @@ namespace Jazz2::Editor
 		constexpr const char* EditPrefabs = "edit.prefabs";
 		constexpr const char* EditFillGround = "edit.fillGround";
 		constexpr const char* EditBeautify = "edit.beautify";
-		constexpr const char* EditBakeGround = "edit.bakeGround";
 		constexpr const char* EditContinueRow = "edit.continueRow";
+		constexpr const char* EditTerrainMaterials = "edit.terrainMaterials";
 		constexpr const char* EditTerrainRules = "edit.terrainRules";
 		constexpr const char* EditSmartRetile = "edit.smartRetile";
 		constexpr const char* EditTraceGround = "edit.traceGround";

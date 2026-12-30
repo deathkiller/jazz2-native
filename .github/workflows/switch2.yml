@@ -22,14 +22,17 @@ jobs:
 
     runs-on: 'ubuntu-latest'
     container:
-      image: devkitpro/devkita64:latest
+      # Contains devkitA64 r29.2 (GCC 15.2), which the libraries below are built with, so nothing has to be installed
+      # from "pkg.devkitpro.org" (it answers 403 to the runners). libounce 20261127 and newer need r30 (GCC 16),
+      # so the image and the libraries have to be updated together.
+      image: devkitpro/devkita64:20260219
       options: --user root
 
     env:
-      # Pinned to the releases the game is tested against. The packages are taken from GitHub instead of the pacman
-      # repository of ounce-devkit, which serves only the newest ones.
-      LIBOUNCE_VERSION: '20261127'
-      LIBOUNCE_SHA256: 5801b39badad7aa0444af3249dc43f84679c4ac61e9da9dcc9abffaad5b35d81
+      # The packages are taken from GitHub instead of the pacman repository of ounce-devkit, which serves only
+      # the newest ones.
+      LIBOUNCE_VERSION: '20261125'
+      LIBOUNCE_SHA256: 79ebce313c921c1bf607a111ca10ce51c876df0c406ecb0494794375227f93bb
       OUNCEVK_VERSION: '20261123.1'
       OUNCEVK_SHA256: c2ee3f72e5d30e745eff5b82efdaeac1ffdcfd590a1cf63bac9ecc6f9507654a
       # Branch "ounce-sdl-3.4"
@@ -44,9 +47,6 @@ jobs:
     - name: 'Install Dependencies'
       shell: bash
       run: |
-        # The libraries are built with a newer devkitA64 than the image has, and libstdc++ can't be older than that
-        dkp-pacman -Sy --noconfirm --needed devkitA64
-
         cd /tmp
         curl -fsSLO https://github.com/OunceBrew/libounce/releases/download/${LIBOUNCE_VERSION}/libounce-${LIBOUNCE_VERSION}-1-any.pkg.tar.zst
         curl -fsSLO https://github.com/OunceBrew/OunceVK/releases/download/${OUNCEVK_VERSION}/ouncevk-${OUNCEVK_VERSION}-1-any.pkg.tar.zst

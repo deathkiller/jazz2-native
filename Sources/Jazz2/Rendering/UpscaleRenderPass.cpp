@@ -152,6 +152,31 @@ namespace Jazz2::Rendering
 #endif
 	}
 
+	Shader* UpscaleRenderPass::GetEdgeRescaleShader()
+	{
+#if !defined(DISABLE_RESCALE_SHADERS)
+		auto& resolver = ContentResolver::Get();
+		switch (PreferencesCache::ActiveRescaleMode & RescaleMode::TypeMask) {
+			case RescaleMode::HQ2x: return resolver.GetShader(PrecompiledShader::ResizeHQ2x);
+			case RescaleMode::_3xBrz: return resolver.GetShader(PrecompiledShader::Resize3xBrz);
+			case RescaleMode::Sabr: return resolver.GetShader(PrecompiledShader::ResizeSabr);
+			case RescaleMode::CleanEdge: return resolver.GetShader(PrecompiledShader::ResizeCleanEdge);
+			default: break;
+		}
+#endif
+		return nullptr;
+	}
+
+	Vector2i UpscaleRenderPass::GetMultipleSize(Vector2i size, Vector2i targetSize)
+	{
+		float widthRatio, heightRatio;
+		float widthFrac = modff((float)targetSize.X / size.X, &widthRatio);
+		float heightFrac = modff((float)targetSize.Y / size.Y, &heightRatio);
+
+		return Vector2i((std::int32_t)(widthFrac > 0.004f ? (size.X * (widthRatio + 1)) : targetSize.X),
+			(std::int32_t)(heightFrac > 0.004f ? (size.Y * (heightRatio + 1)) : targetSize.Y));
+	}
+
 	void UpscaleRenderPass::Initialize(std::int32_t width, std::int32_t height, std::int32_t targetWidth, std::int32_t targetHeight, std::int32_t supersample, bool overlay, bool nativeOutput)
 	{
 		_logicalSize = Vector2i(width, height);
@@ -222,6 +247,22 @@ namespace Jazz2::Rendering
 			// Already at the size it's shown at, there is nothing to resolve
 			useAntialiasing = false;
 		}
+		const bool inputIsRescaled = (_inputIsRescaled && !overlay && !nativeOutput);
+		if (inputIsRescaled) {
+			// As large as the output of the shader would be
+			const Vector2i size = (useAntialiasing ? GetMultipleSize(Vector2i(width, height), Vector2i(targetWidth, targetHeight)) : Vector2i(targetWidth, targetHeight));
+			textureWidth = size.X;
+			textureHeight = size.Y;
+		}
+		bool resolvesSupersampling = (_supersample > 1);
+		Vector2i sourceSize = Vector2i(textureWidth, textureHeight);
+#if !defined(DISABLE_RESCALE_SHADERS)
+		if (resolvesSupersampling && !overlay && !nativeOutput && RescalesWholePicture()) {
+			// Its pattern belongs to the pixels of the output, it would be scaled with them, so it's the same as without supersampling
+			resolvesSupersampling = false;
+			sourceSize = Vector2i(width, height);
+		}
+#endif
 		// An overlay straight on the screen over a scene of another size gets the coverage-keeping rescale/AA variants
 		const bool overlayRescaled = (overlay && HasExtendedView && (targetWidth != width || targetHeight != height));
 		// Backends where the subpass is too expensive resolve supersampling alone with a linear screen pass instead
@@ -231,13 +272,10 @@ namespace Jazz2::Rendering
 		linearResolve = (!overlay && _supersample > 1 && !useAntialiasing &&
 			(PreferencesCache::ActiveRescaleMode & RescaleMode::TypeMask) == RescaleMode::None);
 #endif
-		if ((!overlay || overlayRescaled) && (_supersample > 1 || useAntialiasing) && !linearResolve) {
-			float widthRatio, heightRatio;
-			float widthFrac = modff((float)targetWidth / textureWidth, &widthRatio);
-			float heightFrac = modff((float)targetHeight / textureHeight, &heightRatio);
-
-			std::int32_t requiredWidth = (std::int32_t)(widthFrac > 0.004f ? (textureWidth * (widthRatio + 1)) : targetWidth);
-			std::int32_t requiredHeight = (std::int32_t)(heightFrac > 0.004f ? (textureHeight * (heightRatio + 1)) : targetHeight);
+		if ((!overlay || overlayRescaled) && (resolvesSupersampling || useAntialiasing) && !linearResolve) {
+			const Vector2i requiredSize = GetMultipleSize(sourceSize, Vector2i(targetWidth, targetHeight));
+			std::int32_t requiredWidth = requiredSize.X;
+			std::int32_t requiredHeight = requiredSize.Y;
 
 			if (std::abs(requiredWidth - targetWidth) > 2 || std::abs(requiredHeight - targetHeight) > 2) {
 				// An overlay keeps its coverage through the resolve too
@@ -335,9 +373,8 @@ namespace Jazz2::Rendering
 
 		// Prepare render command
 #if !defined(DISABLE_RESCALE_SHADERS)
-		_resizeAtLogicalScale = false;
 		_resizeReadsOverlay = false;
-		if ((overlay && !overlayRescaled) || nativeOutput) {
+		if ((overlay && !overlayRescaled) || nativeOutput || inputIsRescaled) {
 			// An overlay in the scene buffer is rescaled with the scene, a view of the size of the window needs nothing
 			_resizeShader = nullptr;
 		} else {
@@ -356,26 +393,28 @@ namespace Jazz2::Rendering
 				return resolver.GetShader(_resizeReadsOverlay ? GetWholePictureOverlayShader(rescaleMode) : shader);
 			};
 			switch (rescaleMode) {
-				// Edge-detection scalers derive their sample offsets from the input size; when the scene is supersampled
-				// they must use the logical size, otherwise they operate at the supersampled texel scale (offsets too
-				// small) and the effect comes out far too weak
-				case RescaleMode::HQ2x: _resizeShader = pick(PrecompiledShader::ResizeHQ2x, PrecompiledShader::ResizeHQ2xOverlay); _resizeAtLogicalScale = true; break;
-				case RescaleMode::_3xBrz: _resizeShader = pick(PrecompiledShader::Resize3xBrz, PrecompiledShader::Resize3xBrzOverlay); _resizeAtLogicalScale = true; break;
+				case RescaleMode::HQ2x: _resizeShader = pick(PrecompiledShader::ResizeHQ2x, PrecompiledShader::ResizeHQ2xOverlay); break;
+				case RescaleMode::_3xBrz: _resizeShader = pick(PrecompiledShader::Resize3xBrz, PrecompiledShader::Resize3xBrzOverlay); break;
 				case RescaleMode::CrtScanlines: _resizeShader = pickWhole(PrecompiledShader::ResizeCrtScanlines); break;
 				case RescaleMode::CrtShadowMask: _resizeShader = pickWhole(PrecompiledShader::ResizeCrtShadowMask); break;
 				case RescaleMode::CrtApertureGrille: _resizeShader = pickWhole(PrecompiledShader::ResizeCrtApertureGrille); break;
 				case RescaleMode::Monochrome: _resizeShader = pickWhole(PrecompiledShader::ResizeMonochrome); break;
-				case RescaleMode::Sabr: _resizeShader = pick(PrecompiledShader::ResizeSabr, PrecompiledShader::ResizeSabrOverlay); _resizeAtLogicalScale = true; break;
-				case RescaleMode::CleanEdge: _resizeShader = resolver.GetShader(PrecompiledShader::ResizeCleanEdge); _resizeAtLogicalScale = true; break;
+				case RescaleMode::Sabr: _resizeShader = pick(PrecompiledShader::ResizeSabr, PrecompiledShader::ResizeSabrOverlay); break;
+				case RescaleMode::CleanEdge: _resizeShader = resolver.GetShader(PrecompiledShader::ResizeCleanEdge); break;
 				default: _resizeShader = nullptr; break;
 			}
 
+			// The CRT of Lottes reads a supersampled scene in the middle of its logical pixels, which is in between the real ones
+			const bool betweenPixels = (rescaleMode == RescaleMode::CrtShadowMask || rescaleMode == RescaleMode::CrtApertureGrille);
+			if (betweenPixels && _supersample > 1) {
+				_target->SetMinFiltering(SamplerFilter::Linear);
+				_target->SetMagFiltering(SamplerFilter::Linear);
+			}
 			if (_resizeReadsOverlay) {
 				if (_resizeShader == nullptr) {
 					_resizeReadsOverlay = false;
 				} else {
-					// The CRT of Lottes reads it at the pixels of the scene, in between its own; the others at the pixels of the screen
-					const bool betweenPixels = (rescaleMode == RescaleMode::CrtShadowMask || rescaleMode == RescaleMode::CrtApertureGrille);
+					// And an overlay as well; the others read it at the pixels of the screen
 					_overlayInput->SetMinFiltering(betweenPixels ? SamplerFilter::Linear : SamplerFilter::Nearest);
 					_overlayInput->SetMagFiltering(betweenPixels ? SamplerFilter::Linear : SamplerFilter::Nearest);
 				}
@@ -440,11 +479,9 @@ namespace Jazz2::Rendering
 		auto instanceBlock = _renderCommand.GetMaterial().UniformBlock(Material::InstanceBlockName);
 #if !defined(DISABLE_RESCALE_SHADERS)
 		if (_resizeShader != nullptr) {
-			// TexRectUniformName is reused for the input size that the shader derives its sample offsets from. Edge
-			// detection scalers use the logical size so they operate at the native pixel scale even when the scene
-			// texture is supersampled; others use the actual texture size.
-			Vector2i size = (_resizeAtLogicalScale ? _logicalSize : _target->GetSize());
-			instanceBlock->GetUniform(Material::TexRectUniformName)->SetFloatValue((float)size.X, (float)size.Y, 0.0f, 0.0f);
+			// TexRectUniformName is reused for the input size that the shader derives its sample offsets and its pattern
+			// from. It's the logical size, so the effect is the same also when the scene is supersampled.
+			instanceBlock->GetUniform(Material::TexRectUniformName)->SetFloatValue((float)_logicalSize.X, (float)_logicalSize.Y, 0.0f, 0.0f);
 		} else
 #endif
 		{

@@ -55,22 +55,20 @@ namespace Jazz2::Rendering
 			_legacyQuakeOffset(Vector2f::Zero), _legacyQuakeShown(Vector2f::Zero), _legacyQuakeAccum(1.0f), _centerOnTargetProgress(0.0f),
 			_shakeDuration(0.0f), _cameraEaseProgress(1.0f), _cameraScale(1.0f), _zoomFrom(1.0f), _zoomProgress(1.0f), _zoomHeld(false),
 			_freeCamera(false), _isObserverCamera(false), _cameraFixedX(false), _cameraFixedY(false)
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+			, _isInCell(false), _isCellShown(false), _cellZoom(1.0f), _cellAmbientLight(1.0f)
+#endif
 	{
 		_ambientLight = levelHandler->_defaultAmbientLight;
 		_ambientLightTarget = _ambientLight.W;
 	}
 
-	bool PlayerViewport::Initialize(SceneNode* sceneNode, SceneNode* outputNode, Recti bounds, bool useHalfRes)
+	bool PlayerViewport::Initialize(SceneNode* sceneNode, SceneNode* outputNode, Recti bounds, Vector2i viewSize, bool isInCell)
 	{
 		bool notInitialized = (_view == nullptr);
 
-		std::int32_t w = bounds.W;
-		std::int32_t h = bounds.H;
-
-		if (useHalfRes) {
-			w *= 2;
-			h *= 2;
-		}
+		std::int32_t w = viewSize.X;
+		std::int32_t h = viewSize.Y;
 
 		if (notInitialized) {
 #if !defined(RHI_CAP_POSTPROCESSING)
@@ -155,7 +153,7 @@ namespace Jazz2::Rendering
 			//    is needed - except in zoom-out, where the view texture is twice the size and has to be halved twice.
 			//  - At 25% and below, where the lighting buffer is no finer than the quarter-size level itself, that
 			//    level is dropped as well and the half-size one stands in for it (see CombineRenderer::OnDraw()).
-			const bool downsampleFirst = (useHalfRes || PreferencesCache::LightingResolutionPercent >= 100);
+			const bool downsampleFirst = (w > bounds.W || PreferencesCache::LightingResolutionPercent >= 100);
 			const bool quarterLevel = (PreferencesCache::LightingResolutionPercent > 25);
 			if (downsampleFirst) {
 				_downsamplePass.Initialize(_viewTexture.get(), w / 2, h / 2, Vector2f(0.0f, 0.0f));
@@ -197,9 +195,62 @@ namespace Jazz2::Rendering
 
 		if (notInitialized) {
 			_combineRenderer = std::make_unique<CombineRenderer>(this);
-			_combineRenderer->SetParent(outputNode);
+		}
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		_isInCell = isInCell;
+		_cellBounds = bounds;
+		const bool isRescaled = _levelHandler->_rescalesViews;
+		if (isInCell || isRescaled) {
+			// Combined into a texture of the same size, so all of the passes stay the same whatever the cell is
+			_combineRenderer->SetParent(nullptr);
+			_combineRenderer->Initialize(0, 0, w, h);
+
+			if (_outputView == nullptr) {
+				_outputBuffer = std::make_unique<Texture>(nullptr, Texture::ColorTargetFormat, w, h);
+				_outputCamera = std::make_unique<Camera>();
+				_outputView = std::make_unique<Viewport>(_outputBuffer.get(), Viewport::DepthStencilFormat::None);
+				_outputView->SetRootNode(_combineRenderer.get());
+				_outputView->SetCamera(_outputCamera.get());
+				_outputView->SetClearMode(Viewport::ClearMode::Never);
+			} else {
+				_outputView->RemoveAllTextures();
+				_outputBuffer->Init(nullptr, Texture::ColorTargetFormat, w, h);
+				_outputView->SetTexture(_outputBuffer.get());
+			}
+			_outputCamera->SetOrthoProjection(0.0f, (float)w, 0.0f, (float)h);
+			_outputCamera->SetView(0.0f, 0.0f, 0.0f, 1.0f);
+			_outputBuffer->SetMinFiltering(SamplerFilter::Nearest);
+			_outputBuffer->SetMagFiltering(SamplerFilter::Nearest);
+			_outputBuffer->SetWrap(SamplerWrapping::ClampToEdge);
+
+			if (!isRescaled) {
+				_rescalePass = nullptr;
+				return notInitialized;
+			}
+			if (_rescalePass == nullptr) {
+				_rescalePass = std::make_unique<ViewRescalePass>();
+			}
+			if (isInCell) {
+				// In the pixels of the scene, so the cell only copies it
+				const Vector2f scale = _levelHandler->_upscalePass.GetTargetTexture()->GetSize().As<float>() / _levelHandler->_sceneSize.As<float>();
+				const Vector2i pixelSize = Vector2i(std::max<std::int32_t>((std::int32_t)std::round(bounds.W * scale.X), 1), std::max<std::int32_t>((std::int32_t)std::round(bounds.H * scale.Y), 1));
+				_rescalePass->SetParent(nullptr);
+				_rescalePass->Initialize(_outputBuffer.get(), bounds.GetSize(), pixelSize);
+				UpdateRescaledCell(Rectf(0.0f, 0.0f, 1.0f, 1.0f));
+			} else {
+				_rescalePass->SetParent(outputNode);
+				_rescalePass->Initialize(_outputBuffer.get());
+				_rescalePass->SetDestination(bounds.As<float>());
+			}
+			return notInitialized;
 		}
 
+		_rescalePass = nullptr;
+		_outputView = nullptr;
+		_outputCamera = nullptr;
+		_outputBuffer = nullptr;
+#endif
+		_combineRenderer->SetParent(outputNode);
 		_combineRenderer->Initialize(bounds.X, bounds.Y, bounds.W, bounds.H);
 
 		return notInitialized;
@@ -207,6 +258,15 @@ namespace Jazz2::Rendering
 
 	void PlayerViewport::Register()
 	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		// Drawn as the last ones, in the opposite order
+		if (_rescalePass != nullptr) {
+			_rescalePass->Register();
+		}
+		if (_outputView != nullptr) {
+			Viewport::GetChain().push_back(_outputView.get());
+		}
+#endif
 #if defined(RHI_CAP_POSTPROCESSING)
 		if (PreferencesCache::BlurEffects) {
 			// A pass the chain was shortened by (see Initialize()) is disposed and registers nothing
@@ -263,6 +323,11 @@ namespace Jazz2::Rendering
 
 	Rectf PlayerViewport::GetBounds() const
 	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_outputView != nullptr) {
+			return Rectf((float)_cellBounds.X, (float)_cellBounds.Y, (float)_cellBounds.W, (float)_cellBounds.H);
+		}
+#endif
 		// Scripts ask already while the level is loaded, before the viewport is initialized
 		return (_combineRenderer != nullptr ? _combineRenderer->GetBounds() : Rectf());
 	}
@@ -271,6 +336,81 @@ namespace Jazz2::Rendering
 	{
 		return _hudBounds;
 	}
+
+	Rectf PlayerViewport::GetHudArea() const
+	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_isInCell) {
+			return _cellHudArea;
+		}
+#endif
+		return _hudBounds;
+	}
+
+	Vector2i PlayerViewport::GetUnzoomedViewSize() const
+	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_isInCell) {
+			return _cellBounds.GetSize();
+		}
+#endif
+		return GetViewportSize();
+	}
+
+	Rectf PlayerViewport::GetVisibleArea() const
+	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_isInCell) {
+			return _cellArea;
+		}
+#endif
+		const Vector2f size = GetGameViewSize();
+		return Rectf(_cameraPos.X - size.X * 0.5f, _cameraPos.Y - size.Y * 0.5f, size.X, size.Y);
+	}
+
+	Vector4f PlayerViewport::GetShownAmbientLight() const
+	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_isInCell) {
+			return Vector4f(_ambientLight.X, _ambientLight.Y, _ambientLight.Z, _cellAmbientLight);
+		}
+#endif
+		return _ambientLight;
+	}
+
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+	void PlayerViewport::PlaceCellCamera(Vector2f cameraPos, Vector2f shakeOffset)
+	{
+		_cameraPos = cameraPos + shakeOffset;
+		if (!PreferencesCache::UnalignedViewport) {
+			_cameraPos = Vector2f(floorFast(_cameraPos.X), floorFast(_cameraPos.Y));
+		}
+		ApplyCameraView();
+	}
+
+	const Texture* PlayerViewport::GetCellImage(bool& isRescaled) const
+	{
+		isRescaled = (_rescalePass != nullptr);
+		return (isRescaled ? _rescalePass->GetTarget() : _outputBuffer.get());
+	}
+
+	void PlayerViewport::UpdateRescaledCell(const Rectf& visiblePart)
+	{
+		if (_rescalePass != nullptr) {
+			// All of what is rendered in the zoom of the cells, most of it can be outside
+			const Vector2f size = _cellBounds.GetSize().As<float>();
+			const Vector2f imageSize = _outputBuffer->GetSize().As<float>() / _cellZoom;
+			_rescalePass->SetDestination(Rectf((size.X - imageSize.X) * 0.5f, (size.Y - imageSize.Y) * 0.5f, imageSize.X, imageSize.Y));
+			_rescalePass->SetVisiblePart(visiblePart);
+		}
+	}
+
+	Vector2f PlayerViewport::WorldToHud(Vector2f worldPos) const
+	{
+		const Vector2f shownSize = GetUnzoomedViewSize().As<float>() * _cellZoom;
+		return _hudBounds.Center() + (worldPos - _cameraPos) * _hudBounds.GetSize() / shownSize;
+	}
+#endif
 
 	Vector2i PlayerViewport::GetViewportSize() const
 	{
@@ -529,7 +669,7 @@ namespace Jazz2::Rendering
 			uniform->SetFloatValue(water.RaysBase);
 		}
 		if (auto* uniform = material.Uniform("uAmbientColor")) {
-			uniform->SetFloatVector(_ambientLight.Data());
+			uniform->SetFloatVector(GetShownAmbientLight().Data());
 		}
 		const Vector3f& colorTop = _levelHandler->_waterColorTop;
 		const Vector3f& colorBottom = _levelHandler->_waterColorBottom;
@@ -569,7 +709,7 @@ namespace Jazz2::Rendering
 	void PlayerViewport::OnEndFrame()
 	{
 #if defined(RHI_CAP_POSTPROCESSING)
-		Vector2f light = GetAmbientLightChannels(_ambientLight.W);
+		Vector2f light = GetAmbientLightChannels(GetShownAmbientLight().W);
 		_lightingView->SetClearColor(light.X, light.Y, 0.0f, 1.0f);
 #endif
 	}
@@ -631,6 +771,12 @@ namespace Jazz2::Rendering
 
 		// The position to focus on; the leads and the shake are sized by the view, the bounds by what it shows of the level
 		Vector2i halfView = GetViewportSize() / 2;
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_isInCell) {
+			// The cell can be only a half of the view
+			halfView = GetUnzoomedViewSize() / 4;
+		}
+#endif
 		Vector2f halfWorld = GetHalfWorldViewSize();
 		Vector2f focusPos = _targetActor->GetPos();
 
@@ -713,7 +859,7 @@ namespace Jazz2::Rendering
 			// once it's released. Both the look-ahead and the anchor keep being tracked underneath, so it goes back to
 			// where they are by then, not to where they were when the wheel was opened.
 			bool wheelOpen = false;
-			if (auto* player = runtime_cast<Actors::Player>(_targetActor)) {
+			if (auto* player = runtime_cast<Actors::Player>(_targetActor); player != nullptr && !IsInCell()) {
 				wheelOpen = (_levelHandler->_hud != nullptr && _levelHandler->_hud->IsWeaponWheelOpen(player->GetPlayerIndex()));
 			}
 			if (wheelOpen) {
@@ -820,6 +966,20 @@ namespace Jazz2::Rendering
 			lookAhead.Y += _legacyLookOffset;
 		}
 		float viewCenterY = lerp(_cameraViewCenterY, focusPos.Y, centerOnTarget);
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_isInCell) {
+			// Limited and placed together with the other views, see DynamicSplitscreen::Update()
+			_centerOnTargetOffset = Vector2f::Zero;
+			_cameraFocusPos = Vector2f(focusPos.X + roundFast(lookAhead.X), focusPos.Y + roundFast(viewCenterY - focusPos.Y + lookAhead.Y));
+			if (_cameraFixedX) {
+				_cameraFocusPos.X = _cameraFixedPos.X;
+			}
+			if (_cameraFixedY) {
+				_cameraFocusPos.Y = _cameraFixedPos.Y;
+			}
+			return;
+		}
+#endif
 		const auto alignView = [](float pos) { return (PreferencesCache::UnalignedViewport ? pos : floorFast(pos)); };
 		_centerOnTargetOffset = Vector2f::Zero;
 		Vector2f fixedPos = _viewBounds.Center();
@@ -914,7 +1074,7 @@ namespace Jazz2::Rendering
 	{
 		// Kept as the center of the view. Fixed where it already is, it isn't moved again, which a script that fixes it each
 		// frame relies on to get there; anything else eases from where the camera is now, so both axes can share the easing.
-		Vector2i halfView = GetViewportSize() / 2;
+		Vector2i halfView = GetUnzoomedViewSize() / 2;
 		Vector2f center = (centered ? Vector2f(x, y) : Vector2f(x + float(halfView.X), y + float(halfView.Y)));
 		bool changed = false;
 		if (modeX != CameraOverride::Keep && !(modeX == CameraOverride::Fix && _cameraFixedX && _cameraFixedPos.X == center.X)) {
@@ -1002,6 +1162,16 @@ namespace Jazz2::Rendering
 
 	Vector2f PlayerViewport::GetGameViewSize() const
 	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_isInCell) {
+			// Twice as far as the player can see, who isn't in the center
+			const Vector2f pos = (_targetActor != nullptr ? _targetActor->GetPos() : _cameraPos);
+			const Vector2f size = GetUnzoomedViewSize().As<float>();
+			return (_isCellShown ? Vector2f(
+				std::max(size.X, std::max(pos.X - _cellArea.X, _cellArea.X + _cellArea.W - pos.X) * 2.0f),
+				std::max(size.Y, std::max(pos.Y - _cellArea.Y, _cellArea.Y + _cellArea.H - pos.Y) * 2.0f)) : size);
+		}
+#endif
 		return (_isObserverCamera ? GetViewportSize().As<float>() : GetWorldViewSize());
 	}
 
@@ -1018,6 +1188,6 @@ namespace Jazz2::Rendering
 	bool PlayerViewport::IsSmallView() const
 	{
 		// Only the width: it is what the horizontal lead has to fit in, and the one that shrinks in a narrow view
-		return (GetViewportSize().X <= LevelHandler::DefaultWidth / 2);
+		return (GetUnzoomedViewSize().X <= LevelHandler::DefaultWidth / 2);
 	}
 }

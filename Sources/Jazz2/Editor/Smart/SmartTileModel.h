@@ -134,6 +134,31 @@ namespace Jazz2::Editor
 		/** @brief Returns how many times the levels have a tile below another one */
 		std::uint32_t GetDownPair(const TileRef& up, const TileRef& down) const;
 
+		/** @brief How often the levels have a tile, see @ref GetUsedTiles() */
+		struct TileUsage
+		{
+			/** @brief The tile, possibly flipped */
+			TileRef Tile;
+			/** @brief How many times it's in the sprite layers */
+			std::uint32_t SpriteCount;
+			/** @brief How many times it's in the other layers */
+			std::uint32_t OtherCount;
+		};
+		/** @brief How often the levels have two tiles next to each other, see @ref GetTilePairs() */
+		struct TilePair
+		{
+			/** @brief The tile on the left, or above */
+			TileRef First;
+			/** @brief The tile on the right, or below */
+			TileRef Second;
+			/** @brief How many times */
+			std::uint32_t Count;
+		};
+		/** @brief Returns all tiles the levels have, sorted by the tile */
+		void GetUsedTiles(SmallVectorImpl<TileUsage>& tiles) const;
+		/** @brief Returns all pairs of tiles next to each other, on the right with @p right, otherwise below, sorted by the tiles */
+		void GetTilePairs(bool right, SmallVectorImpl<TilePair>& pairs) const;
+
 		/**
 		 * @brief Suggests tiles for a cell by the tiles around it, the best first
 		 *

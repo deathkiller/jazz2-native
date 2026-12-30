@@ -1,0 +1,75 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Roots",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [867]},
+			"variations": [
+				{"w": 3, "h": 3, "chance": 20, "tiles": [887, 887, 887, 887, 887, 887, 887, 887, 887]},
+				{"w": 2, "h": 2, "chance": 10, "tiles": [887, 887, 887, 887]},
+				{"w": 2, "h": 1, "chance": 3, "tiles": [877, 877]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [887]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [877]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [897]}
+			],
+			"top": {"n": 5, "r": 1, "depth": 20, "o": 11, "random": 1, "tiles": [841, 842, 843, 844, 845]},
+			"bottom": {"n": 5, "r": 1, "o": 17, "random": 1, "tiles": [851, 852, 853, 854, 855]},
+			"left": {"n": 4, "r": 1, "o": 21, "random": 1, "tiles": [866, 876, 886, 896]},
+			"right": {"n": 4, "r": 1, "o": 21, "random": 1, "tiles": [848, 858, 868, 878]},
+			"corners": {"tiles": [840, 889, 0, 0]},
+			"decorations": [
+				{"w": 2, "h": 3, "tiles": [935, 936, 945, 946, 955, 956]},
+				{"w": 2, "h": 3, "tiles": [937, 938, 947, 948, 957, 958]}
+			]
+		},
+		{
+			"name": "House",
+			"angle": 76,
+			"shadow": 20,
+			"fill": {"w": 1, "h": 1, "tiles": [492]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 42, "tiles": [482]},
+				{"w": 1, "h": 1, "chance": 10, "tiles": [493]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [478]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [471]}
+			],
+			"top": {"n": 4, "r": 1, "depth": 8, "o": 11, "random": 1, "tiles": [581, 582, 587, 588]},
+			"left": {"n": 2, "r": 1, "tiles": [150, 160]},
+			"right": {"n": 2, "r": 1, "tiles": [{"i": 150, "f": 1}, {"i": 160, "f": 1}]},
+			"corners": {"tiles": [580, 589, 0, 0]},
+			"outline": 4
+		},
+		{
+			"name": "Wooden Floor",
+			"angle": 76,
+			"shadow": 20,
+			"fill": {"w": 1, "h": 1, "tiles": [492]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 42, "tiles": [482]},
+				{"w": 1, "h": 1, "chance": 10, "tiles": [493]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [478]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [471]}
+			],
+			"top": {"n": 3, "r": 1, "depth": 8, "o": 8, "random": 1, "tiles": [1137, 1138, 1139]},
+			"left": {"n": 2, "r": 1, "tiles": [150, 160]},
+			"right": {"n": 2, "r": 1, "tiles": [{"i": 150, "f": 1}, {"i": 160, "f": 1}]},
+			"outline": 4
+		},
+		{
+			"name": "Room Wall",
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [21]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 28, "tiles": [22]},
+				{"w": 1, "h": 1, "chance": 24, "tiles": [23]},
+				{"w": 2, "h": 1, "chance": 2, "tiles": [32, 33]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [42]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [31]}
+			],
+			"top": {"n": 3, "r": 2, "straight": true, "tiles": [1, 2, 3, 11, 12, 13]},
+			"left": {"n": 2, "r": 1, "straight": true, "random": 1, "tiles": [20, 10]},
+			"outline": 8
+		}
+	]
+}

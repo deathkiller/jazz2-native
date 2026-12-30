@@ -1994,7 +1994,7 @@ AuthRequest GameEventHandler::CreateAuthRequest() const
 #	endif
 
 	// Player character recolor (so other peers see the correct colors)
-	request.FurColor = PreferencesCache::PlayerFurColor;
+	request.FurColor = PreferencesCache::PlayerFurColors[0];
 	return request;
 }
 

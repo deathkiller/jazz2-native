@@ -1,4 +1,5 @@
 ﻿#include "EditorSessionPrivate.h"
+#include "Tools/ToolActions.h"
 
 #if defined(WITH_EDITOR)
 
@@ -12,6 +13,7 @@ namespace Jazz2::Editor
 		_playTest = std::make_unique<PlayTestController>(static_cast<IPlayTestHost&>(*this));
 		_maskOverlay = std::make_unique<MaskOverlay>();
 		_tileLod = std::make_unique<TileLod>(_document, _tileSetData);
+		_terrainPreview = std::make_unique<TerrainPreview>();
 		// The tools only keep the session, they're told about the level once it's open
 		_tools = std::make_unique<ToolManager>(*this);
 		// The panel at the bottom offers what the tool chosen uses, however it's chosen, the hand and the measure leave it
@@ -332,6 +334,9 @@ namespace Jazz2::Editor
 
 	bool EditorSession::Undo()
 	{
+		if (_tools->GetActive()->StepBack()) {
+			return true;
+		}
 		// Also a path clicked point by point, and a handle of the layer being dragged
 		CancelInteractions(true);
 		_tools->GetActive()->Cancel();
@@ -345,6 +350,10 @@ namespace Jazz2::Editor
 
 	bool EditorSession::Redo()
 	{
+		if (!_history->CanRedo()) {
+			// Nothing in progress is lost for it, the stick of a gamepad is easily pressed while it's pushed
+			return false;
+		}
 		CancelInteractions(true);
 		_tools->GetActive()->Cancel();
 		DocumentChanges changes;
@@ -360,7 +369,7 @@ namespace Jazz2::Editor
 		if (changes.IsEmpty()) {
 			return;
 		}
-		if (changes.HasAny(DocumentChangeKind::TileOverrides | DocumentChangeKind::TileSets)) {
+		if (changes.HasAny(DocumentChangeKind::TileOverrides | DocumentChangeKind::TileSets | DocumentChangeKind::LevelTiles)) {
 			// The bytes of a tile set the level stores in itself may have changed in place, see GetTileSetData()
 			_tileSetData.MarkLevelTilesChanged();
 		}
@@ -405,6 +414,8 @@ namespace Jazz2::Editor
 		if (changes.IsEmpty() || _editHandler == nullptr) {
 			return;
 		}
+		// The level can have other tiles where the images were
+		_terrainPreview->Invalidate();
 
 		if (changes.HasAny(DocumentChangeKind::LayerStructure)) {
 			_selection.Clear();
@@ -450,7 +461,7 @@ namespace Jazz2::Editor
 		if (!reload && changes.HasAny(DocumentChangeKind::Palette)) {
 			_editHandler->TileMap()->SetAdditionalPalettes(_document.AdditionalPalettes);
 		}
-		if (!reload && changes.HasAny(DocumentChangeKind::TileOverrides | DocumentChangeKind::Palette)) {
+		if (!reload && changes.HasAny(DocumentChangeKind::TileOverrides | DocumentChangeKind::LevelTiles | DocumentChangeKind::Palette)) {
 			reload = !ApplyTileOverrides(changes.HasAny(DocumentChangeKind::Palette));
 		}
 		if (!reload && changes.HasAny(DocumentChangeKind::LevelProperties)) {
@@ -587,6 +598,15 @@ namespace Jazz2::Editor
 		return _stamp;
 	}
 
+	void EditorSession::GetKeptTiles(SmallVectorImpl<TileRef>& tiles) const
+	{
+		tiles.append(_stamp.Tiles.begin(), _stamp.Tiles.end());
+		tiles.append(_clipboard.Tiles.begin(), _clipboard.Tiles.end());
+		for (const LayeredStamp::Layer& layer : ToolActions::GetLayeredClipboard().Layers) {
+			tiles.append(layer.Tiles.Tiles.begin(), layer.Tiles.Tiles.end());
+		}
+	}
+
 	void EditorSession::SetStamp(TileStamp&& stamp)
 	{
 		// Painting at random stays on for any other tiles
@@ -627,8 +647,26 @@ namespace Jazz2::Editor
 	void EditorSession::PreviewTile(std::int32_t layer, std::int32_t x, std::int32_t y, const TileRef& tile)
 	{
 		if (Tiles::TileMap* tileMap = GetTileMap()) {
-			tileMap->ReplaceLayerTile(layer, x, y, RuntimeSync::MakeLayerTile(_document, tile));
+			tileMap->ReplaceLayerTile(layer, x, y, RuntimeSync::MakeLayerTile(_document, *tileMap, tile));
 		}
+	}
+
+	void EditorSession::BeginImagePreview()
+	{
+		if (Tiles::TileMap* tileMap = GetTileMap()) {
+			_terrainPreview->Begin(_document, *tileMap);
+		}
+	}
+
+	bool EditorSession::PreviewImage(std::int32_t layer, std::int32_t x, std::int32_t y, const TerrainImage& image)
+	{
+		Tiles::TileMap* tileMap = GetTileMap();
+		std::int32_t tileId = (tileMap != nullptr ? _terrainPreview->Put(*tileMap, image) : -1);
+		if (tileId < 0) {
+			return false;
+		}
+		tileMap->ReplaceLayerTile(layer, x, y, Tiles::TileMap::MakeLayerTile(0, std::uint16_t(tileId)));
+		return true;
 	}
 
 	void EditorSession::RevertPreview(std::int32_t layer, const Recti& area)
@@ -1019,6 +1057,7 @@ namespace Jazz2::Editor
 
 		LOGD("Loading the edited level again");
 		_maskOverlay->Invalidate();
+		_terrainPreview->Invalidate();
 		// The new one shows all layers as the document has them
 		_overriddenLayer = -1;
 

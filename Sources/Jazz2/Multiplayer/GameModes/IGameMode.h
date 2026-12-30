@@ -317,6 +317,12 @@ namespace Jazz2::Multiplayer::GameModes
 		virtual void DrawTargetArrow(const Rectf& view, Actors::Player* player, Vector2f targetPos, const Colorf& color) = 0;
 		/** @brief Returns the horizontal distance between the scores of teams at the top of the view */
 		virtual float GetTeamScoreSpacing() const = 0;
+		/**
+			@brief Returns the area the scores of teams are centered at the top of, with everything a mode shows below them
+
+			Empty if they are already shown for another player on the same screen, once is enough for all of them.
+		*/
+		virtual Rectf GetTeamScoreArea(const Rectf& view) const = 0;
 	};
 
 	/**

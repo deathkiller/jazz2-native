@@ -148,7 +148,6 @@ namespace Jazz2::Multiplayer
 		bool IsLocalSession() const override;
 		bool IsServer() const override;
 		std::uint32_t GetPlayerFurColor(const Actors::Player* player, std::uint32_t furColor) const override;
-		bool IsPlayerColorForced(const Actors::Player* player) const override;
 		bool IsPausable() const override;
 		bool IsLedgeClimbEnabled(const Actors::Player* player) const override;
 		bool CanPlayersCollide() const override;
@@ -575,6 +574,7 @@ namespace Jazz2::Multiplayer
 		std::unique_ptr<UI::HUD> CreateHUD() override;
 		ViewportSetup GetViewportSetup(std::int32_t width, std::int32_t height) override;
 		bool CanReleaseViewTransition() const override;
+		bool IsCooperativeGame() const override;
 		Vector2i CalculateMaxWorldViewSize() const override;
 		void SpawnPlayers(const LevelInitialization& levelInit) override;
 		std::shared_ptr<Actors::Player> CreateResumablePlayer(std::int32_t index) override;

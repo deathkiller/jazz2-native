@@ -715,6 +715,8 @@ namespace Jazz2::Scripting
 		void RunNewObjectBehavior(std::int32_t objectId);
 		/** @brief Returns the top left corner of the view of a player on the screen (`jjPLAYER::subscreenX/Y`) */
 		Vector2i GetPlayerSubscreenPosition(Actors::Player* player) const;
+		/** @brief Returns the place of the level in the top left corner of the view of a player (`jjPLAYER::cameraX/Y`) */
+		Vector2f GetPlayerCameraPosition(Actors::Player* player) const;
 		/** @brief Returns the object ID of the boss that's active (`jjPLAYER::boss`), 0 for none */
 		std::int32_t GetActiveBossObjectID();
 		/**
@@ -1129,6 +1131,11 @@ namespace Jazz2::Scripting
 		}
 		/** @brief Called when a part of viewport or HUD is drawn */
 		bool OnDraw(UI::HUD* hud, Actors::Player* player, const Rectf& view, DrawType type);
+		/** @brief Returns `true` if the script draws any part of the HUD, see @ref OnDraw() */
+		bool HasHudHooks() const {
+			return (_onDrawAmmo != nullptr || _onDrawHealth != nullptr || _onDrawLives != nullptr || _onDrawPlayerTimer != nullptr ||
+				_onDrawScore != nullptr || _onDrawGameModeHUD != nullptr);
+		}
 		/** @brief Returns the seconds left on the timer a script started for a player (`jjPLAYER::timerStart()`), `false` if it's stopped */
 		bool GetPlayerTimer(Actors::Player* player, float& secondsLeft, bool& isPaused) const;
 		/** @brief Called when a player dies */

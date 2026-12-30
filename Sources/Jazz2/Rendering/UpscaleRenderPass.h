@@ -114,7 +114,7 @@ namespace Jazz2::Rendering
 
 		/** @brief Creates a new instance */
 		UpscaleRenderPass()
-			: _supersample(1), _resizeAtLogicalScale(false), _resizeReadsOverlay(false), _overlayInput(nullptr)
+			: _supersample(1), _inputIsRescaled(false), _resizeReadsOverlay(false), _overlayInput(nullptr)
 #if !defined(DISABLE_RESCALE_SHADERS)
 				, _resizeShader(nullptr)
 #endif
@@ -192,6 +192,15 @@ namespace Jazz2::Rendering
 		 * texture is drawn before the scene pass reads it.
 		 */
 		void SetOverlayInput(Texture* texture);
+		/**
+		 * @brief Sets whether the scene is already rescaled to the resolution of the output, before @ref Initialize()
+		 *
+		 * The scene is then still drawn in the same coordinates, but into an image as large as the output of the rescale
+		 * shader, which was applied to its parts one by one, see @ref ViewRescalePass.
+		 */
+		void SetInputRescaled(bool value) {
+			_inputIsRescaled = value;
+		}
 
 		/**
 		 * @brief Returns `true` if the active rescale shader changes the whole picture (CRT, Monochrome)
@@ -199,6 +208,8 @@ namespace Jazz2::Rendering
 		 * An overlay of another size can't be shown through it on its own without seams, see @ref SetOverlayInput().
 		 */
 		static bool RescalesWholePicture();
+		/** @brief Returns the active rescale shader if it detects edges between the pixels of the game, otherwise `nullptr` */
+		static Shader* GetEdgeRescaleShader();
 
 		bool OnDraw(RenderQueue& renderQueue) override;
 
@@ -275,12 +286,16 @@ namespace Jazz2::Rendering
 #endif
 
 	private:
-		bool _resizeAtLogicalScale;			// Edge-detection rescale shaders (HQ2x/3xBRZ/SABR) sample at the logical, not supersampled, scale
+		bool _inputIsRescaled;				// The scene is drawn at the resolution of the output (SetInputRescaled())
 		bool _resizeReadsOverlay;			// The rescale shader composites _overlayInput over the scene itself
 		Texture* _overlayInput;				// Overlay of another size shown over the scene (SetOverlayInput())
 		std::unique_ptr<SceneNode> _node;	// Input scene root that the rest of the rendering attaches to (GetNode())
 		Vector2i _logicalSize;				// Logical coordinate space the scene is drawn in (GetViewSize())
 		Vector2f _targetSize;				// Size this pass renders to: the window, or the antialiasing intermediate when active
+
+		// Returns the smallest integer multiple of the size that isn't smaller than the target
+		static Vector2i GetMultipleSize(Vector2i size, Vector2i targetSize);
+
 #if !defined(DISABLE_RESCALE_SHADERS)
 		Shader* _resizeShader;
 #endif

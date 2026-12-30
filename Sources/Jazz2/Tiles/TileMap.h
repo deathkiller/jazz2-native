@@ -729,6 +729,21 @@ namespace Jazz2::Tiles
 		 * `false` if @p tileId isn't below 4096. Animated tiles are moved behind them as in @ref AppendTileSet().
 		 */
 		bool AppendBlankTiles(std::int32_t tileId);
+		/**
+		 * @brief Makes sure there are at least @p count tiles, transparent ones are added after the last tile set
+		 *
+		 * Unlike with @ref AppendBlankTiles(), the animated tiles stay where they are, so the tiles have to fit before
+		 * them, `false` is returned if they don't. The level editor shows tiles this way that the level gets while it's
+		 * edited, without loading it again.
+		 */
+		bool EnsureTileCount(std::int32_t count, bool indexed);
+		/**
+		 * @brief Moves the animated tiles so their tile IDs start at @p firstId, which can only be higher than where they are
+		 *
+		 * Tiles of all layers follow them. Returns `false` if there aren't enough tile IDs. The level editor makes room this
+		 * way for tiles it only shows for a while, the level itself stays as it is.
+		 */
+		bool MoveAnimatedTiles(std::int32_t firstId);
 		/** @brief Reads the next layer of a level (its description and tiles) and adds it */
 		void LoadLayer(Formats::LevelReader& reader);
 		/**

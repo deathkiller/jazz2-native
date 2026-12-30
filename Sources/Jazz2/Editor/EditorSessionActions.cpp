@@ -73,7 +73,7 @@ namespace Jazz2::Editor
 		{
 			auto& undo = a.Add(ActionIds::EditUndo, _x("editor", "Undo"), EditorIcon::Undo, [this]() { Undo(); });
 			undo.Key = { Keys::Z, KeyMod::Ctrl };
-			undo.IsEnabled = [this]() { return _history->CanUndo(); };
+			undo.IsEnabled = [this]() { return (_history->CanUndo() || _tools->GetActive()->IsBusy()); };
 			auto& redo = a.Add(ActionIds::EditRedo, _x("editor", "Redo"), EditorIcon::Redo, [this]() { Redo(); });
 			redo.Key = { Keys::Y, KeyMod::Ctrl };
 			redo.AlternateKey = { Keys::Z, KeyMod::Ctrl | KeyMod::Shift };
@@ -131,13 +131,15 @@ namespace Jazz2::Editor
 		a.Add(ActionIds::EditPrefabs, _x("editor", "Prefabs"), EditorIcon::Tiles, [this]() { ShowPrefabsDialog(*this); });
 		a.Add(ActionIds::EditFillGround, _x("editor", "Fill Selection with Ground"), EditorIcon::Fill, [this]() { FillSelectionWithGround(*this); });
 		a.Add(ActionIds::EditBeautify, _x("editor", "Beautify Selection"), EditorIcon::SmartBrush, [this]() { BeautifySelection(*this); });
-		a.Add(ActionIds::EditBakeGround, _x("editor", "Make Tiles Along Ground Line"), EditorIcon::Slope, [this]() { BakeGroundLine(); });
 		a.Add(ActionIds::EditContinueRow, _x("editor", "Continue Row by Suggestions"), EditorIcon::SmartBrush, [this]() { ContinueRow(); }).Key = { Keys::Right, KeyMod::Ctrl | KeyMod::Shift };
+		// TRANSLATORS: Menu item in the Edit menu, opens the graphics the terrain tool can draw with
+		a.Add(ActionIds::EditTerrainMaterials, _x("editor", "Terrain Materials"), EditorIcon::Settings, [this]() { ShowTerrainMaterialsDialog(*this); });
 		// TRANSLATORS: Menu item in the Edit menu, opens the rules of which tiles go next to which for the smart tools
 		a.Add(ActionIds::EditTerrainRules, _x("editor", "Terrain Rules"), EditorIcon::SmartBrush, [this]() { ShowTerrainRulesDialog(*this); });
 		a.Add(ActionIds::EditSmartRetile, _x("editor", "Choose Tiles by Their Neighbors"), EditorIcon::SmartBrush, [this]() { RetileSelection(); });
-		a.Add(ActionIds::EditTraceGround, _x("editor", "Make Ground Line from Selection"), EditorIcon::Slope, [this]() {
-			if (GroundLineTool::TraceSelection(*this)) {
+		// TRANSLATORS: Menu item in the Edit menu, the selected ground can be changed by its outline with the terrain tool then
+		a.Add(ActionIds::EditTraceGround, _x("editor", "Make Terrain from Selection"), EditorIcon::Slope, [this]() {
+			if (static_cast<TerrainTool*>(_tools->Get(EditorToolType::Ground))->TraceSelection()) {
 				_tools->SetActive(EditorToolType::Ground);
 			}
 		});
@@ -219,7 +221,7 @@ namespace Jazz2::Editor
 			{ ActionIds::ToolMeasure, _x("editor", "Measure"), EditorIcon::Measure, Keys::U, EditorToolType::Measure },
 			{ ActionIds::ToolPath, _x("editor", "Events Along Path"), EditorIcon::EventPath, Keys::K, EditorToolType::Path },
 			{ ActionIds::ToolSmart, _x("editor", "Smart Brush"), EditorIcon::SmartBrush, Keys::T, EditorToolType::Smart },
-			{ ActionIds::ToolGround, _x("editor", "Ground Line"), EditorIcon::Slope, Keys::P, EditorToolType::Ground },
+			{ ActionIds::ToolGround, _x("editor", "Terrain"), EditorIcon::Slope, Keys::P, EditorToolType::Ground },
 		};
 		for (const ToolInfo& info : Tools) {
 			EditorToolType type = info.Type;

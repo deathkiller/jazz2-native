@@ -1,9 +1,9 @@
-#include "CommandArchive.h"
+﻿#include "CommandArchive.h"
 
 #if defined(WITH_EDITOR)
 
 #include "Commands.h"
-#include "TerrainSplines.h"
+#include "TerrainShapes.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -19,7 +19,8 @@ namespace Jazz2::Editor
 		// 3 --- a change of many tiles is stored compressed, as it's kept in memory
 		// 4 --- a change of the events off the grid is stored as the runs of them it changes, not as both lists
 		// 5 --- an addition or a removal of a layer keeps the settings of the level before and after it (the layer of the water)
-		constexpr std::uint8_t Version = 5;
+		// 6 --- terrain is changed with the tiles made for it
+		constexpr std::uint8_t Version = 6;
 		// Commands nested deeper than this are damaged, a transaction holds commands, not other transactions so deep
 		constexpr std::int32_t MaxDepth = 16;
 		// Deflate makes about 1032 bytes of a byte at most, a buffer said to be larger is damaged
@@ -41,7 +42,7 @@ namespace Jazz2::Editor
 			SetTileOverride,
 			SetLevelPalette,
 			SetLevelTiles,
-			SetTerrainSplines,
+			SetTerrain,
 			Transaction,
 			// Added later, so the values before stay those of stored histories
 			SetLayerTexture,
@@ -221,6 +222,28 @@ namespace Jazz2::Editor
 		bool _failed;
 	};
 
+	void CommandArchive::WriteExtraTileSet(Writer& w, const Formats::ExtraTileSetRecord& tileSet)
+	{
+		w.Value(tileSet.Flags);
+		w.Text(tileSet.Name);
+		w.Value(tileSet.Offset);
+		w.Value(tileSet.Count);
+		w.Bytes(tileSet.Remapping, sizeof(tileSet.Remapping));
+		w.Value(tileSet.AlternatePalette);
+		w.Blob(tileSet.Data);
+	}
+
+	void CommandArchive::ReadExtraTileSet(Reader& r, Formats::ExtraTileSetRecord& tileSet)
+	{
+		tileSet.Flags = (r.Value<std::uint8_t>() & Formats::ExtraTileSetRecord::KnownFlags);
+		tileSet.Name = r.Text();
+		tileSet.Offset = r.Value<std::uint16_t>();
+		tileSet.Count = r.Value<std::uint16_t>();
+		r.Bytes(tileSet.Remapping, sizeof(tileSet.Remapping));
+		tileSet.AlternatePalette = r.Value<std::uint8_t>();
+		r.Blob(tileSet.Data);
+	}
+
 	void CommandArchive::WriteBuffer(Writer& w, const CompressedBuffer& buffer)
 	{
 		w.VarUint(buffer._originalSize);
@@ -367,9 +390,9 @@ namespace Jazz2::Editor
 			w.Value(c->_index);
 			w.Value<std::uint8_t>(c->_insert ? 1 : 0);
 			WriteBuffer(w, c->_layer);
-			w.Blob(c->_oldSplines);
-			w.Blob(c->_newSplines);
-			w.Value<std::uint8_t>(c->_hasNewSplines ? 1 : 0);
+			w.Blob(c->_oldTerrain);
+			w.Blob(c->_newTerrain);
+			w.Value<std::uint8_t>(c->_hasNewTerrain ? 1 : 0);
 			w.Blob(c->_oldSettings);
 			w.Blob(c->_newSettings);
 			return true;
@@ -463,11 +486,18 @@ namespace Jazz2::Editor
 			w.Value(c->_flags);
 			return true;
 		}
-		if (auto* c = runtime_cast<SetTerrainSplinesCommand>(&command)) {
-			w.Value(CommandType::SetTerrainSplines);
+		if (auto* c = runtime_cast<SetTerrainCommand>(&command)) {
+			w.Value(CommandType::SetTerrain);
 			w.Text(c->_name);
 			w.Blob(c->_oldData);
 			w.Blob(c->_newData);
+			w.Value(c->_slot);
+			w.Value<std::uint8_t>(c->_hasLevelTiles ? 1 : 0);
+			if (c->_hasLevelTiles) {
+				WriteExtraTileSet(w, c->_levelTiles);
+			}
+			w.Array<std::uint16_t>(c->_diffuseIds);
+			w.Array<std::uint16_t>(c->_maskIds);
 			w.Value<std::uint8_t>(c->_tiles != nullptr ? 1 : 0);
 			return (c->_tiles == nullptr || WriteCommand(w, *c->_tiles));
 		}
@@ -579,9 +609,9 @@ namespace Jazz2::Editor
 				if (!ReadBuffer(r, command->_layer) || (r.IdRemap != nullptr && !DocumentSnapshot::RemapLayerId(command->_layer, *r.IdRemap))) {
 					return nullptr;
 				}
-				r.Blob(command->_oldSplines);
-				r.Blob(command->_newSplines);
-				command->_hasNewSplines = (r.Value<std::uint8_t>() != 0);
+				r.Blob(command->_oldTerrain);
+				r.Blob(command->_newTerrain);
+				command->_hasNewTerrain = (r.Value<std::uint8_t>() != 0);
 				r.Blob(command->_oldSettings);
 				r.Blob(command->_newSettings);
 				return (r.IsValid() ? Death::move(command) : nullptr);
@@ -719,10 +749,17 @@ namespace Jazz2::Editor
 				command->_flags = flags;
 				return command;
 			}
-			case CommandType::SetTerrainSplines: {
-				std::unique_ptr<SetTerrainSplinesCommand> command(new SetTerrainSplinesCommand(Death::move(name)));
+			case CommandType::SetTerrain: {
+				std::unique_ptr<SetTerrainCommand> command(new SetTerrainCommand(Death::move(name)));
 				r.Blob(command->_oldData);
 				r.Blob(command->_newData);
+				command->_slot = r.Value<std::int32_t>();
+				command->_hasLevelTiles = (r.Value<std::uint8_t>() != 0);
+				if (command->_hasLevelTiles) {
+					ReadExtraTileSet(r, command->_levelTiles);
+				}
+				r.Array(command->_diffuseIds);
+				r.Array(command->_maskIds);
 				bool hasTiles = (r.Value<std::uint8_t>() != 0);
 				if (!r.IsValid()) {
 					return nullptr;

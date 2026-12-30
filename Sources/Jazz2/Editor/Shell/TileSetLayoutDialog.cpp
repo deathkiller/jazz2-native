@@ -442,6 +442,37 @@ namespace Jazz2::Editor
 				}
 			}
 
+			// The tiles of the parts of a material of terrain, a removed one is empty, so the others stay where they are
+			auto remapPart = [&](JsonValue* part) {
+				JsonValue* tiles = (part != nullptr ? part->Find("tiles"_s) : nullptr);
+				if (tiles == nullptr) {
+					return;
+				}
+				for (JsonValue& tile : tiles->GetElements()) {
+					if (!tile.IsObject() || !isTarget(tile, "s"_s)) {
+						continue;
+					}
+					std::uint32_t index = tile.GetUInt32("i"_s, 0);
+					std::int32_t newPosition = std::max<std::int32_t>(remapIndex(index), 0);
+					if (std::uint32_t(newPosition) != index) {
+						tile.Set("i"_s, newPosition);
+						changed = true;
+					}
+				}
+			};
+			if (JsonValue* materials = doc.Find("materials"_s)) {
+				for (JsonValue& material : materials->GetElements()) {
+					for (StringView part : { "fill"_s, "top"_s, "bottom"_s, "left"_s, "right"_s, "corners"_s, "ground"_s }) {
+						remapPart(material.Find(part));
+					}
+					if (JsonValue* decorations = material.Find("decorations"_s)) {
+						for (JsonValue& decoration : decorations->GetElements()) {
+							remapPart(&decoration);
+						}
+					}
+				}
+			}
+
 			// The tiles of a prefab, of its own layer and of the other layers it has
 			auto remapTiles = [&](JsonValue* tiles) {
 				if (tiles == nullptr) {
@@ -1043,6 +1074,14 @@ namespace Jazz2::Editor
 			for (JsonElement terrain : rules["terrains"_s].GetElements()) {
 				for (JsonMember pattern : terrain["patterns"_s].GetMembers()) {
 					markTiles(pattern.Value, "s"_s);
+				}
+			}
+			for (JsonElement material : rules["materials"_s].GetElements()) {
+				for (StringView part : { "fill"_s, "top"_s, "bottom"_s, "left"_s, "right"_s, "corners"_s, "ground"_s }) {
+					markTiles(material[part]["tiles"_s], "s"_s);
+				}
+				for (JsonElement decoration : material["decorations"_s].GetElements()) {
+					markTiles(decoration["tiles"_s], "s"_s);
 				}
 			}
 			// The tiles of a prefab, of its own layer and of the other layers it has

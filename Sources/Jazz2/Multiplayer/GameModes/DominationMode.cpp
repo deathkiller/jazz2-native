@@ -208,10 +208,11 @@ namespace Jazz2::Multiplayer::GameModes
 				pointCount++;
 			}
 		}
-		if (pointCount > 0) {
+		Rectf scoreArea = hud.GetTeamScoreArea(view);
+		if (pointCount > 0 && scoreArea.W > 0.0f) {
 			constexpr float Spacing = 10.0f;
-			float x = view.X + view.W * 0.5f - Spacing * (pointCount - 1) * 0.5f;
-			float y = view.Y + 26.0f;
+			float x = scoreArea.X + scoreArea.W * 0.5f - Spacing * (pointCount - 1) * 0.5f;
+			float y = scoreArea.Y + 26.0f;
 			// TRANSLATORS: Label of the control points in the HUD in Domination, short for "control points"
 			hud.DrawHudText(GameModeFontType::Small, _("CPs:"), x - 8.0f, y, 1.0f, UI::Alignment::TopRight, UI::Font::DefaultColor, 0.7f, 0.88f);
 			for (const auto& obj : ctx.GetGameModeObjects()) {

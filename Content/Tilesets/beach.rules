@@ -1,0 +1,39 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Sand",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [100]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 6, "tiles": [92]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [96]},
+				{"w": 1, "h": 1, "chance": 3, "tiles": [97]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [112]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [113]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [64]}
+			],
+			"top": {"n": 4, "r": 1, "o": 5, "tiles": [104, 105, 84, 85]},
+			"bottom": {"n": 4, "r": 1, "o": 5, "tiles": [{"i": 104, "f": 2}, {"i": 105, "f": 2}, {"i": 84, "f": 2}, {"i": 85, "f": 2}]},
+			"around": true,
+			"outline": 6
+		},
+		{
+			"name": "Planks",
+			"angle": 76,
+			"fill": {"w": 2, "h": 2, "tiles": [220, 221, 230, 231]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 12, "tiles": [159]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [169]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [179]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [221]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [230]}
+			],
+			"top": {"n": 4, "r": 1, "depth": 18, "turned": true, "random": 1, "tiles": [170, 171, 172, 173]},
+			"bottom": {"n": 5, "r": 1, "o": 2, "random": 1, "tiles": [308, 125, 308, 130, 125]},
+			"left": {"n": 3, "r": 1, "o": 6, "tiles": [158, 168, 178]},
+			"right": {"n": 3, "r": 1, "o": 6, "tiles": [{"i": 158, "f": 1}, {"i": 168, "f": 1}, {"i": 178, "f": 1}]},
+			"corners": {"tiles": [148, {"i": 148, "f": 1}, 0, 0]}
+		}
+	]
+}

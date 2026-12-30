@@ -1,0 +1,55 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Snow",
+			"angle": 70,
+			"fill": {"w": 1, "h": 1, "tiles": [81]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 13, "tiles": [82]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [90]},
+				{"w": 1, "h": 1, "chance": 14, "tiles": [91]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [92]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [80]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [100]},
+				{"w": 1, "h": 1, "chance": 10, "tiles": [101]},
+				{"w": 1, "h": 1, "chance": 9, "tiles": [102]}
+			],
+			"top": {"n": 3, "r": 2, "depth": 19, "o": 45, "random": 1, "tiles": [47, 47, 47, 57, 106, 57]},
+			"bottom": {"n": 5, "r": 1, "o": 15, "random": 1, "tiles": [110, 111, 112, 115, 116]},
+			"left": {"n": 3, "r": 1, "o": 5, "random": 1, "tiles": [88, 98, 108]},
+			"right": {"n": 5, "r": 1, "o": 5, "random": 1, "tiles": [26, 36, 87, 97, 107]},
+			"corners": {"tiles": [19, 16, 114, 113]},
+			"innerCorners": {"tiles": [56, 59, 0, 0], "upper": [46, 49]},
+			"upperCorners": {"tiles": [9, 6]},
+			"decorations": [
+				{"w": 1, "h": 1, "chance": 35, "tiles": [5]}
+			]
+		},
+		{
+			"name": "Deep Snow",
+			"angle": 70,
+			"fill": {"w": 1, "h": 1, "tiles": [81]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 13, "tiles": [82]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [90]},
+				{"w": 1, "h": 1, "chance": 14, "tiles": [91]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [92]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [80]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [100]},
+				{"w": 1, "h": 1, "chance": 10, "tiles": [101]},
+				{"w": 1, "h": 1, "chance": 9, "tiles": [102]}
+			],
+			"top": {"n": 1, "r": 2, "depth": 51, "o": 13, "tiles": [60, 70]},
+			"bottom": {"n": 5, "r": 1, "o": 15, "random": 1, "tiles": [110, 111, 112, 115, 116]},
+			"left": {"n": 3, "r": 1, "o": 5, "random": 1, "tiles": [88, 98, 108]},
+			"right": {"n": 5, "r": 1, "o": 5, "random": 1, "tiles": [26, 36, 87, 97, 107]},
+			"corners": {"tiles": [0, 180, 114, 113]}
+		},
+		{
+			"name": "Cave",
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [274]}
+		}
+	]
+}

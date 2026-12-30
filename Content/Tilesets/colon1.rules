@@ -1,0 +1,58 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Street",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [293]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 25, "tiles": [{"i": 293, "f": 1}]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [292]}
+			],
+			"top": {"n": 2, "r": 2, "depth": 22, "o": 13, "tiles": [422, 423, 432, 433]},
+			"bottom": {"n": 7, "r": 1, "random": 1, "tiles": [298, 298, 298, 298, 298, 298, 299]},
+			"left": {"n": 3, "r": 1, "o": 4, "random": 1, "tiles": [74, 84, 94]},
+			"right": {"n": 3, "r": 2, "o": 20, "tiles": [79, 89, 99, 78, 88, 98]},
+			"corners": {"tiles": [421, 425, 297, 0]},
+			"innerCorners": {"tiles": [119, 114, 0, 0], "upper": [109, 104]},
+			"lowerCorners": {"tiles": [431, 0]}
+		},
+		{
+			"name": "Sewer",
+			"angle": 76,
+			"shadow": 14,
+			"fill": {"w": 1, "h": 1, "tiles": [527]},
+			"top": {"n": 1, "r": 1, "o": 2, "tiles": [309]},
+			"bottom": {"n": 1, "r": 1, "o": 11, "tiles": [496]},
+			"left": {"n": 1, "r": 1, "clipped": true, "o": 2, "tiles": [148]},
+			"right": {"n": 1, "r": 1, "clipped": true, "o": 2, "tiles": [{"i": 148, "f": 1}]}
+		},
+		{
+			"name": "Sewer Wall",
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [267]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 2, "tiles": [326]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [327]},
+				{"w": 1, "h": 2, "chance": 1, "tiles": [247, 257]}
+			],
+			"outline": 8
+		},
+		{
+			"name": "House Wall",
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [27]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 4, "tiles": [37]}
+			],
+			"bottom": {"n": 1, "r": 1, "tiles": [57]},
+			"left": {"n": 2, "r": 1, "random": 1, "tiles": [30, 40]},
+			"outline": 6
+		},
+		{
+			"name": "Roof",
+			"fill": {"w": 2, "h": 1, "tiles": [241, 242]},
+			"outline": 8
+		}
+	]
+}

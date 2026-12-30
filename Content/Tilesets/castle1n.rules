@@ -1,0 +1,54 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Castle Wall",
+			"angle": 76,
+			"shadow": 16,
+			"fill": {"w": 1, "h": 1, "tiles": [13]},
+			"variations": [
+				{"w": 2, "h": 2, "chance": 4, "tiles": [564, 565, 574, 575]},
+				{"w": 2, "h": 2, "chance": 3, "tiles": [551, 552, 561, 562]},
+				{"w": 2, "h": 1, "chance": 6, "tiles": [24, 25]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [26]},
+				{"w": 1, "h": 1, "chance": 18, "tiles": [14]},
+				{"w": 1, "h": 1, "chance": 18, "tiles": [15]},
+				{"w": 1, "h": 1, "chance": 9, "tiles": [16]},
+				{"w": 1, "h": 1, "chance": 5, "tiles": [{"i": 14, "f": 1}]},
+				{"w": 1, "h": 1, "chance": 5, "tiles": [{"i": 15, "f": 1}]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [{"i": 13, "f": 1}]}
+			],
+			"top": {"n": 4, "r": 1, "o": 6, "random": 2, "tiles": [3, 4, 5, 6]},
+			"bottom": {"n": 4, "r": 1, "straight": true, "random": 2, "tiles": [22, 23, 24, 25]},
+			"left": {"n": 2, "r": 1, "random": 1, "tiles": [81, 21]},
+			"right": {"n": 2, "r": 1, "random": 1, "tiles": [84, 28]},
+			"corners": {"tiles": [71, 74, 21, 28]},
+			"innerCorners": {"tiles": [536, 535, 0, 0]},
+			"outline": 4,
+			"decorations": [
+				{"w": 1, "h": 2, "chance": 18, "tiles": [91, 101]},
+				{"w": 2, "h": 2, "chance": 30, "tiles": [344, 345, 354, 355]}
+			]
+		},
+		{
+			"name": "Dark Wall",
+			"angle": 45,
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [46]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 20, "tiles": [47]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [45]},
+				{"w": 1, "h": 1, "chance": 14, "tiles": [48]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [49]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [55]},
+				{"w": 1, "h": 1, "chance": 6, "tiles": [56]},
+				{"w": 1, "h": 1, "chance": 7, "tiles": [57]},
+				{"w": 1, "h": 1, "chance": 6, "tiles": [58]},
+				{"w": 1, "h": 1, "chance": 5, "tiles": [59]}
+			],
+			"left": {"n": 2, "r": 1, "straight": true, "o": 8, "random": 1, "tiles": [61, 94]},
+			"right": {"n": 3, "r": 1, "straight": true, "o": 8, "random": 1, "tiles": [99, 89, 64]},
+			"outline": 7
+		}
+	]
+}

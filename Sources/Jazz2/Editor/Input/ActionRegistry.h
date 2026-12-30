@@ -178,7 +178,6 @@ namespace Jazz2::Editor
 		 *
 		 * The file has an object of action identifiers. Each has the shortcut as text, such as `"Ctrl+Shift+Z"` or `"Mouse 4"`, or
 		 * `null` for no shortcut, or an object of `"Key"` and `"Alternate"` if the other shortcut differs too.
-		 * The form of older versions, `[key, modifiers]` with the key as a number of @ref Keys, is still read.
 		 * Actions not in it keep their defaults, a shortcut that can't be read is left out with a warning.
 		 */
 		bool LoadOverrides(StringView path);

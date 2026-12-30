@@ -385,7 +385,7 @@ namespace Jazz2::Editor
 		}
 		ActionRegistry& actions = _context.GetActions();
 		SmallVector<MenuEntry, 0> entries;
-		for (const char* id : { ActionIds::ToolBrush, ActionIds::ToolEraser, ActionIds::ToolRectangle, ActionIds::ToolFill, ActionIds::ToolSmart, ActionIds::ToolEyedropper,
+		for (const char* id : { ActionIds::ToolBrush, ActionIds::ToolEraser, ActionIds::ToolRectangle, ActionIds::ToolFill, ActionIds::ToolSmart, ActionIds::ToolGround, ActionIds::ToolEyedropper,
 			ActionIds::ToolSelect, ActionIds::ToolEvent, ActionIds::ToolHand, ActionIds::EditUndo, ActionIds::EditRedo }) {
 			if (EditorAction* action = actions.Find(id)) {
 				entries.push_back(MakeMenuEntry(*action));
@@ -420,6 +420,7 @@ namespace Jazz2::Editor
 			return;
 		}
 		_inputModality = modality;
+		_gamepadCornerTool = nullptr;
 		if (Surface* surface = _context.GetSurface()) {
 			// Tooltips by holding a finger still and lists scrolled by dragging them
 			surface->TouchInput = (modality == InputModality::Touch);
@@ -509,6 +510,7 @@ namespace Jazz2::Editor
 		if (push > 0.0f) {
 			_gamepadCursorHold = std::min(_gamepadCursorHold + timeMult, GamepadBoostFrames);
 			float boost = 1.0f + (GamepadMaxBoost - 1.0f) * (_gamepadCursorHold / GamepadBoostFrames);
+			_gamepadCornerTool = nullptr;
 			cursor += leftStick * (GamepadCursorSpeed * scale * speedFactor * push * boost * timeMult);
 		} else {
 			_gamepadCursorHold = 0.0f;
@@ -562,8 +564,10 @@ namespace Jazz2::Editor
 			}
 			if (move) {
 				LayerView view = _context.GetLayerView(_context.GetCurrentLayer());
-				Rectf cell = view.CellToScreen(view.WorldToCell(view.ScreenToWorld(cursor)) + step);
-				cursor = Vector2f(cell.X + cell.W * 0.5f, cell.Y + cell.H * 0.5f);
+				Vector2f world = view.ScreenToWorld(cursor), corner;
+				Rectf cell = view.CellToScreen(view.WorldToCell(world) + step);
+				_gamepadCornerTool = (tools.GetActive()->GetPadPosition(world, step, corner) ? tools.GetActive() : nullptr);
+				cursor = (_gamepadCornerTool != nullptr ? view.WorldToScreen(corner) : Vector2f(cell.X + cell.W * 0.5f, cell.Y + cell.H * 0.5f));
 				// The view follows a cursor that left it
 				Rectf viewRect = _host.GetViewRect();
 				Vector2f follow;
@@ -602,6 +606,7 @@ namespace Jazz2::Editor
 		if (rightStick.Length() > 0.0f && !scrolled) {
 			_gamepadPanHold = std::min(_gamepadPanHold + timeMult, GamepadBoostFrames);
 			float boost = 1.0f + (GamepadMaxBoost - 1.0f) * (_gamepadPanHold / GamepadBoostFrames);
+			_gamepadCornerTool = nullptr;
 			camera.PanBy(rightStick * (GamepadPanSpeed * scale * speedFactor * rightStick.Length() * boost * timeMult));
 			cursorMoved = true;
 		} else {
@@ -622,12 +627,27 @@ namespace Jazz2::Editor
 		if (wasReleased(ButtonName::A)) {
 			PointerUp(_gamepadCursor, MouseButton::Left);
 		}
+		// B while A is held takes back what it's in the middle of, as Esc does
+		auto isToolHeld = [&]() { return (_toolPointerDown && isHeld(ButtonName::A) && !_gamepadPicking); };
+		auto takeBack = [&]() {
+			if (tools.GetActive()->StepBack()) {
+				_toolPointerDown = false;
+			} else {
+				CancelToolStroke();
+			}
+		};
 		if (wasPressed(ButtonName::B)) {
-			if (surface.HasOverlays()) {
+			Element* hover = surface.GetHover();
+			if (isToolHeld() && !_gamepadStickWithB) {
+				takeBack();
+			} else if (surface.HasOverlays() && (hover == nullptr || !hover->UsesRightButton(_gamepadCursor))) {
 				KeyboardEvent escape;
 				escape.Sym = Keys::Escape;
 				escape.Mod = 0;
-				surface.OnKeyPressed(escape);
+				if (!surface.OnKeyPressed(escape)) {
+					// Only windows that aren't used now are open, the level under the cursor gets it
+					PointerDown(_gamepadCursor, MouseButton::Right);
+				}
 			} else if (!_gamepadStickWithB) {
 				PointerDown(_gamepadCursor, MouseButton::Right);
 			}
@@ -636,7 +656,9 @@ namespace Jazz2::Editor
 			if (_gamepadStickWithB) {
 				// A click of the right button, unless the stick was moved
 				_gamepadStickWithB = false;
-				if (!_gamepadStickWithBMoved) {
+				if (!_gamepadStickWithBMoved && isToolHeld()) {
+					takeBack();
+				} else if (!_gamepadStickWithBMoved) {
 					PointerDown(_gamepadCursor, MouseButton::Right);
 					PointerUp(_gamepadCursor, MouseButton::Right);
 				}
@@ -693,9 +715,9 @@ namespace Jazz2::Editor
 				_radialMenu->Confirm();
 			} else if (_gamepadYTime < RadialHoldFrames) {
 				static const char* const ToolCycle[] = { ActionIds::ToolBrush, ActionIds::ToolEraser, ActionIds::ToolRectangle, ActionIds::ToolFill,
-					ActionIds::ToolSelect, ActionIds::ToolEvent, ActionIds::ToolHand };
+					ActionIds::ToolGround, ActionIds::ToolSelect, ActionIds::ToolEvent, ActionIds::ToolHand };
 				static const EditorToolType ToolCycleTypes[] = { EditorToolType::Brush, EditorToolType::Eraser, EditorToolType::Rectangle,
-					EditorToolType::Fill, EditorToolType::Select, EditorToolType::Event, EditorToolType::Hand };
+					EditorToolType::Fill, EditorToolType::Ground, EditorToolType::Select, EditorToolType::Event, EditorToolType::Hand };
 				std::int32_t current = -1;
 				for (std::int32_t i = 0; i < std::int32_t(arraySize(ToolCycleTypes)); i++) {
 					if (ToolCycleTypes[i] == tools.GetChosenType()) {
@@ -951,7 +973,7 @@ namespace Jazz2::Editor
 		ToolPointer pointer;
 		pointer.Screen = pos;
 		pointer.Button = button;
-		pointer.Modifiers = _modifiers;
+		pointer.Modifiers = _modifiers | (_gamepadCornerTool != nullptr && _gamepadCornerTool == _context.GetTools().GetActive() ? KeyMod::Ctrl : 0);
 		LayerView view = _context.GetLayerView(_context.GetCurrentLayer());
 		pointer.World = view.ScreenToWorld(pos);
 		pointer.Cell = view.WorldToCell(pointer.World);

@@ -2,7 +2,7 @@
 
 #if defined(WITH_EDITOR)
 
-#include "TerrainSplines.h"
+#include "TerrainShapes.h"
 
 #include <algorithm>
 #include <climits>
@@ -45,10 +45,10 @@ namespace Jazz2::Editor
 			changes.truncate(target);
 		}
 
-		void GetLevelSettingsData(const LevelDocument& document, SmallVectorImpl<std::uint8_t>& data)
+		void GetChunkData(const LevelDocument& document, std::uint32_t tag, SmallVectorImpl<std::uint8_t>& data)
 		{
 			data.clear();
-			if (const Formats::ChunkRecord* chunk = document.FindChunk(Formats::LevelSettingsChunk::Tag)) {
+			if (const Formats::ChunkRecord* chunk = document.FindChunk(tag)) {
 				data.append(chunk->Data.begin(), chunk->Data.end());
 			}
 		}
@@ -425,7 +425,7 @@ namespace Jazz2::Editor
 		document.Layers.erase(document.Layers.begin() + from);
 		document.Layers.insert(document.Layers.begin() + to, Death::move(layer));
 
-		// Ground lines stay on their layers, a move is undone by the opposite move, so nothing of them is lost
+		// Terrain stays on its layer, a move is undone by the opposite move, so nothing of them is lost
 		SmallVector<std::int32_t, 16> order;
 		for (std::int32_t i = 0; i < count; i++) {
 			order.push_back(i);
@@ -438,7 +438,7 @@ namespace Jazz2::Editor
 		for (std::int32_t i = 0; i < count; i++) {
 			newIndices[std::size_t(order[i])] = i;
 		}
-		TerrainSpline::RemapLayers(document, newIndices);
+		TerrainData::RemapLayers(document, newIndices);
 		document.RemapLevelSettingsLayers(newIndices);
 
 		// Told as a move, so the shown level can move its layers too instead of being loaded again
@@ -457,7 +457,7 @@ namespace Jazz2::Editor
 	}
 
 	InsertLayerCommand::InsertLayerCommand(String name, std::int32_t index, bool insert)
-		: _name(Death::move(name)), _index(index), _insert(insert), _hasNewSplines(false)
+		: _name(Death::move(name)), _index(index), _insert(insert), _hasNewTerrain(false)
 	{
 	}
 
@@ -465,8 +465,8 @@ namespace Jazz2::Editor
 	{
 		std::unique_ptr<InsertLayerCommand> command(new InsertLayerCommand(Death::move(name), index, true));
 		DocumentSnapshot::CompressLayer(layer, command->_layer);
-		TerrainSpline::GetChunkData(document, command->_oldSplines);
-		GetLevelSettingsData(document, command->_oldSettings);
+		GetChunkData(document, TerrainData::Chunk, command->_oldTerrain);
+		GetChunkData(document, Formats::LevelSettingsChunk::Tag, command->_oldSettings);
 		return command;
 	}
 
@@ -474,22 +474,22 @@ namespace Jazz2::Editor
 	{
 		std::unique_ptr<InsertLayerCommand> command(new InsertLayerCommand(Death::move(name), index, false));
 		// The layer is taken when it's removed
-		TerrainSpline::GetChunkData(document, command->_oldSplines);
-		GetLevelSettingsData(document, command->_oldSettings);
+		GetChunkData(document, TerrainData::Chunk, command->_oldTerrain);
+		GetChunkData(document, Formats::LevelSettingsChunk::Tag, command->_oldSettings);
 		return command;
 	}
 
 	void InsertLayerCommand::Do(LevelDocument& document, DocumentChanges& changes)
 	{
-		// The ground lines stay as they are if no layer came or went
+		// The terrain stays as it is if no layer came or went
 		if (!(_insert ? Insert(document, changes) : Erase(document, changes))) {
 			return;
 		}
-		if (_hasNewSplines) {
-			TerrainSpline::SetChunkData(document, _newSplines);
+		if (_hasNewTerrain) {
+			document.SetChunk(TerrainData::Chunk, _newTerrain);
 			document.SetChunk(Formats::LevelSettingsChunk::Tag, _newSettings);
 		} else {
-			// The ground lines of the layers after it follow them, those of a removed layer are gone with it
+			// The terrain of the layers after it follows them, that of a removed layer is gone with it
 			std::int32_t oldCount = std::int32_t(document.Layers.size()) + (_insert ? -1 : 1);
 			SmallVector<std::int32_t, 16> newIndices;
 			for (std::int32_t i = 0; i < oldCount; i++) {
@@ -499,18 +499,18 @@ namespace Jazz2::Editor
 					newIndices.push_back(i < _index ? i : (i == _index ? -1 : i - 1));
 				}
 			}
-			TerrainSpline::RemapLayers(document, newIndices);
-			TerrainSpline::GetChunkData(document, _newSplines);
+			TerrainData::RemapLayers(document, newIndices);
+			GetChunkData(document, TerrainData::Chunk, _newTerrain);
 			document.RemapLevelSettingsLayers(newIndices);
-			GetLevelSettingsData(document, _newSettings);
-			_hasNewSplines = true;
+			GetChunkData(document, Formats::LevelSettingsChunk::Tag, _newSettings);
+			_hasNewTerrain = true;
 		}
 	}
 
 	void InsertLayerCommand::Undo(LevelDocument& document, DocumentChanges& changes)
 	{
 		if (_insert ? Erase(document, changes) : Insert(document, changes)) {
-			TerrainSpline::SetChunkData(document, _oldSplines);
+			document.SetChunk(TerrainData::Chunk, _oldTerrain);
 			document.SetChunk(Formats::LevelSettingsChunk::Tag, _oldSettings);
 		}
 	}
@@ -549,7 +549,7 @@ namespace Jazz2::Editor
 
 	std::size_t InsertLayerCommand::GetMemoryUsage() const
 	{
-		return sizeof(InsertLayerCommand) + _name.size() + _layer.GetMemoryUsage() + _oldSplines.capacity() + _newSplines.capacity() +
+		return sizeof(InsertLayerCommand) + _name.size() + _layer.GetMemoryUsage() + _oldTerrain.capacity() + _newTerrain.capacity() +
 			_oldSettings.capacity() + _newSettings.capacity();
 	}
 
@@ -1399,8 +1399,26 @@ namespace Jazz2::Editor
 				}
 			};
 
+			// Tiles of the tile sets after the one the level stores in itself have other IDs if that has another number of tiles
+			bool areTilesMoved = (changes.HasAny(DocumentChangeKind::LevelTiles) && !document.ExtraTileSets.empty() &&
+				(document.ExtraTileSets.back().Flags & Formats::ExtraTileSetRecord::Embedded) == 0);
+			if (areTilesMoved) {
+				std::int32_t staticCount = document.GetStaticTileCount();
+				auto checkId = [&](std::int32_t tileId) {
+					if (tileId >= document.GetAnimatedTilesOffset() && tileId < staticCount) {
+						needed = std::max<std::int32_t>(needed, tileId + 1);
+					}
+				};
+				for (const Formats::TileDiffuseOverride& tile : document.DiffuseOverrides) {
+					checkId(tile.TileId);
+				}
+				for (const Formats::TileMaskOverride& tile : document.MaskOverrides) {
+					checkId(tile.TileId);
+				}
+			}
+
 			// Only the tiles the change changed, all of them if layers came or went, the indices of the others moved then
-			if (changes.HasAny(DocumentChangeKind::LayerStructure)) {
+			if (changes.HasAny(DocumentChangeKind::LayerStructure) || areTilesMoved) {
 				for (const DocumentLayer& layer : document.Layers) {
 					for (const TileRef& tile : layer.Tiles) {
 						check(tile);
@@ -1423,7 +1441,7 @@ namespace Jazz2::Editor
 					}
 				}
 			}
-			if (changes.HasAny(DocumentChangeKind::AnimationStructure | DocumentChangeKind::AnimationTiming)) {
+			if (changes.HasAny(DocumentChangeKind::AnimationStructure | DocumentChangeKind::AnimationTiming) || areTilesMoved) {
 				for (const DocumentAnimation& animation : document.Animations) {
 					for (const TileRef& frame : animation.Frames) {
 						check(frame);

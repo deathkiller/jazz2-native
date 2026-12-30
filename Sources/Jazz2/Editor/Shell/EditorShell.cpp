@@ -65,7 +65,7 @@ namespace Jazz2::Editor
 		// Tools and commands only experts are offered, see EditorSettings::Expert
 		const char* const ExpertActions[] = {
 			ActionIds::ToolRectangle, ActionIds::ToolEyedropper, ActionIds::ToolWand, ActionIds::ToolPath, ActionIds::ToolMeasure, ActionIds::ToolGround,
-			ActionIds::EditHistory, ActionIds::EditFindReplace, ActionIds::EditSmartRetile, ActionIds::EditBeautify, ActionIds::EditTerrainRules, ActionIds::EditTraceGround, ActionIds::EditBakeGround,
+			ActionIds::EditHistory, ActionIds::EditFindReplace, ActionIds::EditSmartRetile, ActionIds::EditBeautify, ActionIds::EditTerrainMaterials, ActionIds::EditTerrainRules, ActionIds::EditTraceGround,
 			ActionIds::EditContinueRow, ActionIds::EventsSelectSameType, ActionIds::EventsCopyToMatchingTiles, ActionIds::StampRandom, ActionIds::StampReroll, ActionIds::EditPrefabs,
 			ActionIds::ViewFlat, ActionIds::ViewPauseLayers, ActionIds::ViewReachability, ActionIds::ViewAddNote,
 			ActionIds::LayerResize, ActionIds::LevelSnapOffGrid, ActionIds::LevelReloadEvents, ActionIds::LevelEpisode, ActionIds::LevelAnimations, ActionIds::LevelTileSets, ActionIds::LevelPalette, ActionIds::LevelEditTile,
@@ -577,7 +577,7 @@ namespace Jazz2::Editor
 		_menuBar->AddMenu(_x("editor", "Edit"), [addActions](SmallVectorImpl<MenuEntry>& entries) {
 			addActions(entries, { ActionIds::EditUndo, ActionIds::EditRedo, ActionIds::EditHistory, nullptr, ActionIds::EditCut, ActionIds::EditCopy, ActionIds::EditCopyWithEvents, ActionIds::EditPaste, ActionIds::EditDelete, nullptr,
 				ActionIds::EditGrabBlock, ActionIds::EditGrabBlockAdd, ActionIds::EditGrabBlockSubtract, nullptr,
-				ActionIds::EditSelectAll, ActionIds::EditDeselect, ActionIds::EditFindReplace, nullptr, ActionIds::EditFillGround, ActionIds::EditSmartRetile, ActionIds::EditBeautify, ActionIds::EditContinueRow, ActionIds::EditTerrainRules, ActionIds::EditTraceGround, ActionIds::EditBakeGround, nullptr,
+				ActionIds::EditSelectAll, ActionIds::EditDeselect, ActionIds::EditFindReplace, nullptr, ActionIds::EditFillGround, ActionIds::EditSmartRetile, ActionIds::EditBeautify, ActionIds::EditContinueRow, ActionIds::EditTerrainMaterials, ActionIds::EditTerrainRules, ActionIds::EditTraceGround, nullptr,
 				ActionIds::EventsTakeAtPointer, ActionIds::EventsPlaceAtPointer, ActionIds::EventsSelectSameType, ActionIds::EventsCopyToMatchingTiles, nullptr, ActionIds::EditPrefabs });
 		});
 		// TRANSLATORS: Menu in the menu bar of the editor, the camera, what is drawn over the level and the look of the editor

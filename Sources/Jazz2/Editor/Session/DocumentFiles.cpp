@@ -1125,7 +1125,7 @@ namespace Jazz2::Editor
 				}
 			}
 			if (overSource) {
-				String text = _x("editor", "This is the file of the level being edited. The exported level leaves out what only the editor uses - layer names, notes, bookmarks and ground lines - so save the level again to keep them.");
+				String text = _x("editor", "This is the file of the level being edited. The exported level leaves out what only the editor uses - layer names, notes, bookmarks and outlines of terrain - so save the level again to keep them.");
 				warning = (warning.empty() ? text : String(text + "\n"_s + warning));
 			} else if (fs::FileExists(path)) {
 				warning = (warning.empty() ? String(_x("editor", "The file already exists.")) : String(_x("editor", "The file already exists.") + "\n"_s + warning));

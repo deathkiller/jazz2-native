@@ -114,6 +114,8 @@ namespace Jazz2::UI::Menu
 
 		private:
 			InGameMenu* _owner;
+
+			void DrawViewports();
 		};
 
 		class MenuClippedCanvas : public Canvas

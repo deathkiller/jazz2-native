@@ -1,0 +1,28 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Ground",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [225]},
+			"variations": [
+				{"w": 1, "h": 3, "chance": 1, "tiles": [203, 213, 223]},
+				{"w": 1, "h": 3, "chance": 2, "tiles": [206, 216, 226]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [215]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [205]}
+			],
+			"top": {"n": 8, "r": 2, "depth": 18, "o": 26, "random": 1, "tiles": [80, 82, 83, 84, 87, 88, 100, 102, 180, 184, 185, 186, 188, 184, 185, 186]},
+			"bottom": {"n": 4, "r": 1, "o": 15, "tiles": [233, 234, 235, 236]},
+			"left": {"n": 3, "r": 1, "tiles": [202, 212, 222]},
+			"right": {"n": 3, "r": 1, "tiles": [207, 217, 227]},
+			"corners": {"tiles": [2, 7, 232, 237]},
+			"innerCorners": {"tiles": [209, 208, 0, 0], "row": 1, "upper": [199, 198]},
+			"lowerCorners": {"tiles": [192, 197]},
+			"decorations": [
+				{"w": 1, "h": 1, "chance": 60, "tiles": [307]},
+				{"w": 1, "h": 1, "chance": 60, "tiles": [308]},
+				{"w": 1, "h": 1, "chance": 60, "tiles": [309]}
+			]
+		}
+	]
+}

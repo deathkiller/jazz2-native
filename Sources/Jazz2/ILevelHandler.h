@@ -174,14 +174,6 @@ namespace Jazz2
 		 */
 		virtual std::uint32_t GetPlayerFurColor(const Actors::Player* player, std::uint32_t furColor) const = 0;
 
-		/**
-		 * @brief Returns whether the level handler forces a fur color on the player, overriding local color preferences
-		 *
-		 * Multiplayer team modes force the team color on every player so teams stay distinguishable; such a forced
-		 * color applies regardless of the cosmetic "Apply Colors" preference.
-		 */
-		virtual bool IsPlayerColorForced(const Actors::Player* player) const = 0;
-
 		/** @brief Returns the abilities of a character */
 		virtual CharacterProfile GetCharacterProfile(PlayerType type) const = 0;
 

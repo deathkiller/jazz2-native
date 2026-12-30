@@ -140,6 +140,10 @@ namespace Jazz2::Editor
 		MusicFile,
 		// A page with a gradient, a tile set with true color tiles
 		TrueColorTileSetFile,
+		// A corner with an arc that cuts it off, rounding a corner of terrain
+		Round,
+		// A shape in two halves with a dashed line between them, slicing terrain
+		Slice,
 
 		// The end of the editor's own icons
 		CustomEnd

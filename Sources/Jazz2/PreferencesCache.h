@@ -74,19 +74,6 @@ namespace Jazz2
 	};
 
 	/**
-		@brief When the custom player character color is applied
-		
-		Determines the scope in which the user's custom fur recolor takes effect: only for remote
-		players in online multiplayer, additionally for the first local player, or for every local
-		player.
-	*/
-	enum class PlayerColorMode : std::uint8_t {
-		OnlineOnly,					/**< Only in online multiplayer */
-		FirstLocalPlayer,			/**< Online, and the first player in local games */
-		AllLocalPlayers				/**< Online, and all players in local games */
-	};
-
-	/**
 		@brief Particle quality
 
 		Scales the debris and weather particle effects (see @ref Tiles::TileMap::CreateDebris() and its
@@ -99,6 +86,18 @@ namespace Jazz2
 		Low,						/**< About half of the particles */
 		High,						/**< All particles (default) */
 		Ultra						/**< Reserved, behaves as @ref High for now */
+	};
+
+	/**
+		@brief When players of a local game share one view while they are close to each other
+
+		The screen is then split by lines that turn with the directions between the players, see
+		@ref Rendering::DynamicSplitscreen. Otherwise it's always split into halves or quarters.
+	*/
+	enum class DynamicSplitscreenMode : std::uint8_t {
+		Disabled,					/**< Never, the split is fixed */
+		CooperationOnly,			/**< Only in cooperation (default) */
+		AllGameModes				/**< In all game modes */
 	};
 
 	/** @brief What is drawn in the colors of the 16-bit renderer of JJ2+, see @ref PreferencesCache::Dithering */
@@ -400,6 +399,10 @@ namespace Jazz2
 		static bool LowWaterQuality;
 		/** @brief Whether viewport should be unaligned */
 		static bool UnalignedViewport;
+		/** @brief When players of a local game share one view while they are close to each other */
+		static DynamicSplitscreenMode DynamicSplitscreen;
+		/** @brief Whether the HUD of each player follows their view in a dynamic splitscreen, otherwise it stays in a corner of the screen */
+		static bool AdaptiveHud;
 		/** @brief Whether vertical splitscreen is preferred */
 		static bool PreferVerticalSplitscreen;
 		/** @brief Whether viewport zoom out is preferred */
@@ -577,15 +580,15 @@ namespace Jazz2
 		static StaticArray<32, std::uint8_t> ServerIdentitySeed;
 		/** @brief Player display name */
 		static String PlayerName;
+		/** @brief Number of local players that have a color of their own, the same as @ref Input::ControlScheme::MaxSupportedPlayers */
+		static constexpr std::int32_t MaxPlayerFurColors = 4;
 		/**
-		 * @brief Player character recolor as 4 packed bytes (one per fur section)
+		 * @brief Recolor of the character of each local player as 4 packed bytes (one per fur section)
 		 *
 		 * Each byte is a sprite-palette gradient start; `0x00000000` means "use the original colors" (see @ref
-		 * ContentResolver::BuildPlayerColorPalette).
+		 * ContentResolver::BuildPlayerColorPalette). The color of the first player is also the one used online.
 		 */
-		static std::uint32_t PlayerFurColor;
-		/** @brief When the custom player character color is applied (see @ref PlayerColorMode) */
-		static PlayerColorMode PlayerColors;
+		static std::uint32_t PlayerFurColors[MaxPlayerFurColors];
 		/** @brief Whether Discord integration is enabled */
 		static bool EnableDiscordIntegration;
 
@@ -734,13 +737,19 @@ namespace Jazz2
 			SwapJumpAndChangeWeaponInMenu = 0x4000000000,
 			EnableLogFile = 0x8000000000,
 			ExtendUltrawideView = 0x10000000000,
-			VolumetricEffects = 0x20000000000
+			VolumetricEffects = 0x20000000000,
+			// The two bits of DynamicSplitscreenMode, see DynamicSplitscreenShift
+			DynamicSplitscreen0 = 0x40000000000,
+			DynamicSplitscreen1 = 0x80000000000,
+			AdaptiveHud = 0x100000000000
 		};
 
 		DEATH_PRIVATE_ENUM_FLAGS(BoolOptions);
 
 		// Where DitheringScope is in BoolOptions, Dithering0 is its lower bit
 		static constexpr std::uint32_t DitheringShift = 36;
+		// Where DynamicSplitscreenMode is, one lower than its value, so it's the default one in older files
+		static constexpr std::uint32_t DynamicSplitscreenShift = 42;
 
 		static constexpr std::uint8_t FileVersion = 21;
 

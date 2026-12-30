@@ -29,7 +29,7 @@ namespace Jazz2::Editor
 		used in it.
 
 		Tiles of ground can be tagged as slopes, with the heights of their surface at both edges, or left out of the
-		ground the ground line tool lays (see @ref TileShapes). They're kept in the rules of the tile set (see
+		ground the terrain tool lays without making tiles (see @ref TileShapes). They're kept in the rules of the tile set (see
 		@ref RulesFile), as `"terrains": [{ "name": ..., "patterns": { "<n>": [{ "i": ..., "f": ..., "s": ... }] } }]`
 		and `"slopes": { "<i>": { "l": ..., "r": ... } | { "x": true } }`.
 	*/

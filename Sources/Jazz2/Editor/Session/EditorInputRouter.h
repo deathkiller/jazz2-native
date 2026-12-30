@@ -24,6 +24,7 @@ namespace Jazz2::UI::Windows
 
 namespace Jazz2::Editor
 {
+	class EditorTool;
 	class PlayTestController;
 	struct EditorAction;
 
@@ -104,6 +105,7 @@ namespace Jazz2::Editor
 		/** @brief Places the cursor of a gamepad, the pointer isn't moved with it */
 		void SetGamepadCursor(Vector2f pos) {
 			_gamepadCursor = pos;
+			_gamepadCornerTool = nullptr;
 		}
 		/** @brief Shows the menu of tools in a ring around a position on the screen */
 		void ShowToolMenu(Vector2f pos);
@@ -167,6 +169,9 @@ namespace Jazz2::Editor
 		// Position of the mouse, its window and the buttons held
 		HeldPointer _held;
 		Vector2f _gamepadCursor;
+		// The tool the pad moved the cursor to a corner of a tile for, see EditorTool::GetPadPosition(), only this one is
+		// used as if Ctrl was held, `nullptr` once the cursor is moved otherwise
+		const EditorTool* _gamepadCornerTool = nullptr;
 		std::uint32_t _gamepadButtons = 0;
 		float _gamepadRepeat = 0.0f;
 		// How long Y has been held, held long it opens the menu of tools around the cursor

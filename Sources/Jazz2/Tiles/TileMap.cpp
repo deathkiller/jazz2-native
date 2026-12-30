@@ -3998,6 +3998,28 @@ namespace Jazz2::Tiles
 		return true;
 	}
 
+	bool TileMap::EnsureTileCount(std::int32_t count, bool indexed)
+	{
+		std::int32_t loadedCount = GetLoadedTileCount();
+		if (count <= loadedCount) {
+			return true;
+		}
+		if (count > std::int32_t(_animatedTilesOffset)) {
+			return false;
+		}
+
+		LoadDeferredDiffuse();
+
+		// More than needed, so not every change adds another tile set
+		constexpr std::int32_t Granularity = 256;
+		std::int32_t added = std::min((count - loadedCount + Granularity - 1) / Granularity * Granularity, std::int32_t(_animatedTilesOffset) - loadedCount);
+		auto& tileSetPart = _tileSets.emplace_back();
+		tileSetPart.Data = ContentResolver::Get().CreateBlankTileSet(std::uint16_t(added), indexed);
+		tileSetPart.Offset = 0;
+		tileSetPart.Count = added;
+		return true;
+	}
+
 	void TileMap::AddTileSet(Stream& s, StringView name, std::uint16_t offset, std::uint16_t count, const std::uint8_t* paletteRemapping)
 	{
 		LoadDeferredDiffuse();
@@ -6336,11 +6358,20 @@ namespace Jazz2::Tiles
 		}
 		// Straight to as many as JJ2+ allows, so the tiles move once, however many times a script adds some
 		constexpr std::int32_t NewOffset = TileIndexMask + 1;
-		if (count > NewOffset || NewOffset + std::int32_t(_animatedTiles.size()) > INT16_MAX) {
+		return (count <= NewOffset && MoveAnimatedTiles(NewOffset));
+	}
+
+	bool TileMap::MoveAnimatedTiles(std::int32_t firstId)
+	{
+		const std::int32_t oldOffset = std::int32_t(_animatedTilesOffset);
+		if (firstId <= oldOffset) {
+			return true;
+		}
+		if (firstId + std::int32_t(_animatedTiles.size()) > INT16_MAX) {
 			return false;
 		}
 
-		const std::int32_t delta = NewOffset - oldOffset;
+		const std::int32_t delta = firstId - oldOffset;
 		auto moveTile = [oldOffset, delta](LayerTile& tile) {
 			if (tile.TileID >= oldOffset) {
 				tile.TileID = std::uint16_t(tile.TileID + delta);
@@ -6363,7 +6394,7 @@ namespace Jazz2::Tiles
 		for (RollbackTile& saved : _sprLayerForRollback) {
 			moveTile(saved.Tile);
 		}
-		_animatedTilesOffset = std::uint32_t(NewOffset);
+		_animatedTilesOffset = std::uint32_t(firstId);
 		return true;
 	}
 

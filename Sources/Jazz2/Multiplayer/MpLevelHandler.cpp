@@ -430,24 +430,6 @@ namespace Jazz2::Multiplayer
 		return furColor;
 	}
 
-	bool MpLevelHandler::IsPlayerColorForced(const Actors::Player* player) const
-	{
-		// Team coloring is a game-mode mechanic (keeps teams distinguishable), so it overrides the cosmetic color
-		// preference and must apply to every local player, not just the first one.
-		const auto& serverConfig = _networkManager->GetServerConfiguration();
-		if (serverConfig.ColorizePlayersByTeam && IsTeamGameMode(serverConfig.GameMode)) {
-			return true;
-		}
-		if (_gameMode != nullptr) {
-			if (auto* mpPlayer = runtime_cast<MpPlayer>(player)) {
-				if (auto peerDesc = mpPlayer->GetPeerDescriptor()) {
-					return (_gameMode->GetForcedFurColor(peerDesc->ModeFlags) != 0);
-				}
-			}
-		}
-		return false;
-	}
-
 	bool MpLevelHandler::IsPausable() const
 	{
 		// Online sessions can't pause, but local splitscreen multiplayer can (like single player / local co-op)
@@ -626,6 +608,12 @@ namespace Jazz2::Multiplayer
 		if (_sceneSize.Y > 0 && !_assignedViewports.empty() && _appliedWorldViewBound != GetWorldViewBound()) {
 			CommitViewports();
 		}
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		// Another game mode, which the views may be shared in, or not anymore
+		if (_sceneSize.Y > 0 && ShouldUseDynamicSplitscreen() != (_dynamicSplitscreen != nullptr)) {
+			CommitViewports();
+		}
+#endif
 
 		// The followed player could have moved after the spectator did, the view would be a frame behind it
 		for (auto& viewport : _assignedViewports) {
@@ -11063,6 +11051,11 @@ namespace Jazz2::Multiplayer
 		return (LevelHandler::CanReleaseViewTransition() && (_inGameLobby == nullptr || !_inGameLobby->IsVisible()));
 	}
 
+	bool MpLevelHandler::IsCooperativeGame() const
+	{
+		return (_networkManager->GetServerConfiguration().GameMode == MpGameMode::Cooperation);
+	}
+
 	Vector2i MpLevelHandler::GetWorldViewBound() const
 	{
 		using Rendering::UpscaleRenderPass;
@@ -11139,8 +11132,8 @@ namespace Jazz2::Multiplayer
 			peerDesc->LapsElapsedFrames = _elapsedFrames;
 			peerDesc->LapStarted = TimeStamp::Now();
 			peerDesc->PlayerName = PreferencesCache::GetEffectivePlayerName();
-			// Local players use the host's configured color so remote clients see it (sent via MarkRemoteActorAsPlayer)
-			peerDesc->FurColor = PreferencesCache::PlayerFurColor;
+			// Every local player has its own color, remote clients see it too (sent via MarkRemoteActorAsPlayer)
+			peerDesc->FurColor = PreferencesCache::PlayerFurColors[std::min<std::int32_t>(i, PreferencesCache::MaxPlayerFurColors - 1)];
 
 			Actors::Multiplayer::LocalPlayerOnServer* ptr = player.get();
 			_players.push_back(ptr);
@@ -11173,7 +11166,7 @@ namespace Jazz2::Multiplayer
 		peerDesc->LapsElapsedFrames = _elapsedFrames;
 		peerDesc->LapStarted = TimeStamp::Now();
 		peerDesc->PlayerName = PreferencesCache::GetEffectivePlayerName();
-		peerDesc->FurColor = PreferencesCache::PlayerFurColor;
+		peerDesc->FurColor = PreferencesCache::PlayerFurColors[std::min<std::int32_t>(index, PreferencesCache::MaxPlayerFurColors - 1)];
 		return std::make_shared<Actors::Multiplayer::LocalPlayerOnServer>(peerDesc);
 	}
 

@@ -5,7 +5,7 @@
 #include "EventTools.h"
 #include "MeasureTool.h"
 #include "PathTool.h"
-#include "GroundLineTool.h"
+#include "TerrainTool.h"
 #include "TilePixelTool.h"
 #include "SmartBrushTool.h"
 #include "ShapeTool.h"
@@ -218,6 +218,11 @@ namespace Jazz2::Editor
 	{
 	}
 
+	bool EditorTool::StepBack()
+	{
+		return false;
+	}
+
 	bool EditorTool::IsBusy() const
 	{
 		return false;
@@ -239,6 +244,16 @@ namespace Jazz2::Editor
 	String EditorTool::GetHint() const
 	{
 		return {};
+	}
+
+	String EditorTool::GetGamepadHint() const
+	{
+		return {};
+	}
+
+	bool EditorTool::GetPadPosition(Vector2f world, Vector2i step, Vector2f& result) const
+	{
+		return false;
 	}
 
 	void EditorTool::DrawCellsOutline(Painter& painter, const LayerView& view, Vector2i from, Vector2i to, const Colorf& color)
@@ -1499,7 +1514,7 @@ namespace Jazz2::Editor
 		_tools[std::int32_t(EditorToolType::Measure)] = std::make_unique<MeasureTool>(host);
 		_tools[std::int32_t(EditorToolType::Path)] = std::make_unique<PathTool>(host);
 		_tools[std::int32_t(EditorToolType::Smart)] = std::make_unique<SmartBrushTool>(host);
-		_tools[std::int32_t(EditorToolType::Ground)] = std::make_unique<GroundLineTool>(host);
+		_tools[std::int32_t(EditorToolType::Ground)] = std::make_unique<TerrainTool>(host);
 		_tools[std::int32_t(EditorToolType::TilePixels)] = std::make_unique<TilePixelTool>(host);
 		_tools[std::int32_t(EditorToolType::Shape)] = std::make_unique<ShapeTool>(host);
 		for (auto& tool : _tools) {

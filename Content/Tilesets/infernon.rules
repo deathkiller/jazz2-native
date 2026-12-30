@@ -1,0 +1,27 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Ice",
+			"angle": 76,
+			"fill": {"w": 2, "h": 2, "tiles": [144, 145, 154, 155]},
+			"variations": [
+				{"w": 2, "h": 1, "chance": 16, "tiles": [154, 155]},
+				{"w": 1, "h": 1, "chance": 6, "tiles": [144]},
+				{"w": 1, "h": 1, "chance": 14, "tiles": [145]},
+				{"w": 1, "h": 1, "chance": 14, "tiles": [154]},
+				{"w": 1, "h": 1, "chance": 14, "tiles": [155]}
+			],
+			"top": {"n": 4, "r": 2, "depth": 16, "o": 26, "random": 1, "tiles": [122, 118, 115, 220, 315, 316, 58, 171]},
+			"bottom": {"n": 3, "r": 1, "o": 5, "tiles": [291, 292, 293]},
+			"left": {"n": 4, "r": 1, "random": 1, "tiles": [140, 150, 190, 200]},
+			"right": {"n": 2, "r": 1, "random": 1, "tiles": [139, 149]},
+			"corners": {"tiles": [121, 128, 290, 294]},
+			"decorations": [
+				{"w": 1, "h": 1, "chance": 30, "tiles": [25]},
+				{"w": 1, "h": 1, "chance": 30, "tiles": [26]},
+				{"w": 1, "h": 1, "chance": 30, "tiles": [34]}
+			]
+		}
+	]
+}

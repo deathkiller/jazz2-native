@@ -46,7 +46,8 @@ namespace Jazz2::Editor
 			for (std::int32_t i = 0; i < std::int32_t(document.Animations.size()); i++) {
 				animatedTiles.push_back(document.MakeAnimatedTileRecord(i));
 			}
-			tileMap.SetAnimatedTiles(std::uint16_t(document.GetAnimatedTilesOffset()), animatedTiles);
+			// They stay where they are if room was made for other tiles before them
+			tileMap.SetAnimatedTiles(std::uint16_t(std::max(document.GetAnimatedTilesOffset(), tileMap.GetStaticTileCount())), animatedTiles);
 			// The animated tiles take the top of the tile IDs, so tiles showing them do so by other IDs now
 			for (std::int32_t i = 0; i < std::int32_t(document.Layers.size()); i++) {
 				const DocumentLayer& layer = document.Layers[i];
@@ -59,6 +60,21 @@ namespace Jazz2::Editor
 			}
 			for (std::int32_t i = 0; i < std::int32_t(document.Animations.size()); i++) {
 				tileMap.SetAnimatedTile(i, document.MakeAnimatedTileRecord(i));
+			}
+		}
+
+		if (changes.HasAny(DocumentChangeKind::LevelTiles)) {
+			// The tiles of the level are the last ones, so only their number changes and every other tile keeps its ID, with
+			// a tile set after them the IDs of its tiles move, for which the level is loaded again
+			for (std::size_t i = 0; i + 1 < document.ExtraTileSets.size(); i++) {
+				if ((document.ExtraTileSets[i].Flags & Formats::ExtraTileSetRecord::Embedded) != 0) {
+					return false;
+				}
+			}
+			bool isEmbedded = (!document.ExtraTileSets.empty() && (document.ExtraTileSets.back().Flags & Formats::ExtraTileSetRecord::Embedded) != 0);
+			bool isIndexed = (isEmbedded ? (document.ExtraTileSets.back().Flags & Formats::ExtraTileSetRecord::TrueColor) == 0 : tileMap.IsTileSetIndexed(0));
+			if (!tileMap.EnsureTileCount(document.GetStaticTileCount(), isIndexed)) {
+				return false;
 			}
 		}
 
@@ -158,7 +174,7 @@ namespace Jazz2::Editor
 		std::int32_t y2 = std::min<std::int32_t>(area.Y + area.H, layer.GetHeight());
 		for (std::int32_t y = y1; y < y2; y++) {
 			for (std::int32_t x = x1; x < x2; x++) {
-				tileMap.ReplaceLayerTile(layerIndex, x, y, MakeLayerTile(document, layer.GetTile(x, y)));
+				tileMap.ReplaceLayerTile(layerIndex, x, y, MakeLayerTile(document, tileMap, layer.GetTile(x, y)));
 			}
 		}
 		if (IsTexturedBackgroundType(Tiles::LayerRendererType(layer.Record.RendererType))) {
@@ -172,9 +188,10 @@ namespace Jazz2::Editor
 		return (!layer.IsSpriteLayer() && IsTexturedBackgroundType(Tiles::LayerRendererType(layer.Record.RendererType)));
 	}
 
-	Tiles::LayerTile RuntimeSync::MakeLayerTile(const LevelDocument& document, const TileRef& tile)
+	Tiles::LayerTile RuntimeSync::MakeLayerTile(const LevelDocument& document, const Tiles::TileMap& tileMap, const TileRef& tile)
 	{
-		return Tiles::TileMap::MakeLayerTile(tile.Flags, std::uint16_t(document.ToTileId(tile)));
+		std::int32_t tileId = (tile.Source == TileRef::Animated ? tileMap.GetStaticTileCount() + tile.Index : document.ToTileId(tile));
+		return Tiles::TileMap::MakeLayerTile(tile.Flags, std::uint16_t(tileId));
 	}
 
 	bool RuntimeSync::ShowsAnyTile(const LevelDocument& document, const TileRef& tile, ArrayView<const std::uint16_t> sortedTileIds)

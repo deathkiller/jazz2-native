@@ -20,7 +20,7 @@ namespace Jazz2::Editor
 		TileSets = 0x02,				/**< Tile sets and overridden tiles */
 		Texts = 0x04,					/**< Level texts */
 		Animations = 0x08,				/**< Animated tiles */
-		Layers = 0x10,					/**< Layers with their tiles, all events, which depend on the sprite layer, and the ground lines, which belong to layers */
+		Layers = 0x10,					/**< Layers with their tiles, all events, which depend on the sprite layer, and the terrain, which belongs to layers */
 		Chunks = 0x20,					/**< Other chunks, except those the editor writes on its own when the level is saved */
 
 		All = 0x3F						/**< Everything */

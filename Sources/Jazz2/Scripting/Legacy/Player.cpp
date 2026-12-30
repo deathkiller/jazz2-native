@@ -2053,13 +2053,13 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			return _levelScriptLoader->_levelHandler->GetCameraView(_player).X;
+			return _levelScriptLoader->GetPlayerCameraPosition(_player).X;
 		}
 		float jjPLAYER::get_cameraY() const {
 			if (_player == nullptr) {
 				return {};
 			}
-			return _levelScriptLoader->_levelHandler->GetCameraView(_player).Y;
+			return _levelScriptLoader->GetPlayerCameraPosition(_player).Y;
 		}
 		std::int32_t jjPLAYER::get_deaths() const {
 			return GetPlayerModeInfo(_levelScriptLoader, _player, _remotePlayerID).Deaths;
@@ -3692,7 +3692,7 @@ namespace Jazz2::Scripting
 			if (viewport->GetTargetActor() == player) {
 				// From the left edge of the part the world is shown in, unless the HUD is drawn
 				if (_drawingHud) {
-					Rectf bounds = viewport->GetHudBounds();
+					Rectf bounds = viewport->GetHudArea();
 					return Vector2i(std::int32_t(bounds.X), std::int32_t(bounds.Y));
 				}
 				Rectf bounds = viewport->GetBounds();
@@ -3700,6 +3700,22 @@ namespace Jazz2::Scripting
 			}
 		}
 		return {};
+	}
+
+	Vector2f LevelScriptLoader::GetPlayerCameraPosition(Actors::Player* player) const
+	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_drawingHud) {
+			for (const auto& viewport : _levelHandler->_assignedViewports) {
+				if (viewport->GetTargetActor() == player && viewport->IsInCell()) {
+					// The HUD isn't where the view is, so it's the place under its corner, and what is drawn relatively to it fits
+					const Vector2f playerHudPos = viewport->WorldToHud(player->GetPos());
+					return player->GetPos() - (playerHudPos - viewport->GetHudArea().GetLocation());
+				}
+			}
+		}
+#endif
+		return _levelHandler->GetCameraView(player).GetLocation();
 	}
 
 	jjWEAPON* get_jjWEAPON(int index) {

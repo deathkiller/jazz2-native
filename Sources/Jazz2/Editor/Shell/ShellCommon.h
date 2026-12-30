@@ -99,9 +99,8 @@ namespace Jazz2::Editor
 		}
 
 	private:
-		// A copy of the chunk they were read from, and its tag
+		// A copy of the chunk they were read from
 		SmallVector<std::uint8_t, 0> _data;
-		std::uint32_t _tag = 0;
 		SmallVector<Annotation, 0> _annotations;
 		std::uint32_t _version = 0;
 		bool _valid = false;

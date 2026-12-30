@@ -1,0 +1,37 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Stone",
+			"angle": 76,
+			"shadow": 12,
+			"fill": {"w": 1, "h": 1, "tiles": [428]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 38, "tiles": [438]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [441]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [461]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [431]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [451]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [458]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [337]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [344]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [347]}
+			],
+			"top": {"n": 2, "r": 1, "depth": 9, "o": 11, "tiles": [464, 465]},
+			"bottom": {"n": 8, "r": 1, "o": 6, "tiles": [471, 472, 473, 474, 475, 476, 477, 478]},
+			"left": {"n": 5, "r": 1, "o": 20, "tiles": [420, 430, 440, 450, 460]},
+			"right": {"n": 3, "r": 2, "o": 20, "tiles": [433, 443, 453, 432, 442, 452]},
+			"corners": {"tiles": [0, 434, 470, 0]},
+			"innerCorners": {"tiles": [463, 455, 423, 517]}
+		},
+		{
+			"name": "Bricks",
+			"angle": 45,
+			"background": true,
+			"fill": {"w": 3, "h": 2, "tiles": [91, 92, 93, 101, 102, 103]},
+			"left": {"n": 2, "r": 1, "straight": true, "o": 14, "random": 1, "tiles": [73, 83]},
+			"right": {"n": 2, "r": 1, "straight": true, "o": 14, "random": 1, "tiles": [70, 80]},
+			"outline": 7
+		}
+	]
+}

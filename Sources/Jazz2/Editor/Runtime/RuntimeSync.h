@@ -26,8 +26,8 @@ namespace Jazz2::Editor
 		static void ApplyLayerStates(const LevelDocument& document, Tiles::TileMap& tileMap);
 		/** @brief Copies tiles of an area of a layer from the document */
 		static void ApplyTiles(const LevelDocument& document, Tiles::TileMap& tileMap, std::int32_t layerIndex, const Recti& area);
-		/** @brief Makes the tile the shown level has for a tile of the document */
-		static Tiles::LayerTile MakeLayerTile(const LevelDocument& document, const TileRef& tile);
+		/** @brief Makes the tile the shown level has for a tile of the document, the animated tiles can have higher tile IDs there */
+		static Tiles::LayerTile MakeLayerTile(const LevelDocument& document, const Tiles::TileMap& tileMap, const TileRef& tile);
 		/** @brief Returns `true` if the editor shows a layer, which it doesn't if it's hidden in the editor or in the game (@ref Formats::LayerRecord::Visible) */
 		static bool IsLayerShown(const DocumentLayer& layer);
 		/** @brief Makes a layer of the shown level as opaque as the editor shows it, see @ref DocumentLayer::EditorOpacity */

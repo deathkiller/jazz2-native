@@ -3361,11 +3361,17 @@ namespace Jazz2::Editor
 		if (hintWidth > 0.0f) {
 			Rectf hint(inner.X, inner.Y, hintWidth, inner.H);
 			painter.PushClip(hint);
-			// What the buttons of the gamepad do while it's used, how the tool is used by a mouse otherwise
 			// What the buttons of the gamepad or the fingers do while they're used, how the tool is used by a mouse otherwise
 			String text;
 			switch (_session.GetInputModality()) {
 				case InputModality::Gamepad:
+					text = _session.GetTools().GetActive()->GetGamepadHint();
+					if (!text.empty()) {
+						// TRANSLATORS: Hint in the status bar while a gamepad is used, after how the tool is used, {0} is that and {1} to {6} are names of the buttons
+						text = _fx("editor", "{0} - {1}: next tool, hold for all - {2}/{3}: zoom - Right stick: move view - {4}/{5}: layer - {6}: play",
+							text, "Y"_s, "LT"_s, "RT"_s, "LB"_s, "RB"_s, "Start"_s);
+						break;
+					}
 					// TRANSLATORS: Hint in the status bar while a gamepad is used, {0} to {9} are names of the buttons
 					text = _fx("editor", "{0}: use - {1}: erase - {2}: pick - {3}: next tool, hold for all - {4}/{5}: layer - {6}/{7}: zoom - Right stick: move view - {8}: undo - {9}: play",
 						"A"_s, "B"_s, "X"_s, "Y"_s, "LB"_s, "RB"_s, "LT"_s, "RT"_s, "Back"_s, "Start"_s);

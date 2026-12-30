@@ -93,6 +93,8 @@ namespace Jazz2::UI::Multiplayer
 
 	// Multiplayer HUD elements are scaled by this factor in splitscreen so they take less of the smaller viewport
 	static constexpr float SplitscreenHudScale = 0.7f;
+	// Distance of the minimap from the edges of the view
+	static constexpr float MinimapMargin = 8.0f;
 
 	// Critically damped spring, keeps the velocity across the steps of a target updated only now and then
 	static void SmoothDamp(Vector2f& pos, Vector2f& velocity, Vector2f target, float smoothTime, float deltaTime)
@@ -117,7 +119,11 @@ namespace Jazz2::UI::Multiplayer
 	}
 
 	MpHUD::MpHUD(Jazz2::Multiplayer::MpLevelHandler* levelHandler)
-		: HUD(levelHandler), _countdownTimeLeft(0.0f), _hudScale(1.0f), _menuMetadata(nullptr), _minimapCacheKey(0)
+		: HUD(levelHandler), _countdownTimeLeft(0.0f), _hudScale(1.0f),
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+			_isDrawingCell(false), _drawsSharedElements(false),
+#endif
+			_menuMetadata(nullptr), _minimapCacheKey(0)
 	{
 		auto& resolver = ContentResolver::Get();
 		_mediumFont = resolver.GetFont(FontType::Medium);
@@ -424,6 +430,22 @@ namespace Jazz2::UI::Multiplayer
 		}
 	}
 
+	Rectf MpHUD::GetTeamScoreArea(const Rectf& view) const
+	{
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (_isDrawingCell) {
+			// In the middle of the screen
+			Rectf area;
+			if (_drawsSharedElements) {
+				area = GetSafeView();
+				area.Intersect(_levelHandler->GetHudGameArea());
+			}
+			return area;
+		}
+#endif
+		return view;
+	}
+
 	void MpHUD::OnDrawScore(const Rectf& view, Actors::Player* player)
 	{
 		std::int32_t charOffset = 0, charOffsetShadow = 0;
@@ -447,22 +469,28 @@ namespace Jazz2::UI::Multiplayer
 
 		// Shrink the multiplayer HUD in splitscreen (any viewport smaller than the full screen) so it takes less room
 		_hudScale = GetHudScale(view);
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		const auto* viewport = GetPlayerViewport(player);
+		_isDrawingCell = (viewport != nullptr && viewport->IsInCell());
+		_drawsSharedElements = (_isDrawingCell && HasSharedElements(*viewport));
+#endif
 
 		// Team score header (centered at the top) in team game modes
 		if (IsTeamGameMode(serverConfig.GameMode) && !drawnByScript) {
 			std::uint8_t teamCount = (std::uint8_t)mpLevelHandler->_teamScores.size();
-			if (teamCount >= 2) {
+			Rectf scoreArea = GetTeamScoreArea(view);
+			if (teamCount >= 2 && scoreArea.W > 0.0f) {
 				char teamBuffer[16];
 				float spacing = GetTeamScoreSpacing();
-				float startX = view.X + view.W * 0.5f - spacing * (teamCount - 1) * 0.5f;
+				float startX = scoreArea.X + scoreArea.W * 0.5f - spacing * (teamCount - 1) * 0.5f;
 				for (std::uint8_t team = 0; team < teamCount; team++) {
 					float x = startX + team * spacing;
 					std::size_t length = formatInto(teamBuffer, "{}", mpLevelHandler->_teamScores[team]);
 					if constexpr (Font::ShadowsEnabled) {
-						_mediumFont->DrawString(this, { teamBuffer, length }, charOffsetShadow, x, view.Y + 5.0f + 2.0f, FontShadowLayer,
+						_mediumFont->DrawString(this, { teamBuffer, length }, charOffsetShadow, x, scoreArea.Y + 5.0f + 2.0f, FontShadowLayer,
 							Alignment::Top, Colorf(0.0f, 0.0f, 0.0f, 0.32f), 0.9f * _hudScale, 0.0f, 0.0f, 0.0f, 0.0f);
 					}
-					_mediumFont->DrawString(this, { teamBuffer, length }, charOffset, x, view.Y + 5.0f, FontLayer,
+					_mediumFont->DrawString(this, { teamBuffer, length }, charOffset, x, scoreArea.Y + 5.0f, FontLayer,
 						Alignment::Top, GetTeamColor(team), 0.9f * _hudScale, 0.0f, 0.0f, 0.0f, 0.0f);
 				}
 			}
@@ -1078,10 +1106,29 @@ namespace Jazz2::UI::Multiplayer
 			: PlayerName(playerName), PositionInRound(position), PointsInRound(points), IsLocal(isLocal), IsReference(isReference), Team(team) {}
 	};
 
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+	const Rendering::PlayerViewport* MpHUD::GetPlayerViewport(const Actors::Player* player) const
+	{
+		for (const auto& viewport : static_cast<MpLevelHandler*>(_levelHandler)->_assignedViewports) {
+			if (viewport->GetTargetActor() == player) {
+				return viewport.get();
+			}
+		}
+		return nullptr;
+	}
+#endif
+
 	void MpHUD::DrawTargetArrow(const Rectf& view, Actors::Player* player, Vector2f targetPos, const Colorf& color)
 	{
 		// Nothing to point at if the target can be seen
 		Rectf camera = _levelHandler->GetCameraView(player);
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		const Rendering::PlayerViewport* viewport = GetPlayerViewport(player);
+		if (viewport != nullptr && viewport->IsInCell() && viewport->IsShown()) {
+			// Only what is seen in the own cell
+			camera = viewport->GetVisibleArea();
+		}
+#endif
 		if (targetPos.X > camera.X + 16.0f && targetPos.X < camera.X + camera.W - 16.0f &&
 			targetPos.Y > camera.Y + 16.0f && targetPos.Y < camera.Y + camera.H - 16.0f) {
 			return;
@@ -1091,6 +1138,13 @@ namespace Jazz2::UI::Multiplayer
 		Vector2f playerPos = player->GetPos();
 		float playerX = view.X + (playerPos.X - camera.X) * (view.W / std::max(camera.W, 1.0f));
 		float playerY = view.Y + (playerPos.Y - camera.Y) * (view.H / std::max(camera.H, 1.0f));
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (viewport != nullptr && viewport->IsInCell()) {
+			Vector2f playerHudPos = viewport->WorldToHud(playerPos);
+			playerX = playerHudPos.X;
+			playerY = playerHudPos.Y;
+		}
+#endif
 		Vector2f diff = targetPos - playerPos;
 		float angle = std::atan2(diff.Y, diff.X);
 		float distance = 50.0f * _hudScale;
@@ -1423,6 +1477,130 @@ namespace Jazz2::UI::Multiplayer
 		}
 	}
 
+	bool MpHUD::IsMinimapShown() const
+	{
+		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
+		// On the server the checkpoints always exist (used for ranking), so honor AllowMinimap here too; clients
+		// only receive them when the server allows the minimap, so the other checks already cover it
+		return (PreferencesCache::ShowMinimap && mpLevelHandler->_orderedRaceCheckpoints.size() >= 2 &&
+			(!mpLevelHandler->_isServer || mpLevelHandler->IsMinimapAllowed()));
+	}
+
+	Vector2f MpHUD::GetMinimapSize(Vector2f sizeReference) const
+	{
+		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
+		constexpr float TS = (float)Tiles::TileSet::DefaultTileSize;
+		const float spanX = std::max(1.0f, (mpLevelHandler->_minimapBoundsMax.X + 1) * TS - mpLevelHandler->_minimapBoundsMin.X * TS);
+		const float spanY = std::max(1.0f, (mpLevelHandler->_minimapBoundsMax.Y + 1) * TS - mpLevelHandler->_minimapBoundsMin.Y * TS);
+
+		// The box matches the track's aspect ratio (so it isn't squished/cropped) and grows for bigger levels,
+		// capped to a fraction of the screen
+		const float aspect = spanX / spanY;
+		const float maxW = std::min(sizeReference.X * 0.32f, 180.0f), maxH = std::min(sizeReference.Y * 0.38f, 132.0f);
+		const float minBoxW = 68.0f, minBoxH = 52.0f;
+		float boxW, boxH;
+		if (maxW / maxH > aspect) {
+			boxH = maxH;
+			boxW = maxH * aspect;
+		} else {
+			boxW = maxW;
+			boxH = maxW / aspect;
+		}
+		return Vector2f(std::max(boxW, minBoxW), std::max(boxH, minBoxH));
+	}
+
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+	bool MpHUD::HasSharedElements(const Rendering::PlayerViewport& viewport) const
+	{
+		// The first one who plays, somebody who only watches has another minimap
+		const Rendering::PlayerViewport* first = nullptr;
+		for (const auto& otherViewport : static_cast<MpLevelHandler*>(_levelHandler)->_assignedViewports) {
+			auto* player = runtime_cast<Actors::Player>(otherViewport->GetTargetActor());
+			if (player == nullptr) {
+				continue;
+			}
+			if (player->GetPlayerType() != PlayerType::Spectate) {
+				return (otherViewport.get() == &viewport);
+			}
+			if (first == nullptr) {
+				first = otherViewport.get();
+			}
+		}
+		return (first == &viewport);
+	}
+
+	void MpHUD::GetSharedElementAreas(ArrayView<Rectf> areas)
+	{
+		HUD::GetSharedElementAreas(areas);
+
+		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
+		if (mpLevelHandler->_levelState != MpLevelHandler::LevelState::Running) {
+			return;
+		}
+
+		const Vector2i viewSize = _levelHandler->GetViewSize();
+		Rectf view = PreferencesCache::ApplySafeArea(Rectf(0.0f, 0.0f, (float)viewSize.X, (float)viewSize.Y), viewSize);
+		view.Intersect(_levelHandler->GetHudGameArea());
+
+		// Scores of teams in the middle of the top edge, with the second line some of the modes have below them
+		const MpGameMode gameMode = mpLevelHandler->_networkManager->GetServerConfiguration().GameMode;
+		const std::size_t teamCount = mpLevelHandler->_teamScores.size();
+		if (IsTeamGameMode(gameMode) && teamCount >= 2) {
+			float width = TeamScoreSpacing * SplitscreenHudScale * (teamCount - 1) + 64.0f;
+			if (gameMode == MpGameMode::Domination) {
+				width = std::max(width, mpLevelHandler->_gameModeObjects.size() * 10.0f + 80.0f);
+			}
+			areas[0] = Rectf(view.X + (view.W - width) * 0.5f, view.Y, width, 40.0f);
+		}
+		if (IsMinimapShown()) {
+			// Below the hearts, which are usually in the same corner
+			const Vector2f size = GetMinimapSize(_levelHandler->GetHudGameArea().GetSize() * 0.5f) + Vector2f(MinimapMargin * 2.0f, MinimapMargin);
+			bool hasHearts = false;
+			for (auto* player : mpLevelHandler->GetPlayers()) {
+				hasHearts |= (!PreferencesCache::EnableReforgedHUD && player->GetHealth() < 32);
+			}
+			float top = (hasHearts ? 24.0f : 0.0f);
+			const auto& viewports = mpLevelHandler->_assignedViewports;
+			if (!PreferencesCache::AdaptiveHud && !viewports.empty() && HasPlacedElements(*viewports[0])) {
+				// Below everything the second player has in the same corner
+				for (auto* player : mpLevelHandler->GetPlayers()) {
+					if (player->GetPlayerIndex() == 1) {
+						Vector2f sizes[Rendering::SplitscreenHud::ElementCount];
+						GetElementSizes(player, arrayView(sizes));
+						top = Rendering::SplitscreenHud::GetCornerSize(arrayView(sizes)).Y + 2.0f;
+					}
+				}
+			}
+			areas[1] = Rectf(view.X + view.W - size.X, view.Y + top, size.X, size.Y);
+		}
+	}
+
+	void MpHUD::GetElementSizes(Actors::Player* player, ArrayView<Vector2f> sizes)
+	{
+		using Rendering::HudElement;
+
+		HUD::GetElementSizes(player, sizes);
+		if (player->GetPlayerType() == PlayerType::Spectate) {
+			return;
+		}
+
+		// As large as it can get, so it doesn't move with every point; everything is drawn in the scale for splitscreen
+		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
+		const MpGameMode gameMode = mpLevelHandler->_networkManager->GetServerConfiguration().GameMode;
+		Vector2f& score = sizes[(std::int32_t)HudElement::Score];
+		if (mpLevelHandler->_levelState == MpLevelHandler::LevelState::PreGame || mpLevelHandler->_levelState == MpLevelHandler::LevelState::WaitingForMinPlayers) {
+			score = Vector2f(220.0f, 36.0f);
+		} else if (gameMode == MpGameMode::Race || gameMode == MpGameMode::TeamRace) {
+			score = Vector2f(mpLevelHandler->_overtimeStarted ? 250.0f : 160.0f, 28.0f);
+		} else if (gameMode == MpGameMode::CaptureTheFlag || gameMode == MpGameMode::Domination) {
+			// Only the scores of teams, which are shown once for everybody
+			score = Vector2f::Zero;
+		} else if (gameMode != MpGameMode::Cooperation) {
+			score = Vector2f(150.0f, 44.0f);
+		}
+	}
+#endif
+
 	void MpHUD::DrawMinimap(const Rectf& view, Actors::Player* player)
 	{
 		auto* mpLevelHandler = static_cast<MpLevelHandler*>(_levelHandler);
@@ -1434,39 +1612,34 @@ namespace Jazz2::UI::Multiplayer
 			mpLevelHandler->BuildTrackCheckpoints();
 		}
 
+		if (!IsMinimapShown() || mpLevelHandler->_console->IsVisible()) {
+			return;
+		}
 		const auto& checkpoints = mpLevelHandler->_orderedRaceCheckpoints;
-		if (checkpoints.size() < 2 || !PreferencesCache::ShowMinimap || mpLevelHandler->_console->IsVisible()) {
-			return;
+
+		Vector2f sizeReference = view.GetSize();
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		const auto* viewport = GetPlayerViewport(player);
+		const bool isInCell = (viewport != nullptr && viewport->IsInCell());
+		if (isInCell) {
+			if (!HasSharedElements(*viewport)) {
+				// One is enough for everybody
+				return;
+			}
+			sizeReference = _levelHandler->GetHudGameArea().GetSize() * 0.5f;
 		}
-		// On the server the checkpoints always exist (used for ranking), so honor AllowMinimap here too; clients
-		// only receive them when the server allows the minimap, so their check above already covers it
-		if (mpLevelHandler->_isServer && !mpLevelHandler->IsMinimapAllowed()) {
-			return;
-		}
+#endif
 
 		constexpr float TS = (float)Tiles::TileSet::DefaultTileSize;
-		constexpr float Margin = 8.0f, Pad = 5.0f;
+		constexpr float Margin = MinimapMargin, Pad = 5.0f;
 
 		// The track extent (in world pixels) is the area players can reach, computed server-side and synced
 		const Vector2f mn(mpLevelHandler->_minimapBoundsMin.X * TS, mpLevelHandler->_minimapBoundsMin.Y * TS);
 		const Vector2f mx((mpLevelHandler->_minimapBoundsMax.X + 1) * TS, (mpLevelHandler->_minimapBoundsMax.Y + 1) * TS);
 		const float spanX = std::max(1.0f, mx.X - mn.X), spanY = std::max(1.0f, mx.Y - mn.Y);
 
-		// The box matches the track's aspect ratio (so it isn't squished/cropped) and grows for bigger levels,
-		// capped to a fraction of the screen
-		const float aspect = spanX / spanY;
-		const float maxW = std::min(view.W * 0.32f, 180.0f), maxH = std::min(view.H * 0.38f, 132.0f);
-		const float minBoxW = 68.0f, minBoxH = 52.0f;
-		float boxW, boxH;
-		if (maxW / maxH > aspect) {
-			boxH = maxH;
-			boxW = maxH * aspect;
-		} else {
-			boxW = maxW;
-			boxH = maxW / aspect;
-		}
-		boxW = std::max(boxW, minBoxW);
-		boxH = std::max(boxH, minBoxH);
+		const Vector2f boxSize = GetMinimapSize(sizeReference);
+		const float boxW = boxSize.X, boxH = boxSize.Y;
 
 		// While spectating the highlight follows the camera - it marks whoever is being watched, and the free camera
 		// gets a marker of its own instead of a player dot, so it doesn't read as another player on the track
@@ -1479,6 +1652,15 @@ namespace Jazz2::UI::Multiplayer
 		if (!PreferencesCache::EnableReforgedHUD && !isSpectating && player->GetHealth() < 32) {
 			boxY += 16.0f;
 		}
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		if (isInCell) {
+			// The players make room for it there, whatever cell it is in
+			Rectf areas[Rendering::SplitscreenHud::MaxSharedAreas];
+			GetSharedElementAreas(arrayView(areas));
+			boxX = areas[1].X + Margin;
+			boxY = areas[1].Y + (areas[1].H - boxH) * 0.5f;
+		}
+#endif
 
 #if defined(NCINE_HAS_TOUCH_CONTROLS)
 		// When the on-screen touch pause button is visible and would overlap the minimap's default top-right
@@ -1564,7 +1746,22 @@ namespace Jazz2::UI::Multiplayer
 
 		bool teamMode = IsTeamGameMode(mpLevelHandler->_networkManager->GetServerConfiguration().GameMode);
 
-		auto drawPlayerDot = [&](Vector2f worldPos, std::uint32_t id, bool isLocal, std::uint8_t team) {
+		const auto getLocalColor = [&](PlayerType type) {
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+			if (isInCell) {
+				// All players of this screen are in the same minimap, so they have to be told apart
+				switch (type) {
+					case PlayerType::Jazz: return Colorf(0.45f, 0.95f, 0.40f);
+					case PlayerType::Spaz: return Colorf(1.0f, 0.35f, 0.30f);
+					case PlayerType::Lori: return Colorf(1.0f, 0.88f, 0.25f);
+					default: break;
+				}
+			}
+#endif
+			return Colorf(0.9f, 1.0f, 1.0f, 1.0f);
+		};
+
+		auto drawPlayerDot = [&](Vector2f worldPos, std::uint32_t id, bool isLocal, std::uint8_t team, PlayerType type = PlayerType::None) {
 			Vector2f p = clampToBox(toMinimap(worldPos));
 			float s = (isLocal ? 3.0f : 2.0f);
 			Colorf color;
@@ -1575,7 +1772,7 @@ namespace Jazz2::UI::Multiplayer
 					color = Colorf(std::min(1.0f, color.R + 0.25f), std::min(1.0f, color.G + 0.25f), std::min(1.0f, color.B + 0.25f), 1.0f);
 				}
 			} else {
-				color = (isLocal ? Colorf(0.9f, 1.0f, 1.0f, 1.0f) : DotPalette[id % DotPaletteCount]);
+				color = (isLocal ? getLocalColor(type) : DotPalette[id % DotPaletteCount]);
 			}
 			DrawSolid(Vector2f(p.X - s * 0.5f - 1.0f, p.Y - s * 0.5f - 1.0f), MainLayer + 10, Vector2f(s + 2.0f, s + 2.0f), Colorf(0.0f, 0.0f, 0.0f, 0.7f));
 			DrawSolid(Vector2f(p.X - s * 0.5f, p.Y - s * 0.5f), MainLayer + 12, Vector2f(s, s), color);
@@ -1599,7 +1796,7 @@ namespace Jazz2::UI::Multiplayer
 				}
 				std::uint32_t actorId = (std::uint32_t)peerDesc->Player->GetPlayerIndex();
 				bool isHighlighted = (isSpectating ? (actorId == followedActorId) : !peerDesc->RemotePeer);
-				drawPlayerDot(peerDesc->Player->GetPos(), actorId, isHighlighted, peerDesc->Team);
+				drawPlayerDot(peerDesc->Player->GetPos(), actorId, isHighlighted, peerDesc->Team, peerDesc->Player->GetPlayerType());
 			}
 		} else {
 			// Local player is the currently viewed one

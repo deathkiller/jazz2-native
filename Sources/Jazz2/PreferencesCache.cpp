@@ -95,6 +95,8 @@ namespace Jazz2
 #endif
 	bool PreferencesCache::LowWaterQuality = false;
 	bool PreferencesCache::UnalignedViewport = false;
+	DynamicSplitscreenMode PreferencesCache::DynamicSplitscreen = DynamicSplitscreenMode::CooperationOnly;
+	bool PreferencesCache::AdaptiveHud = false;
 	bool PreferencesCache::PreferVerticalSplitscreen = false;
 	bool PreferencesCache::PreferZoomOut = true;
 	bool PreferencesCache::ExtendUltrawideView = true;
@@ -208,8 +210,7 @@ namespace Jazz2
 	StaticArray<32, std::uint8_t> PreferencesCache::PlayerIdentitySeed;
 	StaticArray<32, std::uint8_t> PreferencesCache::ServerIdentitySeed;
 	String PreferencesCache::PlayerName;
-	std::uint32_t PreferencesCache::PlayerFurColor = 0;
-	PlayerColorMode PreferencesCache::PlayerColors = PlayerColorMode::AllLocalPlayers;
+	std::uint32_t PreferencesCache::PlayerFurColors[MaxPlayerFurColors] = {};
 	bool PreferencesCache::EnableDiscordIntegration = true;
 
 	String PreferencesCache::_configPath;
@@ -1198,6 +1199,8 @@ namespace
 						// Dithering of the background layers of older versions
 						Dithering = DitheringScope::Layers;
 					}
+					DynamicSplitscreen = DynamicSplitscreenMode((((std::uint64_t(boolOptions) >> DynamicSplitscreenShift) & 0x03) + 1) % 3);
+					AdaptiveHud = ((boolOptions & BoolOptions::AdaptiveHud) == BoolOptions::AdaptiveHud);
 					EnableReforgedGameplay = ((boolOptions & BoolOptions::EnableReforgedGameplay) == BoolOptions::EnableReforgedGameplay);
 					EnableLedgeClimb = ((boolOptions & BoolOptions::EnableLedgeClimb) == BoolOptions::EnableLedgeClimb);
 					WeaponWheel = ((boolOptions & BoolOptions::EnableWeaponWheel) == BoolOptions::EnableWeaponWheel ? WeaponWheelStyle::Enabled : WeaponWheelStyle::Disabled);
@@ -1408,8 +1411,9 @@ namespace
 
 					if (version >= 15) {
 						ShowMinimap = ((boolOptions & BoolOptions::ShowMinimap) == BoolOptions::ShowMinimap);
-						PlayerFurColor = uc.ReadValueAsLE<std::uint32_t>();
-						PlayerColors = (PlayerColorMode)uc.ReadValue<std::uint8_t>();
+						PlayerFurColors[0] = uc.ReadValueAsLE<std::uint32_t>();
+						// Reserved, always 0 since v21, but older files still have 0 to 2 here
+						/*std::uint8_t reserved =*/ uc.ReadValue<std::uint8_t>();
 					}
 
 					if (version >= 16) {
@@ -1471,10 +1475,14 @@ namespace
 							SfxVolume = DefaultSfxVolume;
 							MusicVolume = DefaultMusicVolume;
 							GamepadRumble = 1;
-							PlayerColors = PlayerColorMode::AllLocalPlayers;
 							isDamaged = true;
 							resetConfig = true;
 							upgradedFromVersion = 0;
+						}
+
+						// Colors of the other local players
+						for (std::int32_t i = 1; i < MaxPlayerFurColors; i++) {
+							PlayerFurColors[i] = uc.ReadValueAsLE<std::uint32_t>();
 						}
 					}
 
@@ -1746,6 +1754,8 @@ namespace
 		if (ExtendUltrawideView) boolOptions |= BoolOptions::ExtendUltrawideView;
 		if (VolumetricEffects) boolOptions |= BoolOptions::VolumetricEffects;
 		boolOptions |= BoolOptions((std::uint64_t(Dithering) & 0x03) << DitheringShift);
+		boolOptions |= BoolOptions(((std::uint64_t(DynamicSplitscreen) + 2) % 3) << DynamicSplitscreenShift);
+		if (AdaptiveHud) boolOptions |= BoolOptions::AdaptiveHud;
 		if (EnableReforgedGameplay) boolOptions |= BoolOptions::EnableReforgedGameplay;
 		if (EnableReforgedCamera) boolOptions |= BoolOptions::EnableReforgedCamera;
 		if (EnableLedgeClimb) boolOptions |= BoolOptions::EnableLedgeClimb;
@@ -1887,9 +1897,9 @@ namespace
 			WriteEpisodeContinuationState(co, pair.second.State);
 		}
 
-		// Player character recolor and recolor scope (v15+)
-		co.WriteValueAsLE<std::uint32_t>(PlayerFurColor);
-		co.WriteValue<std::uint8_t>((std::uint8_t)PlayerColors);
+		// Player character recolor (v15+), and a reserved byte that can be used only by newer versions than v20
+		co.WriteValueAsLE<std::uint32_t>(PlayerFurColors[0]);
+		co.WriteValue<std::uint8_t>(0);
 
 		// Rendering resolution, particle quality and audio sample rate (v16+)
 #if !defined(WITH_RHI_GXM) && !defined(RHI_CAP_POSTPROCESSING)
@@ -1914,6 +1924,11 @@ namespace
 		// Identities (v21+)
 		co.Write(PlayerIdentitySeed.data(), PlayerIdentitySeed.size());
 		co.Write(ServerIdentitySeed.data(), ServerIdentitySeed.size());
+
+		// Colors of the other local players (v21+)
+		for (std::int32_t i = 1; i < MaxPlayerFurColors; i++) {
+			co.WriteValueAsLE<std::uint32_t>(PlayerFurColors[i]);
+		}
 
 		co.Dispose();
 #if defined(PREFERENCES_USE_ATOMIC_FILE)

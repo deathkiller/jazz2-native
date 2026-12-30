@@ -18,14 +18,15 @@ namespace Jazz2::Multiplayer::GameModes
 		// TRANSLATORS: Flag states shown in the HUD in Capture the Flag below each team's score (the flag is at its base, or carried by an enemy), keep it short
 		const StringView flagStateText[] = { _("home"), _("taken") };
 		std::uint8_t teamCount = ctx.GetCtfFlagStateCount();
-		if (teamCount >= 2) {
+		Rectf scoreArea = hud.GetTeamScoreArea(view);
+		if (teamCount >= 2 && scoreArea.W > 0.0f) {
 			float spacing = hud.GetTeamScoreSpacing();
-			float startX = view.X + view.W * 0.5f - spacing * (teamCount - 1) * 0.5f;
+			float startX = scoreArea.X + scoreArea.W * 0.5f - spacing * (teamCount - 1) * 0.5f;
 			for (std::uint8_t team = 0; team < teamCount; team++) {
 				float x = startX + team * spacing;
 				std::uint8_t state = ctx.GetCtfFlagState(team);
 				StringView label = flagStateText[state < 2 ? state : 0];
-				hud.DrawHudText(GameModeFontType::Small, label, x, view.Y + 26.0f, 1.0f, UI::Alignment::Top,
+				hud.DrawHudText(GameModeFontType::Small, label, x, scoreArea.Y + 26.0f, 1.0f, UI::Alignment::Top,
 					GetTeamColor(team), 0.7f, 0.88f);
 			}
 		}

@@ -1,0 +1,33 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Grass",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [44]},
+			"variations": [
+				{"w": 2, "h": 1, "chance": 7, "tiles": [42, 43]},
+				{"w": 1, "h": 1, "chance": 5, "tiles": [34]},
+				{"w": 1, "h": 1, "chance": 18, "tiles": [23]}
+			],
+			"top": {"n": 8, "r": 2, "depth": 18, "fitted": true, "o": 20, "random": 2, "tiles": [60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73, 74, 75, 76, 77]},
+			"bottom": {"n": 2, "r": 1, "o": 3, "random": 1, "tiles": [177, {"i": 177, "f": 1}]},
+			"left": {"n": 1, "r": 1, "o": 13, "tiles": [41]},
+			"right": {"n": 1, "r": 1, "o": 6, "tiles": [25]}
+		},
+		{
+			"name": "Rocks",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [44]},
+			"variations": [
+				{"w": 2, "h": 1, "chance": 7, "tiles": [42, 43]},
+				{"w": 1, "h": 1, "chance": 5, "tiles": [34]},
+				{"w": 1, "h": 1, "chance": 18, "tiles": [23]}
+			],
+			"top": {"n": 2, "r": 2, "depth": 26, "fitted": true, "o": 20, "tiles": [213, 212, 223, 222]},
+			"bottom": {"n": 2, "r": 1, "o": 3, "random": 1, "tiles": [177, {"i": 177, "f": 1}]},
+			"left": {"n": 1, "r": 1, "o": 13, "tiles": [41]},
+			"right": {"n": 1, "r": 1, "o": 6, "tiles": [25]}
+		}
+	]
+}

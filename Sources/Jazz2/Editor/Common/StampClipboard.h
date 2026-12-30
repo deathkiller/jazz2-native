@@ -52,16 +52,16 @@ namespace Jazz2::Editor
 		The text is JSON: `{"J2R":1,"w":...,"h":...,"t":[source,index,flags,...]}` for tiles (source -1 for a tile
 		left out), followed by `"events":[...]` and `"offgrid":[...]` as below for tiles with their events (see
 		@ref TileStamp::Events, an event not listed is empty), `{"J2R":1,"events":[x,y,type,flags,generator flags,generator delay,params...],"offgrid":[...]}` for
-		events, those off the grid by their offsets in pixels in the same form (older versions read only those on it), and
+		events, those off the grid by their offsets in pixels in the same form, and
 		`{"J2R":2,"w":...,"h":...,"x":...,"y":...,"layers":[{"o":...,"t":[...]},...],"events":[...]}` for several layers
-		with their events. Older versions read the first layer of the last one as tiles, and its events as events.
+		with their events. The first layer of the last one can be read as tiles, and its events as events.
 		Everything is read without trusting it, a text that isn't whole or is too large isn't a stamp, and events this
 		version doesn't know are left out.
 
 		Tiles written with the level they're of have `"sets":[name,offset,embedded,...]` after them too, the default tile
 		set and the extra ones by their sources. Read into another level, its tiles are found in the tile sets of the
 		same names, in whatever slots it has them, and tiles of tile sets it hasn't, or of one a level has in itself, are
-		left out. A text without them, of an older version, is read as it is.
+		left out. A text without them is read as it is.
 	*/
 	namespace StampClipboard
 	{

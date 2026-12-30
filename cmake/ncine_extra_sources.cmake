@@ -2183,17 +2183,24 @@ if(WITH_EDITOR)
 		list(APPEND HEADERS
 			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/EditorSelfTest.h
 			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/FakeToolHost.h
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/TerrainSamples.h
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/TerrainTests.h
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/TestHelpers.h
 			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/ToolTests.h
 		)
 		list(APPEND SOURCES
 			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/EditorSelfTest.cpp
 			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/FakeToolHost.cpp
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/TerrainSamples.cpp
+			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/TerrainTests.cpp
 			${NCINE_SOURCE_DIR}/Jazz2/Tests/Editor/ToolTests.cpp
 		)
 	endif()
 
 	list(APPEND HEADERS
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BackgroundJob.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BezierPath.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BezierRegion.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/EventStamp.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/LayerView.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/StampClipboard.h
@@ -2209,7 +2216,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/DocumentSnapshot.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/DocumentViewState.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/LevelDocument.h
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/TerrainSplines.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/TerrainShapes.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorInitialization.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSession.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSessionPrivate.h
@@ -2241,6 +2248,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayTest.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayTestController.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayTestTypes.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/TerrainPreview.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/TileDrawing.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayTestLevelHandler.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayTestMpLevelHandler.h
@@ -2279,6 +2287,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TerrainCoverageView.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/ShellPanels.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/SmartFill.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TerrainMaterialsDialog.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TerrainRulesDialog.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TextPrompt.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TileEditor.h
@@ -2293,18 +2302,24 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/WeaponPreview.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/RulesFile.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/SmartTileModel.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainBuilder.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainWorker.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainMaterials.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainPicker.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainRaster.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainRules.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainTiles.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TilePrefabs.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TileShapes.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/BlockGrab.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/EditorContext.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/EditorTool.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/EventTools.h
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/GroundLineTool.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/MeasureTool.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/PathTool.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/ShapeTool.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/SmartBrushTool.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/TerrainTool.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/TilePixelTool.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/TileTools.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/ToolActions.h
@@ -2315,6 +2330,8 @@ if(WITH_EDITOR)
 
 	list(APPEND SOURCES
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BackgroundJob.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BezierPath.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BezierRegion.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/LayerView.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/StampClipboard.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/TileStamp.cpp
@@ -2327,7 +2344,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/DocumentSnapshot.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/DocumentViewState.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/LevelDocument.cpp
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/TerrainSplines.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Document/TerrainShapes.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSession.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSessionActions.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/EditorSessionEditing.cpp
@@ -2370,6 +2387,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayTestMpLevelHandler.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/PlayTransition.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/RuntimeSync.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/TerrainPreview.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/TileDrawing.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/ScriptGraphics.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Runtime/TileLod.cpp
@@ -2404,6 +2422,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/ShellPanels.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/SmartFill.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TerrainCoverageView.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TerrainMaterialsDialog.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TerrainRulesDialog.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TextPrompt.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/TileEditor.cpp
@@ -2418,16 +2437,22 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/WeaponPreview.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/RulesFile.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/SmartTileModel.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainBuilder.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainWorker.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainMaterials.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainPicker.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainRaster.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainRules.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainTiles.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TilePrefabs.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TileShapes.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/BlockGrab.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/EventTools.cpp
-		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/GroundLineTool.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/MeasureTool.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/PathTool.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/ShapeTool.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/SmartBrushTool.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/TerrainTool.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/TilePixelTool.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/TileTools.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Tools/ToolActions.cpp

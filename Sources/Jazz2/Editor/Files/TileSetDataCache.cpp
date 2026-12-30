@@ -15,7 +15,7 @@ using namespace Death::IO;
 namespace Jazz2::Editor
 {
 	TileSetDataCache::TileSetDataCache()
-		: _levelTilesGeneration(1), _useCounter(0)
+		: _levelTilesGeneration(1), _generation(1), _useCounter(0)
 	{
 	}
 
@@ -134,6 +134,7 @@ namespace Jazz2::Editor
 
 	void TileSetDataCache::Invalidate(StringView name)
 	{
+		_generation++;
 		for (std::size_t i = 0; i < _entries.size(); i++) {
 			if (_entries[i].Name == name) {
 				_entries.erase(_entries.begin() + i);

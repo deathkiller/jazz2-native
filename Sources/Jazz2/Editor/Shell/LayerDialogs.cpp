@@ -9,7 +9,7 @@
 #include "../Document/Annotations.h"
 #include "../Document/Commands.h"
 #include "../Document/DocumentSnapshot.h"
-#include "../Document/TerrainSplines.h"
+#include "../Document/TerrainShapes.h"
 #include "../../UI/Windows/Dialogs.h"
 #include "../../UI/Windows/Menu.h"
 #include "../../UI/Windows/Surface.h"
@@ -110,7 +110,7 @@ namespace Jazz2::Editor
 			return false;
 		}
 		bool spriteLayer = document.Layers[layer].IsSpriteLayer();
-		// Only the resized layer is kept, the ground lines go with the layers, the water level is a property of the level
+		// Only the resized layer is kept, the terrain goes with the layers, the water level is a property of the level
 		// and the bookmarks and notes are in a chunk, both move with the sprite layer
 		SnapshotParts parts = (spriteLayer ? (SnapshotParts::Layers | SnapshotParts::Properties | SnapshotParts::Chunks) : SnapshotParts::Layers);
 		// TRANSLATORS: Name of an undo step in the history, a layer was resized
@@ -119,8 +119,8 @@ namespace Jazz2::Editor
 				session.ShowMessage(_x("editor", "The layer can't be that large"));
 				return false;
 			}
-			// Ground lines of the layer move with its tiles, and bookmarks and notes with the sprite layer
-			TerrainSpline::ResizeLayer(document, layer, size, offset);
+			// Terrain of the layer moves with its tiles, and bookmarks and notes with the sprite layer
+			TerrainData::ResizeLayer(document, layer, size, offset);
 			if (spriteLayer && offset != Vector2i(0, 0)) {
 				SmallVector<Annotation, 0> annotations;
 				Annotation::Read(document, annotations);

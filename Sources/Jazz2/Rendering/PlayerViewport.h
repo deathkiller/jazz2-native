@@ -5,6 +5,8 @@
 #include "CombineRenderer.h"
 #include "BlurRenderPass.h"
 #include "XRayMaskRenderer.h"
+#include "SplitscreenLayout.h"
+#include "ViewRescalePass.h"
 
 namespace Jazz2::Rendering
 {
@@ -122,6 +124,30 @@ namespace Jazz2::Rendering
 		bool _isObserverCamera;
 		// Whether a script fixed the camera on each axis, see _cameraFixedPos
 		bool _cameraFixedX, _cameraFixedY;
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		// Whether only a cell of the view is shown, all of this is set by DynamicSplitscreen
+		bool _isInCell;
+		// Whether the view is shown, or somebody else's is shown instead, because they are the same
+		bool _isCellShown;
+		// How many times larger part of the level is shown than without zoom
+		float _cellZoom;
+		// Ambient light level as drawn, also depends on the other players nearby
+		float _cellAmbientLight;
+		// Part of the level visible in the cell
+		Rectf _cellArea;
+		// Area for the HUD of the player, and for each part of it
+		Rectf _cellHudArea;
+		Rectf _cellHudElements[SplitscreenHud::ElementCount];
+		// What the camera should show in the center if there was only one view, without the limits of the level
+		Vector2f _cameraFocusPos;
+		Recti _cellBounds;
+		// The combined image if it isn't drawn straight into the scene - the cell is drawn from it, or it's rescaled first
+		std::unique_ptr<Texture> _outputBuffer;
+		std::unique_ptr<Viewport> _outputView;
+		std::unique_ptr<Camera> _outputCamera;
+		// Only if every view is rescaled on its own, see LevelHandler::_rescalesViews
+		std::unique_ptr<ViewRescalePass> _rescalePass;
+#endif
 #endif
 
 		/**
@@ -138,9 +164,10 @@ namespace Jazz2::Rendering
 		 * @param sceneNode   Root node of the rendered scene
 		 * @param outputNode  Node the resulting image is attached to
 		 * @param bounds      Bounds of the viewport
-		 * @param useHalfRes  Whether to render at half resolution
+		 * @param viewSize    Size of the rendered view, it's larger than the bounds if the view is zoomed out
+		 * @param isInCell    Whether only a cell of the view will be drawn by @ref DynamicSplitscreen
 		 */
-		bool Initialize(SceneNode* sceneNode, SceneNode* outputNode, Recti bounds, bool useHalfRes);
+		bool Initialize(SceneNode* sceneNode, SceneNode* outputNode, Recti bounds, Vector2i viewSize, bool isInCell = false);
 		/** @brief Registers the viewport and its render passes into the viewport chain */
 		void Register();
 
@@ -148,6 +175,67 @@ namespace Jazz2::Rendering
 		Rectf GetBounds() const;
 		/** @brief Returns bounds of the viewport in the coordinates of the HUD, empty until it's initialized */
 		Rectf GetHudBounds() const;
+		/** @brief Returns the area for the HUD of the player, the same as @ref GetHudBounds() unless only a cell of the view is shown */
+		Rectf GetHudArea() const;
+		/** @brief Returns `true` if only a cell of the view is shown, see @ref DynamicSplitscreen */
+		bool IsInCell() const {
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+			return _isInCell;
+#else
+			return false;
+#endif
+		}
+		/** @brief Returns `false` if the view of another player is shown instead, because both would be the same */
+		bool IsShown() const {
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+			return (!_isInCell || _isCellShown);
+#else
+			return true;
+#endif
+		}
+		/** @brief Returns size of the view without zoom of @ref DynamicSplitscreen, which the level is limited by */
+		Vector2i GetUnzoomedViewSize() const;
+		/** @brief Returns the part of the level that can be seen in the view, empty if it's not shown */
+		Rectf GetVisibleArea() const;
+		/** @brief Returns ambient light as drawn */
+		Vector4f GetShownAmbientLight() const;
+#if defined(WITH_DYNAMIC_SPLITSCREEN) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/**
+		 * @brief Places the camera of a view only a cell of which is shown
+		 *
+		 * @partialsupport Available only if `WITH_DYNAMIC_SPLITSCREEN` is defined.
+		 */
+		void PlaceCellCamera(Vector2f cameraPos, Vector2f shakeOffset);
+		/**
+		 * @brief Returns the image the cell is drawn from
+		 *
+		 * If @p isRescaled is set, it's exactly the part of the level shown on the screen in its resolution, otherwise more
+		 * of it in the pixels of the level.
+		 *
+		 * @partialsupport Available only if `WITH_DYNAMIC_SPLITSCREEN` is defined.
+		 */
+		const Texture* GetCellImage(bool& isRescaled) const;
+		/**
+		 * @brief Rescales only the given part of the view, relative to its size, everything shown has to be in it
+		 *
+		 * @partialsupport Available only if `WITH_DYNAMIC_SPLITSCREEN` is defined.
+		 */
+		void UpdateRescaledCell(const Rectf& visiblePart);
+		/**
+		 * @brief Converts a position in the level to a position in the coordinates of the HUD
+		 *
+		 * @partialsupport Available only if `WITH_DYNAMIC_SPLITSCREEN` is defined.
+		 */
+		Vector2f WorldToHud(Vector2f worldPos) const;
+		/**
+		 * @brief Returns the area for a part of the HUD of the player, empty if it isn't shown
+		 *
+		 * @partialsupport Available only if `WITH_DYNAMIC_SPLITSCREEN` is defined.
+		 */
+		Rectf GetHudElementArea(HudElement element) const {
+			return _cellHudElements[(std::int32_t)element];
+		}
+#endif
 		/** @brief Returns size of the viewport */
 		Vector2i GetViewportSize() const;
 #if defined(RHI_CAP_POSTPROCESSING)

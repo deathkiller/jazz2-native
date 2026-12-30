@@ -12,7 +12,11 @@ Multiplayer comes in two flavors, both optional at build time:
 
 -   <b>Local splitscreen</b> @m_span{m-text m-dim} (`WITH_LOCAL_MULTIPLAYER`, not on the 3DS and the PSP, which
     have one controller) @m_endspan --- two to four players
-    on one machine, no networking. Every game mode can be played this way.
+    on one machine, no networking. Every game mode can be played this way. In cooperation, players who are close to
+    each other share one view and the screen is split only once they go apart, by lines that turn with the directions
+    between them. <b>Options > Graphics > Dynamic Splitscreen</b> turns it off or enables it for all game modes, it
+    isn't available on the PlayStation Vita, with OpenGL|ES 2.0 and on systems without shaders. The HUD of each player
+    is in a corner of the screen, with <b>Options > Graphics > Adaptive HUD</b> it follows their view instead.
 -   <b>Online multiplayer</b> @m_span{m-text m-dim} (`WITH_ONLINE_MULTIPLAYER`, plus `WITH_WEBSOCKET` for the
     WebSocket transport) @m_endspan --- players connect to a server, either the game itself or a headless
     dedicated server.

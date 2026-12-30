@@ -70,152 +70,6 @@ namespace Jazz2::Editor
 		SetEventBrush(EventStamp::FromEvent(EventCatalog::MakeDefault(type)));
 	}
 
-	void EditorSession::BakeGroundLine()
-	{
-		constexpr std::int32_t Size = Formats::LevelFile::TileSize;
-		auto* tool = static_cast<GroundLineTool*>(_tools->Get(EditorToolType::Ground));
-		SmallVector<TerrainSpline, 0> splines;
-		TerrainSpline::Read(_document, splines);
-		std::int32_t index = tool->GetSelectedSpline();
-		if (index < 0 || index >= std::int32_t(splines.size())) {
-			ShowMessage(_x("editor", "Click a ground line with the Ground Line tool first"));
-			return;
-		}
-		TerrainSpline spline = splines[index];
-		if (spline.Kind == SplineKind::Closed) {
-			ShowMessage(_x("editor", "Tiles can be made along a line of ground, a ceiling or a band, not along a shape"));
-			return;
-		}
-		if (spline.Layer < 0 || spline.Layer >= std::int32_t(_document.Layers.size()) || !IsLayerEditable(spline.Layer)) {
-			ShowMessage(_x("editor", "The layer is locked or hidden"));
-			return;
-		}
-
-		// The inside of the ground, the flat tile the levels use the most, is cut to the line
-		const TileShapes& shapes = GetTileShapes();
-		SmartTileModel& model = GetSmartTiles();
-		TileRef fullTile{};
-		float best = -1.0f;
-		for (const TileShapes::Surface& s : shapes.GetSurfaces()) {
-			// The shapes have tiles stored in the level too, the image is taken from the tile set
-			if (s.Left < 1.0f && s.Right < 1.0f && s.Error < 0.5f && s.Tile.Flags == 0 && s.Tile.Source == TileRef::DefaultTileSet) {
-				float usage = float(model.GetSurfaceUsage(s.Tile));
-				if (usage > best) {
-					best = usage;
-					fullTile = s.Tile;
-				}
-			}
-		}
-		const Formats::TileSetData* data = GetTileSetData(_document.Properties.DefaultTileSet);
-		if (best < 0.0f || data == nullptr || fullTile.Index >= data->TileCount) {
-			ShowMessage(_x("editor", "The tile set has no solid tile to cut the ground from"));
-			return;
-		}
-		const std::uint8_t* inside = &data->Images[std::size_t(fullTile.Index) * Formats::TileSetData::ImageBytesPerTile];
-		bool trueColor = (data->TrueColor[fullTile.Index] != 0);
-
-		// A tile for each cell the line goes through, solid on the side of the ground
-		SmallVector<Vector2f, 0> line;
-		GroundLineTool::SampleLine(spline, line);
-		if (line.empty()) {
-			ShowMessage(_x("editor", "Click a ground line with the Ground Line tool first"));
-			return;
-		}
-		const DocumentLayer& layer = _document.Layers[spline.Layer];
-		bool ceiling = (spline.Kind == SplineKind::Ceiling);
-		SmallVector<Vector2i, 0> cells;
-		Formats::TileSetData tiles;
-		std::memcpy(tiles.Palette, data->Palette, sizeof(tiles.Palette));
-		std::int32_t cx1 = std::int32_t(std::floor(line.front().X / 32.0f));
-		std::int32_t cx2 = std::int32_t(std::floor((line.back().X - 0.5f) / 32.0f));
-		for (std::int32_t cx = cx1; cx <= cx2; cx++) {
-			float depths[Size];
-			float minDepth = 1e30f, maxDepth = -1e30f;
-			for (std::int32_t x = 0; x < Size; x++) {
-				depths[x] = GroundLineTool::GetLineY(line, cx * 32.0f + float(x) + 0.5f);
-				minDepth = std::min(minDepth, depths[x]);
-				maxDepth = std::max(maxDepth, depths[x]);
-			}
-			for (std::int32_t cy = std::int32_t(std::floor(minDepth / 32.0f)); cy <= std::int32_t(std::floor(maxDepth / 32.0f)); cy++) {
-				if (!layer.Contains(cx, cy)) {
-					continue;
-				}
-				// Only cells the line crosses, partly solid
-				bool any = false, all = true;
-				for (std::int32_t x = 0; x < Size; x++) {
-					float d = depths[x] - cy * 32.0f;
-					bool solidTop = (ceiling ? d > 0.5f : d < 0.5f), solidBottom = (ceiling ? d > 31.5f : d < 31.5f);
-					any |= (solidTop || solidBottom);
-					all &= (solidTop && solidBottom);
-				}
-				if (!any || all) {
-					continue;
-				}
-				std::int32_t tile = tiles.TileCount;
-				tiles.Resize(tile + 1);
-				tiles.TrueColor[tile] = (trueColor ? 1 : 0);
-				std::uint8_t* image = &tiles.Images[std::size_t(tile) * Formats::TileSetData::ImageBytesPerTile];
-				std::uint8_t* mask = &tiles.Masks[std::size_t(tile) * Formats::TileSetData::MaskBytesPerTile];
-				for (std::int32_t y = 0; y < Size; y++) {
-					for (std::int32_t x = 0; x < Size; x++) {
-						float d = depths[x] - cy * 32.0f;
-						bool solid = (ceiling ? float(y) + 0.5f < d : float(y) + 0.5f >= d);
-						if (!solid) {
-							continue;
-						}
-						std::int32_t i = y * Size + x;
-						if (trueColor) {
-							std::memcpy(&image[i * 4], &inside[i * 4], 4);
-						} else {
-							image[i] = inside[i];
-						}
-						mask[i / 8] |= std::uint8_t(1 << (i % 8));
-					}
-				}
-				cells.push_back(Vector2i(cx, cy));
-			}
-		}
-		if (cells.empty()) {
-			ShowMessage(_x("editor", "The line goes along the edges of the tiles, no tile has to be cut"));
-			return;
-		}
-
-		// TRANSLATORS: Name of an undo step in the history, new tiles cut along a ground line drawn with the Ground Line tool
-		_history->BeginTransaction(String(_x("editor", "Make Tiles Along Ground Line")));
-		TileTarget target;
-		target.Type = TileTarget::Kind::Level;
-		TileRef first;
-		if (!AppendTiles(*this, target, tiles, first)) {
-			DocumentChanges changes;
-			_history->CancelTransaction(changes);
-			OnDocumentChanged(changes);
-			return;
-		}
-		// The line owns the new tiles, what was there before them stays what it gets back
-		TerrainSpline::Read(_document, splines);
-		auto command = std::make_unique<SetTilesCommand>(_document, spline.Layer, String(_x("editor", "Make Tiles Along Ground Line")));
-		for (std::size_t i = 0; i < cells.size(); i++) {
-			Vector2i cell = cells[i];
-			TileRef tile{ std::uint16_t(first.Index + i), first.Source, 0 };
-			command->Set(cell.X, cell.Y, tile);
-			bool owned = false;
-			for (TerrainSpline::OwnedTile& entry : splines[index].Owned) {
-				if (entry.X == cell.X && entry.Y == cell.Y) {
-					entry.Written = tile;
-					owned = true;
-					break;
-				}
-			}
-			if (!owned) {
-				splines[index].Owned.push_back(TerrainSpline::OwnedTile{ cell.X, cell.Y, tile, _document.Layers[spline.Layer].GetTile(cell.X, cell.Y) });
-			}
-		}
-		command->Seal();
-		Execute(std::make_unique<SetTerrainSplinesCommand>(_document, splines, Death::move(command), String(_x("editor", "Make Tiles Along Ground Line"))));
-		_history->EndTransaction();
-		ShowMessage(_fnx("editor", "{} tile was made for the line, only this level has it", "{} tiles were made for the line, only this level has them", std::int32_t(cells.size()), std::int32_t(cells.size())));
-	}
-
 	void EditorSession::ContinueRow()
 	{
 		// From the cell under the pointer, or after the last tile of a selection of one row
@@ -706,7 +560,7 @@ namespace Jazz2::Editor
 		layer.Name = _x("editor", "New Layer");
 		layer.Tiles.resize(std::size_t(size.X) * std::size_t(size.Y), TileRef{});
 
-		// Only the new layer is kept by the step, not the whole level, the ground lines of the layers after it follow them
+		// Only the new layer is kept by the step, not the whole level, the terrain of the layers after it follows them
 		std::int32_t index = std::min(_currentLayer + 1, std::int32_t(_document.Layers.size()));
 		if (!_input->IsInToolCallback()) {
 			CancelInteractions(false);
@@ -863,7 +717,7 @@ namespace Jazz2::Editor
 			return;
 		}
 
-		// Only the removed layer is kept by the step, not the whole level, its ground lines come back with it
+		// Only the removed layer is kept by the step, not the whole level, its terrain comes back with it
 		if (!_input->IsInToolCallback()) {
 			CancelInteractions(false);
 		}
@@ -886,7 +740,7 @@ namespace Jazz2::Editor
 			return;
 		}
 
-		// Only the positions are kept by the step, ground lines stay on their layers
+		// Only the positions are kept by the step, terrain stays on its layer
 		if (!_input->IsInToolCallback()) {
 			CancelInteractions(false);
 		}

@@ -3523,7 +3523,11 @@ namespace Jazz2::Scripting
 		// Leaves and the weather are gone just outside of the views, a bit further for bigger sprites, as measured in JJ2+
 		SmallVector<Rectf, 4> views;
 		for (const auto& viewport : _levelHandler->_assignedViewports) {
-			if (auto* player = runtime_cast<Actors::Player>(viewport->GetTargetActor())) {
+			if (viewport->IsInCell()) {
+				if (viewport->IsShown()) {
+					views.push_back(viewport->GetVisibleArea());
+				}
+			} else if (auto* player = runtime_cast<Actors::Player>(viewport->GetTargetActor())) {
 				views.push_back(_levelHandler->GetCameraView(player));
 			}
 		}
@@ -3906,7 +3910,11 @@ namespace Jazz2::Scripting
 		std::int32_t missingFlowers = 0;
 		if (type == Legacy::particleFLOWER) {
 			std::int32_t flowersPerView = (PreferencesCache::Particles == ParticleQuality::Low ? 32 : 64);
-			missingFlowers = flowersPerView * std::int32_t(_levelHandler->_assignedViewports.size());
+			for (const auto& viewport : _levelHandler->_assignedViewports) {
+				if (viewport->IsShown()) {
+					missingFlowers += flowersPerView;
+				}
+			}
 			for (std::int32_t i = 0; i < MaxParticles; i++) {
 				if (_particles[i]._weather && _particles[i].particleType == Legacy::particleFLOWER) {
 					missingFlowers--;
@@ -3916,10 +3924,10 @@ namespace Jazz2::Scripting
 
 		for (const auto& viewport : _levelHandler->_assignedViewports) {
 			auto* player = runtime_cast<Actors::Player>(viewport->GetTargetActor());
-			if (player == nullptr) {
+			if (player == nullptr || !viewport->IsShown()) {
 				continue;
 			}
-			Rectf view = _levelHandler->GetCameraView(player);
+			Rectf view = (viewport->IsInCell() ? viewport->GetVisibleArea() : _levelHandler->GetCameraView(player));
 			std::int32_t count;
 			if (type == Legacy::particleFLOWER) {
 				count = (missingFlowers > 0 ? 1 : 0);

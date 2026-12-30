@@ -346,7 +346,7 @@ namespace Jazz2::Rendering
 		instanceBlock->GetUniform(Material::SpriteSizeUniformName)->SetFloatValue(_bounds.W, _bounds.H);
 		instanceBlock->GetUniform(Material::ColorUniformName)->SetFloatVector(Colorf::White.Data());
 
-		command.GetMaterial().Uniform("uAmbientColor")->SetFloatVector(_owner->_ambientLight.Data());
+		command.GetMaterial().Uniform("uAmbientColor")->SetFloatVector(_owner->GetShownAmbientLight().Data());
 		command.GetMaterial().Uniform("uTime")->SetFloatValue(_owner->_levelHandler->_elapsedFrames * 0.0018f);
 
 		if (&command == &_renderCommand) {

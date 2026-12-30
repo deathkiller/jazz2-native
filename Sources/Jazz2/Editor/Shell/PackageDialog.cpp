@@ -607,7 +607,7 @@ namespace Jazz2::Editor
 		auto* editorData = content->Add<CheckBox>(_x("editor", "Keep what only the editor uses"), [state]() { return state->EditorData; }, [state](bool value) {
 			state->EditorData = value;
 		});
-		editorData->Tooltip = _x("editor", "Layer names, notes and ground lines stay in the level, so it can be edited further as it was");
+		editorData->Tooltip = _x("editor", "Layer names, notes and outlines of terrain stay in the level, so it can be edited further as it was");
 
 		// TRANSLATORS: Header of the list of files the package will have in the Export Package dialog
 		content->Add<Label>(_x("editor", "Files"), Theme::TextHeader);

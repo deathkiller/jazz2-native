@@ -1,0 +1,52 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Grass",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [41]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 5, "tiles": [51]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [4]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [3]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [13]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [6]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [25]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [15]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [5]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [14]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [16]},
+				{"w": 1, "h": 1, "chance": 1, "tiles": [26]}
+			],
+			"top": {"n": 5, "r": 1, "depth": 16, "o": 13, "random": 1, "tiles": [115, 116, 117, 118, 119]},
+			"bottom": {"n": 2, "r": 1, "o": 5, "random": 1, "tiles": [36, {"i": 36, "f": 1}]},
+			"left": {"n": 4, "r": 1, "random": 1, "tiles": [40, 40, 40, 11]},
+			"right": {"n": 5, "r": 1, "random": 1, "tiles": [42, 42, 42, 12, 22]},
+			"corners": {"tiles": [30, 32, 35, 37]},
+			"innerCorners": {"tiles": [52, 50, 0, 0]},
+			"decorations": [
+				{"w": 1, "h": 1, "chance": 45, "tiles": [344]},
+				{"w": 1, "h": 1, "chance": 45, "tiles": [345]},
+				{"w": 1, "h": 1, "chance": 45, "tiles": [346]},
+				{"w": 1, "h": 1, "chance": 45, "tiles": [348]},
+				{"w": 1, "h": 1, "chance": 15, "tiles": [351]},
+				{"w": 1, "h": 1, "chance": 15, "tiles": [354]},
+				{"w": 1, "h": 4, "chance": 30, "tiles": [70, 80, 90, 100]}
+			]
+		},
+		{
+			"name": "Dark Cave",
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [88]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 30, "tiles": [69]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [20]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [87]}
+			],
+			"left": {"n": 1, "r": 1, "o": 3, "tiles": [140]},
+			"right": {"n": 1, "r": 1, "o": 3, "tiles": [142]},
+			"corners": {"tiles": [130, 132, 150, 152]},
+			"outline": 8
+		}
+	]
+}

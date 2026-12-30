@@ -229,6 +229,11 @@ namespace Jazz2::UI::Windows
 		return false;
 	}
 
+	bool Element::UsesRightButton(Vector2f pos) const
+	{
+		return false;
+	}
+
 	bool Element::OnPointerDown(const PointerEvent& event)
 	{
 		return false;

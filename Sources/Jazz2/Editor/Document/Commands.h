@@ -221,7 +221,7 @@ namespace Jazz2::Editor
 	/**
 		@brief Moves a layer to another position in the list of layers
 
-		Only the order changes, so nothing has to be kept but the two positions. The ground lines follow their layers.
+		Only the order changes, so nothing has to be kept but the two positions. The terrain follows its layers.
 	*/
 	class MoveLayerCommand : public EditCommand
 	{
@@ -249,7 +249,7 @@ namespace Jazz2::Editor
 	/**
 		@brief Adds a layer or removes one
 
-		Only the layer itself is kept, compressed while it isn't in the level, not the whole level. The ground lines
+		Only the layer itself is kept, compressed while it isn't in the level, not the whole level. The terrain
 		follow the layers after it, those of a removed layer come back with it.
 	*/
 	class InsertLayerCommand : public EditCommand
@@ -273,13 +273,13 @@ namespace Jazz2::Editor
 		String _name;
 		std::int32_t _index;
 		bool _insert;
-		bool _hasNewSplines;
+		bool _hasNewTerrain;
 		// The layer while it isn't in the level
 		CompressedBuffer _layer;
-		// Ground lines and the settings of the level (the layer of the water) before and after the change, the latter known
+		// Terrain and the settings of the level (the layer of the water) before and after the change, the latter known
 		// once it was done
-		SmallVector<std::uint8_t, 0> _oldSplines;
-		SmallVector<std::uint8_t, 0> _newSplines;
+		SmallVector<std::uint8_t, 0> _oldTerrain;
+		SmallVector<std::uint8_t, 0> _newTerrain;
 		SmallVector<std::uint8_t, 0> _oldSettings;
 		SmallVector<std::uint8_t, 0> _newSettings;
 

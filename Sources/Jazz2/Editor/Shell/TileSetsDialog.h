@@ -2,6 +2,7 @@
 
 #if defined(WITH_EDITOR) || defined(DOXYGEN_GENERATING_OUTPUT)
 
+#include "../Common/TileSource.h"
 #include "../Document/LevelDocument.h"
 #include "../UI/EditorUi.h"
 
@@ -31,13 +32,6 @@ namespace Jazz2::Editor
 #endif
 
 	class IEditorContext;
-
-	/**
-		@brief Name of the extra tile set a level stores in itself, see @ref Formats::ExtraTileSetRecord::Embedded
-
-		It can't be the name of a tile set file.
-	*/
-	inline constexpr char LevelTileSetName[] = ":level";
 
 	/** @brief Returns the name of a tile set as it's shown */
 	String GetTileSetLabel(StringView name);

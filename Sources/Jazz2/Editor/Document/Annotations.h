@@ -34,8 +34,6 @@ namespace Jazz2::Editor
 	{
 		/** @brief Tag of the chunk they're kept in */
 		static constexpr std::uint32_t Chunk = Formats::LevelFile::MakeChunkTag('a', 'n', 'n', '2');
-		/** @brief Tag of the chunk 3.9.0 kept them in, without a version, only read */
-		static constexpr std::uint32_t LegacyChunk = Formats::LevelFile::MakeChunkTag('a', 'n', 'n', 'o');
 
 		/** @brief Position in the level in pixels */
 		std::int32_t X = 0;
@@ -72,12 +70,7 @@ namespace Jazz2::Editor
 			return (Slot != 0);
 		}
 
-		/**
-		 * @brief Reads all of them from a level
-		 *
-		 * The legacy chunk wins over the current one if the level has both, it was written by 3.9.0 after this version
-		 * saved the level, as this version never writes it.
-		 */
+		/** @brief Reads all of them from a level */
 		static void Read(const LevelDocument& document, SmallVectorImpl<Annotation>& annotations);
 		/**
 		 * @brief Replaces all of them in a level, directly
@@ -88,12 +81,6 @@ namespace Jazz2::Editor
 		static void Write(LevelDocument& document, const SmallVectorImpl<Annotation>& annotations);
 		/** @brief Writes all of them into bytes of the chunk, no bytes for none */
 		static void Serialize(const SmallVectorImpl<Annotation>& annotations, SmallVectorImpl<std::uint8_t>& data);
-		/**
-		 * @brief Converts the chunk of 3.9.0 to the current one, if the level has it
-		 *
-		 * What the legacy chunk can't hold is kept from the current one for the annotations that are the same in both.
-		 */
-		static void UpgradeLegacyChunk(LevelDocument& document);
 	};
 }
 

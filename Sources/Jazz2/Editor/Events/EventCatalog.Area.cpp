@@ -135,7 +135,7 @@ namespace Jazz2::Editor::EventCatalogParts
 
 		static const EventParamField AreaWaterBlockFields[] = {
 			// TRANSLATORS: Parameter of an event in the event properties, the height of the water surface
-			IntField(_x("editor", "Surface"), 0, 8, -128, 127)
+			IntField(_x("editor", "Water surface"), 0, 8, -128, 127)
 				.WithUnit(ParamUnit::Pixels)
 				.WithDescription(_x("editor", "Height of the water surface below the top of the tile, negative is above it"))
 		};

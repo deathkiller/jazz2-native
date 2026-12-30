@@ -348,29 +348,14 @@ namespace Jazz2::Editor
 
 	namespace
 	{
-		// Reads a shortcut as the file has it: text, null for none, or the [key, modifiers] numbers of older versions,
-		// returns false if it can't be read
+		// Reads a shortcut as the file has it, text or null for none, returns false if it can't be read
 		bool ReadShortcut(JsonElement value, Shortcut& result)
 		{
 			if (value.IsNull()) {
 				result = Shortcut();
 				return true;
 			}
-			if (value.IsString()) {
-				return Shortcut::Parse(value.AsString(), result);
-			}
-			if (value.IsArray() && value.Size() == 2) {
-				// The number of a key changes when a key is added to the list, it's only taken if it still has a name
-				std::int32_t key = value[0].AsInt32(-1);
-				std::int32_t modifiers = value[1].AsInt32(-1);
-				if (key < 0 || key >= std::int32_t(Keys::Count) || modifiers < 0 || GetKeyName(Keys(key)).empty()) {
-					return false;
-				}
-				result.Key = Keys(key);
-				result.Modifiers = modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt);
-				return true;
-			}
-			return false;
+			return (value.IsString() && Shortcut::Parse(value.AsString(), result));
 		}
 
 		JsonValue WriteShortcut(const Shortcut& shortcut)

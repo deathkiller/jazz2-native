@@ -2103,7 +2103,7 @@
     <ClInclude Include="Jazz2\Editor\Document\LevelDocument.h">
       <Filter>Header Files\Jazz2\Editor\Document</Filter>
     </ClInclude>
-    <ClInclude Include="Jazz2\Editor\Document\TerrainSplines.h">
+    <ClInclude Include="Jazz2\Editor\Document\TerrainShapes.h">
       <Filter>Header Files\Jazz2\Editor\Document</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\EditorInitialization.h">
@@ -2193,6 +2193,9 @@
     <ClInclude Include="Jazz2\Editor\Runtime\ScriptGraphics.h">
       <Filter>Header Files\Jazz2\Editor\Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Runtime\TerrainPreview.h">
+      <Filter>Header Files\Jazz2\Editor\Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Editor\Runtime\TileLod.h">
       <Filter>Header Files\Jazz2\Editor\Runtime</Filter>
     </ClInclude>
@@ -2256,6 +2259,9 @@
     <ClInclude Include="Jazz2\Editor\Shell\SmartFill.h">
       <Filter>Header Files\Jazz2\Editor\Shell</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Shell\TerrainMaterialsDialog.h">
+      <Filter>Header Files\Jazz2\Editor\Shell</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Editor\Shell\TerrainRulesDialog.h">
       <Filter>Header Files\Jazz2\Editor\Shell</Filter>
     </ClInclude>
@@ -2280,7 +2286,25 @@
     <ClInclude Include="Jazz2\Editor\Smart\SmartTileModel.h">
       <Filter>Header Files\Jazz2\Editor\Smart</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainWorker.h">
+      <Filter>Header Files\Jazz2\Editor\Smart</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainBuilder.h">
+      <Filter>Header Files\Jazz2\Editor\Smart</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainMaterials.h">
+      <Filter>Header Files\Jazz2\Editor\Smart</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainPicker.h">
+      <Filter>Header Files\Jazz2\Editor\Smart</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainRaster.h">
+      <Filter>Header Files\Jazz2\Editor\Smart</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Editor\Smart\TerrainRules.h">
+      <Filter>Header Files\Jazz2\Editor\Smart</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainTiles.h">
       <Filter>Header Files\Jazz2\Editor\Smart</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Smart\TilePrefabs.h">
@@ -2301,9 +2325,6 @@
     <ClInclude Include="Jazz2\Editor\Tools\EventTools.h">
       <Filter>Header Files\Jazz2\Editor\Tools</Filter>
     </ClInclude>
-    <ClInclude Include="Jazz2\Editor\Tools\GroundLineTool.h">
-      <Filter>Header Files\Jazz2\Editor\Tools</Filter>
-    </ClInclude>
     <ClInclude Include="Jazz2\Editor\Tools\MeasureTool.h">
       <Filter>Header Files\Jazz2\Editor\Tools</Filter>
     </ClInclude>
@@ -2311,6 +2332,9 @@
       <Filter>Header Files\Jazz2\Editor\Tools</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Tools\SmartBrushTool.h">
+      <Filter>Header Files\Jazz2\Editor\Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Tools\TerrainTool.h">
       <Filter>Header Files\Jazz2\Editor\Tools</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Tools\TilePixelTool.h">
@@ -2421,6 +2445,18 @@
     <ClInclude Include="Jazz2\Rendering\XRayMaskRenderer.h">
       <Filter>Header Files\Jazz2\Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Rendering\DynamicSplitscreen.h">
+      <Filter>Header Files\Jazz2\Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Rendering\SplitscreenHud.h">
+      <Filter>Header Files\Jazz2\Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Rendering\SplitscreenLayout.h">
+      <Filter>Header Files\Jazz2\Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Rendering\ViewRescalePass.h">
+      <Filter>Header Files\Jazz2\Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Rendering\PlayerViewport.h">
       <Filter>Header Files\Jazz2\Rendering</Filter>
     </ClInclude>
@@ -2465,6 +2501,15 @@
     </ClInclude>
     <ClInclude Include="Jazz2\Multiplayer\NetworkManagerBase.h">
       <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\UI\Menu\CharacterColorsSection.h">
+      <Filter>Header Files\Jazz2\UI\Menu</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\UI\Menu\CharacterPreview.h">
+      <Filter>Header Files\Jazz2\UI\Menu</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\UI\Menu\EditCharacterColorsSection.h">
+      <Filter>Header Files\Jazz2\UI\Menu</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\UI\Menu\UserProfileOptionsSection.h">
       <Filter>Header Files\Jazz2\UI\Menu</Filter>
@@ -2554,6 +2599,12 @@
       <Filter>Header Files\Jazz2\Actors\Multiplayer</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Common\BackgroundJob.h">
+      <Filter>Header Files\Jazz2\Editor\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Common\BezierPath.h">
+      <Filter>Header Files\Jazz2\Editor\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Common\BezierRegion.h">
       <Filter>Header Files\Jazz2\Editor\Common</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Common\EventStamp.h">
@@ -2745,6 +2796,15 @@
     <ClInclude Include="Jazz2\Tests\Editor\FakeToolHost.h">
       <Filter>Header Files\Jazz2\Tests</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Tests\Editor\TerrainSamples.h">
+      <Filter>Header Files\Jazz2\Tests</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Tests\Editor\TerrainTests.h">
+      <Filter>Header Files\Jazz2\Tests</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Tests\Editor\TestHelpers.h">
+      <Filter>Header Files\Jazz2\Tests</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Tests\Editor\ToolTests.h">
       <Filter>Header Files\Jazz2\Tests</Filter>
     </ClInclude>
@@ -2810,7 +2870,7 @@
     <ClCompile Include="Jazz2\Editor\Document\LevelDocument.cpp">
       <Filter>Source Files\Jazz2\Editor\Document</Filter>
     </ClCompile>
-    <ClCompile Include="Jazz2\Editor\Document\TerrainSplines.cpp">
+    <ClCompile Include="Jazz2\Editor\Document\TerrainShapes.cpp">
       <Filter>Source Files\Jazz2\Editor\Document</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\EditorSession.cpp">
@@ -2906,6 +2966,9 @@
     <ClCompile Include="Jazz2\Editor\Runtime\RuntimeSync.cpp">
       <Filter>Source Files\Jazz2\Editor\Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Runtime\TerrainPreview.cpp">
+      <Filter>Source Files\Jazz2\Editor\Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Editor\Runtime\TileDrawing.cpp">
       <Filter>Source Files\Jazz2\Editor\Runtime</Filter>
     </ClCompile>
@@ -2984,6 +3047,9 @@
     <ClCompile Include="Jazz2\Editor\Shell\TerrainCoverageView.cpp">
       <Filter>Source Files\Jazz2\Editor\Shell</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Shell\TerrainMaterialsDialog.cpp">
+      <Filter>Source Files\Jazz2\Editor\Shell</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Editor\Shell\TerrainRulesDialog.cpp">
       <Filter>Source Files\Jazz2\Editor\Shell</Filter>
     </ClCompile>
@@ -3008,7 +3074,25 @@
     <ClCompile Include="Jazz2\Editor\Smart\SmartTileModel.cpp">
       <Filter>Source Files\Jazz2\Editor\Smart</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainWorker.cpp">
+      <Filter>Source Files\Jazz2\Editor\Smart</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainBuilder.cpp">
+      <Filter>Source Files\Jazz2\Editor\Smart</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainMaterials.cpp">
+      <Filter>Source Files\Jazz2\Editor\Smart</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainPicker.cpp">
+      <Filter>Source Files\Jazz2\Editor\Smart</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainRaster.cpp">
+      <Filter>Source Files\Jazz2\Editor\Smart</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Editor\Smart\TerrainRules.cpp">
+      <Filter>Source Files\Jazz2\Editor\Smart</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainTiles.cpp">
       <Filter>Source Files\Jazz2\Editor\Smart</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Smart\TilePrefabs.cpp">
@@ -3023,9 +3107,6 @@
     <ClCompile Include="Jazz2\Editor\Tools\EventTools.cpp">
       <Filter>Source Files\Jazz2\Editor\Tools</Filter>
     </ClCompile>
-    <ClCompile Include="Jazz2\Editor\Tools\GroundLineTool.cpp">
-      <Filter>Source Files\Jazz2\Editor\Tools</Filter>
-    </ClCompile>
     <ClCompile Include="Jazz2\Editor\Tools\MeasureTool.cpp">
       <Filter>Source Files\Jazz2\Editor\Tools</Filter>
     </ClCompile>
@@ -3033,6 +3114,9 @@
       <Filter>Source Files\Jazz2\Editor\Tools</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Tools\SmartBrushTool.cpp">
+      <Filter>Source Files\Jazz2\Editor\Tools</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Tools\TerrainTool.cpp">
       <Filter>Source Files\Jazz2\Editor\Tools</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Tools\TilePixelTool.cpp">
@@ -4391,6 +4475,18 @@
     <ClCompile Include="Jazz2\Rendering\XRayMaskRenderer.cpp">
       <Filter>Source Files\Jazz2\Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Rendering\DynamicSplitscreen.cpp">
+      <Filter>Source Files\Jazz2\Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Rendering\SplitscreenHud.cpp">
+      <Filter>Source Files\Jazz2\Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Rendering\SplitscreenLayout.cpp">
+      <Filter>Source Files\Jazz2\Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Rendering\ViewRescalePass.cpp">
+      <Filter>Source Files\Jazz2\Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\Rendering\PlayerViewport.cpp">
       <Filter>Source Files\Jazz2\Rendering</Filter>
     </ClCompile>
@@ -4423,6 +4519,15 @@
     </ClCompile>
     <ClCompile Include="Jazz2\Multiplayer\NetworkManagerBase.cpp">
       <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Menu\CharacterColorsSection.cpp">
+      <Filter>Source Files\Jazz2\UI\Menu</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Menu\CharacterPreview.cpp">
+      <Filter>Source Files\Jazz2\UI\Menu</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\UI\Menu\EditCharacterColorsSection.cpp">
+      <Filter>Source Files\Jazz2\UI\Menu</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\UI\Menu\UserProfileOptionsSection.cpp">
       <Filter>Source Files\Jazz2\UI\Menu</Filter>
@@ -4509,6 +4614,12 @@
       <Filter>Source Files\Jazz2\Actors\Multiplayer</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Common\BackgroundJob.cpp">
+      <Filter>Source Files\Jazz2\Editor\Common</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Common\BezierPath.cpp">
+      <Filter>Source Files\Jazz2\Editor\Common</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Common\BezierRegion.cpp">
       <Filter>Source Files\Jazz2\Editor\Common</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Common\LayerView.cpp">
@@ -4734,6 +4845,12 @@
       <Filter>Source Files\Jazz2\Tests</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Tests\Editor\FakeToolHost.cpp">
+      <Filter>Source Files\Jazz2\Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Tests\Editor\TerrainSamples.cpp">
+      <Filter>Source Files\Jazz2\Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Tests\Editor\TerrainTests.cpp">
       <Filter>Source Files\Jazz2\Tests</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Tests\Editor\ToolTests.cpp">

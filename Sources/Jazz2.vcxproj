@@ -397,6 +397,10 @@
     <ClInclude Include="Jazz2\Rendering\BlurRenderPass.h" />
     <ClInclude Include="Jazz2\Rendering\CombineRenderer.h" />
     <ClInclude Include="Jazz2\Rendering\LightingRenderer.h" />
+    <ClInclude Include="Jazz2\Rendering\DynamicSplitscreen.h" />
+    <ClInclude Include="Jazz2\Rendering\SplitscreenHud.h" />
+    <ClInclude Include="Jazz2\Rendering\SplitscreenLayout.h" />
+    <ClInclude Include="Jazz2\Rendering\ViewRescalePass.h" />
     <ClInclude Include="Jazz2\Rendering\PlayerViewport.h" />
     <ClInclude Include="Jazz2\Rendering\PolylineRenderer.h" />
     <ClInclude Include="Jazz2\Rendering\UpscaleRenderPass.h" />
@@ -405,6 +409,9 @@
     <ClInclude Include="Jazz2\Effects\EffectLooks.h" />
     <ClInclude Include="Jazz2\Effects\EffectSystem.h" />
     <ClInclude Include="Jazz2\Rendering\XRayMaskRenderer.h" />
+    <ClInclude Include="Jazz2\UI\Menu\CharacterColorsSection.h" />
+    <ClInclude Include="Jazz2\UI\Menu\CharacterPreview.h" />
+    <ClInclude Include="Jazz2\UI\Menu\EditCharacterColorsSection.h" />
     <ClInclude Include="Jazz2\UI\Menu\UserProfileOptionsSection.h" />
     <ClInclude Include="Jazz2\UI\Menu\TextInputBuffer.h" />
     <ClInclude Include="Jazz2\UI\Multiplayer\MpHUD.h" />
@@ -557,7 +564,7 @@
     <ClInclude Include="Jazz2\Editor\Document\DocumentSnapshot.h" />
     <ClInclude Include="Jazz2\Editor\Document\DocumentViewState.h" />
     <ClInclude Include="Jazz2\Editor\Document\LevelDocument.h" />
-    <ClInclude Include="Jazz2\Editor\Document\TerrainSplines.h" />
+    <ClInclude Include="Jazz2\Editor\Document\TerrainShapes.h" />
     <ClInclude Include="Jazz2\Editor\EditorInitialization.h" />
     <ClInclude Include="Jazz2\Editor\EditorSession.h" />
     <ClInclude Include="Jazz2\Editor\Events\EventCatalog.h" />
@@ -587,6 +594,7 @@
     <ClInclude Include="Jazz2\Editor\Runtime\PlayTransition.h" />
     <ClInclude Include="Jazz2\Editor\Runtime\RuntimeSync.h" />
     <ClInclude Include="Jazz2\Editor\Runtime\ScriptGraphics.h" />
+    <ClInclude Include="Jazz2\Editor\Runtime\TerrainPreview.h" />
     <ClInclude Include="Jazz2\Editor\Runtime\TileLod.h" />
     <ClInclude Include="Jazz2\Editor\Session\DocumentFiles.h" />
     <ClInclude Include="Jazz2\Editor\Session\EditorDebugConsole.h" />
@@ -608,6 +616,7 @@
     <ClInclude Include="Jazz2\Editor\Shell\PrefabsDialog.h" />
     <ClInclude Include="Jazz2\Editor\Shell\ShellPanels.h" />
     <ClInclude Include="Jazz2\Editor\Shell\SmartFill.h" />
+    <ClInclude Include="Jazz2\Editor\Shell\TerrainMaterialsDialog.h" />
     <ClInclude Include="Jazz2\Editor\Shell\TerrainRulesDialog.h" />
     <ClInclude Include="Jazz2\Editor\Shell\TileEditor.h" />
     <ClInclude Include="Jazz2\Editor\Shell\TileSetApplyDialog.h" />
@@ -616,17 +625,23 @@
     <ClInclude Include="Jazz2\Editor\Shell\TileSetsDialog.h" />
     <ClInclude Include="Jazz2\Editor\Smart\RulesFile.h" />
     <ClInclude Include="Jazz2\Editor\Smart\SmartTileModel.h" />
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainBuilder.h" />
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainWorker.h" />
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainMaterials.h" />
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainPicker.h" />
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainRaster.h" />
     <ClInclude Include="Jazz2\Editor\Smart\TerrainRules.h" />
+    <ClInclude Include="Jazz2\Editor\Smart\TerrainTiles.h" />
     <ClInclude Include="Jazz2\Editor\Smart\TilePrefabs.h" />
     <ClInclude Include="Jazz2\Editor\Smart\TileShapes.h" />
     <ClInclude Include="Jazz2\Editor\Tools\BlockGrab.h" />
     <ClInclude Include="Jazz2\Editor\Tools\EditorContext.h" />
     <ClInclude Include="Jazz2\Editor\Tools\EditorTool.h" />
     <ClInclude Include="Jazz2\Editor\Tools\EventTools.h" />
-    <ClInclude Include="Jazz2\Editor\Tools\GroundLineTool.h" />
     <ClInclude Include="Jazz2\Editor\Tools\MeasureTool.h" />
     <ClInclude Include="Jazz2\Editor\Tools\PathTool.h" />
     <ClInclude Include="Jazz2\Editor\Tools\SmartBrushTool.h" />
+    <ClInclude Include="Jazz2\Editor\Tools\TerrainTool.h" />
     <ClInclude Include="Jazz2\Editor\Tools\TilePixelTool.h" />
     <ClInclude Include="Jazz2\Editor\Tools\TileTools.h" />
     <ClInclude Include="Jazz2\Editor\UI\EditorIcons.h" />
@@ -980,6 +995,8 @@
     <ClInclude Include="Jazz2\Collisions\DynamicTree.h" />
     <ClInclude Include="Jazz2\Collisions\DynamicTreeBroadPhase.h" />
     <ClInclude Include="Jazz2\Editor\Common\BackgroundJob.h" />
+    <ClInclude Include="Jazz2\Editor\Common\BezierPath.h" />
+    <ClInclude Include="Jazz2\Editor\Common\BezierRegion.h" />
     <ClInclude Include="Jazz2\Editor\Common\EventStamp.h" />
     <ClInclude Include="Jazz2\Editor\Common\LayerView.h" />
     <ClInclude Include="Jazz2\Editor\Common\StampClipboard.h" />
@@ -1039,6 +1056,9 @@
     <ClInclude Include="Jazz2\Actors\ActorStateArchive.h" />
     <ClInclude Include="Jazz2\Tests\Editor\EditorSelfTest.h" Condition="Exists('Jazz2\Tests\Editor\EditorSelfTest.h')" />
     <ClInclude Include="Jazz2\Tests\Editor\FakeToolHost.h" Condition="Exists('Jazz2\Tests\Editor\FakeToolHost.h')" />
+    <ClInclude Include="Jazz2\Tests\Editor\TerrainSamples.h" Condition="Exists('Jazz2\Tests\Editor\TerrainSamples.h')" />
+    <ClInclude Include="Jazz2\Tests\Editor\TerrainTests.h" Condition="Exists('Jazz2\Tests\Editor\TerrainTests.h')" />
+    <ClInclude Include="Jazz2\Tests\Editor\TestHelpers.h" Condition="Exists('Jazz2\Tests\Editor\TestHelpers.h')" />
     <ClInclude Include="Jazz2\Tests\Editor\ToolTests.h" Condition="Exists('Jazz2\Tests\Editor\ToolTests.h')" />
     <ClInclude Include="Jazz2\Tests\Physics\PhysicsProbe.h" Condition="Exists('Jazz2\Tests\Physics\PhysicsProbe.h')" />
     <ClInclude Include="Jazz2\LevelInitialization.h" />
@@ -1301,6 +1321,10 @@
     <ClCompile Include="Jazz2\Rendering\BlurRenderPass.cpp" />
     <ClCompile Include="Jazz2\Rendering\CombineRenderer.cpp" />
     <ClCompile Include="Jazz2\Rendering\LightingRenderer.cpp" />
+    <ClCompile Include="Jazz2\Rendering\DynamicSplitscreen.cpp" />
+    <ClCompile Include="Jazz2\Rendering\SplitscreenHud.cpp" />
+    <ClCompile Include="Jazz2\Rendering\SplitscreenLayout.cpp" />
+    <ClCompile Include="Jazz2\Rendering\ViewRescalePass.cpp" />
     <ClCompile Include="Jazz2\Rendering\PlayerViewport.cpp" />
     <ClCompile Include="Jazz2\Rendering\PolylineRenderer.cpp" />
     <ClCompile Include="Jazz2\Rendering\UpscaleRenderPass.cpp" />
@@ -1393,6 +1417,9 @@
     <ClCompile Include="Jazz2\UI\Menu\SoundsOptionsSection.cpp" />
     <ClCompile Include="Jazz2\UI\Menu\StartGameOptionsSection.cpp" />
     <ClCompile Include="Jazz2\UI\Menu\TouchControlsOptionsSection.cpp" />
+    <ClCompile Include="Jazz2\UI\Menu\CharacterColorsSection.cpp" />
+    <ClCompile Include="Jazz2\UI\Menu\CharacterPreview.cpp" />
+    <ClCompile Include="Jazz2\UI\Menu\EditCharacterColorsSection.cpp" />
     <ClCompile Include="Jazz2\UI\Menu\UserProfileOptionsSection.cpp" />
     <ClCompile Include="Jazz2\UI\Menu\TextInputBuffer.cpp" />
     <ClCompile Include="Jazz2\UI\Multiplayer\MpHUD.cpp" />
@@ -1551,6 +1578,8 @@
     <ClCompile Include="Jazz2\Collisions\DynamicTreeBroadPhase.cpp" />
     <ClCompile Include="Jazz2\ContentResolver.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\BackgroundJob.cpp" />
+    <ClCompile Include="Jazz2\Editor\Common\BezierPath.cpp" />
+    <ClCompile Include="Jazz2\Editor\Common\BezierRegion.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\LayerView.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\StampClipboard.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\TileStamp.cpp" />
@@ -1567,7 +1596,7 @@
     <ClCompile Include="Jazz2\Editor\Document\DocumentSnapshot.cpp" />
     <ClCompile Include="Jazz2\Editor\Document\DocumentViewState.cpp" />
     <ClCompile Include="Jazz2\Editor\Document\LevelDocument.cpp" />
-    <ClCompile Include="Jazz2\Editor\Document\TerrainSplines.cpp" />
+    <ClCompile Include="Jazz2\Editor\Document\TerrainShapes.cpp" />
     <ClCompile Include="Jazz2\Editor\EditorSession.cpp" />
     <ClCompile Include="Jazz2\Editor\EditorSessionActions.cpp" />
     <ClCompile Include="Jazz2\Editor\EditorSessionEditing.cpp" />
@@ -1618,6 +1647,7 @@
     <ClCompile Include="Jazz2\Editor\Runtime\PlayTestMpLevelHandler.cpp" />
     <ClCompile Include="Jazz2\Editor\Runtime\PlayTransition.cpp" />
     <ClCompile Include="Jazz2\Editor\Runtime\RuntimeSync.cpp" />
+    <ClCompile Include="Jazz2\Editor\Runtime\TerrainPreview.cpp" />
     <ClCompile Include="Jazz2\Editor\Runtime\TileDrawing.cpp" />
     <ClCompile Include="Jazz2\Editor\Runtime\ScriptGraphics.cpp" />
     <ClCompile Include="Jazz2\Editor\Runtime\TileLod.cpp" />
@@ -1652,6 +1682,7 @@
     <ClCompile Include="Jazz2\Editor\Shell\ShellPanels.cpp" />
     <ClCompile Include="Jazz2\Editor\Shell\SmartFill.cpp" />
     <ClCompile Include="Jazz2\Editor\Shell\TerrainCoverageView.cpp" />
+    <ClCompile Include="Jazz2\Editor\Shell\TerrainMaterialsDialog.cpp" />
     <ClCompile Include="Jazz2\Editor\Shell\TerrainRulesDialog.cpp" />
     <ClCompile Include="Jazz2\Editor\Shell\TextPrompt.cpp" />
     <ClCompile Include="Jazz2\Editor\Shell\TileEditor.cpp" />
@@ -1666,16 +1697,22 @@
     <ClCompile Include="Jazz2\Editor\Shell\WeaponPreview.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\RulesFile.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\SmartTileModel.cpp" />
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainBuilder.cpp" />
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainWorker.cpp" />
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainMaterials.cpp" />
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainPicker.cpp" />
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainRaster.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\TerrainRules.cpp" />
+    <ClCompile Include="Jazz2\Editor\Smart\TerrainTiles.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\TilePrefabs.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\TileShapes.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\BlockGrab.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\EventTools.cpp" />
-    <ClCompile Include="Jazz2\Editor\Tools\GroundLineTool.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\MeasureTool.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\PathTool.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\ShapeTool.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\SmartBrushTool.cpp" />
+    <ClCompile Include="Jazz2\Editor\Tools\TerrainTool.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\TilePixelTool.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\TileTools.cpp" />
     <ClCompile Include="Jazz2\Editor\Tools\ToolActions.cpp" />
@@ -1720,6 +1757,8 @@
     <ClCompile Include="Jazz2\StateArchive.cpp" />
     <ClCompile Include="Jazz2\Tests\Editor\EditorSelfTest.cpp" Condition="Exists('Jazz2\Tests\Editor\EditorSelfTest.cpp')" />
     <ClCompile Include="Jazz2\Tests\Editor\FakeToolHost.cpp" Condition="Exists('Jazz2\Tests\Editor\FakeToolHost.cpp')" />
+    <ClCompile Include="Jazz2\Tests\Editor\TerrainSamples.cpp" Condition="Exists('Jazz2\Tests\Editor\TerrainSamples.cpp')" />
+    <ClCompile Include="Jazz2\Tests\Editor\TerrainTests.cpp" Condition="Exists('Jazz2\Tests\Editor\TerrainTests.cpp')" />
     <ClCompile Include="Jazz2\Tests\Editor\ToolTests.cpp" Condition="Exists('Jazz2\Tests\Editor\ToolTests.cpp')" />
     <ClCompile Include="Jazz2\Tests\Physics\PhysicsProbe.cpp" Condition="Exists('Jazz2\Tests\Physics\PhysicsProbe.cpp')" />
     <ClCompile Include="Jazz2\Tiles\LayerTypes.cpp" />

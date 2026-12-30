@@ -2,8 +2,7 @@
 
 #if defined(WITH_EDITOR)
 
-#include "Annotations.h"
-#include "TerrainSplines.h"
+#include "TerrainShapes.h"
 #include "../../EventType.h"
 #include "../../Formats/VarUint.h"
 
@@ -218,8 +217,6 @@ namespace Jazz2::Editor
 			return false;
 		}
 
-		const Formats::ChunkRecord* layerStates = nullptr;
-		const Formats::ChunkRecord* legacyLayerStates = nullptr;
 		for (Formats::ChunkRecord& chunk : chunks) {
 			if (chunk.Tag == Formats::LayerPropertiesChunk::Tag) {
 				// Kept in the records as for any other layer - how the sprite layer is drawn too, the name and a texture of its own
@@ -236,26 +233,11 @@ namespace Jazz2::Editor
 					}
 				}
 			} else if (chunk.Tag == LayerStateChunk) {
-				layerStates = &chunk;
-			} else if (chunk.Tag == LegacyLayerStateChunk) {
-				legacyLayerStates = &chunk;
+				LoadLayerStates(chunk);
 			} else {
 				Chunks.push_back(Death::move(chunk));
 			}
 		}
-		// This version never writes the legacy chunk, so a level that has both was saved by 3.9.0 last, which wrote the
-		// flags anew and only kept the other chunk as it was --- the opacity is still taken from that one, the legacy
-		// chunk has no room for it
-		if (layerStates != nullptr) {
-			LoadLayerStates(*layerStates);
-		}
-		if (legacyLayerStates != nullptr) {
-			LoadLegacyLayerStates(*legacyLayerStates);
-		}
-
-		// Editor chunks of 3.9.0 are kept in their versioned form from now on, the level is saved with those only
-		Annotation::UpgradeLegacyChunk(*this);
-		TerrainSpline::UpgradeLegacyChunk(*this);
 
 		return true;
 	}
@@ -514,12 +496,12 @@ namespace Jazz2::Editor
 			}
 		}
 
-		// Ground lines remember the tiles they wrote and those that were there before, they follow the tiles too,
+		// Terrain remembers the tiles it wrote and those that were there before, they follow the tiles too,
 		// so a line still knows its tiles when it's laid again
-		Function<bool(TileRef&)> applyToLines = [&apply](TileRef& tile) {
+		Function<bool(TileRef&)> applyToTerrain = [&apply](TileRef& tile) {
 			return (tile.IsEmpty() || apply(tile));
 		};
-		TerrainSpline::RemapTiles(*this, applyToLines);
+		TerrainData::RemapTiles(*this, applyToTerrain);
 
 		// Overrides are kept by tile ID, they're put back by the new IDs of their tiles, sorted as the file has them
 		auto remapOverrides = [this, &apply](auto& list, const SmallVector<TileRef, 0>& refs) {
@@ -881,7 +863,7 @@ namespace Jazz2::Editor
 
 	void LevelDocument::SetChunk(std::uint32_t tag, ArrayView<const std::uint8_t> data)
 	{
-		DEATH_DEBUG_ASSERT(tag != Formats::LayerPropertiesChunk::Tag && tag != LayerStateChunk && tag != LegacyLayerStateChunk, "The chunk is held by the document itself", );
+		DEATH_DEBUG_ASSERT(tag != Formats::LayerPropertiesChunk::Tag && tag != LayerStateChunk, "The chunk is held by the document itself", );
 
 		for (std::size_t i = 0; i < Chunks.size(); i++) {
 			if (Chunks[i].Tag == tag) {
@@ -903,7 +885,7 @@ namespace Jazz2::Editor
 
 	void LevelDocument::ReplaceChunk(std::uint32_t tag, SmallVector<std::uint8_t, 0>&& data)
 	{
-		DEATH_DEBUG_ASSERT(tag != Formats::LayerPropertiesChunk::Tag && tag != LayerStateChunk && tag != LegacyLayerStateChunk, "The chunk is held by the document itself", );
+		DEATH_DEBUG_ASSERT(tag != Formats::LayerPropertiesChunk::Tag && tag != LayerStateChunk, "The chunk is held by the document itself", );
 
 		for (std::size_t i = 0; i < Chunks.size(); i++) {
 			if (Chunks[i].Tag == tag) {
@@ -1019,14 +1001,6 @@ namespace Jazz2::Editor
 			p += stride;
 		}
 		return true;
-	}
-
-	void LevelDocument::LoadLegacyLayerStates(const Formats::ChunkRecord& chunk)
-	{
-		std::size_t count = std::min<std::size_t>(chunk.Data.size(), Layers.size());
-		for (std::size_t i = 0; i < count; i++) {
-			Layers[i].EditorFlags = chunk.Data[i];
-		}
 	}
 
 	void LevelDocument::WriteLayerStates(SmallVectorImpl<std::uint8_t>& data) const

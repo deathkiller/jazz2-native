@@ -1,0 +1,28 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Grass",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [120]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 9, "tiles": [46]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [56]},
+				{"w": 1, "h": 1, "chance": 7, "tiles": [51]},
+				{"w": 1, "h": 1, "chance": 7, "tiles": [41]}
+			],
+			"top": {"n": 8, "r": 2, "depth": 20, "o": 26, "random": 1, "tiles": [70, 73, 74, 75, 78, 79, 76, 71, 80, 83, 84, 85, 88, 89, 86, 81]},
+			"bottom": {"n": 10, "r": 1, "o": 20, "tiles": [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]},
+			"left": {"n": 5, "r": 1, "random": 1, "tiles": [40, 50, 45, 55, 48]},
+			"right": {"n": 5, "r": 1, "random": 1, "tiles": [42, 52, 47, 57, 49]},
+			"corners": {"tiles": [190, 193, 210, 213]},
+			"innerCorners": {"tiles": [202, 201, 0, 0], "row": 1},
+			"lowerCorners": {"tiles": [200, 203]},
+			"decorations": [
+				{"w": 4, "h": 2, "tiles": [160, 161, 162, 163, 170, 171, 172, 173]},
+				{"w": 3, "h": 2, "tiles": [160, 161, 169, 170, 171, 179]},
+				{"w": 2, "h": 2, "tiles": [164, 169, 174, 179]}
+			]
+		}
+	]
+}

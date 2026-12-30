@@ -19,7 +19,7 @@ namespace Jazz2::Editor
 	/**
 		@brief Resizes a layer as one step that can be undone, as the dialog does, see @ref LevelDocument::ResizeLayer()
 
-		The tile (0, 0) of the layer goes to @p offset. Its ground lines move with its tiles, and with the sprite layer
+		The tile (0, 0) of the layer goes to @p offset. Its terrain moves with its tiles, and with the sprite layer
 		the events, the water level, the bookmarks and the notes. Shows a message and returns `false` if the layer can't
 		be that large.
 	*/

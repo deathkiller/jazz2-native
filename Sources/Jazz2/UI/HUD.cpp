@@ -246,7 +246,7 @@ namespace Jazz2::UI
 		for (std::size_t i = 0; i < _levelHandler->_assignedViewports.size(); i++) {
 			auto& viewport = _levelHandler->_assignedViewports[i];
 			if (auto* player = runtime_cast<Actors::Player>(viewport->GetTargetActor())) {
-				Rectf scopedView = viewport->GetHudBounds();
+				Rectf scopedView = viewport->GetHudArea();
 				Rectf adjustedScopedView = scopedView;
 				float left = std::max(adjustedScopedView.X, adjustedView.X);
 				float right = std::min(adjustedScopedView.X + adjustedScopedView.W, adjustedView.X + adjustedView.W);
@@ -266,16 +266,44 @@ namespace Jazz2::UI
 				}
 #endif
 
-				OnDrawOverview(scopedView, adjustedScopedView, player);
+				Rectf scoreView = scopedView, healthView = scopedView;
+				Rectf livesView = adjustedScopedView, weaponView = adjustedScopedView;
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+				if (HasPlacedElements(*viewport) && player->_playerType != PlayerType::Spectate) {
+					const auto getArea = [&viewport, &adjustedView](Rendering::HudElement element) {
+						// The touch controls can be there
+						Rectf area = viewport->GetHudElementArea(element);
+						area.X = std::clamp(area.X, adjustedView.X, std::max(adjustedView.X, adjustedView.X + adjustedView.W - area.W));
+						return area;
+					};
+					scoreView = getArea(Rendering::HudElement::Score);
+					healthView = getArea(Rendering::HudElement::Health);
+					livesView = getArea(Rendering::HudElement::Lives);
+					weaponView = getArea(Rendering::HudElement::Weapon);
+					// The timers of power-ups are drawn from the middle, so they start at the left side of the area
+					const float healthRight = healthView.X + healthView.W;
+					healthView.W = 2.0f * (healthView.W - 30.0f);
+					healthView.X = healthRight - healthView.W;
+				}
+#endif
+
+				OnDrawOverview(scoreView, livesView, player);
 				
 				if DEATH_UNLIKELY(player->_playerType == PlayerType::Spectate) {
 					OnDrawSpectate(scopedView, adjustedScopedView, player);
 				} else {
-					OnDrawHealth(scopedView, adjustedScopedView, player);
-					OnDrawScore(scopedView, player);
-					OnDrawPlayerTimer(scopedView, player);
-					OnDrawWeaponAmmo(adjustedScopedView, player);
+					OnDrawHealth(healthView, livesView, player);
+					OnDrawScore(scoreView, player);
+					OnDrawPlayerTimer(scoreView, player);
+					OnDrawWeaponAmmo(weaponView, player);
 
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+					if (viewport->IsInCell()) {
+						// Around the player, who isn't in the area for the HUD
+						DrawWeaponWheel(view, player, viewport->WorldToHud(player->GetPos()) - view.Center());
+						continue;
+					}
+#endif
 					// From the pixels of the level, the view may be zoomed and of another size than the HUD
 					std::int32_t textureWidth = viewport->GetViewportSize().X;
 					float hudScale = (textureWidth > 0 ? viewport->GetHudBounds().W / (float)textureWidth : 1.0f);
@@ -628,6 +656,64 @@ namespace Jazz2::UI
 		const auto& state = _weaponWheel[playerIndex];
 		return (state.Shown && state.Anim >= WeaponWheelAnimDuration * 0.5f);
 	}
+
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+	void HUD::GetElementSizes(Actors::Player* player, ArrayView<Vector2f> sizes)
+	{
+		using Rendering::HudElement;
+
+		for (Vector2f& size : sizes) {
+			size = Vector2f::Zero;
+		}
+		if (player->_playerType == PlayerType::Spectate) {
+			return;
+		}
+
+		const std::int32_t timerCount = (player->_activeShield != ShieldType::None ? 1 : 0) + (player->_sugarRushLeft > 0.0f ? 1 : 0);
+		const std::int32_t health = player->GetHealth();
+		const float livesWidth = (player->GetLives() >= 10 && player->GetLives() != PlayerCarryOver::InfiniteLives ? 74.0f : 64.0f);
+		Vector2f& score = sizes[(std::int32_t)HudElement::Score];
+		if (PreferencesCache::EnableReforgedHUD) {
+			score = Vector2f(84.0f, 20.0f);
+			sizes[(std::int32_t)HudElement::Lives] = Vector2f(livesWidth + timerCount * 40.0f, 46.0f);
+		} else {
+			score = Vector2f(76.0f, 18.0f);
+			if (health < 32 || timerCount > 0) {
+				// Space for all hearts, so nothing moves when one is lost
+				const float healthWidth = (health < 32 ? std::max<std::int32_t>(health, 5) * 16.0f + 6.0f : 0.0f);
+				sizes[(std::int32_t)HudElement::Health] = Vector2f(healthWidth + timerCount * 52.0f, timerCount > 0 ? 24.0f : 20.0f);
+			}
+			sizes[(std::int32_t)HudElement::Lives] = Vector2f(livesWidth, 44.0f);
+		}
+#if defined(WITH_ANGELSCRIPT)
+		float secondsLeft;
+		bool isPaused;
+		if (_levelHandler->_scripts != nullptr && _levelHandler->_scripts->GetPlayerTimer(player, secondsLeft, isPaused)) {
+			score.Y += 26.0f;
+		}
+#endif
+		if (player->_weaponAllowed && player->_playerType != PlayerType::Frog && player->_playerType != PlayerType::Bird) {
+			sizes[(std::int32_t)HudElement::Weapon] = Vector2f(72.0f, 28.0f);
+		}
+	}
+
+	void HUD::GetSharedElementAreas(ArrayView<Rectf> areas)
+	{
+		for (Rectf& area : areas) {
+			area = Rectf();
+		}
+	}
+
+	bool HUD::HasPlacedElements(const Rendering::PlayerViewport& viewport) const
+	{
+#if defined(WITH_ANGELSCRIPT)
+		if (_levelHandler->_scripts != nullptr && _levelHandler->_scripts->HasHudHooks()) {
+			return false;
+		}
+#endif
+		return viewport.IsInCell();
+	}
+#endif
 
 	void HUD::OnDrawOverview(const Rectf& view, const Rectf& adjustedView, Actors::Player* player)
 	{
@@ -1436,7 +1522,7 @@ namespace Jazz2::UI
 	{
 		auto& viewports = levelHandler->_assignedViewports;
 		std::size_t count = viewports.size();
-		if (count < 2) {
+		if (count < 2 || viewports[0]->IsInCell()) {
 			return;
 		}
 
@@ -2439,7 +2525,7 @@ namespace Jazz2::UI
 		} else {
 			_rgbHealthLast = 0.0f;
 		}
-		_rgbAmbientLight = viewport->_ambientLight.W;
+		_rgbAmbientLight = viewport->GetShownAmbientLight().W;
 
 		constexpr std::int32_t KeyMax2 = 14;
 		Color colors[RgbLights::ColorsSize] {};

@@ -24,6 +24,11 @@ namespace Jazz2::UI::Multiplayer
 		void OnUpdate(float timeMult) override;
 		bool OnDraw(RenderQueue& renderQueue) override;
 
+#if defined(WITH_DYNAMIC_SPLITSCREEN) || defined(DOXYGEN_GENERATING_OUTPUT)
+		void GetElementSizes(Actors::Player* player, ArrayView<Vector2f> sizes) override;
+		void GetSharedElementAreas(ArrayView<Rectf> areas) override;
+#endif
+
 		/** @brief Shows countdown text in the middle of the screen */
 		void ShowCountdown(std::int32_t secsLeft);
 
@@ -37,11 +42,16 @@ namespace Jazz2::UI::Multiplayer
 		void DrawPositionInRound(const Rectf& view, Actors::Player* player) override;
 		void DrawTargetArrow(const Rectf& view, Actors::Player* player, Vector2f targetPos, const Colorf& color) override;
 		float GetTeamScoreSpacing() const override {
-			return 54.0f * _hudScale;
+			return TeamScoreSpacing * _hudScale;
 		}
+		Rectf GetTeamScoreArea(const Rectf& view) const override;
 
 		/** @brief Draws the minimap in the top-right corner, in any game mode with a track, if the server allows it */
 		void DrawMinimap(const Rectf& view, Actors::Player* player);
+		/** @brief Returns `true` if the minimap is shown, except for whether the track was already traced */
+		bool IsMinimapShown() const;
+		/** @brief Returns the size of the minimap, @p sizeReference is the size of the view it belongs to */
+		Vector2f GetMinimapSize(Vector2f sizeReference) const;
 
 		/** @brief Draws the final standings of the round in the middle of the screen while the round is ending */
 		void DrawRoundResults();
@@ -54,6 +64,8 @@ namespace Jazz2::UI::Multiplayer
 			Alignment alignment, const Colorf& color, float scaleX, float scaleY) override;
 
 	private:
+		static constexpr float TeamScoreSpacing = 54.0f;
+
 		// Animation state of the spectator HUD of one local player
 		struct SpectateHudState {
 			float Shown;					// 0 to 1, the controls slide in when spectating starts
@@ -71,6 +83,11 @@ namespace Jazz2::UI::Multiplayer
 		String _countdownText;
 		float _countdownTimeLeft;
 		float _hudScale;	// 1.0 normally, < 1.0 in splitscreen so the multiplayer HUD elements take less space
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		// Whether the HUD of a cell is being drawn, and whether it's the one that shows what is common for all players
+		bool _isDrawingCell;
+		bool _drawsSharedElements;
+#endif
 		SpectateHudState _spectateHud[ControlScheme::MaxSupportedPlayers];
 		Metadata* _menuMetadata;	// The gamepad button glyphs, loaded the first time they're shown
 
@@ -125,6 +142,12 @@ namespace Jazz2::UI::Multiplayer
 
 		/** @brief Rebuilds the cached smoothed track centerline if the checkpoints changed */
 		void RefreshMinimapTrack(Jazz2::Multiplayer::MpLevelHandler* mpLevelHandler);
+#if defined(WITH_DYNAMIC_SPLITSCREEN)
+		/** @brief Returns the viewport of a local player, or `nullptr` */
+		const Rendering::PlayerViewport* GetPlayerViewport(const Actors::Player* player) const;
+		/** @brief Returns `true` for the viewport that draws what is shown only once for all players of a dynamic splitscreen */
+		bool HasSharedElements(const Rendering::PlayerViewport& viewport) const;
+#endif
 		/** @brief Draws a smoothed thick polyline as a triangle-strip mesh */
 		void DrawMinimapTrackLine(const Vector2f* points, std::int32_t count, Vector2f offset, float halfThickness, std::uint16_t z, const Colorf& color);
 		/**

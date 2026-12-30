@@ -1,0 +1,73 @@
+{
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Bricks",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [55]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 16, "tiles": [48]},
+				{"w": 1, "h": 1, "chance": 6, "tiles": [57]},
+				{"w": 1, "h": 1, "chance": 3, "tiles": [56]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [58]},
+				{"w": 1, "h": 1, "chance": 2, "tiles": [18]}
+			],
+			"top": {"n": 2, "r": 1, "depth": 17, "turned": true, "random": 1, "tiles": [6, 8]},
+			"left": {"n": 1, "r": 1, "straight": true, "tiles": [15]},
+			"right": {"n": 1, "r": 1, "straight": true, "tiles": [19]},
+			"corners": {"tiles": [370, 371, 0, 0]},
+			"innerCorners": {"tiles": [370, 371, 0, 0]},
+			"outline": 4,
+			"animations": [
+				{"speed": 10, "tiles": [370, 372, 374, 376]},
+				{"speed": 10, "tiles": [371, 373, 375, 377]}
+			]
+		},
+		{
+			"name": "Circuits",
+			"angle": 76,
+			"fill": {"w": 1, "h": 1, "tiles": [121]},
+			"variations": [
+				{"w": 2, "h": 1, "chance": 12, "tiles": [122, 123]},
+				{"w": 2, "h": 1, "chance": 12, "tiles": [132, 133]},
+				{"w": 1, "h": 1, "chance": 15, "tiles": [124]},
+				{"w": 1, "h": 1, "chance": 15, "tiles": [125]},
+				{"w": 1, "h": 1, "chance": 14, "tiles": [134]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [135]},
+				{"w": 1, "h": 1, "chance": 10, "tiles": [131]}
+			],
+			"top": {"n": 6, "r": 1, "depth": 15, "turned": true, "tiles": [162, 163, 164, 165, 166, 167]},
+			"bottom": {"n": 6, "r": 1, "straight": true, "tiles": [172, 173, 174, 175, 176, 177]},
+			"left": {"n": 3, "r": 1, "straight": true, "tiles": [136, 146, 156]},
+			"right": {"n": 3, "r": 1, "straight": true, "tiles": [130, 140, 150]},
+			"corners": {"tiles": [126, 120, 170, 179]},
+			"outline": 4
+		},
+		{
+			"name": "Planks",
+			"fill": {"w": 1, "h": 1, "tiles": [107]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 30, "tiles": [106]},
+				{"w": 1, "h": 1, "chance": 13, "tiles": [73]},
+				{"w": 1, "h": 1, "chance": 12, "tiles": [108]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [96]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [97]},
+				{"w": 1, "h": 1, "chance": 5, "tiles": [105]},
+				{"w": 1, "h": 1, "chance": 5, "tiles": [116]},
+				{"w": 1, "h": 1, "chance": 4, "tiles": [95]}
+			],
+			"outline": 5
+		},
+		{
+			"name": "Dark Bricks",
+			"background": true,
+			"fill": {"w": 1, "h": 1, "tiles": [347]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 12, "tiles": [348]},
+				{"w": 1, "h": 1, "chance": 8, "tiles": [359]},
+				{"w": 1, "h": 1, "chance": 3, "tiles": [349]}
+			],
+			"outline": 6
+		}
+	]
+}

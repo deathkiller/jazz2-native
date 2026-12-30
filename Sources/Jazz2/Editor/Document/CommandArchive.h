@@ -56,6 +56,8 @@ namespace Jazz2::Editor
 		static bool ReadBuffer(Reader& r, CompressedBuffer& buffer);
 		static void WriteSnapshot(Writer& w, const DocumentSnapshot& snapshot);
 		static bool ReadSnapshot(Reader& r, DocumentSnapshot& snapshot);
+		static void WriteExtraTileSet(Writer& w, const Formats::ExtraTileSetRecord& tileSet);
+		static void ReadExtraTileSet(Reader& r, Formats::ExtraTileSetRecord& tileSet);
 	};
 }
 

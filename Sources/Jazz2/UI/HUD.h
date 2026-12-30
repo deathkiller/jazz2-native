@@ -90,6 +90,25 @@ namespace Jazz2::UI
 		 */
 		bool IsWeaponWheelOpen(std::int32_t playerIndex) const;
 
+#if defined(WITH_DYNAMIC_SPLITSCREEN) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/**
+		 * @brief Returns sizes of all parts of the HUD of a player, zero if a part isn't shown
+		 *
+		 * @p sizes are indexed by @ref Rendering::HudElement. They include the distance from the edges the parts are drawn at.
+		 *
+		 * @partialsupport Available only if `WITH_DYNAMIC_SPLITSCREEN` is defined.
+		 */
+		virtual void GetElementSizes(Actors::Player* player, ArrayView<Vector2f> sizes);
+		/**
+		 * @brief Returns areas of parts of the HUD that are shown only once for all players, empty if not shown
+		 *
+		 * There are at most @ref Rendering::SplitscreenHud::MaxSharedAreas of them.
+		 *
+		 * @partialsupport Available only if `WITH_DYNAMIC_SPLITSCREEN` is defined.
+		 */
+		virtual void GetSharedElementAreas(ArrayView<Rectf> areas);
+#endif
+
 		/**
 		 * @brief Draws the lines between the splitscreen viewports of a level onto a canvas
 		 *
@@ -190,6 +209,17 @@ namespace Jazz2::UI
 		float _gemsTime;
 		std::uint8_t _gemsLastType;
 		float _activeBossTime;
+#endif
+
+#if defined(WITH_DYNAMIC_SPLITSCREEN) || defined(DOXYGEN_GENERATING_OUTPUT)
+		/**
+		 * @brief Returns `true` if every part of the HUD is drawn into its own area, see @ref Rendering::SplitscreenHud
+		 *
+		 * A script that draws any of them expects all in a rectangle, as on a screen divided in halves or quarters.
+		 *
+		 * @partialsupport Available only if `WITH_DYNAMIC_SPLITSCREEN` is defined.
+		 */
+		bool HasPlacedElements(const Rendering::PlayerViewport& viewport) const;
 #endif
 
 		/** @brief Called when some overview information of the player needs to be drawn */
