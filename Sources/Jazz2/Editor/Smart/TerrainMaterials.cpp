@@ -1479,15 +1479,15 @@ namespace Jazz2::Editor
 		bool IsLowOutside(const TerrainImage& image, const TileInfo& info, std::int32_t side)
 		{
 			// Pixels along the edge it touches it at, and those it can go on at on the other side
-			constexpr std::int32_t LeastTouching = Size / 4, MostFar = Size / 8;
+			constexpr std::int32_t LeastTouching = Size / 4, MostReaching = Size / 8;
 			// How high it can be above the ground on average, and how deep below it
 			constexpr float MostAbove = 12.0f, MostBelow = 20.0f;
-			std::int32_t touching = 0, far = 0;
+			std::int32_t touching = 0, reaching = 0;
 			for (std::int32_t along = 0; along < Size; along++) {
 				touching += (image.Pixels[GetPixelFrom(GetOpposite(side), 0, along)] != 0 ? 1 : 0);
-				far += (image.Pixels[GetPixelFrom(side, 0, along)] != 0 ? 1 : 0);
+				reaching += (image.Pixels[GetPixelFrom(side, 0, along)] != 0 ? 1 : 0);
 			}
-			return (touching >= LeastTouching && far <= MostFar && float(Size) - info.Depth[side] <= (side == TerrainMaterial::Top ? MostAbove : MostBelow));
+			return (touching >= LeastTouching && reaching <= MostReaching && float(Size) - info.Depth[side] <= (side == TerrainMaterial::Top ? MostAbove : MostBelow));
 		}
 
 		// Tiles the levels nearly always have outside of those of an edge, as the tops of snow above it or roots below a ceiling, so
