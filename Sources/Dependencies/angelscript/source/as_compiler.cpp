@@ -468,6 +468,7 @@ void asCCompiler::FinalizeFunction()
 	outFunc->AddReferences();
 	outFunc->scriptData->stackNeeded = byteCode.largestStackUsed + outFunc->scriptData->variableSpace;
 	outFunc->scriptData->lineNumbers = byteCode.lineNumbers;
+	outFunc->scriptData->FindObjectOffsets();
 
 	// Extract the script section indexes too if there are any entries that are different from the function's script section
 	int lastIdx = outFunc->scriptData->scriptSectionIdx;
@@ -1772,8 +1773,19 @@ void asCCompiler::CompileInitAsCopy(asCDataType &dt, int offset, asCExprContext 
 	}
 }
 
+// Death™: see asEP_OLDER_CONVERSIONS
+bool asCCompiler::IsConstOfArgumentIgnored(const asCDataType &param, const asCDataType &arg, int refType) const
+{
+	return (engine->ep.olderConversions && refType == asTM_INOUTREF && param.IsReference() && param.IsObject() && !param.IsObjectHandle() && !param.IsReadOnly() &&
+		arg.IsObject() && !arg.IsObjectHandle() && arg.IsReadOnly() && arg.GetTypeInfo() == param.GetTypeInfo());
+}
+
 int asCCompiler::PrepareArgument(asCDataType *paramType, asCExprContext *ctx, asCScriptNode *node, bool isFunction, int refType, bool isMakingCopy)
 {
+	// Death™: see asEP_OLDER_CONVERSIONS
+	if (IsConstOfArgumentIgnored(*paramType, ctx->type.dataType, refType))
+		ctx->type.dataType.MakeReadOnly(false);
+
 	asCDataType param = *paramType;
 	if( paramType->GetTokenType() == ttQuestion )
 	{
@@ -11535,6 +11547,14 @@ asCCompiler::SYMBOLTYPE asCCompiler::SymbolLookup(const asCString &name, const a
 		}
 	}
 
+	// Death™: then it's looked for in the parent of the named namespace, see asEP_EXPLICIT_NAMESPACE_FALLBACK
+	if (resultSymbolType == SL_NOMATCH && engine->ep.explicitNamespaceFallback && scope != "" && scope != "::")
+	{
+		int separator = scope.FindLast("::");
+		asCString parentScope = (separator > 0 ? scope.SubString(0, separator) : asCString("::"));
+		return SymbolLookup(name, parentScope, objType, outResult, errNode);
+	}
+
 	// The name doesn't match any symbol
 	return resultSymbolType;
 }
@@ -15497,9 +15517,16 @@ int asCCompiler::MatchArgument(asCScriptFunction *desc, const asCExprContext *ar
 	if (desc->parameterTypes[paramNum].IsReference() && desc->inOutFlags[paramNum] == asTM_INOUTREF)
 		allowObjectConstruct = false;
 
+	// Death™: see asEP_OLDER_CONVERSIONS
+	bool isConstIgnored = IsConstOfArgumentIgnored(desc->parameterTypes[paramNum], ti.type.dataType, desc->inOutFlags[paramNum]);
+	if (isConstIgnored)
+		ti.type.dataType.MakeReadOnly(false);
+
 	cost = ImplicitConversion(&ti, desc->parameterTypes[paramNum], 0, asIC_IMPLICIT_CONV, false, allowObjectConstruct);
 	if (!desc->parameterTypes[paramNum].IsEqualExceptRef(ti.type.dataType))
 		return -1;
+	if (isConstIgnored)
+		cost += asCC_CONST_CONV;
 
 	// If the function parameter is an inout-reference then it must not be possible to call the
 	// function with an incorrect argument type, even though the type can normally be converted.
@@ -16915,7 +16942,8 @@ void asCCompiler::CompileBitwiseOperator(asCScriptNode *node, asCExprContext *lc
 	{
 		// Also do not permit float/double to be implicitly converted to integer in this case
 		// as the user may think the result is a bitwise operation on the float value but it's not
-		if (lctx->type.dataType.IsFloatType() || lctx->type.dataType.IsDoubleType())
+		// Death™: older versions did, see asEP_OLDER_CONVERSIONS
+		if (!engine->ep.olderConversions && (lctx->type.dataType.IsFloatType() || lctx->type.dataType.IsDoubleType()))
 		{
 			asCString str;
 			str.Format(TXT_ILLEGAL_OPERATION_ON_s, lctx->type.dataType.Format(outFunc->nameSpace).AddressOf());
@@ -16925,7 +16953,7 @@ void asCCompiler::CompileBitwiseOperator(asCScriptNode *node, asCExprContext *lc
 			ctx->type.SetConstantDW(asCDataType::CreatePrimitive(ttInt, true), 0);
 			return;
 		}
-		if (rctx->type.dataType.IsFloatType() || rctx->type.dataType.IsDoubleType())
+		if (!engine->ep.olderConversions && (rctx->type.dataType.IsFloatType() || rctx->type.dataType.IsDoubleType()))
 		{
 			asCString str;
 			str.Format(TXT_ILLEGAL_OPERATION_ON_s, rctx->type.dataType.Format(outFunc->nameSpace).AddressOf());

@@ -207,6 +207,7 @@ namespace Jazz2::Scripting
 				case Tiles::LayerRendererType::PaletteShift: return (translucent ? spriteType_TRANSLUCENTPALSHIFT : spriteType_PALSHIFT);
 				case Tiles::LayerRendererType::SingleColor: return (translucent ? spriteType_TRANSLUCENTCOLOR : spriteType_SINGLECOLOR);
 				case Tiles::LayerRendererType::AlphaMap: return spriteType_ALPHAMAP;
+				case Tiles::LayerRendererType::SingleHue: return (translucent ? spriteType_TRANSLUCENTSINGLEHUE : spriteType_SINGLEHUE);
 				case Tiles::LayerRendererType::PaletteMapping: return (translucent ? spriteType_TRANSLUCENTMAPPING : spriteType_MAPPING);
 				default: return spriteType_NORMAL;
 			}
@@ -241,7 +242,7 @@ namespace Jazz2::Scripting
 			// their own that read the color their own way, so a mode would turn them into plain tiles.
 			if (current->RendererType != Tiles::LayerRendererType::Default && current->RendererType != Tiles::LayerRendererType::Tinted &&
 				current->RendererType != Tiles::LayerRendererType::PaletteShift && current->RendererType != Tiles::LayerRendererType::SingleColor &&
-				current->RendererType != Tiles::LayerRendererType::AlphaMap &&
+				current->RendererType != Tiles::LayerRendererType::AlphaMap && current->RendererType != Tiles::LayerRendererType::SingleHue &&
 				current->RendererType != Tiles::LayerRendererType::PaletteMapping) {
 				LOGW("Sprite mode {} isn't supported for layer {}, it isn't drawn as tiles", value, _layerIndex);
 				return value;
@@ -279,6 +280,9 @@ namespace Jazz2::Scripting
 					description.Blend = Tiles::LayerBlend::ChromaKey;
 					description.BlendParam = _spriteParam;
 					break;
+				// The parameter is the first entry of the gradient
+				case spriteType_SINGLEHUE: description.RendererType = Tiles::LayerRendererType::SingleHue; description.Color = Vector4f(param, 0.0f, 0.0f, 1.0f); break;
+				case spriteType_TRANSLUCENTSINGLEHUE: description.RendererType = Tiles::LayerRendererType::SingleHue; description.Color = Vector4f(param, 0.0f, 0.0f, TranslucentLayerAlpha); break;
 				case spriteType_ALPHAMAP: description.RendererType = Tiles::LayerRendererType::AlphaMap; description.Color = Vector4f(param, 0.0f, 0.0f, 1.0f); break;
 				// The parameter is the mapping, which are the additional palettes of the level, as MLLE sets them up
 				case spriteType_MAPPING: description.RendererType = Tiles::LayerRendererType::PaletteMapping; description.Color = Vector4f(param, 0.0f, 0.0f, 1.0f); break;
@@ -361,7 +365,7 @@ namespace Jazz2::Scripting
 				description.BlendParam = value;
 				SetLayerDescriptionIfChanged(tileMap, _layerIndex, *current, description);
 			} else if (current != nullptr && (current->RendererType == Tiles::LayerRendererType::Tinted || current->RendererType == Tiles::LayerRendererType::PaletteShift ||
-				current->RendererType == Tiles::LayerRendererType::SingleColor ||
+				current->RendererType == Tiles::LayerRendererType::SingleColor || current->RendererType == Tiles::LayerRendererType::SingleHue ||
 				current->RendererType == Tiles::LayerRendererType::AlphaMap || current->RendererType == Tiles::LayerRendererType::PaletteMapping)) {
 				Tiles::LayerDescription description = *current;
 				description.Color.X = value / 255.0f;
@@ -428,8 +432,16 @@ namespace Jazz2::Scripting
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 			owner->SetLayerSpeedSeamlessly(*const_cast<jjLAYER*>(this), true, newspeed, newSpeedIsAnAutoSpeed);
 		}
+		// As measured in JJ2+, where a layer was drawn last is 0 until the first tick was drawn, and always of layer 8
+		static bool HasDrawnPosition(const LevelScriptLoader* owner, std::int32_t layerIndex) {
+			return (owner->GetRunningTick() >= 2 && (layerIndex < 0 || layerIndex != owner->GetLayerIndex(8)));
+		}
+
 		float jjLAYER::getXPosition(const jjPLAYER* play) const {
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+			if (!HasDrawnPosition(owner, _layerIndex)) {
+				return 0.0f;
+			}
 			Actors::Player* player = (play != nullptr ? play->_player : nullptr);
 			Vector2f position;
 			if (GetLayerPositionInView(owner->GetLevelHandler(), player, _layerIndex, position)) {
@@ -441,6 +453,9 @@ namespace Jazz2::Scripting
 		}
 		float jjLAYER::getYPosition(const jjPLAYER* play) const {
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+			if (!HasDrawnPosition(owner, _layerIndex)) {
+				return 0.0f;
+			}
 			Actors::Player* player = (play != nullptr ? play->_player : nullptr);
 			Vector2f position;
 			if (GetLayerPositionInView(owner->GetLevelHandler(), player, _layerIndex, position)) {
@@ -657,20 +672,18 @@ namespace Jazz2::Scripting
 			const float green = _textureColor[1] / 255.0f;
 			const float blue = _textureColor[2] / 255.0f;
 			const float stars = (_textureStars ? 1.0f : 0.0f);
-			// Any style but a wave can be drawn only where the layer is, and over the whole view in the perspective of JJ2+ or
+			// Any style can be drawn only where the layer is, and any but a wave over the whole view in the perspective of JJ2+ or
 			// as the sky layers always were here (LEGACY) - but JJ2+ draws a sky, a tunnel or a cylinder of LEGACY of the sky
 			// layer of the original game exactly as FULLSCREEN (measured), which places it where layer 5 is by LAYER8
 			const bool isPlusLegacy = (_textureSurface == Legacy && tileMap->GetLayerOriginalNumber(_layerIndex) == 8 &&
 				(style == tbgModeWARPHORIZON || style == tbgModeTUNNEL || style == tbgModeCYLINDER));
 			std::uint8_t flags = 0;
-			if (style != tbgModeWAVE) {
-				if (_textureSurface == InnerLayer) {
-					flags = Formats::TexturedLayerParams::InnerLayer;
-				} else if (_textureSurface == InnerWindow) {
-					flags = Formats::TexturedLayerParams::InnerWindow;
-				} else if (_textureSurface == FullScreen || isPlusLegacy) {
-					flags = Formats::TexturedLayerParams::Fullscreen;
-				}
+			if (_textureSurface == InnerLayer) {
+				flags = Formats::TexturedLayerParams::InnerLayer;
+			} else if (_textureSurface == InnerWindow) {
+				flags = Formats::TexturedLayerParams::InnerWindow;
+			} else if (style != tbgModeWAVE && (_textureSurface == FullScreen || isPlusLegacy)) {
+				flags = Formats::TexturedLayerParams::Fullscreen;
 			}
 			description.TextureFadePosition = Vector2f(0.5f, 0.5f);
 			description.TextureFade = Formats::TexturedLayerParams::DefaultFade;
@@ -698,7 +711,7 @@ namespace Jazz2::Scripting
 					// The wavelengths and the speed, the amplitudes are where the others have the fade position
 					description.Color = Vector4f(red, green, blue, 0.0f);
 					description.TextureFadePosition = Vector2f(wave.X, wave.Y);
-					flags = (_textureStars ? Formats::TexturedLayerParams::DistortionAngle : 0);
+					flags |= (_textureStars ? Formats::TexturedLayerParams::DistortionAngle : 0);
 					break;
 				case tbgModeCYLINDER:
 					description.Color = Vector4f(red, green, blue, 0.0f);
@@ -1445,7 +1458,7 @@ namespace Jazz2::Scripting
 			} else if (src.Description.Blend != Tiles::LayerBlend::Normal) {
 				layer->_spriteParam = src.Description.BlendParam;
 			} else if (src.Description.RendererType == Tiles::LayerRendererType::Tinted || src.Description.RendererType == Tiles::LayerRendererType::PaletteShift ||
-				src.Description.RendererType == Tiles::LayerRendererType::SingleColor ||
+				src.Description.RendererType == Tiles::LayerRendererType::SingleColor || src.Description.RendererType == Tiles::LayerRendererType::SingleHue ||
 				src.Description.RendererType == Tiles::LayerRendererType::AlphaMap || src.Description.RendererType == Tiles::LayerRendererType::PaletteMapping) {
 				layer->_spriteParam = std::uint8_t(src.Description.Color.X * 255.0f + 0.5f);
 			}
@@ -1687,14 +1700,16 @@ namespace Jazz2::Scripting
 		}
 		// A client of an online game takes the level the server offered
 		String path = FindServerFile(fileName);
-#if defined(WITH_LEVEL_PACKS)
 		// A level of a pack takes the layers of the original levels of the same pack
 		if (path.empty()) {
-			path = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(_levelHandler->GetLevelName(), fileName);
+			path = FindModuleFile(fileName);
+			OfferLoadedFile(fileName, path);
 		}
-#endif
 		if (path.empty() || !fs::IsReadableFile(path)) {
 			path = fs::FindPathCaseInsensitive(fs::CombinePath(ContentResolver::Get().GetSourcePath(), fileName));
+		}
+		if (!fs::IsReadableFile(path)) {
+			path = FindSharedFile(fileName);
 		}
 		if (!fs::IsReadableFile(path)) {
 			LOGW("Cannot find level \"{}\" to take layers of", fileName);
@@ -3229,6 +3244,18 @@ namespace Jazz2::Scripting
 		engine->RegisterGlobalFunction("void SpawnOffgrids()", asFUNCTION(mlleSpawnOffgrids), asCALL_CDECL);
 		engine->RegisterGlobalFunction("void SpawnOffgridsLocal()", asFUNCTION(mlleSpawnOffgridsLocal), asCALL_CDECL);
 		engine->RegisterGlobalFunction("jjLAYER@ GetLayer(const ::string &in name)", asFUNCTION(mlleGetLayer), asCALL_CDECL);
+		/**
+		 * @brief Returns the mapping of an additional palette of the level, for @ref SPRITE::MAPPING
+		 *
+		 * Takes the name the palette has in the level editor. Returns 0 if there's no such palette.
+		 */
+		engine->RegisterGlobalFunction("uint8 GetPaletteMappingID(const ::string &in name)", asFUNCTION(mlleGetPaletteMappingID), asCALL_CDECL);
+		/**
+		 * @brief Returns an additional palette of the level by its name
+		 *
+		 * `Level Palette` is @ref MLLE::Palette itself, any other one is a copy.
+		 */
+		engine->RegisterGlobalFunction("jjPAL@ GetPalette(const ::string &in name)", asFUNCTION(mlleGetPalette), asCALL_CDECL);
 		// A handle in MLLE, it's never reassigned by its scripts, only changed and applied
 		/**
 		 * @brief Palette the level was made with

@@ -131,13 +131,14 @@ namespace Jazz2::UI::Windows
 		// At most the part of the height of the screen it may take, as wide as the content needs, at least the part
 		// of the width it should take
 		Vector2f limit(available.X, std::floor(available.Y * std::clamp(MaxScreenHeightFraction, 0.0f, 1.0f)));
-		Vector2f size = Panel::Measure(context, limit);
+		float wrappedWidth = (MaxWrappedWidth > 0.0f && Width < 0.0f ? std::min(limit.X, context.Px(MaxWrappedWidth)) : limit.X);
+		Vector2f size = Panel::Measure(context, Vector2f(wrappedWidth, limit.Y));
 		if (_contentScroll != nullptr && size.Y > limit.Y && Width < 0.0f) {
 			// Taller than the screen, the content scrolls with the bar next to it, the scroll view made room for the bar
 			// already if the content alone is that tall
 			float padX = context.Px(Padding.Left) + context.Px(Padding.Right);
 			float padY = context.Px(Padding.Top) + context.Px(Padding.Bottom);
-			float contentHeight = _content->MeasureCached(context, Vector2f(std::max(limit.X - padX, 0.0f), 1.0e6f)).Y;
+			float contentHeight = _content->MeasureCached(context, Vector2f(std::max(wrappedWidth - padX, 0.0f), 1.0e6f)).Y;
 			if (contentHeight <= std::max(limit.Y - padY, 0.0f)) {
 				size.X += context.Px(Theme::ScrollBarWidth);
 			}
@@ -355,13 +356,14 @@ namespace Jazz2::UI::Windows
 	Dialog* MessageDialog::Show(Surface& surface, StringView title, StringView text, std::initializer_list<StringView> buttons,
 		Function<void(std::int32_t)>&& callback)
 	{
-		auto dialog = std::make_unique<Dialog>(title);
+		auto dialog = std::make_unique<Dialog>(title, true);
 		Dialog* dialogPtr = dialog.get();
-		// At least this wide, a short question would make a cramped box
+		// At least this wide, a short question would make a cramped box, and a long one is easier to read on more lines
 		dialog->MinScreenWidthFraction = 1.0f;
 		dialog->MaxStretchedWidth = 280.0f;
+		dialog->MaxWrappedWidth = 320.0f;
 		for (StringView line : text.split('\n')) {
-			dialog->GetContent()->Add<Label>(line, Theme::Text);
+			dialog->GetContent()->Add<WrappedLabel>(line, Theme::Text);
 		}
 
 		auto sharedCallback = std::make_shared<Function<void(std::int32_t)>>(Death::move(callback));

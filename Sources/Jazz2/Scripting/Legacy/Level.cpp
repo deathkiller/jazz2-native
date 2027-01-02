@@ -341,7 +341,7 @@ namespace Jazz2::Scripting
 		engine->SetDefaultNamespace("WATERLIGHT");
 		/** @brief How ambient lighting behaves when the level has water */
 		engine->RegisterEnum("wl");
-		engine->RegisterEnumValue("wl", "NONE", LegacyWaterLightingNone);			///< Full brightness everywhere while water is active, ignoring ambient lighting
+		engine->RegisterEnumValue("wl", "NONE", LegacyWaterLightingNone);			///< Full brightness everywhere if the level has water, ignoring ambient lighting
 		engine->RegisterEnumValue("wl", "GLOBAL", LegacyWaterLightingGlobal);		///< Ambient lighting applies equally above and below the water surface
 		engine->RegisterEnumValue("wl", "LAGUNICUS", LegacyWaterLightingLagunicus);	///< Full brightness above water, darker the deeper below the surface the player is
 		engine->SetDefaultNamespace("WATERINTERACTION");
@@ -355,9 +355,8 @@ namespace Jazz2::Scripting
 		 * @brief How ambient lighting behaves when the level has water
 		 *
 		 * The level starts with what its MLLE settings say.
-		 * @partialsupport @ref WATERLIGHT::NONE and @ref WATERLIGHT::GLOBAL both light the level as the game always does, above
-		 * and below the water. @ref WATERLIGHT::LAGUNICUS is approximated: full light above the water, and below it the light
-		 * of the level is reached 15 tiles deep.
+		 * @partialsupport @ref WATERLIGHT::LAGUNICUS is approximated: full light above the water and 16 tiles below it, then
+		 * it gets darker until it's completely dark 80 tiles deep.
 		 */
 		engine->RegisterGlobalProperty("WATERLIGHT::wl jjWaterLighting", &waterLightMode);
 		/**

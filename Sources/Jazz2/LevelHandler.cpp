@@ -259,6 +259,7 @@ namespace Jazz2
 			_waterLevel(FLT_MAX), _playerWaterLevel(0.0f), _waterColorTop(DefaultWaterColor), _waterColorBottom(DefaultWaterColor),
 			_playerWaterLevelSet(false), _waterHidden(false), _waterLayer(Formats::LevelSettingsChunk::WaterInFront),
 			_waterInteraction(WaterInteraction::Swim), _waterLighting(Formats::LevelSettingsChunk::WaterLighting::None),
+			_waterFullLight(false),
 #if defined(WITH_AUDIO)
 			_musicStartDelay(0), _sfxEcho(0.0f),
 #endif
@@ -928,21 +929,35 @@ namespace Jazz2
 #if defined(WITH_ANGELSCRIPT) || defined(DEATH_TRACE)
 		// TODO: Allow script signing
 		if (PreferencesCache::AllowUnsignedScripts) {
-			const StringView foundDot = fullPath.findLast('.');
-			String scriptPath = fullPath.prefix(foundDot ? foundDot.begin() : fullPath.end()) + ".j2as"_s;
-			String scriptPathCaseInsensitive = fs::FindPathCaseInsensitive(scriptPath);
-			if (scriptPathCaseInsensitive.empty() && !scriptText.empty()) {
-				scriptPathCaseInsensitive = scriptPath;
+			String scriptPathCaseInsensitive;
+			if (!fullPath.empty()) {
+				const StringView foundDot = fullPath.findLast('.');
+				String scriptPath = fullPath.prefix(foundDot ? foundDot.begin() : fullPath.end()) + ".j2as"_s;
+				scriptPathCaseInsensitive = fs::FindPathCaseInsensitive(scriptPath);
+				if (scriptPathCaseInsensitive.empty() && !scriptText.empty()) {
+					scriptPathCaseInsensitive = scriptPath;
+				} else if (scriptText.empty() && !fs::IsReadableFile(scriptPathCaseInsensitive)) {
+					scriptPathCaseInsensitive = {};
+				}
 			}
-			if (!scriptPathCaseInsensitive.empty() && (!scriptText.empty() || fs::IsReadableFile(scriptPathCaseInsensitive))) {
 #	if defined(WITH_ANGELSCRIPT)
-				_scripts = std::make_unique<Scripting::LevelScriptLoader>(this, scriptPathCaseInsensitive, scriptText);
-#	else
-				LOGW("Level requires scripting, but scripting support is disabled in this build");
-#	endif
+			SmallVector<Scripting::ScriptMutator, 0> mutators;
+			CollectMutators(mutators);
+			if (!scriptPathCaseInsensitive.empty() || !mutators.empty()) {
+				_scripts = std::make_unique<Scripting::LevelScriptLoader>(this, scriptPathCaseInsensitive, scriptText, mutators);
 			}
+#	else
+			if (!scriptPathCaseInsensitive.empty()) {
+				LOGW("Level requires scripting, but scripting support is disabled in this build");
+			}
+#	endif
 		}
 #endif
+	}
+
+	void LevelHandler::CollectMutators(SmallVectorImpl<Scripting::ScriptMutator>& mutators)
+	{
+		// Only servers have them
 	}
 
 	std::unique_ptr<UI::HUD> LevelHandler::CreateHUD()
@@ -1813,7 +1828,7 @@ namespace Jazz2
 
 		if (!actor->GetState(Actors::ActorState::ForceDisableCollisions)) {
 			actor->UpdateAABB();
-			actor->_collisionProxyID = _collisions.CreateProxy(actor->AABB, actor.get());
+			actor->_collisionProxyID = _collisions.CreateProxy(actor->AABB, actor.get(), actor->IsPassive());
 		}
 
 #if defined(WITH_ANGELSCRIPT)
@@ -2376,6 +2391,16 @@ namespace Jazz2
 		return false;
 	}
 
+	bool LevelHandler::HandleShotHitWall(Actors::Weapons::ShotBase* shot, const AABBf& box)
+	{
+#if defined(WITH_ANGELSCRIPT)
+		if (_scripts != nullptr) {
+			return _scripts->HitObjectsBeforeWall(shot, box);
+		}
+#endif
+		return false;
+	}
+
 	const WeaponDefinition& LevelHandler::GetWeaponDefinition(WeaponType weaponType) const
 	{
 		if (weaponType >= WeaponType::Count) {
@@ -2396,6 +2421,22 @@ namespace Jazz2
 		}
 #endif
 		return true;
+	}
+
+	bool LevelHandler::IsScriptedWeapon(WeaponType weaponType) const
+	{
+#if defined(WITH_ANGELSCRIPT)
+		return (_scripts != nullptr && _scripts->IsScriptedWeapon(weaponType));
+#else
+		return false;
+#endif
+	}
+
+	bool LevelHandler::IsPlayerWriting(const Actors::Player* player) const
+	{
+		std::int32_t playerIndex = player->GetPlayerIndex();
+		return ((IsInputTaken() || (_console != nullptr && _console->IsVisible())) && playerIndex >= 0 && playerIndex < std::int32_t(arraySize(_playerInputs)) &&
+			_playerInputs[playerIndex].LastDevice != InputDeviceType::Gamepad);
 	}
 
 	WeaponDefinition* LevelHandler::GetWritableWeaponDefinition(WeaponType weaponType)
@@ -4792,8 +4833,15 @@ namespace Jazz2
 
 	void LevelHandler::CheatGuns(ArrayView<Actors::Player* const> targets)
 	{
+		std::int32_t weaponCount = (std::int32_t)WeaponType::Count;
+#if defined(WITH_ANGELSCRIPT)
+		// Scripts of JJ2+ know only the weapons of the original game and index arrays by them
+		if (_scripts != nullptr && _scripts->GetContextType() == Scripting::ScriptContextType::Legacy) {
+			weaponCount = (std::int32_t)WeaponType::Thunderbolt;
+		}
+#endif
 		for (auto* player : targets) {
-			for (std::int32_t i = 0; i < (std::int32_t)WeaponType::Count; i++) {
+			for (std::int32_t i = 0; i < weaponCount; i++) {
 				player->AddAmmo((WeaponType)i, 99);
 			}
 		}

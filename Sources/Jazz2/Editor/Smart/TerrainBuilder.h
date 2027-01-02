@@ -3,6 +3,7 @@
 #if defined(WITH_EDITOR) || defined(DOXYGEN_GENERATING_OUTPUT)
 
 #include "TerrainRaster.h"
+#include "../Common/BezierRegion.h"
 
 #include <memory>
 #include <unordered_map>
@@ -85,8 +86,26 @@ namespace Jazz2::Editor
 		 * preferred. Returns `false` if there's nothing within @p reach.
 		 */
 		bool FindEdge(std::int32_t layer, Vector2f position, float reach, Vector2f& found);
-		/** @brief Returns how many tiles at and around positions in a layer are the ground of a material, without any terrain */
-		std::int32_t CountGround(std::int32_t layer, ArrayView<const Vector2f> positions, const TerrainMaterial& material) const;
+		/**
+		 * @brief Returns how many tiles at and around positions in a layer are the ground of a material, without any terrain
+		 *
+		 * @p surfaceCount gets how many of them are those its surface is drawn with.
+		 */
+		std::int32_t CountGround(std::int32_t layer, ArrayView<const Vector2f> positions, const TerrainMaterial& material, std::int32_t* surfaceCount = nullptr) const;
+		/**
+		 * @brief Makes outlines of shapes of ground laid by hand in some cells of a layer, so it can be changed by them
+		 *
+		 * All of its sides are there, and holes in it, those without any graphics of an edge have none in the shapes either. Where
+		 * the ground ends at the border of the layer, the outline goes on outside of it, so there's no edge. Only the cells with something of the ground are left in @p cells, @p material is
+		 * the one it's of, or `nullptr` for anything solid. Returns `false` if there's no ground.
+		 */
+		bool TraceGround(std::int32_t layer, SmallVectorImpl<Vector2i>& cells, const TerrainMaterial* material, SmallVectorImpl<BezierRegion::Outline>& outlines);
+		/**
+		 * @brief Makes tiles of a layer a part of terrain, as if it had written them
+		 *
+		 * They stay as they are until something of the shapes near them changes.
+		 */
+		void AddCells(TerrainData& terrain, std::int32_t layer, ArrayView<const TerrainCell> cells) const;
 
 		/** @brief Finds out what changes in a layer with the shapes and the materials of @p terrain, the rest of it doesn't matter */
 		void Compute(const TerrainData& terrain, std::int32_t layer, Layout& layout);
@@ -106,8 +125,8 @@ namespace Jazz2::Editor
 		/** @brief Changes tiles that are animated in their material to the animated ones, if the level has them */
 		void UseAnimations(const TerrainData& changed, Layout& layout) const;
 
-		/** @brief Returns how many of the tiles made for terrain it uses */
-		std::int32_t GetMadeTileCount() const;
+		/** @brief Returns how many of the tiles made for terrain it uses, or would use after a change of a layer if it's given */
+		std::int32_t GetMadeTileCount(const Layout* changed = nullptr);
 
 	private:
 		const LevelDocument& _document;
@@ -139,6 +158,8 @@ namespace Jazz2::Editor
 		// Those made for the terrain, once they're needed
 		SmallVector<Look, 0> _looks;
 		bool _hasLooks;
+		// Tiles made for the terrain by how they look, once they're needed
+		std::unordered_multimap<std::uint64_t, std::uint16_t> _madeByLook;
 
 		Look MakeLook(const TerrainImage& image, const TileRef& tile, std::int32_t index);
 		// The tile that looks and collides the most as an image, if it's as near as the detail allows, `nullptr` otherwise

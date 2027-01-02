@@ -100,6 +100,16 @@ namespace Jazz2::Scripting
 
 		std::uint8_t eventId = std::uint8_t(eventWord & 0xFF);
 		if (eventId == std::uint8_t(Compatibility::JJ2Event::MODIFIER_GENERATOR)) {
+			const auto& tile = eventMap->GetEventTile(x, y);
+			if (tile.Event == EventType::Generator) {
+				// It goes on as it is, as in JJ2+ where its object has what it needs already, only what the script wrote is
+				// read back (some scripts mark tiles by a parameter of their events)
+				WrittenEvent& written = _writtenEvents[x + y * size.X];
+				written.Word = eventWord;
+				written.Type = tile.Event;
+				std::memcpy(written.Params, tile.EventParams, sizeof(written.Params));
+				return;
+			}
 			// A generator has to be set up when the level is loaded, a new one can't be made
 			LOGW("Cannot set a generator at [{}, {}] while the level is played", x, y);
 			return;

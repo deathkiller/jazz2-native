@@ -3,6 +3,7 @@
 #if defined(WITH_MULTIPLAYER)
 
 #include "LevelCatalog.h"
+#include "MutatorCatalog.h"
 #include "LevelPackTasks.h"
 #include "NetworkManager.h"
 #include "PlaylistPresets.h"
@@ -1214,6 +1215,12 @@ namespace Jazz2::Multiplayer
 					_levels = std::make_unique<LevelCatalog>();
 				}
 				return (_levels->TryGet(output) ? AdminActionResult::Success : AdminActionResult::NotReady);
+			}
+			case AdminActionType::GetMutators: {
+				SmallVector<AdminMutator, 0> mutators;
+				MutatorCatalog::GetAll(mutators);
+				output = AdminMutator::ToText(mutators);
+				return AdminActionResult::Success;
 			}
 			case AdminActionType::GetLevelInfo: {
 				AdminLevelInfo info;

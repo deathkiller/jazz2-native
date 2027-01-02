@@ -103,6 +103,8 @@ namespace Jazz2::Scripting
 		std::uint16_t Sequence;
 		/** @brief Flags */
 		FlagsType Flags;
+		/** @brief `jjPLAYER::fastfire` of the player, the bullets of `SPREAD::TOASTER` are as fast as it says */
+		std::uint8_t FastFire;
 		/** @brief Angle `fireBullet()` fired at (0 up, clockwise), negative for none */
 		float AimAngle;
 		/** @brief Position of the player */
@@ -203,7 +205,27 @@ namespace Jazz2::Scripting
 	};
 
 	/**
+		@brief Script that runs next to the script of a level, as mutators of JJ2+ do
+
+		It's a script module of its own, so it has its own global variables and callbacks, but everything the scripts can
+		change is shared with the other ones.
+	*/
+	struct ScriptMutator
+	{
+		/** @brief File name with the extension, e.g. `race.mut`, scripts know the module by it */
+		String Name;
+		/** @brief Full path of the file */
+		String Path;
+		/** @brief Name with the level pack it comes from, `+<id>/<name>`, other files of the pack are found by it, otherwise empty */
+		String PackPath;
+		/** @brief Number of the module, the same on every machine of an online game, at least 1 (the script of the level has 0) */
+		std::uint32_t ID;
+	};
+
+	/**
 		@brief Binds an **AngelScript** script file to @ref LevelHandler and executes the script
+
+		Mutators run next to it as modules of their own, see @ref ScriptMutator.
 		
 		@experimental
 	*/
@@ -227,8 +249,9 @@ namespace Jazz2::Scripting
 		 * @param levelHandler  Level handler the script is bound to
 		 * @param scriptPath    Path to the script file to load
 		 * @param scriptText    Text read in place of the script file, which then needn't exist, empty to read the file
+		 * @param mutators      Scripts that run next to the one of the level, which can have none of its own (an empty path) then
 		 */
-		LevelScriptLoader(LevelHandler* levelHandler, StringView scriptPath, StringView scriptText = {});
+		LevelScriptLoader(LevelHandler* levelHandler, StringView scriptPath, StringView scriptText = {}, ArrayView<const ScriptMutator> mutators = {});
 		~LevelScriptLoader();
 
 #if defined(WITH_ANGELSCRIPT_TOOLS) || defined(DOXYGEN_GENERATING_OUTPUT)
@@ -288,8 +311,14 @@ namespace Jazz2::Scripting
 		LevelHandler* GetLevelHandler() const {
 			return _levelHandler;
 		}
-		/** @brief Returns `true` while a hook of the HUD runs, which draws in the coordinates of the HUD rather than of the level */
+		/** @brief Returns `true` while a hook of the HUD runs */
 		bool IsDrawingHud() const;
+		/** @brief Returns the size of a pixel the scripts draw on the HUD in the units of the HUD, which may be smaller than the view of the level */
+		float GetHudScale() const;
+		/** @brief Returns where the canvas of the hook of the HUD that runs starts, in the units of the HUD */
+		Vector2f GetHudOffset() const {
+			return _hudOffset;
+		}
 
 		/**
 		 * @brief Plays a sound sample by its original sample index (see `SOUND::Sample`)
@@ -357,6 +386,10 @@ namespace Jazz2::Scripting
 		 * Returns `nullptr` if it no longer exists. Used by `jjObjects`.
 		 */
 		Actors::ActorBase* GetScriptObject(std::int32_t objectId);
+		/** @brief Returns the ID all objects are below, `jjObjectCount` */
+		std::int32_t GetScriptObjectCount() const {
+			return jjObjectCount;
+		}
 		/** @brief Returns the tick of the scripts the object got its object ID in, 0 if the ID isn't given */
 		std::int32_t GetObjectSpawnTick(std::int32_t objectId) const;
 		/** @brief Returns the translator between the events of the game and those of the original, made on first use */
@@ -410,6 +443,12 @@ namespace Jazz2::Scripting
 		void OnActorDestroyed(Actors::ActorBase* actor);
 		/** @brief Has a shot hit an object only the scripts have, which finds the shots itself otherwise, `false` if @p target isn't one */
 		bool HitScriptOnlyObject(Actors::ActorBase* target, Actors::ActorBase* shot);
+		/**
+		 * @brief Has a shot that is about to hit a wall hit the objects of the scripts in @p box first, `true` if it didn't get to the wall
+		 *
+		 * Objects are hit before the walls in JJ2+, so also an object drawn over a wall can be shot.
+		 */
+		bool HitObjectsBeforeWall(Actors::Weapons::ShotBase* shot, const AABBf& box);
 		/** @brief Fires a weapon of the game for a player of a client as its `jjPLAYER::fireBullet()` did there, `true` if a shot left */
 		bool FireNativeBulletOfClient(Actors::Player* player, const ScriptedFire& fire);
 		/** @brief Returns `true` while @p actor is a bullet being fired by @ref FireScriptedBullets(), it isn't remoted then */
@@ -467,6 +506,18 @@ namespace Jazz2::Scripting
 		bool IsAddingScriptObject() const {
 			return _addingScriptObject;
 		}
+		/** @brief Returns `true` while the objects of the team bases are made, every machine makes its own */
+		bool IsAddingTeamBase() const {
+			return _addingTeamBase;
+		}
+		/**
+		 * @brief Returns how the script object of a team base (`OBJECT::CTFBASE`) changes the one of the game, `false` if there's none
+		 *
+		 * @p isHidden is set if the behavior of a script draws the base and its flag instead.
+		 */
+		bool GetTeamBase(std::uint8_t team, bool isFlagTaken, Vector2f& offset, bool& isHidden);
+		/** @brief Returns `true` if a script deleted the object of a team base or doesn't run what the game does with it */
+		bool IsTeamBaseReplaced(std::uint8_t team) const;
 		/**
 		 * @brief Returns `true` if `jjAddObject()` makes an object now
 		 *
@@ -482,7 +533,7 @@ namespace Jazz2::Scripting
 		 * of a double platform, which hangs from the one of the machine it's on).
 		 */
 		void MarkMirrored(Actors::ActorBase* actor);
-		/** @brief Returns `true` while the behavior of an object every machine runs itself runs, see @ref MarkMirrored() */
+		/** @brief Returns `true` while the behavior of an object every machine runs itself runs (see @ref MarkMirrored()), also of a bullet of a script */
 		bool IsRunningMirroredObject() const;
 		/**
 		 * @brief On a client, draws what the scripts of the server drew for the object of @p actorId until it's changed again
@@ -766,9 +817,9 @@ namespace Jazz2::Scripting
 		};
 		/** @brief Returns the methods of a class of a script that implements `jjBEHAVIORINTERFACE`, looked up once per class */
 		BehaviorMethods GetBehaviorMethods(asITypeInfo* type);
-		/** @brief Returns the global `onObjectHit()` of the script, `nullptr` if it has none */
-		asIScriptFunction* GetGlobalObjectHit() const {
-			return _onObjectHit;
+		/** @brief Returns the global `onObjectHit()` of a script module, `nullptr` if it has none, see @ref GetModuleCount() */
+		asIScriptFunction* GetGlobalObjectHit(std::int32_t moduleIndex) const {
+			return _modules[moduleIndex].OnObjectHit;
 		}
 		/**
 		 * @brief Shows a text of the level in a size of `STRING::Size`
@@ -954,12 +1005,30 @@ namespace Jazz2::Scripting
 			String FullPath;
 			/** @brief Only offered (`#pragma offer`), the level is played without it too */
 			bool Optional;
+			/** @brief Index of the script module that needs it, see @ref GetModuleCount() */
+			std::int32_t ModuleIndex;
 		};
 
-		/** @brief Returns the path of the script file of the level */
+		/** @brief Returns the path of the script file of the level, empty if only mutators run */
 		StringView GetScriptPath() const {
 			return _scriptPath;
 		}
+		/** @brief Returns the number of script modules, the one of the level is always the first one, mutators follow it */
+		std::int32_t GetModuleCount() const {
+			return std::int32_t(_modules.size());
+		}
+		/** @brief Returns `true` if the script of the module was compiled */
+		bool IsModuleLoaded(std::int32_t moduleIndex) const {
+			return (_modules[moduleIndex].Module != nullptr);
+		}
+		/** @brief Returns what a mutator was loaded from, @p moduleIndex is at least 1 */
+		const ScriptMutator& GetMutator(std::int32_t moduleIndex) const {
+			return _modules[moduleIndex].Mutator;
+		}
+		/** @brief Returns the index of the script module whose code is running or being collected, the one of the level if none is */
+		std::int32_t GetCurrentModuleIndex() const;
+		/** @brief Returns `jjScriptModuleID` of the script module whose code is running, see @ref ScriptMutator::ID */
+		std::uint32_t GetCurrentModuleID() const;
 		/** @brief Returns `true` if the script fires shots of a player by itself */
 		bool IsFiringBullets() const {
 			return _scriptFiresBullets;
@@ -975,11 +1044,30 @@ namespace Jazz2::Scripting
 		/** @brief Returns `true` if the script includes, requires or offers the file, see @ref GetRequiredFiles() */
 		bool IsRequiredFile(StringView fileName) const;
 		/**
+		 * @brief Offers a file of the pack of the level the script loads without requiring it
+		 *
+		 * JJ2+ leaves the clients without such a file unless they have the whole pack, here those that downloaded only the
+		 * level get it too. Has an effect only on a server and until the level is loaded, see @ref GetRequiredFiles().
+		 */
+		void OfferLoadedFile(StringView fileName, StringView fullPath);
+		/**
 		 * @brief On a client of an online game, returns full path of a file the script names as the server offered it, empty otherwise
 		 *
 		 * With @p downloadedOnly, only a file downloaded from the server, not the same one found on this machine.
 		 */
 		String FindServerFile(StringView fileName, bool downloadedOnly = false) const;
+		/** @brief Returns full path of a file that came with the script whose code is running (next to a mutator, in its level pack or in the one of the level), empty if there's none */
+		String FindModuleFile(StringView fileName) const;
+		/** @brief Returns full path of a file the script requires, but its pack doesn't have, in any other installed level pack */
+		String FindMissingFile(StringView fileName) const;
+		/**
+		 * @brief Returns full path of a file the script loads without requiring it, if only another level pack has it
+		 *
+		 * The clients get it too, see @ref OfferLoadedFile(). Files scripts save aren't shared between levels.
+		 */
+		String FindSharedFile(StringView fileName);
+		/** @brief Returns the name a tile set of the level pack of the running script, or of the one of the level, was converted to, empty if there's none */
+		String FindPackTileSet(StringView tileSetName) const;
 		/** @brief Returns `true` on a client of an online game, whose script came from the server */
 		bool IsScriptOfServer() const;
 		/**
@@ -1057,7 +1145,7 @@ namespace Jazz2::Scripting
 		/** @brief Called when a player of any machine said something in the chat (`onChat()`), players of the server are of client 0 */
 		void OnChat(std::int32_t clientID, StringView text);
 		/** @brief Called when the script of another machine sent data (`onReceive()`), the server is client 0 */
-		void OnReceivePacket(std::int32_t fromClientID, ArrayView<const std::uint8_t> data);
+		void OnReceivePacket(std::int32_t fromClientID, std::uint32_t moduleID, ArrayView<const std::uint8_t> data);
 		/**
 		 * @brief Called when another handler is about to be made in place of the level, see @ref IStateHandler::OnReplacing()
 		 *
@@ -1133,13 +1221,22 @@ namespace Jazz2::Scripting
 		bool OnDraw(UI::HUD* hud, Actors::Player* player, const Rectf& view, DrawType type);
 		/** @brief Returns `true` if the script draws any part of the HUD, see @ref OnDraw() */
 		bool HasHudHooks() const {
-			return (_onDrawAmmo != nullptr || _onDrawHealth != nullptr || _onDrawLives != nullptr || _onDrawPlayerTimer != nullptr ||
-				_onDrawScore != nullptr || _onDrawGameModeHUD != nullptr);
+			for (const ScriptModule& module : _modules) {
+				if (module.OnDrawAmmo != nullptr || module.OnDrawHealth != nullptr || module.OnDrawLives != nullptr || module.OnDrawPlayerTimer != nullptr ||
+					module.OnDrawScore != nullptr || module.OnDrawGameModeHUD != nullptr) {
+					return true;
+				}
+			}
+			return false;
 		}
+		/** @brief Draws the icon a script gave a player (`jjPLAYER::iconSet()`), if there's any, by the number of the player in an online game */
+		void DrawPlayerIcon(UI::Canvas* canvas, std::uint32_t playerIndex, bool isLocal, float x, float y, std::uint16_t z);
 		/** @brief Returns the seconds left on the timer a script started for a player (`jjPLAYER::timerStart()`), `false` if it's stopped */
 		bool GetPlayerTimer(Actors::Player* player, float& secondsLeft, bool& isPaused) const;
 		/** @brief Called when a player dies */
 		void OnPlayerDied(Actors::Player* player, Actors::ActorBase* collider);
+		/** @brief Called on a client when the server says who was roasted and by whom, by the numbers of the players scripts know (`killerID` is negative if it was nobody) */
+		void OnRoast(std::int32_t victimID, std::int32_t killerID);
 
 	protected:
 		void OnContextRequested(asIScriptContext* ctx) override;
@@ -1164,8 +1261,31 @@ namespace Jazz2::Scripting
 		void EndPlayerStateReport();
 
 	private:
+		// A script module and its global callbacks looked up once, a declaration is parsed on every lookup
+		struct ScriptModule {
+			// `nullptr` if it can't be built, the module of the level is there also without a script
+			asIScriptModule* Module = nullptr;
+			ScriptMutator Mutator;
+			asIScriptFunction* OnLevelUpdate = nullptr;
+			asIScriptFunction* OnPlayer = nullptr;
+			asIScriptFunction* OnPlayerInput = nullptr;
+			asIScriptFunction* OnPlayerDraw = nullptr;
+			asIScriptFunction* OnObjectHit = nullptr;
+			asIScriptFunction* OnDrawAmmo = nullptr;
+			asIScriptFunction* OnDrawHealth = nullptr;
+			asIScriptFunction* OnDrawLives = nullptr;
+			asIScriptFunction* OnDrawPlayerTimer = nullptr;
+			asIScriptFunction* OnDrawScore = nullptr;
+			asIScriptFunction* OnDrawGameModeHUD = nullptr;
+			// `onDrawLayer1()` to `onDrawLayer8()`
+			asIScriptFunction* OnDrawLayer[8] = {};
+		};
+
 		LevelHandler* _levelHandler;
-		asIScriptFunction* _onLevelUpdate;
+		// The script of the level, then the mutators, never empty
+		SmallVector<ScriptModule, 1> _modules;
+		// The module whose files are being read, -1 if none is
+		std::int32_t _collectedModule;
 		std::int32_t _onLevelUpdateLastFrame;
 		std::int32_t _firstTick;
 		// `jjGameTicks`, the tick whose callbacks and behaviors are running, otherwise the last one that ran
@@ -1191,16 +1311,11 @@ namespace Jazz2::Scripting
 		void ApplyLevelSettings();
 		// Sets the colors of the water at its surface and at the bottom of the view (`jjSetWaterGradient()`)
 		void SetWaterColors(const Vector3f& top, const Vector3f& bottom);
-		asIScriptFunction* _onDrawAmmo;
-		asIScriptFunction* _onDrawHealth;
-		asIScriptFunction* _onDrawLives;
-		asIScriptFunction* _onDrawPlayerTimer;
-		asIScriptFunction* _onDrawScore;
-		asIScriptFunction* _onDrawGameModeHUD;
-		// A hook of the HUD is running, the view sizes and the cursor are then in the coordinates of the HUD
+		// A hook of the HUD is running
 		bool _drawingHud;
-		// `onDrawLayer1()` to `onDrawLayer8()`, and where they draw, made in the first update if the script has any of them
-		asIScriptFunction* _onDrawLayer[8] = {};
+		// Where its canvas starts, see GetHudOffset()
+		Vector2f _hudOffset;
+		// Where `onDrawLayer1()` to `onDrawLayer8()` draw, made in the first update if the script has any of them
 		std::unique_ptr<Legacy::ScriptLayerCanvas> _layerCanvas;
 		bool _drawingLayers = false;
 		// `jjTileType[]` of every tile, read from the placed tiles on first use
@@ -1210,12 +1325,7 @@ namespace Jazz2::Scripting
 		std::int8_t _layer8Fixed = -1;
 
 		void ApplyUseLayer8Speeds();
-		// The global callbacks of JJ2+ looked up once, a declaration is parsed on every lookup
-		asIScriptFunction* _onPlayer = nullptr;
-		asIScriptFunction* _onPlayerInput = nullptr;
-		asIScriptFunction* _onPlayerDraw = nullptr;
-		asIScriptFunction* _onObjectHit = nullptr;
-		// The same for the classes of behaviors, see GetBehaviorMethods()
+		// Methods of the classes of behaviors, see GetBehaviorMethods()
 		HashMap<asITypeInfo*, BehaviorMethods> _behaviorMethods;
 		// What the drawing hooks get, always the same ones, because a script can keep their handles
 		std::unique_ptr<Legacy::jjCANVAS> _hookCanvas;
@@ -1267,6 +1377,18 @@ namespace Jazz2::Scripting
 		static constexpr float MaxTickLagFrames = 2.0f;
 		// See IsAddingScriptObject()
 		bool _addingScriptObject;
+		// See IsAddingTeamBase()
+		bool _addingTeamBase = false;
+		// The object of the base of each team in Capture the Flag, where it was made and the tick its behavior ran the one of the game
+		struct TeamBase {
+			std::weak_ptr<Actors::ActorBase> Actor;
+			Vector2f Pos;
+			std::int32_t ObjectId = 0;
+			std::int32_t LastBehaviorTick = INT32_MIN / 2;
+		};
+		TeamBase _teamBases[4];
+		void CreateTeamBases();
+		void CallOnRoast(Legacy::jjPLAYER* victim, Legacy::jjPLAYER* killer);
 		// The controls of each local player the scripts set in the last tick and what to, see OverridePlayerInput()
 		std::uint64_t _inputOverrideMask[Input::ControlScheme::MaxSupportedPlayers] = {};
 		std::uint64_t _inputOverrideValue[Input::ControlScheme::MaxSupportedPlayers] = {};
@@ -1395,8 +1517,10 @@ namespace Jazz2::Scripting
 			// Tick of the scripts the object got its object ID in
 			std::int32_t SpawnTick;
 			// Where a bullet a player fired is in the spread of a weapon whose bullets a script controls, -1 angled up, 0
-			// straight, 1 angled down, NotSpread for any other object - and how far below the player the gunspot was
+			// straight, 1 angled down, FacingSlot, NotSpread for any other object - and how far below the player the gunspot was
 			std::int8_t SpreadSlot;
+			// How fast it's fired whatever the template says, 0 by the template
+			float FireSpeed;
 			// The bullet was fired up
 			bool Upward;
 			float GunspotOffsetY;
@@ -1414,11 +1538,14 @@ namespace Jazz2::Scripting
 			bool CreatedByScript;
 		};
 		static constexpr std::int8_t NotSpread = INT8_MIN;
+		// The second bullet of `SPREAD::ICEPU`, which flies where the player faces even if it aims up
+		static constexpr std::int8_t FacingSlot = 2;
 		SmallVector<ObjectSlot, 0> _objectSlots;
 		// The bullet being fired by FireScriptedBullets(), RegisterObject() gives its object ID the place in the spread
 		struct FiringBullet {
 			const Actors::ActorBase* Shot;
 			std::int8_t SpreadSlot;
+			float FireSpeed;
 			float GunspotOffsetY;
 			bool Upward;
 			float AimAngle;
@@ -1614,6 +1741,11 @@ namespace Jazz2::Scripting
 		void AddRequiredFile(StringView fileName, StringView fullPath, bool optional);
 		// Returns full path of a file the script names, as the script finds it, empty if it isn't found
 		String FindScriptFilePath(StringView fileName) const;
+		// Returns a class of the script module whose code is running
+		asITypeInfo* FindTypeOfModule(const String& typeName) const;
+		// Calls a function of every module by its declaration, `setup(ctx)` sets its parameters, `finished(ctx)` is called if it ended well
+		template<class TSetup, class TFinished>
+		void CallModules(const char* decl, TSetup&& setup, TFinished&& finished);
 
 		// Persistent jjLAYER proxies keyed by engine layer index, created lazily when a script first accesses jjLayers[i].
 		// Each holds one AddRef'd reference (released in the destructor); SyncLayerProperties pushes their writable fields
@@ -1632,6 +1764,7 @@ namespace Jazz2::Scripting
 		void UpdateGameMode();
 		// Control points of Domination as jjControlPoints shows them
 		Legacy::jjCONTROLPOINT _controlPoints[16];
+		bool _controlPointsFound = false;
 		static Legacy::jjCONTROLPOINT* GetControlPoint(std::int32_t index);
 
 		// Returns the engine layer a script means by a layer number of the original (see GetLayerIndex()), or nullptr, and
@@ -1679,8 +1812,6 @@ namespace Jazz2::Scripting
 			bool HasPalette = false;
 			std::uint8_t Indices[256];
 			jjPALCOLOR Colors[256];
-			// Row of the palette sprites of SPRITE::MAPPING are drawn through, made on first use, -1 for none
-			std::int32_t PaletteOffset = -1;
 		};
 		std::unique_ptr<SpriteModeMapping[]> _spriteModeMappings;
 		// Texts of the level a script changed (`jjHelpStrings`)
@@ -1689,8 +1820,12 @@ namespace Jazz2::Scripting
 		SpriteModeMapping& GetSpriteModeMapping(std::uint8_t index);
 		// Returns the palette offset sprites of SPRITE::MAPPING are drawn with, see GetSpritePaletteOffset()
 		std::int32_t GetMappingPaletteOffset(std::uint8_t index);
-		// Lets go of the row of a mapping, it's made again from what the script set next time
-		static void ReleaseMappingPalette(SpriteModeMapping& mapping);
+		// Gives the tile map colors of a mapping of the script, which layers and sprites are drawn through
+		void ApplySpriteModeMapping(std::uint8_t index);
+		// Applies mappings that only point to colors of the palette again, after the palette changed
+		void OnPaletteApplied();
+		// Returns whether it's one of the additional palettes of the level, the script can't make another one of that index
+		bool IsMappingOfLevel(std::uint8_t index);
 
 		// Makes a layer for a script, or uses one again, and returns its index, or -1 (see CreateLayer())
 		std::int32_t AddScriptLayer(Vector2i size, const Tiles::LayerDescription& description);
@@ -1746,7 +1881,6 @@ namespace Jazz2::Scripting
 		bool jjAutoWeaponChange = true;
 		// The option of the Plus menu of JJ2+ to show the hearts of the health that's missing, which this game doesn't have
 		bool jjShowMaxHealth = false;
-		std::uint32_t jjScriptModuleID = 0;
 		std::int32_t renderFrame = 0;
 
 		bool versionTSF = true;
@@ -1802,7 +1936,7 @@ namespace Jazz2::Scripting
 		// Makes an actor of a class derived from ActorBase, returns nullptr for other classes and if its constructor failed
 		std::shared_ptr<Actors::ActorBase> CreateActorInstance(asITypeInfo* typeInfo);
 
-		static void RegisterBuiltInFunctions(asIScriptEngine* engine);
+		static void RegisterBuiltInFunctions(asIScriptEngine* engine, ScriptContextType contextType);
 		void RegisterLegacyFunctions(asIScriptEngine* engine);
 		void RegisterStandardFunctions(asIScriptEngine* engine, asIScriptModule* module);
 
@@ -1915,6 +2049,8 @@ namespace Jazz2::Scripting
 		static std::int32_t jjSpriteModeFirstFreeMapping();
 		static CScriptArray* jjSpriteModeGetIndexMapping(std::uint8_t index);
 		static jjPAL* jjSpriteModeGetColorMapping(std::uint8_t index);
+		static std::uint8_t mlleGetPaletteMappingID(const String& name);
+		static jjPAL* mlleGetPalette(const String& name);
 
 		static void jjDrawPixel(float xPixel, float yPixel, std::uint8_t color, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID);
 		static void jjDrawRectangle(float xPixel, float yPixel, std::int32_t width, std::int32_t height, std::uint8_t color, spriteType mode, std::uint8_t param, std::int8_t layerZ, std::uint8_t layerXY, std::int8_t playerID);

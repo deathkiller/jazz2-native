@@ -150,6 +150,7 @@
 	#include <arpa/inet.h>
 	#include <netinet/in.h>
 	#include <netinet/tcp.h>
+	#include <atomic>
 
 	#if defined(ENET_IMPLEMENTATION)
 	#if !defined(DEATH_TARGET_PSP)
@@ -6146,6 +6147,61 @@ extern "C" {
 	} /* enet_address_get_host_old */
 #endif
 
+#if ENET_IPV6
+	// Set once a socket couldn't be created because the system has no IPv6 at all (disabled in the kernel), all sockets are
+	// IPv4 then. Addresses stay in the IPv4-mapped form, as those of IPv4 peers of a dual-stack socket are.
+	static std::atomic<bool> enetIPv4Only(false);
+
+	// Returns the length of the address, or 0 if it can't be reached with IPv4 only
+	static socklen_t enet_address_to_sockaddr(const ENetAddress* address, struct sockaddr_storage* out) {
+		memset(out, 0, sizeof(*out));
+		if (enetIPv4Only.load(std::memory_order_relaxed)) {
+			struct sockaddr_in* sin = (struct sockaddr_in*)out;
+			sin->sin_family = AF_INET;
+			if (address != NULL) {
+				sin->sin_port = ENET_HOST_TO_NET_16(address->port);
+				if (IN6_IS_ADDR_V4MAPPED(&address->host)) {
+					memcpy(&sin->sin_addr, (const enet_uint8*)&address->host + 12, 4);
+				} else if (IN6_IS_ADDR_LOOPBACK(&address->host)) {
+					sin->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+				} else if (!IN6_IS_ADDR_UNSPECIFIED(&address->host)) {
+					errno = ENETUNREACH;
+					return 0;
+				}
+			}
+			return sizeof(struct sockaddr_in);
+		} else {
+			struct sockaddr_in6* sin = (struct sockaddr_in6*)out;
+			sin->sin6_family = AF_INET6;
+			if (address != NULL) {
+				sin->sin6_port = ENET_HOST_TO_NET_16(address->port);
+				sin->sin6_addr = address->host;
+				sin->sin6_scope_id = address->sin6_scope_id;
+			} else {
+				sin->sin6_addr = ENET_HOST_ANY;
+			}
+			return sizeof(struct sockaddr_in6);
+		}
+	}
+
+	static void enet_address_from_sockaddr(ENetAddress* address, const struct sockaddr_storage* in) {
+		if (in->ss_family == AF_INET) {
+			const struct sockaddr_in* sin = (const struct sockaddr_in*)in;
+			memset(&address->host, 0, sizeof(address->host));
+			((enet_uint8*)&address->host)[10] = 0xFF;
+			((enet_uint8*)&address->host)[11] = 0xFF;
+			memcpy((enet_uint8*)&address->host + 12, &sin->sin_addr, 4);
+			address->port = ENET_NET_TO_HOST_16(sin->sin_port);
+			address->sin6_scope_id = 0;
+		} else {
+			const struct sockaddr_in6* sin = (const struct sockaddr_in6*)in;
+			address->host = sin->sin6_addr;
+			address->port = ENET_NET_TO_HOST_16(sin->sin6_port);
+			address->sin6_scope_id = sin->sin6_scope_id;
+		}
+	}
+#endif
+
 	int enet_socket_bind(ENetSocket socket, const ENetAddress* address) {
 #if defined(DEATH_TARGET_PSP)
 		if (enetPspAdhoc) {
@@ -6158,21 +6214,10 @@ extern "C" {
 		}
 #endif
 #if ENET_IPV6
-		struct sockaddr_in6 sin;
-		memset(&sin, 0, sizeof(struct sockaddr_in6));
-		sin.sin6_family = AF_INET6;
+		struct sockaddr_storage sin;
+		socklen_t sinLength = enet_address_to_sockaddr(address, &sin);
 
-		if (address != NULL) {
-			sin.sin6_port       = ENET_HOST_TO_NET_16(address->port);
-			sin.sin6_addr       = address->host;
-			sin.sin6_scope_id   = address->sin6_scope_id;
-		} else {
-			sin.sin6_port       = 0;
-			sin.sin6_addr       = ENET_HOST_ANY;
-			sin.sin6_scope_id   = 0;
-		}
-
-		if (bind(socket, (struct sockaddr*)&sin, sizeof(struct sockaddr_in6)) < 0) {
+		if (sinLength == 0 || bind(socket, (struct sockaddr*)&sin, sinLength) < 0) {
 			#ifdef ENET_DEBUG
 			LOGW("enet_socket_bind() failed with error {}", errno);
 			#endif
@@ -6216,16 +6261,14 @@ extern "C" {
 		}
 #endif
 #if ENET_IPV6
-		struct sockaddr_in6 sin;
-		socklen_t sinLength = sizeof(struct sockaddr_in6);
+		struct sockaddr_storage sin;
+		socklen_t sinLength = sizeof(sin);
 
 		if (getsockname(socket, (struct sockaddr*)&sin, &sinLength) == -1) {
 			return -1;
 		}
 
-		address->host           = sin.sin6_addr;
-		address->port           = ENET_NET_TO_HOST_16(sin.sin6_port);
-		address->sin6_scope_id  = sin.sin6_scope_id;
+		enet_address_from_sockaddr(address, &sin);
 		return 0;
 #else
 		struct sockaddr_in sin;
@@ -6270,7 +6313,15 @@ extern "C" {
 		}
 #endif
 #if ENET_IPV6
-		return socket(PF_INET6, type == ENET_SOCKET_TYPE_DATAGRAM ? SOCK_DGRAM : SOCK_STREAM, 0);
+		if (!enetIPv4Only.load(std::memory_order_relaxed)) {
+			ENetSocket result = socket(PF_INET6, type == ENET_SOCKET_TYPE_DATAGRAM ? SOCK_DGRAM : SOCK_STREAM, 0);
+			if (result != ENET_SOCKET_NULL || errno != EAFNOSUPPORT) {
+				return result;
+			}
+			LOGW("IPv6 is not supported by the system, only IPv4 will be used");
+			enetIPv4Only.store(true, std::memory_order_relaxed);
+		}
+		return socket(PF_INET, type == ENET_SOCKET_TYPE_DATAGRAM ? SOCK_DGRAM : SOCK_STREAM, 0);
 #else
 		return socket(PF_INET, type == ENET_SOCKET_TYPE_DATAGRAM ? SOCK_DGRAM : SOCK_STREAM, 0);
 #endif
@@ -6387,17 +6438,9 @@ extern "C" {
 		}
 #endif
 #if ENET_IPV6
-		struct sockaddr_in6 sin;
-		int result;
-
-		memset(&sin, 0, sizeof(struct sockaddr_in6));
-
-		sin.sin6_family     = AF_INET6;
-		sin.sin6_port       = ENET_HOST_TO_NET_16(address->port);
-		sin.sin6_addr       = address->host;
-		sin.sin6_scope_id   = address->sin6_scope_id;
-
-		result = connect(socket, (struct sockaddr*)&sin, sizeof(struct sockaddr_in6));
+		struct sockaddr_storage sin;
+		socklen_t sinLength = enet_address_to_sockaddr(address, &sin);
+		int result = (sinLength != 0 ? connect(socket, (struct sockaddr*)&sin, sinLength) : -1);
 		if (result == -1) {
 			if (errno == EINPROGRESS) {
 				return 0;
@@ -6440,8 +6483,8 @@ extern "C" {
 #endif
 #if ENET_IPV6
 		int result;
-		struct sockaddr_in6 sin;
-		socklen_t sinLength = sizeof(struct sockaddr_in6);
+		struct sockaddr_storage sin;
+		socklen_t sinLength = sizeof(sin);
 
 		result = accept(socket,address != NULL ? (struct sockaddr*)&sin : NULL, address != NULL ? &sinLength : NULL);
 		if (result == -1) {
@@ -6449,9 +6492,7 @@ extern "C" {
 		}
 
 		if (address != NULL) {
-			address->host = sin.sin6_addr;
-			address->port = ENET_NET_TO_HOST_16 (sin.sin6_port);
-			address->sin6_scope_id = sin.sin6_scope_id;
+			enet_address_from_sockaddr(address, &sin);
 		}
 
 		return result;
@@ -6563,21 +6604,17 @@ extern "C" {
 #endif
 #if ENET_IPV6
 		struct msghdr msgHdr;
-		struct sockaddr_in6 sin;
+		struct sockaddr_storage sin;
 		int sentLength;
 
 		memset(&msgHdr, 0, sizeof(struct msghdr));
 
 		if (address != NULL) {
-			memset(&sin, 0, sizeof(struct sockaddr_in6));
-
-			sin.sin6_family     = AF_INET6;
-			sin.sin6_port       = ENET_HOST_TO_NET_16(address->port);
-			sin.sin6_addr       = address->host;
-			sin.sin6_scope_id   = address->sin6_scope_id;
-
 			msgHdr.msg_name    = &sin;
-			msgHdr.msg_namelen = sizeof(struct sockaddr_in6);
+			msgHdr.msg_namelen = enet_address_to_sockaddr(address, &sin);
+			if (msgHdr.msg_namelen == 0) {
+				return -1;
+			}
 		}
 
 		msgHdr.msg_iov    = (struct iovec *) buffers;
@@ -6714,14 +6751,14 @@ extern "C" {
 #endif
 #if ENET_IPV6
 		struct msghdr msgHdr;
-		struct sockaddr_in6 sin;
+		struct sockaddr_storage sin;
 		int recvLength;
 
 		memset(&msgHdr, 0, sizeof(struct msghdr));
 
 		if (address != NULL) {
 			msgHdr.msg_name    = &sin;
-			msgHdr.msg_namelen = sizeof(struct sockaddr_in6);
+			msgHdr.msg_namelen = sizeof(sin);
 		}
 
 		msgHdr.msg_iov    = (struct iovec *) buffers;
@@ -6748,9 +6785,7 @@ extern "C" {
 		}
 
 		if (address != NULL) {
-			address->host           = sin.sin6_addr;
-			address->port           = ENET_NET_TO_HOST_16(sin.sin6_port);
-			address->sin6_scope_id  = sin.sin6_scope_id;
+			enet_address_from_sockaddr(address, &sin);
 		}
 
 		return recvLength;

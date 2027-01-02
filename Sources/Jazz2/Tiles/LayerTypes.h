@@ -128,7 +128,7 @@ namespace Jazz2::Tiles
 			@ref Formats::LayerPropertiesChunk::Entry::Texture), which any textured background takes instead of its tiles.
 
 			Any textured background can also be drawn only where the layer is placed, as an ordinary layer would be, as
-			`SURFACE::INNERWINDOW` and `SURFACE::INNERLAYER` of JJ2+ (@ref LayerDescription::TextureFlags), but a wave.
+			`SURFACE::INNERWINDOW` and `SURFACE::INNERLAYER` of JJ2+ (@ref LayerDescription::TextureFlags).
 			Over the whole view, a sky, a tunnel and a cylinder are drawn as the sky layers always were here, or in the
 			perspective of JJ2+ with the texture placed by the speeds of the layer as `SURFACE::FULLSCREEN` (see
 			@ref Formats::TexturedLayerParams::Fullscreen), which the inner surfaces are always drawn in.
@@ -210,7 +210,14 @@ namespace Jazz2::Tiles
 			top row of the view is repeated, a horizon at the top of the view reflects black. Readers before 4.0.0 draw such
 			a layer as an ordinary one modulated by its color.
 		*/
-		Reflection = 16
+		Reflection = 16,
+
+		/**
+			Single hue --- the colors of the tiles become shades of the gradient of the palette that starts at the index in the red
+			of the layer's color, as `SPRITE::SINGLEHUE` of JJ2+, the alpha is the opacity. Only scripts set it, it isn't a value
+			of the level file.
+		*/
+		SingleHue = 32
 	};
 
 	/**

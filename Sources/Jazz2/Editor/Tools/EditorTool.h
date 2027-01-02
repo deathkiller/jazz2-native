@@ -249,7 +249,14 @@ namespace Jazz2::Editor
 		 * between the clicks. It's @ref IsBusy() by default.
 		 */
 		virtual bool HasPointerCapture() const;
-		/** @brief Draws what the tool shows over the view */
+		/**
+		 * @brief Called at the beginning of each frame while the level is edited
+		 *
+		 * What the tool shows by tiles of the level has to change here, before the level is drawn. Once @ref DrawOverlay()
+		 * is called, the level is prepared with the tiles it had until then.
+		 */
+		virtual void OnBeginFrame();
+		/** @brief Draws what the tool shows over the view, the shown level can't be changed there, see @ref OnBeginFrame() */
 		virtual void DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid);
 		/** @brief Returns a hint of how the tool is used */
 		virtual String GetHint() const;

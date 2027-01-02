@@ -91,6 +91,11 @@ namespace nCine
 		return false;
 	}
 
+	String IInputManager::GetJoyMapping(int joyId) const
+	{
+		return {};
+	}
+
 	StringView IInputManager::GetKeyName(Keys key) const
 	{
 		switch (key) {

@@ -43,6 +43,7 @@ asCAtomic::asCAtomic()
 	value = 0;
 }
 
+#if !defined(AS_INLINE_ATOMIC)
 asDWORD asCAtomic::get() const
 {
 	// A very high ref count is highly unlikely. It most likely a problem with
@@ -51,6 +52,7 @@ asDWORD asCAtomic::get() const
 
 	return value;
 }
+#endif
 
 void asCAtomic::set(asDWORD val)
 {
@@ -61,6 +63,7 @@ void asCAtomic::set(asDWORD val)
 	value = val;
 }
 
+#if !defined(AS_INLINE_ATOMIC)
 asDWORD asCAtomic::atomicInc()
 {
 	// A very high ref count is highly unlikely. It most likely a problem with
@@ -78,6 +81,7 @@ asDWORD asCAtomic::atomicDec()
 
 	return asAtomicDec((int&)value);
 }
+#endif
 
 //
 // The following code implements the atomicInc and atomicDec on different platforms

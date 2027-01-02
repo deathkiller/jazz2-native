@@ -177,20 +177,25 @@ namespace Jazz2::Actors::Weapons
 		}
 	}
 
-	bool RFShot::OnPerish(ActorBase* collider)
+	void RFShot::BlastPlayers(ILevelHandler* levelHandler, ActorBase& shot, Vector2f pos, Player* owner)
 	{
 		// A blast of a player that was just hurt does nothing, as in the original
-		auto* owner = GetOwner();
-		if (owner == nullptr || !owner->IsBlinking()) {
-			_levelHandler->FindCollisionActorsByRadius(_pos.X, _pos.Y, BlastReach, [this](ActorBase* actor) {
-				if (auto* player = runtime_cast<Player>(actor)) {
-					if ((!player->IsBlinking() || !player->CanCauseDamage(this)) && player->ApplyBlastPush(_pos, BlastReach)) {
-						_levelHandler->HandlePlayerPushed(player);
-					}
-				}
-				return true;
-			});
+		if (owner != nullptr && owner->IsBlinking()) {
+			return;
 		}
+		levelHandler->FindCollisionActorsByRadius(pos.X, pos.Y, BlastReach, [&shot, pos, levelHandler](ActorBase* actor) {
+			if (auto* player = runtime_cast<Player>(actor)) {
+				if ((!player->IsBlinking() || !player->CanCauseDamage(&shot)) && player->ApplyBlastPush(pos, BlastReach)) {
+					levelHandler->HandlePlayerPushed(player);
+				}
+			}
+			return true;
+		});
+	}
+
+	bool RFShot::OnPerish(ActorBase* collider)
+	{
+		BlastPlayers(_levelHandler, *this, _pos, GetOwner());
 
 		Explosion::Create(_levelHandler, Vector3i((std::int32_t)(_pos.X + _speed.X), (std::int32_t)(_pos.Y + _speed.Y), _renderer.GetLayer() + 2),
 			(_upgrades & 0x1) != 0 ? Explosion::Type::RFUpgraded : Explosion::Type::RF);

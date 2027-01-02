@@ -4,6 +4,7 @@
 
 #if defined(WITH_MULTIPLAYER)
 
+#include "MutatorCatalog.h"
 #include "PacketTypes.h"
 #include "PlaylistPresets.h"
 #include "RaceRouteGenerator.h"
@@ -20,6 +21,7 @@
 
 #if defined(WITH_ANGELSCRIPT)
 #	include "../Scripting/LevelScriptLoader.h"
+#	include "../Scripting/Legacy/Internal.h"
 #endif
 
 #if defined(WITH_LEVEL_PACKS)
@@ -257,7 +259,7 @@ namespace Jazz2::Multiplayer
 			_lastUpdated(0), _isHandlingDelayedPacket(false), _delaysPackets(false), _lastSpectatedUpdate(0), _lastObjectDrawsUpdate(0), _lastSentPressedActions(0), _serverTriggersTick(-1), _serverTriggersInTick(0), _suppressRemoting(false), _ignorePackets(std::make_shared<std::atomic<bool>>(false)), _changingCharacterInLobby(false),
 			_controllableExternal(true), _autoWeightTreasure(false), _autoTreasureTarget(0), _activePoll(VoteType::None), _activePollTimeLeft(0.0f), _recalcPositionInRoundTime(0.0f),
 			_overtimeTimeLeft(0.0f), _overtimeStarted(false), _raceFinishedCount(0), _roundStartedFrames(0.0f),
-			_limitCameraLeft(0), _limitCameraWidth(0), _totalTreasureCount(0), _raceCheckpointsOrdered(false), _trackCheckpointsBuilt(false), _ctfCaptures{}, _teamKills{}, _lastGameModeObjectId(0), _overtimeScoreCap(0), _localClientID(0), _levelNumber(0), _teamTriggerId(-1), _serverTriggerId(-1), _teamTriggerOnForBlue(false), _specialTriggersResolved(false), _killingPlayer(false), _silentKill(false), _modeOvertime(false), _scoreboardSyncTime(0.0f),
+			_limitCameraLeft(0), _limitCameraWidth(0), _totalTreasureCount(0), _raceCheckpointsOrdered(false), _trackCheckpointsBuilt(false), _ctfCaptures{}, _teamScoreChanges{}, _teamKills{}, _lastGameModeObjectId(0), _overtimeScoreCap(0), _localClientID(0), _levelNumber(0), _teamTriggerId(-1), _serverTriggerId(-1), _teamTriggerOnForBlue(false), _specialTriggersResolved(false), _killingPlayer(false), _silentKill(false), _modeOvertime(false), _scoreboardSyncTime(0.0f),
 			_activeBossHealth(-1), _activeBossMaxHealth(0)
 #if defined(DEATH_DEBUG)
 			, _debugUpdateBytesPerSec(0.0f)
@@ -283,6 +285,13 @@ namespace Jazz2::Multiplayer
 
 	MpLevelHandler::~MpLevelHandler()
 	{
+		// Players that hit each other lately hold each other by their shots (see BeforeActorDestroyed()), they would outlive
+		// the level, which deletes their renderers
+		for (auto& actor : _actors) {
+			if (auto* player = runtime_cast<PlayerOnServer>(actor.get())) {
+				player->_lastAttacker = nullptr;
+			}
+		}
 	}
 
 	bool MpLevelHandler::Initialize(const LevelInitialization& levelInit)
@@ -304,6 +313,12 @@ namespace Jazz2::Multiplayer
 				peerDesc->RaceFinishOrder = 0;
 				// Measured in the previous level's time, which starts over now
 				peerDesc->LapsElapsedFrames = 0.0f;
+				if (peerDesc->RemotePeer) {
+					// The peer is still in the previous level, so nothing this one makes as it loads (such as objects made by
+					// its script) is for it until it's synchronized, and its player is gone with the previous level
+					peerDesc->LevelState = PeerLevelState::ValidatingAssets;
+					peerDesc->Player = nullptr;
+				}
 			}
 		}
 
@@ -1061,6 +1076,11 @@ namespace Jazz2::Multiplayer
 						if (UsesCtfFlags(serverConfig.GameMode)) {
 							UpdateCtf(timeMult);
 						}
+						if DEATH_UNLIKELY(_scoreCheckPending) {
+							_scoreCheckPending = false;
+							CheckGameEnds();
+							break;
+						}
 						if (serverConfig.GameMode != MpGameMode::Cooperation && serverConfig.MaxGameTimeSecs > 0 && _gameTimeLeft <= 0.0f) {
 							EndGameOnTimeOut();
 						}
@@ -1428,7 +1448,7 @@ namespace Jazz2::Multiplayer
 #if defined(WITH_ANGELSCRIPT)
 		if (_scripts != nullptr) {
 			// Every machine fires the bullets of a script itself, see HandleScriptedFire()
-			if (_scripts->IsFiringScriptedBullet(actor.get())) {
+			if (_scripts->IsFiringScriptedBullet(actor.get()) || _scripts->IsAddingTeamBase()) {
 				return;
 			}
 			// Can't be made of the event map on the clients, see StartRemoting()
@@ -4102,6 +4122,11 @@ namespace Jazz2::Multiplayer
 				}
 			}
 			return true;
+		} else if (line == "/mutators"_s || line.hasPrefix("/mutators "_s)) {
+			if (isAllowed(AdminRights::Rounds)) {
+				ProcessMutatorsCommand(peer, line.exceptPrefix(9).trimmed());
+			}
+			return true;
 		} else if (line == "/playlist"_s || line.hasPrefix("/playlist "_s)) {
 			if (isAllowed(AdminRights::Rounds)) {
 				auto& serverConfig = _networkManager->GetServerConfiguration();
@@ -4491,6 +4516,78 @@ namespace Jazz2::Multiplayer
 		}
 	}
 
+	void MpLevelHandler::ProcessMutatorsCommand(const Peer& peer, StringView args)
+	{
+		auto parts = args.partition(' ');
+		StringView command = parts[0];
+		SmallVector<String, 0> mutators;
+		MutatorCatalog::Combine({}, _networkManager->GetServerConfiguration().Mutators, mutators);
+
+		if (command.empty() || command == "list"_s) {
+			SmallVector<AdminMutator, 0> known;
+			MutatorCatalog::GetAll(known);
+			if (mutators.empty()) {
+				SendMessage(peer, UI::MessageLevel::Confirm, "No mutators are running"_s);
+			} else {
+				SendMessage(peer, UI::MessageLevel::Confirm, "List of running mutators:"_s);
+				for (const String& name : mutators) {
+					SendMessage(peer, UI::MessageLevel::Confirm, format(" - {}", name));
+				}
+			}
+			SendMessage(peer, UI::MessageLevel::Confirm, format("The server has {} mutators{}", known.size(), command.empty() ? ", use \"/mutators list\" to show them"_s : ":"_s));
+			for (std::size_t i = 0; i < known.size() && !command.empty(); i++) {
+				SendMessage(peer, UI::MessageLevel::Confirm, format(" - {}{}{}", known[i].Name, known[i].Title.empty() ? ""_s : " - "_s, NetworkManager::SanitizeText(known[i].Title)));
+			}
+			return;
+		}
+
+		// Changes that wait for the next round already are a part of it
+		RoundOptions round = _networkManager->GetServerConfiguration();
+		if (const RoundOptions* waitingRound = _networkManager->GetNextRoundOptions()) {
+			round = *waitingRound;
+			MutatorCatalog::Combine({}, round.Mutators, mutators);
+		}
+
+		String name = MutatorCatalog::NormalizeName(parts[2]);
+		if ((command != "add"_s && command != "remove"_s) || name.empty() || MutatorCatalog::IsDisabled(name)) {
+			SendMessage(peer, UI::MessageLevel::Error, "Usage: /mutators, /mutators list, /mutators add <name>, /mutators remove <name>"_s);
+			return;
+		}
+		String* found = nullptr;
+		for (String& mutator : mutators) {
+			if (MutatorCatalog::IsSame(mutator, name) || (!name.contains('/') && MutatorCatalog::IsSame(fs::GetFileName(mutator), name))) {
+				found = &mutator;
+				break;
+			}
+		}
+		if (command == "add"_s) {
+			String fullPath, packPath;
+			if (found != nullptr) {
+				SendMessage(peer, UI::MessageLevel::Error, format("Mutator \"{}\" is running already", *found));
+				return;
+			}
+			if (!MutatorCatalog::TryFind(name, fullPath, packPath)) {
+				SendMessage(peer, UI::MessageLevel::Error, format("Mutator \"{}\" was not found", name));
+				return;
+			}
+			mutators.push_back(name);
+		} else if (found != nullptr) {
+			mutators.erase(found);
+		} else {
+			SendMessage(peer, UI::MessageLevel::Error, format("Mutator \"{}\" isn't running", name));
+			return;
+		}
+
+		// Scripts are loaded with a level, so it starts again
+		round.Mutators = Death::move(mutators);
+		_networkManager->SetNextRoundOptions(round);
+		if (RestartRound({})) {
+			SendMessage(peer, UI::MessageLevel::Confirm, command == "add"_s ? "The level starts again with the mutator"_s : "The level starts again without the mutator"_s);
+		} else {
+			SendMessage(peer, UI::MessageLevel::Confirm, "The change will be used in the next level"_s);
+		}
+	}
+
 	void MpLevelHandler::ProcessPlaylistCommand(const Peer& peer, StringView args)
 	{
 		if (args == "list"_s) {
@@ -4811,16 +4908,20 @@ namespace Jazz2::Multiplayer
 		});
 	}
 
-	bool MpLevelHandler::SendScriptPacket(std::int32_t toClientID, ArrayView<const std::uint8_t> data)
+	bool MpLevelHandler::SendScriptPacket(std::int32_t toClientID, std::uint32_t toModuleID, ArrayView<const std::uint8_t> data)
 	{
 		if (_isLocalSession || data.size() > MaxScriptPacketSize) {
 			return false;
 		}
 
-		MemoryStream packet(9 + data.size());
+		// The module is at the end only if it isn't the script of the level
+		MemoryStream packet(14 + data.size());
 		if (!_isServer) {
 			packet.WriteVariableUint32((std::uint32_t)data.size());
 			packet.Write(data.data(), (std::uint32_t)data.size());
+			if (toModuleID != 0) {
+				packet.WriteVariableUint32(toModuleID);
+			}
 			_networkManager->SendTo(AllPeers, NetworkChannel::Main, (std::uint8_t)ClientPacketType::ScriptPacket, packet);
 			return true;
 		}
@@ -4829,11 +4930,26 @@ namespace Jazz2::Multiplayer
 		packet.WriteValueAsLE<std::int32_t>(0);
 		packet.WriteVariableUint32((std::uint32_t)data.size());
 		packet.Write(data.data(), (std::uint32_t)data.size());
+		if (toModuleID != 0) {
+			packet.WriteVariableUint32(toModuleID);
+		}
 		bool targetFound = false;
-		_networkManager->SendTo([this, toClientID, data, &targetFound](const Peer& peer) {
+		_networkManager->SendTo([this, toClientID, toModuleID, data, &packet, &targetFound](const Peer& peer) {
 			auto peerDesc = _networkManager->GetPeerDescriptor(peer);
-			if (peerDesc == nullptr || !peerDesc->IsAuthenticated || peerDesc->LevelState < PeerLevelState::LevelLoaded) {
-				// The script of the previous level would get it from onLevelLoad() of the next one
+			if (peerDesc == nullptr || !peerDesc->IsAuthenticated) {
+				return false;
+			}
+			if (peerDesc->LevelState < PeerLevelState::LevelLoaded) {
+				// The script of the previous level would get it from onLevelLoad() of the next one. An answer to what the
+				// client asked for while it loads this one is sent once it's loaded.
+				constexpr std::size_t MaxPendingPackets = 256;
+				if (toClientID > 0 && std::int64_t(peerDesc->ClientID) == toClientID && peerDesc->LevelState == PeerLevelState::StreamingMissingAssets &&
+					_pendingScriptPackets.size() < MaxPendingPackets) {
+					Array<std::uint8_t> bytes(NoInit, std::size_t(packet.GetSize()));
+					std::memcpy(bytes.data(), packet.GetBuffer(), bytes.size());
+					_pendingScriptPackets.emplace_back(peer, Death::move(bytes));
+					targetFound = true;
+				}
 				return false;
 			}
 			std::int64_t clientID = peerDesc->ClientID;
@@ -4842,7 +4958,9 @@ namespace Jazz2::Multiplayer
 			}
 			targetFound |= (toClientID > 0);
 #if defined(WITH_ANGELSCRIPT)
-			_scripts->AddPacketToSandbox(peerDesc->ClientID, data);
+			if (toModuleID == 0) {
+				_scripts->AddPacketToSandbox(peerDesc->ClientID, data);
+			}
 #endif
 			return true;
 		}, NetworkChannel::Main, (std::uint8_t)ServerPacketType::ScriptPacket, packet);
@@ -6115,6 +6233,11 @@ namespace Jazz2::Multiplayer
 		}
 
 		peerDesc->LevelState = PeerLevelState::Unknown;
+		for (std::size_t i = _pendingScriptPackets.size(); i > 0; i--) {
+			if (_pendingScriptPackets[i - 1].first() == peer) {
+				_pendingScriptPackets.erase(_pendingScriptPackets.begin() + (i - 1));
+			}
+		}
 		if (wasAuthenticated && peerDesc->JoinAnnounced) {
 			if (auto* administration = _networkManager->GetAdministration()) {
 				administration->OnPeerLeft(*peerDesc);
@@ -6694,6 +6817,16 @@ namespace Jazz2::Multiplayer
 		packetId.WriteVariableUint64(peerDesc->ClientID);
 		packetId.WriteVariableUint32(peerDesc->ClientID);
 		_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::PeerSetProperty, packetId);
+
+		// What the script answered it meanwhile, see SendScriptPacket()
+		for (std::size_t i = 0; i < _pendingScriptPackets.size(); ) {
+			if (_pendingScriptPackets[i].first() == peer) {
+				_networkManager->SendTo(peer, NetworkChannel::Main, (std::uint8_t)ServerPacketType::ScriptPacket, _pendingScriptPackets[i].second());
+				_pendingScriptPackets.erase(_pendingScriptPackets.begin() + i);
+			} else {
+				i++;
+			}
+		}
 
 		if (peerDesc->PreferredPlayerType == PlayerType::None) {
 			auto& serverConfig = _networkManager->GetServerConfiguration();
@@ -7703,7 +7836,7 @@ namespace Jazz2::Multiplayer
 				std::uint8_t victimNameLength = packet.ReadValue<std::uint8_t>();
 				String victimName = ReadString(packet, victimNameLength);
 
-				DEATH_UNUSED std::uint64_t attackerPeerId = packet.ReadVariableUint64();
+				std::uint64_t attackerPeerId = packet.ReadVariableUint64();
 
 				std::uint8_t attackerNameLength = packet.ReadValue<std::uint8_t>();
 				String attackerName = ReadString(packet, attackerNameLength);
@@ -7711,7 +7844,26 @@ namespace Jazz2::Multiplayer
 				LOGD("[MP] ServerPacketType::PeerSetProperty - type: {}, victim: 0x{:.8x}, victim-name: \"{}\", attacker: 0x{:.8x}, attacker-name: \"{}\"",
 					type, peerId, victimName, attackerPeerId, attackerName);
 
-				InvokeAsync([this, victimName = Death::move(victimName), attackerName = Death::move(attackerName)]() mutable {
+				InvokeAsync([this, peerId, attackerPeerId, victimName = Death::move(victimName), attackerName = Death::move(attackerName)]() mutable {
+#if defined(WITH_ANGELSCRIPT)
+					if (_scripts != nullptr) {
+						auto findPlayer = [this](std::uint64_t clientID) -> std::int32_t {
+							if (clientID == _localClientID) {
+								return (!_players.empty() ? _scripts->GetScriptPlayerID(_players[0]) : -1);
+							}
+							for (const auto& [actorId, info] : _playerNames) {
+								if (info.ClientID == clientID) {
+									return std::int32_t(actorId);
+								}
+							}
+							return -1;
+						};
+						std::int32_t victimID = findPlayer(peerId);
+						if (victimID >= 0) {
+							_scripts->OnRoast(victimID, !attackerName.empty() ? findPlayer(attackerPeerId) : -1);
+						}
+					}
+#endif
 					if (!attackerName.empty()) {
 						// TRANSLATORS: Message in the console in multiplayer when a player is killed by another player, first {} is victim name, second {} is attacker name, keep \f[...] formatting as it is
 						_console->WriteLine(UI::MessageLevel::Info, _f("\f[c:#d0705d]{}\f[/c] was roasted by \f[c:#d0705d]{}\f[/c]",
@@ -8219,7 +8371,10 @@ namespace Jazz2::Multiplayer
 		}
 
 		if (_scripts != nullptr) {
-			_scripts->OnReceivePacket(std::int32_t(peerDesc->ClientID), data.sliceSize(std::size_t(packet.GetPosition()), size));
+			auto content = data.sliceSize(std::size_t(packet.GetPosition()), size);
+			packet.Seek(size, SeekOrigin::Current);
+			std::uint32_t moduleID = (packet.GetPosition() < packet.GetSize() ? packet.ReadVariableUint32() : 0);
+			_scripts->OnReceivePacket(std::int32_t(peerDesc->ClientID), moduleID, content);
 		}
 #endif
 		return true;
@@ -8237,22 +8392,14 @@ namespace Jazz2::Multiplayer
 		}
 
 		String bytes = ReadString(packet, size);
-		InvokeAsync([this, fromClientID, bytes = Death::move(bytes)]() {
+		std::uint32_t moduleID = (packet.GetPosition() < packet.GetSize() ? packet.ReadVariableUint32() : 0);
+		InvokeAsync([this, fromClientID, moduleID, bytes = Death::move(bytes)]() {
 			if (_scripts != nullptr) {
-				_scripts->OnReceivePacket(fromClientID, arrayView(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+				_scripts->OnReceivePacket(fromClientID, moduleID, arrayView(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
 			}
 		});
 #endif
 		return true;
-	}
-
-	bool MpLevelHandler::IsScriptedWeapon(WeaponType weaponType) const
-	{
-#if defined(WITH_ANGELSCRIPT)
-		return (_scripts != nullptr && _scripts->IsScriptedWeapon(weaponType));
-#else
-		return false;
-#endif
 	}
 
 	Actors::ActorBase* MpLevelHandler::GetRemotePlayerActor(std::uint32_t playerIndex) const
@@ -8291,6 +8438,7 @@ namespace Jazz2::Multiplayer
 		packet.WriteValue<std::uint8_t>(fire.Upgrades);
 		packet.WriteValueAsLE<std::uint16_t>(fire.Sequence);
 		packet.WriteValue<std::uint8_t>((std::uint8_t)fire.Flags);
+		packet.WriteValue<std::uint8_t>(fire.FastFire);
 		packet.WriteValueAsLE<float>(fire.AimAngle);
 		packet.WriteValueAsLE<float>(fire.OwnerPos.X);
 		packet.WriteValueAsLE<float>(fire.OwnerPos.Y);
@@ -8310,6 +8458,7 @@ namespace Jazz2::Multiplayer
 		fire.Upgrades = packet.ReadValue<std::uint8_t>();
 		fire.Sequence = packet.ReadValueAsLE<std::uint16_t>();
 		fire.Flags = (Scripting::ScriptedFire::FlagsType)packet.ReadValue<std::uint8_t>();
+		fire.FastFire = packet.ReadValue<std::uint8_t>();
 		fire.AimAngle = packet.ReadValueAsLE<float>();
 		fire.OwnerPos.X = packet.ReadValueAsLE<float>();
 		fire.OwnerPos.Y = packet.ReadValueAsLE<float>();
@@ -8450,7 +8599,7 @@ namespace Jazz2::Multiplayer
 
 		// The client spent the ammo already, the same is spent here (see Player::FireCurrentWeapon())
 		if (depleteAmmo && !infinite) {
-			ammo = std::uint16_t(ammo >= 256 ? ammo - 256 : 0);
+			ammo -= std::min<std::uint16_t>(ammo, fromScript ? GetWeaponDefinition(fire.Weapon).Options.GetAmmoCost() : player->GetScriptedAmmoCost(fire.Weapon, fire.OwnerSpeed.Y));
 			if (ammo == 0) {
 				player->_inventory.WeaponUpgrades[weaponIndex] &= ~0x01;
 			}
@@ -10764,7 +10913,7 @@ namespace Jazz2::Multiplayer
 				return fullPath;
 			}
 			case AssetType::Script: {
-				return GetScriptAssetFullPath({}, path, remoteServerId, forWrite);
+				return GetScriptAssetFullPath(path, path, remoteServerId, forWrite);
 			}
 			default: {
 				return {};
@@ -10799,7 +10948,10 @@ namespace Jazz2::Multiplayer
 		const auto& resolver = ContentResolver::Get();
 		String fullPath;
 		if (remoteServerId) {
-			fullPath = NetworkManager::GetDownloadedAssetPath(remoteServerId, assetPath);
+			// Scripts read the original levels, they are kept apart from the converted ones - a script can read the very level
+			// it belongs to, both have the same path then
+			bool isOriginalLevel = StringUtils::equalsIgnoreCase(fs::GetExtension(assetPath), "j2l"_s);
+			fullPath = NetworkManager::GetDownloadedAssetPath(remoteServerId, isOriginalLevel ? String("~Original/"_s + assetPath) : String(assetPath));
 			if (forWrite) {
 				return fullPath;
 			}
@@ -10812,11 +10964,19 @@ namespace Jazz2::Multiplayer
 			return {};
 		}
 
+		if (assetPath.hasPrefix('~')) {
+			// Only a mutator has its files apart
+			return MutatorCatalog::FindAsset(assetPath);
+		}
+
 		// Where the scripts of the level find it on this machine: next to the level, among the files of its pack, in the
-		// content, then among the files of the original game
-		fullPath = resolver.FindContentFile(fs::CombinePath("Episodes"_s, fs::ToNativeSeparators(assetPath)));
-		if (fs::IsReadableFile(fullPath)) {
-			return fullPath;
+		// content, then among the files of the original game. Levels next to it are converted ones, scripts read only the
+		// original ones (see LevelScriptLoader::FindScriptFilePath()).
+		if (!StringUtils::equalsIgnoreCase(fs::GetExtension(assetPath), "j2l"_s)) {
+			fullPath = resolver.FindContentFile(fs::CombinePath("Episodes"_s, fs::ToNativeSeparators(assetPath)));
+			if (fs::IsReadableFile(fullPath)) {
+				return fullPath;
+			}
 		}
 		StringView levelDir = GetLevelDirectory(levelName);
 		StringView fileName = (!levelDir.empty() && assetPath.size() > levelDir.size() && assetPath.hasPrefix(levelDir) &&
@@ -10845,13 +11005,13 @@ namespace Jazz2::Multiplayer
 		return fs::CombinePath({ ContentResolver::Get().GetCachePath(), "Staging"_s, NetworkManager::GetServerDirectoryName(_networkManager->GetServerConfiguration().UniqueServerID) });
 	}
 
-	String MpLevelHandler::FindScriptAsset(StringView fileName, bool downloadedOnly) const
+	String MpLevelHandler::FindScriptAsset(StringView fileName, bool downloadedOnly, StringView mutatorName) const
 	{
 		if (_isServer) {
 			return {};
 		}
 		auto& serverId = _networkManager->GetServerConfiguration().UniqueServerID;
-		String assetPath = GetScriptAssetPath(_levelName, fileName);
+		String assetPath = (mutatorName.empty() ? GetScriptAssetPath(_levelName, fileName) : MutatorCatalog::GetAssetPath(mutatorName, fileName));
 		String fullPath = GetScriptAssetFullPath(_levelName, assetPath, serverId, false, true);
 		if (fullPath.empty()) {
 			// A sound in a format of music is offered as music, which isn't downloaded to the directory of the level
@@ -10868,21 +11028,70 @@ namespace Jazz2::Multiplayer
 #if defined(WITH_ANGELSCRIPT)
 		// Only the script the server offered, the downloaded one or the same one found here
 		if (!_isServer) {
-			if (!_networkManager->IsLevelScriptOffered()) {
-				return;
+			String scriptPath;
+			if (_networkManager->IsLevelScriptOffered()) {
+				StringView levelName = _levelName;
+				StringView levelDir = GetLevelDirectory(levelName);
+				scriptPath = FindScriptAsset(String((levelDir.empty() ? levelName : levelName.exceptPrefix(levelDir.size() + 1)) + ".j2as"_s));
+				if (scriptPath.empty()) {
+					LOGW("Script of level \"{}\" offered by the server was not found", _levelName);
+				}
 			}
-			StringView levelName = _levelName;
-			StringView levelDir = GetLevelDirectory(levelName);
-			String scriptPath = FindScriptAsset(String((levelDir.empty() ? levelName : levelName.exceptPrefix(levelDir.size() + 1)) + ".j2as"_s));
-			if (scriptPath.empty()) {
-				LOGW("Script of level \"{}\" offered by the server was not found", _levelName);
-				return;
-			}
+			// Without a script of its own, the level can still have mutators
 			LevelHandler::LoadLevelScripts(scriptPath);
 			return;
 		}
 #endif
 		LevelHandler::LoadLevelScripts(fullPath);
+	}
+
+	void MpLevelHandler::CollectMutators(SmallVectorImpl<Scripting::ScriptMutator>& mutators)
+	{
+#if defined(WITH_ANGELSCRIPT)
+		// A local game can be saved and it goes back to checkpoints, only the script of the level is a part of that
+		if (_isLocalSession) {
+			return;
+		}
+		SmallVector<String, 0> names;
+		if (_isServer) {
+			MutatorCatalog::Combine({}, _networkManager->GetServerConfiguration().Mutators, names);
+		} else {
+			// The place in the list is the ID, it's empty for those the server couldn't load
+			names = _networkManager->GetServerConfiguration().Mutators;
+		}
+		for (std::size_t i = 0; i < names.size() && i < MutatorCatalog::MaxCount; i++) {
+			StringView name = names[i];
+			if (name.empty()) {
+				continue;
+			}
+			Scripting::ScriptMutator mutator;
+			mutator.Name = fs::GetFileName(name);
+			mutator.ID = std::uint32_t(i + 1);
+			if (_isServer) {
+				if (!MutatorCatalog::TryFind(name, mutator.Path, mutator.PackPath)) {
+					LOGE("Mutator \"{}\" was not found", name);
+					_console->WriteLine(UI::MessageLevel::Error, format("Mutator \"{}\" was not found", name));
+					continue;
+				}
+			} else {
+				mutator.Path = FindScriptAsset(mutator.Name, false, mutator.Name);
+				if (mutator.Path.empty()) {
+					LOGW("Mutator \"{}\" offered by the server was not found", name);
+					continue;
+				}
+			}
+			bool isLoaded = false;
+			for (const Scripting::ScriptMutator& other : mutators) {
+				// Scripts know the modules by these names
+				isLoaded |= MutatorCatalog::IsSame(other.Name, mutator.Name);
+			}
+			if (isLoaded) {
+				LOGW("Mutator \"{}\" is ignored, there's another one of the same name", name);
+				continue;
+			}
+			mutators.push_back(Death::move(mutator));
+		}
+#endif
 	}
 
 	LevelLoadOptions MpLevelHandler::GetLevelLoadOptions() const
@@ -13043,7 +13252,8 @@ namespace Jazz2::Multiplayer
 			_requiredAssets.emplace_back(AssetType::Level, _levelName, levelFullPath, s->GetSize(), nCine::crc32(*s));
 		}
 
-		auto usedTileSetPaths = _tileMap->GetUsedTileSetPaths();
+		// Those added by the script are offered below, under the names the script knows them by
+		auto usedTileSetPaths = _tileMap->GetUsedTileSetPaths(true);
 		for (const auto& tileSetPath : usedTileSetPaths) {
 			if (isListed(AssetType::TileSet, tileSetPath)) {
 				// A level can use a tile set more times, such as with other palettes
@@ -13079,10 +13289,23 @@ namespace Jazz2::Multiplayer
 				}
 			};
 
-			addAsset(AssetType::Script, String(_levelName + ".j2as"_s), _scripts->GetScriptPath(), false);
+			if (!_scripts->GetScriptPath().empty()) {
+				addAsset(AssetType::Script, String(_levelName + ".j2as"_s), _scripts->GetScriptPath(), false);
+			}
+			for (std::int32_t i = 1; i < _scripts->GetModuleCount(); i++) {
+				if (!_scripts->IsModuleLoaded(i)) {
+					// The clients don't run it either
+					continue;
+				}
+				const Scripting::ScriptMutator& mutator = _scripts->GetMutator(i);
+				addAsset(AssetType::Script, MutatorCatalog::GetAssetPath(mutator.Name, mutator.Name), mutator.Path, false);
+			}
 			// What `jjMusicLoad()` plays is offered as music
 			static constexpr StringView MusicExtensions[] = { "j2b"_s, "it"_s, "s3m"_s, "xm"_s, "mod"_s, "mo3"_s, "mptm"_s, "umx"_s, "mp3"_s, "ogg"_s };
 			for (const auto& file : _scripts->GetRequiredFiles()) {
+				if (!_scripts->IsModuleLoaded(file.ModuleIndex)) {
+					continue;
+				}
 				String extension = fs::GetExtension(file.Name);
 				bool isMusic = false;
 				for (StringView musicExtension : MusicExtensions) {
@@ -13093,7 +13316,13 @@ namespace Jazz2::Multiplayer
 					String storedPath;
 #	if defined(WITH_LEVEL_PACKS)
 					// A tile set of a pack is offered under its original name, unless the level uses it itself
-					storedPath = LevelPacks::LevelPackLibrary::Get().FindTileSet(_levelName, tileSetPath);
+					auto& library = LevelPacks::LevelPackLibrary::Get();
+					if (file.ModuleIndex > 0 && !_scripts->GetMutator(file.ModuleIndex).PackPath.empty()) {
+						storedPath = library.FindTileSet(_scripts->GetMutator(file.ModuleIndex).PackPath, tileSetPath);
+					}
+					if (storedPath.empty()) {
+						storedPath = library.FindTileSet(_levelName, tileSetPath);
+					}
 					if (!storedPath.empty() && isListed(AssetType::TileSet, storedPath)) {
 						continue;
 					}
@@ -13103,7 +13332,15 @@ namespace Jazz2::Multiplayer
 					String fullPath = ContentResolver::Get().FindMusic(file.Name, _levelName);
 					addAsset(AssetType::Music, file.Name, !fullPath.empty() ? fullPath : file.FullPath, file.Optional);
 				} else {
-					addAsset(AssetType::Script, GetScriptAssetPath(_levelName, file.Name), file.FullPath, file.Optional);
+					addAsset(AssetType::Script, file.ModuleIndex > 0 ? MutatorCatalog::GetAssetPath(_scripts->GetMutator(file.ModuleIndex).Name, file.Name)
+						: GetScriptAssetPath(_levelName, file.Name), file.FullPath, file.Optional);
+				}
+			}
+			// Tile sets the script added without requiring them
+			for (StringView tileSetPath : _tileMap->GetUsedTileSetPaths()) {
+				String originalPath = Scripting::GetOriginalFileName(tileSetPath);
+				if (!isListed(AssetType::TileSet, tileSetPath)) {
+					addAsset(AssetType::TileSet, originalPath, GetAssetFullPath(AssetType::TileSet, tileSetPath), true);
 				}
 			}
 		}
@@ -14598,6 +14835,199 @@ namespace Jazz2::Multiplayer
 
 	std::uint32_t MpLevelHandler::GetTeamScore(std::uint8_t team)
 	{
+		std::uint32_t score = GetTeamScoreOfMode(team);
+		return (team < MaxTeamCount && _teamScoreChanges[team] != 0
+			? std::uint32_t(std::clamp<std::int64_t>(std::int64_t(score) + _teamScoreChanges[team], 0, INT32_MAX)) : score);
+	}
+
+#if defined(WITH_ANGELSCRIPT)
+	bool MpLevelHandler::ProcessScriptCommand(StringView command, StringView argument)
+	{
+		if (!_isServer || _isLocalSession) {
+			// The same script runs on the server too
+			return false;
+		}
+
+		auto& serverConfig = _networkManager->GetServerConfiguration();
+		auto parts = argument.partition(' ');
+		StringView target = parts[0];
+		StringView value = parts[2].trimmed();
+		auto parseNumber = [](StringView text, std::int32_t& number) {
+			String str = text;
+			char* end = nullptr;
+			long result = std::strtol(str.data(), &end, 10);
+			number = std::int32_t(std::clamp<long>(result, INT32_MIN, INT32_MAX));
+			return (end != str.data());
+		};
+		auto findPlayer = [&]() -> std::shared_ptr<PeerDescriptor> {
+			// The number of the player, from 1 as JJ2+ lists them
+			std::int32_t number;
+			if (parseNumber(target, number) && number > 0) {
+				for (auto* player : _players) {
+					if (_scripts->GetScriptPlayerID(player) == number - 1) {
+						return static_cast<MpPlayer*>(player)->GetPeerDescriptor();
+					}
+				}
+			}
+			return nullptr;
+		};
+		auto parseTeam = [](StringView name) -> std::int32_t {
+			static constexpr StringView Names[] = { "blue"_s, "red"_s, "green"_s, "yellow"_s };
+			for (std::size_t i = 0; i < arraySize(Names); i++) {
+				if (name == Names[i]) {
+					return std::int32_t(i);
+				}
+			}
+			return -1;
+		};
+
+		static constexpr struct {
+			StringView Name;
+			MpGameMode Mode;
+		} GameModes[] = {
+			{ "battle"_s, MpGameMode::Battle },
+			{ "tb"_s, MpGameMode::TeamBattle },
+			{ "race"_s, MpGameMode::Race },
+			{ "treasure"_s, MpGameMode::TreasureHunt },
+			{ "ctf"_s, MpGameMode::CaptureTheFlag },
+			{ "coop"_s, MpGameMode::Cooperation },
+			{ "rt"_s, MpGameMode::RoastTag },
+			{ "lrs"_s, MpGameMode::LastRabbitStanding },
+			{ "xlrs"_s, MpGameMode::ExtendedLastRabbitStanding },
+			{ "pest"_s, MpGameMode::Pestilence },
+			{ "tlrs"_s, MpGameMode::TeamLastRabbitStanding },
+			{ "jb"_s, MpGameMode::Jailbreak },
+			{ "dctf"_s, MpGameMode::DeathCaptureTheFlag },
+			{ "fr"_s, MpGameMode::FlagRun },
+			{ "dom"_s, MpGameMode::Domination },
+			{ "hh"_s, MpGameMode::HeadHunters }
+		};
+		for (const auto& gameMode : GameModes) {
+			if (gameMode.Name == (command == "gamemode"_s ? StringView(target) : command)) {
+				// Mostly asked for when the level is loaded, a script that keeps asking for another one would never let it start
+				constexpr std::uint32_t MaxModeChanges = 3;
+				if (serverConfig.GameMode != gameMode.Mode) {
+					if (_scriptModeChanges++ >= MaxModeChanges) {
+						LOGW("The script tried to change the game mode too many times");
+						return true;
+					}
+					InvokeAsync([this, mode = gameMode.Mode]() {
+						if (mode == MpGameMode::Cooperation || GetGameMode() == MpGameMode::Cooperation) {
+							// The level has other objects and players have lives there
+							_networkManager->GetServerConfiguration().GameMode = mode;
+							RestartRound({});
+						} else {
+							SetGameMode(mode);
+						}
+					});
+				}
+				return true;
+			}
+		}
+
+		if (command.hasSuffix("score"_s)) {
+			if (command == "maxscore"_s) {
+				std::int32_t number;
+				if (parseNumber(argument, number) && number > 0) {
+					serverConfig.TotalKills = std::uint32_t(number);
+					SynchronizeGameMode();
+				}
+				return true;
+			}
+			std::int32_t team = parseTeam(command.exceptSuffix("score"_s));
+			if (team < 0) {
+				return false;
+			}
+			std::int32_t number;
+			if (IsTeamGameMode(serverConfig.GameMode) && team < GetTeamCount() && parseNumber(argument, number) && number >= 0) {
+				// The round ends as if the team scored by itself, see CheckGameEnds()
+				_teamScoreChanges[team] = std::int64_t(number) - std::int64_t(GetTeamScoreOfMode(std::uint8_t(team)));
+				_scoreCheckPending = true;
+			}
+			return true;
+		} else if (command == "k"_s || command == "kill"_s) {
+			SmallVector<std::shared_ptr<PeerDescriptor>, 0> targets;
+			if (target == "all"_s) {
+				for (auto* player : _players) {
+					targets.push_back(static_cast<MpPlayer*>(player)->GetPeerDescriptor());
+				}
+			} else if (auto peerDesc = findPlayer()) {
+				targets.push_back(peerDesc);
+			}
+			for (auto& peerDesc : targets) {
+				if (peerDesc->IsSpectating == SpectateMode::None) {
+					KillPlayer(*peerDesc);
+				}
+			}
+			return true;
+		} else if (command == "forcespectate"_s) {
+			auto peerDesc = findPlayer();
+			if (peerDesc != nullptr) {
+				// The player is replaced, the script would still hold it
+				bool isForced = (value != "off"_s);
+				InvokeAsync([this, peerDesc, isForced]() {
+					bool isForcedNow = ((peerDesc->IsSpectating & SpectateMode::Mask) == SpectateMode::Forced);
+					if (peerDesc->Player != nullptr && isForced != isForcedNow) {
+						SetPlayerSpectateMode(peerDesc->Player, isForced ? SpectateMode::Forced : SpectateMode::None);
+					}
+				});
+			}
+			return true;
+		} else if (command == "swap"_s) {
+			auto peerDesc = findPlayer();
+			std::int32_t team = parseTeam(value);
+			if (peerDesc != nullptr && team >= 0) {
+				MovePlayerToTeam(*peerDesc, std::uint8_t(team));
+			}
+			return true;
+		} else if (command == "stop"_s) {
+			if (_levelState == LevelState::Running) {
+				InvokeAsync([this]() {
+					if (_levelState == LevelState::Running) {
+						EndGame((MpPlayer*)nullptr);
+					}
+				});
+			}
+			return true;
+		} else if (command == "r"_s) {
+			// A script that restarts a level to have it in a mode it can't have here would do so forever
+			constexpr float MinFrames = 5.0f * FrameTimer::FramesPerSecond;
+			if (_elapsedFrames < MinFrames) {
+				LOGW("The script tried to restart the level too early");
+			} else {
+				InvokeAsync([this]() {
+					RestartRound({});
+				});
+			}
+			return true;
+		}
+		return false;
+	}
+
+	bool MpLevelHandler::ApplyTeamBaseOfScript(std::uint8_t team, Vector2f& pos, Actors::ActorBase* baseActor, Actors::ActorBase* flagActor, bool isFlagAtBase)
+	{
+		Vector2f offset;
+		bool isHidden;
+		if (_scripts == nullptr || !_scripts->GetTeamBase(team, !isFlagAtBase, offset, isHidden)) {
+			return false;
+		}
+		pos += offset;
+		if (baseActor != nullptr) {
+			baseActor->_renderer.SetDrawEnabled(!isHidden);
+			baseActor->MoveInstantly(pos, Actors::MoveType::Absolute | Actors::MoveType::Force);
+		}
+		if (flagActor != nullptr && isFlagAtBase) {
+			flagActor->_renderer.SetDrawEnabled(!isHidden);
+			flagActor->MoveInstantly(pos, Actors::MoveType::Absolute | Actors::MoveType::Force);
+		} else if (flagActor != nullptr && _isServer) {
+			flagActor->_renderer.SetDrawEnabled(true);
+		}
+		return (isHidden && _scripts->IsTeamBaseReplaced(team));
+	}
+#endif
+
+	std::uint32_t MpLevelHandler::GetTeamScoreOfMode(std::uint8_t team)
+	{
 		std::uint32_t modeScore;
 		if (_gameMode != nullptr && _gameMode->TryGetTeamScore(*this, team, modeScore)) {
 			return modeScore;
@@ -14778,6 +15208,12 @@ namespace Jazz2::Multiplayer
 		}
 
 		const auto& serverConfig = _networkManager->GetServerConfiguration();
+		for (auto& flag : _ctfFlags) {
+			flag.TouchPos = flag.BasePos;
+#if defined(WITH_ANGELSCRIPT)
+			flag.IsReplaced = ApplyTeamBaseOfScript(flag.Team, flag.TouchPos, flag.BaseActor.get(), flag.Actor.get(), flag.State == CtfFlagState::AtBase);
+#endif
+		}
 		bool stateChanged = false;
 		bool isDeathCtf = (serverConfig.GameMode == MpGameMode::DeathCaptureTheFlag);
 		float pickupCooldown = serverConfig.FlagPickupCooldownSecs * FrameTimer::FramesPerSecond;
@@ -14807,7 +15243,7 @@ namespace Jazz2::Multiplayer
 					flag.Actor->MoveInstantly(carrier->_pos - Vector2f(0.0f, 20.0f), Actors::MoveType::Absolute | Actors::MoveType::Force);
 				}
 				for (const auto& ownFlag : _ctfFlags) {
-					flag.HasLeftBase |= (ownFlag.Team == flag.CarrierTeam && (carrier->_pos - ownFlag.BasePos).Length() > CtfTouchRadius);
+					flag.HasLeftBase |= (ownFlag.Team == flag.CarrierTeam && (carrier->_pos - ownFlag.TouchPos).Length() > CtfTouchRadius);
 				}
 			} else {
 				ReturnCtfFlag(flag);
@@ -14830,8 +15266,8 @@ namespace Jazz2::Multiplayer
 			}
 
 			for (auto& flag : _ctfFlags) {
-				if (flag.State == CtfFlagState::Carried || flag.Team == peerDesc->Team ||
-					(mpPlayer->_pos - flag.BasePos).Length() > CtfTouchRadius) {
+				if (flag.State == CtfFlagState::Carried || flag.Team == peerDesc->Team || flag.IsReplaced ||
+					(mpPlayer->_pos - flag.TouchPos).Length() > CtfTouchRadius) {
 					continue;
 				}
 
@@ -14870,11 +15306,11 @@ namespace Jazz2::Multiplayer
 					break;
 				}
 			}
-			if (ownFlag == nullptr || ownFlag->State != CtfFlagState::AtBase) {
+			if (ownFlag == nullptr || ownFlag->State != CtfFlagState::AtBase || ownFlag->IsReplaced) {
 				continue;
 			}
 
-			if (flag.HasLeftBase && (carrier->_pos - ownFlag->BasePos).Length() <= CtfTouchRadius) {
+			if (flag.HasLeftBase && (carrier->_pos - ownFlag->TouchPos).Length() <= CtfTouchRadius) {
 				if (carrierTeam < MaxTeamCount) {
 					if (isDeathCtf) {
 						// A capture is worth a point plus one for every enemy, and then everyone dies
@@ -15120,6 +15556,10 @@ namespace Jazz2::Multiplayer
 
 			info.FlagActor->_renderer.SetDrawEnabled(found);
 			info.FlagActor->MoveInstantly(flagPos, Actors::MoveType::Absolute | Actors::MoveType::Force);
+#if defined(WITH_ANGELSCRIPT)
+			Vector2f basePos = info.BasePos;
+			ApplyTeamBaseOfScript(team, basePos, info.BaseActor.get(), info.FlagActor.get(), info.State != (std::uint8_t)CtfFlagState::Carried);
+#endif
 		}
 	}
 
@@ -15296,6 +15736,7 @@ namespace Jazz2::Multiplayer
 
 		// Per-team kill accumulator (TeamBattle score) resets each round
 		std::memset(_teamKills, 0, sizeof(_teamKills));
+		std::memset(_teamScoreChanges, 0, sizeof(_teamScoreChanges));
 
 		for (auto& [playerPeer, peerDesc] : _networkManager->GetPeers()) {
 			peerDesc->PositionInRound = 0;
@@ -16982,13 +17423,19 @@ namespace Jazz2::Multiplayer
 			return false;
 		}
 
+		// Scripts are loaded only with a level
+		SmallVector<String, 0> mutators, entryMutators;
+		MutatorCatalog::Combine({}, serverConfig.Mutators, mutators);
+		MutatorCatalog::Combine({}, playlistEntry.Mutators, entryMutators);
+		bool hasSameMutators = MutatorCatalog::AreSame(mutators, entryMutators);
+
 		// Override properties
 		NetworkManager::ApplyPlaylistEntry(serverConfig, playlistEntry);
 		_networkManager->DiscardNextRoundOptions();
 
 		_autoWeightTreasure = (serverConfig.TotalTreasureCollected == 0);
 
-		if (isSameLevel && playlistEntry.GameMode != MpGameMode::Cooperation && _nextLevelType == ExitType::None && _levelState != LevelState::Ending) {
+		if (isSameLevel && hasSameMutators && playlistEntry.GameMode != MpGameMode::Cooperation && _nextLevelType == ExitType::None && _levelState != LevelState::Ending) {
 			// Level is the same, just change game mode
 			SetGameMode(playlistEntry.GameMode);
 		} else {
@@ -17388,6 +17835,30 @@ namespace Jazz2::Multiplayer
 		packet.WriteVariableUint32(serverConfig.TotalTreasureCollected);
 		packet.WriteValue<std::uint8_t>(serverConfig.AllowedPlayerTypes);
 		packet.WriteVariableUint32(_levelNumber);
+#if defined(WITH_ANGELSCRIPT)
+		// By their numbers, an empty name for one that doesn't run
+		std::uint32_t mutatorCount = 0;
+		for (std::int32_t i = 1; _scripts != nullptr && i < _scripts->GetModuleCount(); i++) {
+			if (_scripts->IsModuleLoaded(i)) {
+				mutatorCount = std::max(mutatorCount, _scripts->GetMutator(i).ID);
+			}
+		}
+		if (mutatorCount != 0) {
+			packet.WriteVariableUint32(mutatorCount);
+			for (std::uint32_t id = 1; id <= mutatorCount; id++) {
+				StringView name;
+				for (std::int32_t i = 1; i < _scripts->GetModuleCount(); i++) {
+					if (_scripts->GetMutator(i).ID == id && _scripts->IsModuleLoaded(i)) {
+						name = _scripts->GetMutator(i).Name;
+					}
+				}
+				packet.WriteVariableUint32((std::uint32_t)name.size());
+				if (!name.empty()) {
+					packet.Write(name.data(), (std::int64_t)name.size());
+				}
+			}
+		}
+#endif
 	}
 
 	void MpLevelHandler::InitializeLevelStatePacket(MemoryStream& packet) const

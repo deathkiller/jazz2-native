@@ -1305,6 +1305,7 @@ namespace Jazz2::Scripting
 		engine->RegisterEnumValue("Behavior", "PEPPERBULLET", aCOUNT + 29); ///< Both bullets of Pepper Spray
 		// All the poles, a pole runs its own behavior by it
 		engine->RegisterEnumValue("Behavior", "POLE", aCOUNT + 30); ///< All poles
+		engine->RegisterEnumValue("Behavior", "PADDLE", aCOUNT + 31); ///< Both pinball paddles
 
 		engine->SetDefaultNamespace("ANIM");
 		engine->RegisterEnumValue("Set", "AMMO", Legacy::AnimationTables::GetSetID(mAMMO, versionTSF));

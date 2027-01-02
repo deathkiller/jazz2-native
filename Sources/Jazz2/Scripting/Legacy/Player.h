@@ -217,8 +217,9 @@ namespace Jazz2::Scripting
 			/**
 			 * @brief Returns the remaining invincibility in ticks
 			 *
-			 * Assigning a positive value makes the player invincible for that long, a negative value invincible without the
-			 * effect showing for that long (it reads negative then), 0 ends it.
+			 * It's positive while the effect shows, and negative without it, also while the player blinks after the level
+			 * started, but not after a hurt. Assigning a positive value makes the player invincible for that long, a negative
+			 * value invincible without the effect showing for that long, 0 ends it, but not the blinking.
 			 * @partialsupport Invincibility and `blink` share one timer, starting one ends the other.
 			 */
 			std::int32_t get_invincibility() const;
@@ -245,10 +246,9 @@ namespace Jazz2::Scripting
 			/**
 			 * @brief Extends the player's invincibility
 			 *
-			 * @param duration Ticks to add to a positive invincibility, to subtract from a negative one, without any a negative
-			 *		value starts a hidden one
-			 * @return The remaining invincibility in ticks
-			 * @partialsupport While the player blinks, the blinking ends and the invincibility starts from 0.
+			 * @param duration Ticks to add to the remaining invincibility. The effect shows after a positive value, a negative
+			 *		value adds as many ticks without showing it.
+			 * @return The remaining invincibility in ticks, see @ref invincibility
 			 */
 			std::int32_t extendInvincibility(std::int32_t duration);
 			/**
@@ -718,7 +718,8 @@ namespace Jazz2::Scripting
 			 *
 			 * Indexed by a 1-based @ref WEAPON::Weapon number, in whole rounds, @ref WEAPON::CURRENT is the selected weapon.
 			 * Other indices that aren't a weapon read as 0 and ignore writes. For a weapon with @ref jjWEAPON::infinite set, assigning a positive
-			 * value gives the player unlimited ammo of it.
+			 * value gives the player unlimited ammo of it. It can be set above the most the player can collect
+			 * (@ref jjWEAPON::maximum).
 			 */
 			std::int32_t get_ammo(std::uint8_t index) const;
 			/** @brief Sets how much ammo the player has of the given weapon */
@@ -1063,9 +1064,13 @@ namespace Jazz2::Scripting
 			 * The game has no privileges of their own, an administrator (@ref get_isAdmin()) has every one.
 			 */
 			bool hasPrivilege(const String& privilege, std::uint32_t moduleID) const;
-			/** @brief Returns the icon shown next to the name of the player, always `null` @partialsupport */
+			/** @brief Returns the icon shown next to the name of the player, `null` if there's none */
 			jjANIMFRAME* iconGet() const;
-			/** @brief Shows an icon next to the name of the player (currently ignored) @partialsupport */
+			/**
+			 * @brief Shows an icon next to the name of the player in the list of players, `null` removes it
+			 *
+			 * It's drawn in `SPRITE::PALSHIFT` with the given parameter. A script sets it on every machine.
+			 */
 			void iconSet(jjANIMFRAME* icon, std::uint8_t param, bool wide);
 
 			/**
@@ -1204,6 +1209,8 @@ namespace Jazz2::Scripting
 			LevelScriptLoader* _levelScriptLoader;
 			Actors::Player* _player;
 			void* _timerCallback;
+			// The script module that started the timer, its `onPlayerTimerEnd()` is called without a callback
+			std::int32_t _timerModule = 0;
 			// The override installed on the player, owned by it
 			PlayerOverride* _override;
 			// The name a script gave the player of a game without a server (setName())
@@ -1252,6 +1259,9 @@ namespace Jazz2::Scripting
 			// `spriteMode` and `spriteParam` a script gave the player, -1 if it didn't
 			std::int32_t _spriteMode;
 			std::int32_t _spriteParam;
+			// Frame of `jjAnimFrames` of iconSet(), -1 if there's none, and its palette shift
+			std::int32_t _iconFrame = -1;
+			std::uint8_t _iconParam = 0;
 			// `lightType` and `light` (`_light`), LIGHT::PLAYER with no size is the light of the game
 			std::uint32_t _lightType;
 			// What `onPlayerDraw()` changed of the light in this tick (with `_tickLight`), used instead of the above while

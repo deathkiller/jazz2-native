@@ -523,6 +523,16 @@ int asCScriptEngine::SetEngineProperty(asEEngineProp property, asPWORD value)
 		ep.abortExecution = value ? true : false;
 		break;
 
+	// Death™
+	case asEP_EXPLICIT_NAMESPACE_FALLBACK:
+		ep.explicitNamespaceFallback = value ? true : false;
+		break;
+
+	// Death™
+	case asEP_OLDER_CONVERSIONS:
+		ep.olderConversions = value ? true : false;
+		break;
+
 	default:
 		return asINVALID_ARG;
 	}
@@ -670,6 +680,14 @@ asPWORD asCScriptEngine::GetEngineProperty(asEEngineProp property) const
 	case asEP_ABORT_EXECUTION:
 		return ep.abortExecution;
 
+	// Death™
+	case asEP_EXPLICIT_NAMESPACE_FALLBACK:
+		return ep.explicitNamespaceFallback;
+
+	// Death™
+	case asEP_OLDER_CONVERSIONS:
+		return ep.olderConversions;
+
 	default:
 		return 0;
 	}
@@ -752,6 +770,8 @@ asCScriptEngine::asCScriptEngine()
 		ep.allowMixinFunctions           = false;     // Death™
 		ep.usingKeyword                  = true;      // Death™
 		ep.abortExecution                = false;     // Death™
+		ep.explicitNamespaceFallback     = false;     // Death™
+		ep.olderConversions              = false;     // Death™
 
 		// Death™
 		buildMaxStackSize    = 0;
@@ -4468,8 +4488,66 @@ void asCScriptEngine::CallObjectMethod(void *obj, int func) const
 	CallObjectMethod(obj, s->sysFuncIntf, s);
 }
 
+#if defined(AS_NATIVE_THUNKS) && !defined(__EMSCRIPTEN__)
+#define AS_DIRECT_METHOD_CALLS
+
+// Death™: reference counting and indexing of arrays are called more often than anything else, so they don't go through a thunk.
+// Everywhere but on the web a method can be called through a pointer of another type if its arguments are passed the same way.
+// It's found out in the first call.
+enum asEDirectCall
+{
+	asDIRECTCALL_UNKNOWN    = 0,
+	asDIRECTCALL_NO         = 1,
+	// Method without arguments, method with one and a function that takes only the object
+	asDIRECTCALL_METHOD     = 2,
+	asDIRECTCALL_METHOD_ARG = 3,
+	asDIRECTCALL_FUNCTION   = 4
+};
+
+static asBYTE DetectDirectCall(const asSSystemFunctionInterface *i)
+{
+	if( i->auxiliary || i->compositeOffset || i->isCompositeIndirect || i->hostReturnInMemory )
+		return asDIRECTCALL_NO;
+
+	if( i->callConv == ICC_THISCALL && i->thunkArgCount <= 1 )
+	{
+		// MSVC has larger pointers to methods of classes with more bases, what's behind the address moves the object
+		for( size_t n = sizeof(asSIMPLEMETHOD_t); n < sizeof(i->thunkFunc.ptr.dummy); n++ )
+			if( i->thunkFunc.ptr.dummy[n] != 0 )
+				return asDIRECTCALL_NO;
+		return asBYTE(i->thunkArgCount == 0 ? asDIRECTCALL_METHOD : asDIRECTCALL_METHOD_ARG);
+	}
+
+	if( (i->callConv == ICC_CDECL_OBJFIRST || i->callConv == ICC_CDECL_OBJLAST) && i->thunkArgCount == 1 )
+		return asDIRECTCALL_FUNCTION;
+
+	return asDIRECTCALL_NO;
+}
+#endif
+
 void asCScriptEngine::CallObjectMethod(void *obj, asSSystemFunctionInterface *i, asCScriptFunction *s) const
 {
+#ifdef AS_DIRECT_METHOD_CALLS
+	if( i->thunk )
+	{
+		if( i->directCall == asDIRECTCALL_UNKNOWN )
+			i->directCall = DetectDirectCall(i);
+
+		if( i->directCall == asDIRECTCALL_METHOD )
+		{
+			asSIMPLEMETHOD_t mthd;
+			memcpy(&mthd, &i->thunkFunc.ptr, sizeof(mthd));
+			(((asCSimpleDummy*)obj)->*mthd)();
+			return;
+		}
+		if( i->directCall == asDIRECTCALL_FUNCTION )
+		{
+			void (*f)(void *) = (void (*)(void *))(i->func);
+			f(obj);
+			return;
+		}
+	}
+#endif
 #ifdef AS_NATIVE_THUNKS
 	if( i->thunk )
 	{
@@ -4853,6 +4931,22 @@ void *asCScriptEngine::CallObjectMethodRetPtr(void *obj, int param1, asCScriptFu
 	asASSERT( func != 0 );
 	asSSystemFunctionInterface *i = func->sysFuncIntf;
 
+#ifdef AS_DIRECT_METHOD_CALLS
+	// The compiler uses it only for a 32-bit integer and a returned reference, see asBC_Thiscall1
+	if( i->thunk )
+	{
+		if( i->directCall == asDIRECTCALL_UNKNOWN )
+			i->directCall = DetectDirectCall(i);
+
+		if( i->directCall == asDIRECTCALL_METHOD_ARG )
+		{
+			asSIMPLEMETHOD_t mthd;
+			memcpy(&mthd, &i->thunkFunc.ptr, sizeof(mthd));
+			void *(asCSimpleDummy::*f)(int) = (void *(asCSimpleDummy::*)(int))mthd;
+			return (((asCSimpleDummy*)obj)->*f)(param1);
+		}
+	}
+#endif
 #ifdef AS_NATIVE_THUNKS
 	if( i->thunk )
 		return (void*)asPWORD(CallSystemFunctionThunk(i, obj, reinterpret_cast<asDWORD*>(&param1)));

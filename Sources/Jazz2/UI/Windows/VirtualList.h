@@ -2,7 +2,7 @@
 
 #if defined(WITH_UI_WINDOWS) || defined(DOXYGEN_GENERATING_OUTPUT)
 
-#include "Element.h"
+#include "Widgets.h"
 
 namespace Jazz2::UI::Windows
 {
@@ -48,7 +48,7 @@ namespace Jazz2::UI::Windows
 		Function<void(std::int32_t, Vector2f)> OnContextMenu;
 		/** @brief Whether a row can be picked, a list only to be read takes neither the pointer nor the keys, the widgets of its rows still do */
 		bool Selectable;
-		/** @brief Text shown in place of the rows while there are none, optional */
+		/** @brief Text shown in place of the rows while there are none, on more lines if it doesn't fit on one, optional */
 		String EmptyText;
 		/** @brief Color of @ref EmptyText */
 		Colorf EmptyColor;
@@ -104,6 +104,8 @@ namespace Jazz2::UI::Windows
 		// Row each element made by CreateRow is bound to, -1 for none, a row has the element of its index modulo their
 		// number, so the element stays bound to it while it's seen
 		SmallVector<std::int32_t, 0> _rowIndices;
+		// Shows EmptyText if it doesn't fit on a line, it's not one of the children, those are only rows
+		WrappedLabel _emptyLabel;
 
 		void Select(std::int32_t index);
 		// Places the elements made by CreateRow over the rows that are seen, binds those placed over another row

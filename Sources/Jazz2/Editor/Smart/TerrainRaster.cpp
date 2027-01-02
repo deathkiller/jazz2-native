@@ -1,4 +1,4 @@
-﻿#include "TerrainRaster.h"
+#include "TerrainRaster.h"
 
 #if defined(WITH_EDITOR)
 
@@ -74,6 +74,15 @@ namespace Jazz2::Editor
 		constexpr std::int32_t PastEdge = 6;
 		// Pixels from ground that was there within which terrain goes over into the inside
 		constexpr std::int32_t GroundReach = 10;
+		// Most pixels there are of a strip in a corner between two pieces of an edge, more of them only if they're of different
+		// outlines that meet there, each has its own place in the strip then
+		constexpr float MostInCorner = 48.0f;
+		// Pixels from the side of a wall that can be seen through, as between its stones
+		constexpr std::int32_t DeepestHole = TerrainImage::Size / 2;
+		// Most pixels the edge of ground laid by hand is usually away from where it's drawn, and the widest gap between it and a
+		// shape that is closed, as between the stones of a wall a shape touches
+		constexpr std::int32_t MaxUneven = 4;
+		constexpr std::int32_t MaxGap = 8;
 
 		std::int32_t GetSeam(std::int32_t blend)
 		{
@@ -166,6 +175,33 @@ namespace Jazz2::Editor
 			}
 		}
 
+		// Sides of a tile that is flipped, a bit for each
+		std::uint8_t SwapSides(std::uint8_t sides, std::int32_t first, std::int32_t second)
+		{
+			std::uint8_t others = std::uint8_t(sides & ~((1 << first) | (1 << second)));
+			return std::uint8_t(others | ((sides & (1 << first)) != 0 ? 1 << second : 0) | ((sides & (1 << second)) != 0 ? 1 << first : 0));
+		}
+
+		// A step from a side of a tile to its inside
+		Vector2i GetInward(std::int32_t side)
+		{
+			switch (side) {
+				case TerrainMaterial::Top: return Vector2i(0, 1);
+				case TerrainMaterial::Bottom: return Vector2i(0, -1);
+				case TerrainMaterial::Left: return Vector2i(1, 0);
+				default: return Vector2i(-1, 0);
+			}
+		}
+
+		float GetColorDistance(const float (&a)[3], const float (&b)[3])
+		{
+			float sum = 0.0f;
+			for (std::int32_t channel = 0; channel < 3; channel++) {
+				sum += (a[channel] - b[channel]) * (a[channel] - b[channel]);
+			}
+			return std::sqrt(sum);
+		}
+
 		// Pixel of a row at a depth from the left or from the right side of a tile
 		std::int32_t GetPixelAcross(std::int32_t side, std::int32_t depth, std::int32_t row)
 		{
@@ -235,8 +271,8 @@ namespace Jazz2::Editor
 	}
 
 	TerrainRaster::TerrainRaster(TerrainTiles& tiles, std::int32_t layer, const TerrainData& terrain, PreviousGetter&& getPrevious)
-		: _tiles(tiles), _getPrevious(Death::move(getPrevious)), _palette(tiles.GetPalette()), _layer(nullptr), _repeatX(false), _repeatY(false), _polygonCount(0), _maxOffset(0), _maxShadow(0),
-			_hasBackground(false), _area(0, 0, 0, 0), _reachCells(0), _firstSpans{}, _hasMaterialTiles(false)
+		: _tiles(tiles), _getPrevious(Death::move(getPrevious)), _palette(tiles.GetPalette()), _layer(nullptr), _repeatX(false), _repeatY(false), _ownSegmentCount(0), _polygonCount(0), _maxOffset(0), _maxShadow(0),
+			_hasBackground(false), _area(0, 0, 0, 0), _reach(0), _window(0), _reachCells(0), _firstSpans{}, _insideCell(INT32_MIN, INT32_MIN), _insideMaterial(nullptr), _insideImage(nullptr), _insideIndex(0), _leastDetail(TerrainDetail::Full), _hasMaterialTiles(false)
 	{
 		const LevelDocument& document = tiles.GetDocument();
 		if (layer < 0 || layer >= std::int32_t(document.Layers.size())) {
@@ -248,9 +284,28 @@ namespace Jazz2::Editor
 
 		AddMaterials(terrain);
 		for (bool isBackground : { true, false }) {
+			auto isDrawn = [&](const TerrainShape& shape) {
+				return (shape.Layer == layer && !shape.ExistingTiles && shape.Material >= 0 && shape.Material < std::int32_t(_materials.size()) &&
+					!GetMaterial(shape.Material).Fill.IsEmpty() && GetMaterial(shape.Material).Source.IsBackground == isBackground);
+			};
+			for (std::int32_t i = 0; i < std::int32_t(_materials.size()) && !isBackground && !_repeatX && !_repeatY; i++) {
+				// The ground laid by hand of each of them goes behind all of the shapes
+				auto first = std::find_if(terrain.Shapes.begin(), terrain.Shapes.end(), [&](const TerrainShape& shape) { return (shape.Material == i && isDrawn(shape)); });
+				if (first == terrain.Shapes.end() || GetMaterial(i).Parts.empty()) {
+					continue;
+				}
+				TerrainShape& ground = *_groundShapes.emplace_back(std::make_unique<TerrainShape>());
+				ground.Layer = layer;
+				ground.Material = i;
+				ground.Blend = first->Blend;
+				ground.Detail = first->Detail;
+				for (const TerrainShape& shape : terrain.Shapes) {
+					ground.Detail = (shape.Material == i && isDrawn(shape) ? std::min(ground.Detail, shape.Detail) : ground.Detail);
+				}
+				_shapes.push_back(Shape{ &ground, i, Mix(Mix(~GetMaterial(i).Hash, ground.Blend), ground.Detail), false, true });
+			}
 			for (const TerrainShape& shape : terrain.Shapes) {
-				if (shape.Layer != layer || shape.ExistingTiles || shape.Material < 0 || shape.Material >= std::int32_t(_materials.size()) ||
-					GetMaterial(shape.Material).Fill.IsEmpty() || GetMaterial(shape.Material).Source.IsBackground != isBackground) {
+				if (!isDrawn(shape)) {
 					continue;
 				}
 				std::uint64_t hash = Mix(GetMaterial(shape.Material).Hash, shape.Kind);
@@ -260,12 +315,15 @@ namespace Jazz2::Editor
 				hash = Mix(hash, shape.Decorations);
 				hash = Mix(hash, shape.Blend);
 				hash = Mix(hash, shape.Detail);
-				_shapes.push_back(Shape{ &shape, shape.Material, hash, isBackground });
+				_shapes.push_back(Shape{ &shape, shape.Material, hash, isBackground, false });
 				_hasBackground |= isBackground;
+				_leastDetail = std::max(_leastDetail, shape.Detail);
 				_maxShadow = std::max(_maxShadow, isBackground ? 0 : GetMaterial(shape.Material).Source.Shadow);
 			}
 		}
 		AddOutlines();
+		_ownSegmentCount = std::int32_t(_segments.size());
+		AddGround();
 		MarkCells();
 	}
 
@@ -347,8 +405,12 @@ namespace Jazz2::Editor
 					// With the tiles outside of the ground before it, as in the strip
 					SmallVector<TileRef, 2> tile;
 					std::int32_t outerRows = material.Strips[side].GetOuterRows() / Size;
+					// Nothing hangs from a corner that's cut off below
+					const TerrainImage* cut = (side == TerrainMaterial::Bottom && outerRows > 0 ? _tiles.Get(source.Corners[corner]) : nullptr);
+					bool isCutOff = (cut != nullptr && std::count(std::end(cut->Solid) - Size, std::end(cut->Solid), 0) >= Size / 2);
 					for (std::int32_t row = 0; row < outerRows; row++) {
-						tile.push_back(row + 1 == outerRows && !upper.IsEmpty() ? upper : source.Strips[side].Tiles[std::size_t(row) * std::size_t(source.Strips[side].Length)]);
+						TileRef outer = (row + 1 == outerRows && !upper.IsEmpty() ? upper : source.Strips[side].Tiles[std::size_t(row) * std::size_t(source.Strips[side].Length)]);
+						tile.push_back(isCutOff ? TileRef{} : outer);
 					}
 					tile.push_back(source.Corners[corner]);
 					if (!lower.IsEmpty()) {
@@ -431,6 +493,7 @@ namespace Jazz2::Editor
 				FindThings(material, strip);
 				SmoothJoints(material, strip, false);
 				FindCracks(strip);
+				FindPlainPiece(strip);
 			}
 			for (Texture& strip : material.Strips) {
 				MeasureHeights(strip);
@@ -456,10 +519,709 @@ namespace Jazz2::Editor
 					channel /= float(std::max<std::int32_t>(count, 1));
 				}
 			}
+			FindParts(material);
 			_maxOffset = std::max(_maxOffset, material.MaxOffset);
 		}
 		prepared.clear();
 		prepared.append(_materials.begin(), _materials.end());
+	}
+
+	void TerrainRaster::FindParts(Material& material)
+	{
+		// Pixels from the edge that are compared, and the most their average colors can differ
+		constexpr std::int32_t Compared = 10, LeastSeen = Compared * Size / 3;
+		static constexpr float MostDifferent = 45.0f, MostDifferentInside = 32.0f;
+		// How much more often a color has to be on the edges than in the inside to tell them apart, and how many pixels of a tile
+		// have to be of such colors if something of an edge is in it
+		constexpr std::int32_t MuchMore = 4, LeastOfEdge = TerrainImage::PixelCount / 16;
+		// Pixels of colors the material has nowhere from which on it's something else in the ground, as a door
+		constexpr std::int32_t LeastForeign = TerrainImage::PixelCount / 12;
+		// Pixels that can be missing in a tile of the inside
+		static constexpr std::int32_t MostMissing = 2 * Size;
+		const TerrainMaterial& source = material.Source;
+		if (material.Ground.empty() || source.IsBackground) {
+			return;
+		}
+		auto add = [&](const TileRef& tile, std::uint8_t sides, bool isEdge, std::int32_t side, std::int32_t row, std::int32_t column) {
+			const TerrainImage* image = (tile.IsEmpty() ? nullptr : _tiles.Get(tile));
+			// A tile of the inside has nothing beside it
+			if (image == nullptr || (!isEdge && std::find(std::begin(image->Solid), std::end(image->Solid), std::uint8_t(0)) != std::end(image->Solid))) {
+				return;
+			}
+			GroundPart part;
+			part.Sides = sides;
+			part.IsEdge = isEdge;
+			part.Side = std::int8_t(side);
+			part.Row = std::int8_t(row);
+			part.Column = std::int8_t(column);
+			part.IsInnerCorner = (isEdge && sides == 0 && side < 0);
+			material.Parts.try_emplace(ToTileKey(tile), part);
+		};
+		auto getSides = [&material](const TileRef& tile) {
+			auto it = material.Ground.find(ToTileKey(tile));
+			return (it != material.Ground.end() ? it->second : std::uint8_t(0));
+		};
+		for (const TileRef& tile : source.Fill) {
+			add(tile, 0, false, -1, -1, -1);
+		}
+		for (const TerrainVariation& variation : source.Variations) {
+			for (const TileRef& tile : variation.Tiles) {
+				add(tile, 0, false, -1, -1, -1);
+			}
+		}
+		for (std::int32_t side = 0; side < TerrainMaterial::SideCount; side++) {
+			const TerrainStrip& strip = source.Strips[side];
+			for (std::int32_t i = 0; i < strip.Length * strip.Rows && !strip.IsEmpty(); i++) {
+				std::int32_t row = i / strip.Length;
+				const TileRef& tile = strip.Tiles[std::size_t(i)];
+				add(tile, std::uint8_t(getSides(tile) | (row == strip.Offset / Size ? 1 << side : 0)), true, side, row, i % strip.Length);
+			}
+		}
+		std::int32_t surfaceRow = source.Strips[TerrainMaterial::Top].Offset / Size;
+		for (std::int32_t corner = 0; corner < TerrainMaterial::CornerCount; corner++) {
+			bool isTop = (corner <= TerrainMaterial::TopRight), isLeft = (corner == TerrainMaterial::TopLeft || corner == TerrainMaterial::BottomLeft);
+			std::int32_t side = (isTop ? TerrainMaterial::Top : TerrainMaterial::Bottom), row = source.Strips[side].Offset / Size;
+			std::uint8_t sides = std::uint8_t((1 << side) | (1 << (isLeft ? TerrainMaterial::Left : TerrainMaterial::Right)));
+			add(source.Corners[corner], std::uint8_t(getSides(source.Corners[corner]) | sides), true, side, row, -1);
+			add(source.InnerCorners[corner], getSides(source.InnerCorners[corner]), true, -1, -1, -1);
+			if (isTop) {
+				add(source.UpperCorners[corner], 0, true, side, surfaceRow - 1, -1);
+				add(source.LowerCorners[corner], getSides(source.LowerCorners[corner]), true, side, surfaceRow + 1, -1);
+				add(source.UpperInnerCorners[corner], getSides(source.UpperInnerCorners[corner]), true, -1, -1, -1);
+			}
+		}
+
+		SmallVector<bool, 0> isOwn, isUsed;
+		isOwn.resize(4096, false);
+		isUsed.resize(4096, false);
+		auto getBin = [this](std::uint32_t pixel, bool isTrueColor) {
+			pixel = (isTrueColor ? pixel : _tiles.GetPalette()[pixel & 0xFF]);
+			return std::size_t(((pixel >> 4) & 0xF) | ((pixel >> 8) & 0xF0) | ((pixel >> 12) & 0xF00));
+		};
+		// The others by how they look, the average color of what is seen from a side of them, without what isn't of the material
+		auto addColors = [&](const TerrainImage& image, std::int32_t side, float (&color)[3], std::int32_t& count) {
+			for (std::int32_t along = 0; along < Size; along++) {
+				Vector2i inward = GetInward(side);
+				std::int32_t x = (inward.X == 0 ? along : (inward.X > 0 ? 0 : Size - 1)), y = (inward.Y == 0 ? along : (inward.Y > 0 ? 0 : Size - 1));
+				for (std::int32_t i = 0, seen = 0; i < Size && seen < Compared; i++, x += inward.X, y += inward.Y) {
+					std::uint32_t pixel = image.Pixels[y * Size + x];
+					if (pixel != 0 && isOwn[getBin(pixel, image.TrueColor)]) {
+						AddColor(color, image.TrueColor ? pixel : _tiles.GetPalette()[pixel & 0xFF]);
+						count++;
+						seen++;
+					}
+				}
+			}
+		};
+		auto getAverage = [&](const SmallVectorImpl<TileRef>& tiles, std::size_t first, std::size_t end, std::int32_t side, float (&color)[3]) {
+			std::int32_t count = 0;
+			for (std::size_t i = first; i < end && i < tiles.size(); i++) {
+				if (const TerrainImage* image = _tiles.Get(tiles[i])) {
+					addColors(*image, side, color, count);
+				}
+			}
+			for (float& channel : color) {
+				channel /= float(std::max<std::int32_t>(count, 1));
+			}
+			return (count > 0);
+		};
+		float edges[TerrainMaterial::SideCount][3] = {};
+		bool hasEdge[TerrainMaterial::SideCount] = {};
+		// How often each color is in the inside and on the edges, nearly the same ones are one
+		SmallVector<std::int32_t, 0> counts[2];
+		std::int64_t totals[2] = {};
+		auto countColors = [&](std::int32_t which, const Texture& texture, std::int32_t rows) {
+			for (std::size_t i = 0; i < texture.Pixels.size(); i++) {
+				if (texture.Pixels[i] != 0) {
+					std::size_t bin = getBin(texture.Pixels[i], texture.TrueColor);
+					isUsed[bin] = true;
+					if (i < std::size_t(rows) * std::size_t(texture.Width)) {
+						counts[which][bin]++;
+						totals[which]++;
+					}
+				}
+			}
+		};
+		for (SmallVector<std::int32_t, 0>& list : counts) {
+			list.resize(4096, 0);
+		}
+		countColors(0, material.Inside.IsEmpty() ? material.Fill : material.Inside, INT16_MAX);
+		for (const Texture& corner : material.Corners) {
+			countColors(1, corner, 0);
+		}
+		for (const Texture& strip : material.Strips) {
+			countColors(1, strip, 0);
+		}
+		for (std::int32_t bin = 0; bin < 4096; bin++) {
+			// Those right beside one are as good
+			for (std::int32_t j = 0; j < 27 && isUsed[std::size_t(bin)]; j++) {
+				std::int32_t r = (bin & 0xF) + j % 3 - 1, g = ((bin >> 4) & 0xF) + j / 3 % 3 - 1, b = (bin >> 8) + j / 9 - 1;
+				if (r >= 0 && g >= 0 && b >= 0 && r < 16 && g < 16 && b < 16) {
+					isOwn[std::size_t(r | (g << 4) | (b << 8))] = true;
+				}
+			}
+		}
+		for (std::int32_t side = 0; side < TerrainMaterial::SideCount; side++) {
+			const TerrainStrip& strip = source.Strips[side];
+			std::size_t length = std::size_t(std::max<std::int32_t>(strip.Length, 0)), row = std::size_t(strip.Offset / Size);
+			hasEdge[side] = (!strip.IsEmpty() && getAverage(strip.Tiles, row * length, (row + 1) * length, side, edges[side]));
+			// Only if it's known how deep something else is on it
+			countColors(1, material.Strips[side], material.Strips[side].Least > MinCut ? material.Strips[side].Offset + material.Strips[side].Least : 0);
+		}
+		auto isForeign = [&](const TerrainImage& image) {
+			return (std::count_if(std::begin(image.Pixels), std::end(image.Pixels), [&](std::uint32_t pixel) { return (pixel != 0 && !isOwn[getBin(pixel, image.TrueColor)]); }) >= LeastForeign);
+		};
+		// The average colors of the tiles of the inside, another kind of ground the levels have beside this one isn't as good
+		struct Look
+		{
+			float Color[3];
+			std::int32_t SeenCount;
+		};
+		auto getLook = [this](const TerrainImage& image) {
+			Look look;
+			look.SeenCount = GetAverageColor(image, look.Color);
+			return look;
+		};
+		SmallVector<Look, 0> insides;
+		auto addInside = [&](const SmallVectorImpl<TileRef>& tiles) {
+			for (const TileRef& tile : tiles) {
+				if (const TerrainImage* image = _tiles.Get(tile)) {
+					insides.push_back(getLook(*image));
+				}
+			}
+		};
+		addInside(source.Fill);
+		for (const TerrainVariation& variation : source.Variations) {
+			addInside(variation.Tiles);
+		}
+		auto isOfInside = [&](const TerrainImage& image) {
+			Look look = getLook(image);
+			// Something with a hole in it is rather a window
+			return std::any_of(insides.begin(), insides.end(), [&look](const Look& other) {
+				return (std::abs(look.SeenCount - other.SeenCount) <= MostMissing && GetColorDistance(look.Color, other.Color) <= MostDifferentInside);
+			});
+		};
+		auto isOfEdge = [&](const TerrainImage& image) {
+			std::int32_t count = 0;
+			for (std::uint32_t pixel : image.Pixels) {
+				if (pixel != 0) {
+					std::size_t bin = getBin(pixel, image.TrueColor);
+					count += (std::int64_t(counts[1][bin]) * totals[0] > std::int64_t(counts[0][bin]) * totals[1] * MuchMore ? 1 : 0);
+				}
+			}
+			return (count >= LeastOfEdge);
+		};
+		for (const TerrainGroundTile& ground : source.Ground) {
+			const TerrainImage* image = (material.Parts.find(ToTileKey(ground.Tile)) == material.Parts.end() ? _tiles.Get(ground.Tile) : nullptr);
+			if (image == nullptr || std::find(std::begin(image->Solid), std::end(image->Solid), std::uint8_t(1)) == std::end(image->Solid)) {
+				continue;
+			}
+			if (ground.Sides == 0) {
+				// What is on an edge can go on in it, as the lower part of the grass on a slope
+				bool isEdge = isOfEdge(*image);
+				if (isEdge ? !isForeign(*image) : isOfInside(*image)) {
+					add(ground.Tile, 0, isEdge, -1, -1, -1);
+					auto known = material.Parts.find(ToTileKey(ground.Tile));
+					if (known != material.Parts.end()) {
+						known->second.IsInnerCorner = false;
+					}
+				}
+				continue;
+			}
+			bool isSame = true;
+			for (std::int32_t side = 0; side < TerrainMaterial::SideCount; side++) {
+				if ((ground.Sides & (1 << side)) != 0 && hasEdge[side]) {
+					float color[3] = {};
+					std::int32_t count = 0;
+					addColors(*image, side, color, count);
+					for (float& channel : color) {
+						channel /= float(std::max<std::int32_t>(count, 1));
+					}
+					isSame &= (count >= LeastSeen && GetColorDistance(color, edges[side]) <= MostDifferent);
+				}
+			}
+			if (isSame) {
+				add(ground.Tile, ground.Sides, true, -1, -1, -1);
+			}
+		}
+	}
+
+	std::int32_t TerrainRaster::GetAverageColor(const TerrainImage& image, float (&color)[3]) const
+	{
+		std::fill(std::begin(color), std::end(color), 0.0f);
+		std::int32_t count = 0;
+		for (std::uint32_t pixel : image.Pixels) {
+			if (pixel != 0) {
+				AddColor(color, image.TrueColor ? pixel : _tiles.GetPalette()[pixel & 0xFF]);
+				count++;
+			}
+		}
+		for (float& channel : color) {
+			channel /= float(std::max<std::int32_t>(count, 1));
+		}
+		return count;
+	}
+
+	bool TerrainRaster::FindPart(const Material& material, TileRef tile, GroundPart& part) const
+	{
+		constexpr std::uint8_t FlipX = Formats::TileRecord::FlipX, FlipY = Formats::TileRecord::FlipY;
+		if (material.Parts.empty() || tile.IsEmpty() || (tile.Flags & Formats::TileRecord::ModifierMask) != 0) {
+			return false;
+		}
+		if (tile.IsAnimated()) {
+			const SmallVectorImpl<DocumentAnimation>& animations = _tiles.GetDocument().Animations;
+			if (tile.Index >= animations.size() || animations[tile.Index].Frames.empty()) {
+				return false;
+			}
+			std::uint8_t flips = std::uint8_t(tile.Flags & (FlipX | FlipY));
+			tile = animations[tile.Index].Frames[0];
+			tile.Flags ^= flips;
+		}
+		for (std::uint8_t flips : { std::uint8_t(0), FlipX, FlipY, std::uint8_t(FlipX | FlipY) }) {
+			TileRef other = tile;
+			other.Flags ^= flips;
+			auto it = material.Parts.find(ToTileKey(other));
+			if (it == material.Parts.end()) {
+				continue;
+			}
+			part = it->second;
+			if (part.IsEdge && (flips & FlipY) != 0) {
+				// A ceiling upside down isn't the surface
+				return false;
+			}
+			if (part.IsEdge && flips != 0) {
+				part.Column = -1;
+				part.Sides = SwapSides(part.Sides, TerrainMaterial::Left, TerrainMaterial::Right);
+				if (part.Side == TerrainMaterial::Left || part.Side == TerrainMaterial::Right) {
+					part.Side = std::int8_t(TerrainMaterial::Left + TerrainMaterial::Right - part.Side);
+				}
+			}
+			return true;
+		}
+		return false;
+	}
+
+	bool TerrainRaster::MakeGroundTile(const Material& material, const GroundPart& part, Vector2i cell, GroundTile& tile)
+	{
+		// The least lines an edge has to be nearly where it usually is, it's on a slope otherwise
+		constexpr std::int32_t LeastUsual = Size / 2;
+		// How uneven an edge can be, with the tiles of the material that's known to be one
+		constexpr std::int32_t MostUneven = Size / 3;
+		const TerrainImage& image = *GetPreviousTile(cell).Image;
+		tile = {};
+		tile.Cell = cell;
+		tile.Sides = part.Sides;
+		std::uint32_t any = 0;
+		for (std::int32_t y = 0; y < Size; y++) {
+			tile.Rows[y] = 0;
+			for (std::int32_t x = 0; x < Size; x++) {
+				tile.Rows[y] |= (image.Solid[y * Size + x] != 0 ? 1u << x : 0);
+			}
+			any |= tile.Rows[y];
+		}
+		for (std::int32_t side = 0; side < TerrainMaterial::SideCount; side++) {
+			tile.Edges[side] = -1;
+			tile.Uneven[side] = std::int8_t(part.Side == side ? MostUneven : MaxUneven);
+			if ((part.Sides & (1 << side)) == 0 || material.Strips[side].IsEmpty()) {
+				continue;
+			}
+			std::int32_t usual = material.Strips[side].Offset % Size, count = 0;
+			for (std::int32_t along = 0; along < Size; along++) {
+				Vector2i inward = GetInward(side), position = (inward.X == 0 ? Vector2i(along, inward.Y > 0 ? 0 : Size - 1) : Vector2i(inward.X > 0 ? 0 : Size - 1, along));
+				std::int32_t depth = 0;
+				while (depth < Size && image.Solid[position.Y * Size + position.X] == 0) {
+					position += inward;
+					depth++;
+				}
+				count += (depth < Size && std::abs(depth - usual) <= tile.Uneven[side] ? 1 : 0);
+			}
+			tile.Edges[side] = std::int8_t(count >= LeastUsual ? usual : -1);
+		}
+		return (any != 0);
+	}
+
+	bool TerrainRaster::TraceGround(std::int32_t materialIndex, SmallVectorImpl<Vector2i>& cells, SmallVectorImpl<SmallVector<GroundPoint, 0>>& outlines)
+	{
+		// Pixels that can be missing in a tile of the inside or in its collision, and how much its average color can differ
+		constexpr std::int32_t MostMissing = 2 * Size;
+		static constexpr float MostDifferentInside = 12.0f;
+		outlines.clear();
+		if (_layer == nullptr) {
+			cells.clear();
+			return false;
+		}
+		Material none;
+		const Material& material = (materialIndex >= 0 ? GetMaterial(materialIndex) : none);
+		bool isAnyKnown = std::any_of(cells.begin(), cells.end(), [&](Vector2i cell) {
+			GroundPart part;
+			return (_layer->Contains(cell.X, cell.Y) && GetPreviousTile(cell).Image != nullptr && FindPart(material, GetPreviousTile(cell).Tile, part));
+		});
+		// Not all tiles that are as good as those of the inside are known as its ground
+		auto isOfInside = [&](const TerrainImage& image) {
+			if (std::count(std::begin(image.Solid), std::end(image.Solid), std::uint8_t(0)) > MostMissing) {
+				return false;
+			}
+			float color[3], other[3];
+			std::int32_t seen = GetAverageColor(image, color);
+			auto isLike = [&](const TileRef& tile) {
+				const TerrainImage* inside = _tiles.Get(tile);
+				if (inside == nullptr) {
+					return false;
+				}
+				return (std::abs(GetAverageColor(*inside, other) - seen) <= MostMissing && GetColorDistance(color, other) <= MostDifferentInside);
+			};
+			return (std::any_of(material.Source.Fill.begin(), material.Source.Fill.end(), isLike) ||
+				std::any_of(material.Source.Variations.begin(), material.Source.Variations.end(), [&](const TerrainVariation& variation) { return std::any_of(variation.Tiles.begin(), variation.Tiles.end(), isLike); }));
+		};
+		std::unordered_map<std::uint32_t, bool> isInsideByTile;
+		SmallVector<GroundTile, 0> tiles;
+		std::size_t kept = 0;
+		for (std::size_t i = 0; i < cells.size(); i++) {
+			Vector2i cell = cells[i];
+			GroundPart part;
+			if (!_layer->Contains(cell.X, cell.Y) || GetPreviousTile(cell).Image == nullptr) {
+				continue;
+			}
+			bool isKnown = FindPart(material, GetPreviousTile(cell).Tile, part);
+			if (isAnyKnown && !isKnown) {
+				auto [it, isNew] = isInsideByTile.try_emplace(ToTileKey(GetPreviousTile(cell).Tile), false);
+				if (isNew) {
+					it->second = isOfInside(*GetPreviousTile(cell).Image);
+				}
+				if (!it->second) {
+					continue;
+				}
+			}
+			GroundTile tile;
+			if (MakeGroundTile(material, part, cell, tile)) {
+				if (isAnyKnown && !isKnown) {
+					std::fill(std::begin(tile.Rows), std::end(tile.Rows), ~0u);
+				}
+				tiles.push_back(tile);
+			} else if (!part.IsEdge) {
+				continue;
+			}
+			// Also what only sticks out of the ground into the next tile, as grass
+			cells[kept++] = cell;
+		}
+		cells.resize(kept);
+		GroundOutline::Trace(ArrayView<const GroundTile>(tiles.data(), tiles.size()), outlines);
+		return isAnyKnown;
+	}
+
+	void TerrainRaster::JoinWithShapes(std::int32_t materialIndex, SmallVectorImpl<GroundTile>& tiles)
+	{
+		// Pixels of the shapes at their edges that are left to them, so nothing of the ground can be seen from outside
+		constexpr std::int32_t Kept = 3;
+		// Pixels around a tile that are looked at with it
+		constexpr std::int32_t Around = Size / 2;
+		std::unordered_map<std::uint64_t, std::size_t> indices;
+		for (std::size_t i = 0; i < tiles.size(); i++) {
+			indices.emplace(ToCellKey(tiles[i].Cell), i);
+		}
+		// Where the shapes are, `false` if none is there
+		auto findShapes = [&](GroundTile& tile) {
+			std::uint32_t any = 0;
+			const Span& span = GetShapes(0, tile.Cell.X);
+			std::int32_t top = tile.Cell.Y * Size;
+			for (std::int32_t x = 0; x < Size; x++) {
+				for (const Run& run : span.Lines[x + 1].Shapes) {
+					const Shape& shape = _shapes[std::size_t(run.Owner)];
+					for (std::int32_t y = std::max<std::int32_t>(run.From - top, 0); y < std::min<std::int32_t>(run.To - top, Size) && !shape.IsGround && shape.Material == materialIndex; y++) {
+						tile.Hidden[y] |= 1u << x;
+						any = 1;
+					}
+				}
+			}
+			return (any != 0);
+		};
+		std::size_t count = tiles.size();
+		for (std::size_t i = 0; i < count; i++) {
+			findShapes(tiles[i]);
+		}
+		for (std::size_t i = 0; i < count; i++) {
+			for (std::int32_t dy = -1; dy <= 1; dy++) {
+				for (std::int32_t dx = -1; dx <= 1; dx++) {
+					GroundTile beside = {};
+					beside.Cell = tiles[i].Cell + Vector2i(dx, dy);
+					std::fill(std::begin(beside.Edges), std::end(beside.Edges), std::int8_t(-1));
+					if (_layer->Contains(beside.Cell.X, beside.Cell.Y) && indices.find(ToCellKey(beside.Cell)) == indices.end() && findShapes(beside)) {
+						indices.emplace(ToCellKey(beside.Cell), tiles.size());
+						tiles.push_back(beside);
+					}
+				}
+			}
+		}
+
+		SmallVector<GroundTile, 0> sources;
+		sources.append(tiles.begin(), tiles.end());
+		for (GroundTile& tile : tiles) {
+			// The ground and the shapes around it, a row of pixels each
+			std::uint64_t ground[2 * Size] = {}, shapes[2 * Size] = {}, any = 0;
+			for (std::int32_t dy = -1; dy <= 1; dy++) {
+				for (std::int32_t dx = -1; dx <= 1; dx++) {
+					auto it = indices.find(ToCellKey(tile.Cell + Vector2i(dx, dy)));
+					std::int32_t shift = dx * Size + Around;
+					for (std::int32_t y = std::max<std::int32_t>(-Around - dy * Size, 0); y < std::min<std::int32_t>(Size + Around - dy * Size, Size) && it != indices.end(); y++) {
+						std::uint64_t solid = sources[it->second].Rows[y], hidden = sources[it->second].Hidden[y];
+						ground[y + dy * Size + Around] |= (shift >= 0 ? solid << shift : solid >> -shift);
+						shapes[y + dy * Size + Around] |= (shift >= 0 ? hidden << shift : hidden >> -shift);
+						any |= hidden;
+					}
+				}
+			}
+			if (any == 0) {
+				continue;
+			}
+			// Gaps by rows and by columns, from one to the other
+			std::uint64_t gaps[2 * Size] = {}, all[2 * Size];
+			for (std::int32_t y = 0; y < 2 * Size; y++) {
+				std::uint64_t empty = ~(ground[y] | shapes[y]), isEmpty = empty;
+				for (std::int32_t length = 1; length <= MaxGap && isEmpty != 0; length++) {
+					std::uint64_t starts = isEmpty & (((ground[y] << 1) & (shapes[y] >> length)) | ((shapes[y] << 1) & (ground[y] >> length)));
+					for (std::int32_t i = 0; i < length; i++) {
+						gaps[y] |= starts << i;
+					}
+					isEmpty &= empty >> length;
+				}
+				isEmpty = (y > 0 ? empty : 0);
+				for (std::int32_t length = 1; length <= MaxGap && y + length < 2 * Size && isEmpty != 0; length++) {
+					std::uint64_t starts = isEmpty & ((ground[y - 1] & shapes[y + length]) | (shapes[y - 1] & ground[y + length]));
+					for (std::int32_t i = 0; i < length; i++) {
+						gaps[y + i] |= starts;
+					}
+					isEmpty &= ~(ground[y + length] | shapes[y + length]);
+				}
+			}
+			for (std::int32_t y = 0; y < 2 * Size; y++) {
+				all[y] = ground[y] | shapes[y] | gaps[y];
+			}
+			ClosedGaps closed = {};
+			std::uint32_t anyClosed = 0;
+			for (std::int32_t y = 0; y < Size; y++) {
+				std::uint64_t inside = ~std::uint64_t(0);
+				for (std::int32_t i = -Kept; i <= Kept; i++) {
+					inside &= all[y + Around + i];
+				}
+				for (std::int32_t i = 1; i <= Kept; i++) {
+					inside &= (all[y + Around] << i) & (all[y + Around] >> i);
+				}
+				tile.Rows[y] |= std::uint32_t((gaps[y + Around] | (inside & shapes[y + Around])) >> Around);
+				closed.Rows[y] = std::uint32_t(gaps[y + Around] >> Around);
+				anyClosed |= closed.Rows[y];
+			}
+			if (anyClosed != 0) {
+				_closedGaps.emplace(ToCellKey(tile.Cell), closed);
+			}
+		}
+	}
+
+	void TerrainRaster::AddGround()
+	{
+		// Cells around those drawn again the outline is found in, what is on an edge runs out in less than that
+		constexpr std::int32_t Around = 3;
+		if (_groundShapes.empty() || !PrepareSpans()) {
+			return;
+		}
+		// The material of the shape in a cell or right beside it, and how: a bit for each side it's beside, and these
+		enum : std::uint8_t { InCell = 1 << TerrainMaterial::SideCount, Diagonal = InCell << 1 };
+		SmallVector<std::int16_t, 0> touched;
+		SmallVector<std::uint8_t, 0> touches;
+		touched.resize(_previousOfArea.size(), -1);
+		touches.resize(touched.size(), 0);
+		for (std::int32_t cx = _area.X; cx < _area.X + _area.W; cx++) {
+			if (_segmentsOf[0].find(cx) == _segmentsOf[0].end()) {
+				continue;
+			}
+			const Span& span = GetShapes(0, cx);
+			for (std::int32_t line = 0; line < Size + 2; line++) {
+				for (const Run& run : span.Lines[line].Shapes) {
+					if (run.From >= run.To || _shapes[std::size_t(run.Owner)].IsBackground) {
+						continue;
+					}
+					std::int32_t first = std::max(FloorDivide(run.From - 1, Size), _area.Y), last = std::min(FloorDivide(run.To, Size), _area.Y + _area.H - 1);
+					for (std::int32_t cy = first; cy <= last; cy++) {
+						std::size_t i = GetAreaIndex(Vector2i(cx, cy));
+						touched[i] = (touched[i] < 0 ? std::int16_t(_shapes[std::size_t(run.Owner)].Material) : touched[i]);
+						if (touched[i] != _shapes[std::size_t(run.Owner)].Material) {
+							continue;
+						}
+						std::int32_t top = cy * Size;
+						bool isBeside = (run.From < top + Size && run.To > top);
+						if (line == 0 || line == Size + 1) {
+							touches[i] |= (isBeside ? 1 << (line == 0 ? TerrainMaterial::Left : TerrainMaterial::Right) : Diagonal);
+						} else {
+							touches[i] |= (isBeside ? InCell : 0) | (run.From < top && run.To >= top ? 1 << TerrainMaterial::Top : 0) | (run.From <= top + Size && run.To > top + Size ? 1 << TerrainMaterial::Bottom : 0);
+						}
+					}
+				}
+			}
+		}
+
+		// Tiles with something of an edge that a shape touches, with all that belongs to that edge
+		SmallVector<Vector2i, 0> drawn;
+		auto getPart = [&](Vector2i cell, std::int32_t material, GroundPart& part) {
+			if (!_layer->Contains(cell.X, cell.Y) || GetPreviousTile(cell).Image == nullptr || !FindPart(GetMaterial(material), GetPreviousTile(cell).Tile, part)) {
+				return false;
+			}
+			if (part.Side >= 0 && part.Row > GetMaterial(material).Source.Strips[part.Side].Offset / Size) {
+				// The surface is in it if the levels have only the lower part of it
+				Vector2i above = cell - GetInward(part.Side);
+				part.Sides |= (_layer->Contains(above.X, above.Y) && GetPreviousTile(above).Tile.IsEmpty() ? 1 << part.Side : 0);
+			}
+			return true;
+		};
+		auto draw = [&](Vector2i cell, std::int32_t material) {
+			PreviousTile& previous = GetPreviousTile(cell);
+			previous.Ground = (previous.Ground < 0 ? material : previous.Ground);
+			if (previous.Ground == material && !previous.IsGroundDrawn) {
+				previous.IsGroundDrawn = true;
+				drawn.push_back(cell);
+			}
+		};
+		GroundPart part, other;
+		// What goes on into a tile from an edge in another one can be drawn only with that one, or once a shape is over the edge
+		auto isSurfaceKnown = [&](Vector2i cell, std::int32_t material, const GroundPart& part) {
+			if (part.Sides != 0 || part.IsInnerCorner) {
+				return true;
+			}
+			std::int32_t side = std::max<std::int32_t>(part.Side, TerrainMaterial::Top), steps = (part.Side >= 0 ? part.Row - GetMaterial(material).Source.Strips[side].Offset / Size : 1);
+			Vector2i surface = cell - GetInward(side) * steps;
+			GroundPart above;
+			if (steps <= 0 || !_layer->Contains(surface.X, surface.Y) || GetPreviousTile(surface).Image == nullptr || getPart(surface, material, above)) {
+				return true;
+			}
+			std::int32_t count = 0;
+			if (side == TerrainMaterial::Top) {
+				const TerrainImage& image = *GetPreviousTile(surface).Image;
+				const Span& span = GetShapes(0, surface.X);
+				for (std::int32_t x = 0; x < Size; x++) {
+					std::int32_t y = 0;
+					while (y < Size && image.Solid[y * Size + x] == 0) {
+						y++;
+					}
+					count += (FindShape(span.Lines[x + 1], surface.Y * Size + y) >= 0 ? 1 : 0);
+				}
+			}
+			return (count >= Size / 2);
+		};
+		for (std::int32_t y = _area.Y; y < _area.Y + _area.H; y++) {
+			for (std::int32_t x = _area.X; x < _area.X + _area.W; x++) {
+				Vector2i cell(x, y);
+				std::int32_t material = touched[GetAreaIndex(cell)];
+				if (material < 0 || !getPart(cell, material, part) || !part.IsEdge || !isSurfaceKnown(cell, material, part)) {
+					continue;
+				}
+				// A tile that only goes on beside the shape as it does now stays as it is
+				std::uint8_t touch = touches[GetAreaIndex(cell)];
+				if ((touch & (InCell | part.Sides)) == 0 && !part.IsInnerCorner) {
+					continue;
+				}
+				draw(cell, material);
+				for (std::int32_t side = 0; side < TerrainMaterial::SideCount; side++) {
+					const TerrainStrip& strip = GetMaterial(material).Source.Strips[side];
+					if (strip.IsEmpty() || (part.Side != side && (part.Sides & (1 << side)) == 0)) {
+						continue;
+					}
+					// On a slope a surface can go on in the next tile
+					std::int32_t row = (part.Side == side ? part.Row : strip.Offset / Size);
+					for (std::int32_t i = 0; i < std::max(strip.Rows, side == TerrainMaterial::Top ? row + 2 : 0); i++) {
+						Vector2i beside = cell + GetInward(side) * (i - row);
+						if (i != row && getPart(beside, material, other) && other.IsEdge && isSurfaceKnown(beside, material, other)) {
+							draw(beside, material);
+						}
+					}
+				}
+			}
+		}
+		if (drawn.empty()) {
+			return;
+		}
+		// What is on the edges can go a little over the tiles beside them, those of the inside stay the same otherwise
+		std::size_t edgeCount = drawn.size();
+		for (std::size_t i = 0; i < edgeCount; i++) {
+			Vector2i cell = drawn[i];
+			std::int32_t material = GetPreviousTile(cell).Ground;
+			for (std::int32_t dy = -1; dy <= 1; dy++) {
+				for (std::int32_t dx = -1; dx <= 1; dx++) {
+					Vector2i beside = cell + Vector2i(dx, dy);
+					if (_layer->Contains(beside.X, beside.Y) && (GetPreviousTile(beside).Tile.IsEmpty() || (getPart(beside, material, other) && !other.IsEdge))) {
+						draw(beside, material);
+					}
+				}
+			}
+		}
+
+		// The outline of each material
+		for (std::int32_t shape = 0; shape < std::int32_t(_shapes.size()); shape++) {
+			if (!_shapes[std::size_t(shape)].IsGround) {
+				continue;
+			}
+			std::int32_t index = _shapes[std::size_t(shape)].Material;
+			const Material& material = GetMaterial(index);
+			SmallVector<Vector2i, 0> cells;
+			for (std::size_t i = 0; i < edgeCount; i++) {
+				if (GetPreviousTile(drawn[i]).Ground != index) {
+					continue;
+				}
+				for (std::int32_t dy = -Around; dy <= Around; dy++) {
+					for (std::int32_t dx = -Around; dx <= Around; dx++) {
+						cells.push_back(drawn[i] + Vector2i(dx, dy));
+					}
+				}
+			}
+			std::sort(cells.begin(), cells.end(), [](Vector2i a, Vector2i b) { return (a.Y != b.Y ? a.Y < b.Y : a.X < b.X); });
+			cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
+			SmallVector<GroundTile, 0> tiles;
+			SmallVector<GroundPart, 0> parts;
+			for (Vector2i cell : cells) {
+				GroundTile tile;
+				if (getPart(cell, index, part) && (GetPreviousTile(cell).Ground < 0 || GetPreviousTile(cell).Ground == index) && MakeGroundTile(material, part, cell, tile)) {
+					GetPreviousTile(cell).Ground = index;
+					tiles.push_back(tile);
+					parts.push_back(part);
+				}
+			}
+			JoinWithShapes(index, tiles);
+			parts.resize(tiles.size());
+			SmallVector<SmallVector<GroundPoint, 0>, 0> outlines;
+			GroundOutline::Trace(ArrayView<const GroundTile>(tiles.data(), tiles.size()), outlines);
+			SmallVector<OutlinePoint, 0> points;
+			for (const SmallVector<GroundPoint, 0>& outline : outlines) {
+				points.clear();
+				for (const GroundPoint& point : outline) {
+					points.push_back(OutlinePoint{ point.Pos, point.HasGraphics ? TerrainEdgeStyle::Auto : TerrainEdgeStyle::None, -1.0f });
+				}
+				std::size_t first = _segments.size();
+				AddPolygon(shape, ArrayView<const OutlinePoint>(points.data(), points.size()), Vector2f(0.0f, 0.0f));
+				// Along straight edges the strip has the tiles that are there, so it goes on from those beside them
+				for (std::size_t i = 0; i < outline.size() && first + i < _segments.size(); i++) {
+					Segment& segment = _segments[first + i];
+					const GroundPart& known = parts[std::size_t(outline[i].Tile)];
+					Vector2i cell = tiles[std::size_t(outline[i].Tile)].Cell;
+					std::int32_t side = (segment.IsFlat ? (segment.To.X > segment.From.X ? TerrainMaterial::Top : TerrainMaterial::Bottom) :
+						(segment.To.Y > segment.From.Y ? TerrainMaterial::Right : TerrainMaterial::Left));
+					if (known.Column < 0 || known.Side != side || !outline[i].HasGraphics || !segment.IsStraight()) {
+						continue;
+					}
+					const Texture& strip = material.Strips[side];
+					float start = float((segment.IsFlat ? cell.X : cell.Y) * Size), from = (segment.IsFlat ? segment.From.X : segment.From.Y), to = (segment.IsFlat ? segment.To.X : segment.To.Y);
+					if (std::min(from, to) < start || std::max(from, to) > start + float(Size)) {
+						continue;
+					}
+					std::int32_t line = known.Column * Size;
+					if (!strip.Order.empty()) {
+						auto group = std::find(strip.Order.begin(), strip.Order.end(), std::uint8_t(line / strip.GroupWidth));
+						if (group == strip.Order.end()) {
+							continue;
+						}
+						line = std::int32_t(group - strip.Order.begin()) * strip.GroupWidth + line % strip.GroupWidth;
+					}
+					segment.Along = float(line) + from - start;
+					segment.AlongScale = 1.0f;
+				}
+			}
+		}
 	}
 
 	void TerrainRaster::MakeInside(TerrainTiles& tiles, Material& material)
@@ -828,6 +1590,47 @@ namespace Jazz2::Editor
 		}
 	}
 
+	void TerrainRaster::FindPlainPiece(Texture& strip) const
+	{
+		// How much more the end of a piece can differ from its beginning than the columns in it from each other
+		constexpr float MostDifferent = 2.0f;
+		if (strip.IsEmpty()) {
+			return;
+		}
+		auto getDifference = [&](std::int32_t a, std::int32_t b) {
+			float sum = 0.0f;
+			for (std::int32_t row = 0; row < strip.Height; row++) {
+				std::uint32_t first = strip.Pixels[std::size_t(row) * std::size_t(strip.Width) + std::size_t(a)], second = strip.Pixels[std::size_t(row) * std::size_t(strip.Width) + std::size_t(b)];
+				if (first != second) {
+					sum += (first != 0 && second != 0 ? std::sqrt(float(GetDifference(first, strip.TrueColor, second, strip.TrueColor))) : 255.0f);
+				}
+			}
+			return sum;
+		};
+		std::int32_t width = (strip.GroupWidth > 0 ? strip.GroupWidth : Size);
+		float best = 0.0f;
+		for (std::int32_t start = 0; start + width <= strip.Length; start += width) {
+			std::int32_t line = start;
+			if (!strip.Order.empty()) {
+				auto group = std::find(strip.Order.begin(), strip.Order.end(), std::uint8_t(start / width));
+				if (group == strip.Order.end()) {
+					continue;
+				}
+				line = std::int32_t(group - strip.Order.begin()) * width;
+			}
+			float usual = 0.0f;
+			for (std::int32_t i = 0; i + 1 < width; i++) {
+				usual += getDifference(start + i, start + i + 1);
+			}
+			float ratio = getDifference(start + width - 1, start) / std::max(usual / float(width - 1), 1.0f);
+			if ((strip.PlainWidth == 0 && (ratio <= MostDifferent || !strip.Order.empty())) || (strip.PlainWidth != 0 && ratio < best)) {
+				best = ratio;
+				strip.PlainLine = line;
+				strip.PlainWidth = width;
+			}
+		}
+	}
+
 	void TerrainRaster::MeasureHeights(Texture& texture)
 	{
 		texture.Heights.clear();
@@ -1161,6 +1964,23 @@ namespace Jazz2::Editor
 		points.append(bumpy.begin(), bumpy.end());
 	}
 
+	void TerrainRaster::FindGroundAt(Vector2f position, bool& isAtLevel, bool& isAtSide)
+	{
+		auto isSolid = [&](std::int32_t x, std::int32_t y) {
+			Vector2i cell;
+			std::int32_t pixel;
+			const TerrainImage* image = (FindPixel(x, y, cell, pixel) ? GetPreviousImage(cell) : nullptr);
+			return (image != nullptr && image->Solid[pixel] != 0);
+		};
+		std::int32_t x = std::int32_t(std::floor(position.X + 0.5f)), y = std::int32_t(std::floor(position.Y + 0.5f));
+		isAtLevel = isAtSide = false;
+		// The pixels are on both sides of it, the edge can be a pixel away
+		for (std::int32_t side : { -2, 1 }) {
+			isAtLevel |= (isSolid(x + side, y - 2) != isSolid(x + side, y + 1));
+			isAtSide |= (isSolid(x - 2, y + side) != isSolid(x + 1, y + side));
+		}
+	}
+
 	void TerrainRaster::SimplifyOutline(SmallVectorImpl<OutlinePoint>& points, const TerrainShape& shape, const Material& material)
 	{
 		std::int32_t step = 1 << std::int32_t(shape.Detail);
@@ -1276,37 +2096,59 @@ namespace Jazz2::Editor
 			area += path[i].Source.Pos.X * path[i + 1].Source.Pos.Y - path[i + 1].Source.Pos.X * path[i].Source.Pos.Y;
 		}
 		// The tiles of the edges fit without any change where their collision begins on the borders of the cells
-		auto snap = [step](float value, std::int32_t offset) {
+		auto snap = [](float value, std::int32_t offset, std::int32_t step) {
 			return std::round((value - float(offset)) / float(step)) * float(step) + float(offset);
 		};
+		auto isOnBorder = [](float value) { return (std::abs(value - std::round(value / CellSize) * CellSize) < Nearly); };
+		// With the least of it straight edges are only where no tiles have to be made for them
+		bool isLowest = (shape.Detail == TerrainDetail::Lowest);
+		SmallVector<OutlinePoint, 0> before;
+		before.append(points.begin(), points.end());
 		points.clear();
 		for (std::size_t i = 0; i < path.size(); i++) {
 			const Point& point = path[i];
 			if (point.Flags == 0) {
 				continue;
 			}
-			std::size_t before = (i > 0 ? i - 1 : (isClosed ? path.size() - 2 : i)), after = (i + 1 < path.size() ? i + 1 : (isClosed ? 1 : i));
-			Vector2f in = point.Source.Pos - path[before].Source.Pos, out = path[after].Source.Pos - point.Source.Pos;
+			std::size_t last = (i > 0 ? i - 1 : (isClosed ? path.size() - 2 : i)), next = (i + 1 < path.size() ? i + 1 : (isClosed ? 1 : i));
+			Vector2f in = point.Source.Pos - path[last].Source.Pos, out = path[next].Source.Pos - point.Source.Pos;
 			// At a corner the flatter side tells how high it is, and the steeper one how far to the side
 			bool isInFlatter = (std::abs(in.X) * std::abs(out.Y) >= std::abs(in.Y) * std::abs(out.X));
 			Vector2f flat = (isInFlatter ? in : out), steep = (isInFlatter ? out : in);
 			bool isUp = (isClosed ? flat.X * area > 0.0f : shape.Kind != TerrainKind::Ceiling), isRight = (steep.Y * area > 0.0f);
 			OutlinePoint added = point.Source;
 			added.Slope = -1.0f;
-			// A node right on a border was put there, as at the end of the ground that was there
-			if ((point.Flags & (OnColumn | OnRow)) == 0 || !isNode(point.Source.Pos)) {
-				if ((point.Flags & OnColumn) == 0) {
-					added.Pos.X = snap(added.Pos.X, !isClosed ? 0 : (isRight ? -material.Strips[TerrainMaterial::Right].Offset : material.Strips[TerrainMaterial::Left].Offset));
-				}
-				if ((point.Flags & OnRow) == 0) {
-					added.Pos.Y = snap(added.Pos.Y, isUp ? material.Strips[TerrainMaterial::Top].Offset : -material.Strips[TerrainMaterial::Bottom].Offset);
-				}
+			// A node right on a border was put there, as at the end of the ground that was there, with all of a straight edge
+			bool isAtNode = isNode(point.Source.Pos), isFlatStraight = (std::abs(flat.Y) < Nearly && flat.X != 0.0f), isSteepStraight = (std::abs(steep.X) < Nearly && steep.Y != 0.0f);
+			bool isKept = (!isLowest && isAtNode && (point.Flags & (OnColumn | OnRow)) != 0), isAtLevel, isAtSide;
+			// What goes on from something that's there has to stay right at it
+			FindGroundAt(point.Source.Pos, isAtLevel, isAtSide);
+			if (!isKept && !isAtSide && ((point.Flags & OnColumn) == 0 || (isLowest && isAtNode && isSteepStraight)) && (isLowest || !isSteepStraight || !isOnBorder(added.Pos.X))) {
+				added.Pos.X = snap(added.Pos.X, !isClosed ? 0 : (isRight ? -material.Strips[TerrainMaterial::Right].Offset : material.Strips[TerrainMaterial::Left].Offset), isLowest && isSteepStraight ? Size : step);
+			}
+			if (!isKept && !isAtLevel && ((point.Flags & OnRow) == 0 || (isLowest && isAtNode && isFlatStraight)) && (isLowest || !isFlatStraight || !isOnBorder(added.Pos.Y))) {
+				added.Pos.Y = snap(added.Pos.Y, isUp ? material.Strips[TerrainMaterial::Top].Offset : -material.Strips[TerrainMaterial::Bottom].Offset, isLowest && isFlatStraight ? Size : step);
 			}
 			if (!points.empty() && (points.back().Pos - added.Pos).SqrLength() < Nearly * Nearly) {
 				points.back().Style = added.Style;
 				continue;
 			}
 			points.push_back(added);
+		}
+		if (isLowest && isClosed) {
+			// Something thin could be gone, or upside down
+			auto getArea = [](const SmallVectorImpl<OutlinePoint>& outline) {
+				float sum = 0.0f;
+				for (std::size_t i = 0; i < outline.size(); i++) {
+					Vector2f a = outline[i].Pos - outline[0].Pos, b = outline[i + 1 < outline.size() ? i + 1 : 0].Pos - outline[0].Pos;
+					sum += a.X * b.Y - a.Y * b.X;
+				}
+				return sum;
+			};
+			float ratio = getArea(points) / std::max(std::abs(getArea(before)), 0.01f) * (area >= 0.0f ? 1.0f : -1.0f);
+			if (points.size() < 4 || ratio < 0.5f) {
+				points = Death::move(before);
+			}
 		}
 	}
 
@@ -1431,7 +2273,11 @@ namespace Jazz2::Editor
 					get(next++).IsLeaning = true;
 				}
 			}
-			if (strip.Fitted > 0 && getSide(get(0)) == TerrainMaterial::Top) {
+			bool isLowest = (shape.Source->Detail == TerrainDetail::Lowest);
+			for (std::int32_t i = 0; i < length; i++) {
+				get(i).IsPlain = (isLowest && !get(i).IsStraight());
+			}
+			if (strip.Fitted > 0 && !isLowest && getSide(get(0)) == TerrainMaterial::Top) {
 				// Whole groups of tiles are between the corners of it, so what they show isn't bent there, each has a half of the corner
 				float group = float(strip.Fitted), least = group * LeastFitted, position = 0.0f;
 				auto isCorner = [&](std::int32_t i) { return (std::abs(getAngle(get(i - 1), get(i))) >= LeastCorner); };
@@ -1537,10 +2383,11 @@ namespace Jazz2::Editor
 		return std::size_t(cell.Y - _area.Y) * std::size_t(_area.W) + std::size_t(cell.X - _area.X);
 	}
 
-	void TerrainRaster::MarkCells()
+	bool TerrainRaster::PrepareSpans()
 	{
-		if (_segments.empty()) {
-			return;
+		_area = Recti(0, 0, 0, 0);
+		if (_ownSegmentCount == 0) {
+			return false;
 		}
 		// Pixels from an edge within which anything of it can be seen, ground that was there can stay as it is below it too
 		constexpr std::int32_t Nearly = 4;
@@ -1569,30 +2416,46 @@ namespace Jazz2::Editor
 				}
 			}
 		}
+		_reach = reach;
+		_window = window;
 		std::int32_t reachCells = reach / Size + 1;
 
 		Vector2f min = _segments[0].From, max = min;
-		for (const Segment& segment : _segments) {
+		for (std::int32_t i = 0; i < _ownSegmentCount; i++) {
+			const Segment& segment = _segments[std::size_t(i)];
 			min = Vector2f(std::min({ min.X, segment.From.X, segment.To.X }), std::min({ min.Y, segment.From.Y, segment.To.Y }));
 			max = Vector2f(std::max({ max.X, segment.From.X, segment.To.X }), std::max({ max.Y, segment.From.Y, segment.To.Y }));
 		}
 		std::int32_t x1 = std::max<std::int32_t>(FloorDivide(Floor(min.X), Size) - reachCells, 0), x2 = std::min<std::int32_t>(FloorDivide(Floor(max.X), Size) + reachCells, _layer->GetWidth() - 1);
 		std::int32_t y1 = std::max<std::int32_t>(FloorDivide(Floor(min.Y), Size) - reachCells, 0), y2 = std::min<std::int32_t>(FloorDivide(Floor(max.Y), Size) + reachCells, _layer->GetHeight() - 1);
 		if (x1 > x2 || y1 > y2) {
-			return;
+			return false;
 		}
 		_area = Recti(x1, y1, x2 - x1 + 1, y2 - y1 + 1);
 		// Something that changed beside an edge moves what is on it as far along it, wherever that goes
 		_reachCells = 2 * reachCells + std::int32_t(float(window) * std::min(steepest, MostStretched)) / Size + 1;
-		_signatures.resize(std::size_t(_area.W) * std::size_t(_area.H), 0);
-		_isNearEdge.resize(_signatures.size(), false);
-		_previousOfArea.resize(_signatures.size(), nullptr);
+		_previousOfArea.clear();
+		_previousOfArea.resize(std::size_t(_area.W) * std::size_t(_area.H), nullptr);
 		// Edges can be followed a little out of it
 		constexpr std::int32_t Around = 4;
 		_firstSpans[0] = x1 - Around;
 		_firstSpans[1] = y1 - Around;
-		_spans[0].resize(std::size_t(_area.W + 2 * Around));
-		_spans[1].resize(std::size_t(_area.H + 2 * Around));
+		for (std::int32_t axis = 0; axis < 2; axis++) {
+			_farSpans[axis].clear();
+			_spans[axis].clear();
+			_spans[axis].resize(std::size_t((axis == 0 ? _area.W : _area.H) + 2 * Around));
+		}
+		return true;
+	}
+
+	void TerrainRaster::MarkCells()
+	{
+		if (!PrepareSpans()) {
+			return;
+		}
+		std::int32_t reach = _reach, window = _window, x1 = _area.X, y1 = _area.Y, x2 = _area.X + _area.W - 1, y2 = _area.Y + _area.H - 1;
+		_signatures.resize(std::size_t(_area.W) * std::size_t(_area.H), 0);
+		_isNearEdge.resize(_signatures.size(), false);
 
 		// What is on an edge depends on the edge as far as the window, and on what is on other edges near it, each of them depends
 		// on its own window
@@ -1608,7 +2471,7 @@ namespace Jazz2::Editor
 			// Only the place in the strip matters, not what is on the edge before it
 			float to = segment.Along + (segment.IsFlat ? segment.To.X - segment.From.X : segment.To.Y - segment.From.Y) * segment.AlongScale;
 			bool isPast = (std::min(segment.Along, to) >= segment.JumpAt);
-			hash = Mix(Mix(Mix(hash, segment.GetAlong(segment.Along)), segment.AlongScale), segment.IsLeaning);
+			hash = Mix(Mix(Mix(hash, segment.GetAlong(segment.Along)), segment.AlongScale), (segment.IsLeaning ? 1 : 0) + (segment.IsPlain ? 2 : 0));
 			own.push_back(isPast ? hash : Mix(Mix(hash, segment.JumpAt), segment.JumpBy));
 			lines.push_back(std::abs(segment.IsFlat ? segment.To.X - segment.From.X : segment.To.Y - segment.From.Y));
 		}
@@ -1706,9 +2569,26 @@ namespace Jazz2::Editor
 			}
 		}
 		addAround(near, around);
-		mark(around, _signatures, 0, count, true);
+		mark(around, _signatures, 0, std::size_t(_ownSegmentCount), true);
 		for (std::size_t i = 0; i < _signatures.size(); i++) {
 			_isNearEdge[i] = (_signatures[i] != 0);
+		}
+		if (std::size_t(_ownSegmentCount) == count) {
+			return;
+		}
+		// The ground laid by hand only changes cells it's drawn in, or those the shapes reach
+		mark(around, _signatures, std::size_t(_ownSegmentCount), count, true);
+		for (std::int32_t y = y1; y <= y2; y++) {
+			for (std::int32_t x = x1; x <= x2; x++) {
+				std::size_t i = GetAreaIndex(Vector2i(x, y));
+				const PreviousTile& previous = GetPreviousTile(Vector2i(x, y));
+				if (previous.IsGroundDrawn) {
+					_signatures[i] += (Mix(Mix(0x5851F42D4C957F2Dull, previous.Ground), previous.Tile) | 1);
+					_isNearEdge[i] = true;
+				} else if (!_isNearEdge[i]) {
+					_signatures[i] = 0;
+				}
+			}
 		}
 	}
 
@@ -1746,6 +2626,10 @@ namespace Jazz2::Editor
 			previous.Image = (isDrawn ? _tiles.Get(previous.Tile) : nullptr);
 			previous.Adjusted = previous.Image;
 			previous.IsAdjusted = (previous.Image == nullptr);
+			previous.Ground = -1;
+			previous.IsGroundDrawn = previous.IsInside = false;
+			previous.InsideOf = nullptr;
+			previous.IsPlain = -1;
 		}
 		return previous;
 	}
@@ -1757,10 +2641,7 @@ namespace Jazz2::Editor
 		if (material.Ground.empty() || tile.IsEmpty()) {
 			return -1;
 		}
-		auto swapSides = [](std::uint8_t sides, std::int32_t first, std::int32_t second) {
-			std::uint8_t others = std::uint8_t(sides & ~((1 << first) | (1 << second)));
-			return std::uint8_t(others | ((sides & (1 << first)) != 0 ? 1 << second : 0) | ((sides & (1 << second)) != 0 ? 1 << first : 0));
-		};
+
 		// The levels don't have to have it flipped the same way
 		for (std::uint8_t flips : { std::uint8_t(0), FlipX, FlipY, std::uint8_t(FlipX | FlipY) }) {
 			TileRef other = tile;
@@ -1768,8 +2649,8 @@ namespace Jazz2::Editor
 			auto it = material.Ground.find(ToTileKey(other));
 			if (it != material.Ground.end()) {
 				std::uint8_t sides = it->second;
-				sides = ((flips & FlipX) != 0 ? swapSides(sides, TerrainMaterial::Left, TerrainMaterial::Right) : sides);
-				return ((flips & FlipY) != 0 ? swapSides(sides, TerrainMaterial::Top, TerrainMaterial::Bottom) : sides);
+				sides = ((flips & FlipX) != 0 ? SwapSides(sides, TerrainMaterial::Left, TerrainMaterial::Right) : sides);
+				return ((flips & FlipY) != 0 ? SwapSides(sides, TerrainMaterial::Top, TerrainMaterial::Bottom) : sides);
 			}
 		}
 		// The same ground without collision, as a wall that hides a way through it
@@ -1796,6 +2677,12 @@ namespace Jazz2::Editor
 			return previous.Adjusted;
 		}
 		previous.IsAdjusted = true;
+		if (previous.Ground >= 0) {
+			if (previous.IsGroundDrawn) {
+				KeepBehindGround(cell, previous);
+			}
+			return previous.Adjusted;
+		}
 		// What of its sides the shapes touch, or cover the last pixels at, those of the first material it's the ground of
 		std::uint32_t touched[TerrainMaterial::SideCount] = {};
 		// Rows beside it on the left and on the right, from InnerReach above it to as many below it
@@ -1843,6 +2730,75 @@ namespace Jazz2::Editor
 			FillHoles(cell, material, std::uint8_t(sides), beside, previous);
 		}
 		return previous.Adjusted;
+	}
+
+	void TerrainRaster::KeepBehindGround(Vector2i cell, PreviousTile& previous)
+	{
+		// Pixels around the solid ones that are seen in the other word of a row
+		constexpr std::int32_t Beside = Size / 2;
+		const Material& material = GetMaterial(previous.Ground);
+		GroundPart part;
+		if (!FindPart(material, previous.Tile, part) || !part.IsEdge) {
+			return;
+		}
+		const TerrainImage& image = *previous.Image;
+		previous.Adjusted = nullptr;
+		bool isClipped = false, isOutside = (part.Side >= 0 && part.Row >= 0 && part.Row < material.Source.Strips[part.Side].Offset / Size);
+		std::int32_t reach = 0;
+		for (std::int32_t side = 0; side < TerrainMaterial::SideCount; side++) {
+			if (part.Side == side || (part.Sides & (1 << side)) != 0) {
+				const Texture& strip = material.Strips[side];
+				isClipped |= material.Source.Strips[side].IsClipped;
+				for (std::int16_t height : strip.Heights) {
+					reach = std::max<std::int32_t>(reach, std::min<std::int32_t>(height, Size));
+				}
+			}
+		}
+		if (isOutside && !isClipped) {
+			// All of it is what sticks out of the edge
+			return;
+		}
+		// What sticks out of the edge is drawn again with it, so only what is farther from anything solid
+		std::uint64_t rows[2 * Size] = {}, around[Size] = {};
+		for (std::int32_t dy = -1; dy <= 1 && !isClipped; dy++) {
+			for (std::int32_t dx = -1; dx <= 1; dx++) {
+				const TerrainImage* beside = (_layer->Contains(cell.X + dx, cell.Y + dy) ? GetPreviousImage(cell + Vector2i(dx, dy)) : nullptr);
+				for (std::int32_t y = std::max<std::int32_t>(-Beside - dy * Size, 0); y < std::min<std::int32_t>(Size + Beside - dy * Size, Size) && beside != nullptr; y++) {
+					for (std::int32_t x = std::max<std::int32_t>(-Beside - dx * Size, 0); x < std::min<std::int32_t>(Size + Beside - dx * Size, Size); x++) {
+						rows[y + dy * Size + Beside] |= std::uint64_t(beside->Solid[y * Size + x] != 0 ? 1 : 0) << (x + dx * Size + Beside);
+					}
+				}
+			}
+		}
+		reach = std::min(reach + 2, Beside);
+		for (std::int32_t y = 0; y < Size && !isClipped; y++) {
+			std::uint64_t near = 0;
+			for (std::int32_t i = y + Beside - reach; i <= y + Beside + reach && i < 2 * Size; i++) {
+				near |= rows[i];
+			}
+			for (std::int32_t i = 0; i <= reach; i++) {
+				around[y] |= (near << i) | (near >> i);
+			}
+		}
+		// A wall behind it that's painted into the tile goes on in the one above
+		const TerrainImage* above = (_layer->Contains(cell.X, cell.Y - 1) ? GetPreviousImage(cell - Vector2i(0, 1)) : nullptr);
+		bool isPainted[Size];
+		for (std::int32_t x = 0; x < Size; x++) {
+			isPainted[x] = (above != nullptr && above->Pixels[(Size - 1) * Size + x] != 0 && above->Solid[(Size - 1) * Size + x] == 0);
+		}
+		auto behind = std::make_unique<TerrainImage>(image);
+		bool any = false;
+		for (std::int32_t i = 0; i < TerrainImage::PixelCount; i++) {
+			isPainted[i % Size] &= (image.Solid[i] == 0 && image.Pixels[i] != 0);
+			bool isKept = (image.Solid[i] == 0 && (isPainted[i % Size] || ((around[i / Size] >> (i % Size + Beside)) & 1) == 0));
+			behind->Pixels[i] = (isKept ? image.Pixels[i] : 0);
+			behind->Solid[i] = 0;
+			any |= (behind->Pixels[i] != 0);
+		}
+		if (any) {
+			previous.Drawn = Death::move(behind);
+			previous.Adjusted = previous.Drawn.get();
+		}
 	}
 
 	void TerrainRaster::AdjustJoints(const TerrainImage& image, const TerrainImage& other, std::uint32_t lines, bool isColumn, std::uint8_t (&isReplaced)[TerrainImage::PixelCount]) const
@@ -2177,6 +3133,11 @@ namespace Jazz2::Editor
 		if (!FindPixel(x, y, cell, pixel)) {
 			return true;
 		}
+		const PreviousTile& previous = GetPreviousTile(cell);
+		if (previous.Ground >= 0) {
+			// It's known by its outline
+			return (previous.Ground != material && previous.Image != nullptr && previous.Image->Solid[pixel] != 0);
+		}
 		const TerrainImage* image = GetAdjustedImage(cell);
 		if (image == nullptr || image->Solid[pixel] != 0) {
 			return (image != nullptr);
@@ -2320,10 +3281,35 @@ namespace Jazz2::Editor
 				}
 			}
 		}
+		if (_ownSegmentCount < std::int32_t(_segments.size())) {
+			TouchShapes(span);
+		}
 		if (axis == 0) {
 			ClipGround(span, index);
 		}
 		return span;
+	}
+
+	void TerrainRaster::TouchShapes(Span& span) const
+	{
+		constexpr std::int32_t Farthest = 2;
+		for (Line& line : span.Lines) {
+			for (Run& ground : line.Shapes) {
+				if (!_shapes[std::size_t(ground.Owner)].IsGround) {
+					continue;
+				}
+				for (const Run& run : line.Shapes) {
+					if (_shapes[std::size_t(run.Owner)].IsGround || _shapes[std::size_t(run.Owner)].Material != _shapes[std::size_t(ground.Owner)].Material) {
+						continue;
+					}
+					if (run.To < ground.From && ground.From - run.To <= Farthest) {
+						ground.From = run.To;
+					} else if (run.From > ground.To && run.From - ground.To <= Farthest) {
+						ground.To = run.From;
+					}
+				}
+			}
+		}
 	}
 
 	TerrainRaster::Span& TerrainRaster::GetSpan(std::int32_t axis, std::int32_t index)
@@ -2448,7 +3434,7 @@ namespace Jazz2::Editor
 
 	std::int32_t TerrainRaster::GetInsideIndex(const Material& material, Vector2i cell)
 	{
-		if (!material.InsideMap.empty()) {
+		if (!material.InsideMap.empty() && !IsPlainInside(cell)) {
 			std::uint16_t index = material.InsideMap[std::size_t(cell.Y & (RandomPeriod - 1)) * std::size_t(RandomPeriod) + std::size_t(cell.X & (RandomPeriod - 1))];
 			if (index != UsualTile) {
 				return index;
@@ -2457,17 +3443,70 @@ namespace Jazz2::Editor
 		return PositiveModulo(cell.Y, material.Source.FillHeight) * material.Source.FillWidth + PositiveModulo(cell.X, material.Source.FillWidth);
 	}
 
-	TerrainRaster::Sample TerrainRaster::GetInside(const Material& material, std::int32_t x, std::int32_t y) const
+	const TerrainImage* TerrainRaster::GetInsideImage(const Material& material, Vector2i cell)
 	{
+		if (material.Parts.empty() || _repeatX || _repeatY || !_layer->Contains(cell.X, cell.Y)) {
+			return nullptr;
+		}
+		PreviousTile& previous = GetPreviousTile(cell);
+		if (previous.Image == nullptr) {
+			return nullptr;
+		}
+		if (previous.InsideOf != &material) {
+			GroundPart part;
+			previous.InsideOf = &material;
+			previous.IsInside = (FindPart(material, previous.Tile, part) && !part.IsEdge);
+		}
+		return (previous.IsInside ? previous.Image : nullptr);
+	}
+
+	TerrainRaster::Sample TerrainRaster::GetInside(const Material& material, std::int32_t x, std::int32_t y)
+	{
+		Vector2i cell(FloorDivide(x, Size), FloorDivide(y, Size));
+		if (_insideCell != cell || _insideMaterial != &material) {
+			_insideCell = cell;
+			_insideMaterial = &material;
+			_insideImage = GetInsideImage(material, cell);
+			_insideIndex = GetInsideIndex(material, cell);
+		}
+		if (_insideImage != nullptr) {
+			std::uint32_t pixel = _insideImage->Pixels[(y - cell.Y * Size) * Size + x - cell.X * Size];
+			if (pixel != 0) {
+				return Sample{ pixel, _insideImage->TrueColor, false, false };
+			}
+		}
 		const Texture* texture = &material.Fill;
 		std::size_t i;
 		if (material.InsideMap.empty()) {
 			i = std::size_t(Wrap(y, texture->Height)) * std::size_t(texture->Width) + std::size_t(Wrap(x, texture->Width));
 		} else {
 			texture = &material.Inside;
-			i = std::size_t(GetInsideIndex(material, Vector2i(FloorDivide(x, Size), FloorDivide(y, Size)))) * TerrainImage::PixelCount + std::size_t(Wrap(y, Size) * Size + Wrap(x, Size));
+			i = std::size_t(_insideIndex) * TerrainImage::PixelCount + std::size_t(Wrap(y, Size) * Size + Wrap(x, Size));
 		}
 		return Sample{ texture->Pixels[i], texture->TrueColor, texture->Cracks[i] != 0, false };
+	}
+
+	bool TerrainRaster::IsPlainInside(Vector2i cell)
+	{
+		// Pixels from an edge to what isn't seen with it anymore
+		constexpr std::int32_t Around = Size / 2;
+		if (_leastDetail < TerrainDetail::Low || !_layer->Contains(cell.X, cell.Y)) {
+			return false;
+		}
+		PreviousTile& previous = GetPreviousTile(cell);
+		if (previous.IsPlain < 0) {
+			previous.IsPlain = 0;
+			if (GetDetail(cell) >= TerrainDetail::Low) {
+				// Only if all around it is inside too, a few places tell enough
+				for (std::int32_t dy = -Around; dy <= Size + Around && previous.IsPlain == 0; dy += Around) {
+					for (std::int32_t dx = -Around; dx <= Size + Around && previous.IsPlain == 0; dx += Around) {
+						std::int32_t x = cell.X * Size + dx;
+						previous.IsPlain = (FindShape(GetShapes(0, FloorDivide(x, Size)).Lines[PositiveModulo(x, Size) + 1], cell.Y * Size + dy) >= 0 ? 0 : 1);
+					}
+				}
+			}
+		}
+		return (previous.IsPlain != 0);
 	}
 
 	bool TerrainRaster::IsBackdrop(const TerrainImage* image)
@@ -2507,7 +3546,7 @@ namespace Jazz2::Editor
 			std::int32_t x = left - _maxShadow + column;
 			for (const Run& run : GetShapes(0, FloorDivide(x, Size)).Lines[PositiveModulo(x, Size) + 1].Shapes) {
 				std::int32_t reach = GetMaterial(_shapes[run.Owner].Material).Source.Shadow;
-				if (_shapes[run.Owner].IsBackground || reach <= 0) {
+				if (_shapes[run.Owner].IsBackground || _shapes[run.Owner].IsGround || reach <= 0) {
 					continue;
 				}
 				std::int32_t from = std::max<std::int32_t>(run.From - (top - _maxShadow), 0), to = std::min<std::int32_t>(run.To - (top - _maxShadow), Size + _maxShadow);
@@ -3017,7 +4056,7 @@ namespace Jazz2::Editor
 				// Only the last column of either end
 				bool isRight = (run.FromCorner == 2 * Size);
 				if ((isRight || run.FromCorner == 1) && shifts[isRight ? TerrainMaterial::TopRight : TerrainMaterial::TopLeft] > 0) {
-					found.push_back(OuterCorner{ run.Owner, index * Size + line - 1 + (isRight ? 1 : 0), run.From, isRight });
+					found.push_back(OuterCorner{ run.Owner, index * Size + line - 1 + (isRight ? 1 : 0), run.From, isRight, _segments[std::size_t(run.FromSegment)].Shape });
 				}
 			}
 		}
@@ -3032,8 +4071,12 @@ namespace Jazz2::Editor
 		})) {
 			return;
 		}
+		bool isGroundDrawn = IsGroundDrawn(cell);
 		for (std::int32_t index = cell.X - 1; index <= cell.X + 1; index++) {
 			for (const OuterCorner& corner : GetOuterCorners(index)) {
+				if (!IsShownIn(corner.Shape, isGroundDrawn)) {
+					continue;
+				}
 				const Material& material = GetMaterial(corner.Material);
 				std::int32_t which = (corner.IsRight ? TerrainMaterial::TopRight : TerrainMaterial::TopLeft), shift = material.CornerShifts[which];
 				std::int32_t left = (corner.IsRight ? corner.X : corner.X - shift), top = corner.Edge - material.Strips[TerrainMaterial::Top].Offset;
@@ -3072,7 +4115,9 @@ namespace Jazz2::Editor
 			for (const Run& run : span.Lines[line].Joined) {
 				for (bool isFrom : { true, false }) {
 					std::int32_t edge = (isFrom ? run.From : run.To);
-					if (!(isFrom ? run.FromOpen : run.ToOpen) || !_segments[std::size_t(isFrom ? run.FromSegment : run.ToSegment)].IsFlat) {
+					// What has nothing on its edge has nothing in the corner either
+					const Segment& source = _segments[std::size_t(isFrom ? run.FromSegment : run.ToSegment)];
+					if (!(isFrom ? run.FromOpen : run.ToOpen) || !source.IsFlat || source.Style == TerrainEdgeStyle::None) {
 						continue;
 					}
 					for (bool isRight : { false, true }) {
@@ -3454,7 +4499,7 @@ namespace Jazz2::Editor
 				}
 				std::int32_t position = (axis == 0 ? y : x), depth = (isFrom ? position - run->From : run->To - 1 - position);
 				const Segment& segment = _segments[std::size_t(isFrom ? run->FromSegment : run->ToSegment)];
-				if (segment.IsFlat != (axis == 0) || depth < 0 || depth >= width * 5) {
+				if (segment.IsFlat != (axis == 0) || depth < 0 || depth >= width * 5 || _shapes[std::size_t(segment.Shape)].IsGround) {
 					continue;
 				}
 				Vector2f direction = segment.To - segment.From;
@@ -3468,6 +4513,20 @@ namespace Jazz2::Editor
 			}
 		}
 		return std::int32_t(darkest * float(FullWeight) + 0.5f);
+	}
+
+	bool TerrainRaster::IsBesideOverhang(const Run& row, bool isFrom, std::int32_t y)
+	{
+		if ((isFrom ? row.FromSide : row.ToSide) < 0) {
+			return false;
+		}
+		const Material& material = GetMaterial(row.Owner);
+		std::int32_t beside = (isFrom ? row.From - 1 : row.To);
+		const SmallVectorImpl<Run>& runs = GetSpan(0, FloorDivide(beside, Size)).Lines[PositiveModulo(beside, Size) + 1].Joined;
+		return std::any_of(runs.begin(), runs.end(), [&](const Run& run) {
+			return (run.Owner == row.Owner && ((run.FromSide == TerrainMaterial::Top && y < run.From && run.From - y <= material.Strips[TerrainMaterial::Top].UsualHeight) ||
+				(run.ToSide == TerrainMaterial::Bottom && y >= run.To && y - run.To < material.Strips[TerrainMaterial::Bottom].UsualHeight)));
+		});
 	}
 
 	TerrainRaster::Sample TerrainRaster::Compose(const Material& material, std::int32_t x, std::int32_t y, const Run* row, const Run* column, std::int32_t layer)
@@ -3949,7 +5008,7 @@ namespace Jazz2::Editor
 			if (to.X - from.X > 0.001f) {
 				bool isStraight = (std::abs(to.Y - from.Y) <= Straight * (to.X - from.X));
 				float deepest = GetLeaningDepth(strip, segment.IsLeaning ? 1.0f : std::abs(to.Y - from.Y) / (to.X - from.X));
-				profile.Pieces.push_back(Piece{ from, to, alongFrom, alongTo, segment.JumpAt, segment.JumpBy, isStraight, deepest, Vector2f(1.0f, 0.0f), 0.0f, 0.0f });
+				profile.Pieces.push_back(Piece{ from, to, alongFrom, alongTo, segment.JumpAt, segment.JumpBy, isStraight, segment.IsPlain, deepest, Vector2f(1.0f, 0.0f), 0.0f, 0.0f });
 			}
 		};
 
@@ -3972,8 +5031,9 @@ namespace Jazz2::Editor
 				Vector2f point(end, getDepth(*last, end)), nextPoint(next, getDepth(segment, next));
 				add(*last, from, point, alongFrom, getAlong(*last, end));
 				if (!isCrossing) {
-					float along = getAlong(*last, end);
-					add(segment, point, nextPoint, segment.JumpBy == 0.0f ? last->GetAlong(along) : along, getAlong(segment, next));
+					float along = getAlong(*last, end), alongNext = getAlong(segment, next);
+					along = (segment.JumpBy == 0.0f ? last->GetAlong(along) : along);
+					add(segment, point, nextPoint, std::abs(alongNext - along) <= MostInCorner ? along : alongNext - (next - end), alongNext);
 				}
 				from = (isCrossing ? point : nextPoint);
 				alongFrom = getAlong(segment, next);
@@ -4249,8 +5309,12 @@ namespace Jazz2::Editor
 	void TerrainRaster::FindTails(Vector2i cell, SmallVectorImpl<const EdgeTail*>& tails)
 	{
 		tails.clear();
+		bool isGroundDrawn = IsGroundDrawn(cell);
 		for (std::int32_t index = cell.X - 1; index <= cell.X + 1; index++) {
 			for (const std::unique_ptr<EdgeTail>& tail : GetTails(index)) {
+				if (!IsShownIn(tail->Shape, isGroundDrawn)) {
+					continue;
+				}
 				std::int32_t first = INT32_MAX, last = INT32_MIN;
 				for (std::int32_t x = std::max(tail->From, cell.X * Size); x < std::min(tail->To, (cell.X + 1) * Size); x++) {
 					const EdgeMap::Line& line = tail->Map.Lines[x - tail->From];
@@ -4371,9 +5435,13 @@ namespace Jazz2::Editor
 			}
 			// What the strip has between both, of tiles that are fitted the last group ends in the middle of it and another one begins
 			float alongFirst = piece.GetAlong(piece.AlongTo), alongNext = next.GetAlong(next.AlongFrom), fitted = float(strip.Fitted);
-			bool isJump = (strip.Fitted > 0 && (alongNext < alongFirst || alongNext > alongFirst + fitted * 0.5f));
+			bool isJump = (strip.Fitted > 0 && (alongNext < alongFirst || alongNext > alongFirst + fitted * 0.5f)), isApart = (std::abs(alongNext - alongFirst) > MostInCorner);
 			float groupEnd = (isJump ? std::ceil(alongFirst / fitted - 0.001f) * fitted : 0.0f), groupBegin = (isJump ? std::floor(alongNext / fitted + 0.001f) * fitted : 0.0f);
 			auto getAlong = [&](float part) {
+				if (!isJump && isApart) {
+					// A half of the corner goes on from each of them
+					return (part < 0.5f ? alongFirst + part * MostInCorner * 0.5f : alongNext - (1.0f - part) * MostInCorner * 0.5f);
+				}
 				if (!isJump) {
 					return alongFirst + (alongNext - alongFirst) * part;
 				}
@@ -4402,7 +5470,7 @@ namespace Jazz2::Editor
 			if (pixel.Source == nullptr) {
 				continue;
 			}
-			float scale = profile.GetScale(pixel.Distance, pixel.Depth >= 0.0f), row = pixel.Depth / scale, along = pixel.Along;
+			float scale = profile.GetScale(pixel.Distance, pixel.Depth >= 0.0f), row = pixel.Depth / scale, along = (pixel.Source->IsPlain ? strip.GetPlainAlong(pixel.Along) : pixel.Along);
 			bool isThere = true;
 			for (std::int32_t i = 0; i < 2; i++) {
 				float away = (i == 0 ? pixel.Distance - profile.Ends[i] : profile.Ends[i] - pixel.Distance);
@@ -5121,7 +6189,8 @@ namespace Jazz2::Editor
 
 	bool TerrainRaster::IsInside(Vector2i position)
 	{
-		return (_layer != nullptr && FindShape(GetShapes(0, FloorDivide(position.X, Size)).Lines[PositiveModulo(position.X, Size) + 1], position.Y) >= 0);
+		std::int32_t shape = (_layer != nullptr ? FindShape(GetShapes(0, FloorDivide(position.X, Size)).Lines[PositiveModulo(position.X, Size) + 1], position.Y) : -1);
+		return (shape >= 0 && !_shapes[std::size_t(shape)].IsGround);
 	}
 
 	std::uint64_t TerrainRaster::GetSignature(Vector2i cell)
@@ -5134,7 +6203,7 @@ namespace Jazz2::Editor
 		const Line& line = GetShapes(0, cell.X).Lines[Size / 2 + 1];
 		std::int32_t center = cell.Y * Size + Size / 2;
 		for (const Run& run : line.Shapes) {
-			if (center >= run.From && center < run.To) {
+			if (center >= run.From && center < run.To && !_shapes[std::size_t(run.Owner)].IsGround) {
 				std::uint64_t hash = _shapes[run.Owner].Hash;
 				if (_materials.size() > 1) {
 					// Which one is in front matters only with more materials
@@ -5234,7 +6303,17 @@ namespace Jazz2::Editor
 	{
 		// Pixels from the edges of a cell within which an edge can be seen in it, farther ones don't matter
 		constexpr std::int32_t Reach = KeptDepth + 2 * Size;
-		if (_layer == nullptr || other._layer == nullptr || IsAdjusted(cell) || other.IsAdjusted(cell) || GetDetail(cell) != other.GetDetail(cell)) {
+		if (_layer == nullptr || other._layer == nullptr || IsGroundDrawn(cell) != other.IsGroundDrawn(cell) || GetDetail(cell) != other.GetDetail(cell) || IsPlainInside(cell) != other.IsPlainInside(cell)) {
+			return false;
+		}
+		if (IsGroundDrawn(cell)) {
+			// What is left of such a tile depends only on the tiles around it, which are the same
+			auto a = _closedGaps.find(ToCellKey(cell)), b = other._closedGaps.find(ToCellKey(cell));
+			if (GetPreviousTile(cell).Ground != other.GetPreviousTile(cell).Ground || (a != _closedGaps.end()) != (b != other._closedGaps.end()) ||
+				(a != _closedGaps.end() && std::memcmp(a->second.Rows, b->second.Rows, sizeof(a->second.Rows)) != 0)) {
+				return false;
+			}
+		} else if (IsAdjusted(cell) || other.IsAdjusted(cell)) {
 			return false;
 		}
 		const Shade* shades[] = { GetShade(cell), other.GetShade(cell) };
@@ -5300,6 +6379,12 @@ namespace Jazz2::Editor
 				}
 				// Only what a wall sticks out by can be missing there
 				bool isFromSeen = (axis != 0 && a.FromSide >= 0 && a.From < to + offset && a.From > from), isToSeen = (axis != 0 && a.ToSide >= 0 && a.To > from - offset && a.To < to);
+				// Or a hole in it that's closed
+				bool isFromNear = (axis != 0 && a.FromSide >= 0 && a.From < to && a.From > from - DeepestHole), isToNear = (axis != 0 && a.ToSide >= 0 && a.To > from && a.To < to + DeepestHole);
+				if ((isFromNear && IsBesideOverhang(a, true, position) != other.IsBesideOverhang(b, true, position)) ||
+					(isToNear && IsBesideOverhang(a, false, position) != other.IsBesideOverhang(b, false, position))) {
+					return false;
+				}
 				return ((!isFromSeen || IsBesideEmptyCorner(a, true, position) == other.IsBesideEmptyCorner(b, true, position)) &&
 					(!isToSeen || IsBesideEmptyCorner(a, false, position) == other.IsBesideEmptyCorner(b, false, position)));
 			};
@@ -5394,7 +6479,9 @@ namespace Jazz2::Editor
 			}
 			return (IsDeepInside(cell) && GetInsideKey(cell) >= 0 ? CellKind::Inside : CellKind::Edge);
 		}
-		return (IsInside(Vector2i(cell.X * Size + Size / 2, cell.Y * Size + Size / 2)) ? CellKind::Inside : CellKind::Outside);
+		std::int32_t shape = FindShape(GetShapes(0, cell.X).Lines[Size / 2 + 1], cell.Y * Size + Size / 2);
+		// A tile of the inside that was there is as good
+		return (shape >= 0 && !_shapes[std::size_t(shape)].IsGround && GetInsideImage(GetMaterial(_shapes[std::size_t(shape)].Material), cell) == nullptr ? CellKind::Inside : CellKind::Outside);
 	}
 
 	std::int32_t TerrainRaster::GetInsideKey(Vector2i cell)
@@ -5431,11 +6518,27 @@ namespace Jazz2::Editor
 		return (index < material.IsFillChanged.size() && !material.IsFillChanged[index] ? material.Source.Fill[index] : TileRef{});
 	}
 
+	bool TerrainRaster::IsLaidInside(TerrainRaster& before, Vector2i cell, const TileRef& tile)
+	{
+		if (before.Classify(cell) != CellKind::Inside) {
+			return false;
+		}
+		std::int32_t key = GetInsideKey(cell), keyBefore = before.GetInsideKey(cell);
+		if (key < 0 || keyBefore < 0 || _materials[std::size_t(key / UINT16_MAX)] != before._materials[std::size_t(keyBefore / UINT16_MAX)]) {
+			return false;
+		}
+		// One that was drawn there is drawn again, it can be another one now
+		TileRef drawn = before.GetInsideTile(cell);
+		GroundPart part;
+		return (!drawn.IsEmpty() && tile != drawn && FindPart(GetMaterial(key / UINT16_MAX), tile, part) && !part.IsEdge);
+	}
+
 	bool TerrainRaster::IsUntouched(Vector2i cell)
 	{
 		if (IsAdjusted(cell)) {
 			return false;
 		}
+		bool isGroundDrawn = IsGroundDrawn(cell);
 		for (std::int32_t axis = 0; axis < 2; axis++) {
 			// Rows tell only what sticks out of walls, the columns tell all of the inside
 			if (axis == 1 && _maxOffset == 0) {
@@ -5444,13 +6547,15 @@ namespace Jazz2::Editor
 			std::int32_t index = (axis == 0 ? cell.X : cell.Y), from = (axis == 0 ? cell.Y : cell.X) * Size, to = from + Size;
 			Span& span = GetSpan(axis, index);
 			for (std::int32_t line = 1; line <= Size; line++) {
-				for (const Run& run : span.Lines[line].Joined) {
-					if (run.From < to && run.To > from) {
+				for (const Run& run : span.Lines[line].Shapes) {
+					if (run.From < to && run.To > from && run.From < run.To && IsShownIn(run.Owner, isGroundDrawn)) {
 						return false;
 					}
+				}
+				for (const Run& run : span.Lines[line].Joined) {
 					// What sticks out of an edge farther away, or doesn't
 					bool isAfter = (run.From >= to);
-					if ((isAfter ? run.From - to : from - run.To) < _maxOffset) {
+					if ((isAfter || run.To <= from) && (isAfter ? run.From - to : from - run.To) < _maxOffset && IsShownIn(_segments[std::size_t(isAfter ? run.FromSegment : run.ToSegment)].Shape, isGroundDrawn)) {
 						FindEdges(span, axis, index);
 						if ((isAfter ? run.From - to : from - run.To) < GetOverhang(run, axis, index * Size + line - 1, isAfter)) {
 							return false;
@@ -5738,6 +6843,10 @@ namespace Jazz2::Editor
 		FindEdges(columns, 0, cell.X);
 		FindEdges(rows, 1, cell.Y);
 		const TerrainImage* previous = GetAdjustedImage(cell);
+		// Ground laid by hand that is drawn again stays solid where it was
+		bool isGroundDrawn = IsGroundDrawn(cell);
+		const TerrainImage* ground = (isGroundDrawn ? GetPreviousImage(cell) : nullptr);
+		auto closedGaps = (isGroundDrawn ? _closedGaps.find(ToCellKey(cell)) : _closedGaps.end());
 		const Shade* shade = GetShade(cell);
 		bool wasBackdrop = ((shade != nullptr || _hasBackground) && IsBackdrop(previous));
 		SmallVector<const PlacedDecoration*, 8> decorations;
@@ -5809,6 +6918,7 @@ namespace Jazz2::Editor
 				std::int32_t y = cell.Y * Size + py, i = py * Size + px;
 				if (y >= columnEnd) {
 					shape = FindShape(column, y);
+					shape = (shape >= 0 && IsShownIn(shape, isGroundDrawn) ? shape : -1);
 					columnEnd = getEnd(column.Shapes, y);
 					materialIndex = (shape >= 0 ? _shapes[shape].Material : -1);
 					material = (shape >= 0 ? &GetMaterial(materialIndex) : nullptr);
@@ -5829,7 +6939,8 @@ namespace Jazz2::Editor
 
 				if (shape >= 0) {
 					isTouched = true;
-					image.Solid[i] = (isBackground && !wasSolid ? 0 : 1);
+					bool isClosed = (closedGaps != _closedGaps.end() && ((closedGaps->second.Rows[py] >> px) & 1) != 0);
+					image.Solid[i] = (_shapes[shape].IsGround && !isClosed ? (ground != nullptr ? ground->Solid[i] : 0) : (isBackground && !wasSolid ? 0 : 1));
 					// Ground that was there stays as it is where the surface is below its own surface, or a ceiling above its own one
 					bool isKept = (wasSolid && pixel != 0 && columnRun != nullptr);
 					if (isBackground) {
@@ -5866,6 +6977,10 @@ namespace Jazz2::Editor
 							composeBehind(shape, x, y, sample);
 							dark = 0;
 						}
+						if (sample.IsGap && row.Found != nullptr && ((x - row.Found->From < DeepestHole && IsBesideOverhang(*row.Found, true, y)) ||
+							(row.Found->To - x <= DeepestHole && IsBesideOverhang(*row.Found, false, y)))) {
+							sample = GetInside(*material, x, y);
+						}
 						// A tile taken as it is stays so, it can be an animated one
 						bool isWhole = (columnRun != nullptr && columnRun->FromPatch >= 0 && _corners[std::size_t(columnRun->FromPatch)]->IsWhole && y - columnRun->From < Size);
 						dark = (isWhole ? dark : std::max(dark, GetOutlineWeight(*material, row.Found, x, columnRun, y)));
@@ -5888,7 +7003,7 @@ namespace Jazz2::Editor
 						}
 					}
 				} else {
-					image.Solid[i] = (wasSolid ? 1 : 0);
+					image.Solid[i] = ((ground != nullptr ? ground->Solid[i] != 0 : wasSolid) ? 1 : 0);
 					if (!wasSolid) {
 						for (const PlacedDecoration* decoration : decorations) {
 							const Texture& source = decoration->Source->Image;
@@ -5918,7 +7033,7 @@ namespace Jazz2::Editor
 								distance = position - run.To + 1;
 								segment = run.ToSegment;
 							}
-							if (side < 0 || distance > _maxOffset || _segments[segment].Shape <= shape) {
+							if (side < 0 || distance > _maxOffset || _segments[segment].Shape <= shape || !IsShownIn(_segments[segment].Shape, isGroundDrawn)) {
 								continue;
 							}
 							if (distance > std::max(GetOverhang(run, axis, along, isFrom), GetMaterial(run.Owner).Strips[side].Offset) || (axis == 1 && IsBesideEmptyCorner(run, isFrom, y))) {
@@ -5981,7 +7096,7 @@ namespace Jazz2::Editor
 					CornerOverhang inner = CornerOverhang::None;
 					for (const InnerCorner& corner : innerCorners) {
 						std::uint32_t over = 0;
-						CornerOverhang found = (corner.Shape > shape ? GetInnerOverhang(corner, x, y, over) : CornerOverhang::None);
+						CornerOverhang found = (corner.Shape > shape && IsShownIn(corner.Shape, isGroundDrawn) ? GetInnerOverhang(corner, x, y, over) : CornerOverhang::None);
 						inner = (found != CornerOverhang::None ? found : inner);
 						if (found == CornerOverhang::Tile && over != 0) {
 							pixel = over;
@@ -6006,6 +7121,12 @@ namespace Jazz2::Editor
 					if (inner == CornerOverhang::None) {
 						drawOverhang(column, 0, y, x);
 					}
+				}
+				if (pixel == 0 && shape < 0 && ground != nullptr && ground->Solid[i] != 0) {
+					// Its outline is a little simpler than it was
+					pixel = ground->Pixels[i];
+					pixelTrueColor = ground->TrueColor;
+					isOwn = isRock = true;
 				}
 				image.Pixels[i] = pixel;
 				if (pixel != 0) {

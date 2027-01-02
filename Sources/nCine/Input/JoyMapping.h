@@ -74,13 +74,23 @@ namespace nCine
 		/** @brief Builds a joystick GUID from its descriptor fields */
 		static JoystickGuid CreateJoystickGuid(std::uint16_t bus, std::uint16_t vendor, std::uint16_t product, std::uint16_t version, StringView name, std::uint8_t driverSignature, std::uint8_t driverData);
 
-		/** @brief Returns the index of the mapping matching the specified GUID, or -1 if none */
+		/** @brief Returns the index of the mapping that fits the specified GUID best by the rules of SDL, or -1 if none */
 		std::int32_t FindMappingByGuid(const JoystickGuid& guid) const;
 		/** @brief Returns the index of the mapping matching the specified name, or -1 if none */
 		std::int32_t FindMappingByName(const char* name) const;
 
 	private:
 		static constexpr std::uint32_t MaxNameLength = 64;
+
+		enum class MappingSource : std::uint8_t {
+			BuiltIn = 0x01,		// Database of SDL
+			Override = 0x02,	// Additional mappings of the engine
+			User = 0x04,		// Files and environment variables
+
+			All = BuiltIn | Override | User
+		};
+
+		DEATH_PRIVATE_ENUM_FLAGS(MappingSource);
 
 #ifndef DOXYGEN_GENERATING_OUTPUT
 		// Doxygen 1.12.0 outputs also private structs/unions even if it shouldn't
@@ -124,7 +134,9 @@ namespace nCine
 
 		struct MappedJoystick
 		{
-			JoystickGuid guid;
+			JoystickGuid guid; // Without the CRC
+			std::uint16_t crc; // CRC16 of the name the joystick has to report, or 0 for any
+			MappingSource source;
 			char name[MaxNameLength];
 			MappingDescription desc;
 
@@ -152,8 +164,14 @@ namespace nCine
 		const IInputManager* _inputManager;
 		IInputEventHandler* _inputEventHandler;
 
+		void AddMapping(MappedJoystick&& mapping);
 		bool AddMappingsFromStringInternal(StringView mappingString, StringView traceSource);
 		void CheckConnectedJoystics();
+		// Returns a mapping of the exact model that takes precedence over the one provided by the backend, or -1 if none
+		std::int32_t FindPreferredMapping(const JoystickGuid& guid) const;
+		std::int32_t MatchMapping(JoystickGuid guid, std::uint16_t crc, MappingSource sources, bool ignoreVersion) const;
+		static std::uint16_t ExtractCrc(JoystickGuid& guid);
+		static void SwapButtons(MappingDescription& desc, ButtonName first, ButtonName second);
 		bool ParseMappingFromString(StringView mappingString, MappedJoystick& map, bool suppressErrors);
 		bool ParsePlatformName(StringView value) const;
 		std::int32_t ParseAxisName(StringView value) const;

@@ -89,13 +89,16 @@ namespace Jazz2::Actors::Weapons
 
 		std::int32_t n = GetMovementSubstepCount(timeMult);
 		TileCollisionParams params = { TileDestructType::Weapon, false, WeaponType::Bouncer, _strength };
-		for (std::int32_t i = 0; i < n && params.WeaponStrength > 0; i++) {
+		for (std::int32_t i = 0; i < n && params.WeaponStrength > 0 && _health > 0; i++) {
 			MoveAndBounce(timeMult / n, params);
 		}
 		if (params.TilesDestroyed > 0) {
 			if (auto* player = runtime_cast<Player>(_owner.get())) {
 				player->AddScore(params.TilesDestroyed * 50);
 			}
+		}
+		if (_health <= 0) {
+			return;
 		}
 		if (params.WeaponStrength <= 0 || _bounces > ((_upgrades & 0x1) != 0 ? MaxBouncesPoweredUp : MaxBounces)) {
 			DecreaseHealth(INT32_MAX);
@@ -148,8 +151,16 @@ namespace Jazz2::Actors::Weapons
 		_speed.Y = std::clamp(_speed.Y + acceleration.Y * timeMult, -_verticalSpeedLimit, _verticalSpeedLimit);
 		params.Downwards = (_speed.Y >= 0.0f);
 
+		// Something in front of the wall is hit before the shot bounces off
+		auto hitsInFrontOfWall = [this, timeMult]() {
+			return _levelHandler->HandleShotHitWall(this, GetStepBox(_speed * timeMult));
+		};
+
 		std::int32_t bounces = 0;
 		if (_speed.Y != 0.0f && IsWallAt(Vector2f(0.0f, std::copysign(ProbeDistanceY, _speed.Y)), params)) {
+			if (hitsInFrontOfWall()) {
+				return;
+			}
 			float damping = (isPoweredUp ? 9.0f / 8.0f : 7.0f / 8.0f);
 			if (_speed.Y > 0.0f) {
 				if (!isPoweredUp) {
@@ -163,6 +174,9 @@ namespace Jazz2::Actors::Weapons
 			bounces++;
 		}
 		if (_speed.X != 0.0f && params.WeaponStrength > 0 && IsWallAt(Vector2f(std::copysign(ProbeDistanceX, _speed.X), 0.0f), params)) {
+			if (bounces == 0 && hitsInFrontOfWall()) {
+				return;
+			}
 			// The speed of the player doesn't push it on into the wall
 			if (_carriedSpeedX * _speed.X > 0.0f) {
 				_carriedSpeedX = 0.0f;

@@ -1101,9 +1101,10 @@ namespace Jazz2::UI::Multiplayer
 		// followed one while spectating. It's the same row as IsLocal unless a spectator is watching somebody.
 		bool IsReference;
 		std::uint8_t Team;
+		std::uint32_t ActorID;
 
-		PositionInRoundItem(StringView playerName, std::uint32_t position, std::uint32_t points, bool isLocal, bool isReference, std::uint8_t team)
-			: PlayerName(playerName), PositionInRound(position), PointsInRound(points), IsLocal(isLocal), IsReference(isReference), Team(team) {}
+		PositionInRoundItem(StringView playerName, std::uint32_t position, std::uint32_t points, bool isLocal, bool isReference, std::uint8_t team, std::uint32_t actorId)
+			: PlayerName(playerName), PositionInRound(position), PointsInRound(points), IsLocal(isLocal), IsReference(isReference), Team(team), ActorID(actorId) {}
 	};
 
 #if defined(WITH_DYNAMIC_SPLITSCREEN)
@@ -1196,7 +1197,8 @@ namespace Jazz2::UI::Multiplayer
 						localPoints = peerDesc->PointsInRound;
 					}
 
-					positions.emplace_back(peerDesc->PlayerName, peerDesc->PositionInRound, peerDesc->PointsInRound, isLocal, isReference, peerDesc->Team);
+					positions.emplace_back(peerDesc->PlayerName, peerDesc->PositionInRound, peerDesc->PointsInRound, isLocal, isReference, peerDesc->Team,
+						peerDesc->Player != nullptr ? std::uint32_t(peerDesc->Player->GetPlayerIndex()) : UINT32_MAX);
 				}
 			}
 		} else {
@@ -1224,7 +1226,7 @@ namespace Jazz2::UI::Multiplayer
 						localPoints = pos.PointsInRound;
 					}
 
-					positions.emplace_back(playerName, pos.PositionInRound, pos.PointsInRound, isLocal, isReference, team);
+					positions.emplace_back(playerName, pos.PositionInRound, pos.PointsInRound, isLocal, isReference, team, pos.ActorID);
 				}
 			}
 		}
@@ -1270,6 +1272,13 @@ namespace Jazz2::UI::Multiplayer
 			}
 			_smallFont->DrawString(this, item.PlayerName, charOffset, view.X + 38.0f, view.Y + offset, FontLayer,
 				Alignment::TopLeft, nameColor, 0.8f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f);
+#if defined(WITH_ANGELSCRIPT)
+			if (mpLevelHandler->_scripts != nullptr && item.ActorID < UINT8_MAX) {
+				// The state of a player in a game mode of a script (who carries a flag)
+				float nameWidth = _smallFont->MeasureString(item.PlayerName, 0.8f, 0.9f).X;
+				mpLevelHandler->_scripts->DrawPlayerIcon(this, item.ActorID, item.IsLocal, view.X + 41.0f + nameWidth, view.Y + offset - 1.0f, MainLayer);
+			}
+#endif
 
 			// Nothing to compare against while a spectator flies the camera around on its own
 			std::int64_t pointsDiff = 0;

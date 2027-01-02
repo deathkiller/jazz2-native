@@ -54,8 +54,12 @@ namespace Jazz2::Scripting
 			bool flipY = ((tile & TileMap::TileFlagFlipY) != 0);
 			for (std::int32_t y = 0; y < Size; y++) {
 				const std::uint8_t* src = &source[(flipY ? Size - 1 - y : y) * Size];
+				if (!flipX) {
+					std::memcpy(&pixels[y * Size], src, Size);
+					continue;
+				}
 				for (std::int32_t x = 0; x < Size; x++) {
-					pixels[y * Size + x] = src[flipX ? Size - 1 - x : x];
+					pixels[y * Size + x] = src[Size - 1 - x];
 				}
 			}
 		}
@@ -180,7 +184,7 @@ namespace Jazz2::Scripting
 
 			// The colors of the image become the nearest ones of the palette, a pixel of less alpha than `threshold` is
 			// transparent
-			jjCOLORMAP* colors = jjCOLORMAP::CreateFromFilename(filename);
+			jjCOLORMAP* colors = jjCOLORMAP::CreateFromFilename(filename, 0);
 			if (colors == nullptr) {
 				return nullptr;
 			}
@@ -601,7 +605,7 @@ namespace Jazz2::Scripting
 		jjCOLORMAP* jjCOLORMAP::CreateFromLayerObject(std::uint32_t left, std::uint32_t top, std::uint32_t width, std::uint32_t height, const jjLAYER& layer, const jjPAL& palette) {
 			return CreateColorMapFromEngineLayer(Create(width, height), left, top, layer._layerIndex, palette);
 		}
-		jjCOLORMAP* jjCOLORMAP::CreateFromFilename(const String& filename) {
+		jjCOLORMAP* jjCOLORMAP::CreateFromFilename(const String& filename, std::uint8_t threshold) {
 			// The real colors and alpha of the file, whatever kind of PNG it is; JJ2+ gives a 1 × 1 map for a file it can't read.
 			// The loaders of the other formats trust the files, which are those of the game there
 			auto stream = OpenScriptFile(filename);
@@ -621,7 +625,7 @@ namespace Jazz2::Scripting
 					color.red = src[0];
 					color.green = src[1];
 					color.blue = src[2];
-					color.alpha = src[3];
+					color.alpha = (src[3] >= threshold ? src[3] : 0);
 				}
 			}
 			return map;
@@ -992,7 +996,7 @@ namespace Jazz2::Scripting
 		engine->RegisterObjectBehaviour("jjCOLORMAP", asBEHAVE_FACTORY, "jjCOLORMAP@ f(uint left, uint top, uint width, uint height, uint layer = 4, const jjPAL &in palette = jjPalette)", asFUNCTION(jjCOLORMAP::CreateFromLayer), asCALL_CDECL);
 		engine->RegisterObjectBehaviour("jjCOLORMAP", asBEHAVE_FACTORY, "jjCOLORMAP@ f(uint left, uint top, uint width, uint height, const jjLAYER &in layer, const jjPAL &in palette = jjPalette)", asFUNCTION(jjCOLORMAP::CreateFromLayerObject), asCALL_CDECL);
 		engine->RegisterObjectBehaviour("jjCOLORMAP", asBEHAVE_FACTORY, "jjCOLORMAP@ f(TEXTURE::Texture texture, const jjPAL &in palette = jjPalette)", asFUNCTION(jjCOLORMAP::CreateFromTexture), asCALL_CDECL);
-		engine->RegisterObjectBehaviour("jjCOLORMAP", asBEHAVE_FACTORY, "jjCOLORMAP@ f(const ::string &in filename)", asFUNCTION(jjCOLORMAP::CreateFromFilename), asCALL_CDECL);
+		engine->RegisterObjectBehaviour("jjCOLORMAP", asBEHAVE_FACTORY, "jjCOLORMAP@ f(const ::string &in filename, uint8 threshold = 1)", asFUNCTION(jjCOLORMAP::CreateFromFilename), asCALL_CDECL);
 		engine->RegisterObjectBehaviour("jjCOLORMAP", asBEHAVE_ADDREF, "void f()", asMETHOD(jjCOLORMAP, AddRef), asCALL_THISCALL);
 		engine->RegisterObjectBehaviour("jjCOLORMAP", asBEHAVE_RELEASE, "void f()", asMETHOD(jjCOLORMAP, Release), asCALL_THISCALL);
 		engine->RegisterObjectMethod("jjCOLORMAP", "jjPALCOLOR& opIndex(uint, uint)", asMETHOD(jjCOLORMAP, GetPixel), asCALL_THISCALL);

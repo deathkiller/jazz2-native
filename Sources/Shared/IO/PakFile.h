@@ -57,6 +57,13 @@ namespace Death { namespace IO {
 		/** @brief Returns `true` if the specified path is a directory */
 		bool DirectoryExists(Containers::StringView path);
 
+		/** @brief Returns `true` if the container has only hashes of the paths, so its files can't be listed by @ref Directory */
+		bool IsHashIndexed() const;
+		/** @brief Returns hashes of paths of all files in a hash-indexed container */
+		Containers::Array<std::uint64_t> GetHashedPaths() const;
+		/** @brief Returns hash of the path as used by hash-indexed containers */
+		static std::uint64_t GetHashedPath(Containers::StringView path);
+
 		/** @brief Opens a file stream */
 		std::unique_ptr<Stream> OpenFile(Containers::StringView path, std::int32_t bufferSize = FileStream::DefaultBufferSize);
 		/** @overload */

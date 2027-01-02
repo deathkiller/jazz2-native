@@ -382,6 +382,7 @@
     <ClInclude Include="Jazz2\Multiplayer\LevelPackTasks.h" />
     <ClInclude Include="Jazz2\Multiplayer\SpectatorCamera.h" />
     <ClInclude Include="Jazz2\Multiplayer\LevelCatalog.h" />
+    <ClInclude Include="Jazz2\Multiplayer\MutatorCatalog.h" />
     <ClInclude Include="Jazz2\Multiplayer\PlaylistPresets.h" />
     <ClInclude Include="Jazz2\Multiplayer\ServerConfigDraft.h" />
     <ClInclude Include="Jazz2\Multiplayer\ServerOptions.h" />
@@ -623,6 +624,7 @@
     <ClInclude Include="Jazz2\Editor\Shell\TileSetImportDialog.h" />
     <ClInclude Include="Jazz2\Editor\Shell\TileSetLayoutDialog.h" />
     <ClInclude Include="Jazz2\Editor\Shell\TileSetsDialog.h" />
+    <ClInclude Include="Jazz2\Editor\Smart\GroundOutline.h" />
     <ClInclude Include="Jazz2\Editor\Smart\RulesFile.h" />
     <ClInclude Include="Jazz2\Editor\Smart\SmartTileModel.h" />
     <ClInclude Include="Jazz2\Editor\Smart\TerrainBuilder.h" />
@@ -997,6 +999,7 @@
     <ClInclude Include="Jazz2\Editor\Common\BackgroundJob.h" />
     <ClInclude Include="Jazz2\Editor\Common\BezierPath.h" />
     <ClInclude Include="Jazz2\Editor\Common\BezierRegion.h" />
+    <ClInclude Include="Jazz2\Editor\Common\StrokeOutline.h" />
     <ClInclude Include="Jazz2\Editor\Common\EventStamp.h" />
     <ClInclude Include="Jazz2\Editor\Common\LayerView.h" />
     <ClInclude Include="Jazz2\Editor\Common\StampClipboard.h" />
@@ -1304,6 +1307,7 @@
     <ClCompile Include="Jazz2\Multiplayer\LevelPackTasks.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\SpectatorCamera.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\LevelCatalog.cpp" />
+    <ClCompile Include="Jazz2\Multiplayer\MutatorCatalog.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\PlaylistPresets.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\ServerConfigDraft.cpp" />
     <ClCompile Include="Jazz2\Multiplayer\ServerOptions.cpp" />
@@ -1580,6 +1584,7 @@
     <ClCompile Include="Jazz2\Editor\Common\BackgroundJob.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\BezierPath.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\BezierRegion.cpp" />
+    <ClCompile Include="Jazz2\Editor\Common\StrokeOutline.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\LayerView.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\StampClipboard.cpp" />
     <ClCompile Include="Jazz2\Editor\Common\TileStamp.cpp" />
@@ -1695,6 +1700,7 @@
     <ClCompile Include="Jazz2\Editor\Shell\WeaponScripts.cpp" />
     <ClCompile Include="Jazz2\Editor\Shell\WeaponTemplates.cpp" />
     <ClCompile Include="Jazz2\Editor\Shell\WeaponPreview.cpp" />
+    <ClCompile Include="Jazz2\Editor\Smart\GroundOutline.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\RulesFile.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\SmartTileModel.cpp" />
     <ClCompile Include="Jazz2\Editor\Smart\TerrainBuilder.cpp" />

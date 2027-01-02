@@ -1069,7 +1069,7 @@ namespace Jazz2::Editor
 				ChangeSettings(*s, [value](LevelSettings& settings) { settings.Lighting = Formats::LevelSettingsChunk::WaterLighting(value); });
 			});
 			dropdown->Width = 150.0f;
-			dropdown->Tooltip = _x("editor", "Darker deeper is full light above the water, the light of the level 15 tiles deep");
+			dropdown->Tooltip = _x("editor", "Darker deeper is full light above the water, completely dark 80 tiles deep");
 		}
 		{
 			// The layers as they are while the dialog is open, it's modal, the dropdown keeps the list

@@ -60,12 +60,11 @@ namespace Jazz2::Scripting
 			if (auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>()) {
 				// A client of an online game loads the file the server offered
 				String ownFile = owner->FindServerFile(path);
-#if defined(WITH_LEVEL_PACKS)
-				// A level of a pack loads the files of its pack first
+				// A level of a pack loads the files of its pack first, a mutator those next to it or of its pack
 				if (ownFile.empty()) {
-					ownFile = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(owner->GetLevelHandler()->GetLevelName(), path);
+					ownFile = owner->FindModuleFile(path);
+					owner->OfferLoadedFile(path, ownFile);
 				}
-#endif
 				if (!ownFile.empty() && fs::IsReadableFile(ownFile)) {
 					return fs::Open(ownFile, FileAccess::Read);
 				}
@@ -73,8 +72,18 @@ namespace Jazz2::Scripting
 		}
 		// A file that's only in "Source" isn't looked for in the content, the last place of it is opened without looking
 		// and that logs an error for every file
-		if (resolver.FindContentFile(path).empty() && fs::IsReadableFile(fs::FindPathCaseInsensitive(fs::CombinePath(resolver.GetSourcePath(), path)))) {
-			return resolver.OpenSourceFile(path);
+		if (resolver.FindContentFile(path).empty()) {
+			if (fs::IsReadableFile(fs::FindPathCaseInsensitive(fs::CombinePath(resolver.GetSourcePath(), path)))) {
+				return resolver.OpenSourceFile(path);
+			}
+			if (asGetActiveContext() != nullptr) {
+				if (auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>()) {
+					String sharedFile = owner->FindSharedFile(path);
+					if (!sharedFile.empty()) {
+						return fs::Open(sharedFile, FileAccess::Read);
+					}
+				}
+			}
 		}
 		auto s = resolver.OpenContentFile(path);
 		if (s != nullptr && s->IsValid()) {

@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: jazz2-resurrection\n"
-"POT-Creation-Date: 2026-12-31 08:44+0100\n"
-"PO-Revision-Date: 2026-12-31 08:46+0100\n"
+"POT-Creation-Date: 2027-01-02 14:10+0100\n"
+"PO-Revision-Date: 2027-01-02 14:10+0100\n"
 "Last-Translator: Dan R.\n"
 "Language-Team: \n"
 "Language: pt\n"
@@ -1009,7 +1009,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Status message after making the interface larger or smaller, {} is its size in percent
-#: Sources/Jazz2/Editor/EditorSession.cpp:1208
+#: Sources/Jazz2/Editor/EditorSession.cpp:1222
 #, c++-format
 msgctxt "editor"
 msgid "Interface size {}%"
@@ -1028,7 +1028,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:50
 #: Sources/Jazz2/Editor/Events/EventCatalog.Environment.cpp:244
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:836
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:875
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:877
 msgctxt "editor"
 msgid "Open"
 msgstr ""
@@ -1044,8 +1044,8 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1036
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:424
 #: Sources/Jazz2/UI/Menu/TouchControlsOptionsSection.cpp:135
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:875
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1380
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:877
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1382
 msgid "Save"
 msgstr ""
 
@@ -1130,7 +1130,7 @@ msgstr ""
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, removes the selected tiles, a verb
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:94
 #: Sources/Jazz2/Editor/EditorSessionEditing.cpp:457
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1704
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1562
 msgctxt "editor"
 msgid "Delete"
 msgstr ""
@@ -1322,7 +1322,14 @@ msgstr ""
 
 #. TRANSLATORS: Names of the tools in the Tools menu and the tool strip, nouns ("Fill" is the bucket fill tool, "Hand" moves the view)
 #. D for draw, B grabs a block as in the editors of the original game
+#. TRANSLATORS: Label of how wide the brush that erases terrain is, in pixels
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:212
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2162
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1470
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1486
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1503
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1507
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1576
 msgctxt "editor"
 msgid "Brush"
 msgstr ""
@@ -1335,14 +1342,14 @@ msgstr ""
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:214
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1508
 #: Sources/Jazz2/Editor/Tools/ShapeTool.cpp:286
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1842
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2147
 msgctxt "editor"
 msgid "Rectangle"
 msgstr ""
 
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:215
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1509
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:883
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:887
 msgctxt "editor"
 msgid "Fill"
 msgstr ""
@@ -1750,8 +1757,8 @@ msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:487
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1644
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1864
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1502
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1722
 msgctxt "editor"
 msgid "Rearrange Tile Set"
 msgstr ""
@@ -1839,7 +1846,7 @@ msgstr "Fácil"
 #: Sources/Jazz2/Editor/Shell/EventPanels.cpp:898
 #: Sources/Jazz2/Editor/Shell/LevelStatistics.cpp:261
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1934
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:349
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:353
 msgctxt "editor"
 msgid "Normal"
 msgstr ""
@@ -1876,7 +1883,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:576
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:210
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:212
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:187
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:264
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:71
@@ -1887,7 +1894,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:577
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:203
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:205
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:173
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:209
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:250
@@ -1899,7 +1906,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:578
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:204
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:206
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:175
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:252
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:75
@@ -1910,7 +1917,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:579
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:205
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:207
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:177
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:254
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:77
@@ -1921,7 +1928,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:580
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:206
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:208
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:179
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:256
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:79
@@ -1932,7 +1939,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:581
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:207
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:209
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:181
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:258
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:81
@@ -1943,7 +1950,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:582
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:208
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:210
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:183
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:260
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:83
@@ -1954,7 +1961,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:583
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:209
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:211
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:185
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:262
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:85
@@ -1965,7 +1972,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (only the player who is "it" can be roasted and scores)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:584
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:211
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:213
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:189
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:266
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:87
@@ -1976,7 +1983,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (every player has limited lives, the last one alive wins)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:585
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:212
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:214
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:191
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:268
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:89
@@ -1987,7 +1994,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (Last Rabbit Standing where roasts also score points)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:586
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:213
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:215
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:193
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:270
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:91
@@ -1998,7 +2005,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (roasted players become zombies that infect the others)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:587
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:214
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:216
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:195
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:272
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:93
@@ -2009,7 +2016,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (every team has limited lives, the last team alive wins)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:588
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:215
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:217
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:197
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:274
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:95
@@ -2020,7 +2027,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (roasted players go to jail, teammates free them)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:589
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:216
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:218
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:199
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:276
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:97
@@ -2031,7 +2038,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (Capture The Flag where roasts also score points)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:590
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:217
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:219
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:201
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:278
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:99
@@ -2042,7 +2049,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (a single flag has to be carried to the own base)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:591
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:218
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:220
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:203
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:280
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:101
@@ -2053,7 +2060,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (teams score by holding control points)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:592
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:219
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:221
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:205
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:282
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:103
@@ -2064,7 +2071,7 @@ msgstr ""
 #. TRANSLATORS: Option for Game Mode item in Create Server section
 #. TRANSLATORS: Menu item in Select Game Mode section (roasted players drop gems that are brought to the own base)
 #: Sources/Jazz2/Editor/EditorSessionActions.cpp:593
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:220
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:222
 #: Sources/Jazz2/UI/Menu/CreateLocalGameOptionsSection.cpp:207
 #: Sources/Jazz2/UI/Menu/CreateServerOptionsSection.cpp:284
 #: Sources/Jazz2/UI/Menu/MultiplayerGameModeSelectSection.cpp:105
@@ -2215,8 +2222,8 @@ msgid "The levels have nothing that would go on from here"
 msgstr ""
 
 #: Sources/Jazz2/Editor/EditorSessionEditing.cpp:120
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:912
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1296
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1109
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1525
 msgctxt "editor"
 msgid "Still learning the tiles from the levels, try again in a moment"
 msgstr ""
@@ -2245,11 +2252,11 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/SmartFill.cpp:66
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:213
 #: Sources/Jazz2/Editor/Tools/ShapeTool.cpp:197
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:843
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1135
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:396
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:759
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1142
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1041
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1340
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:400
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:763
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1146
 #: Sources/Jazz2/Editor/Tools/ToolActions.cpp:221
 msgctxt "editor"
 msgid "The layer is locked or hidden"
@@ -2286,7 +2293,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:218
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:281
 #: Sources/Jazz2/Editor/Tools/BlockGrab.cpp:313
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:991
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:995
 #, c++-format
 msgctxt "editor"
 msgid "The area is too large to pick, a brush can have {} tiles at most"
@@ -2433,7 +2440,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/EditorSessionFiles.cpp:98
 #: Sources/Jazz2/Editor/Shell/SmartFill.cpp:387
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:143
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1726
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1584
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:469
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:496
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:646
@@ -2614,7 +2621,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1444
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:1450
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:2301
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1888
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2206
 msgctxt "editor"
 msgid "None"
 msgstr ""
@@ -2843,9 +2850,8 @@ msgstr ""
 
 #. TRANSLATORS: Parameter of an event in the event properties, the height of the water surface
 #: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:138
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:102
 msgctxt "editor"
-msgid "Surface"
+msgid "Water surface"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Events/EventCatalog.Area.cpp:140
@@ -5720,7 +5726,7 @@ msgstr ""
 #. TRANSLATORS: Shown in the file dialog after the name of a level pack, the folder of its levels of no episode
 #. TRANSLATORS: Header of the levels that use the tile set in the Rearrange Tile Set dialog
 #: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:567
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1808
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1666
 msgctxt "editor"
 msgid "Levels"
 msgstr ""
@@ -5761,7 +5767,7 @@ msgstr ""
 #. TRANSLATORS: Button next to a recovery copy in the Recovery Copies dialog, opens the level as the copy has it
 #: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:766
 #: Sources/Jazz2/Editor/Shell/RecoveryDialog.cpp:146
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1510
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1368
 msgctxt "editor"
 msgid "Restore"
 msgstr ""
@@ -5813,13 +5819,13 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:532
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:662
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:793
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1388
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1895
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1905
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1246
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1753
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1763
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:704
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1827
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:883
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1380
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:885
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1382
 msgctxt "editor"
 msgid "Cancel"
 msgstr ""
@@ -5852,7 +5858,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/FilePickers.cpp:274
 #: Sources/Jazz2/Editor/Shell/FilePickers.cpp:316
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:908
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1400
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1258
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:781
 msgctxt "editor"
 msgid "Tile set"
@@ -5982,13 +5988,13 @@ msgid ""
 msgstr ""
 
 #: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:1131
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1379
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1381
 msgctxt "editor"
 msgid "The file already exists."
 msgstr ""
 
 #: Sources/Jazz2/Editor/Session/DocumentFiles.cpp:1138
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1379
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1381
 msgctxt "editor"
 msgid "Do you want to continue?"
 msgstr ""
@@ -6202,7 +6208,7 @@ msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after tiles were painted
 #: Sources/Jazz2/Editor/Session/EditorDebugConsole.cpp:293
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:623
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:627
 msgctxt "editor"
 msgid "Paint"
 msgstr ""
@@ -6728,7 +6734,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:639
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:775
 #: Sources/Jazz2/Editor/Shell/WeaponsDialog.cpp:940
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:860
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:862
 msgctxt "editor"
 msgid "Name"
 msgstr ""
@@ -7004,7 +7010,7 @@ msgstr ""
 #. TRANSLATORS: Details of a level pack in the Level Packs section
 #: Sources/Jazz2/Editor/Shell/EpisodeDialog.cpp:1582
 #: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:182
-#: Sources/Jazz2/UI/Menu/LevelPacksSection.cpp:289
+#: Sources/Jazz2/UI/Menu/LevelPacksSection.cpp:293
 #, c++-format
 msgid "{} level"
 msgid_plural "{} levels"
@@ -7482,7 +7488,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1510
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:647
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:876
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:356
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:360
 msgctxt "editor"
 msgid "Tiles"
 msgstr ""
@@ -9227,8 +9233,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/LevelDialogs.cpp:1072
 msgctxt "editor"
 msgid ""
-"Darker deeper is full light above the water, the light of the level 15 tiles "
-"deep"
+"Darker deeper is full light above the water, completely dark 80 tiles deep"
 msgstr ""
 
 #. TRANSLATORS: Choice of the layer the water is drawn in front of in the Level Properties dialog
@@ -9925,7 +9930,7 @@ msgstr ""
 #. TRANSLATORS: Header of the list of files the package will have in the Export Package dialog
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, lists the files that would be written
 #: Sources/Jazz2/Editor/Shell/PackageDialog.cpp:613
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1911
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1769
 msgctxt "editor"
 msgid "Files"
 msgstr ""
@@ -10870,7 +10875,7 @@ msgstr ""
 #. TRANSLATORS: Label of a property in the layer properties panel, the order the layers are drawn in
 #. TRANSLATORS: Label of how deep the ground below a line of terrain goes, in tiles
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1360
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1968
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2286
 msgctxt "editor"
 msgid "Depth"
 msgstr ""
@@ -11214,7 +11219,7 @@ msgid ""
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1935
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:350
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:354
 msgctxt "editor"
 msgid "Translucent"
 msgstr ""
@@ -11300,9 +11305,7 @@ msgid "Exclusion"
 msgstr ""
 
 #. TRANSLATORS: Label of a property in the layer properties panel, how the layer is mixed with what is behind it
-#. TRANSLATORS: Label of how softly the graphics along the edges of terrain go over into its inside
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:1955
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1992
 msgctxt "editor"
 msgid "Blend"
 msgstr ""
@@ -11783,7 +11786,7 @@ msgstr[1] ""
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:2894
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:3128
 #: Sources/Jazz2/Editor/Shell/ShellPanels.cpp:3331
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1270
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1128
 #: Sources/Jazz2/Editor/Tools/ToolActions.cpp:924
 #, c++-format
 msgctxt "editor"
@@ -12042,7 +12045,7 @@ msgid "Click the inside with tiles as the brush first"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TerrainMaterialsDialog.cpp:739
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1888
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2206
 msgctxt "editor"
 msgid "Learning..."
 msgstr ""
@@ -12102,7 +12105,7 @@ msgstr ""
 #. TRANSLATORS: Label in the Terrain Materials dialog, plants and other things that can stand on the ground
 #. TRANSLATORS: Label of how many plants and other things there are on the top of the ground, in percent
 #: Sources/Jazz2/Editor/Shell/TerrainMaterialsDialog.cpp:863
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1984
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2302
 msgctxt "editor"
 msgid "Decorations"
 msgstr ""
@@ -12195,7 +12198,7 @@ msgid "No terrain of the level is drawn with another version of the material"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TerrainMaterialsDialog.cpp:954
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1954
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2272
 #, c++-format
 msgctxt "editor"
 msgid "{} shape was drawn again"
@@ -12430,13 +12433,13 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:262
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:598
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:713
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1849
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1970
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:2026
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1707
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1828
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1884
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:938
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1327
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1341
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:878
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1076
 msgctxt "editor"
 msgid "The tile set couldn't be saved"
 msgstr ""
@@ -13000,7 +13003,7 @@ msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileSetApplyDialog.cpp:132
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:235
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1833
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1691
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1217
 msgctxt "editor"
 msgid ""
@@ -13467,8 +13470,8 @@ msgid "The original tile sets have 10 tiles in a row"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileSetImportDialog.cpp:708
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1557
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1843
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1415
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1701
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1333
 msgctxt "editor"
 msgid "There's no place to save tile sets to"
@@ -13525,7 +13528,7 @@ msgid ""
 "used without importing it."
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:769
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:655
 #, c++-format
 msgctxt "editor"
 msgid "{} tile that isn't in the tile set anymore was cleared"
@@ -13534,37 +13537,37 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Tooltips of a tile in the Rearrange Tile Set dialog, the first {} is its new place, "tile {} before" is the place it had
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1270
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1128
 #, c++-format
 msgctxt "editor"
 msgid "{}: a new empty tile"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1270
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1128
 #, c++-format
 msgctxt "editor"
 msgid "{}: tile {} before"
 msgstr ""
 
 #. TRANSLATORS: After the path of the tile set file in the list of the files changing it would write, what happens to the file
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1402
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1260
 msgctxt "editor"
 msgid "written over, kept as .bak"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1402
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1260
 msgctxt "editor"
 msgid "a copy in the user content"
 msgstr ""
 
 #. TRANSLATORS: Header in the list of the files changing a tile set would write, {} is the number of levels
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1404
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1262
 #, c++-format
 msgctxt "editor"
 msgid "Levels changed with it ({})"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1409
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1267
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -13573,66 +13576,66 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Header in the list of the files changing a tile set would write, {} is the number of files of prefabs and terrain rules
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1431
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1289
 #, c++-format
 msgctxt "editor"
 msgid "Prefabs and rules changed, kept as .bak ({})"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1436
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1294
 msgctxt "editor"
 msgid "This level follows it in the editor, it's saved as usual"
 msgstr ""
 
 #. TRANSLATORS: Title of the list of the files changing a tile set would write
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1438
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1296
 msgctxt "editor"
 msgid "Files That Would Change"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1481
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1339
 msgctxt "editor"
 msgid "There are no backups of the tile set and its levels"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1496
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1354
 msgctxt "editor"
 msgid "These files get their previous content back, from their .bak files:"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1500
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1358
 msgctxt "editor"
 msgid ""
 "Backups are made whenever a file is written over, they may be of different "
 "changes"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1503
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1361
 msgctxt "editor"
 msgid ""
 "This level is opened again from its file, the changes that weren't saved are "
 "lost"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1504
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1362
 msgctxt "editor"
 msgid "This level is opened again from its file"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1506
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1364
 msgctxt "editor"
 msgid ""
 "This level isn't saved, it keeps the changed order and would show other tiles"
 msgstr ""
 
 #. TRANSLATORS: Title and button of the dialog that puts back the tile set and its levels from their .bak files
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1510
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1916
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1368
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1774
 msgctxt "editor"
 msgid "Restore Backups"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1542
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1400
 #, c++-format
 msgctxt "editor"
 msgid "{} file got its previous content back"
@@ -13641,29 +13644,29 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Title of the progress dialog while a rearranged tile set and its levels are saved
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1594
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1452
 msgctxt "editor"
 msgid "Changing the Tile Set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1618
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:2018
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1476
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1876
 #, c++-format
 msgctxt "editor"
 msgid "Level \"{}\" couldn't be changed, so nothing was changed"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1620
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1478
 msgctxt "editor"
 msgid "The tile set couldn't be saved, so nothing was changed"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1622
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1480
 msgctxt "editor"
 msgid "Changing the tile set was stopped, nothing was changed"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1633
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1491
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -13671,14 +13674,14 @@ msgid ""
 "was changed"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1638
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:2032
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1496
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1890
 #, c++-format
 msgctxt "editor"
 msgid "File \"{}\" couldn't be replaced, so nothing was changed"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1652
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1510
 #, c++-format
 msgctxt "editor"
 msgid "The tile set was changed with {} level"
@@ -13687,14 +13690,14 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Title of the dialog that changes the order of the tiles of a tile set, {} is the name of the tile set
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1666
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1524
 #, c++-format
 msgctxt "editor"
 msgid "Rearrange Tile Set \"{}\""
 msgstr ""
 
 #. TRANSLATORS: Hint of the tile set layout dialog, {0} and {1} are names of keys
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1676
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1534
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -13703,76 +13706,76 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Header of the buttons that change the selected tiles in the Rearrange Tile Set dialog
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1685
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1543
 msgctxt "editor"
 msgid "Selected tiles"
 msgstr ""
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, moves the selected tiles a place earlier, keep it short
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1696
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1554
 msgctxt "editor"
 msgid "Earlier"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1696
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1554
 msgctxt "editor"
 msgid "Move the selected tiles a place earlier"
 msgstr ""
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, moves the selected tiles a place later, keep it short
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1700
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1558
 msgctxt "editor"
 msgid "Later"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1700
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1558
 msgctxt "editor"
 msgid "Move the selected tiles a place later"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1704
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1562
 msgctxt "editor"
 msgid "Remove the selected tiles, the tiles after them move up"
 msgstr ""
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, puts an empty tile before the selected ones, keep it short
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1708
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1566
 msgctxt "editor"
 msgid "Insert Empty"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1708
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1566
 msgctxt "editor"
 msgid "Put an empty tile before the selected ones"
 msgstr ""
 
 #. TRANSLATORS: Menu item in Options > Graphics > Safe Area section
 #. TRANSLATORS: Button in the touch controls layout editor to restore the default layout (verb), keep it short
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1711
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1569
 #: Sources/Jazz2/Editor/Tools/ToolActions.cpp:956
 #: Sources/Jazz2/UI/Menu/SafeAreaOptionsSection.cpp:67
 #: Sources/Jazz2/UI/Menu/TouchControlsOptionsSection.cpp:145
 msgid "Reset"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1715
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1573
 msgctxt "editor"
 msgid "Put all tiles back where they were"
 msgstr ""
 
 #. TRANSLATORS: Header of the buttons that leave out duplicate and unused tiles in the Rearrange Tile Set dialog, a noun
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1720
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1578
 msgctxt "editor"
 msgid "Clean up"
 msgstr ""
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, leaves out the tiles that are the same as another one
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1723
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1581
 msgctxt "editor"
 msgid "Merge Duplicates"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1731
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1589
 #, c++-format
 msgctxt "editor"
 msgid "{} tile was the same as another one, the levels show that one instead"
@@ -13780,12 +13783,12 @@ msgid_plural "{} tiles were the same as others, the levels show those instead"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1732
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1590
 msgctxt "editor"
 msgid "No tile is the same as another one"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1735
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1593
 msgctxt "editor"
 msgid ""
 "Leave out the tiles that look the same as one before them and have the same "
@@ -13793,18 +13796,18 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, leaves out the tiles no level uses
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1737
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1595
 msgctxt "editor"
 msgid "Remove Unused"
 msgstr ""
 
 #. TRANSLATORS: Title of the progress dialog while the levels are searched for the tiles they use
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1756
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1614
 msgctxt "editor"
 msgid "Finding Unused Tiles"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1770
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1628
 #, c++-format
 msgctxt "editor"
 msgid "{} tile no level uses was left out"
@@ -13813,7 +13816,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: In parentheses after the number of unused tiles left out, the number of levels that were searched
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1772
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1630
 #, c++-format
 msgctxt "editor"
 msgid "{} level looked at"
@@ -13821,12 +13824,12 @@ msgid_plural "{} levels looked at"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1773
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1631
 msgctxt "editor"
 msgid "Every tile is used by a level, a prefab or a rule"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1777
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1635
 msgctxt "editor"
 msgid ""
 "Leave out the tiles that neither this level nor any level found that uses "
@@ -13834,20 +13837,20 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Summary in the Rearrange Tile Set dialog, the number of tiles, then of the moved, removed, merged and inserted empty tiles
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1801
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1659
 #, c++-format
 msgctxt "editor"
 msgid ""
 "{} tiles - {} in another place, {} removed, {} merged, {} new empty ones"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1809
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1667
 #, c++-format
 msgctxt "editor"
 msgid "Used by {} levels - {} of them are changed with the tile set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1811
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1669
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -13859,14 +13862,14 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1813
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1671
 msgctxt "editor"
 msgid ""
 "So the tile set itself can't be changed, saving it as a new tile set changes "
 "only this level and leaves the others as they are"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1815
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1673
 msgctxt "editor"
 msgid ""
 "Levels are looked for in the episodes and next to this level, levels "
@@ -13874,24 +13877,24 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Label of the name of the tile set saved as a new one in the Rearrange Tile Set dialog
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1820
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1678
 msgctxt "editor"
 msgid "New name"
 msgstr ""
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1826
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1684
 msgctxt "editor"
 msgid "Save as New Tile Set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1837
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1695
 #, c++-format
 msgctxt "editor"
 msgid "A tile set \"{}\" exists already"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1866
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1724
 #, c++-format
 msgctxt "editor"
 msgid "The level uses the new tile set \"{}\" now"
@@ -13899,25 +13902,25 @@ msgstr ""
 
 #. TRANSLATORS: Button in the Rearrange Tile Set dialog, saves the tile set itself and the levels that use it
 #. TRANSLATORS: Title of the question before the tile set and its levels are saved, and its button that confirms it
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1869
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1888
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1895
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1727
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1746
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1753
 msgctxt "editor"
 msgid "Change the Tile Set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1876
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1903
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1734
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1761
 msgctxt "editor"
 msgid "Levels of the game use the tile set, it can only be saved as a new one"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1887
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1745
 msgctxt "editor"
 msgid "These levels are open in another editor, close them there first:"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1892
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1750
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -13925,45 +13928,45 @@ msgid ""
 "are kept as .bak files."
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1893
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1751
 msgctxt "editor"
 msgid "This can't be undone, the history of changes of this level is cleared."
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1895
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1753
 msgctxt "editor"
 msgid "Change It"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1915
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1773
 msgctxt "editor"
 msgid "List the files changing the tile set would write, nothing is written"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1920
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1778
 msgctxt "editor"
 msgid ""
 "Put back the tile set and its levels as they were before they were last "
 "written over, from their .bak files"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1934
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1792
 msgctxt "editor"
 msgid "The tile set of the level has a name that can't be saved"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1939
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1797
 msgctxt "editor"
 msgid "The tile set of the level can't be read"
 msgstr ""
 
 #. TRANSLATORS: Title of the progress dialog while the levels that use the tile set are searched for
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1953
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1811
 msgctxt "editor"
 msgid "Looking for Levels of the Tile Set"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1994
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1852
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -13972,13 +13975,13 @@ msgid ""
 "instead:"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1995
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:2000
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1853
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1858
 msgctxt "editor"
 msgid "Tiles Can't Be Added"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1999
+#: Sources/Jazz2/Editor/Shell/TileSetLayoutDialog.cpp:1857
 msgctxt "editor"
 msgid ""
 "These levels use the tile set and are open in another editor, close them "
@@ -14018,7 +14021,7 @@ msgstr ""
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:491
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:683
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1211
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:872
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1070
 msgctxt "editor"
 msgid "A level can't have more extra tile sets"
 msgstr ""
@@ -14257,7 +14260,7 @@ msgid "Tiles of this level"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1128
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:869
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1067
 msgctxt "editor"
 msgid ""
 "The level can't refer to so many tiles, it has 65536 tile IDs for all of its "
@@ -14270,7 +14273,7 @@ msgid "A tile set can't have more tiles"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Shell/TileSetsDialog.cpp:1299
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:875
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1073
 msgctxt "editor"
 msgid ""
 "The level takes only a part of this tile set, let it take the tiles up to "
@@ -15870,15 +15873,15 @@ msgid "Show it powered up"
 msgstr ""
 
 #. TRANSLATORS: Name of a material of terrain made by hand without a name of its own, {} is its number
-#: Sources/Jazz2/Editor/Smart/TerrainMaterials.cpp:2347
-#: Sources/Jazz2/Editor/Smart/TerrainMaterials.cpp:2416
+#: Sources/Jazz2/Editor/Smart/TerrainMaterials.cpp:2858
+#: Sources/Jazz2/Editor/Smart/TerrainMaterials.cpp:2927
 #, c++-format
 msgctxt "editor"
 msgid "Material {}"
 msgstr ""
 
 #. TRANSLATORS: Name of a material of terrain found in the tile set, {} is its number
-#: Sources/Jazz2/Editor/Smart/TerrainMaterials.cpp:2413
+#: Sources/Jazz2/Editor/Smart/TerrainMaterials.cpp:2924
 #, c++-format
 msgctxt "editor"
 msgid "Found {}"
@@ -15963,7 +15966,7 @@ msgid "Change Event"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Tools/EventTools.cpp:1112
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:916
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:920
 msgctxt "editor"
 msgid "The area is too large, only a part of it was filled"
 msgstr ""
@@ -16131,7 +16134,7 @@ msgstr ""
 #. TRANSLATORS: Toggle in the toolbar, the path is a smooth curve through its points
 #. TRANSLATORS: Toggle in the menu of a node of terrain, the outline goes through it in a curve
 #: Sources/Jazz2/Editor/Tools/PathTool.cpp:205
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1352
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1581
 msgctxt "editor"
 msgid "Smooth"
 msgstr ""
@@ -16189,7 +16192,7 @@ msgid "Line"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Tools/ShapeTool.cpp:287
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1843
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2148
 msgctxt "editor"
 msgid "Ellipse"
 msgstr ""
@@ -16209,8 +16212,8 @@ msgstr ""
 #. TRANSLATORS: Toggle in the toolbar, short for painting only the tiles that are empty
 #. TRANSLATORS: Toggle in the toolbar, short for filling only the tiles that are empty
 #: Sources/Jazz2/Editor/Tools/ShapeTool.cpp:295
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:853
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:939
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:857
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:943
 msgctxt "editor"
 msgid "Only empty"
 msgstr ""
@@ -16280,10 +16283,15 @@ msgstr ""
 #. TRANSLATORS: Graphics of an edge of terrain, chosen by its direction, or always those of the surface, of a wall, of a ceiling, or none
 #. TRANSLATORS: Material of terrain, the one of the ground that is beside the new shape
 #: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:101
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1884
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1899
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2202
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2217
 msgctxt "editor"
 msgid "Automatic"
+msgstr ""
+
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:102
+msgctxt "editor"
+msgid "Surface"
 msgstr ""
 
 #: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:103
@@ -16297,190 +16305,229 @@ msgid "No Edge"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after terrain was changed by dragging a part of it
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:541
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:571
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:583
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:769
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1048
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1071
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1276
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1360
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1373
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1410
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1877
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1915
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1932
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1972
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1980
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1988
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1996
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2004
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:658
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:688
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:700
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:960
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1245
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1268
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1505
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1589
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1602
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1639
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2195
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2233
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2250
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2290
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2298
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2306
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2314
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2322
 msgctxt "editor"
 msgid "Change terrain"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after shapes of terrain were sliced along a line
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:715
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:892
 msgctxt "editor"
 msgid "Slice terrain"
 msgstr ""
 
+#. TRANSLATORS: Name of an undo step in the history, after terrain was erased with a brush
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:900
+msgctxt "editor"
+msgid "Erase terrain"
+msgstr ""
+
 #. TRANSLATORS: Name of an undo step in the history, after a shape was cut out of terrain
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:745
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1041
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:936
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1238
 msgctxt "editor"
 msgid "Cut out terrain"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after new terrain was drawn
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:757
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1429
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:948
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1658
 msgctxt "editor"
 msgid "Draw terrain"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after a corner of terrain was rounded
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:795
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:993
 msgctxt "editor"
 msgid "Round corner"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after a whole shape of terrain was moved
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:806
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1004
 msgctxt "editor"
 msgid "Move terrain"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:904
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1101
 msgctxt "editor"
 msgid "Click at least three points around the shape first"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:904
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1101
 msgctxt "editor"
 msgid "Click at least two points of the surface first"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:908
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1291
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1105
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1520
 msgctxt "editor"
 msgid "There's no terrain to cut there, or its shape is too tangled"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:911
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1295
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1827
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1108
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1524
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2132
 msgctxt "editor"
 msgid ""
 "No ground was found in the tile set, lay only its tiles as they are instead"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after a shape of terrain was removed
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:958
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1155
 msgctxt "editor"
 msgid "Remove terrain"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:989
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1186
 msgctxt "editor"
 msgid "The shapes are too tangled to be joined"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1003
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1031
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1200
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1228
 msgctxt "editor"
 msgid "The shape doesn't touch any other one"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after shapes of terrain were joined into one
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1011
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1208
 msgctxt "editor"
 msgid "Join terrain"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1031
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1228
 msgctxt "editor"
 msgid "The shapes are too tangled to be cut"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1050
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1060
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1247
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1257
 msgctxt "editor"
 msgid "A line has two points at least, a shape three"
 msgstr ""
 
 #. TRANSLATORS: Message of the terrain tool while a gamepad is used, {0} and {1} are names of its buttons
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1105
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1308
 #, c++-format
 msgctxt "editor"
 msgid "Place points of the terrain by {0} first, {1} then lays it"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1106
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1309
 msgctxt "editor"
 msgid "Click points of the terrain first, the right button then lays it"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1153
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1370
 msgctxt "editor"
 msgid "There's no corner to round there"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1288
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1517
 msgctxt "editor"
 msgid "Drag all the way across terrain to slice it"
 msgstr ""
 
 #. TRANSLATORS: Command in the menu of a node of terrain
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1354
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1583
 msgctxt "editor"
 msgid "Remove Node"
 msgstr ""
 
 #. TRANSLATORS: Command in the menu of an edge of terrain
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1359
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1588
 msgctxt "editor"
 msgid "Add Node"
 msgstr ""
 
 #. TRANSLATORS: Submenu with the graphics an edge of terrain has
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1367
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1596
 msgctxt "editor"
 msgid "Edge"
 msgstr ""
 
 #. TRANSLATORS: Command in the menu of terrain, its shape and all others it touches become a single one
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1396
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1625
 msgctxt "editor"
 msgid "Join with Others"
 msgstr ""
 
 #. TRANSLATORS: Command in the menu of terrain, its shape is taken away from all others it overlaps, and is gone too
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1398
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1627
 msgctxt "editor"
 msgid "Cut Out of Others"
 msgstr ""
 
 #. TRANSLATORS: Command in the menu of terrain, its shape is drawn over the others it overlaps
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1400
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1629
 msgctxt "editor"
 msgid "Bring to Front"
 msgstr ""
 
 #. TRANSLATORS: Command in the menu of terrain, a copy of its shape is added next to it
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1415
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1644
 msgctxt "editor"
 msgid "Duplicate"
 msgstr ""
 
 #. TRANSLATORS: Command in the menu of terrain, what was there before it comes back
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1435
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1664
 msgctxt "editor"
 msgid "Remove Terrain"
 msgstr ""
 
+#. TRANSLATORS: Shown beside the pointer while terrain is drawn or changed, how many more tiles the level would have
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1865
+#, c++-format
+msgctxt "editor"
+msgid "+{} new tile"
+msgid_plural "+{} new tiles"
+msgstr[0] ""
+msgstr[1] ""
+
+#. TRANSLATORS: Shown beside the pointer while terrain is drawn or changed, how many fewer tiles the level would have
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1868
+#, c++-format
+msgctxt "editor"
+msgid "{} tile fewer"
+msgid_plural "{} tiles fewer"
+msgstr[0] ""
+msgstr[1] ""
+
+#. TRANSLATORS: Shown beside the pointer while terrain is drawn or changed, the level would have as many tiles as now
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1871
+msgctxt "editor"
+msgid "No new tiles"
+msgstr ""
+
+#. TRANSLATORS: Hint of the terrain tool while there are too few points to finish, "Right" is the right mouse button, {0} to {2} are names of keys
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2011
+#, c++-format
+msgctxt "editor"
+msgid ""
+"Click: corner - drag: curve - {0}: corner of a tile - {1}: 45 degrees - "
+"Right or {2}: cancel"
+msgstr ""
+
 #. TRANSLATORS: Hint of the terrain tool, "Right" is the right mouse button, {0} to {2} are names of keys
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1721
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2015
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16489,7 +16536,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Hint of the terrain tool, "Right" is the right mouse button, {0} to {2} are names of keys
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1724
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2018
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16498,7 +16545,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Hint of the terrain tool, {0} and {1} are names of keys
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1728
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2022
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16506,8 +16553,13 @@ msgid ""
 "45 degrees"
 msgstr ""
 
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2025
+msgctxt "editor"
+msgid "Drag over terrain to erase it"
+msgstr ""
+
 #. TRANSLATORS: Hint of the terrain tool while a shape is selected, "Right" is the right mouse button, {0} and {1} are names of keys
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1732
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2029
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16516,33 +16568,42 @@ msgid ""
 "more"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1735
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2032
 msgctxt "editor"
 msgid "Drag a corner of terrain to round it"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1738
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2035
 msgctxt "editor"
 msgid "Drag to cut a shape out of terrain"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1738
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2035
 msgctxt "editor"
 msgid "Click to start a shape that is cut out of terrain"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1741
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2038
 msgctxt "editor"
 msgid "Drag to draw a shape, or drag a point or an edge of one"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1743
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2040
 msgctxt "editor"
 msgid "Click to start terrain, or click on one to change it"
 msgstr ""
 
+#. TRANSLATORS: Hint of the terrain tool while a gamepad is used and there are too few points to finish, {0} to {2} are names of its buttons
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2048
+#, c++-format
+msgctxt "editor"
+msgid ""
+"{0}: corner - hold {0} and move: curve - {1}: cancel - {2}: remove last "
+"point - D-pad: corners of tiles"
+msgstr ""
+
 #. TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} to {2} are names of its buttons
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1750
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2051
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16551,7 +16612,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} and {1} are names of its buttons
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1754
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2055
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16559,15 +16620,22 @@ msgid ""
 "of tiles"
 msgstr ""
 
+#. TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} and {1} are names of its buttons
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2059
+#, c++-format
+msgctxt "editor"
+msgid "Hold {0} and move over terrain to erase it - {1}: cancel"
+msgstr ""
+
 #. TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} is the name of a button
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1758
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2063
 #, c++-format
 msgctxt "editor"
 msgid "Hold {0} on a corner of terrain and move to round it"
 msgstr ""
 
 #. TRANSLATORS: Hint of the terrain tool while a gamepad is used and a shape is selected, {0} to {2} are names of its buttons
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1762
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2067
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16576,14 +16644,14 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} and {1} are names of its buttons
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1766
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2071
 #, c++-format
 msgctxt "editor"
 msgid "Hold {0} and move to draw a shape - {1}: undo - D-pad: corners of tiles"
 msgstr ""
 
 #. TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} and {1} are names of its buttons
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1769
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2074
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16591,95 +16659,137 @@ msgid ""
 "of tiles"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1841
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2146
 msgctxt "editor"
 msgid "Draw"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1841
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2146
 msgctxt "editor"
 msgid "Draws a shape point by point"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1842
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2147
 msgctxt "editor"
 msgid "Drags a rectangle, its points can be moved later"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1843
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2148
 msgctxt "editor"
 msgid "Drags an ellipse, its points can be moved later"
 msgstr ""
 
 #. TRANSLATORS: Way the terrain tool works, a corner of terrain is dragged to make it round
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1845
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2150
 msgctxt "editor"
 msgid "Round"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1845
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2150
 msgctxt "editor"
 msgid "Rounds the corner that is dragged"
 msgstr ""
 
 #. TRANSLATORS: Way the terrain tool works, a line dragged across terrain makes two shapes of it
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1847
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2152
 msgctxt "editor"
 msgid "Slice"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1847
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2152
 msgctxt "editor"
 msgid "Slices shapes along the line that is dragged across them"
 msgstr ""
 
+#. TRANSLATORS: Way the terrain tool works, a round brush takes terrain away where it's dragged
+#. TRANSLATORS: Names of undo steps in the history, after the brush erased or painted tiles
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2154
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:627
+msgctxt "editor"
+msgid "Erase"
+msgstr ""
+
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2154
+msgctxt "editor"
+msgid "Erases terrain where a round brush is dragged over it"
+msgstr ""
+
 #. TRANSLATORS: Label of the choice of how the terrain tool draws a new shape
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1850
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1076
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1086
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1091
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1100
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1110
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1156
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1207
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1229
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1241
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2157
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1185
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1195
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1200
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1209
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1219
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1244
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1250
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1292
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1343
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1365
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1377
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1398
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1416
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1421
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1429
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1467
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1469
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1575
 msgctxt "editor"
 msgid "Draws"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1860
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2162
+msgctxt "editor"
+msgid "How many pixels wide the brush that erases terrain is"
+msgstr ""
+
+#. TRANSLATORS: Toggle of the terrain tool, points are put where the tiles of the tile set fit along the edges of the terrain
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2167
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1402
+msgctxt "editor"
+msgid "Fit to Tiles"
+msgstr ""
+
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2167
+msgctxt "editor"
+msgid ""
+"Puts points where the tiles of the tile set fit along the edges, so straight "
+"edges need nearly no new tiles - for new shapes, cutouts and everything that "
+"is moved"
+msgstr ""
+
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2178
 msgctxt "editor"
 msgid "Ground inside of the outline - changes the selected one too"
 msgstr ""
 
 #. TRANSLATORS: What the terrain tool lays, a shape that is taken away from the terrain that's there, as a cave
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1862
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2180
 msgctxt "editor"
 msgid "Cutout"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1862
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2180
 msgctxt "editor"
 msgid ""
 "Takes the inside of the outline away from the terrain that's there, to make "
 "caves and holes"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1863
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2181
 msgctxt "editor"
 msgid ""
 "Ground below the line, down to the ground that's there - changes the "
 "selected one too"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1864
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2182
 msgctxt "editor"
 msgid ""
 "Ground above the line, its surface faces down - changes the selected one too"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1865
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2183
 msgctxt "editor"
 msgid ""
 "A floating strip of ground below the line, as thick as the depth - changes "
@@ -16687,46 +16797,50 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Label of the choice of what a line of terrain lays
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1868
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1087
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1090
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1111
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1161
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1165
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1168
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1208
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1236
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2186
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1196
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1199
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1220
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1235
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1297
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1301
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1304
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1344
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1372
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1422
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1430
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1450
 msgctxt "editor"
 msgid "Lays"
 msgstr ""
 
 #. TRANSLATORS: Label of the choice of the graphics terrain is drawn with
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1880
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2198
 msgctxt "editor"
 msgid "Material"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1880
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2198
 msgctxt "editor"
 msgid ""
 "What the terrain is drawn with, found by how the levels use the tile set - "
 "changes the selected one too"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1892
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2210
 msgctxt "editor"
 msgid "Of this level"
 msgstr ""
 
 #. TRANSLATORS: Label of the choice of how exactly terrain is drawn, less detail needs fewer tiles
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1922
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1099
-#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1105
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2240
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1208
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1214
 msgctxt "editor"
 msgid "Detail"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1922
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2240
 msgctxt "editor"
 msgid ""
 "How exactly the terrain follows its outline - with less of it, tiles that "
@@ -16735,13 +16849,13 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Item of the Detail menu of the terrain tool, all terrain of the level is drawn again with the detail chosen above
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1942
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2260
 msgctxt "editor"
 msgid "Use for All Terrain"
 msgstr ""
 
 #. TRANSLATORS: Shown in the Detail menu of the terrain tool, how many tiles the level has because of its terrain
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1962
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2280
 #, c++-format
 msgctxt "editor"
 msgid "{} tile made for terrain"
@@ -16749,33 +16863,39 @@ msgid_plural "{} tiles made for terrain"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1968
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2286
 msgctxt "editor"
 msgid ""
 "How deep the ground below a line goes at most in tiles, how thick a band is"
 msgstr ""
 
 #. TRANSLATORS: Label of how high the bumps along the top of the ground and along ceilings are, in pixels
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1976
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2294
 msgctxt "editor"
 msgid "Bumps"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1976
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2294
 msgctxt "editor"
 msgid ""
 "How many pixels the ground and the ceilings go up and down at random, so "
 "they aren't so flat - changes the selected one too"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1984
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2302
 msgctxt "editor"
 msgid ""
 "How many plants and other things of the material stand on the ground and "
 "hang from ceilings in percent, at random - changes the selected one too"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:1992
+#. TRANSLATORS: Label of how softly the graphics along the edges of terrain go over into its inside
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2310
+msgctxt "editor"
+msgid "Blending"
+msgstr ""
+
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2310
 msgctxt "editor"
 msgid ""
 "How softly the parts of the ground go over into each other, and grass runs "
@@ -16783,31 +16903,32 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Toggle of the terrain tool, no tiles are made for the terrain, only tiles of the tile set are laid
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2001
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2319
+#: Sources/Jazz2/Tests/Editor/ToolTests.cpp:1586
 msgctxt "editor"
 msgid "Existing Tiles"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2001
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2319
 msgctxt "editor"
 msgid ""
 "Lays only tiles of the tile set that follow the outline the closest, instead "
 "of making tiles for it - changes the selected one too"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2014
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2078
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2332
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2370
 msgctxt "editor"
 msgid "Select the ground to make terrain of first"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after terrain was made of the selected ground to change it by its outline
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2111
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2400
 msgctxt "editor"
 msgid "Make terrain"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2113
+#: Sources/Jazz2/Editor/Tools/TerrainTool.cpp:2402
 msgctxt "editor"
 msgid "The ground can be changed by its outline now, with the Terrain tool"
 msgstr ""
@@ -16825,43 +16946,37 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: The modifier the tiles are painted with, as the tiles of the stamp have it
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:348
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:352
 msgctxt "editor"
 msgid "As they are"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:351
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:355
 msgctxt "editor"
 msgid "Invisible"
 msgstr ""
 
 #. TRANSLATORS: The modifier of tiles whose rows of pixels are drawn wavily, as if seen through heat
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:353
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:357
 msgctxt "editor"
 msgid "Heat"
 msgstr ""
 
 #. TRANSLATORS: Toggle in the toolbar, short for changing only the modifier of the tiles painted over
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:358
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:362
 msgctxt "editor"
 msgid "Only modifier"
 msgstr ""
 
-#. TRANSLATORS: Names of undo steps in the history, after the brush erased or painted tiles
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:623
-msgctxt "editor"
-msgid "Erase"
-msgstr ""
-
 #. TRANSLATORS: Hint of the brush tool, {} is the name of a key
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:723
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:727
 #, c++-format
 msgctxt "editor"
 msgid "Click or drag to erase tiles - {}+drag: a straight line"
 msgstr ""
 
 #. TRANSLATORS: Hint of the brush tool, {} is the name of a key
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:728
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:732
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16870,7 +16985,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Hint of the brush tool, {} is the name of a key
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:731
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:735
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16878,62 +16993,62 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Names of undo steps in the history, after the rectangle tool erased or filled a rectangle of tiles
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:785
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:789
 msgctxt "editor"
 msgid "Erase rectangle"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:785
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:789
 msgctxt "editor"
 msgid "Fill rectangle"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:845
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:849
 msgctxt "editor"
 msgid "Drag to fill a rectangle, right-drag to erase one"
 msgstr ""
 
 #. TRANSLATORS: Names of undo steps in the history, after the fill tool erased or filled an area of tiles, "Fill" in the same verb form as "Erase"
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:883
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:887
 msgctxt "editor"
 msgid "Erase area"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:931
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:935
 msgctxt "editor"
 msgid "Click to fill an area of the same tiles, right-click to erase it"
 msgstr ""
 
 #. TRANSLATORS: Toggle in the toolbar, short for going on across the edges of a layer that repeats
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:947
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:951
 msgctxt "editor"
 msgid "Across edges"
 msgstr ""
 
 #. TRANSLATORS: Toggle in the toolbar, short for taking tiles flipped as the same tiles
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:949
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:953
 msgctxt "editor"
 msgid "Flipped too"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1035
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1039
 msgctxt "editor"
 msgid "Click to pick a tile, drag to pick an area"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1174
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1178
 msgctxt "editor"
 msgid "Tiles can't be moved out of the layer"
 msgstr ""
 
 #. TRANSLATORS: Name of an undo step in the history, after selected tiles were moved
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1183
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1187
 msgctxt "editor"
 msgid "Move Tiles"
 msgstr ""
 
 #. TRANSLATORS: Hint of the select tool, {} is the name of a key
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1393
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1397
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16942,7 +17057,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Hint of the magic wand tool, {0} and {1} are names of keys
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1434
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1438
 #, c++-format
 msgctxt "editor"
 msgid ""
@@ -16951,12 +17066,12 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Toggle in the toolbar, short for the magic wand selecting all such tiles of the layer
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1440
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1444
 msgctxt "editor"
 msgid "Whole layer"
 msgstr ""
 
-#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1498
+#: Sources/Jazz2/Editor/Tools/TileTools.cpp:1502
 msgctxt "editor"
 msgid "Drag to move the view"
 msgstr ""
@@ -17397,26 +17512,26 @@ msgid "Measure: Jumps Stop at Solid Tiles"
 msgstr ""
 
 #. TRANSLATORS: Debug message in the console when a level is loaded, {} is level name
-#: Sources/Jazz2/LevelHandler.cpp:369
+#: Sources/Jazz2/LevelHandler.cpp:370
 #, c++-format
 msgid "Level \"{}\" initialized"
 msgstr ""
 
 #. TRANSLATORS: Reply to the /help command in the console, followed by a link to the website
 #. TRANSLATORS: Link to website under header text in About section
-#: Sources/Jazz2/LevelHandler.cpp:1727
+#: Sources/Jazz2/LevelHandler.cpp:1742
 #: Sources/Jazz2/UI/Menu/AboutSection.cpp:246
 msgid "For more information, visit the official website:"
 msgstr ""
 
 #. TRANSLATORS: Debug message in the console when a level is restored from a saved state, {} is level name
-#: Sources/Jazz2/LevelHandler.cpp:3434
+#: Sources/Jazz2/LevelHandler.cpp:3475
 #, c++-format
 msgid "Level \"{}\" restored"
 msgstr ""
 
-#: Sources/Jazz2/LevelHandler.cpp:4731
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5045
+#: Sources/Jazz2/LevelHandler.cpp:4772
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5163
 msgid "Cheats are not allowed in current context"
 msgstr ""
 
@@ -17435,7 +17550,7 @@ msgid "Score"
 msgstr ""
 
 #. TRANSLATORS: Label of the control points in the HUD in Domination, short for "control points"
-#: Sources/Jazz2/Multiplayer/GameModes/DominationMode.cpp:217
+#: Sources/Jazz2/Multiplayer/GameModes/DominationMode.cpp:231
 msgid "CPs:"
 msgstr ""
 
@@ -17532,7 +17647,7 @@ msgid "Find exit!"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /admin command, {} is a list of rights that isn't translated, or * for all of them, keep /admin logout as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4414
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4439
 #, c++-format
 msgid ""
 "You are an admin of this server with rights \"{}\", type /admin logout to "
@@ -17540,66 +17655,66 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /admin logout command
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4424
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4449
 msgid "You aren't an admin of this server"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console if a player typed something after the /admin command, keep /admin as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4429
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4454
 msgid "Type only /admin, you'll be asked for the password then"
 msgstr ""
 
 #. TRANSLATORS: Message in the console after a successful login, {} is a list of rights that isn't translated, or * for all of them
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4442
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4467
 #, c++-format
 msgid "You are an admin of this server now, your rights are \"{}\""
 msgstr ""
 
 #. TRANSLATORS: Message in the console after the /admin logout command, keep /admin as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4453
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4478
 msgid "You aren't an admin of this server anymore, type /admin to log in again"
 msgstr ""
 
 #. TRANSLATORS: Message in the console before a password is typed
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4459
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4484
 msgid ""
 "Type the admin password and press Enter, only stars are shown instead of it"
 msgstr ""
 
 #. TRANSLATORS: Message in the console if the password is too long or there isn't enough memory
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4463
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4488
 msgid "This password can't be used"
 msgstr ""
 
 #. TRANSLATORS: Message in the console after a wrong password of an admin was typed
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4472
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4497
 msgid "Invalid admin password"
 msgstr ""
 
 #. TRANSLATORS: Message in the console if a password of an admin was typed too many times
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4478
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4503
 msgid "Too many attempts to log in, try it again in a minute"
 msgstr ""
 
 #. TRANSLATORS: Message in the console if somebody changed rights of the player, {} is a list of rights that isn't translated, or * for all of them
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4484
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4509
 #, c++-format
 msgid "Your admin rights were changed to \"{}\""
 msgstr ""
 
 #. TRANSLATORS: Message in the console if somebody took all admin rights from the player
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4487
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4512
 msgid "Your admin rights were removed"
 msgstr ""
 
 #. TRANSLATORS: Warning in the console if the password of an admin was changed on the server, keep /admin as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4783
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4880
 msgid ""
 "Your saved admin password isn't valid anymore, type /admin to log in again"
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer when the pre-game phase of a round starts, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4936
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5054
 msgid ""
 "\n"
 "\n"
@@ -17607,7 +17722,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer when a player reaches the target points of the whole playlist, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4939
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5057
 #, c++-format
 msgid ""
 "\n"
@@ -17616,7 +17731,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players when the overtime starts, {} is the score that wins it, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4942
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5060
 #, c++-format
 msgid ""
 "\n"
@@ -17625,7 +17740,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer when players were moved between teams to even them out, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4945
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5063
 msgid ""
 "\n"
 "\n"
@@ -17633,7 +17748,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Capture the Flag, first {} is player name, second {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4948
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5066
 #, c++-format
 msgid ""
 "\n"
@@ -17642,7 +17757,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Capture the Flag when the flag carrier dies or leaves, which returns the flag to its base, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4951
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5069
 #, c++-format
 msgid ""
 "\n"
@@ -17651,7 +17766,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Capture the Flag, both {} are team color names in English (Blue, Red, Green or Yellow), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4954
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5072
 #, c++-format
 msgid ""
 "\n"
@@ -17660,7 +17775,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in a multiplayer race when the first player finishes, first {} is player name, second {} is number of seconds left for the others, keep the line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4957
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5075
 #, c++-format
 msgid ""
 "\n"
@@ -17670,7 +17785,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in a multiplayer race, first {} is player name, second {} is the finishing position as a number followed by the dot (e.g. "2." for second), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4960
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5078
 #, c++-format
 msgid ""
 "\n"
@@ -17679,7 +17794,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer at the end of a round, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4963
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5081
 #, c++-format
 msgid ""
 "\n"
@@ -17688,7 +17803,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer at the end of a round in team game modes, {} is the team color name in English (Blue, Red, Green or Yellow), keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4966
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5084
 #, c++-format
 msgid ""
 "\n"
@@ -17697,7 +17812,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players when the time limit runs out and nobody won yet, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4969
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5087
 msgid ""
 "\n"
 "\n"
@@ -17705,7 +17820,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in multiplayer when the time runs out in team game modes and no team leads, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4972
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5090
 msgid ""
 "\n"
 "\n"
@@ -17713,8 +17828,8 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Domination when a team captured a control point, first {} is the team color name in English (Blue, Red, Green or Yellow), second {} is the name of the control point, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4976
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4980
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5094
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5098
 #, c++-format
 msgid ""
 "\n"
@@ -17723,13 +17838,13 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Default name of a control point in Domination, {} is its number
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4979
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5097
 #, c++-format
 msgid "Control Point {}"
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when a player took the flag, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4984
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5102
 #, c++-format
 msgid ""
 "\n"
@@ -17738,7 +17853,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when the flag carrier ran out of time, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4987
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5105
 #, c++-format
 msgid ""
 "\n"
@@ -17747,7 +17862,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when an injured carrier passed the flag, first {} is name of the carrier, second {} name of the teammate, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4990
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5108
 #, c++-format
 msgid ""
 "\n"
@@ -17756,7 +17871,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when the flag was delivered, first {} is player name, second {} is number of points, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4993
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5111
 #, c++-format
 msgid ""
 "\n"
@@ -17765,7 +17880,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Flag Run when a player stole the flag, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4996
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5114
 #, c++-format
 msgid ""
 "\n"
@@ -17774,7 +17889,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Head Hunters when gems were delivered, first {} is player name, second {} is number of gems, third {} is number of points, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:4999
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5117
 #, c++-format
 msgid ""
 "\n"
@@ -17783,7 +17898,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Last Rabbit Standing modes when a player lost all lives, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5002
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5120
 #, c++-format
 msgid ""
 "\n"
@@ -17792,18 +17907,18 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in Last Rabbit Standing modes when a player didn't roast anybody for 2 minutes, first {} is player name, the others are tile coordinates of the player
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5005
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5123
 #, c++-format
 msgid "*** {} is currently at position {}, {}"
 msgstr ""
 
 #. TRANSLATORS: Chat message in Pestilence when no zombie roasted anybody for 2 minutes and a random player becomes a zombie
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5008
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5126
 msgid "*** No kills by zombies for 2 minutes means random new zombie"
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Pestilence when the last human was infected, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5011
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5129
 #, c++-format
 msgid ""
 "\n"
@@ -17812,7 +17927,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Pestilence when a player was infected, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5014
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5132
 #, c++-format
 msgid ""
 "\n"
@@ -17821,18 +17936,18 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in Jailbreak when the jails open
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5017
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5135
 msgid "*** All prisoners have been released"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in Jailbreak when all enemies are jailed, {} is the team color name in English (Blue, Red, Green or Yellow)
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5020
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5138
 #, c++-format
 msgid "*** {} Team scored a point"
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Roast Tag when the player holding the ring roasted nobody for too long, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5023
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5141
 #, c++-format
 msgid ""
 "\n"
@@ -17841,7 +17956,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message shown to all players in Roast Tag when a player takes the ring, {} is player name, keep the leading line breaks
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5026
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5144
 #, c++-format
 msgid ""
 "\n"
@@ -17850,7 +17965,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Alert in multiplayer, shown to a player who was moved to spectate mode for inactivity
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5030
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5148
 msgid ""
 "\n"
 "\n"
@@ -17858,14 +17973,14 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer, shown to a player who was moved to spectate mode for inactivity, "Fire" is the name of the action
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5033
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5151
 msgid ""
 "You were idle for too long, so you are spectating now. Hold Fire or choose "
 "\"Join Game\" in the pause menu to play again."
 msgstr ""
 
 #. TRANSLATORS: Alert in multiplayer, shown to a player who can only spectate because the level needs scripts, which are disabled in the options
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5036
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5154
 msgid ""
 "\n"
 "\n"
@@ -17873,202 +17988,202 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer, shown to a player who can only spectate because the level needs scripts
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5039
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5157
 msgid ""
 "This level requires scripting, which is disabled in your options. You can "
 "only spectate until a level without a script is played."
 msgstr ""
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5041
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5159
 msgid ""
 "You have already finished the race, you can play again in the next round"
 msgstr ""
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5043
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5161
 msgid "You cannot join the game right now"
 msgstr ""
 
 #. TRANSLATORS: Message in the console after the player changed team, {} is the team color name in English (Blue, Red, Green or Yellow)
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5048
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5166
 #, c++-format
 msgid "You joined the {} team"
 msgstr ""
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5050
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5168
 msgid "Cannot change team right now"
 msgstr ""
 
 #. TRANSLATORS: Help for the /team command in the console, keep the command and the words in <> as they are
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5053
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5171
 msgid "Usage: /team <blue|red|green|yellow|auto>"
 msgstr ""
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5055
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5173
 msgid "Teams are only used in team game modes"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /balance command of a server admin
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5058
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5176
 msgid "Teams rebalanced"
 msgstr ""
 
 #. TRANSLATORS: Help for the /setteam command in the console, keep the command and the team names as they are, <player#> stands for the player number
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5061
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5179
 msgid "Usage: /setteam <player#> <blue|red|green|yellow>"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /setteam command of a server admin, first {} is player number, second {} is the team color name in English (Blue, Red, Green or Yellow)
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5064
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5182
 #, c++-format
 msgid "Player {} moved to the {} team"
 msgstr ""
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5066
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5184
 msgid "Player not found"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /set teamcount command of a server admin, {} is the maximum number of teams
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5069
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5187
 #, c++-format
 msgid "Value out of range (2-{})"
 msgstr ""
 
 #. TRANSLATORS: Help for the /focus command in the console, keep the command, "#" and "off" as they are, <#player|name|off> stands for the player number or name
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5072
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5190
 msgid "Usage: /focus <#player|name|off>"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin locked the camera of all spectators onto a player, {} is player name
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5075
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5193
 #, c++-format
 msgid "An admin locked the camera of all spectators onto {}"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin released the camera of the spectators
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5078
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5196
 msgid "Spectators can watch anyone again"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the player all spectators watched left the game, {} is player name
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5081
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5199
 #, c++-format
 msgid "{} left the game, spectators can watch anyone again"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /focus command of a server admin, {} is player name
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5084
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5202
 #, c++-format
 msgid "{} is not in the game, spectators can only watch players"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to a command that only some admins can use
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5087
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5205
 msgid "You aren't allowed to use this command"
 msgstr ""
 
 #. TRANSLATORS: Message in the console an admin sent only to this player, first {} is name of the admin, second {} is the message, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5090
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5208
 #, c++-format
 msgid "\f[c:#907060]{} (only to you):\f[/c] {}"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console if an admin doesn't let the player write messages, {} is the time left (e.g. "1h 30m")
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5095
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5213
 msgid "You aren't allowed to write messages here"
 msgstr ""
 
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5095
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5213
 #, c++-format
 msgid "You aren't allowed to write messages here for another {}"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5101
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5219
 msgid ""
 "Poll started to \f[c:#777777]restart playlist\f[/c], type \f[c:#587050]/"
 "yes\f[/c] to vote"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5104
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5222
 msgid ""
 "Poll started to \f[c:#777777]reset points\f[/c], type \f[c:#587050]/yes\f[/"
 "c] to vote"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer, keep /yes and \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5107
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5225
 msgid ""
 "Poll started to \f[c:#777777]skip current level\f[/c], type \f[c:#587050]/"
 "yes\f[/c] to vote"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /vote command in multiplayer, {} is number of seconds
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5110
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5228
 #, c++-format
 msgid "Another poll is already active, please wait {} seconds"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /vote command in multiplayer, {} is the poll type the player typed
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5113
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5231
 #, c++-format
 msgid "Unsupported poll type \"{}\""
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when an admin cancelled the poll
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5116
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5234
 msgid "Active poll has been cancelled"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5119
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5237
 msgid "Successfully voted"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5122
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5240
 msgid "Already voted"
 msgstr ""
 
 #. TRANSLATORS: Reply in the console to the /yes command in multiplayer
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5125
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5243
 msgid "No poll is active"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the poll passed
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5128
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5246
 msgid "Poll accepted, the majority of players voted yes"
 msgstr ""
 
 #. TRANSLATORS: Message in the console of all players in multiplayer when the poll didn't pass
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5131
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:5249
 msgid "Not enough votes to pass the poll"
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer, {} is player name, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6128
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7697
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6251
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7830
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] disconnected"
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer, {} is player name, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6632
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7694
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:6755
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7827
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] connected"
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer when a player is killed by another player, first {} is victim name, second {} is attacker name, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7717
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:12559
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7869
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:12768
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] was roasted by \f[c:#d0705d]{}\f[/c]"
 msgstr ""
 
 #. TRANSLATORS: Message in the console in multiplayer when a player is killed by an enemy or a hazard (not by another player), {} is player name, keep \f[...] formatting as it is
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7721
-#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:12591
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:7873
+#: Sources/Jazz2/Multiplayer/MpLevelHandler.cpp:12800
 #, c++-format
 msgid "\f[c:#d0705d]{}\f[/c] was roasted by environment"
 msgstr ""
@@ -18104,7 +18219,7 @@ msgstr ""
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:229
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:249
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:304
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:307
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:103
 msgctxt "admin"
 msgid "Apply"
@@ -18118,19 +18233,19 @@ msgid "Discard"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/AdminPanel.cpp:229
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:308
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:311
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:207
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:271
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:395
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:279
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:131
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:633
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:666
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:180
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:44
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:294
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:319
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:387
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:649
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:656
 msgctxt "admin"
 msgid "Cancel"
 msgstr ""
@@ -18150,19 +18265,19 @@ msgid "Apply Changes"
 msgstr ""
 
 #. TRANSLATORS: The option was removed from the configuration, {} is the value that is used instead
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:277
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:279
 msgctxt "admin"
 msgid "Removed"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:277
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:279
 #, c++-format
 msgctxt "admin"
 msgid "{} (not set anymore)"
 msgstr ""
 
 #. TRANSLATORS: Page of the administration panel
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:281
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:283
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:57
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:34
 msgctxt "admin"
@@ -18170,13 +18285,13 @@ msgid "Playlist"
 msgstr ""
 
 #. TRANSLATORS: Page of the administration panel with messages the server shows by itself
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:281
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:283
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:34
 msgctxt "admin"
 msgid "Announcements"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:283
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:285
 #, c++-format
 msgctxt "admin"
 msgid "{} round"
@@ -18184,7 +18299,7 @@ msgid_plural "{} rounds"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:283
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:285
 #, c++-format
 msgctxt "admin"
 msgid "{} message"
@@ -18192,20 +18307,20 @@ msgid_plural "{} messages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:291
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:294
 msgctxt "admin"
 msgid ""
 "Somebody else changed the highlighted ones meanwhile, your changes will "
 "replace theirs."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:294
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:297
 msgctxt "admin"
 msgid "Some of them are used only after the server is restarted."
 msgstr ""
 
 #. TRANSLATORS: Notice before the playlist from an included file is written into the main one for the first time
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:299
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:302
 #, c++-format
 msgctxt "admin"
 msgid ""
@@ -18213,7 +18328,7 @@ msgid ""
 "file, later changes of the included one won't be used."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:317
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:320
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:205
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:269
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:263
@@ -18221,12 +18336,12 @@ msgctxt "admin"
 msgid "The changes were saved"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:322
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:325
 msgctxt "admin"
 msgid "Restart the Round?"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:322
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:325
 msgctxt "admin"
 msgid ""
 "The rules of the running round were changed too. They're used from the next "
@@ -18234,98 +18349,98 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Buttons that control the running round
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:323
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:326
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:58
 msgctxt "admin"
 msgid "Restart"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:324
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:327
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:58
 msgctxt "admin"
 msgid "The round was restarted"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:377
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:401
 msgctxt "admin"
 msgid "The archive can't be sent to the server"
 msgstr ""
 
 #. TRANSLATORS: Message after the size of the interface was changed, {} is number of percents
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:507
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:531
 #, c++-format
 msgctxt "admin"
 msgid "Interface size: {}%"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:513
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:537
 msgctxt "admin"
 msgid "This is too large to be sent to the server"
 msgstr ""
 
 #. TRANSLATORS: Messages after an action of an admin that couldn't be done
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:537
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:561
 msgctxt "admin"
 msgid "You don't have the right to do this"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:538
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:562
 msgctxt "admin"
 msgid "It isn't there anymore"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:539
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:563
 msgctxt "admin"
 msgid "What was entered isn't valid"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:540
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:564
 msgctxt "admin"
 msgid "This would affect you too"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:541
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:565
 msgctxt "admin"
 msgid "This would affect an admin with rights you don't have"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:542
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:566
 msgctxt "admin"
 msgid "There's already one with this name"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:543
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:567
 msgctxt "admin"
 msgid ""
 "Somebody else changed the same thing meanwhile, check it and apply it again"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:544
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:568
 msgctxt "admin"
 msgid "One of its levels is being played right now"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:545
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:569
 msgctxt "admin"
 msgid "Another level pack is being uploaded, installed or removed"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:546
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:570
 msgctxt "admin"
 msgid "Another admin cancelled it"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:547
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:571
 msgctxt "admin"
 msgid ""
 "The configuration file can't be changed, the reason is in the log of the "
 "server"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:548
+#: Sources/Jazz2/UI/Administration/AdminPanel.cpp:572
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:82
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:222
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:166
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:168
 msgctxt "admin"
 msgid "This isn't possible right now"
 msgstr ""
@@ -18356,7 +18471,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:64
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:64
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:80
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:520
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:527
 msgctxt "admin"
 msgid "Edit..."
 msgstr ""
@@ -18370,6 +18485,7 @@ msgstr ""
 
 #. TRANSLATORS: Question in a window, {} is name of a player or an ID
 #. TRANSLATORS: Question in a window, {} is name of a group
+#. TRANSLATORS: Button that removes a mutator (script) from the list in the configuration, unticking it only disables it
 #. TRANSLATORS: Question in a window, {} is name of a saved playlist
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:54
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:299
@@ -18379,14 +18495,15 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:65
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:66
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:174
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:627
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:660
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:763
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:97
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:287
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:304
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:83
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:523
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:573
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:575
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:530
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:580
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:582
 msgctxt "admin"
 msgid "Remove"
 msgstr ""
@@ -18465,8 +18582,8 @@ msgstr ""
 #. TRANSLATORS: Options of a server in the administration panel, each with a short name and an explanation, keep {PlayerName} and \\n as they are
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:173
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:539
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:110
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:637
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:111
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:644
 msgctxt "admin"
 msgid "Name"
 msgstr ""
@@ -18482,7 +18599,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:188
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:255
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:237
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:620
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:653
 msgctxt "admin"
 msgid "Save"
 msgstr ""
@@ -18581,8 +18698,9 @@ msgid "Copied"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/AdminsPage.cpp:324
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:673
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:500
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:706
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:768
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:507
 msgctxt "admin"
 msgid "Close"
 msgstr ""
@@ -18704,7 +18822,7 @@ msgid "In {}: {}"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:226
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:687
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:694
 msgctxt "admin"
 msgid "Something in it isn't valid, the server ignores it"
 msgstr ""
@@ -18816,7 +18934,7 @@ msgid "In the middle of the screen, not in the chat"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/AnnouncementsPage.cpp:342
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:638
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:645
 msgctxt "admin"
 msgid "OK"
 msgstr ""
@@ -18848,6 +18966,7 @@ msgstr ""
 
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:48
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:42
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:727
 #: Sources/Jazz2/UI/Administration/OptionsPage.cpp:42
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:73
 msgctxt "admin"
@@ -18867,6 +18986,7 @@ msgstr ""
 #: Sources/Jazz2/UI/Administration/BansPage.cpp:148
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:87
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:52
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:746
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:204
 msgctxt "admin"
 msgid "Nothing was found"
@@ -19022,13 +19142,14 @@ msgstr ""
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:87
 #: Sources/Jazz2/UI/Administration/LogPage.cpp:52
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:746
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:204
 msgctxt "admin"
 msgid "Loading..."
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/LevelPicker.cpp:113
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:139
 msgctxt "admin"
 msgid "Game mode"
 msgstr ""
@@ -19110,377 +19231,377 @@ msgstr ""
 
 #. TRANSLATORS: Groups of server options in the administration panel
 #. TRANSLATORS: Labels of the state of the server in the administration panel
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:61
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:62
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:49
 msgctxt "admin"
 msgid "Server"
 msgstr ""
 
 #. TRANSLATORS: Page of the administration panel
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:62
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:63
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:56
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:34
 msgctxt "admin"
 msgid "Players"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:63
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:64
 msgctxt "admin"
 msgid "Rounds"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:64
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:65
 msgctxt "admin"
 msgid "Winning and Lives"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:65
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:66
 msgctxt "admin"
 msgid "Fighting"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:66
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:67
 msgctxt "admin"
 msgid "Teams"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:67
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:68
 msgctxt "admin"
 msgid "Flags and Gems"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:68
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:69
 msgctxt "admin"
 msgid "Webhook"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:79
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:80
 msgctxt "admin"
 msgid "Yes"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:79
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:80
 msgctxt "admin"
 msgid "No"
 msgstr ""
 
 #. TRANSLATORS: Events that are posted to a webhook, e.g. a Discord channel
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:85
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:86
 msgctxt "admin"
 msgid "Server started or stopped"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:86
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:87
 msgctxt "admin"
 msgid "Player joined"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:87
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:88
 msgctxt "admin"
 msgid "Player left"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:88
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:89
 msgctxt "admin"
 msgid "Player was kicked or banned"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:89
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:90
 msgctxt "admin"
 msgid "Level changed"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:90
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:91
 msgctxt "admin"
 msgid "Round started"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:91
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:92
 msgctxt "admin"
 msgid "Round ended"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:92
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:93
 msgctxt "admin"
 msgid "Championship ended"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:93
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:94
 msgctxt "admin"
 msgid "Chat messages"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:94
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:95
 msgctxt "admin"
 msgid "Player was roasted"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:95
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:96
 msgctxt "admin"
 msgid "Player finished a lap"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:96
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:97
 msgctxt "admin"
 msgid "Flag was captured"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:110
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:111
 msgctxt "admin"
 msgid "Shown in the list of servers, {PlayerName} is replaced by your name"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:111
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:112
 msgctxt "admin"
 msgid "Welcome message"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:111
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:112
 msgctxt "admin"
 msgid "Shown to players when they join, \\n starts a new line"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:112
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:113
 msgctxt "admin"
 msgid "Private"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:112
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:113
 msgctxt "admin"
 msgid ""
 "A private server isn't in the public list of servers, players from the "
 "internet have to know its address"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:113
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:114
 msgctxt "admin"
 msgid "Visible on the local network"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:113
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:114
 msgctxt "admin"
 msgid ""
 "Players on the same network see the server in the list, even if it's private"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:114
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:115
 msgctxt "admin"
 msgid "Password"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:114
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:115
 msgctxt "admin"
 msgid "Players have to know it to join"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:115
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:116
 msgctxt "admin"
 msgid "Most players"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:116
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:117
 msgctxt "admin"
 msgid "Fewest players"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:116
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:117
 msgctxt "admin"
 msgid "A round doesn't start without them"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:117
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:118
 msgctxt "admin"
 msgid "Port"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:117
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:118
 msgctxt "admin"
 msgid "UDP port of the server"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:118
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:119
 msgctxt "admin"
 msgid "WebSocket port"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:118
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:119
 msgctxt "admin"
 msgid "For players in a web browser, 0 turns it off"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:119
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:120
 msgctxt "admin"
 msgid "TLS certificate"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:119
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:120
 msgctxt "admin"
 msgid "Path to the certificate for secure WebSocket connections"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:120
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:121
 msgctxt "admin"
 msgid "TLS private key"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:120
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:121
 msgctxt "admin"
 msgid "Path to the private key for secure WebSocket connections"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:121
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:122
 msgctxt "admin"
 msgid "Public addresses"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:121
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:122
 msgctxt "admin"
 msgid ""
 "Shown in the list of servers instead of the found ones, separated by commas"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:122
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
 msgctxt "admin"
 msgid "Characters"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:122
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
 msgctxt "admin"
 msgid "Characters players can choose"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
 msgctxt "admin"
 msgid "Join a running round"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:123
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
 msgctxt "admin"
 msgid "Otherwise players who join wait for the next round"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
 msgctxt "admin"
 msgid "Wait after joining"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:124
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
 msgctxt "admin"
 msgid ""
 "Seconds in which a player who joins a running round can't move nor shoot"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
 msgctxt "admin"
 msgid "Time to reconnect"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:125
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
 msgctxt "admin"
 msgid ""
 "Seconds in which a disconnected player can come back and go on where they "
 "were"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
 msgctxt "admin"
 msgid "Idle players spectate after"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:126
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
 msgctxt "admin"
 msgid "Seconds without any input, the player can come back at any time"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
 msgctxt "admin"
 msgid "Idle players are kicked after"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:127
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
 msgctxt "admin"
 msgid "Seconds without any input"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:225
 msgctxt "admin"
 msgid "Spectating"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:128
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
 msgctxt "admin"
 msgid "Players can watch the others instead of playing"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
 msgctxt "admin"
 msgid "Free camera"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:129
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
 msgctxt "admin"
 msgid "Spectators can look around the whole level"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
 msgctxt "admin"
 msgid "Discord is required"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:130
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
 msgctxt "admin"
 msgid "Only players with running Discord can join"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
 msgctxt "admin"
 msgid "Download levels from the server"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:131
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
 msgctxt "admin"
 msgid "Players who don't have a level get it from the server"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
 msgctxt "admin"
 msgid "Largest uploaded level pack"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:132
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
 msgctxt "admin"
 msgid "Megabytes, 0 doesn't let admins upload level packs"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
 msgctxt "admin"
 msgid "Kick players without scripts"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:133
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
 msgctxt "admin"
 msgid ""
 "Otherwise players whose game can't run scripts only watch levels with a "
 "script"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
 msgctxt "admin"
 msgid "Cheats"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:134
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
 msgctxt "admin"
 msgid "Admins can use them in any game mode, other players only in Cooperation"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
 msgctxt "admin"
 msgid "Check of cheating"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:135
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
 msgctxt "admin"
 msgid ""
 "Basic - only what is impossible\n"
@@ -19488,497 +19609,570 @@ msgid ""
 "Strict - everything, but honest players can be suspected by mistake"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
 msgctxt "admin"
 msgid "Kick cheaters"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:136
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
 msgctxt "admin"
 msgid ""
 "Otherwise players who move in an impossible way are only reported to admins"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
 msgctxt "admin"
 msgid "Ban of cheaters"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:137
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:138
 msgctxt "admin"
 msgid ""
 "Seconds in which a player kicked for cheating twice within an hour can't "
 "come back, 0 turns it off"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:139
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:140
 msgctxt "admin"
-msgid "Playlist in random order"
+msgid "Mutators"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:140
 msgctxt "admin"
-msgid "Reforged gameplay"
+msgid ""
+"Scripts that run in every level, a round of the playlist can add or leave "
+"out some of them"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/OptionForm.cpp:141
+msgctxt "admin"
+msgid "Playlist in random order"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:142
+msgctxt "admin"
+msgid "Reforged gameplay"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:143
 msgctxt "admin"
 msgid "Ledge climbing"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:141
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:143
 msgctxt "admin"
 msgid "Follows the reforged gameplay if it isn't set"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:142
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:144
 msgctxt "admin"
 msgid "Time limit"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:142
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:144
 msgctxt "admin"
 msgid "Seconds, 0 for no limit"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:143
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
 msgctxt "admin"
 msgid "Time before the round"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:143
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
 msgctxt "admin"
 msgid "Seconds before the countdown"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:144
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:146
 msgctxt "admin"
 msgid "Overtime"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:144
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:146
 msgctxt "admin"
 msgid ""
 "Seconds, in Race it's the time the others get to finish, -1 lets the game "
 "mode decide"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
 msgctxt "admin"
 msgid "Points to win the championship"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:145
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
 msgctxt "admin"
 msgid ""
 "A player gets at most 20 points in a round, 0 turns the championship off"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:146
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
 msgctxt "admin"
 msgid "Minimap"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
 msgctxt "admin"
 msgid "Larger view"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:147
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
 msgctxt "admin"
 msgid "Players with a large enough display see more of the level"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:150
 msgctxt "admin"
 msgid "Score to win"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:148
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:150
 msgctxt "admin"
 msgid ""
 "Kills, or points in modes that count them, with elimination it's the number "
 "of lives"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:149
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
 msgctxt "admin"
 msgid "Laps to win"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:150
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
 msgctxt "admin"
 msgid "Treasure to win"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:150
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
 msgctxt "admin"
 msgid "0 chooses it by how much there is in the level"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:153
 msgctxt "admin"
 msgid "Elimination"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:151
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:153
 msgctxt "admin"
 msgid "Every player has a limited number of lives, the last one standing wins"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:152
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
 msgctxt "admin"
 msgid "Lives of a player"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:153
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
 msgctxt "admin"
 msgid "Lives of a team"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:156
 msgctxt "admin"
 msgid "Team players with lives"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:154
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:156
 msgctxt "admin"
 msgid "How many players of a team can have lives at once"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:157
 msgctxt "admin"
 msgid "Late players can play"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:155
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:157
 msgctxt "admin"
 msgid ""
 "Otherwise players who join a running round are out, or zombies in Pestilence"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:156
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
 msgctxt "admin"
 msgid "Health"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:156
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
 msgctxt "admin"
 msgid "-1 lets the game mode decide"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:157
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
 msgctxt "admin"
 msgid "Invulnerable after spawning"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:157
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
 msgctxt "admin"
 msgid "Seconds in which nobody can hurt the player"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:160
 msgctxt "admin"
 msgid "Amplified damage"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:158
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:160
 msgctxt "admin"
 msgid "Every shot takes one more heart"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
 msgctxt "admin"
 msgid "Players bump into each other"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:159
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
 msgctxt "admin"
 msgid "Otherwise they pass through each other"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:160
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
 msgctxt "admin"
 msgid "Players can stand on others"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
 msgctxt "admin"
 msgid "Own deaths cost a point"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:161
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
 msgctxt "admin"
 msgid "Also on spikes or by an enemy"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:164
 msgctxt "admin"
 msgid "Own death takes a team point"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:162
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:164
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
 msgctxt "admin"
 msgid "Otherwise the other teams get one"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:163
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
 msgctxt "admin"
 msgid "Killing a teammate takes a team point"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:164
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
 msgctxt "admin"
 msgid "Number of teams"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:167
 msgctxt "admin"
 msgid "Balance teams"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:165
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:167
 msgctxt "admin"
 msgid "Players are moved to another team when the teams become uneven"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:168
 msgctxt "admin"
 msgid "Allowed difference of teams"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:166
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:168
 msgctxt "admin"
 msgid "How many more players a team can have before the teams are balanced"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:167
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
 msgctxt "admin"
 msgid "Players choose their team"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:168
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
 msgctxt "admin"
 msgid "Friendly fire"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:168
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
 msgctxt "admin"
 msgid "Players of the same team can hurt each other"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:171
 msgctxt "admin"
 msgid "Team colors"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:169
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:171
 msgctxt "admin"
 msgid "Players have the color of their team"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
 msgctxt "admin"
 msgid "All teams start over"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:170
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
 msgctxt "admin"
 msgid ""
 "After a capture in Death Capture The Flag, or a point in Jailbreak, "
 "otherwise only the losing ones"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:171
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
 msgctxt "admin"
 msgid "Pass to teammates"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:171
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
 msgctxt "admin"
 msgid ""
 "An injured player passes the flag or the gems to a nearby teammate with full "
 "health"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
 msgctxt "admin"
 msgid "Flag can't be taken after spawning"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:172
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
 msgctxt "admin"
 msgid "Seconds"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
 msgctxt "admin"
 msgid "Extra dropped gems"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:173
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
 msgctxt "admin"
 msgid "How many gems a roasted player drops on top of the carried ones"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
 msgctxt "admin"
 msgid "Gems go to the attacker"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:174
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
 msgctxt "admin"
 msgid "Dropped gems go straight to the player who roasted the other one"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:177
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:345
 #: Sources/Jazz2/UI/Administration/PanelParts.cpp:361
 msgctxt "admin"
 msgid "Address"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:175
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:177
 msgctxt "admin"
 msgid "Events are posted there, e.g. into a Discord channel"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:176
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:178
 msgctxt "admin"
 msgid "Events"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:221
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:223
 msgid "Unknown"
 msgstr ""
 
 #. TRANSLATORS: Meanings of a number in options of a server
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:230
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:232
 msgctxt "admin"
 msgid "No limit"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:233
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:235
 msgctxt "admin"
 msgid "Never"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:236
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:239
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:238
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:241
 msgctxt "admin"
 msgid "Turned off"
 msgstr ""
 
 #. TRANSLATORS: How strictly players are checked for cheating
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:243
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:245
 msgctxt "admin"
 msgid "Basic"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:243
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:245
 msgctxt "admin"
 msgid "Balanced"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:243
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:245
 msgctxt "admin"
 msgid "Strict"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:246
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:248
 msgctxt "admin"
 msgid "By the level"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:249
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:292
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:251
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:294
 msgctxt "admin"
 msgid "By the game mode"
 msgstr ""
 
 #. TRANSLATORS: Units shown after a number in options of a server, the number isn't a part of the text
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:262
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:264
 msgctxt "admin"
 msgid "second"
 msgid_plural "seconds"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:265
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:267
 msgctxt "admin"
 msgid "MB"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:268
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:270
 msgctxt "admin"
 msgid "player"
 msgid_plural "players"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:272
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:274
 msgctxt "admin"
 msgid "heart"
 msgid_plural "hearts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:275
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:277
 msgctxt "admin"
 msgid "gem"
 msgid_plural "gems"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:283
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:285
 msgctxt "admin"
 msgid "New one"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:283
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:285
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:347
 msgctxt "admin"
 msgid "None"
 msgstr ""
 
 #. TRANSLATORS: Number of events that are posted to a webhook
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:322
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:324
 #, c++-format
 msgctxt "admin"
 msgid "{} of {}"
 msgstr ""
 
+#. TRANSLATORS: A mutator of the server that doesn't run in a round of the playlist, {} is its name
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:342
+#, c++-format
+msgctxt "admin"
+msgid "without {}"
+msgstr ""
+
 #. TRANSLATORS: Whether a password or an address of a webhook is set, its value is never shown
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:376
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:401
 msgctxt "admin"
 msgid "Set"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:376
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:401
 msgctxt "admin"
 msgid "Not set"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:379
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:419
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:404
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:421
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:45
 msgctxt "admin"
 msgid "Change..."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:507
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:532
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:540
 msgctxt "admin"
 msgid "Choose..."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:531
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:564
 msgctxt "admin"
 msgid "This isn't a valid address"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/OptionForm.cpp:616
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:649
 msgctxt "admin"
 msgid "New value"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:732
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:533
+msgctxt "admin"
+msgid "Select All"
+msgstr ""
+
+#. TRANSLATORS: Button that unticks everything in the list
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:734
+msgctxt "admin"
+msgid "Select None"
+msgstr ""
+
+#. TRANSLATORS: Shown in place of the list of mutators (scripts), "Mutators" is name of a directory
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:748
+msgctxt "admin"
+msgid ""
+"There are no mutators, copy them into the directory \"Mutators\" of the "
+"content or install a level pack with them"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:765
+msgctxt "admin"
+msgid "Removes the mutator from the list, untick it only to disable it"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:895
+msgctxt "admin"
+msgid "The server doesn't have this mutator"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:980
+msgctxt "admin"
+msgid "Too many mutators are chosen"
+msgstr ""
+
+#. TRANSLATORS: State of a mutator (script) chosen in the options of the server, in a list for one round of the playlist
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:1064
+msgctxt "admin"
+msgid "Runs in every round"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:1064
+msgctxt "admin"
+msgid "Disabled in this round"
+msgstr ""
+
+#. TRANSLATORS: State of a mutator (script) that is in the list of the server, but doesn't run
+#: Sources/Jazz2/UI/Administration/OptionForm.cpp:1067
+msgctxt "admin"
+msgid "Disabled"
 msgstr ""
 
 #. TRANSLATORS: Page of the administration panel with options of the server
@@ -20018,7 +20212,7 @@ msgid "{} (private)"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/OverviewPage.cpp:52
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:415
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:417
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:41
 msgctxt "admin"
 msgid "Level"
@@ -20194,7 +20388,7 @@ msgstr ""
 #. TRANSLATORS: Archive with a level pack on the server, {} are its name and size
 #. TRANSLATORS: Saved playlist, {} are its name and number of its rounds
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:220
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:557
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:564
 #, c++-format
 msgctxt "admin"
 msgid "{} ({})"
@@ -20303,12 +20497,18 @@ msgstr ""
 #. TRANSLATORS: Mark of a level pack when one of its levels is being played
 #. TRANSLATORS: Mark of the entry of the playlist that is being played
 #: Sources/Jazz2/UI/Administration/PacksPage.cpp:335
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:677
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:684
 msgctxt "admin"
 msgid "Playing"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PacksPage.cpp:341
+#. TRANSLATORS: A level pack without levels, only with scripts the server can run in any level
+#: Sources/Jazz2/UI/Administration/PacksPage.cpp:342
+msgctxt "admin"
+msgid "only mutators"
+msgstr ""
+
+#: Sources/Jazz2/UI/Administration/PacksPage.cpp:342
 #, c++-format
 msgctxt "admin"
 msgid "{} level"
@@ -20316,7 +20516,7 @@ msgid_plural "{} levels"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Administration/PacksPage.cpp:343
+#: Sources/Jazz2/UI/Administration/PacksPage.cpp:344
 #, c++-format
 msgctxt "admin"
 msgid "{} episode"
@@ -20325,7 +20525,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: How many entries of the playlist use a level pack
-#: Sources/Jazz2/UI/Administration/PacksPage.cpp:347
+#: Sources/Jazz2/UI/Administration/PacksPage.cpp:348
 #, c++-format
 msgctxt "admin"
 msgid "{} round of the playlist"
@@ -20333,13 +20533,13 @@ msgid_plural "{} rounds of the playlist"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Administration/PacksPage.cpp:350
+#: Sources/Jazz2/UI/Administration/PacksPage.cpp:351
 msgctxt "admin"
 msgid "with scripts"
 msgstr ""
 
 #. TRANSLATORS: Levels of a level pack need files that are neither in the pack nor in the game, {} is their number
-#: Sources/Jazz2/UI/Administration/PacksPage.cpp:357
+#: Sources/Jazz2/UI/Administration/PacksPage.cpp:358
 #, c++-format
 msgctxt "admin"
 msgid "{} file is missing"
@@ -20615,7 +20815,7 @@ msgid "Nobody is here"
 msgstr ""
 
 #: Sources/Jazz2/UI/Administration/PlayersPage.cpp:81
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:90
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:92
 msgctxt "admin"
 msgid "More"
 msgstr ""
@@ -20693,7 +20893,7 @@ msgstr ""
 
 #. TRANSLATORS: Button that shows rules of a round to an admin who can't change them
 #: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:82
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:520
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:527
 msgctxt "admin"
 msgid "Details..."
 msgstr ""
@@ -20709,145 +20909,140 @@ msgid "Move down"
 msgstr ""
 
 #. TRANSLATORS: Titles of a window, {} is number of entries of the playlist
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:393
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:395
 #, c++-format
 msgctxt "admin"
 msgid "Round {}"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:393
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:395
 #, c++-format
 msgctxt "admin"
 msgid "{} rounds"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:410
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:412
 msgctxt "admin"
 msgid ""
 "Somebody else changed the playlist meanwhile, close this window and choose "
 "the round again"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:430
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:432
 msgctxt "admin"
 msgid "What isn't set here is taken from the options of the server"
 msgstr ""
 
 #. TRANSLATORS: Shows also options the current game mode doesn't use
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:432
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:434
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:73
 msgctxt "admin"
 msgid "Show all"
 msgstr ""
 
 #. TRANSLATORS: Several rounds are edited at once and each has another value of the option
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:479
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:486
 msgctxt "admin"
 msgid "not the same"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:497
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:504
 msgctxt "admin"
 msgid "Use the value of the server"
 msgstr ""
 
 #. TRANSLATORS: Items in the menu of an entry of the playlist
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:519
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:526
 msgctxt "admin"
 msgid "Play Now"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:522
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:529
 msgctxt "admin"
 msgid "Duplicate"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:526
-msgctxt "admin"
-msgid "Select All"
-msgstr ""
-
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:546
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:553
 msgctxt "admin"
 msgid "Apply the changes of the playlist first"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:549
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:556
 #: Sources/Jazz2/UI/Administration/RoundPage.cpp:60
 msgctxt "admin"
 msgid "The round begins"
 msgstr ""
 
 #. TRANSLATORS: What can be done with a saved playlist
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:567
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:574
 msgctxt "admin"
 msgid "Use Instead of This One"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:568
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:575
 msgctxt "admin"
 msgid "Add to the End"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:570
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:577
 msgctxt "admin"
 msgid "Rename..."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:570
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:577
 msgctxt "admin"
 msgid "Rename"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:571
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:578
 msgctxt "admin"
 msgid "The playlist was renamed"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:575
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:582
 #, c++-format
 msgctxt "admin"
 msgid "Remove the saved playlist \"{}\"?"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:576
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:583
 msgctxt "admin"
 msgid "The playlist was removed"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:586
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:593
 msgctxt "admin"
 msgid "Save This One As..."
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:587
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:625
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:594
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:632
 msgctxt "admin"
 msgid "Save Playlist"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:622
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:629
 msgctxt "admin"
 msgid "The playlist was saved"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:625
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:632
 #, c++-format
 msgctxt "admin"
 msgid "Replace the saved playlist \"{}\"?"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:625
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:632
 msgctxt "admin"
 msgid "Replace"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:641
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:648
 msgctxt "admin"
 msgid "This name can't be used"
 msgstr ""
 
-#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:685
+#: Sources/Jazz2/UI/Administration/PlaylistPage.cpp:692
 msgctxt "admin"
 msgid "This level doesn't exist, it will be skipped"
 msgstr ""
@@ -21078,13 +21273,13 @@ msgid "Character Colors"
 msgstr ""
 
 #. TRANSLATORS: Menu item in Options > User Profile > Character Colors section, {} is number of the local player
-#: Sources/Jazz2/UI/Menu/CharacterColorsSection.cpp:45
+#: Sources/Jazz2/UI/Menu/CharacterColorsSection.cpp:46
 #, c++-format
 msgid "Player {}"
 msgstr ""
 
 #. TRANSLATORS: Shown below the first player in Options > User Profile > Character Colors section, its colors are also used in online games
-#: Sources/Jazz2/UI/Menu/CharacterColorsSection.cpp:49
+#: Sources/Jazz2/UI/Menu/CharacterColorsSection.cpp:50
 msgid "also online"
 msgstr ""
 
@@ -21816,35 +22011,45 @@ msgid_plural "{} episodes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:187
+#. TRANSLATORS: Details of a level pack, mutators are scripts a server can run in any level
+#. TRANSLATORS: Details of a level pack in the Level Packs section, mutators are scripts a server can run in any level
+#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:190
+#: Sources/Jazz2/UI/Menu/LevelPacksSection.cpp:290
+#, c++-format
+msgid "{} mutator"
+msgid_plural "{} mutators"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:193
 #, c++-format
 msgid "{:.1f} MB"
 msgstr ""
 
 #. TRANSLATORS: Warning in the details of a level pack, some files its levels need aren't there
-#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:193
+#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:199
 #, c++-format
 msgid "Missing: {}"
 msgstr ""
 
-#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:195
+#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:201
 #, c++-format
 msgid "Missing: {} and {} more"
 msgstr ""
 
 #. TRANSLATORS: Item in the details of a level pack that starts an episode of it
-#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:224
+#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:230
 #, c++-format
 msgid "Play episode \"{}\""
 msgstr ""
 
 #. TRANSLATORS: Item in the details of a level pack after it was selected once, to confirm the removal
-#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:233
+#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:239
 msgid "Press again to remove the pack"
 msgstr ""
 
 #. TRANSLATORS: Item in the details of a level pack that removes it
-#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:235
+#: Sources/Jazz2/UI/Menu/LevelPackDetailSection.cpp:241
 msgid "Remove pack"
 msgstr ""
 
@@ -22189,7 +22394,7 @@ msgstr ""
 #. TRANSLATORS: Column header in the multiplayer scoreboard (amount of treasure collected), keep it short
 #. TRANSLATORS: Column header in the final standings shown at the end of a multiplayer round (amount of treasure collected), keep it short
 #: Sources/Jazz2/UI/Menu/ScoreboardSection.cpp:144
-#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1337
+#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1346
 msgid "Treasure"
 msgstr ""
 
@@ -22406,22 +22611,22 @@ msgid "Joining the game"
 msgstr ""
 
 #. TRANSLATORS: Column header in the final standings shown at the end of a multiplayer round (race finishing time), keep it short
-#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1334
+#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1343
 msgid "Time"
 msgstr ""
 
 #. TRANSLATORS: Column header in the final standings shown at the end of a multiplayer round (number of kills), keep it short
-#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1339
+#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1348
 msgid "Kills"
 msgstr ""
 
 #. TRANSLATORS: Title of the results board shown at the end of a multiplayer round
-#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1386
+#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1395
 msgid "Final standings"
 msgstr ""
 
 #. TRANSLATORS: Row of a team in the final standings shown at the end of a multiplayer round, {} is the team color name in English (Blue, Red, Green or Yellow)
-#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1402
+#: Sources/Jazz2/UI/Multiplayer/MpHUD.cpp:1411
 #, c++-format
 msgid "{} team"
 msgstr ""
@@ -22455,47 +22660,47 @@ msgid "Close ({})"
 msgstr ""
 
 #. TRANSLATORS: Name of a place in the file dialog, the whole computer with all its drives and folders
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:757
 #: Sources/Jazz2/UI/Windows/Dialogs.cpp:759
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:761
 msgctxt "editor"
 msgid "Computer"
 msgstr ""
 
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:790
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:792
 msgctxt "editor"
 msgid "Files here can't be changed"
 msgstr ""
 
 #. TRANSLATORS: Tooltip of the path box of the file dialog, {} is the name of a key
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:811
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:813
 #, c++-format
 msgctxt "editor"
 msgid "Type a path and press {} to go there"
 msgstr ""
 
 #. TRANSLATORS: Check box at the bottom of the file dialog, lists also files and folders the system hides
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:887
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:889
 msgctxt "editor"
 msgid "Show hidden files"
 msgstr ""
 
 #. TRANSLATORS: Label next to a special value selected in a file dialog, such as the end of the episode instead of the next level
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1206
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1208
 msgctxt "editor"
 msgid "Value"
 msgstr ""
 
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1306
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1308
 msgctxt "editor"
 msgid "There is no such folder"
 msgstr ""
 
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1314
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1316
 msgctxt "editor"
 msgid "The file has to be in one of the places above"
 msgstr ""
 
-#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1347
+#: Sources/Jazz2/UI/Windows/Dialogs.cpp:1349
 msgctxt "editor"
 msgid "The name can't contain slashes or colons"
 msgstr ""
@@ -22532,12 +22737,12 @@ msgctxt "editor"
 msgid "Delete the character before"
 msgstr ""
 
-#: Sources/Jazz2/UI/Windows/Widgets.cpp:720
+#: Sources/Jazz2/UI/Windows/Widgets.cpp:727
 msgctxt "editor"
 msgid "Drag to resize"
 msgstr ""
 
-#: Sources/Main.cpp:1252
+#: Sources/Main.cpp:1254
 msgid ""
 "\f[c:#704a4a]Cannot open the level in the editor!\f[/c]\n"
 "\n"
@@ -22546,7 +22751,7 @@ msgid ""
 "are accessible and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:1328 Sources/Main.cpp:1414 Sources/Main.cpp:1962
+#: Sources/Main.cpp:1330 Sources/Main.cpp:1416 Sources/Main.cpp:1964
 msgid ""
 "\f[c:#704a4a]Cannot load specified level!\f[/c]\n"
 "\n"
@@ -22555,7 +22760,7 @@ msgid ""
 "are accessible and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:1513
+#: Sources/Main.cpp:1515
 msgid ""
 "\f[c:#704a4a]Cannot resume saved state!\f[/c]\n"
 "\n"
@@ -22565,11 +22770,11 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Default name of a multiplayer server created without a name, shown in the server list
-#: Sources/Main.cpp:1894
+#: Sources/Main.cpp:1896
 msgid "Untitled server"
 msgstr ""
 
-#: Sources/Main.cpp:2071
+#: Sources/Main.cpp:2073
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22577,7 +22782,7 @@ msgid ""
 "Invalid parameter specified."
 msgstr ""
 
-#: Sources/Main.cpp:2072
+#: Sources/Main.cpp:2074
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22585,7 +22790,7 @@ msgid ""
 "Your client version is not compatible with the server."
 msgstr ""
 
-#: Sources/Main.cpp:2073
+#: Sources/Main.cpp:2075
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22593,7 +22798,7 @@ msgid ""
 "The client was rejected due to malformed communication protocol."
 msgstr ""
 
-#: Sources/Main.cpp:2074
+#: Sources/Main.cpp:2076
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22602,7 +22807,7 @@ msgid ""
 "One of the reasons may be connecting to an unsecured WebSocket."
 msgstr ""
 
-#: Sources/Main.cpp:2075
+#: Sources/Main.cpp:2077
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22611,7 +22816,7 @@ msgid ""
 "Contact server administrators for more information."
 msgstr ""
 
-#: Sources/Main.cpp:2076
+#: Sources/Main.cpp:2078
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22619,7 +22824,7 @@ msgid ""
 "Invalid password specified."
 msgstr ""
 
-#: Sources/Main.cpp:2077
+#: Sources/Main.cpp:2079
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22628,7 +22833,7 @@ msgid ""
 "Please check your profile and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:2078
+#: Sources/Main.cpp:2080
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22637,7 +22842,7 @@ msgid ""
 "Contact server administrators for more information."
 msgstr ""
 
-#: Sources/Main.cpp:2079
+#: Sources/Main.cpp:2081
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22646,7 +22851,7 @@ msgid ""
 "Contact server administrators for more information."
 msgstr ""
 
-#: Sources/Main.cpp:2080
+#: Sources/Main.cpp:2082
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22655,7 +22860,7 @@ msgid ""
 "Please try it later."
 msgstr ""
 
-#: Sources/Main.cpp:2081
+#: Sources/Main.cpp:2083
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22664,7 +22869,7 @@ msgid ""
 "Please try again in a few seconds."
 msgstr ""
 
-#: Sources/Main.cpp:2082
+#: Sources/Main.cpp:2084
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22673,7 +22878,7 @@ msgid ""
 "Please try it later."
 msgstr ""
 
-#: Sources/Main.cpp:2083
+#: Sources/Main.cpp:2085
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22682,7 +22887,7 @@ msgid ""
 "Please try it again later."
 msgstr ""
 
-#: Sources/Main.cpp:2084
+#: Sources/Main.cpp:2086
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22691,7 +22896,7 @@ msgid ""
 "Please try it again later."
 msgstr ""
 
-#: Sources/Main.cpp:2085
+#: Sources/Main.cpp:2087
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22700,7 +22905,7 @@ msgid ""
 "Please check your client version and try it again in a minute."
 msgstr ""
 
-#: Sources/Main.cpp:2086
+#: Sources/Main.cpp:2088
 msgid ""
 "\f[c:#704a4a]Connection has been lost!\f[/c]\n"
 "\n"
@@ -22709,7 +22914,7 @@ msgid ""
 "check your network connection."
 msgstr ""
 
-#: Sources/Main.cpp:2087
+#: Sources/Main.cpp:2089
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22717,7 +22922,7 @@ msgid ""
 "The server is not responding for connection request."
 msgstr ""
 
-#: Sources/Main.cpp:2088
+#: Sources/Main.cpp:2090
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22726,7 +22931,7 @@ msgid ""
 "Contact server administrators for more information."
 msgstr ""
 
-#: Sources/Main.cpp:2089
+#: Sources/Main.cpp:2091
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22735,7 +22940,7 @@ msgid ""
 "Contact server administrators for more information."
 msgstr ""
 
-#: Sources/Main.cpp:2090
+#: Sources/Main.cpp:2092
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22743,7 +22948,7 @@ msgid ""
 "Cheating detected."
 msgstr ""
 
-#: Sources/Main.cpp:2091
+#: Sources/Main.cpp:2093
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22752,7 +22957,7 @@ msgid ""
 "Please download the required files and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:2092
+#: Sources/Main.cpp:2094
 msgid ""
 "\f[c:#704a4a]Connection has been closed!\f[/c]\n"
 "\n"
@@ -22761,7 +22966,7 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Question when a player connects to an address where another server was before
-#: Sources/Main.cpp:2096
+#: Sources/Main.cpp:2098
 msgid ""
 "\f[c:#704a4a]Another server is at this address now!\f[/c]\n"
 "\n"
@@ -22771,13 +22976,13 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: Hint below the question, "Fire" and "Menu" are names of actions, keep the color tags as they are
-#: Sources/Main.cpp:2098
+#: Sources/Main.cpp:2100
 msgid ""
 "Press \f[c:#d0705d]Fire\f[/c] to connect anyway, or \f[c:#d0705d]Menu\f[/c] "
 "to go back"
 msgstr ""
 
-#: Sources/Main.cpp:2107
+#: Sources/Main.cpp:2109
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22786,7 +22991,7 @@ msgid ""
 "Please refresh the server list and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:2110
+#: Sources/Main.cpp:2112
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"
 "\n"
@@ -22795,7 +23000,7 @@ msgid ""
 "Please enable it in the options and try it again."
 msgstr ""
 
-#: Sources/Main.cpp:2444
+#: Sources/Main.cpp:2467
 #, c++-format
 msgid ""
 "\f[c:#704a4a]Cannot connect to the server!\f[/c]\n"

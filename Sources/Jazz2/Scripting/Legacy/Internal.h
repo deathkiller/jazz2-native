@@ -48,12 +48,10 @@ namespace Jazz2::Scripting
 		// A tile set of a pack is converted under a name of its own
 		if (asGetActiveContext() != nullptr) {
 			if (auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>()) {
-#if defined(WITH_LEVEL_PACKS)
-				String packTileSet = LevelPacks::LevelPackLibrary::Get().FindTileSet(owner->GetLevelHandler()->GetLevelName(), name);
+				String packTileSet = owner->FindPackTileSet(name);
 				if (!packTileSet.empty()) {
 					return packTileSet;
 				}
-#endif
 				// Players without the pack have the one the level uses from the server
 				if (auto* tileMap = owner->GetLevelHandler()->TileMap()) {
 					for (StringView path : tileMap->GetUsedTileSetPaths()) {

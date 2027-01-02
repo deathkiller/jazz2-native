@@ -135,6 +135,8 @@ namespace nCine
 		virtual const char* GetJoyName(int joyId) const = 0;
 		/** @brief Returns the GUID of the specified joystick */
 		virtual const JoystickGuid GetJoyGuid(int joyId) const = 0;
+		/** @brief Returns the SDL-style mapping string the backend provides for the specified joystick, or empty if none */
+		virtual String GetJoyMapping(int joyId) const;
 		/** @brief Returns the number of buttons of the specified joystick */
 		virtual int GetJoyButtonCount(int joyId) const = 0;
 		/** @brief Returns the number of hats of the specified joystick */

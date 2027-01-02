@@ -243,6 +243,13 @@ namespace Jazz2::Actors::Collectibles
 		SetFacingLeft(speed.X < 0.0f);
 	}
 
+	void CollectibleBase::ThrowByBlast(Vector2f speed)
+	{
+		_speed = speed;
+		_untouched = false;
+		SetState(ActorState::ApplyGravitation, true);
+	}
+
 	void CollectibleBase::SetFacingDirection(bool inverse)
 	{
 		SetFacingLeft(((((std::int32_t)(_pos.X + _pos.Y) / 32) & 1) == 0) ^ inverse);

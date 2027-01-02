@@ -88,6 +88,8 @@ namespace Jazz2::Collisions
 
 		/** @brief Whether node has been moved, it's set for all proxies the broad-phase has to process again */
 		bool Moved;
+		/** @brief Whether the proxy forms no pairs with other passive proxies */
+		bool Passive;
 
 		/** @brief Returns whether the node is leaf */
 		bool IsLeaf() const
@@ -116,8 +118,8 @@ namespace Jazz2::Collisions
 		/** @brief Destroys the tree, freeing the node pool */
 		~DynamicTree();
 
-		/** @brief Creates a proxy */
-		std::int32_t CreateProxy(const AABBf& aabb, void* userData);
+		/** @brief Creates a proxy, see @ref DynamicTreeBroadPhase::CreateProxy() */
+		std::int32_t CreateProxy(const AABBf& aabb, void* userData, bool passive = false);
 
 		/** @brief Destroys a proxy */
 		void DestroyProxy(std::int32_t proxyId);
@@ -141,6 +143,8 @@ namespace Jazz2::Collisions
 
 		/** @brief Returns `true` if a proxy has been moved */
 		bool WasMoved(std::int32_t proxyId) const;
+		/** @brief Returns `true` if a proxy is passive */
+		bool IsPassive(std::int32_t proxyId) const;
 		/** @brief Marks a proxy as moved */
 		void SetMoved(std::int32_t proxyId);
 		/** @brief Clears moved status of a proxy */
@@ -233,6 +237,11 @@ namespace Jazz2::Collisions
 	{
 		//b2Assert(0 <= proxyId && proxyId < m_nodeCapacity);
 		return _nodes[proxyId].UserData;
+	}
+
+	inline bool DynamicTree::IsPassive(std::int32_t proxyId) const
+	{
+		return _nodes[proxyId].Passive;
 	}
 
 	inline bool DynamicTree::WasMoved(std::int32_t proxyId) const

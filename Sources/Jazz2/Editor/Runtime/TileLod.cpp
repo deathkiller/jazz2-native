@@ -6,6 +6,7 @@
 #include "../Document/DocumentChanges.h"
 #include "../Files/TileSetDataCache.h"
 #include "../Imaging/LevelThumbnail.h"
+#include "../Smart/TerrainTiles.h"
 #include "../Common/ToolMath.h"
 #include "../../ContentResolver.h"
 #include "../../../nCine/Base/TimeStamp.h"
@@ -189,7 +190,7 @@ namespace Jazz2::Editor
 	TileLod::TileLod(const LevelDocument& document, TileSetDataCache& tileSets)
 		: _document(document), _tileSets(tileSets), _pooledBytes(0), _bytes(0), _frame(0), _buildStamp(0), _lastOverrideFrame(0), _evicted(true), _zoom(1.0f), _lastScale(0.0f),
 			_buildsLeft(MaxBuildsPerFrame), _buildMilliseconds(0.0f), _tilePixels(TilePixels),
-			_wantedTilePixels(TilePixels), _drawnChunks(0), _lastDrawnChunks(0), _drawnBytes(0), _lastDrawnBytes(0), _missingChunks(0), _lastMissingChunks(0), _drawnChunkTiles(GetChunkTiles(TilePixels)), _active(false),
+			_wantedTilePixels(TilePixels), _drawnChunks(0), _lastDrawnChunks(0), _drawnBytes(0), _lastDrawnBytes(0), _missingChunks(0), _lastMissingChunks(0), _drawnChunkTiles(GetChunkTiles(TilePixels)), _active(false), _previewLayer(-1), _previewChangedLayer(-1),
 			_warmUpState(WarmUpState::Done), _warmUpLayer(0), _warmUpRow(0), _warmUpColumn(0), _warmUpNext(0), _baseChunksDirty(false)
 	{
 		_lastChange = TimeStamp::Now();
@@ -562,6 +563,9 @@ namespace Jazz2::Editor
 			return;
 		}
 		if (changes.HasAny(DocumentChangeKind::LayerStructure)) {
+			_previewTiles.clear();
+			_previewLayer = -1;
+			_previewChanged = Recti();
 			ArrayView<const std::int32_t> order = changes.GetLayerOrder();
 			if (order.empty()) {
 				// Added, removed or resized, the colors of the tiles stay
@@ -641,21 +645,7 @@ namespace Jazz2::Editor
 			if (area.Layer < 0 || area.Layer >= std::int32_t(document.Layers.size())) {
 				continue;
 			}
-			const DocumentLayer& layer = document.Layers[area.Layer];
-			std::uint8_t repeats = GetRepeats(layer);
-			std::int32_t width = layer.GetWidth(), height = layer.GetHeight();
-			const Recti& rect = area.Area;
-			for (Chunk& chunk : _chunks) {
-				if (chunk.Layer != area.Layer || chunk.Dirty) {
-					continue;
-				}
-				// A chunk of a layer that repeats wraps around its pattern
-				if (ChunkOverlaps(chunk.Start.X, chunk.Size, rect.X, rect.W, width, (repeats & 0x01) != 0) &&
-					ChunkOverlaps(chunk.Start.Y, chunk.Size, rect.Y, rect.H, height, (repeats & 0x02) != 0)) {
-					chunk.Dirty = true;
-					_baseChunksDirty |= chunk.Base;
-				}
-			}
+			MarkChanged(area.Layer, area.Area, true);
 		}
 	}
 
@@ -729,8 +719,102 @@ namespace Jazz2::Editor
 		_tilePixels = tilePixels;
 		_viewTiles = Vector2f();
 
+		if (_previewChanged.W > 0) {
+			MarkChanged(_previewChangedLayer, _previewChanged, false);
+			_previewChanged = Recti();
+		}
 		// Those drawn in the last frame are kept, the images are made in the frame
 		DropOldChunks();
+	}
+
+	void TileLod::AddPreview(std::int32_t layer, Vector2i position, const PreviewedTile& tile)
+	{
+		if (_previewLayer != layer) {
+			EndPreview();
+			_previewLayer = layer;
+		}
+		auto extend = [position](Recti& area, bool isEmpty) {
+			std::int32_t left = (isEmpty ? position.X : std::min(area.X, position.X)), top = (isEmpty ? position.Y : std::min(area.Y, position.Y));
+			std::int32_t right = (isEmpty ? position.X + 1 : std::max(area.X + area.W, position.X + 1)), bottom = (isEmpty ? position.Y + 1 : std::max(area.Y + area.H, position.Y + 1));
+			area = Recti(left, top, right - left, bottom - top);
+		};
+		extend(_previewArea, _previewTiles.empty());
+		if (_previewChangedLayer != layer && _previewChanged.W > 0) {
+			MarkChanged(_previewChangedLayer, _previewChanged, false);
+			_previewChanged = Recti();
+		}
+		_previewChangedLayer = layer;
+		extend(_previewChanged, _previewChanged.W <= 0);
+		_previewTiles[ToolMath::ToCellKey(position)] = tile;
+	}
+
+	void TileLod::SetPreview(std::int32_t layer, Vector2i position, const TileRef& tile)
+	{
+		AddPreview(layer, position, PreviewedTile{ tile, nullptr });
+	}
+
+	void TileLod::SetPreview(std::int32_t layer, Vector2i position, const TerrainImage& image)
+	{
+		// Colors of so many images are kept at most, more than are ever shown at once
+		constexpr std::size_t MaxPreviewBlocks = 4096;
+		if (layer < 0 || layer >= std::int32_t(_document.Layers.size())) {
+			return;
+		}
+		if (_previewBlocks.size() >= MaxPreviewBlocks && _previewTiles.empty()) {
+			_previewBlocks.clear();
+		}
+		std::uint32_t variant = GetPaletteVariant(_document.Layers[layer]);
+		auto [it, isNew] = _previewBlocks.try_emplace(image.GetHash() + variant * 0x9E3779B97F4A7C15ull);
+		if (isNew) {
+			std::uint32_t palette[Formats::LevelFile::ColorsPerPalette], pixels[TerrainImage::PixelCount];
+			GetVariantPalette(variant, palette);
+			for (std::int32_t i = 0; i < TerrainImage::PixelCount; i++) {
+				pixels[i] = (image.TrueColor || image.Pixels[i] == 0 ? image.Pixels[i] : palette[image.Pixels[i] & 0xFF]);
+			}
+			FillBlock(it->second, pixels);
+		}
+		AddPreview(layer, position, PreviewedTile{ TileRef{}, &it->second });
+	}
+
+	void TileLod::EndPreview()
+	{
+		if (_previewTiles.empty()) {
+			return;
+		}
+		// Shown as they were at the beginning of the next frame, unless others are shown there until then
+		if (_previewChanged.W > 0 && _previewChangedLayer != _previewLayer) {
+			MarkChanged(_previewChangedLayer, _previewChanged, false);
+			_previewChanged = Recti();
+		}
+		if (_previewChanged.W > 0) {
+			_previewChanged.Union(_previewArea);
+		} else {
+			_previewChanged = _previewArea;
+		}
+		_previewChangedLayer = _previewLayer;
+		_previewTiles.clear();
+		_previewLayer = -1;
+	}
+
+	void TileLod::MarkChanged(std::int32_t layerIndex, const Recti& area, bool withBase)
+	{
+		if (layerIndex < 0 || layerIndex >= std::int32_t(_document.Layers.size())) {
+			return;
+		}
+		const DocumentLayer& layer = _document.Layers[layerIndex];
+		std::uint8_t repeats = GetRepeats(layer);
+		std::int32_t width = layer.GetWidth(), height = layer.GetHeight();
+		for (Chunk& chunk : _chunks) {
+			if (chunk.Layer != layerIndex || chunk.Dirty || (chunk.Base && !withBase)) {
+				continue;
+			}
+			// A chunk of a layer that repeats wraps around its pattern
+			if (ChunkOverlaps(chunk.Start.X, chunk.Size, area.X, area.W, width, (repeats & 0x01) != 0) &&
+				ChunkOverlaps(chunk.Start.Y, chunk.Size, area.Y, area.H, height, (repeats & 0x02) != 0)) {
+				chunk.Dirty = true;
+				_baseChunksDirty |= chunk.Base;
+			}
+		}
 	}
 
 	bool TileLod::OverrideLayer(std::int32_t layerIndex, Vector2f origin, const Rectf& cullingRect, SmallVectorImpl<TileMapLayerImage>& images,
@@ -1073,6 +1157,8 @@ namespace Jazz2::Editor
 		_pixels.clear();
 		_pixels.resize(std::size_t(size) * std::size_t(size), 0);
 		bool empty = true;
+		// Tiles a tool shows before the document has them, the images made ahead stay without them
+		bool hasPreview = (!_previewTiles.empty() && chunk.Layer == _previewLayer && !chunk.Base);
 		// Each block it shows once in its keys
 		_buildStamp++;
 		for (std::int32_t y = 0; y < chunk.Size; y++) {
@@ -1089,14 +1175,20 @@ namespace Jazz2::Editor
 				} else if (tx >= width) {
 					break;
 				}
-				const TileRef& tile = layer.GetTile(tx, ty);
+				const PreviewedTile* previewed = nullptr;
+				if (hasPreview && tx >= _previewArea.X && ty >= _previewArea.Y && tx < _previewArea.X + _previewArea.W && ty < _previewArea.Y + _previewArea.H) {
+					auto it = _previewTiles.find(ToolMath::ToCellKey(Vector2i(tx, ty)));
+					previewed = (it != _previewTiles.end() ? &it->second : nullptr);
+				}
+				const TileRef& tile = (previewed != nullptr ? previewed->Tile : layer.GetTile(tx, ty));
+				bool isImage = (previewed != nullptr && previewed->Block != nullptr);
 				std::uint8_t modifier = (tile.Flags & Formats::TileRecord::ModifierMask);
-				if (tile.IsEmpty() || modifier == Formats::TileRecord::ModifierInvisible) {
+				if (!isImage && (tile.IsEmpty() || modifier == Formats::TileRecord::ModifierInvisible)) {
 					continue;
 				}
-				TileBlock& block = (chunk.PaletteVariant != 0 ? GetPaletteBlock(tile, chunk.PaletteVariant) : GetBlock(tile));
+				TileBlock& block = (isImage ? *previewed->Block : (chunk.PaletteVariant != 0 ? GetPaletteBlock(tile, chunk.PaletteVariant) : GetBlock(tile)));
 				// Even one that shows nothing yet, its tile can be drawn on
-				if (block.BuildStamp != _buildStamp) {
+				if (!isImage && block.BuildStamp != _buildStamp) {
 					block.BuildStamp = _buildStamp;
 					chunk.Keys.push_back(GetBlockKey(tile));
 				}
@@ -1208,25 +1300,33 @@ namespace Jazz2::Editor
 		}
 		auto it = _paletteBlocks.find(key);
 		if (it == _paletteBlocks.end()) {
-			// The colors of the row the layer is drawn through (see TileMap::AcquireLayerPalette()), without taking one
 			std::uint32_t palette[Formats::LevelFile::ColorsPerPalette];
-			auto rendererType = LayerRendererType(variant >> 8);
-			std::uint8_t param = std::uint8_t(variant & 0xFF);
-			if (rendererType == LayerRendererType::PaletteMapping) {
-				if (param < _document.AdditionalPalettes.size()) {
-					std::memcpy(palette, _document.AdditionalPalettes[param].Colors, sizeof(palette));
-				} else {
-					std::memcpy(palette, ContentResolver::Get().GetPalettes().data(), sizeof(palette));
-				}
-			} else {
-				ContentResolver::Get().BuildLayerPalette(rendererType == LayerRendererType::AlphaMap, param, palette);
-			}
+			GetVariantPalette(variant, palette);
 			it = _paletteBlocks.emplace(key, TileBlock{}).first;
 			FillBlock(it->second, tile, palette);
 		}
 		_lastPaletteBlockKey = key;
 		_lastPaletteBlock = &it->second;
 		return it->second;
+	}
+
+	void TileLod::GetVariantPalette(std::uint32_t variant, std::uint32_t* palette) const
+	{
+		// The colors of the row the layer is drawn through (see TileMap::AcquireLayerPalette()), without taking one
+		constexpr std::size_t PaletteBytes = std::size_t(Formats::LevelFile::ColorsPerPalette) * sizeof(std::uint32_t);
+		auto rendererType = LayerRendererType(variant >> 8);
+		std::uint8_t param = std::uint8_t(variant & 0xFF);
+		if (variant == 0) {
+			std::memcpy(palette, ContentResolver::Get().GetPalettes().data(), PaletteBytes);
+		} else if (rendererType == LayerRendererType::PaletteMapping) {
+			if (param < _document.AdditionalPalettes.size()) {
+				std::memcpy(palette, _document.AdditionalPalettes[param].Colors, PaletteBytes);
+			} else {
+				std::memcpy(palette, ContentResolver::Get().GetPalettes().data(), PaletteBytes);
+			}
+		} else {
+			ContentResolver::Get().BuildLayerPalette(rendererType == LayerRendererType::AlphaMap, param, palette);
+		}
 	}
 
 	std::uint32_t TileLod::GetPaletteVariant(const DocumentLayer& layer)
@@ -1257,7 +1357,14 @@ namespace Jazz2::Editor
 				pixels[y * 32 + x] = source.GetPixel(x, y, palette);
 			}
 		}
+		FillBlock(block, pixels);
+		return true;
+	}
 
+	void TileLod::FillBlock(TileBlock& block, const std::uint32_t* pixels)
+	{
+		std::memset(block.Colors, 0, sizeof(block.Colors));
+		block.Visible = false;
 		// The largest size first, each part the average of its pixels, weighted by how opaque they are, and as opaque as
 		// they are on average
 		constexpr std::int32_t Part = 32 / TilePixels;
@@ -1322,7 +1429,6 @@ namespace Jazz2::Editor
 				}
 			}
 		}
-		return true;
 	}
 
 	void TileLod::DropOldChunks()

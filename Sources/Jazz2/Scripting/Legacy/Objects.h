@@ -24,7 +24,7 @@ namespace Jazz2::Scripting
 			/** @brief Creates a behavior holding @ref BEHAVIOR::INACTIVE */
 			static jjBEHAVIOR* Create(jjBEHAVIOR* self);
 			/** @brief Creates a behavior holding the given built-in behavior */
-			static jjBEHAVIOR* CreateFromBehavior(std::uint32_t behavior, jjBEHAVIOR* self);
+			static jjBEHAVIOR* CreateFromBehavior(const std::uint32_t& behavior, jjBEHAVIOR* self);
 			/** @brief Destroys the behavior, releasing a held function or object */
 			static void Destroy(jjBEHAVIOR* self);
 
@@ -76,8 +76,11 @@ namespace Jazz2::Scripting
 			std::uint32_t behaviorId = 0;
 			asIScriptFunction* function = nullptr;
 			asIScriptObject* object = nullptr;
-			// The behavior BEHAVIOR::DEFAULT is for the objects of a template where comparing to it matters (scenery), 0 if none
+			// The event BEHAVIOR::DEFAULT stands for, see GetBehaviorOfEvent(), 0 if none
 			std::uint32_t defaultId = 0;
+
+			// Returns the built-in behavior of the objects of an event as JJ2+ has it, many events share one
+			static std::uint32_t GetBehaviorOfEvent(std::uint32_t eventId);
 
 		private:
 			void Set(std::uint32_t newBehaviorId, asIScriptFunction* newFunction, asIScriptObject* newObject);
@@ -146,12 +149,14 @@ namespace Jazz2::Scripting
 			 * @brief Hurts and pushes away players near the object, like an explosion
 			 *
 			 * Every vulnerable player whose squared distance from the object in pixels is less than `maxDistance` loses
-			 * one point of health and is knocked away from the object. With @p blastObjects the enemies there that are
-			 * @ref isBlastable are hurt too, by 1 to 9 the nearer they are, as by TNT of the game.
+			 * one point of health and is knocked away from the object. With @p blastObjects the objects there that are
+			 * @ref isBlastable are affected too --- enemies, crates, monitors and objects of the script with
+			 * `HANDLING::HURTBYBULLET` and some @ref energy are hurt by 1 to 9 the nearer they are, as by TNT of the game,
+			 * and pickups are thrown away. Barrels and trigger crates aren't broken. An object created by a player affects
+			 * only players.
 			 *
 			 * @param maxDistance   Squared radius in pixels
-			 * @param blastObjects  Whether enemies are hurt too
-			 * @partialsupport Only enemies are hurt by @p blastObjects, crates and other objects aren't broken.
+			 * @param blastObjects  Whether other objects are affected too
 			 */
 			void blast(std::int32_t maxDistance, bool blastObjects);
 
@@ -752,8 +757,13 @@ namespace Jazz2::Scripting
 			std::weak_ptr<Actors::ActorBase> _actor;
 			// While a behavior of the script drives the object of the game
 			ScriptObjectHost* _host = nullptr;
-			// The behavior of the script running for the object (its function or object), see behave1()
-			const void* _runningBehavior = nullptr;
+			// The behaviors of the script running for the object (their functions or objects) from the innermost one, as one
+			// can run another by behave(), see behave1()
+			struct RunningBehavior {
+				const void* Behavior;
+				const RunningBehavior* Outer;
+			};
+			const RunningBehavior* _runningBehavior = nullptr;
 			// The animation of its own a script gave the object of the game, which shows its frames in place of the ones of
 			// its own animation, 0 for none (see ScriptObjectHost::PullFromActor())
 			std::int32_t _skinAnim = 0;

@@ -31,7 +31,8 @@ namespace Jazz2::Editor
 		Tiles of ground can be tagged as slopes, with the heights of their surface at both edges, or left out of the
 		ground the terrain tool lays without making tiles (see @ref TileShapes). They're kept in the rules of the tile set (see
 		@ref RulesFile), as `"terrains": [{ "name": ..., "patterns": { "<n>": [{ "i": ..., "f": ..., "s": ... }] } }]`
-		and `"slopes": { "<i>": { "l": ..., "r": ... } | { "x": true } }`.
+		and `"slopes": { "<i>": { "l": ..., "r": ... } | { "x": true } }`. A tile without a flip and of the tile set itself is
+		just its index.
 	*/
 	class TerrainRules
 	{

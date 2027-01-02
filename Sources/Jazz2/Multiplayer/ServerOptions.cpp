@@ -2,6 +2,7 @@
 
 #if defined(WITH_MULTIPLAYER)
 
+#include "MutatorCatalog.h"
 #include "NetworkManagerBase.h"
 #include "Teams.h"
 
@@ -355,6 +356,60 @@ namespace Jazz2::Multiplayer
 				CopyValue<&ServerConfiguration::WebhookEvents>, AreEqual<&ServerConfiguration::WebhookEvents> };
 		}
 
+		constexpr ServerOption Mutators(StringView name)
+		{
+			return { name, ServerOptionType::Mutators, ServerOptionFlags::Round, 0, 0, AllModes,
+				[](const ServerOption&, const JsonValue& value, void* target) {
+					// A single one is accepted too
+					if (!value.IsArray() && !value.IsString()) {
+						return false;
+					}
+					SmallVector<String, 0> mutators;
+					auto add = [&mutators](const JsonValue& item) {
+						StringView text;
+						if (!item.TryGet(text) || text.trimmed().empty()) {
+							return;
+						}
+						String normalized = MutatorCatalog::NormalizeName(text);
+						if (normalized.empty()) {
+							LOGW("Specified mutator \"{}\" isn't a valid name, ignoring", text);
+							return;
+						}
+						std::uint32_t enabledCount = 0;
+						for (const String& other : mutators) {
+							if (MutatorCatalog::IsSame(MutatorCatalog::GetEnabledName(other), MutatorCatalog::GetEnabledName(normalized))) {
+								return;
+							}
+							enabledCount += (MutatorCatalog::IsDisabled(other) ? 0 : 1);
+						}
+						if (mutators.size() >= MutatorCatalog::MaxListedCount || (enabledCount >= MutatorCatalog::MaxCount && !MutatorCatalog::IsDisabled(normalized))) {
+							LOGW("Too many mutators are specified, \"{}\" is ignored", text);
+							return;
+						}
+						mutators.push_back(Death::move(normalized));
+					};
+					if (value.IsArray()) {
+						for (const JsonValue& item : value.GetElements()) {
+							add(item);
+						}
+					} else {
+						add(value);
+					}
+					static_cast<RoundOptions*>(target)->Mutators = Death::move(mutators);
+					return true;
+				},
+				[](const void* source, JsonValue& value) {
+					value = JsonValue::MakeArray();
+					for (const String& mutator : static_cast<const RoundOptions*>(source)->Mutators) {
+						value.Append(mutator);
+					}
+				},
+				CopyValue<&RoundOptions::Mutators>,
+				[](const void* a, const void* b) {
+					return MutatorCatalog::AreSame(static_cast<const RoundOptions*>(a)->Mutators, static_cast<const RoundOptions*>(b)->Mutators);
+				} };
+		}
+
 		constexpr ServerOptionFlags None = ServerOptionFlags::None;
 		constexpr ServerOptionFlags Round = ServerOptionFlags::Round;
 		constexpr ServerOptionFlags Live = ServerOptionFlags(std::uint8_t(ServerOptionFlags::Round) | std::uint8_t(ServerOptionFlags::Live));
@@ -401,6 +456,7 @@ namespace Jazz2::Multiplayer
 			Integer<&ServerConfiguration::JoinCooldownSecs>("JoinCooldownSecs"_s, None, 0, INT32_MAX),
 
 			GameMode("GameMode"_s, Round),
+			Mutators("Mutators"_s),
 			// Has to be read before the ledge climbing, which follows it
 			With(Bool<&RoundOptions::ReforgedGameplay>("ReforgedGameplay"_s, Round), ReadReforgedGameplay),
 			Bool<&RoundOptions::AllowLedgeClimb>("AllowLedgeClimb"_s, Round),
@@ -598,8 +654,10 @@ namespace Jazz2::Multiplayer
 		for (const ServerOption& option : Options) {
 			if (option.IsRound()) {
 				const JsonValue& value = source[option.Name];
-				if (!value.IsNull()) {
-					option.Read(value, entry);
+				if (!value.IsNull() && option.Read(value, entry) && option.Type == ServerOptionType::Mutators) {
+					// Those of the server run in every round
+					SmallVector<String, 0> own = Death::move(entry.Mutators);
+					MutatorCatalog::Combine(inherited.Mutators, own, entry.Mutators);
 				}
 			}
 		}

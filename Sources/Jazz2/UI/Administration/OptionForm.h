@@ -23,6 +23,8 @@ namespace Jazz2::UI::Administration
 			Function<void(const ServerOption&, JsonValue&)> GetValue;
 			/** @brief Changes the value */
 			Function<void(const ServerOption&, const JsonValue&)> SetValue;
+			/** @brief Returns the value that would be used if it had none of its own, only for lists that are added to the inherited one, can be empty */
+			Function<void(const ServerOption&, JsonValue&)> GetInheritedValue;
 			/** @brief Returns `true` if the value isn't inherited, so it can be reset */
 			Function<bool(const ServerOption&)> IsOwn;
 			/** @brief Inherits the value again */
@@ -68,6 +70,7 @@ namespace Jazz2::UI::Administration
 		static void AddEditor(IPanelContext& context, Stack& row, const ServerOption& option, const std::shared_ptr<Source>& source);
 		static void ShowSecretDialog(IPanelContext& context, const ServerOption& option, const std::shared_ptr<Source>& source);
 		static void ShowEventsDialog(IPanelContext& context, const ServerOption& option, const std::shared_ptr<Source>& source);
+		static void ShowMutatorsDialog(IPanelContext& context, const ServerOption& option, const std::shared_ptr<Source>& source);
 		static String DescribeNumber(const ServerOption& option, std::int64_t value);
 		static StringView GetUnit(const ServerOption& option, std::int64_t value);
 	};

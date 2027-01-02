@@ -1558,10 +1558,8 @@ namespace Jazz2::UI
 		if (ammo == UINT16_MAX) {
 			return "x∞"_s;
 		}
-		// The ammo a pickup gives is multiplied, so is the count shown divided (see WeaponOptions::Multiplier)
-		std::int32_t multiplier = std::max<std::int32_t>(_levelHandler->GetWeaponDefinition(weapon).Options.Multiplier, 1);
 		buffer[0] = 'x';
-		i32tos(ammo / (256 * multiplier), buffer + 1);
+		i32tos(ammo / 256, buffer + 1);
 		return buffer;
 	}
 

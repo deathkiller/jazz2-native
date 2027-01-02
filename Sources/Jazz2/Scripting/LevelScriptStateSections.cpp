@@ -1197,7 +1197,6 @@ namespace Jazz2::Scripting
 		if (sections.Has(Section::SpriteMappings)) {
 			for (const SpriteMappingEntry& entry : sections.SpriteMappings) {
 				SpriteModeMapping& mapping = loader.GetSpriteModeMapping(entry.Index);
-				ReleaseMappingPalette(mapping);
 				mapping.Used = true;
 				mapping.HasPalette = entry.HasPalette;
 				std::memcpy(mapping.Indices, entry.Indices, sizeof(mapping.Indices));
@@ -1206,6 +1205,7 @@ namespace Jazz2::Scripting
 					mapping.Colors[i].green = entry.Colors[i * 3 + 1];
 					mapping.Colors[i].blue = entry.Colors[i * 3 + 2];
 				}
+				loader.ApplySpriteModeMapping(entry.Index);
 			}
 		}
 		if (sections.Has(Section::Particles)) {

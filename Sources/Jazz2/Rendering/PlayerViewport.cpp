@@ -15,9 +15,10 @@ namespace Jazz2::Rendering
 {
 	namespace
 	{
-		// How deep under the water the light of the level is reached with Formats::LevelSettingsChunk::WaterLighting::Depth,
-		// approximated, not measured in JJ2+
-		constexpr float WaterLightingDepth = 480.0f;
+		// How deep under the water it starts to get darker with Formats::LevelSettingsChunk::WaterLighting::Depth, and the distance
+		// it takes from there to be completely dark, approximated from what was measured in JJ2+
+		constexpr float WaterLightingStartDepth = 512.0f;
+		constexpr float WaterLightingDepth = 2048.0f;
 
 		// One axis of the original's camera lead, written for any number of ticks; with one tick it is exactly
 		// `step = (step + dir * limit) / 2`, capped at half the remaining gap
@@ -721,9 +722,15 @@ namespace Jazz2::Rendering
 		// Ambient Light Transition
 		float ambientLightTarget = std::min(_ambientLightTarget, MaxAmbientLight);
 		if (_levelHandler->_waterLighting == Formats::LevelSettingsChunk::WaterLighting::Depth && _targetActor != nullptr) {
-			// Full light above the water, below it the light of the level is reached in the depth of WaterLightingDepth
+			// Full light above the water, darker the deeper under it the player is, whatever the light of the level is
 			float depth = _targetActor->GetPos().Y - _levelHandler->GetWaterLevel();
-			ambientLightTarget = (depth <= 0.0f ? 1.0f : lerp(1.0f, _ambientLightTarget, std::min(depth / WaterLightingDepth, 1.0f)));
+			ambientLightTarget = std::clamp(1.0f - (depth - WaterLightingStartDepth) / WaterLightingDepth, 0.0f, 1.0f);
+		} else if (_levelHandler->_waterLighting == Formats::LevelSettingsChunk::WaterLighting::None && _levelHandler->_waterFullLight) {
+			// JJ2+ shows the whole level in full light as soon as there is any water in it
+			Recti levelBounds = _levelHandler->GetLevelBounds();
+			if (_levelHandler->_waterLevel < float(levelBounds.Y + levelBounds.H)) {
+				ambientLightTarget = 1.0f;
+			}
 		}
 		if (_ambientLight.W != ambientLightTarget) {
 			float step = timeMult * AmbientLightStep;

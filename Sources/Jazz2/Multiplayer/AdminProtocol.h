@@ -73,6 +73,7 @@ namespace Jazz2::Multiplayer
 		InstallPack,		/**< Installs a level pack from an archive on the server, the target is its name */
 		RemovePack,			/**< Removes a level pack, the target is its identifier */
 		CancelPackTask,		/**< Cancels the upload or the installation of a level pack that is running */
+		GetMutators,		/**< Returns all mutators of the server, see @ref AdminMutator */
 
 		Count				/**< Count of actions */
 	};
@@ -546,6 +547,27 @@ namespace Jazz2::Multiplayer
 		static String ToText(ArrayView<const AdminLevel> levels);
 		/** @brief Reads levels from a text */
 		static void FromText(StringView text, SmallVectorImpl<AdminLevel>& levels);
+	};
+
+	/** @brief Mutator of the server, see @ref AdminActionType::GetMutators */
+	struct AdminMutator
+	{
+		/** @brief Name as it's written in the configuration, see @ref MutatorCatalog::NormalizeName() */
+		String Name;
+		/** @brief Title, empty if it has none */
+		String Title;
+		/** @brief Description, can be empty */
+		String Description;
+		/** @brief Title of the level pack it comes from, empty if it doesn't */
+		String Source;
+
+		/** @brief Returns the title, or the name of the file */
+		StringView GetDisplayName() const;
+
+		/** @brief Writes mutators into a text */
+		static String ToText(ArrayView<const AdminMutator> mutators);
+		/** @brief Reads mutators from a text */
+		static void FromText(StringView text, SmallVectorImpl<AdminMutator>& mutators);
 	};
 
 	/** @brief Details of a level of the server, see @ref AdminActionType::GetLevelInfo */

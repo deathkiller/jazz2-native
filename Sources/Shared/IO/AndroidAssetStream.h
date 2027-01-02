@@ -13,8 +13,9 @@
 #include "../Containers/String.h"
 #include "../Containers/StringView.h"
 
-#include <android_native_app_glue.h>	// for android_app
 #include <android/asset_manager.h>
+
+struct android_app;
 
 namespace Death { namespace IO {
 //###==##====#=====--==~--~=~- --- -- -  -  -   -
@@ -64,7 +65,9 @@ namespace Death { namespace IO {
 #endif
 
 		/** @brief Sets the global pointer to the AAssetManager */
-		static void InitializeAssetManager(struct android_app* state);
+		static void InitializeAssetManager(android_app* state);
+		/** @brief Sets the AAssetManager and the paths, for an application without a native activity */
+		static void InitializeAssetManager(AAssetManager* assetManager, Containers::StringView internalDataPath, Containers::StringView externalDataPath);
 
 		/** @brief Returns the path of an Android asset without the prefix */
 		static Containers::StringView TryGetAssetPath(const Containers::StringView path);
@@ -72,11 +75,11 @@ namespace Death { namespace IO {
 		/** @brief Returns the asset manager of the application, or @cpp nullptr @ce before @ref InitializeAssetManager() */
 		static AAssetManager* GetAssetManager();
 		/** @brief Returns path to the application's internal data directory */
-		static const char* GetInternalDataPath();
-		/** @brief Returns path to the application's external (removable/mountable) data directory */
-		static const char* GetExternalDataPath();
-		/** @brief Returns path to the directory containing the application's OBB files */
-		static const char* GetObbPath();
+		static Containers::StringView GetInternalDataPath();
+		/** @brief Returns path to the external (removable/mountable) data directory, empty if there is none */
+		static Containers::StringView GetExternalDataPath();
+		/** @brief Returns path to the directory with OBB files, empty if there is none */
+		static Containers::StringView GetObbPath();
 
 		/** @brief Checks if an asset path exists as a file or as a directory and can be opened */
 		static bool TryOpen(const Containers::StringView path);
@@ -95,7 +98,10 @@ namespace Death { namespace IO {
 #endif
 
 	private:
-		static ANativeActivity* _nativeActivity;
+		static AAssetManager* _assetManager;
+		static Containers::String _internalDataPath;
+		static Containers::String _externalDataPath;
+		static Containers::String _obbPath;
 
 		Containers::String _path;
 		std::int64_t _size;

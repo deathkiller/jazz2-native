@@ -387,10 +387,8 @@
 #define AS_NO_THISCALL_FUNCTOR_METHOD
 
 
-// Emscripten compiler toolchain and DJGPP (MS-DOS)
-// ref: https://emscripten.org/
-// Native calls go through thunks, see angelscript.h
-#if (defined(__EMSCRIPTEN__) || defined(__DJGPP__)) && !defined(AS_MAX_PORTABILITY) && !defined(AS_NATIVE_THUNKS)
+// Native calls go through thunks with all compilers, see angelscript.h
+#if !defined(AS_NATIVE_THUNKS) && !defined(AS_SUPPRESS_NATIVE_THUNKS) && !defined(AS_MAX_PORTABILITY)
   #define AS_NATIVE_THUNKS
 #endif
 

@@ -397,6 +397,20 @@ void asCScriptFunction::AllocateScriptFunctionData()
 	scriptData->jitFunction      = 0;
 }
 
+void asCScriptFunction::ScriptFunctionData::FindObjectOffsets()
+{
+	objectOffsets.SetLength(0);
+	for( asUINT n = 0; n < variables.GetLength(); n++ )
+	{
+		// Only variables on the heap should be cleared, and not the function arguments.
+		// The rest will be cleared by calling the constructor
+		const asSScriptVariable *var = variables[n];
+		if( var->stackOffset > 0 && var->onHeap && (var->type.IsObject() || var->type.IsFuncdef()) &&
+			objectOffsets.IndexOf(var->stackOffset) < 0 )
+			objectOffsets.PushLast(var->stackOffset);
+	}
+}
+
 void asCScriptFunction::DeallocateScriptFunctionData()
 {
 	if( !scriptData ) return;

@@ -57,6 +57,68 @@ namespace Jazz2::Editor
 		{
 			return nodes[std::size_t(edge) + 1 < nodes.size() ? std::size_t(edge) + 1 : 0];
 		}
+
+		Vector2f Normalize(Vector2f value)
+		{
+			float length = value.Length();
+			return (length > 0.0f ? value * (1.0f / length) : Vector2f(0.0f, 0.0f));
+		}
+
+		// Points of a closed outline from one of them to another one, the indices go on past its end
+		struct PointRange
+		{
+			ArrayView<const Vector2f> Points;
+			std::size_t First, Last;
+
+			const Vector2f& Get(std::size_t index) const {
+				return Points[(First + index) % Points.size()];
+			}
+			std::size_t GetCount() const {
+				return Last - First + 1;
+			}
+		};
+
+		// The handles with which a curve is the nearest to points, by least squares, `ts` are the places on it they belong to
+		void FitHandles(const PointRange& range, ArrayView<const float> ts, Vector2f fromDirection, Vector2f toDirection, TerrainNode& from, TerrainNode& to)
+		{
+			float a = 0.0f, b = 0.0f, c = 0.0f, x = 0.0f, y = 0.0f;
+			for (std::size_t i = 0; i < range.GetCount(); i++) {
+				float t = ts[i], u = 1.0f - t;
+				float b0 = u * u * u, b1 = 3.0f * u * u * t, b2 = 3.0f * u * t * t, b3 = t * t * t;
+				Vector2f first = fromDirection * b1, second = toDirection * b2;
+				Vector2f rest = range.Get(i) - from.Pos * (b0 + b1) - to.Pos * (b2 + b3);
+				a += Vector2f::Dot(first, first);
+				b += Vector2f::Dot(first, second);
+				c += Vector2f::Dot(second, second);
+				x += Vector2f::Dot(first, rest);
+				y += Vector2f::Dot(second, rest);
+			}
+			float determinant = a * c - b * b, chord = (to.Pos - from.Pos).Length();
+			float out = (std::abs(determinant) > 1e-6f ? (x * c - y * b) / determinant : 0.0f);
+			float in = (std::abs(determinant) > 1e-6f ? (a * y - b * x) / determinant : 0.0f);
+			// Handles that are far too long or turned around would make a loop
+			float least = chord * 0.05f, most = chord * 2.0f;
+			if (out < least || in < least || out > most || in > most) {
+				out = in = chord / 3.0f;
+			}
+			from.Out = fromDirection * out;
+			to.In = toDirection * in;
+		}
+
+		// How far the farthest of the points is from where it belongs to on a curve, squared, and which one it is
+		float FindFarthest(const PointRange& range, ArrayView<const float> ts, const TerrainNode& from, const TerrainNode& to, std::size_t& farthest)
+		{
+			float most = 0.0f;
+			farthest = range.GetCount() / 2;
+			for (std::size_t i = 1; i + 1 < range.GetCount(); i++) {
+				float distance = (BezierPath::GetPoint(from, to, ts[i]) - range.Get(i)).SqrLength();
+				if (distance > most) {
+					most = distance;
+					farthest = i;
+				}
+			}
+			return most;
+		}
 	}
 
 	Vector2f BezierPath::GetPoint(const TerrainNode& from, const TerrainNode& to, float t)
@@ -134,6 +196,126 @@ namespace Jazz2::Editor
 			}
 		}
 		return best;
+	}
+
+	void BezierPath::Fit(ArrayView<const Vector2f> points, float tolerance, SmallVectorImpl<TerrainNode>& nodes)
+	{
+		// Turn in radians from which on it's a corner, and how many times a curve is tried to be moved nearer to the points
+		constexpr float LeastCorner = 1.0f;
+		constexpr std::int32_t MaxTries = 4;
+		nodes.clear();
+		std::size_t count = points.size();
+		if (count < 3) {
+			return;
+		}
+		// Direction to the nearest point that's far enough to tell it
+		float reach = tolerance * 3.0f;
+		auto getDirection = [&points, count, reach](std::size_t index, bool isAhead) {
+			Vector2f direction(0.0f, 0.0f);
+			for (std::size_t i = 1; i < count && direction.SqrLength() < reach * reach; i++) {
+				direction = points[(index + (isAhead ? i : count - i)) % count] - points[index % count];
+			}
+			return Normalize(direction);
+		};
+		// Corners first, only the sharpest one of those right beside each other
+		SmallVector<std::size_t, 0> corners;
+		SmallVector<float, 0> turns;
+		for (std::size_t i = 0; i < count; i++) {
+			turns.push_back(std::acos(std::clamp(Vector2f::Dot(-getDirection(i, false), getDirection(i, true)), -1.0f, 1.0f)));
+		}
+		for (std::size_t i = 0; i < count; i++) {
+			bool isCorner = (turns[i] >= LeastCorner);
+			for (bool isAhead : { false, true }) {
+				for (std::size_t j = 1; j < count && isCorner; j++) {
+					std::size_t other = (i + (isAhead ? j : count - j)) % count;
+					if ((points[other] - points[i]).SqrLength() > reach * reach) {
+						break;
+					}
+					isCorner = (turns[i] > turns[other] || (turns[i] == turns[other] && i < other));
+				}
+			}
+			if (isCorner) {
+				corners.push_back(i);
+			}
+		}
+		bool isSmooth = corners.empty();
+		if (isSmooth) {
+			corners.push_back(0);
+		}
+
+		struct Piece
+		{
+			std::size_t First, Last;
+			Vector2f FromDirection, ToDirection;
+		};
+		SmallVector<Piece, 0> pieces;
+		SmallVector<float, 0> ts;
+		nodes.emplace_back(points[corners[0]]);
+		for (std::size_t i = 0; i < corners.size(); i++) {
+			std::size_t first = corners[i], last = (i + 1 < corners.size() ? corners[i + 1] : corners[0] + count);
+			Piece whole = { first, last, getDirection(first, true), getDirection(last, false) };
+			if (isSmooth) {
+				whole.FromDirection = Normalize(whole.FromDirection - whole.ToDirection);
+				whole.ToDirection = -whole.FromDirection;
+			}
+			pieces.push_back(whole);
+			while (!pieces.empty()) {
+				Piece piece = pieces.back();
+				pieces.pop_back();
+				PointRange range = { points, piece.First, piece.Last };
+				TerrainNode& from = nodes.back();
+				TerrainNode to(range.Get(range.GetCount() - 1));
+				float length = 0.0f, chord = (to.Pos - from.Pos).Length();
+				ts.clear();
+				ts.push_back(0.0f);
+				for (std::size_t j = 1; j < range.GetCount(); j++) {
+					length += (range.Get(j) - range.Get(j - 1)).Length();
+					ts.push_back(length);
+				}
+				for (float& t : ts) {
+					t /= std::max(length, 0.001f);
+				}
+				// Of more than a half of a circle a single curve can't be made
+				std::size_t farthest = range.GetCount() / 2;
+				bool isNear = (range.GetCount() <= 2);
+				if (isNear) {
+					from.Out = piece.FromDirection * (chord / 3.0f);
+					to.In = piece.ToDirection * (chord / 3.0f);
+				}
+				for (std::int32_t tries = 0; tries < MaxTries && !isNear && length < chord * 1.6f; tries++) {
+					FitHandles(range, ts, piece.FromDirection, piece.ToDirection, from, to);
+					float distance = FindFarthest(range, ts, from, to, farthest);
+					isNear = (distance <= tolerance * tolerance);
+					if (isNear || distance > tolerance * tolerance * 16.0f) {
+						break;
+					}
+					// The places nearer to the points, by a step of the Newton method
+					for (std::size_t j = 1; j + 1 < range.GetCount(); j++) {
+						float t = ts[j], u = 1.0f - t;
+						Vector2f p1 = from.Pos + from.Out, p2 = to.Pos + to.In, offset = GetPoint(from, to, t) - range.Get(j);
+						Vector2f speed = (p1 - from.Pos) * (3.0f * u * u) + (p2 - p1) * (6.0f * u * t) + (to.Pos - p2) * (3.0f * t * t);
+						Vector2f change = (p2 - p1 * 2.0f + from.Pos) * (6.0f * u) + (to.Pos - p2 * 2.0f + p1) * (6.0f * t);
+						float slope = Vector2f::Dot(speed, speed) + Vector2f::Dot(offset, change);
+						ts[j] = std::clamp(slope != 0.0f ? t - Vector2f::Dot(offset, speed) / slope : t, 0.0f, 1.0f);
+					}
+				}
+				if (isNear || range.GetCount() <= 2) {
+					to.Kind = (piece.Last < last || isSmooth ? TerrainNodeKind::Smooth : TerrainNodeKind::Corner);
+					nodes.push_back(to);
+					continue;
+				}
+				// Two of them, going the same way where they meet, the first one is done first
+				farthest = std::clamp<std::size_t>(farthest, 1, range.GetCount() - 2);
+				std::size_t middle = piece.First + farthest;
+				Vector2f direction = Normalize(getDirection(middle, true) - getDirection(middle, false));
+				pieces.push_back(Piece{ middle, piece.Last, direction, piece.ToDirection });
+				pieces.push_back(Piece{ piece.First, middle, piece.FromDirection, -direction });
+			}
+		}
+		// The last one is the first one again
+		nodes.front().In = nodes.back().In;
+		nodes.front().Kind = nodes.back().Kind;
+		nodes.pop_back();
 	}
 
 	std::int32_t BezierPath::InsertNode(SmallVectorImpl<TerrainNode>& nodes, std::int32_t edge, float t)

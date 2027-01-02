@@ -23,7 +23,8 @@ namespace Jazz2::Multiplayer
 		Addresses,			/**< List of addresses, or only one of them as a text */
 		GameMode,			/**< Name of a game mode */
 		PlayerTypes,		/**< Bits of the characters that can be chosen */
-		Events				/**< List of events that are posted to a webhook */
+		Events,				/**< List of events that are posted to a webhook */
+		Mutators			/**< List of mutators, an entry of the playlist adds its own ones to the inherited ones */
 	};
 
 	/** @brief Flags of a @ref ServerOption */

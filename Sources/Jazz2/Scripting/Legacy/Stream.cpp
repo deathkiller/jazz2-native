@@ -67,6 +67,10 @@ namespace Jazz2::Scripting
 				// checked on joining, also if it was found here and not downloaded (SE weapons test their `.j2a` so)
 				bool ofServer = (owner != nullptr && owner->IsScriptOfServer());
 				path = (ofServer ? owner->FindServerFile(filename, !owner->IsRequiredFile(filename)) : String());
+				// A level of a pack reads the files of its pack first, as they were in the archive
+				if (!ofServer && owner != nullptr) {
+					path = owner->FindModuleFile(filename);
+				}
 				if (!fs::IsReadableFile(path) && (!ofServer || fs::GetExtension(filename) == "asdat"_s)) {
 					path = fs::CombinePath(ContentResolver::Get().GetSourcePath(), filename);
 				}
@@ -467,11 +471,10 @@ namespace Jazz2::Scripting
 
 
 	bool LevelScriptLoader::jjSendPacket(const jjSTREAM& packet, std::int32_t toClientID, std::uint32_t toScriptModuleID) {
-		// The level has one module of scripts, it gets what any module sends
 #if defined(WITH_MULTIPLAYER)
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_this->_levelHandler)) {
-			return mpHandler->SendScriptPacket(toClientID, packet.GetUnreadData());
+			return mpHandler->SendScriptPacket(toClientID, toScriptModuleID, packet.GetUnreadData());
 		}
 #endif
 		return false;
@@ -479,13 +482,19 @@ namespace Jazz2::Scripting
 
 	asIScriptObject* LevelScriptLoader::jjGetPublicInterface(const String& moduleName)
 	{
-		// The script of the level is the only module, its parts find each other by it
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		if (!StringUtils::equalsIgnoreCase(moduleName, String(fs::GetFileName(_this->_levelHandler->GetLevelName()) + ".j2as"_s))) {
+		asIScriptModule* module = nullptr;
+		for (std::size_t i = 0; i < _this->_modules.size() && module == nullptr; i++) {
+			String name = (i == 0 ? String(fs::GetFileName(_this->_levelHandler->GetLevelName()) + ".j2as"_s) : _this->_modules[i].Mutator.Name);
+			if (StringUtils::equalsIgnoreCase(moduleName, name)) {
+				module = _this->_modules[i].Module;
+			}
+		}
+		if (module == nullptr) {
 			return nullptr;
 		}
 		asIScriptEngine* engine = _this->GetEngine();
-		asIScriptFunction* func = _this->GetMainModule()->GetFunctionByName("onGetPublicInterface");
+		asIScriptFunction* func = module->GetFunctionByName("onGetPublicInterface");
 		if (func == nullptr || func->GetParamCount() != 0) {
 			return nullptr;
 		}
@@ -566,8 +575,8 @@ namespace Jazz2::Scripting
 		 * A client sends it to the server, whatever @p toClientID is. The server sends it to the client of that ID (see
 		 * @ref jjPLAYER::clientID), to every client for 0, or to every client but `-toClientID`. The other side gets it in
 		 * `onReceive(jjSTREAM &in packet, int fromClientID)`. Returns `false` outside of online multiplayer or for more than
-		 * 32 kB.
-		 * @partialsupport The level has one module of scripts, @p toScriptModuleID is ignored.
+		 * 32 kB. The module of the other side is the same one unless @p toScriptModuleID says otherwise, see
+		 * @ref jjScriptModuleID.
 		 */
 		engine->RegisterGlobalFunction("bool jjSendPacket(const jjSTREAM &in packet, int toClientID = 0, uint toScriptModuleID = ::jjScriptModuleID)", asFUNCTION(jjSendPacket), asCALL_CDECL);
 		engine->RegisterGlobalFunction("bool jjZlibCompress(const jjSTREAM &in input, jjSTREAM &out output)", asFUNCTION(jjSTREAM::ZlibCompress), asCALL_CDECL);
@@ -589,7 +598,6 @@ namespace Jazz2::Scripting
 		 *
 		 * To call further methods, the other module casts the handle to a `shared` type both modules declare in the
 		 * same way.
-		 * @partialsupport The level has one module of scripts, there are no mutators.
 		 */
 		engine->RegisterInterface("jjPUBLICINTERFACE");
 		/**

@@ -140,10 +140,10 @@ namespace Jazz2::Editor
 						}
 						auto& tiles = terrain.ByPattern[Reduce(std::uint8_t(pattern))];
 						for (JsonElement tile : list.GetElements()) {
-							if (!tile.IsObject()) {
+							if (!tile.IsObject() && !tile.IsNumber()) {
 								continue;
 							}
-							std::uint32_t tileIndex = tile.GetUInt32("i"_s, 0);
+							std::uint32_t tileIndex = (tile.IsObject() ? tile.GetUInt32("i"_s, 0) : tile.AsUInt32(UINT32_MAX));
 							if (tileIndex > UINT16_MAX) {
 								continue;
 							}
@@ -206,15 +206,7 @@ namespace Jazz2::Editor
 				}
 				JsonValue list = JsonValue::MakeArray();
 				for (const RuleTile& tile : terrain.ByPattern[i]) {
-					JsonValue item = JsonValue::MakeObject();
-					item.Set("i"_s, tile.Index);
-					if (tile.Flags != 0) {
-						item.Set("f"_s, tile.Flags);
-					}
-					if (!tile.TileSet.empty()) {
-						item.Set("s"_s, tile.TileSet);
-					}
-					list.Append(Death::move(item));
+					list.Append(RulesFile::MakeTile(tile.Index, tile.Flags, tile.TileSet));
 				}
 				patterns.Set(Death::format("{}", i), Death::move(list));
 				any = true;

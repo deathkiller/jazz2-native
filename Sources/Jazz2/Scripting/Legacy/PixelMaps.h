@@ -286,10 +286,10 @@ namespace Jazz2::Scripting
 			/**
 			 * @brief Creates a color map from a PNG file
 			 *
-			 * Takes the actual colors and alpha of the image, whatever kind of PNG it is. A file that can't be read gives a
-			 * 1×1 map.
+			 * Takes the actual colors and alpha of the image, whatever kind of PNG it is, a pixel with alpha lower than
+			 * `threshold` is transparent. A file that can't be read gives a 1×1 map.
 			 */
-			static jjCOLORMAP* CreateFromFilename(const String& filename);
+			static jjCOLORMAP* CreateFromFilename(const String& filename, std::uint8_t threshold);
 
 			/** @brief Increments the reference count */
 			void AddRef();

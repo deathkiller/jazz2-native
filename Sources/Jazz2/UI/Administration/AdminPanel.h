@@ -67,6 +67,7 @@ namespace Jazz2::UI::Administration
 		void Execute(AdminAction&& action, StringView successMessage, Function<void(StringView)>&& callback) override;
 		ServerConfigDraft& GetDraft() override;
 		const SmallVectorImpl<AdminLevel>* GetLevels() override;
+		const SmallVectorImpl<AdminMutator>* GetMutators() override;
 		void ReloadLevels() override;
 		void InstallPack(StringView path) override;
 		void AddPackToPlaylist(StringView packId) override;
@@ -122,6 +123,9 @@ namespace Jazz2::UI::Administration
 		bool _isWaitingForLevels;
 		bool _areLevelsOutdated;				// The ones that are on their way
 		float _levelsTime;						// Until they're asked for again
+		SmallVector<AdminMutator, 0> _mutators;
+		bool _hasMutators;
+		bool _isWaitingForMutators;
 		bool _isClosed;
 		// Answers of the server can come after the panel was closed, they check whether it still exists
 		std::shared_ptr<bool> _alive;

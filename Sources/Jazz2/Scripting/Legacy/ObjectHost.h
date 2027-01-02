@@ -85,6 +85,11 @@ namespace Jazz2::Scripting::Legacy
 	{
 		DEATH_RUNTIME_OBJECT(Actors::ActorBase);
 
+	public:
+		bool IsPassive() const override {
+			return true;
+		}
+
 	protected:
 		Task<bool> OnActivatedAsync(const Actors::ActorActivationDetails& details) override;
 		bool OnDraw(RenderQueue& renderQueue) override;
@@ -308,9 +313,20 @@ namespace Jazz2::Scripting::Legacy
 		 * @brief Runs `BEHAVIOR::BULLET` of JJ2+ on a bullet of a weapon whose bullets a script controls
 		 *
 		 * It flies by its speeds and accelerations until its `counterEnd` or a wall, then plays its `killAnim` and is gone.
-		 * The shot of the game neither moves nor is drawn then.
+		 * The shot of the game neither moves nor is drawn then. With @p isRocket it's `BEHAVIOR::RFBULLET`, which starts a tick
+		 * later, gets as fast as it accelerates, leaves smoke behind it and throws players away with its blast.
 		 */
-		void RunBullet(bool draw);
+		void RunBullet(bool draw, bool isRocket = false);
+		/** @brief Runs a behavior of the game JJ2+ moves the bullets of weapons by once, `false` if the object isn't @ref IsScriptedBullet() or the behavior isn't one of them */
+		bool RunBulletBehavior(std::uint32_t behavior, bool draw);
+		/** @brief Returns `true` if a bullet left the level on a side, it's gone without an explosion then (measured in JJ2+) */
+		static bool IsBesideLevel(ILevelHandler* levelHandler, float x);
+		/** @brief Plays `killAnim` of a bullet in `STATE::EXPLODE` for a tick, returns `false` after the last frame */
+		static bool RunBulletExplosion(LevelScriptLoader* levelScripts, jjOBJ& obj, bool isRocket);
+		/** @brief Runs `BEHAVIOR::EXPLOSION` once, the animation from the current frame on, returns `false` after the last frame */
+		static bool RunExplosion(LevelScriptLoader* levelScripts, jjOBJ& obj);
+		/** @brief Runs `BEHAVIOR::TNT` once, returns `false` once it's gone */
+		static bool RunTnt(LevelScriptLoader* levelScripts, jjOBJ& obj, Actors::ActorBase& actor, bool& isShown);
 		/**
 		 * @brief Runs `BEHAVIOR::ELECTROBULLET` once on an object that isn't a bullet, as JJ2+ runs any behavior on any object
 		 *
@@ -323,14 +339,15 @@ namespace Jazz2::Scripting::Legacy
 		/**
 		 * @brief Sets up the bullet of a weapon whose bullets a script controls as JJ2+ fires it, see @ref IsScriptedBullet()
 		 *
-		 * @p spreadSlot is -1 for the bullet angled up, 0 for the straight one and 1 for the one angled down, @p gunspotOffsetY
+		 * @p spreadSlot is -1 for the bullet angled up, 0 for the straight one and 1 for the one angled down, one of @p facingOnly
+		 * flies where the player faces also if it aims up, @p fireSpeed is its speed, 0 for the one of the template, @p gunspotOffsetY
 		 * how far below the player the gunspot of the pose it was fired in was, @p upward if the player aimed up, @p aimAngle
 		 * the angle a script fired it at (0 up, clockwise, negative for none). @p ownerPos, @p ownerSpeedX and @p facingLeft are
 		 * the player as it fired, also one of another machine. A @p replica neither hurts nor breaks anything, one of @p clientHits
 		 * hits only what the client of its player reports.
 		 */
-		static void InitializeScriptedBullet(jjOBJ& obj, const jjOBJ& preset, Actors::ActorBase& actor, std::int8_t spreadSlot, float gunspotOffsetY,
-			bool upward, float aimAngle, Vector2f ownerPos, float ownerSpeedX, bool facingLeft, bool replica, bool clientHits);
+		static void InitializeScriptedBullet(jjOBJ& obj, const jjOBJ& preset, Actors::ActorBase& actor, std::int8_t spreadSlot, bool facingOnly,
+			float fireSpeed, float gunspotOffsetY, bool upward, float aimAngle, Vector2f ownerPos, float ownerSpeedX, bool facingLeft, bool replica, bool clientHits);
 		/**
 			@brief Makes the object of the game follow a behavior that moves the object itself (`BEHAVIOR::WALKINGENEMY`)
 
@@ -396,8 +413,8 @@ namespace Jazz2::Scripting::Legacy
 		 * any other one ends as hitting anything ends it.
 		 */
 		static void StopBullet(jjOBJ* bullet, Actors::ActorBase* shot);
-		/** @brief Makes a shot of the game hit an object with `causesRicochet` as JJ2+ does, it ricochets off it unless it's fire or a laser */
-		static void ApplyCausesRicochet(LevelScriptLoader* levelScripts, Actors::ActorBase* actor, Actors::Weapons::ShotBase* shot);
+		/** @brief Makes a shot of the game hit an object with `causesRicochet` as JJ2+ does, it ricochets off it unless it's fire or a laser, by its @p bullet if the shot has no view */
+		static void ApplyCausesRicochet(LevelScriptLoader* levelScripts, Actors::ActorBase* actor, Actors::Weapons::ShotBase* shot, jjOBJ* bullet = nullptr);
 		/** @brief Returns what `onIsSolid()` of the class of the behavior of a `jjOBJ` says, `true` without one */
 		static bool CallIsSolid(LevelScriptLoader* levelScripts, jjOBJ& obj);
 		/** @brief Draws the current frame of a `jjOBJ` where it is in the level (@p offsetY lower), as `jjOBJ::draw()`, translucent if @p translucent */

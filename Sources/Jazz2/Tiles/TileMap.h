@@ -288,6 +288,34 @@ namespace Jazz2::Tiles
 			}
 			return std::uint16_t(_packed[i >> BlockShift][i & (BlockTiles - 1)]);
 		}
+		/**
+			@brief Calls @p callback with the index of every tile with the ID @p tileId, which must not be 0
+
+			Faster than comparing @ref TileIDAt() of all tiles, unwritten blocks of a sparse layout are skipped.
+		*/
+		template<class F>
+		void ForEachTile(std::uint16_t tileId, F&& callback) const {
+			const std::size_t blockCount = (_compact ? _packed.size() : _full.size());
+			for (std::size_t n = 0; n < blockCount; n++) {
+				const std::size_t first = (n << BlockShift);
+				const std::size_t count = (_count - first < BlockTiles ? _count - first : BlockTiles);
+				if (!_compact) {
+					const LayerTile* block = _full[n];
+					for (std::size_t i = 0; block != _sharedFull && i < count; i++) {
+						if DEATH_UNLIKELY(block[i].TileID == tileId) {
+							callback(first + i);
+						}
+					}
+				} else {
+					const std::uint32_t* block = _packed[n];
+					for (std::size_t i = 0; block != _sharedPacked && i < count; i++) {
+						if DEATH_UNLIKELY(std::uint16_t(block[i]) == tileId) {
+							callback(first + i);
+						}
+					}
+				}
+			}
+		}
 		/** @brief Replaces the tile at @p i in either form */
 		void Set(std::size_t i, const LayerTile& tile) {
 			_version++;
@@ -369,11 +397,12 @@ namespace Jazz2::Tiles
 		/**
 		 * @brief How far the texture of the layer has moved by its auto speeds, in its pixels
 		 *
-		 * Used by reflections and by textured layers whose texture moves separately from the layer. For a wave, X is
-		 * the phase of its waves in periods, from 0 to 1. For a tile menu, X is how far it has turned and Y how far
-		 * it has zoomed.
+		 * Used by reflections and by textured layers whose texture moves separately from the layer. For a tile menu,
+		 * X is how far it has turned and Y how far it has zoomed.
 		 */
 		Vector2f TextureOffset;
+		/** @brief How far the waves of @ref LayerRendererType::Wave have moved, in periods, from 0 to 1 */
+		float WavePhase = 0.0f;
 		/** @brief Name of the layer, which scripts can use to find it, or empty (see @ref Formats::LayerPropertiesChunk) */
 		String Name;
 		/**
@@ -802,8 +831,8 @@ namespace Jazz2::Tiles
 			return _tileSets[0].Data->GetCaptionTile();
 		}
 
-		/** @brief Returns relative paths of all used tile sets */
-		Array<StringView> GetUsedTileSetPaths() const;
+		/** @brief Returns relative paths of all used tile sets, or only of those the level file names with @p ofLevelOnly */
+		Array<StringView> GetUsedTileSetPaths(bool ofLevelOnly = false) const;
 
 		/** @{ @name Debris budget */
 
@@ -1026,6 +1055,18 @@ namespace Jazz2::Tiles
 		 * Each one has 256 colors packed as `0xAABBGGRR`, index 0 is always transparent.
 		 */
 		void SetAdditionalPalettes(ArrayView<const Formats::PaletteRecord> palettes);
+		/** @brief Returns number of additional palettes of the level */
+		std::int32_t GetAdditionalPaletteCount() const;
+		/** @brief Returns index of an additional palette of the level by its name, or -1 if there's none */
+		std::int32_t FindAdditionalPalette(StringView name) const;
+		/**
+		 * @brief Sets a palette made by a script, used by layers of @ref LayerRendererType::PaletteMapping
+		 *
+		 * It has 256 colors packed as `0xAABBGGRR` and takes the place of the additional palette of the same index.
+		 */
+		void SetMappingPalette(std::uint8_t index, const std::uint32_t* colors);
+		/** @brief Returns colors of a palette of @ref LayerRendererType::PaletteMapping, or `nullptr` if there's none */
+		const std::uint32_t* GetMappingPalette(std::uint8_t index) const;
 		/**
 		 * @brief Changes the order of layers, they keep all their state
 		 *
@@ -1141,6 +1182,8 @@ namespace Jazz2::Tiles
 			std::int32_t MeshSlotBase = 0;
 			// Stored in the level itself, so its name isn't a file in "Tilesets/"
 			bool Embedded = false;
+			// Added by a script while the level is played, the level file doesn't name it
+			bool AddedByScript = false;
 			// Maps 256 colors of the file to the palette of the level, `nullptr` if they're the same
 			std::unique_ptr<std::uint8_t[]> PaletteRemapping;
 			// 256 colors used to draw 8-bit tiles as true color, `nullptr` if they follow the palette of the level
@@ -1279,6 +1322,9 @@ namespace Jazz2::Tiles
 		SmallVector<LayerPaletteRow, 0> _layerPaletteRows;
 		/// Additional palettes of the level, see LayerRendererType::PaletteMapping
 		SmallVector<std::unique_ptr<std::uint32_t[]>, 0> _additionalPalettes;
+		SmallVector<String, 0> _additionalPaletteNames;
+		/// Palettes made by a script by the same indices, `nullptr` for those it didn't make
+		SmallVector<std::unique_ptr<std::uint32_t[]>, 0> _mappingPalettes;
 
 #if defined(TILEMAP_USE_SINGLE_DRAW)
 		// Per-frame pools for merged meshes, used instead of one command per tile and particle. Each drawn layer and

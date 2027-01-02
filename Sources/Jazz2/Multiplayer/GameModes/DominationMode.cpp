@@ -20,13 +20,9 @@ namespace Jazz2::Multiplayer::GameModes
 	{
 	}
 
-	void DominationMode::OnRoundStarted(IGameModeContext& ctx)
+	void DominationMode::FindControlPoints(IGameModeContext& ctx, SmallVectorImpl<CapturePointInfo>& found)
 	{
-		std::memset(_teamPoints, 0, sizeof(_teamPoints));
-		_points.clear();
-
 		// Easy-only and hard-only events, and CTF bases with their own direction and the default names
-		SmallVector<CapturePointInfo, 0> found;
 		ctx.FindCapturePoints(found);
 		SmallVector<Pair<Vector2f, std::uint16_t>, 0> bases;
 		ctx.FindEventPositions(EventType::CtfBase, bases);
@@ -73,12 +69,29 @@ namespace Jazz2::Multiplayer::GameModes
 			}
 		}
 
+		if (found.size() > MaxControlPoints) {
+			found.resize(MaxControlPoints);
+		}
+		for (std::size_t i = 0; i < found.size(); i++) {
+			if (found[i].Name.empty()) {
+				// Scripts compare the names, so it must not depend on the language of the server
+				found[i].IsDefaultName = true;
+				found[i].Name = Death::format("Control Point {}", (std::int32_t)(i + 1));
+			}
+		}
+	}
+
+	void DominationMode::OnRoundStarted(IGameModeContext& ctx)
+	{
+		std::memset(_teamPoints, 0, sizeof(_teamPoints));
+		_points.clear();
+
+		SmallVector<CapturePointInfo, 0> found;
+		FindControlPoints(ctx, found);
+
 		auto& objects = ctx.GetGameModeObjects();
 		objects.clear();
 		for (const auto& info : found) {
-			if (_points.size() >= MaxControlPoints) {
-				break;
-			}
 			ControlPoint& point = _points.emplace_back();
 			point.Pos = info.Pos;
 			point.Team = GameModeObject::NeutralTeam;
@@ -86,12 +99,13 @@ namespace Jazz2::Multiplayer::GameModes
 			point.CaptureFrames = 0.0f;
 			point.ScoreFrames = 0.0f;
 			// Empty unless a Text event names it, clients then show "Control Point N" in their own language
-			point.Name = info.Name;
+			if (!info.IsDefaultName) {
+				point.Name = info.Name;
+			}
 
 			GameModeObject& obj = AddObject(ctx, GameModeObjectType::ControlPoint, GameModeObject::NeutralTeam, info.Pos);
 			obj.Direction = (std::int8_t)info.Direction;
-			// Scripts compare the names, so it must not depend on the language of the server
-			obj.Name = (!point.Name.empty() ? point.Name : Death::format("Control Point {}", (std::int32_t)_points.size()));
+			obj.Name = info.Name;
 			point.ObjectId = obj.Id;
 		}
 

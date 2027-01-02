@@ -30,7 +30,7 @@ namespace Jazz2::UI::Menu
 	{
 	}
 
-	void CharacterPreview::Draw(Canvas* canvas, std::uint32_t furColor, float left, float right, float maxCenterX, float centerY)
+	void CharacterPreview::Draw(Canvas* canvas, std::uint32_t furColor, float left, float right, float maxCenterX, float centerY, float maxScale)
 	{
 		if (!_loaded) {
 			_loaded = true;
@@ -67,7 +67,7 @@ namespace Jazz2::UI::Menu
 		constexpr float StepAtFullSize = 32.0f;
 		constexpr float MinScale = 0.5f;
 		float rowWidth = StepAtFullSize * (count - 1) + widestFrame;
-		float scale = std::min(1.0f, (right - left) / rowWidth);
+		float scale = std::min(maxScale, (right - left) / rowWidth);
 		if (scale < MinScale) {
 			return;
 		}

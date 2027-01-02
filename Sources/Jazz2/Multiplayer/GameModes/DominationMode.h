@@ -36,6 +36,9 @@ namespace Jazz2::Multiplayer::GameModes
 		std::uint32_t GetStateScore(const MpPlayerState& state) const override;
 		void OnDrawHUD(IGameModeContext& ctx, IGameModeHUD& hud, Actors::Player* player, const Rectf& view) override;
 
+		/** @brief Collects the control points of the level in their order, also before the round starts (scripts read them when the level is loaded) */
+		static void FindControlPoints(IGameModeContext& ctx, SmallVectorImpl<CapturePointInfo>& points);
+
 	private:
 		static constexpr std::uint32_t MaxControlPoints = 16;
 		static constexpr float TouchRadius = 40.0f;

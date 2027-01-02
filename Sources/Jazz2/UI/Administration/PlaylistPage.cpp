@@ -87,6 +87,8 @@ namespace Jazz2::UI::Administration
 				auto* down = AddButton(*buttons, StringView(), StockIcon::ArrowDown, [this]() { Move(1); });
 				down->Tooltip = _x("admin", "Move down");
 				down->IsVisibleFunc = canChange;
+				// Buttons of only an icon are larger, they'd stand out next to the others
+				up->Height = down->Height = Theme::ButtonHeight;
 				auto* more = buttons->Add<Button>(_x("admin", "More"), StockIcon::ChevronDown);
 				more->OnClick = [this, more]() { ShowMenu(Vector2f(more->Bounds.X, more->Bounds.Y + more->Bounds.H)); };
 
@@ -441,6 +443,11 @@ namespace Jazz2::UI::Administration
 				source->GetValue = [this, edited, isThere](const ServerOption& option, JsonValue& value) {
 					if (isThere()) {
 						_context.GetDraft().GetEntryValue(GetEntry(edited->Indices[0]), option, value);
+					}
+				};
+				source->GetInheritedValue = [this, edited, isThere](const ServerOption& option, JsonValue& value) {
+					if (isThere()) {
+						_context.GetDraft().GetEntryInheritedValue(GetEntry(edited->Indices[0]), option, value);
 					}
 				};
 				source->SetValue = [change](const ServerOption& option, const JsonValue& value) {

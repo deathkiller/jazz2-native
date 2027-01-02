@@ -108,8 +108,9 @@ namespace Jazz2::Editor
 	}
 
 	TerrainTool::TerrainTool(IToolHost& host)
-		: EditorTool(host), _drawingSeed(0), _selectedShape(-1), _selectedNode(-1), _drag(DragKind::None), _dragMoved(false), _dragRemoves(false), _hasLastClick(false), _builderRevision(0), _builderGeneration(0),
-			_workerRevision(0), _workerGeneration(0), _isWorkerOutdated(false), _previewPending(false), _previewLayer(-1), _hoverKnown(false), _options(std::make_shared<Options>())
+		: EditorTool(host), _drawingSeed(0), _selectedShape(-1), _selectedNode(-1), _drag(DragKind::None), _dragMoved(false), _dragRemoves(false), _hasErased(false), _isStrokeChanged(false), _hasLastClick(false),
+			_builderRevision(0), _builderGeneration(0), _workerRevision(0), _workerGeneration(0), _isWorkerOutdated(false), _previewPending(false), _previewLayer(-1), _newTileCount(0), _isNewTileCountKnown(false),
+			_hoverKnown(false), _options(std::make_shared<Options>())
 	{
 	}
 
@@ -159,6 +160,11 @@ namespace Jazz2::Editor
 	bool TerrainTool::IsBusy() const
 	{
 		return (!_drawing.empty() || _drag != DragKind::None);
+	}
+
+	bool TerrainTool::HasEnoughPoints() const
+	{
+		return (_drawing.size() >= std::size_t(_options->Kind == TerrainKind::Closed ? 3 : 2));
 	}
 
 	void TerrainTool::Cancel()
@@ -213,7 +219,7 @@ namespace Jazz2::Editor
 	{
 		LayerView view = _host.GetLayerView(_host.GetCurrentLayer());
 		Vector2f position = pointer.World - view.Origin;
-		bool toTiles = ((pointer.Modifiers & KeyMod::Ctrl) != 0);
+		bool toTiles = (_options->IsFitting || (pointer.Modifiers & KeyMod::Ctrl) != 0);
 		Vector2f best = SnapDirection(beside[0], position, toTiles);
 		if (beside.size() < 2) {
 			return best;
@@ -275,6 +281,113 @@ namespace Jazz2::Editor
 		return count;
 	}
 
+	void TerrainTool::GetTileEdges(ArrayView<const TerrainNode> outline, float (&edges)[TerrainMaterial::SideCount])
+	{
+		std::fill(std::begin(edges), std::end(edges), 0.0f);
+		const TerrainData& terrain = GetBuilder().GetTerrain();
+		TerrainMaterial found;
+		const TerrainMaterial* material = nullptr;
+		bool isDragged = ((_drag == DragKind::Node || _drag == DragKind::Shape) && _dragHit.Shape >= 0 && _dragHit.Shape < std::int32_t(terrain.Shapes.size()));
+		bool isCut = (!isDragged && _options->IsCutting);
+		if (isDragged && terrain.Shapes[_dragHit.Shape].Material >= 0) {
+			material = &terrain.Materials[terrain.Shapes[_dragHit.Shape].Material];
+		} else if (isCut && outline.size() >= 3) {
+			// Of the front one of those it's cut out of
+			SmallVector<TerrainNode, 0> nodes;
+			for (std::size_t i = terrain.Shapes.size(); i > 0 && material == nullptr; i--) {
+				const TerrainShape& shape = terrain.Shapes[i - 1];
+				GetOutline(shape, nodes);
+				if (shape.Layer == _host.GetCurrentLayer() && shape.Material >= 0 && BezierRegion::AreOverlapping(nodes, outline)) {
+					material = &terrain.Materials[shape.Material];
+				}
+			}
+		}
+		if (material == nullptr) {
+			if (!GetMaterial(found)) {
+				return;
+			}
+			material = &found;
+		}
+		for (std::int32_t side = 0; side < TerrainMaterial::SideCount; side++) {
+			const TerrainStrip& strip = material->Strips[side];
+			float offset = (strip.IsEmpty() ? 0.0f : std::fmod(float(strip.Offset), TileSize));
+			edges[side] = (side == TerrainMaterial::Top || side == TerrainMaterial::Left ? offset : -offset);
+		}
+		if (isCut) {
+			// The ground is on the other side of them
+			std::swap(edges[TerrainMaterial::Top], edges[TerrainMaterial::Bottom]);
+			std::swap(edges[TerrainMaterial::Left], edges[TerrainMaterial::Right]);
+		}
+	}
+
+	void TerrainTool::FitNodes(SmallVectorImpl<TerrainNode>& nodes, TerrainKind kind, std::int32_t index)
+	{
+		// How near the ground an end of a line goes on from is, in pixels, and how far below the surface it's looked for
+		constexpr float MostBeside = 12.0f, Below = 8.0f;
+		float edges[TerrainMaterial::SideCount];
+		GetTileEdges(ArrayView<const TerrainNode>(nodes.data(), nodes.size()), edges);
+		BezierRegion::FitToCells(nodes, kind, edges, index);
+		if (kind == TerrainKind::Closed || nodes.size() < 2) {
+			return;
+		}
+		// The ends of a line are walls, unless it goes on from something that's there
+		bool isLeftFirst = (nodes.front().Pos.X <= nodes.back().Pos.X);
+		for (bool isFirst : { true, false }) {
+			TerrainNode& node = (isFirst ? nodes.front() : nodes.back());
+			Vector2f ground;
+			if ((index < 0 || index == (isFirst ? 0 : std::int32_t(nodes.size()) - 1)) &&
+				!GetBuilder().FindEdge(_host.GetCurrentLayer(), node.Pos + Vector2f(0.0f, kind == TerrainKind::Ceiling ? -Below : Below), MostBeside, ground)) {
+				node.Pos.X = std::round(node.Pos.X / TileSize) * TileSize + edges[isFirst == isLeftFirst ? TerrainMaterial::Left : TerrainMaterial::Right];
+			}
+		}
+	}
+
+	Vector2f TerrainTool::FitOffset(const TerrainShape& shape, Vector2f offset)
+	{
+		SmallVector<TerrainNode, 0> nodes;
+		nodes.append(shape.Nodes.begin(), shape.Nodes.end());
+		SmallVector<bool, 0> isBridge;
+		BezierRegion::FindBridges(nodes, isBridge);
+		float longest[2] = {};
+		std::int32_t edges[2] = { -1, -1 };
+		for (std::int32_t edge = 0; edge < shape.GetEdgeCount(); edge++) {
+			const TerrainNode& from = nodes[std::size_t(edge)];
+			const TerrainNode& to = BezierPath::GetEdgeEnd(nodes, edge);
+			Vector2f direction = to.Pos - from.Pos;
+			// One that is level tells how high it has to be, an upright one how far to the side
+			std::int32_t axis = (std::abs(direction.X) < 0.5f ? 0 : (std::abs(direction.Y) < 0.5f ? 1 : -1));
+			if (axis >= 0 && (!shape.IsClosed() || !isBridge[std::size_t(edge)]) && BezierPath::IsStraight(from, to) && direction.Length() > longest[axis]) {
+				longest[axis] = direction.Length();
+				edges[axis] = edge;
+			}
+		}
+		for (TerrainNode& node : nodes) {
+			node.Pos += offset;
+		}
+		SmallVector<TerrainNode, 0> moved = nodes;
+		FitNodes(moved, shape.Kind);
+		Vector2f fitted = Round(offset * (1.0f / TileSize)) * TileSize;
+		if (edges[0] >= 0) {
+			fitted.X = offset.X + moved[std::size_t(edges[0])].Pos.X - nodes[std::size_t(edges[0])].Pos.X;
+		}
+		if (edges[1] >= 0) {
+			fitted.Y = offset.Y + moved[std::size_t(edges[1])].Pos.Y - nodes[std::size_t(edges[1])].Pos.Y;
+		}
+		return fitted;
+	}
+
+	void TerrainTool::GetDrawing(SmallVectorImpl<TerrainNode>& nodes, const Vector2f* next)
+	{
+		nodes.clear();
+		nodes.append(_drawing.begin(), _drawing.end());
+		if (next != nullptr) {
+			nodes.emplace_back(*next);
+		}
+		if (_options->IsFitting && !nodes.empty()) {
+			FitNodes(nodes, _options->Kind);
+		}
+	}
+
 	Vector2f TerrainTool::GetPointPosition(const ToolPointer& pointer)
 	{
 		// Most pixels of the layer it can jump by, also if it's shown small
@@ -293,7 +406,7 @@ namespace Jazz2::Editor
 			}
 		}
 		Vector2f position = GetPosition(pointer), found;
-		if ((pointer.Modifiers & KeyMod::Ctrl) != 0 || _options->IsCutting) {
+		if ((pointer.Modifiers & KeyMod::Ctrl) != 0 || _options->IsCutting || _options->IsFitting) {
 			return position;
 		}
 		std::int32_t layer = _host.GetCurrentLayer();
@@ -485,15 +598,19 @@ namespace Jazz2::Editor
 				positions.push_back(Vector2f((i & 1) != 0 ? _dragPosition.X : _dragStart.X, (i & 2) != 0 ? _dragPosition.Y : _dragStart.Y));
 			}
 		}
-		if (positions.empty()) {
-			return false;
-		}
-		std::int32_t bestCount = 0;
+		return (!positions.empty() && FindMaterial(positions, material));
+	}
+
+	bool TerrainTool::FindMaterial(ArrayView<const Vector2f> positions, TerrainMaterial& material)
+	{
+		std::int32_t bestCount = 0, bestSurface = 0;
 		for (const TerrainMaterials::Entry& entry : _host.GetTerrainMaterials().GetEntries()) {
 			// Ground is drawn over a wall behind the player all the time, so the wall has to be chosen
-			std::int32_t count = (!entry.Material.IsEmpty() && !entry.Material.IsBackground ? GetBuilder().CountGround(_host.GetCurrentLayer(), positions, entry.Material) : 0);
-			if (count > bestCount) {
+			std::int32_t surface = 0, count = (!entry.Material.IsEmpty() && !entry.Material.IsBackground ? GetBuilder().CountGround(_host.GetCurrentLayer(), positions, entry.Material, &surface) : 0);
+			// The same ground can have more kinds of surfaces
+			if (count > bestCount || (count == bestCount && count > 0 && surface > bestSurface)) {
 				bestCount = count;
+				bestSurface = surface;
 				material = entry.Material;
 			}
 		}
@@ -620,12 +737,29 @@ namespace Jazz2::Editor
 		});
 	}
 
-	void TerrainTool::MakeBox(Vector2f from, Vector2f to, SmallVectorImpl<TerrainNode>& nodes) const
+	void TerrainTool::MakeBox(Vector2f from, Vector2f to, SmallVectorImpl<TerrainNode>& nodes)
 	{
 		nodes.clear();
 		Vector2f min(std::min(from.X, to.X), std::min(from.Y, to.Y)), max(std::max(from.X, to.X), std::max(from.Y, to.Y));
 		if (max.X - min.X < MinBoxSize || max.Y - min.Y < MinBoxSize) {
 			return;
+		}
+		if (_options->IsFitting) {
+			for (Vector2f corner : { min, Vector2f(max.X, min.Y), max, Vector2f(min.X, max.Y) }) {
+				nodes.emplace_back(corner);
+			}
+			FitNodes(nodes, TerrainKind::Closed);
+			min = nodes[0].Pos;
+			max = nodes[2].Pos;
+			nodes.clear();
+			// A tile at least, in the direction it's dragged
+			for (bool isX : { true, false }) {
+				float& low = (isX ? min.X : min.Y);
+				float& high = (isX ? max.X : max.Y);
+				while (high - low < TileSize * 0.5f) {
+					((isX ? to.X >= from.X : to.Y >= from.Y) ? high += TileSize : low -= TileSize);
+				}
+			}
 		}
 		if (_options->DrawMode == Mode::Rectangle) {
 			nodes.emplace_back(min);
@@ -703,6 +837,49 @@ namespace Jazz2::Editor
 		return count;
 	}
 
+	void TerrainTool::UpdateErased()
+	{
+		// Pieces smaller than that in square pixels are erased too, and how much wider the brush is if the outline is too tangled
+		constexpr float LeastPiece = 64.0f, Wider = 0.4f;
+		constexpr std::int32_t MaxTries = 3;
+		if (_drag != DragKind::Erase || !_isStrokeChanged) {
+			return;
+		}
+		_isStrokeChanged = false;
+		const TerrainData& current = GetBuilder().GetTerrain();
+		BezierRegion::Outline outline;
+		if (!_stroke.GetOutline(outline)) {
+			return;
+		}
+		for (std::int32_t tries = 0; tries < MaxTries; tries++) {
+			BezierRegion::Outline wider = outline;
+			for (std::size_t i = 0; i < wider.size() && tries > 0; i++) {
+				// To the outside, which is on the left of it
+				Vector2f direction = (wider[i].Out != Vector2f(0.0f, 0.0f) ? wider[i].Out : BezierPath::GetEdgeEnd(outline, std::int32_t(i)).Pos - outline[i].Pos);
+				float length = direction.Length();
+				wider[i].Pos += (length > 0.0f ? Vector2f(direction.Y, -direction.X) * (Wider * float(tries) / length) : Vector2f(0.0f, 0.0f));
+			}
+			TerrainData terrain;
+			terrain.Materials = current.Materials;
+			terrain.Shapes = current.Shapes;
+			std::int32_t count = CutOut(terrain, _host.GetCurrentLayer(), wider, -1);
+			if (count < 0) {
+				continue;
+			}
+			_hasErased = (count > 0);
+			for (std::int32_t i = std::int32_t(terrain.Shapes.size()) - 1; i >= 0; i--) {
+				const TerrainShape& shape = terrain.Shapes[std::size_t(i)];
+				bool isNew = (std::find(current.Shapes.begin(), current.Shapes.end(), shape) == current.Shapes.end());
+				if (isNew && std::abs(BezierRegion::GetSignedArea(shape.Nodes)) < LeastPiece) {
+					terrain.Shapes.erase(terrain.Shapes.begin() + i);
+				}
+			}
+			_erased = Death::move(terrain);
+			return;
+		}
+		// It's as it was until the brush goes on
+	}
+
 	bool TerrainTool::GetEdited(TerrainData& terrain, std::int32_t& layer, String& name)
 	{
 		const TerrainData& current = GetBuilder().GetTerrain();
@@ -714,6 +891,14 @@ namespace Jazz2::Editor
 			// TRANSLATORS: Name of an undo step in the history, after shapes of terrain were sliced along a line
 			name = _x("editor", "Slice terrain");
 			return (_dragMoved && Slice(terrain, layer, _dragStart, _dragPosition) > 0);
+		}
+		if (_drag == DragKind::Erase) {
+			layer = _host.GetCurrentLayer();
+			terrain.Materials = _erased.Materials;
+			terrain.Shapes = _erased.Shapes;
+			// TRANSLATORS: Name of an undo step in the history, after terrain was erased with a brush
+			name = _x("editor", "Erase terrain");
+			return _hasErased;
 		}
 		if (!_drawing.empty() || isBox) {
 			TerrainShape shape;
@@ -729,10 +914,16 @@ namespace Jazz2::Editor
 			if (isBox) {
 				MakeBox(_dragStart, _dragPosition, shape.Nodes);
 			} else {
-				shape.Nodes.append(_drawing.begin(), _drawing.end());
 				// The next node would be where the pointer is
-				if (_drag == DragKind::None && _hoverKnown && _previewPending && shape.Nodes.back().Pos != _hoverPosition) {
-					shape.Nodes.emplace_back(_hoverPosition);
+				bool hasNext = (_drag == DragKind::None && _hoverKnown && _previewPending && _drawing.back().Pos != _hoverPosition);
+				GetDrawing(shape.Nodes, hasNext ? &_hoverPosition : nullptr);
+				for (std::size_t i = shape.Nodes.size(); i > 0 && _options->IsFitting && shape.Nodes.size() > 1; i--) {
+					// Two of them can be at the same place then
+					std::size_t next = (i < shape.Nodes.size() ? i : 0);
+					if ((next > 0 || shape.IsClosed()) && shape.Nodes[i - 1].Pos == shape.Nodes[next].Pos && BezierPath::IsStraight(shape.Nodes[i - 1], shape.Nodes[next])) {
+						shape.Nodes[next].In = shape.Nodes[i - 1].In;
+						shape.Nodes.erase(shape.Nodes.begin() + i - 1);
+					}
 				}
 			}
 			if (std::int32_t(shape.Nodes.size()) < shape.GetMinNodeCount()) {
@@ -770,13 +961,20 @@ namespace Jazz2::Editor
 		switch (_drag) {
 			case DragKind::Node: {
 				// With the other one at the same place, where an edge leads to a hole and back
-				Vector2f before = shape.Nodes[_dragHit.Node].Pos;
+				Vector2f before = shape.Nodes[_dragHit.Node].Pos, position = _dragPosition;
+				if (_options->IsFitting) {
+					SmallVector<TerrainNode, 0> nodes;
+					nodes.append(shape.Nodes.begin(), shape.Nodes.end());
+					nodes[std::size_t(_dragHit.Node)].Pos = position;
+					FitNodes(nodes, shape.Kind, _dragHit.Node);
+					position = nodes[std::size_t(_dragHit.Node)].Pos;
+				}
 				SmallVector<bool, 0> isBridge;
 				BezierRegion::FindBridges(shape.Nodes, isBridge);
 				for (std::size_t i = 0; i < shape.Nodes.size(); i++) {
 					bool isEnd = (isBridge[i] || isBridge[i > 0 ? i - 1 : shape.Nodes.size() - 1]);
 					if (std::int32_t(i) == _dragHit.Node || (isEnd && (shape.Nodes[i].Pos - before).SqrLength() < 0.1f)) {
-						shape.Nodes[i].Pos = _dragPosition;
+						shape.Nodes[i].Pos = position;
 					}
 				}
 				break;
@@ -898,9 +1096,8 @@ namespace Jazz2::Editor
 		_drag = DragKind::None;
 		_previewPending = false;
 		if (!GetEdited(terrain, layer, name)) {
-			std::int32_t minCount = (_options->Kind == TerrainKind::Closed ? 3 : 2);
 			TerrainMaterial material;
-			if (std::int32_t(_drawing.size()) < minCount) {
+			if (!HasEnoughPoints()) {
 				_host.ShowMessage(_options->Kind == TerrainKind::Closed ? _x("editor", "Click at least three points around the shape first") : _x("editor", "Click at least two points of the surface first"));
 			} else if (_options->IsCutting) {
 				_drawing.clear();
@@ -1090,8 +1287,14 @@ namespace Jazz2::Editor
 		bool isDoubleClick = (_hasLastClick && _lastClick.GetSecondsSince() < DoubleClickSeconds && (_lastClickScreen - pointer.Screen).Length() < GetDragThreshold() * 2.0f);
 
 		if (pointer.Button == MouseButton::Right) {
-			if (!_drawing.empty()) {
+			if (HasEnoughPoints()) {
 				FinishDrawing();
+				return;
+			}
+			if (IsBusy()) {
+				// There's nothing to lay yet, as after a point placed by mistake, or something is still dragged
+				_hasLastClick = false;
+				Cancel();
 				return;
 			}
 			Hit hit = FindHit(view, pointer.Screen);
@@ -1119,8 +1322,10 @@ namespace Jazz2::Editor
 
 		if (!_drawing.empty()) {
 			// The first node closes the shape, a double click ends a line
+			SmallVector<TerrainNode, 0> drawn;
+			GetDrawing(drawn, nullptr);
 			bool isClosing = (_options->Kind == TerrainKind::Closed && _drawing.size() >= 3 &&
-				(view.WorldToScreen(_drawing[0].Pos + view.Origin) - pointer.Screen).Length() < GetReach());
+				(view.WorldToScreen(drawn[0].Pos + view.Origin) - pointer.Screen).Length() < GetReach());
 			if (isClosing || (isDoubleClick && _drawing.size() >= 2)) {
 				FinishDrawing();
 				return;
@@ -1138,6 +1343,18 @@ namespace Jazz2::Editor
 		if (_options->DrawMode == Mode::Slice) {
 			Select(-1, -1);
 			_drag = DragKind::Slice;
+			return;
+		}
+		if (_options->DrawMode == Mode::Erase) {
+			// A click erases too, as large a piece as the brush is
+			Select(-1, -1);
+			_stroke.Begin(float(_options->BrushSize) * 0.5f);
+			_stroke.Add(position);
+			_hasErased = false;
+			_isStrokeChanged = true;
+			_drag = DragKind::Erase;
+			_dragMoved = true;
+			_previewPending = true;
 			return;
 		}
 		// What is cut out can begin inside of a shape or at its edge
@@ -1210,13 +1427,19 @@ namespace Jazz2::Editor
 			position = pointer.World - _host.GetLayerView(_host.GetCurrentLayer()).Origin;
 			position = _dragStart + Round((position - _dragStart) * (1.0f / TileSize)) * TileSize;
 		}
+		Vector2f drawnPosition;
+		if (_drag == DragKind::NewHandles) {
+			SmallVector<TerrainNode, 0> drawn;
+			GetDrawing(drawn, nullptr);
+			drawnPosition = drawn.back().Pos;
+		}
 		if ((pointer.Modifiers & KeyMod::Shift) != 0) {
 			// Straight or at 45 degrees from where it was, or from the node a handle is of
 			const Vector2f* from = nullptr;
 			if (_drag == DragKind::Shape || _drag == DragKind::Slice) {
 				from = &_dragStart;
 			} else if (_drag == DragKind::NewHandles) {
-				from = &_drawing.back().Pos;
+				from = &drawnPosition;
 			} else if ((_drag == DragKind::HandleIn || _drag == DragKind::HandleOut) && _dragHit.Node >= 0 && _dragHit.Node < std::int32_t(_dragShape.Nodes.size())) {
 				from = &_dragShape.Nodes[std::size_t(_dragHit.Node)].Pos;
 			}
@@ -1230,13 +1453,18 @@ namespace Jazz2::Editor
 		if (_dragMoved && _dragPosition == position) {
 			return;
 		}
+		if (_drag == DragKind::Shape && _options->IsFitting && !toTiles) {
+			position = _dragStart + FitOffset(_dragShape, position - _dragStart);
+		}
 		_dragMoved = true;
 		_dragPosition = position;
 		_previewPending = true;
 		if (_drag == DragKind::NewHandles) {
 			TerrainNode& node = _drawing.back();
 			node.Kind = TerrainNodeKind::Symmetric;
-			BezierPath::SetHandle(node, true, position - node.Pos);
+			BezierPath::SetHandle(node, true, position - drawnPosition);
+		} else if (_drag == DragKind::Erase) {
+			_isStrokeChanged |= _stroke.Add(position);
 		}
 	}
 
@@ -1263,7 +1491,8 @@ namespace Jazz2::Editor
 		TerrainData terrain;
 		std::int32_t layer;
 		String name;
-		bool isBox = (_drag == DragKind::Box), isEdge = (_drag == DragKind::Edge), isRounded = (_drag == DragKind::Corner), isSlice = (_drag == DragKind::Slice);
+		bool isBox = (_drag == DragKind::Box), isEdge = (_drag == DragKind::Edge), isRounded = (_drag == DragKind::Corner), isSlice = (_drag == DragKind::Slice), isErased = (_drag == DragKind::Erase);
+		UpdateErased();
 		bool isChanged = GetEdited(terrain, layer, name);
 		_drag = DragKind::None;
 		_previewPending = false;
@@ -1286,7 +1515,7 @@ namespace Jazz2::Editor
 			TerrainMaterial material;
 			if (isSlice) {
 				_host.ShowMessage(_x("editor", "Drag all the way across terrain to slice it"));
-			} else if (isBox && _options->IsCutting) {
+			} else if (isErased || (isBox && _options->IsCutting)) {
 				if (_dragMoved) {
 					_host.ShowMessage(_x("editor", "There's no terrain to cut there, or its shape is too tangled"));
 				}
@@ -1299,7 +1528,7 @@ namespace Jazz2::Editor
 		}
 		std::int32_t selected = (isBox ? std::int32_t(terrain.Shapes.size()) - 1 : _dragHit.Shape), node = (isRounded ? -1 : _selectedNode);
 		if (Apply(terrain, layer, name)) {
-			Select(isSlice || (isBox && _options->IsCutting) ? -1 : selected, isBox ? -1 : node);
+			Select(isSlice || isErased || (isBox && _options->IsCutting) ? -1 : selected, isBox ? -1 : node);
 		}
 	}
 
@@ -1497,6 +1726,8 @@ namespace Jazz2::Editor
 	void TerrainTool::ShowPreview(const TerrainBuilder::Layout& layout)
 	{
 		HidePreview();
+		_newTileCount = GetBuilder().GetMadeTileCount(&layout) - GetBuilder().GetMadeTileCount();
+		_isNewTileCountKnown = true;
 		if (layout.Changes.empty()) {
 			return;
 		}
@@ -1527,6 +1758,7 @@ namespace Jazz2::Editor
 
 	void TerrainTool::ClearPreview()
 	{
+		_isNewTileCountKnown = false;
 		HidePreview();
 		if (_worker != nullptr) {
 			_worker->Cancel();
@@ -1622,6 +1854,41 @@ namespace Jazz2::Editor
 		}
 	}
 
+	void TerrainTool::DrawNewTileCount(Painter& painter, Vector2f pointer, float distance) const
+	{
+		if (!_isNewTileCountKnown) {
+			return;
+		}
+		String text;
+		if (_newTileCount > 0) {
+			// TRANSLATORS: Shown beside the pointer while terrain is drawn or changed, how many more tiles the level would have
+			text = _fnx("editor", "+{} new tile", "+{} new tiles", _newTileCount, _newTileCount);
+		} else if (_newTileCount < 0) {
+			// TRANSLATORS: Shown beside the pointer while terrain is drawn or changed, how many fewer tiles the level would have
+			text = _fnx("editor", "{} tile fewer", "{} tiles fewer", -_newTileCount, -_newTileCount);
+		} else {
+			// TRANSLATORS: Shown beside the pointer while terrain is drawn or changed, the level would have as many tiles as now
+			text = _x("editor", "No new tiles");
+		}
+		// Below the pointer on its right, or on the other side of it where there's no room, the panels are drawn over it
+		float padding = painter.Px(Theme::Padding);
+		Vector2f size(painter.MeasureText(text) + padding * 2.0f, painter.Px(Theme::RowHeight));
+		Rectf view = _host.GetViewRect();
+		Rectf label(std::round(pointer.X + distance), std::round(pointer.Y + distance), size.X, size.Y);
+		label.X = (label.X + label.W > view.X + view.W ? std::round(pointer.X - distance - size.X) : label.X);
+		label.Y = (label.Y + label.H > view.Y + view.H ? std::round(pointer.Y - distance - size.Y) : label.Y);
+		painter.FillRect(label, Theme::PanelFill, PaintLayer::Overlay);
+		painter.Frame(label, Theme::PanelBorderDim, std::max(1.0f, std::round(painter.GetScale())), PaintLayer::Overlay);
+		painter.TextInRect(text, Rectf(label.X + padding, label.Y, label.W - padding * 2.0f, label.H), _newTileCount > 0 ? Theme::Text : Theme::TextAccent, Alignment::Left, PaintLayer::OverlayText);
+	}
+
+	void TerrainTool::OnBeginFrame()
+	{
+		UpdateErased();
+		// Images of the preview take the tiles of those shown before, so the level can't be half-drawn with them already
+		UpdatePreview();
+	}
+
 	void TerrainTool::DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid)
 	{
 		std::int32_t layer = _host.GetCurrentLayer();
@@ -1635,7 +1902,6 @@ namespace Jazz2::Editor
 				_previewPending = true;
 			}
 		}
-		UpdatePreview();
 
 		const TerrainData& terrain = GetBuilder().GetTerrain();
 		std::int32_t selected = GetSelectedShape();
@@ -1643,20 +1909,45 @@ namespace Jazz2::Editor
 		if (hoverValid && _drawing.empty() && _drag == DragKind::None) {
 			hit = FindHit(view, hover.Screen);
 			bool isCutting = (_options->IsCutting && _options->DrawMode != Mode::Round);
-			if (_options->DrawMode == Mode::Slice || isCutting || (_options->DrawMode != Mode::Draw && hit.Node < 0 && hit.Edge < 0)) {
+			if (_options->DrawMode == Mode::Slice || _options->DrawMode == Mode::Erase || isCutting || (_options->DrawMode != Mode::Draw && hit.Node < 0 && hit.Edge < 0)) {
 				hit = Hit();
 			}
 		}
 		TerrainData edited;
 		std::int32_t editedLayer = -1;
 		String name;
-		bool isNew = (_drag == DragKind::NewHandles || _drag == DragKind::Box || _drag == DragKind::Slice);
+		bool isNew = (_drag == DragKind::NewHandles || _drag == DragKind::Box || _drag == DragKind::Slice || _drag == DragKind::Erase);
 		bool isEdited = (_drag != DragKind::None && !isNew && GetEdited(edited, editedLayer, name));
 		std::int32_t editedShape = (isEdited ? _dragHit.Shape : -1);
-		for (std::int32_t i = 0; i < std::int32_t(terrain.Shapes.size()); i++) {
+		bool isErasing = (_drag == DragKind::Erase && _hasErased);
+		for (std::int32_t i = 0; i < std::int32_t(terrain.Shapes.size()) && !isErasing; i++) {
 			if (terrain.Shapes[i].Layer == layer) {
 				DrawShape(painter, view, i == editedShape ? edited.Shapes[i] : terrain.Shapes[i], i == selected, i == hit.Shape, hit.Node);
 			}
+		}
+		if (isErasing) {
+			for (const TerrainShape& shape : _erased.Shapes) {
+				if (shape.Layer == layer) {
+					DrawShape(painter, view, shape, false, false, -1);
+				}
+			}
+		}
+		float labelDistance = painter.Px(16.0f);
+		if (_options->DrawMode == Mode::Erase && hoverValid) {
+			// As large as the brush is on the layer
+			constexpr std::int32_t Sides = 48;
+			float radius = (_drag == DragKind::Erase ? _stroke.GetRadius() : float(_options->BrushSize) * 0.5f) * view.Scale;
+			Vector2f circle[Sides + 1];
+			for (std::int32_t i = 0; i <= Sides; i++) {
+				float angle = float(i % Sides) * fTwoPi / float(Sides);
+				circle[i] = hover.Screen + Vector2f(std::cos(angle), std::sin(angle)) * radius;
+			}
+			painter.Polyline(circle, std::max(1.0f, std::round(painter.GetScale() * 1.5f)), Theme::Cursor, PaintLayer::Overlay);
+			// Outside of it in the direction of the corner
+			labelDistance = std::max(labelDistance, radius * 0.75f + painter.Px(2.0f));
+		}
+		if (hoverValid && IsBusy()) {
+			DrawNewTileCount(painter, hover.Screen, labelDistance);
 		}
 		if (_drag == DragKind::Box && _dragMoved) {
 			TerrainShape box;
@@ -1683,10 +1974,9 @@ namespace Jazz2::Editor
 		}
 		TerrainShape drawing;
 		drawing.Kind = TerrainKind::Ground;
-		drawing.Nodes.append(_drawing.begin(), _drawing.end());
-		if (hoverValid && _drag == DragKind::None) {
-			drawing.Nodes.emplace_back(GetPointPosition(hover));
-		}
+		bool hasNext = (hoverValid && _drag == DragKind::None);
+		Vector2f next = (hasNext ? GetPointPosition(hover) : Vector2f(0.0f, 0.0f));
+		GetDrawing(drawing.Nodes, hasNext ? &next : nullptr);
 		SmallVector<BezierPath::Point, 0> points;
 		SmallVector<Vector2f, 0> line;
 		SamplePositions(drawing, points);
@@ -1701,12 +1991,12 @@ namespace Jazz2::Editor
 			}
 		}
 		for (std::size_t i = 0; i < _drawing.size(); i++) {
-			Vector2f center = view.WorldToScreen(_drawing[i].Pos + view.Origin);
+			Vector2f center = view.WorldToScreen(drawing.Nodes[i].Pos + view.Origin);
 			bool isClosing = (i == 0 && hoverValid && _options->Kind == TerrainKind::Closed && _drawing.size() >= 3 && (center - hover.Screen).Length() < GetReach());
 			painter.Circle(center, isClosing ? size * 1.8f : size, isClosing ? Theme::Cursor : Theme::Accent, PaintLayer::OverlayText);
 		}
 		if (_drag == DragKind::NewHandles && _dragMoved) {
-			const TerrainNode& node = _drawing.back();
+			const TerrainNode& node = drawing.Nodes[_drawing.size() - 1];
 			painter.Line(view.WorldToScreen(node.Pos + node.In + view.Origin), view.WorldToScreen(node.Pos + node.Out + view.Origin), std::max(1.0f, thickness * 0.6f), Theme::OverlayInfo, PaintLayer::Overlay);
 			painter.Circle(view.WorldToScreen(node.Pos + node.Out + view.Origin), size, Theme::OverlayInfo, PaintLayer::OverlayText);
 			painter.Circle(view.WorldToScreen(node.Pos + node.In + view.Origin), size, Theme::OverlayInfo, PaintLayer::OverlayText);
@@ -1716,6 +2006,10 @@ namespace Jazz2::Editor
 	String TerrainTool::GetHint() const
 	{
 		if (!_drawing.empty()) {
+			if (!HasEnoughPoints()) {
+				// TRANSLATORS: Hint of the terrain tool while there are too few points to finish, "Right" is the right mouse button, {0} to {2} are names of keys
+				return _fx("editor", "Click: corner - drag: curve - {0}: corner of a tile - {1}: 45 degrees - Right or {2}: cancel", "Ctrl"_s, "Shift"_s, "Esc"_s);
+			}
 			if (_options->Kind == TerrainKind::Closed) {
 				// TRANSLATORS: Hint of the terrain tool, "Right" is the right mouse button, {0} to {2} are names of keys
 				return _fx("editor", "Click: corner - drag: curve - first point or Right: finish - {0}: corner of a tile - {1}: 45 degrees - {2}: cancel", "Ctrl"_s, "Shift"_s, "Esc"_s);
@@ -1726,6 +2020,9 @@ namespace Jazz2::Editor
 		if (_options->DrawMode == Mode::Slice) {
 			// TRANSLATORS: Hint of the terrain tool, {0} and {1} are names of keys
 			return _fx("editor", "Drag across terrain to slice it - {0}: corner of a tile - {1}: straight or 45 degrees", "Ctrl"_s, "Shift"_s);
+		}
+		if (_options->DrawMode == Mode::Erase) {
+			return _x("editor", "Drag over terrain to erase it");
 		}
 		if (_selectedShape >= 0 && _options->DrawMode != Mode::Round) {
 			// TRANSLATORS: Hint of the terrain tool while a shape is selected, "Right" is the right mouse button, {0} and {1} are names of keys
@@ -1746,12 +2043,20 @@ namespace Jazz2::Editor
 	String TerrainTool::GetGamepadHint() const
 	{
 		if (!_drawing.empty()) {
+			if (!HasEnoughPoints()) {
+				// TRANSLATORS: Hint of the terrain tool while a gamepad is used and there are too few points to finish, {0} to {2} are names of its buttons
+				return _fx("editor", "{0}: corner - hold {0} and move: curve - {1}: cancel - {2}: remove last point - D-pad: corners of tiles", "A"_s, "B"_s, "Back"_s);
+			}
 			// TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} to {2} are names of its buttons
 			return _fx("editor", "{0}: corner - hold {0} and move: curve - {1}: finish - {2}: remove last point - D-pad: corners of tiles", "A"_s, "B"_s, "Back"_s);
 		}
 		if (_options->DrawMode == Mode::Slice) {
 			// TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} and {1} are names of its buttons
 			return _fx("editor", "Hold {0} and move across terrain to slice it - {1}: cancel - D-pad: corners of tiles", "A"_s, "B"_s);
+		}
+		if (_options->DrawMode == Mode::Erase) {
+			// TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} and {1} are names of its buttons
+			return _fx("editor", "Hold {0} and move over terrain to erase it - {1}: cancel", "A"_s, "B"_s);
 		}
 		if (_options->DrawMode == Mode::Round) {
 			// TRANSLATORS: Hint of the terrain tool while a gamepad is used, {0} is the name of a button
@@ -1844,13 +2149,26 @@ namespace Jazz2::Editor
 			// TRANSLATORS: Way the terrain tool works, a corner of terrain is dragged to make it round
 			{ _x("editor", "Round"), EditorIcon::Round, nullptr, _x("editor", "Rounds the corner that is dragged") },
 			// TRANSLATORS: Way the terrain tool works, a line dragged across terrain makes two shapes of it
-			{ _x("editor", "Slice"), EditorIcon::Slice, nullptr, _x("editor", "Slices shapes along the line that is dragged across them") }
+			{ _x("editor", "Slice"), EditorIcon::Slice, nullptr, _x("editor", "Slices shapes along the line that is dragged across them") },
+			// TRANSLATORS: Way the terrain tool works, a round brush takes terrain away where it's dragged
+			{ _x("editor", "Erase"), EditorIcon::Eraser, nullptr, _x("editor", "Erases terrain where a round brush is dragged over it") }
 		};
 		// TRANSLATORS: Label of the choice of how the terrain tool draws a new shape
 		builder.AddChoice(_x("editor", "Draws"), modes, [options]() { return std::int32_t(options->DrawMode); }, [this, options](std::int32_t index) {
 			Cancel();
 			options->DrawMode = Mode(index);
 		});
+		// TRANSLATORS: Label of how wide the brush that erases terrain is, in pixels
+		builder.AddNumber(_x("editor", "Brush"), _x("editor", "How many pixels wide the brush that erases terrain is"), 8.0f, 256.0f, 8.0f,
+			[options]() { return float(options->BrushSize); }, [options](float value, bool final) {
+				options->BrushSize = std::clamp<std::int32_t>(std::int32_t(value), 8, 256);
+			});
+		// TRANSLATORS: Toggle of the terrain tool, points are put where the tiles of the tile set fit along the edges of the terrain
+		builder.AddToggle({ _x("editor", "Fit to Tiles"), EditorIcon::None, nullptr, _x("editor", "Puts points where the tiles of the tile set fit along the edges, so straight edges need nearly no new tiles - for new shapes, cutouts and everything that is moved") },
+			[options]() { return options->IsFitting; }, [this, options](bool value) {
+				options->IsFitting = value;
+				_previewPending |= !_drawing.empty();
+			});
 		builder.AddSeparator();
 
 		// The options change the selected shape too
@@ -2014,102 +2332,73 @@ namespace Jazz2::Editor
 			_host.ShowMessage(_x("editor", "Select the ground to make terrain of first"));
 			return false;
 		}
+		// Most places the material is found by
+		constexpr std::size_t MaxPositions = 256;
 		const DocumentLayer& layer = document.Layers[layerIndex];
-		const TileShapes& shapes = _host.GetTileShapes();
-		auto surfaceOf = [&shapes](const TileRef& tile, float& left, float& right) {
-			for (const TileShapes::Surface& surface : shapes.GetSurfaces()) {
-				if (surface.Tile == tile) {
-					left = surface.Left;
-					right = surface.Right;
-					return;
+		TerrainData terrain = GetBuilder().GetTerrain();
+		SmallVector<Vector2i, 0> cells;
+		const Recti& bounds = selection.GetBounds();
+		for (std::int32_t y = bounds.Y; y < bounds.Y + bounds.H; y++) {
+			for (std::int32_t x = bounds.X; x < bounds.X + bounds.W; x++) {
+				// Those other terrain wrote stay its own
+				if (selection.Contains(x, y) && IsSolidTile(layer.GetTile(x, y)) && terrain.FindCell(layerIndex, x, y) == nullptr) {
+					cells.push_back(Vector2i(x, y));
 				}
 			}
-			left = right = 0.0f;
-		};
+		}
 
-		TerrainData terrain = GetBuilder().GetTerrain();
 		TerrainShape shape;
 		shape.Layer = layerIndex;
-		shape.Kind = TerrainKind::Ground;
+		shape.Kind = TerrainKind::Closed;
 		shape.ExistingTiles = _options->ExistingTiles;
 		shape.Blend = _options->Blend;
 		shape.Detail = _options->Detail;
-		shape.Seed = std::uint32_t(Random().Next());
+		TerrainMaterial material;
 		if (!shape.ExistingTiles) {
-			TerrainMaterial material;
-			if (GetMaterial(material)) {
+			SmallVector<Vector2f, 0> positions;
+			for (std::size_t i = 0; i < cells.size(); i += cells.size() / MaxPositions + 1) {
+				positions.push_back((Vector2f(float(cells[i].X), float(cells[i].Y)) + Vector2f(0.5f, 0.5f)) * TileSize);
+			}
+			if ((_options->IsAutomatic && FindMaterial(positions, material)) || GetMaterial(material)) {
 				shape.Material = terrain.AddMaterial(material);
 			} else {
 				shape.ExistingTiles = true;
 			}
 		}
-		std::int32_t shapeIndex = std::int32_t(terrain.Shapes.size());
-
-		// The top of the ground in each column, from the masks of its tiles
-		SmallVector<TerrainCell, 0> cells;
-		SmallVector<Vector2f, 0> points;
-		std::int32_t deepest = 1;
-		const Recti& bounds = selection.GetBounds();
-		for (std::int32_t x = bounds.X; x < bounds.X + bounds.W; x++) {
-			std::int32_t top = -1;
-			for (std::int32_t y = bounds.Y; y < bounds.Y + bounds.H; y++) {
-				const TileRef& tile = layer.GetTile(x, y);
-				if (!selection.Contains(x, y) || !IsSolidTile(tile)) {
-					continue;
-				}
-				if (top < 0) {
-					top = y;
-					float left, right;
-					surfaceOf(tile, left, right);
-					Vector2f a(x * TileSize, y * TileSize + left), b(x * TileSize + TileSize, y * TileSize + right);
-					if (points.empty() || (points.back() - a).Length() > 0.5f) {
-						points.push_back(a);
-					}
-					points.push_back(b);
-				}
-				// Its own tiles, with nothing before them, those other terrain wrote stay its own
-				if (terrain.FindCell(layerIndex, x, y) == nullptr) {
-					cells.push_back(TerrainCell{ x, y, tile, TileRef{}, shapeIndex });
-				}
-				deepest = std::max(deepest, y - top + 1);
-			}
-		}
-		if (points.size() < 2) {
+		SmallVector<BezierRegion::Outline, 0> outlines;
+		if (!GetBuilder().TraceGround(layerIndex, cells, shape.Material >= 0 ? &material : nullptr, outlines)) {
 			_host.ShowMessage(_x("editor", "Select the ground to make terrain of first"));
 			return false;
 		}
-		// The ground laid again reaches as deep as it's selected
-		shape.Depth = std::min<std::int32_t>(deepest, TerrainShape::MaxDepth);
-		// Points on a straight line between their neighbors aren't needed
-		for (std::size_t i = 1; i + 1 < points.size(); ) {
-			Vector2f a = points[i - 1], b = points[i], c = points[i + 1];
-			float t = (c.X > a.X ? (b.X - a.X) / (c.X - a.X) : 0.0f);
-			if (std::abs(a.Y + (c.Y - a.Y) * t - b.Y) < 1.0f) {
-				points.erase(points.begin() + i);
-			} else {
-				i++;
-			}
-		}
-		for (const Vector2f& point : points) {
-			shape.Nodes.emplace_back(point);
-		}
-		terrain.Shapes.push_back(Death::move(shape));
 
-		TerrainLayer* target = nullptr;
-		for (TerrainLayer& entry : terrain.Layers) {
-			if (entry.Layer == layerIndex) {
-				target = &entry;
+		std::int32_t firstShape = std::int32_t(terrain.Shapes.size()), largest = firstShape;
+		float largestArea = 0.0f;
+		SmallVector<SmallVector<BezierPath::Point, 0>, 0> points;
+		for (BezierRegion::Outline& outline : outlines) {
+			float area = BezierRegion::GetSignedArea(outline);
+			if (area > largestArea) {
+				largestArea = area;
+				largest = std::int32_t(terrain.Shapes.size());
 			}
+			BezierPath::Sample(outline, true, points.emplace_back());
+			shape.Seed = std::uint32_t(Random().Next());
+			shape.Nodes = Death::move(outline);
+			terrain.Shapes.push_back(shape);
 		}
-		if (target == nullptr) {
-			target = &terrain.Layers.emplace_back();
-			target->Layer = layerIndex;
+		// Its own tiles, with nothing before them, those laid by a shape are laid again with it
+		SmallVector<TerrainCell, 0> written;
+		for (const Vector2i& cell : cells) {
+			std::int32_t owner = -1;
+			for (std::size_t i = 0; i < points.size() && shape.ExistingTiles && owner < 0; i++) {
+				bool isInside = (i + 1 == points.size() || BezierPath::Contains(points[i], (Vector2f(float(cell.X), float(cell.Y)) + Vector2f(0.5f, 0.5f)) * TileSize));
+				owner = (isInside ? firstShape + std::int32_t(i) : -1);
+			}
+			written.push_back(TerrainCell{ cell.X, cell.Y, layer.GetTile(cell.X, cell.Y), TileRef{}, owner });
 		}
-		target->Cells.append(cells.begin(), cells.end());
-		std::sort(target->Cells.begin(), target->Cells.end(), [](const TerrainCell& a, const TerrainCell& b) { return (a.Y != b.Y ? a.Y < b.Y : a.X < b.X); });
+		GetBuilder().AddCells(terrain, layerIndex, ArrayView<const TerrainCell>(written.data(), written.size()));
 		// TRANSLATORS: Name of an undo step in the history, after terrain was made of the selected ground to change it by its outline
 		_host.Execute(std::make_unique<SetTerrainCommand>(document, terrain, nullptr, nullptr, _x("editor", "Make terrain")));
-		Select(shapeIndex, -1);
+		Select(largest, -1);
 		_host.ShowMessage(_x("editor", "The ground can be changed by its outline now, with the Terrain tool"));
 		return true;
 	}

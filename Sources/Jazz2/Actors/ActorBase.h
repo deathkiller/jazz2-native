@@ -483,6 +483,15 @@ namespace Jazz2::Actors
 		Task<bool> OnActivated(const ActorActivationDetails& details);
 		/** @brief Called when the object collides with another object */
 		virtual bool OnHandleCollision(ActorBase* other);
+		/**
+		 * @brief Returns `true` if nothing happens when the object touches another passive one
+		 *
+		 * Such pairs aren't even looked for, so many passive objects can lie in one place. It's asked only once, when the
+		 * object is added to the level, and it has to apply also to an object driven by a level script.
+		 */
+		virtual bool IsPassive() const {
+			return false;
+		}
 		/** @brief Called to check whether @p collider can cause damage to the object */
 		virtual bool CanCauseDamage(ActorBase* collider);
 		/** @brief Returns how what the object kills dies (fire burns it), @ref ParticleDebrisEffect::Unknown if as usual */

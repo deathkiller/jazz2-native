@@ -21,9 +21,13 @@ namespace Jazz2::Editor
 		They're found by how the levels use the tile set (see @ref SmartTileModel), nothing has to be set up: tiles that
 		are solid all over and have others on all sides are the inside, tiles whose collision is flat on a side where the
 		levels have nothing next to them are the edge on that side. Tiles the levels have next to each other are of the
-		same material, so a tile set with more kinds of ground gives a material of each. Of the tiles that fit, those that
-		go on one after another the most often are taken. Those made for the sides and the corners of islands are known by
-		their pictures, which end in the air there, whether any level uses them or not.
+		same material, so a tile set with more kinds of ground gives a material of each. Where two kinds touch along a long
+		border, they're told apart by their tiles being beside each other more often than all tiles are on average, as long
+		as both have a surface of their own. More kinds of surfaces on the same ground that only take turns give a material
+		each too. Of the tiles that fit, those that go on one after another the most often are taken. Those made for the
+		sides and the corners of islands are known by their pictures, which end in the air there, whether any level uses
+		them or not. Low tiles that are nearly always outside of an edge, as the tops of snow or roots below a ceiling,
+		belong to it.
 
 		What the levels have in the inside here and there are its variations if it fits anywhere in it, and a tile that is
 		hardly anywhere else than where a surface runs into a wall is an inner corner. Things on the ground are decorations,

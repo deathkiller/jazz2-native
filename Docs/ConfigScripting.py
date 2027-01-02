@@ -10,7 +10,10 @@ OUTPUT = '../build/docs/html/scripting/'
 
 # Only the built-ins and the Legacy API, not the native one
 INPUT_CPP = [
-    {'path': '../Sources/Jazz2/Scripting/Register*.cpp', 'api': 'builtin'},
+    {'path': '../Sources/Jazz2/Scripting/RegisterArray.cpp', 'api': 'builtin'},
+    {'path': '../Sources/Jazz2/Scripting/RegisterDictionary.cpp', 'api': 'builtin'},
+    {'path': '../Sources/Jazz2/Scripting/RegisterRef.cpp', 'api': 'builtin'},
+    {'path': '../Sources/Jazz2/Scripting/RegisterString.cpp', 'api': 'builtin'},
     {'path': '../Sources/Jazz2/Scripting/LevelScriptLoader.cpp', 'functions': ['RegisterBuiltInFunctions'], 'script_sections': [], 'api': 'builtin'},
     {'path': '../Sources/Jazz2/Scripting/Legacy/*.cpp', 'api': 'jj2plus'},
     {'path': '../Sources/Jazz2/Scripting/LevelScriptLoader.cpp', 'functions': ['RegisterLegacyFunctions'], 'api': 'jj2plus'},

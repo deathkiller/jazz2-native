@@ -46,6 +46,11 @@ namespace Jazz2
 		return std::min<std::int32_t>(Maximum, 255);
 	}
 
+	std::uint16_t WeaponOptions::GetAmmoCost(std::int32_t cost) const
+	{
+		return std::uint16_t(cost > 0 ? std::clamp<std::int32_t>(cost / std::max<std::int32_t>(Multiplier, 1), 1, UINT16_MAX) : 0);
+	}
+
 	bool WeaponOptions::operator==(const WeaponOptions& other) const
 	{
 		return (Infinite == other.Infinite && Replenishes == other.Replenishes && ReplacedByShield == other.ReplacedByShield &&

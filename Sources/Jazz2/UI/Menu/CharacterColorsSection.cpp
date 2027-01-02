@@ -29,7 +29,7 @@ namespace Jazz2::UI::Menu
 		// TRANSLATORS: Header of Options > User Profile > Character Colors section
 		SetTitle(_("Character Colors"));
 
-		constexpr float RowHeight = 56.0f;
+		constexpr float RowHeight = 46.0f;
 
 		auto list = std::make_unique<ScrollView>();
 
@@ -37,6 +37,7 @@ namespace Jazz2::UI::Menu
 			auto* row = list->Add<CanvasWidget>(RowHeight);
 			row->OnActivate = [root, i]() { root->SwitchToSection<EditCharacterColorsSection>(i); };
 			row->OnDrawContent = [this, i](IMenuContainer* root, Canvas* canvas, const Rectf& bounds, std::int32_t& charOffset, bool selected, float animation) {
+				constexpr float PreviewScale = 0.8f;
 				float centerX = bounds.X + bounds.W * 0.5f;
 				float centerY = bounds.Y + bounds.H * 0.5f;
 				float textX = centerX - 50.0f;
@@ -51,7 +52,7 @@ namespace Jazz2::UI::Menu
 				}
 #	endif
 
-				_previews[i].Draw(canvas, PreferencesCache::PlayerFurColors[i], centerX + 20.0f, bounds.X + bounds.W - 8.0f, centerX + 80.0f, centerY);
+				_previews[i].Draw(canvas, PreferencesCache::PlayerFurColors[i], centerX + 20.0f, bounds.X + bounds.W - 8.0f, centerX + 80.0f, centerY, PreviewScale);
 			};
 		}
 

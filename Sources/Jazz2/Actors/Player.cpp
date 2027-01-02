@@ -99,7 +99,7 @@ namespace Jazz2::Actors
 	Player::Player()
 		:
 		// 0 = original colors, remote players get theirs from the network
-		_furColor(PreferencesCache::PlayerFurColors[0]), _exactFireTicks(0), _exactFireCount(-1), _tubeCurled(false), _scriptShield(ShieldType::None), _jumpStrength(LegacyJumpSpeed),
+		_furColor(PreferencesCache::PlayerFurColors[0]), _exactFireTicks(0), _exactFireCount(-1), _scriptShield(ShieldType::None), _jumpStrength(LegacyJumpSpeed),
 		_warpingTo(0), _warpTargetPos(Vector2f::Zero), _warpTargetFlags(WarpFlags::Default), _lastTriggerZoneTile(INT32_MIN, INT32_MIN), _lastSpring(nullptr), _pushObjectHoldTime(0.0f), _pushGapTicks(0.0f), _crouchTime(0.0f), _specialMoveInputLeft(0.0f), _copterJumpTicks(1000.0f), _flyClimbSpeed(-LegacyFlyClimbDelay), _liftJumpLeft(0.0f), _carriedBird(0), _warpTurn(0), _springLaunchSpeed(Vector2f::Zero), _springLaunchCount(0), _tubeWaitLeft(0.0f), _tubeWaitTile(INT32_MIN, INT32_MIN), _timeSinceFire(1000.0f), _cooldownWeapon(WeaponType::Blaster), _toasterStrength(1), _birdPose(0), _birdChargeDirY(0), _blastTick(-1),
 		_isActivelyPushing(false), _wasActivelyPushing(false), _wasOnAccBelt(false), _pushContactThisFrame(false),
 		_kickPushedThisFrame(false), _kickWasPushing(false), _controllable(true), _controllableExternal(true),
@@ -112,7 +112,8 @@ namespace Jazz2::Actors
 		_jumpReleased(false), _poleEnteredOnSpring(false), _riseFromFloatUp(false), _inFloatUpArea(false),
 		_inGravityFlipArea(false), _inGravityFlipAreaPrev(false), _weaponAllowed(true), _missileFired(false), _birdPerched(false), _birdStanding(false), _birdCharging(false),
 		_levelExitSuppressed(false), _lightHiddenByScript(false), _scriptHidesFlare(false), _scriptHidesShield(false),
-		_scriptHidesTrail(false), _scriptHidesSugarRush(false), _scriptHidesName(false), _keepsLifeOnDeath(false)
+		_scriptHidesTrail(false), _scriptHidesSugarRush(false), _scriptHidesName(false), _keepsLifeOnDeath(false),
+		_canJumpBeforeMove(false), _tubeCurled(false), _stompLandedPending(false), _isStartProtected(false)
 	{
 	}
 
@@ -585,7 +586,7 @@ namespace Jazz2::Actors
 		CheckSuspendState(timeMult);
 		CheckEndOfSpecialMoves(timeMult);
 
-		OnHandleWater();
+		OnHandleWater(timeMult);
 
 		bool areaWeaponAllowed = true;
 		std::int32_t areaWaterBlock = -1;
@@ -5410,7 +5411,7 @@ namespace Jazz2::Actors
 		}
 	}
 
-	void Player::OnHandleWater()
+	void Player::OnHandleWater(float timeMult)
 	{
 		// A bird goes on flying under water, it doesn't swim, nor does a frog in the original, which hops there as on land
 		if (IsBird() || (_playerType == PlayerType::Frog && !_levelHandler->IsReforged())) {
@@ -5465,6 +5466,13 @@ namespace Jazz2::Actors
 					}
 
 					_renderer.SetRotation(std::clamp(angle, -fPiOver3, fPiOver3));
+				} else {
+					// It levels out once the player stops, shots go along it (see GetFirePointAndAngle())
+					float angle = _renderer.GetRotation();
+					if (angle != 0.0f) {
+						float step = SwimLevelOutSpeed * timeMult;
+						_renderer.SetRotation(std::abs(angle) > step ? angle - std::copysign(step, angle) : 0.0f);
+					}
 				}
 
 				// Adjust swimming animation speed
@@ -6294,6 +6302,7 @@ namespace Jazz2::Actors
 					// The original protects a respawned player for a while
 					if (_levelHandler->IsLocalSession()) {
 						GrantInvulnerability(LegacyRespawnProtectTime, InvulnerableType::Blinking);
+						_isStartProtected = true;
 					}
 				} else {
 					// Respawn is delayed
@@ -6398,9 +6407,54 @@ namespace Jazz2::Actors
 	{
 		_cooldownWeapon = weaponType;
 		// The Toaster fires several times within the interval of the other weapons, that one goes on
-		if (weaponType != WeaponType::Toaster || _timeSinceFire >= GetFastFireIntervalFrames()) {
+		if (!IsPopcornWeapon(weaponType) || _timeSinceFire >= GetFastFireIntervalFrames()) {
 			_timeSinceFire = 0.0f;
 		}
+	}
+
+	bool Player::IsPopcornWeapon(WeaponType weaponType) const
+	{
+		// A weapon of the game keeps how it fires
+		return (_levelHandler->IsScriptedWeapon(weaponType)
+			? _levelHandler->GetWeaponDefinition(weaponType).Options.Style == WeaponStyle::Popcorn
+			: weaponType == WeaponType::Toaster);
+	}
+
+	float Player::GetToasterIntervalTicks(float speedY)
+	{
+		// The faster the player moves vertically, the faster it fires
+		float intervalTicks = ToasterBaseIntervalTicks - std::floor(std::abs(speedY) / LegacyFrameRateScale / ToasterIntervalSpeedStep);
+		return (intervalTicks < 2.0f ? 1.0f : intervalTicks);
+	}
+
+	float Player::GetScriptedFireIntervalFrames(const WeaponDefinition& definition) const
+	{
+		float interval = GetFastFireIntervalFrames();
+		switch (definition.Options.Style) {
+			case WeaponStyle::Missile: return 0.0f;
+			case WeaponStyle::Popcorn: {
+				// As measured in JJ2+, it also fires whenever the interval of the other weapons is over, see OnWeaponFired()
+				float left = (_timeSinceFire < interval ? interval - _timeSinceFire : interval);
+				return std::min<float>(GetToasterIntervalTicks(_speed.Y) / LegacyFrameRateScale, left);
+			}
+			default: return interval;
+		}
+	}
+
+	std::uint16_t Player::GetPopcornAmmoCost(WeaponType weaponType, float ticks) const
+	{
+		// It burns ammo every tick it fires, not per shot, the multiplier says how many ticks a round lasts
+		std::int32_t multiplier = _levelHandler->GetWeaponDefinition(weaponType).Options.Multiplier;
+		if (multiplier <= 1 && weaponType == WeaponType::Toaster) {
+			multiplier = ToasterTicksPerAmmo;
+		}
+		return std::uint16_t(std::max<std::int32_t>(std::int32_t(256.0f * ticks) / std::max<std::int32_t>(multiplier, 1), 1));
+	}
+
+	std::uint16_t Player::GetScriptedAmmoCost(WeaponType weaponType, float speedY) const
+	{
+		return (IsPopcornWeapon(weaponType) ? GetPopcornAmmoCost(weaponType, GetToasterIntervalTicks(speedY))
+			: _levelHandler->GetWeaponDefinition(weaponType).Options.GetAmmoCost());
 	}
 
 	void Player::CarryWeaponCooldown()
@@ -6416,9 +6470,10 @@ namespace Jazz2::Actors
 			interval = ShieldFireInterval;
 		} else if (definition.Kind == WeaponKind::Custom) {
 			interval = (definition.Options.Style == WeaponStyle::Missile ? 0.0f : GetCustomFireIntervalFrames(definition));
-		} else if (_currentWeapon == WeaponType::Seeker || _currentWeapon == WeaponType::RF || _currentWeapon == WeaponType::TNT) {
+		} else if (_levelHandler->IsScriptedWeapon(_currentWeapon) ? definition.Options.Style == WeaponStyle::Missile :
+			_currentWeapon == WeaponType::Seeker || _currentWeapon == WeaponType::RF || _currentWeapon == WeaponType::TNT) {
 			interval = 0.0f;
-		} else if (_currentWeapon == WeaponType::Toaster) {
+		} else if (IsPopcornWeapon(_currentWeapon)) {
 			// It joins in with its own shorter interval
 			constexpr float toasterInterval = ToasterBaseIntervalTicks / LegacyFrameRateScale;
 			_weaponCooldown = (_timeSinceFire < interval ? toasterInterval - std::fmod(_timeSinceFire, toasterInterval) : 0.0f);
@@ -6691,11 +6746,11 @@ namespace Jazz2::Actors
 			return IsFiredInShootingPose(weaponType);
 		}
 
-		std::uint16_t ammoDecrease = 256;
 		const WeaponDefinition& definition = _levelHandler->GetWeaponDefinition(weaponType);
 		if (!definition.Options.Allowed) {
 			return false;
 		}
+		std::uint16_t ammoDecrease = definition.Options.GetAmmoCost();
 
 		bool isBird = (_playerType == PlayerType::Bird2);
 		if (isBird && !IsFiringShield(weaponType) && (definition.Kind == WeaponKind::Custom || weaponType == WeaponType::Thunderbolt)) {
@@ -6705,13 +6760,17 @@ namespace Jazz2::Actors
 				PlayPlayerSfx("WeaponBlaster"_s);
 			}
 			ammoDecrease = 0;
-		} else if (!isBird && !IsFiringShield(weaponType) && _levelHandler->HandlePlayerFire(this, weaponType)) {
-			// The level may fire the shots itself (a script that controls the bullets), the blaster only without a shield
-			_weaponCooldown = GetFastFireIntervalFrames();
-			EmitWeaponFlare();
-			if (weaponType == WeaponType::Blaster) {
-				ammoDecrease = 0;
+		} else if (!isBird && !IsFiringShield(weaponType) && _levelHandler->IsScriptedWeapon(weaponType)) {
+			// The level fires the shots itself (a script controls the bullets), the blaster only without a shield
+			if (definition.Options.Style == WeaponStyle::Missile && !TryUseMissilePress()) {
+				return false;
 			}
+			if (!_levelHandler->HandlePlayerFire(this, weaponType)) {
+				return false;
+			}
+			ammoDecrease = (weaponType != WeaponType::Blaster ? GetScriptedAmmoCost(weaponType, _speed.Y) : 0);
+			_weaponCooldown = GetScriptedFireIntervalFrames(definition);
+			EmitWeaponFlare();
 		} else if (!isBird && _inWater && definition.Options.ReplacedByBubbles) {
 			Vector3i initialPos;
 			Vector2f gunspotPos;
@@ -6726,7 +6785,7 @@ namespace Jazz2::Actors
 			if (weaponType == WeaponType::Blaster) {
 				ammoDecrease = 0;
 			} else if (definition.Kind == WeaponKind::Custom) {
-				ammoDecrease = definition.GetCustom().Fire.AmmoPerShot;
+				ammoDecrease = definition.Options.GetAmmoCost(definition.GetCustom().Fire.AmmoPerShot);
 			}
 		} else if (weaponType != WeaponType::Blaster && IsFiringShield(weaponType)) {
 			// Another weapon a level has replaced by the shield fires its shots, spending its ammo
@@ -6801,18 +6860,12 @@ namespace Jazz2::Actors
 					if (_inWater) {
 						return false;
 					}
-					// The faster the player moves vertically, the faster it fires
-					float verticalSpeed = std::abs(_speed.Y) / LegacyFrameRateScale;
-					float intervalTicks = ToasterBaseIntervalTicks - std::floor(verticalSpeed / ToasterIntervalSpeedStep);
-					if (intervalTicks < 2.0f) {
-						intervalTicks = 1.0f;
-					}
+					float intervalTicks = GetToasterIntervalTicks(_speed.Y);
 					FireWeapon<Weapons::ToasterShot, WeaponType::Toaster>(intervalTicks / LegacyFrameRateScale, 0.0f);
 					if (_levelHandler->GetWeaponDefinition(WeaponType::Toaster).Options.DefaultSample) {
 						StartWeaponSfx(WeaponType::Toaster, "WeaponToaster"_s, 0.6f, 1.0f);
 					}
-					// The original burns ammo every tick it fires, not per flame
-					ammoDecrease = (std::uint16_t)((256 / ToasterTicksPerAmmo) * intervalTicks);
+					ammoDecrease = GetPopcornAmmoCost(weaponType, intervalTicks);
 					break;
 				}
 
@@ -6829,7 +6882,7 @@ namespace Jazz2::Actors
 					if (!FireWeaponThunderbolt()) {
 						return false;
 					}
-					ammoDecrease = ((_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Thunderbolt] & 0x1) != 0 ? 40 : 80); // Lower ammo consumption with upgrade
+					ammoDecrease = definition.Options.GetAmmoCost((_inventory.WeaponUpgrades[(std::int32_t)WeaponType::Thunderbolt] & 0x1) != 0 ? 40 : 80); // Lower ammo consumption with upgrade
 					break;
 				}
 
@@ -6921,7 +6974,7 @@ namespace Jazz2::Actors
 			EmitWeaponFlare();
 		}
 
-		ammoDecrease = fire.AmmoPerShot;
+		ammoDecrease = definition.Options.GetAmmoCost(fire.AmmoPerShot);
 		return true;
 	}
 
@@ -7295,6 +7348,7 @@ namespace Jazz2::Actors
 		if (_levelHandler->IsLocalSession()) {
 			// Reforged protects the player too, it just doesn't show it
 			GrantInvulnerability(LegacyLevelStartProtectTime, _levelHandler->IsReforged() ? InvulnerableType::Transient : InvulnerableType::Blinking);
+			_isStartProtected = true;
 		}
 
 		ExitType exitTypeMasked = (exitType & ExitType::TypeMask);
@@ -7322,7 +7376,7 @@ namespace Jazz2::Actors
 
 	std::uint16_t Player::GetAmmoLimit(const WeaponOptions& options)
 	{
-		std::int32_t limit = options.GetMaximumAmmo() * std::max<std::int32_t>(options.Multiplier, 1) * 256;
+		std::int32_t limit = options.GetMaximumAmmo() * 256;
 		return std::uint16_t(std::min<std::int32_t>(limit, UINT16_MAX - 1));
 	}
 
@@ -7331,7 +7385,7 @@ namespace Jazz2::Actors
 		for (std::int32_t i = 0; i < std::int32_t(WeaponType::Count); i++) {
 			const WeaponDefinition& definition = _levelHandler->GetWeaponDefinition(WeaponType(i));
 			std::uint16_t limit = GetAmmoLimit(definition.Options);
-			std::int32_t startAmmo = definition.StartAmmo * std::max<std::int32_t>(definition.Options.Multiplier, 1) * 256;
+			std::int32_t startAmmo = definition.StartAmmo * 256;
 			for (InventoryState* inventory : { &_inventory, &_inventoryCheckpoint }) {
 				std::uint16_t& ammo = inventory->WeaponAmmo[i];
 				if (!definition.Options.AllowedPowerup || !definition.Options.Allowed) {
@@ -8278,6 +8332,7 @@ namespace Jazz2::Actors
 
 	void Player::SetInvulnerability(float timeLeft, InvulnerableType type)
 	{
+		_isStartProtected = false;
 		if (timeLeft <= 0.0f) {
 			if (_invulnerableTime > 0.0f) {
 				SetState(ActorState::IsInvulnerable, false);
@@ -8542,8 +8597,7 @@ namespace Jazz2::Actors
 
 		bool switchTo = (ammo == 0);
 
-		std::int32_t added = count * std::max<std::int32_t>(definition.Options.Multiplier, 1) * 256;
-		ammo = std::uint16_t(std::clamp<std::int32_t>(std::int32_t(ammo) + added, 0, limit));
+		ammo = std::uint16_t(std::clamp<std::int32_t>(std::int32_t(ammo) + count * 256, 0, limit));
 
 		if (switchTo) {
 			// A shield with the blaster in hand keeps the blaster

@@ -90,7 +90,7 @@ namespace Jazz2::UI::Menu
 				}
 				_isDirty = true;
 			}, isInGame);
-		discordItem->Height = 64.0f;
+		discordItem->Height = 60.0f;
 #endif
 
 		// TRANSLATORS: Menu item in Options > User Profile section
@@ -145,6 +145,7 @@ namespace Jazz2::UI::Menu
 #if defined(WITH_MULTIPLAYER)
 		// TRANSLATORS: Menu item in Options > User Profile section
 		auto* uniqueIdItem = list->Add<CustomValueItem>(_("Unique Player ID"), UniqueIdItemHeight);
+		uniqueIdItem->MarginTop = 8.0f;
 		uniqueIdItem->OnActivate = [this]() {
 			auto& uuid = PreferencesCache::UniquePlayerID;
 			char uniquePlayerId[128];

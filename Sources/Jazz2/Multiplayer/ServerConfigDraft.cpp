@@ -2,6 +2,7 @@
 
 #if defined(WITH_MULTIPLAYER)
 
+#include "MutatorCatalog.h"
 #include "Announcement.h"
 
 #include <algorithm>
@@ -566,7 +567,14 @@ namespace Jazz2::Multiplayer
 	void ServerConfigDraft::GetEntryValue(const JsonValue& entry, const ServerOption& option, JsonValue& value) const
 	{
 		const JsonValue& own = GetMember(entry, option.Name);
-		if (!own.IsNull()) {
+		if (!own.IsNull() && option.Type == ServerOptionType::Mutators) {
+			// What runs in the round, and what is disabled in it
+			RoundOptions inheritedRound{}, ownRound{}, round{};
+			option.Read(GetValue(option.Name), inheritedRound);
+			option.Read(own, ownRound);
+			MutatorCatalog::Combine(inheritedRound.Mutators, ownRound.Mutators, round.Mutators, true);
+			option.Write(round, value);
+		} else if (!own.IsNull()) {
 			value = own;
 		} else {
 			GetEntryInheritedValue(entry, option, value);

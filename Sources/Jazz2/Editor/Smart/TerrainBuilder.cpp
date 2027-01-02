@@ -154,7 +154,7 @@ namespace Jazz2::Editor
 		}
 	}
 
-	std::int32_t TerrainBuilder::GetMadeTileCount() const
+	std::int32_t TerrainBuilder::GetMadeTileCount(const Layout* changed)
 	{
 		SmallVector<bool, 0> isUsed;
 		std::int32_t count = 0;
@@ -164,13 +164,48 @@ namespace Jazz2::Editor
 			}
 			isUsed[tile.Index] = false;
 		}
+		auto use = [&](const TileRef& tile) {
+			if (!_terrain.MadeTiles.empty() && tile.Source == _terrain.MadeTiles[0].Source && tile.Index < isUsed.size() && !isUsed[tile.Index]) {
+				isUsed[tile.Index] = true;
+				count++;
+			}
+		};
+		std::unordered_map<std::uint64_t, const Change*> changes;
+		if (changed != nullptr) {
+			for (const Change& change : changed->Changes) {
+				changes.emplace(ToCellKey(change.Cell), &change);
+				if (change.IsTerrain && change.Image < 0) {
+					use(change.Tile);
+				}
+			}
+		}
 		for (const TerrainLayer& layer : _terrain.Layers) {
 			for (const TerrainCell& cell : layer.Cells) {
-				const TileRef& tile = cell.Written;
-				if (!_terrain.MadeTiles.empty() && tile.Source == _terrain.MadeTiles[0].Source && tile.Index < isUsed.size() && !isUsed[tile.Index]) {
-					isUsed[tile.Index] = true;
-					count++;
+				if (changed == nullptr || layer.Layer != changed->Layer || changes.find(ToCellKey(Vector2i(cell.X, cell.Y))) == changes.end()) {
+					use(cell.Written);
 				}
+			}
+		}
+		if (changed == nullptr || changed->Images.empty()) {
+			return count;
+		}
+		// The same image can be somewhere else already, as of a shape that's moved by whole tiles
+		if (_madeByLook.empty()) {
+			for (const TileRef& tile : _terrain.MadeTiles) {
+				if (const TerrainImage* image = _tiles.Get(tile)) {
+					_madeByLook.emplace(image->GetHash(), tile.Index);
+				}
+			}
+		}
+		for (const std::unique_ptr<TerrainImage>& image : changed->Images) {
+			auto range = _madeByLook.equal_range(image->GetHash());
+			auto it = std::find_if(range.first, range.second, [&](const auto& made) {
+				return (*_tiles.Get(TileRef{ made.second, _terrain.MadeTiles[0].Source, 0 }) == *image);
+			});
+			if (it == range.second) {
+				count++;
+			} else {
+				use(TileRef{ it->second, _terrain.MadeTiles[0].Source, 0 });
 			}
 		}
 		return count;
@@ -202,12 +237,12 @@ namespace Jazz2::Editor
 	{
 		// By the detail, the most the colors can differ on average, the pixels of the collision, and those of it on the borders,
 		// where the tiles beside it go on
-		constexpr float MostColors[] = { 0.0f, 3.0f, 6.0f, 10.0f, 15.0f };
-		constexpr std::int32_t MostSolid[] = { 0, 4, 8, 12, 16 }, MostAtBorder[] = { 0, 1, 1, 2, 2 };
+		constexpr float MostColors[] = { 0.0f, 3.0f, 6.0f, 10.0f, 20.0f };
+		constexpr std::int32_t MostSolid[] = { 0, 4, 8, 12, 24 }, MostAtBorder[] = { 0, 1, 1, 2, 3 };
 		// How much a pixel that's seen only in one of them counts, and how much more the borders can differ
 		constexpr float UnseenDifference = 150.0f, BorderRatio = 1.5f;
 		// Nor can any small part of it be something else, as a few pixels of grass in rocks, by blocks of 4 pixels
-		constexpr float MostInBlock[] = { 0.0f, 12.0f, 16.0f, 20.0f, 25.0f };
+		constexpr float MostInBlock[] = { 0.0f, 12.0f, 16.0f, 20.0f, 36.0f };
 		constexpr std::int32_t BlockSize = 4, BlockCount = Size / BlockSize;
 		constexpr std::int32_t BorderCount = 4 * (Size - 1);
 		std::int32_t level = std::int32_t(detail);
@@ -330,21 +365,100 @@ namespace Jazz2::Editor
 		return false;
 	}
 
-	std::int32_t TerrainBuilder::CountGround(std::int32_t layerIndex, ArrayView<const Vector2f> positions, const TerrainMaterial& material) const
+	std::int32_t TerrainBuilder::CountGround(std::int32_t layerIndex, ArrayView<const Vector2f> positions, const TerrainMaterial& material, std::int32_t* surfaceCount) const
 	{
+		const TerrainStrip& surface = material.Strips[TerrainMaterial::Top];
+		ArrayView<const TileRef> surfaceTiles = (!surface.IsEmpty() ? ArrayView<const TileRef>(surface.Tiles.data() + surface.Offset / Size * surface.Length, std::size_t(surface.Length)) : ArrayView<const TileRef>());
+		auto isSame = [](const TileRef& a, const TileRef& b) { return (a.Index == b.Index && a.Source == b.Source); };
 		std::int32_t count = 0;
+		if (surfaceCount != nullptr) {
+			*surfaceCount = 0;
+		}
 		for (const Vector2f& position : positions) {
 			Vector2i center(std::int32_t(std::floor(position.X / float(Size))), std::int32_t(std::floor(position.Y / float(Size))));
 			for (std::int32_t y = center.Y - 1; y <= center.Y + 1; y++) {
 				for (std::int32_t x = center.X - 1; x <= center.X + 1; x++) {
 					TileRef tile = GetPrevious(layerIndex, Vector2i(x, y));
-					count += (!tile.IsEmpty() && std::any_of(material.Ground.begin(), material.Ground.end(), [&tile](const TerrainGroundTile& ground) {
-						return (ground.Tile.Index == tile.Index && ground.Tile.Source == tile.Source);
-					}) ? 1 : 0);
+					if (tile.IsEmpty() || std::none_of(material.Ground.begin(), material.Ground.end(), [&](const TerrainGroundTile& ground) { return isSame(ground.Tile, tile); })) {
+						continue;
+					}
+					count++;
+					if (surfaceCount != nullptr && (std::any_of(surfaceTiles.begin(), surfaceTiles.end(), [&](const TileRef& other) { return isSame(other, tile); }) ||
+						isSame(material.Corners[TerrainMaterial::TopLeft], tile) || isSame(material.Corners[TerrainMaterial::TopRight], tile))) {
+						(*surfaceCount)++;
+					}
 				}
 			}
 		}
 		return count;
+	}
+
+	bool TerrainBuilder::TraceGround(std::int32_t layerIndex, SmallVectorImpl<Vector2i>& cells, const TerrainMaterial* material, SmallVectorImpl<BezierRegion::Outline>& outlines)
+	{
+		// Pixels the outline goes outside of the layer, more than what is along any edge, and the least hole that's kept in square pixels
+		constexpr float Outside = 3.0f * Size, LeastHole = 128.0f;
+		outlines.clear();
+		if (layerIndex < 0 || layerIndex >= std::int32_t(_document.Layers.size())) {
+			return false;
+		}
+		// Only what it knows of the tiles is needed, without any shapes
+		TerrainData terrain;
+		terrain.Materials = _terrain.Materials;
+		std::int32_t materialIndex = (material != nullptr ? terrain.AddMaterial(*material) : -1);
+		SmallVector<SmallVector<GroundPoint, 0>, 0> traced;
+		bool isKnown = MakeRaster(terrain, layerIndex)->TraceGround(materialIndex, cells, traced);
+
+		const DocumentLayer& layer = _document.Layers[layerIndex];
+		bool repeatX = (!layer.IsSpriteLayer() && (layer.Record.Flags & Formats::LayerRecord::RepeatX) != 0);
+		bool repeatY = (!layer.IsSpriteLayer() && (layer.Record.Flags & Formats::LayerRecord::RepeatY) != 0);
+		float right = float(layer.GetWidth() * Size), bottom = float(layer.GetHeight() * Size);
+		// Away from the border of the layer a position is at
+		auto getAway = [&](Vector2f position) {
+			return Vector2f(repeatX ? 0.0f : (position.X <= 0.0f ? -Outside : (position.X >= right ? Outside : 0.0f)),
+				repeatY ? 0.0f : (position.Y <= 0.0f ? -Outside : (position.Y >= bottom ? Outside : 0.0f)));
+		};
+		auto isAlongBorder = [&](Vector2f from, Vector2f to) {
+			Vector2f a = getAway(from), b = getAway(to);
+			return ((a.X != 0.0f && a.X == b.X && from.X == to.X) || (a.Y != 0.0f && a.Y == b.Y && from.Y == to.Y));
+		};
+		SmallVector<BezierRegion::Outline, 0> loops;
+		for (const SmallVector<GroundPoint, 0>& points : traced) {
+			BezierRegion::Outline loop;
+			std::size_t count = points.size();
+			for (std::size_t i = 0; i < count; i++) {
+				Vector2f position = points[i].Pos;
+				bool isAfter = isAlongBorder(points[i > 0 ? i - 1 : count - 1].Pos, position), isBefore = isAlongBorder(position, points[i + 1 < count ? i + 1 : 0].Pos);
+				if (!isAfter) {
+					loop.emplace_back(position);
+				}
+				if (isAfter || isBefore) {
+					loop.emplace_back(position + getAway(position));
+				}
+				if (isAfter && !isBefore) {
+					loop.emplace_back(position);
+				}
+				// Something else is beside it there, or it's just cut off
+				loop.back().Style = (isKnown && !points[i].HasGraphics ? TerrainEdgeStyle::None : TerrainEdgeStyle::Auto);
+			}
+			float area = BezierRegion::GetSignedArea(loop);
+			if (area > 0.0f || area <= -LeastHole) {
+				loops.push_back(Death::move(loop));
+			}
+		}
+		return (BezierRegion::FromLoops(loops, outlines) && !outlines.empty());
+	}
+
+	void TerrainBuilder::AddCells(TerrainData& terrain, std::int32_t layerIndex, ArrayView<const TerrainCell> cells) const
+	{
+		auto target = std::find_if(terrain.Layers.begin(), terrain.Layers.end(), [layerIndex](const TerrainLayer& other) { return (other.Layer == layerIndex); });
+		if (target == terrain.Layers.end()) {
+			terrain.Layers.emplace_back().Layer = layerIndex;
+			target = terrain.Layers.end() - 1;
+		}
+		target->Cells.append(cells.begin(), cells.end());
+		std::sort(target->Cells.begin(), target->Cells.end(), [](const TerrainCell& a, const TerrainCell& b) { return (a.Y != b.Y ? a.Y < b.Y : a.X < b.X); });
+		const DocumentLayer& layer = _document.Layers[layerIndex];
+		FindNeighbors(layer, target->Cells, [&layer](Vector2i cell) { return layer.GetTile(cell.X, cell.Y); }, target->Neighbors);
 	}
 
 	void TerrainBuilder::MatchShapes(const TerrainData& terrain, SmallVectorImpl<std::int32_t>& indices) const
@@ -518,7 +632,9 @@ namespace Jazz2::Editor
 			TileRef tile = {};
 			std::int32_t imageIndex = -1, insideKey = -1;
 			if (kind == TerrainRaster::CellKind::Inside) {
-				tile = changed->GetInsideTile(cell);
+				const TileRef& shown = layer.GetTile(cell.X, cell.Y);
+				bool isKept = (_terrain.FindCell(layerIndex, cell.X, cell.Y) != nullptr && changed->IsLaidInside(*_current, cell, shown));
+				tile = (isKept ? shown : changed->GetInsideTile(cell));
 				if (tile.IsEmpty()) {
 					// The same as in another cell, a large shape has many of them
 					insideKey = changed->GetInsideKey(cell);

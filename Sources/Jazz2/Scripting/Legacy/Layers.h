@@ -158,7 +158,8 @@ namespace Jazz2::Scripting
 			 *
 			 * Accounts for everything that moves the layer, such as its speeds, offsets and the player's camera, so it can
 			 * be used to keep something aligned to a layer. The player should be a local one. For a layer that isn't part
-			 * of the level, the position is estimated from the camera, `xSpeed` and `xOffset`.
+			 * of the level, the position is estimated from the camera, `xSpeed` and `xOffset`. It's 0 until the first tick
+			 * is drawn, and always for layer 8.
 			 */
 			float getXPosition(const jjPLAYER* play) const;
 			/**

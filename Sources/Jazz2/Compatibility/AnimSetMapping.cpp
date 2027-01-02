@@ -2073,6 +2073,18 @@ namespace Jazz2::Compatibility
 		}
 	}
 
+	SmallVector<String, 0> AnimSetMapping::GetAssetPaths() const
+	{
+		SmallVector<String, 0> result;
+		result.reserve(_entries.size());
+		for (const auto& [key, entry] : _entries) {
+			if (entry.Category != Discard && !entry.Name.empty()) {
+				result.push_back("Animations/"_s + entry.Category + '/' + entry.Name);
+			}
+		}
+		return result;
+	}
+
 	AnimSetMapping::Entry* AnimSetMapping::GetByOrdinal(std::uint32_t index)
 	{
 		for (auto& [key, entry] : _entries) {

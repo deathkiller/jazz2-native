@@ -72,23 +72,24 @@ void onLevelReload();
 	@brief Called once in every game tick
 
 	The main update of a script, 70 times per second regardless of the frame rate of the game. Within a tick it runs
-	after @ref onPlayerInput() and before @ref onPlayer().
+	after @ref onPlayerInput() and @ref onPlayer().
 	@callback
 */
 void onMain();
 
 /**
-	@brief Called in every game tick for each player, before @ref onMain()
+	@brief Called in every game tick for each player, before @ref onPlayer()
 
 	Meant for scripts that change what the player believes its controls are doing, such as swapping two keys. The
-	key properties of @ref jjPLAYER can be read and overwritten here before the tick uses them.
+	key properties of @ref jjPLAYER can be read and overwritten here before the tick uses them. It isn't called for a player
+	with a keyboard who is writing in the chat or in a window of the game, so this is also the place to check `jjKey`.
 	@param player   The player being updated
 	@callback
 */
 void onPlayerInput(jjPLAYER@ player);
 
 /**
-	@brief Called in every game tick for each player, after @ref onMain()
+	@brief Called in every game tick for each player, before @ref onMain()
 
 	The usual place for anything that concerns a single player, since the player is given directly and there's no
 	need to go through @ref jjLocalPlayers.
@@ -102,7 +103,7 @@ void onPlayer(jjPLAYER@ player);
 
 	The @ref jjPLAYERDRAW structure comes filled with how the game would draw the player. If the script changes the frame,
 	offsets, scale, angle or sprite mode, the game draws that sprite in place of the player until the next tick.
-	Turning off its <em>sprite</em> hides the player entirely. Runs after @ref onPlayer().
+	Turning off its <em>sprite</em> hides the player entirely. Runs after @ref onMain().
 	@param draw     How the player is going to be drawn
 	@callback
 */
@@ -122,9 +123,10 @@ void onPlayerTimerEnd(jjPLAYER@ player);
 	@brief Called when a player dies
 
 	@param victim   The player who died
-	@param killer   The player responsible for the death, or `null` if not killed by another player
+	@param killer   The player responsible for the death, the same as `victim` if nobody else is (a pit, an enemy)
 	@callback
-	@partialsupport `killer` is always `null` on multiplayer clients.
+
+	In multiplayer it's called on the server and on all clients.
 */
 void onRoast(jjPLAYER@ victim, jjPLAYER@ killer);
 

@@ -75,6 +75,10 @@ namespace Jazz2::Actors::Collectibles
 
 		bool OnHandleCollision(ActorBase* other) override;
 
+		bool IsPassive() const override {
+			return true;
+		}
+
 		/** @brief Makes the collectible untouchable for the specified number of frames, as one thrown out of a container is */
 		void SetPickupDelay(float frames) {
 			_pickupDelay = frames;
@@ -82,6 +86,8 @@ namespace Jazz2::Actors::Collectibles
 
 		/** @brief Throws the collectible out of a container at the specified speed, it faces the way it flies and can't be picked up for @ref ThrownPickupDelay */
 		void Throw(Vector2f speed);
+		/** @brief Throws the collectible away at the specified speed by a blast, one that floats falls down then, it can still be picked up */
+		void ThrowByBlast(Vector2f speed);
 
 		/** @brief Gives the player a collectible that isn't in the level, as the pieces of a ring aren't, returns `false` if they don't take it */
 		bool CollectDetached(Player* player);

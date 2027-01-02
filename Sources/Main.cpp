@@ -53,6 +53,7 @@
 #include "Jazz2/UI/Menu/HighscoresSection.h"
 #include "Jazz2/UI/Menu/SimpleMessageSection.h"
 
+#include "Jazz2/Compatibility/AnimSetMapping.h"
 #include "Jazz2/Compatibility/AssetConverter.h"
 #include "Jazz2/Compatibility/JJ2Anims.h"
 #include "Jazz2/Compatibility/JJ2Data.h"
@@ -82,6 +83,7 @@
 #	include "Jazz2/Multiplayer/NetworkManager.h"
 #	include "Jazz2/Multiplayer/INetworkHandler.h"
 #	include "Jazz2/Multiplayer/MpLevelHandler.h"
+#	include "Jazz2/Multiplayer/MutatorCatalog.h"
 #	include "Jazz2/Multiplayer/PacketTypes.h"
 using namespace Jazz2::Multiplayer;
 #endif
@@ -2377,10 +2379,30 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 				std::uint32_t totalTreasureCollected = packet.ReadVariableUint32();
 				std::uint8_t allowedPlayerTypes = packet.ReadValue<std::uint8_t>();
 				std::uint32_t levelNumber = packet.ReadVariableUint32();
+				SmallVector<String, 0> mutators;
+				std::uint32_t mutatorCount = (packet.GetPosition() < packet.GetSize() ? packet.ReadVariableUint32() : 0);
+				if DEATH_UNLIKELY(mutatorCount > MutatorCatalog::MaxCount) {
+					RejectServer(peer, "LoadLevel"_s);
+					return;
+				}
+				for (std::uint32_t i = 0; i < mutatorCount; i++) {
+					std::uint32_t nameLength = packet.ReadVariableUint32();
+					if DEATH_UNLIKELY(nameLength > MaxAssetPathLength || packet.GetPosition() + nameLength > packet.GetSize()) {
+						RejectServer(peer, "LoadLevel"_s);
+						return;
+					}
+					String name{NoInit, nameLength};
+					packet.Read(name.data(), nameLength);
+					if DEATH_UNLIKELY(!name.empty() && (MutatorCatalog::NormalizeName(name) != name || name.contains('/'))) {
+						RejectServer(peer, "LoadLevel"_s);
+						return;
+					}
+					mutators.push_back(Death::move(name));
+				}
 
 				LOGI("Server requested to load level \"{}\" - flags: 0x{:.2x}, gameMode: {}", levelName, flags, gameMode);
 
-				InvokeAsync([this, connectionId = _connectionId.load(), flags, levelState, gameMode, lastExitType, levelName = Death::move(levelName), initialPlayerHealth, maxGameTimeSecs, totalKills, totalLaps, totalTreasureCollected, allowedPlayerTypes, levelNumber]() {
+				InvokeAsync([this, connectionId = _connectionId.load(), flags, levelState, gameMode, lastExitType, levelName = Death::move(levelName), initialPlayerHealth, maxGameTimeSecs, totalKills, totalLaps, totalTreasureCollected, allowedPlayerTypes, levelNumber, mutators = Death::move(mutators)]() {
 					if (_networkManager == nullptr || connectionId != _connectionId) {
 						// The player has left in the meantime
 						return;
@@ -2413,6 +2435,7 @@ void GameEventHandler::OnPacketReceived(const Peer& peer, std::uint8_t channelId
 					serverConfig.TotalKills = totalKills;
 					serverConfig.TotalLaps = totalLaps;
 					serverConfig.TotalTreasureCollected = totalTreasureCollected;
+					serverConfig.Mutators = mutators;
 
 					ReleasePreviousHandler();
 
@@ -3162,10 +3185,87 @@ void GameEventHandler::ExtractPakFile(StringView pakFile, StringView targetPath)
 
 	LOGI("Extracting files from \"{}\" to \"{}\"...", pakFile, targetPath);
 
+	std::int32_t successCount = 0, errorCount = 0;
+	auto extractTo = [&](Stream& sourceFile, StringView path) {
+		auto targetFilePath = fs::CombinePath(targetPath, path);
+		fs::CreateDirectories(fs::GetDirectoryName(targetFilePath));
+		auto targetFile = fs::Open(targetFilePath, FileAccess::Write);
+		if (targetFile->IsValid()) {
+			sourceFile.CopyTo(*targetFile);
+			successCount++;
+		} else {
+			LOGE("Failed to create target file \"{}\"", targetFilePath);
+			errorCount++;
+		}
+	};
+
+	if (pak.IsHashIndexed()) {
+		// Only hashes of the paths are there, as in all packages the game makes, so the names come from what the game converts
+		// and from its own content, which can be packed too
+		HashMap<std::uint64_t, String> knownPaths;
+		auto addPath = [&knownPaths](String path) {
+			std::uint64_t hash = PakFile::GetHashedPath(path);
+			knownPaths.emplace(hash, Death::move(path));
+		};
+		using Compatibility::AnimSetMapping;
+		using Compatibility::JJ2Version;
+		static constexpr JJ2Version Versions[] = {
+			JJ2Version::BaseGame, JJ2Version::TSF, JJ2Version::HH, JJ2Version::CC, JJ2Version::BaseGame | JJ2Version::SharewareDemo, JJ2Version::PlusExtension
+		};
+		for (JJ2Version version : Versions) {
+			for (const String& path : AnimSetMapping::GetAnimMapping(version).GetAssetPaths()) {
+				addPath(path + ".aura"_s);
+			}
+			for (const String& path : AnimSetMapping::GetSampleMapping(version).GetAssetPaths()) {
+				addPath(path + ".wav"_s);
+			}
+		}
+		for (StringView path : { "Animations/UI/menu16.aura"_s, "Animations/UI/menu32.aura"_s, "Animations/UI/menu128.aura"_s,
+				"Cinematics/intro.j2sfx"_s, "Cinematics/ending.j2sfx"_s }) {
+			addPath(path);
+		}
+		StringView contentPath = ContentResolver::Get().GetContentPath();
+		SmallVector<String> directories;
+		directories.push_back("Animations"_s);
+		directories.push_back("Metadata"_s);
+		for (std::size_t i = 0; i < directories.size(); i++) {
+			String directory = directories[i];
+			for (StringView item : fs::Directory(fs::CombinePath(contentPath, directory))) {
+				String path = directory + '/' + fs::GetFileName(item);
+				if (fs::DirectoryExists(item)) {
+					directories.push_back(Death::move(path));
+				} else {
+					addPath(Death::move(path));
+				}
+			}
+		}
+
+		std::int32_t unknownCount = 0;
+		for (std::uint64_t hash : pak.GetHashedPaths()) {
+			auto sourceFile = pak.OpenFile(hash);
+			if (sourceFile == nullptr) {
+				LOGE("File 0x{:.16x} cannot be opened", hash);
+				errorCount++;
+				continue;
+			}
+			auto it = knownPaths.find(hash);
+			if (it != knownPaths.end()) {
+				extractTo(*sourceFile, it->second);
+			} else {
+				extractTo(*sourceFile, Death::format("Unknown/{:.16x}", hash));
+				unknownCount++;
+			}
+		}
+		if (unknownCount > 0) {
+			LOGW("{} files have no known name, they were extracted to \"Unknown\" directory", unknownCount);
+		}
+		LOGI("{} files extracted successfully, {} files failed with error", successCount, errorCount);
+		return;
+	}
+
 	SmallVector<String> queue;
 	queue.emplace_back();	// Root
 
-	std::int32_t successCount = 0, errorCount = 0;
 	for (std::size_t i = 0; i < queue.size(); i++) {
 		for (auto childItem : PakFile::Directory(pak, queue[i])) {
 			if (!Jazz2::Formats::LevelFile::IsSafeTileSetPath(childItem)) {
@@ -3175,16 +3275,7 @@ void GameEventHandler::ExtractPakFile(StringView pakFile, StringView targetPath)
 			}
 			auto sourceFile = pak.OpenFile(childItem);
 			if (sourceFile != nullptr) {
-				auto targetFilePath = fs::CombinePath(targetPath, childItem);
-				fs::CreateDirectories(fs::GetDirectoryName(targetFilePath));
-				auto targetFile = fs::Open(targetFilePath, FileAccess::Write);
-				if (targetFile->IsValid()) {
-					sourceFile->CopyTo(*targetFile);
-					successCount++;
-				} else {
-					LOGE("Failed to create target file \"{}\"", targetFilePath);
-					errorCount++;
-				}
+				extractTo(*sourceFile, childItem);
 			} else {
 				// Probably directory
 				queue.emplace_back(childItem);

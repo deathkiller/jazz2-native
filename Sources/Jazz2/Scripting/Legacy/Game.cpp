@@ -16,6 +16,7 @@
 
 #if defined(WITH_MULTIPLAYER)
 #	include "../../Multiplayer/MpLevelHandler.h"
+#	include "../../Multiplayer/GameModes/DominationMode.h"
 #	include "../../Actors/Multiplayer/MpPlayer.h"
 #endif
 
@@ -175,6 +176,27 @@ namespace Jazz2::Scripting
 			cp.xPos = obj.Pos.X;
 			cp.yPos = obj.Pos.Y;
 		}
+		if (pointCount == 0 && mpHandler->GetGameMode() == Multiplayer::MpGameMode::Domination) {
+			// The round hasn't started yet, but scripts look for the points when the level is loaded. They don't move, so
+			// they are looked up only once
+			if (!_controlPointsFound) {
+				_controlPointsFound = true;
+				SmallVector<Multiplayer::GameModes::CapturePointInfo, 0> points;
+				Multiplayer::GameModes::DominationMode::FindControlPoints(*mpHandler, points);
+				for (const auto& point : points) {
+					auto& cp = _controlPoints[pointCount++];
+					cp.name = point.Name;
+					cp.xTile = (std::int32_t)(point.Pos.X / 32.0f);
+					cp.yTile = (std::int32_t)(point.Pos.Y / 32.0f);
+					cp.direction = (point.Direction < 0 ? -1 : 1);
+					cp.controlTeam = -1;
+					cp.xPos = point.Pos.X;
+					cp.yPos = point.Pos.Y;
+				}
+			} else {
+				pointCount = 16;
+			}
+		}
 		for (std::int32_t i = pointCount; i < 16; i++) {
 			_controlPoints[i] = {};
 		}
@@ -287,7 +309,27 @@ namespace Jazz2::Scripting
 		String command = StringUtils::lowercase(parts[0]);
 		String argument(parts[2].trimmed());
 
-		if (command == "smhealth"_s) {
+#if defined(WITH_MULTIPLAYER)
+		if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelHandler)) {
+			if (mpHandler->ProcessScriptCommand(command, argument)) {
+				return;
+			}
+		}
+#endif
+		if (command == "trigger"_s) {
+			auto args = argument.partition(' ');
+			String id(args[0]);
+			char* end = nullptr;
+			long value = std::strtol(id.data(), &end, 10);
+			if (end != id.data() && value >= 0 && value < 32) {
+				set_jjTriggers(std::uint8_t(value), args[2].trimmed() != "off"_s);
+			}
+		} else if (command == "me"_s) {
+			// What the player does, said as an ordinary message
+			if (!argument.empty()) {
+				jjChat(argument, false);
+			}
+		} else if (command == "smhealth"_s || command == "maxhealth"_s) {
 			// The maximum health of the players, scripts raise it as a reward
 			char* end = nullptr;
 			long value = std::strtol(argument.data(), &end, 10);
@@ -349,6 +391,9 @@ namespace Jazz2::Scripting
 
 	std::int32_t getBorderWidth() {
 		noop(); return 0;
+	}
+	std::int32_t getScriptModuleID() {
+		return std::int32_t(ScriptLoader::FromActiveContext<LevelScriptLoader>()->GetCurrentModuleID());
 	}
 	std::int32_t getBorderHeight() {
 		noop(); return 0;
@@ -512,6 +557,10 @@ namespace Jazz2::Scripting
 
 	bool getKeyDown(std::uint8_t key) {
 		// Virtual-key codes of Windows, as JJ2+ has them - mouse buttons, either of two sides of a modifier, or a key
+		if (ScriptLoader::FromActiveContext<LevelScriptLoader>()->GetLevelHandler()->IsInputTaken()) {
+			// A window of the administration is open, what is written there or clicked isn't for the scripts
+			return false;
+		}
 		auto& input = theApplication().GetInputManager();
 		switch (key) {
 			case 0x01: return input.GetMouseState().IsButtonDown(MouseButton::Left);
@@ -527,21 +576,22 @@ namespace Jazz2::Scripting
 		return (mapped != Keys::Unknown && input.GetKeyboardState().IsKeyDown(mapped));
 	}
 
-	// The position of the mouse in the view of the game, in the coordinates of the HUD while it's drawn
+	// The position of the mouse in the view of the game, on the canvas of the HUD while a single player draws on it
 	static Vector2i GetCursorInView() {
 		auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		auto& mouse = theApplication().GetInputManager().GetMouseState();
 		Vector2i windowSize = theApplication().GetResolution();
 		LevelHandler* levelHandler = owner->GetLevelHandler();
-		bool inHud = owner->IsDrawingHud();
-		Vector2i viewSize = (inHud ? levelHandler->GetViewSize() : levelHandler->GetSceneViewSize());
+		Vector2i viewSize = levelHandler->GetSceneViewSize();
 		if (windowSize.X <= 0 || windowSize.Y <= 0 || viewSize.X <= 0 || viewSize.Y <= 0) {
 			return Vector2i(mouse.X, mouse.Y);
 		}
 		Vector2i pos = Vector2i(mouse.X * viewSize.X / windowSize.X, mouse.Y * viewSize.Y / windowSize.Y);
-		if (!inHud) {
-			pos.X -= levelHandler->GetGameArea().X;
+		if (owner->IsDrawingHud() && levelHandler->GetPlayers().size() == 1) {
+			Vector2f origin = owner->GetHudOffset() / owner->GetHudScale();
+			return pos - Vector2i(std::int32_t(origin.X), std::int32_t(origin.Y));
 		}
+		pos.X -= levelHandler->GetGameArea().X;
 		return pos;
 	}
 
@@ -654,10 +704,10 @@ namespace Jazz2::Scripting
 		/**
 		 * @brief Identifier of the script module that reads it
 		 *
-		 * Meant to be passed to @ref jjSendPacket() and @ref jjPLAYER::hasPrivilege(). Always 0, there is only the level
-		 * script.
+		 * Meant to be passed to @ref jjSendPacket() and @ref jjPLAYER::hasPrivilege(). 0 for the level
+		 * script, the number of a mutator is the same on all machines.
 		 */
-		engine->RegisterGlobalProperty("const int jjScriptModuleID", &jjScriptModuleID);
+		engine->RegisterGlobalFunction("int get_jjScriptModuleID()", asFUNCTION(getScriptModuleID), asCALL_CDECL);
 		/**
 		 * @brief Number of game ticks elapsed in the level
 		 *

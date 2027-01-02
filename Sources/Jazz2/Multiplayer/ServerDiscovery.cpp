@@ -399,18 +399,23 @@ namespace Jazz2::Multiplayer
 	ENetSocket ServerDiscovery::TryCreateLocalSocket(const char* multicastAddress, ENetAddress& parsedAddress)
 	{
 #	if ENET_IPV6
-		std::int32_t ifidx = GetDefaultIPv6MulticastIfIndex();
-
-		ENetSocket socket = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
+		// Not by enet_socket_create(), which makes an IPv4 socket where the system has no IPv6, and there is another one for that
+		ENetSocket socket = ::socket(AF_INET6, SOCK_DGRAM, 0);
 		if (socket == ENET_SOCKET_NULL) {
 #		if defined(DEATH_TARGET_WINDOWS)
 			std::int32_t error = ::WSAGetLastError();
 #		else
 			std::int32_t error = errno;
+			if (error == EAFNOSUPPORT) {
+				LOGI("IPv6 is not supported by the system, only IPv4 will be used for local server discovery");
+				return ENET_SOCKET_NULL;
+			}
 #		endif
 			LOGE("Failed to create socket for local server discovery (error: {})", error);
 			return ENET_SOCKET_NULL;
 		}
+
+		std::int32_t ifidx = GetDefaultIPv6MulticastIfIndex();
 
 		// Restricted to IPv6 on purpose: the IPv4 half of discovery is a socket of its own on the same port
 		// (see TryCreateLocalBroadcastSocket()), and a dual-stack socket would be claiming its addresses too -

@@ -75,6 +75,8 @@ namespace Jazz2::UI::Windows
 		float MinScreenWidthFraction = 0.0f;
 		/** @brief Width in units @ref MinScreenWidthFraction makes the dialog at most, 0 for no limit, its content can still make it wider */
 		float MaxStretchedWidth = 0.0f;
+		/** @brief Width in units the content that can be wrapped is wrapped to, 0 for the width of the screen, other content can still make the dialog wider */
+		float MaxWrappedWidth = 0.0f;
 		/**
 		 * @brief Whether the window can be resized by its edges
 		 *

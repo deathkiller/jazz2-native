@@ -39,15 +39,16 @@ namespace Jazz2::Editor
 		@brief How exactly a shape is drawn, so how many tiles are made for it
 
 		With less of it, the outline goes from one border of cells to the next one straight, and only through every few pixels
-		of them, so the same tiles are needed again. Tiles that are nearly the same are used instead of each other as well.
+		of them, so the same tiles are needed again. Tiles that are nearly the same are used instead of each other as well. What
+		is right at tiles that were there before stays at them with any of it.
 	*/
 	enum class TerrainDetail : std::uint8_t
 	{
 		Full,			/**< The outline is followed to a pixel, each tile is its own */
 		High,			/**< Every 2 pixels */
 		Medium,			/**< Every 4 pixels */
-		Low,			/**< Every 8 pixels */
-		Lowest			/**< Every 16 pixels */
+		Low,			/**< Every 8 pixels, nothing but the usual tiles of the inside is beside the edges */
+		Lowest			/**< Every 16 pixels, straight edges are where the tiles of the tile set fit, slopes have a single piece of each strip */
 	};
 
 	/** @brief Which graphics an edge of a terrain shape gets */

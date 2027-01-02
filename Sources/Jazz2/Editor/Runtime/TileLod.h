@@ -21,6 +21,7 @@ namespace Jazz2::Editor
 
 	class DocumentChanges;
 	class TileSetDataCache;
+	struct TerrainImage;
 
 #ifndef DOXYGEN_GENERATING_OUTPUT
 	namespace Implementation
@@ -69,6 +70,8 @@ namespace Jazz2::Editor
 		after the view got closer again. A layer that repeats shows the same images again where its pattern repeats: its
 		chunks start where its pattern does, and the last one of the pattern is shown only up to where it ends, or a chunk
 		has the pattern a few times when it's shorter.
+
+		Tiles a tool shows before the level has them are in the images too once they're told, see @ref SetPreview().
 	*/
 	class TileLod : public Tiles::ITileMapLayerOverride
 	{
@@ -138,6 +141,12 @@ namespace Jazz2::Editor
 		void InvalidateTileIds(const LevelDocument& document, ArrayView<const std::uint16_t> sortedTileIds);
 		/** @brief Called once a frame before the level is drawn, with the scale of the view */
 		void BeginFrame(float scale);
+		/** @brief Shows a tile in the images instead of the one the document has, of a single layer at a time, until @ref EndPreview() */
+		void SetPreview(std::int32_t layer, Vector2i position, const TileRef& tile);
+		/** @brief Shows an image in the images as a tile the level doesn't have */
+		void SetPreview(std::int32_t layer, Vector2i position, const TerrainImage& image);
+		/** @brief Shows all tiles in the images as the document has them again */
+		void EndPreview();
 		/**
 		 * @brief Drops the images while they aren't drawn, as while the level is played
 		 *
@@ -331,6 +340,22 @@ namespace Jazz2::Editor
 		// The chunks in view of the layer being drawn, and where the chunks that show others are, see OverrideLayer()
 		SmallVector<ViewCell, 0> _cells;
 		SmallVector<Rectf, 0> _coverRects;
+		// A tile shown instead of the one of the document, see SetPreview()
+		struct PreviewedTile
+		{
+			TileRef Tile;
+			// Colors of an image, `nullptr` for a tile of the level
+			TileBlock* Block;
+		};
+		// In a single layer, -1 if there are none, by their positions, and the area around them
+		std::int32_t _previewLayer;
+		Recti _previewArea;
+		std::unordered_map<std::uint64_t, PreviewedTile> _previewTiles;
+		// Colors of the images by their hashes, most of them are shown again in the next frames
+		std::unordered_map<std::uint64_t, TileBlock> _previewBlocks;
+		// The area that changed in the images since the last frame, empty if nothing did, and its layer
+		std::int32_t _previewChangedLayer;
+		Recti _previewChanged;
 		// What WarmUp() does next: counts the tiles of the layers row by row, computes the colors in that order, then makes
 		// the images of the layers with a pixel for a tile, or makes those that changed again
 		enum class WarmUpState : std::uint8_t { Done, Counting, Computing, BaseChunks };
@@ -357,6 +382,9 @@ namespace Jazz2::Editor
 			std::size_t firstImage, bool base = false);
 		// Returns the chunks of other sizes made already that show the place of a chunk not made yet
 		Cover FindCover(const DrawnLayer& layer, std::int32_t size, std::int32_t cx, std::int32_t cy);
+		// Makes the images that show any tile of an area again, those made ahead too if they're wanted
+		void MarkChanged(std::int32_t layer, const Recti& area, bool withBase);
+		void AddPreview(std::int32_t layer, Vector2i position, const PreviewedTile& tile);
 		// Returns the image of the layer made ahead around a chunk, if it's made
 		Cover FindBaseCover(const DrawnLayer& layer, std::int32_t size, std::int32_t cx, std::int32_t cy);
 		// Returns an image of a size for a chunk, one of a chunk dropped before if there's one, and keeps one dropped now
@@ -383,6 +411,10 @@ namespace Jazz2::Editor
 		static std::uint32_t GetPaletteVariant(const DocumentLayer& layer);
 		// Fills a block of the colors of a tile, false if the tile has no pixels
 		bool FillBlock(TileBlock& block, const TileRef& tile, const std::uint32_t* palette);
+		// The same of 32x32 colors
+		static void FillBlock(TileBlock& block, const std::uint32_t* pixels);
+		// The colors of the palette a layer is drawn through, see GetPaletteVariant()
+		void GetVariantPalette(std::uint32_t variant, std::uint32_t* palette) const;
 		// Returns the key a block is kept by, flips change the block, the rest of the flags don't
 		static std::uint32_t GetBlockKey(const TileRef& tile);
 		// Forgets the blocks found last, before any is removed from the map

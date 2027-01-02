@@ -6,10 +6,15 @@
 #include <fcntl.h>			// for open()
 #include <unistd.h>			// for close()
 
+#include <android_native_app_glue.h>	// for android_app
+
 namespace Death { namespace IO {
 //###==##====#=====--==~--~=~- --- -- -  -  -   -
 
-	ANativeActivity* AndroidAssetStream::_nativeActivity = nullptr;
+	AAssetManager* AndroidAssetStream::_assetManager = nullptr;
+	Containers::String AndroidAssetStream::_internalDataPath;
+	Containers::String AndroidAssetStream::_externalDataPath;
+	Containers::String AndroidAssetStream::_obbPath;
 
 	AndroidAssetStream::AndroidAssetStream(Containers::StringView path, FileAccess mode)
 		: AndroidAssetStream(Containers::String{path}, mode)
@@ -188,9 +193,17 @@ namespace Death { namespace IO {
 		return _path;
 	}
 
-	void AndroidAssetStream::InitializeAssetManager(struct android_app* state)
+	void AndroidAssetStream::InitializeAssetManager(android_app* state)
 	{
-		_nativeActivity = state->activity;
+		InitializeAssetManager(state->activity->assetManager, state->activity->internalDataPath, state->activity->externalDataPath);
+		_obbPath = state->activity->obbPath;
+	}
+
+	void AndroidAssetStream::InitializeAssetManager(AAssetManager* assetManager, Containers::StringView internalDataPath, Containers::StringView externalDataPath)
+	{
+		_assetManager = assetManager;
+		_internalDataPath = internalDataPath;
+		_externalDataPath = externalDataPath;
 	}
 
 	Containers::StringView AndroidAssetStream::TryGetAssetPath(const Containers::StringView path)
@@ -207,22 +220,22 @@ namespace Death { namespace IO {
 
 	AAssetManager* AndroidAssetStream::GetAssetManager()
 	{
-		return (_nativeActivity != nullptr ? _nativeActivity->assetManager : nullptr);
+		return _assetManager;
 	}
 
-	const char* AndroidAssetStream::GetInternalDataPath()
+	Containers::StringView AndroidAssetStream::GetInternalDataPath()
 	{
-		return _nativeActivity->internalDataPath;
+		return _internalDataPath;
 	}
 
-	const char* AndroidAssetStream::GetExternalDataPath()
+	Containers::StringView AndroidAssetStream::GetExternalDataPath()
 	{
-		return _nativeActivity->externalDataPath;
+		return _externalDataPath;
 	}
 
-	const char* AndroidAssetStream::GetObbPath()
+	Containers::StringView AndroidAssetStream::GetObbPath()
 	{
-		return _nativeActivity->obbPath;
+		return _obbPath;
 	}
 
 	bool AndroidAssetStream::TryOpen(const Containers::StringView path)
@@ -232,7 +245,7 @@ namespace Death { namespace IO {
 
 	bool AndroidAssetStream::TryOpenFile(const Containers::StringView path)
 	{
-		AAsset* asset = AAssetManager_open(_nativeActivity->assetManager, path.data(), AASSET_MODE_UNKNOWN);
+		AAsset* asset = AAssetManager_open(_assetManager, path.data(), AASSET_MODE_UNKNOWN);
 		if (asset != nullptr) {
 			AAsset_close(asset);
 			return true;
@@ -243,7 +256,7 @@ namespace Death { namespace IO {
 
 	bool AndroidAssetStream::TryOpenDirectory(const Containers::StringView path)
 	{
-		AAssetDir* assetDir = AAssetManager_openDir(_nativeActivity->assetManager, path.data());
+		AAssetDir* assetDir = AAssetManager_openDir(_assetManager, path.data());
 		if (assetDir != nullptr) {
 			AAssetDir_close(assetDir);
 			return true;
@@ -255,7 +268,7 @@ namespace Death { namespace IO {
 	std::int64_t AndroidAssetStream::GetFileSize(const Containers::StringView path)
 	{
 		off64_t assetLength = 0;
-		AAsset* asset = AAssetManager_open(_nativeActivity->assetManager, path.data(), AASSET_MODE_UNKNOWN);
+		AAsset* asset = AAssetManager_open(_assetManager, path.data(), AASSET_MODE_UNKNOWN);
 		if (asset != nullptr) {
 			assetLength = AAsset_getLength64(asset);
 			AAsset_close(asset);
@@ -266,7 +279,7 @@ namespace Death { namespace IO {
 
 	AAssetDir* AndroidAssetStream::OpenDirectory(const Containers::StringView path)
 	{
-		return AAssetManager_openDir(_nativeActivity->assetManager, path.data());
+		return AAssetManager_openDir(_assetManager, path.data());
 	}
 
 	void AndroidAssetStream::CloseDirectory(AAssetDir* assetDir)
@@ -296,7 +309,7 @@ namespace Death { namespace IO {
 
 #if defined(DEATH_USE_FILE_DESCRIPTORS)
 		// An asset file can only be read
-		AAsset* asset = AAssetManager_open(_nativeActivity->assetManager, _path.data(), AASSET_MODE_RANDOM);
+		AAsset* asset = AAssetManager_open(_assetManager, _path.data(), AASSET_MODE_RANDOM);
 		if (asset == nullptr) {
 #	if defined(DEATH_TRACE_VERBOSE_IO)
 			LOGE("Failed to open file \"{}/{}\"", Prefix, _path);
@@ -326,7 +339,7 @@ namespace Death { namespace IO {
 #	endif
 #else
 		// An asset file can only be read
-		_asset = AAssetManager_open(_nativeActivity->assetManager, _path.data(), AASSET_MODE_RANDOM);
+		_asset = AAssetManager_open(_assetManager, _path.data(), AASSET_MODE_RANDOM);
 		if (_asset == nullptr) {
 #	if defined(DEATH_TRACE_VERBOSE_IO)
 			LOGE("Failed to open file \"{}/{}\"", Prefix, _path);

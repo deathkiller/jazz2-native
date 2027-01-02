@@ -43,9 +43,9 @@ namespace Jazz2::Collisions
 		delete[] _pairBuffer;
 	}
 
-	int32_t DynamicTreeBroadPhase::CreateProxy(const AABBf& aabb, void* userData)
+	int32_t DynamicTreeBroadPhase::CreateProxy(const AABBf& aabb, void* userData, bool passive)
 	{
-		std::int32_t proxyId = _tree.CreateProxy(aabb, userData);
+		std::int32_t proxyId = _tree.CreateProxy(aabb, userData, passive);
 		++_proxyCount;
 		BufferMove(proxyId);
 		return proxyId;
@@ -114,6 +114,9 @@ namespace Jazz2::Collisions
 			// Both proxies are moving. The other one reports the pair.
 			return true;
 		}
+		if (_tree.IsPassive(proxyId) && _tree.IsPassive(_queryProxyId)) {
+			return true;
+		}
 
 		AddPair(proxyId, _queryProxyId);
 		return true;
@@ -122,7 +125,7 @@ namespace Jazz2::Collisions
 	// This is called from DynamicTree::QueryPairs() when all pairs are gathered at once.
 	void DynamicTreeBroadPhase::OnCollisionPair(std::int32_t proxyIdA, std::int32_t proxyIdB)
 	{
-		if (_tree.WasMoved(proxyIdA) || _tree.WasMoved(proxyIdB)) {
+		if ((_tree.WasMoved(proxyIdA) || _tree.WasMoved(proxyIdB)) && !(_tree.IsPassive(proxyIdA) && _tree.IsPassive(proxyIdB))) {
 			AddPair(proxyIdA, proxyIdB);
 		}
 	}

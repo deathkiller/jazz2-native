@@ -35,7 +35,9 @@ namespace Jazz2::UI::Administration
 		virtual ServerConfigDraft& GetDraft() = 0;
 		/** @brief Returns all levels of the server, or `nullptr` if they aren't known yet, they're asked for then */
 		virtual const SmallVectorImpl<AdminLevel>* GetLevels() = 0;
-		/** @brief Called when the levels of the server have changed, so they're asked for again */
+		/** @brief Returns all mutators of the server, or `nullptr` if they aren't known yet, they're asked for then */
+		virtual const SmallVectorImpl<AdminMutator>* GetMutators() = 0;
+		/** @brief Called when the levels of the server have changed, so they're asked for again, and mutators with them */
 		virtual void ReloadLevels() = 0;
 		/** @brief Installs a level pack from an archive on this device */
 		virtual void InstallPack(StringView path) = 0;

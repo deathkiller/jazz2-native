@@ -2,6 +2,7 @@
 
 #if defined(WITH_MULTIPLAYER) && defined(WITH_LEVEL_PACKS)
 
+#include "MutatorCatalog.h"
 #include "NetworkManager.h"
 #include "PacketTypes.h"
 #include "ServerAdministration.h"
@@ -132,6 +133,13 @@ namespace Jazz2::Multiplayer
 		}
 		if (LevelPackLibrary::GetPackId(currentLevelName) == pack->Id) {
 			return AdminActionResult::InUse;
+		}
+		for (const String& mutator : _networkManager.GetServerConfiguration().Mutators) {
+			// Players who join still download it
+			String path, packPath;
+			if (MutatorCatalog::TryFind(mutator, path, packPath) && LevelPackLibrary::GetPackId(packPath) == pack->Id) {
+				return AdminActionResult::InUse;
+			}
 		}
 		switch (library.Remove(pack->Id)) {
 			case LevelPackResult::Success: break;

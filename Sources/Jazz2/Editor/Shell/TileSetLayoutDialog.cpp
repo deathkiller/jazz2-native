@@ -27,7 +27,6 @@
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
 #include <Core/I18n.h>
-#include <Core/Json/JsonDocument.h>
 #include <Core/Json/JsonValue.h>
 #include <IO/FileSystem.h>
 
@@ -402,125 +401,12 @@ namespace Jazz2::Editor
 		 */
 		bool RemapRules(JsonValue& doc, bool ownTileSet, StringView tileSet, ArrayView<const std::int32_t> newIndex)
 		{
-			auto isTarget = [ownTileSet, tileSet](const JsonValue& item, StringView key) {
-				StringView name = item.GetString(key);
-				return (name.empty() ? ownTileSet : IsSameTileSet(name, tileSet));
-			};
-			auto remapIndex = [newIndex](std::uint32_t index) {
-				return (index < newIndex.size() ? newIndex[index] : -1);
-			};
-
-			bool changed = false;
-			if (JsonValue* terrains = doc.Find("terrains"_s)) {
-				for (JsonValue& terrain : terrains->GetElements()) {
-					JsonValue* patterns = terrain.Find("patterns"_s);
-					if (patterns == nullptr) {
-						continue;
-					}
-					for (auto [name, list] : patterns->GetMembers()) {
-						if (!list.IsArray()) {
-							continue;
-						}
-						JsonValue kept = JsonValue::MakeArray(list.Size());
-						for (JsonValue& item : list.GetElements()) {
-							if (item.IsObject() && isTarget(item, "s"_s)) {
-								std::uint32_t index = item.GetUInt32("i"_s, 0);
-								std::int32_t newPosition = remapIndex(index);
-								if (newPosition <= 0) {
-									changed = true;
-									continue;
-								}
-								if (std::uint32_t(newPosition) != index) {
-									item.Set("i"_s, newPosition);
-									changed = true;
-								}
-							}
-							kept.Append(Death::move(item));
-						}
-						list = Death::move(kept);
-					}
+			return RulesFile::ChangeTiles(doc, [=](StringView name, std::int32_t index) {
+				if (name.empty() ? !ownTileSet : !IsSameTileSet(name, tileSet)) {
+					return index;
 				}
-			}
-
-			// The tiles of the parts of a material of terrain, a removed one is empty, so the others stay where they are
-			auto remapPart = [&](JsonValue* part) {
-				JsonValue* tiles = (part != nullptr ? part->Find("tiles"_s) : nullptr);
-				if (tiles == nullptr) {
-					return;
-				}
-				for (JsonValue& tile : tiles->GetElements()) {
-					if (!tile.IsObject() || !isTarget(tile, "s"_s)) {
-						continue;
-					}
-					std::uint32_t index = tile.GetUInt32("i"_s, 0);
-					std::int32_t newPosition = std::max<std::int32_t>(remapIndex(index), 0);
-					if (std::uint32_t(newPosition) != index) {
-						tile.Set("i"_s, newPosition);
-						changed = true;
-					}
-				}
-			};
-			if (JsonValue* materials = doc.Find("materials"_s)) {
-				for (JsonValue& material : materials->GetElements()) {
-					for (StringView part : { "fill"_s, "top"_s, "bottom"_s, "left"_s, "right"_s, "corners"_s, "ground"_s }) {
-						remapPart(material.Find(part));
-					}
-					if (JsonValue* decorations = material.Find("decorations"_s)) {
-						for (JsonValue& decoration : decorations->GetElements()) {
-							remapPart(&decoration);
-						}
-					}
-				}
-			}
-
-			// The tiles of a prefab, of its own layer and of the other layers it has
-			auto remapTiles = [&](JsonValue* tiles) {
-				if (tiles == nullptr) {
-					return;
-				}
-				for (JsonValue& tile : tiles->GetElements()) {
-					if (!tile.IsObject() || !isTarget(tile, "set"_s)) {
-						continue;
-					}
-					std::uint32_t index = tile.GetUInt32("i"_s, 0);
-					std::int32_t newPosition = remapIndex(index);
-					if (newPosition <= 0) {
-						// Not painted anymore, as a removed tile isn't in the level either
-						tile = nullptr;
-						changed = true;
-					} else if (std::uint32_t(newPosition) != index) {
-						tile.Set("i"_s, newPosition);
-						changed = true;
-					}
-				}
-			};
-			if (JsonValue* prefabs = doc.Find("prefabs"_s)) {
-				for (JsonValue& prefab : prefabs->GetElements()) {
-					remapTiles(prefab.Find("tiles"_s));
-					if (JsonValue* layers = prefab.Find("layers"_s)) {
-						for (JsonValue& layer : layers->GetElements()) {
-							remapTiles(layer.Find("tiles"_s));
-						}
-					}
-				}
-			}
-
-			JsonValue* slopes = (ownTileSet ? doc.Find("slopes"_s) : nullptr);
-			if (slopes != nullptr && slopes->IsObject()) {
-				JsonValue moved = JsonValue::MakeObject(slopes->Size());
-				for (auto [name, slope] : slopes->GetMembers()) {
-					std::int32_t index = std::atoi(String::nullTerminatedView(name).data());
-					std::int32_t newPosition = (index > 0 ? remapIndex(std::uint32_t(index)) : -1);
-					if (newPosition != index) {
-						changed = true;
-					}
-					if (newPosition > 0) {
-						moved.Set(Death::format("{}", newPosition), Death::move(slope));
-					}
-				}
-				*slopes = Death::move(moved);
-			}
-			return changed;
+				return (std::size_t(index) < newIndex.size() ? newIndex[std::size_t(index)] : -1);
+			});
 		}
 
 		// Names of all tile sets that have rules, as the rules are looked for
@@ -998,7 +884,7 @@ namespace Jazz2::Editor
 		}
 
 		template<class Mark>
-		void MarkRulesUsage(JsonElement rules, bool ownTileSet, StringView tileSet, Mark& mark);
+		void MarkRulesUsage(JsonValue& rules, bool ownTileSet, StringView tileSet, Mark& mark);
 
 		// Marks the tiles of the tile set the level being edited shows and its brush has, and those the prefabs and rules
 		// of all tile sets keep
@@ -1051,51 +937,23 @@ namespace Jazz2::Editor
 			SmallVector<String, 0> names;
 			CollectRulesNames(names);
 			for (const String& name : names) {
-				JsonDocument rules;
+				JsonValue rules;
 				if (RulesFile::Read(name, rules)) {
 					MarkRulesUsage(rules, IsSameTileSet(name, tileSet), tileSet, mark);
 				}
 			}
 		}
 
-		// Marks the tiles of tile set @p tileSet the rules of a tile set keep, the rules of the tile set itself refer to it
-		// without a name and have its slope tags too, as RemapRules() changes them
+		// Marks the tiles of tile set @p tileSet the rules of a tile set keep, as RemapRules() changes them
 		template<class Mark>
-		void MarkRulesUsage(JsonElement rules, bool ownTileSet, StringView tileSet, Mark& mark)
+		void MarkRulesUsage(JsonValue& rules, bool ownTileSet, StringView tileSet, Mark& mark)
 		{
-			auto markTiles = [&](JsonElement tiles, StringView key) {
-				for (JsonElement tile : tiles.GetElements()) {
-					StringView name = tile.GetString(key);
-					if (tile.IsObject() && (name.empty() ? ownTileSet : IsSameTileSet(name, tileSet))) {
-						mark(std::int32_t(tile.GetUInt32("i"_s, 0)));
-					}
+			RulesFile::ChangeTiles(rules, [&, ownTileSet, tileSet](StringView name, std::int32_t index) {
+				if (name.empty() ? ownTileSet : IsSameTileSet(name, tileSet)) {
+					mark(index);
 				}
-			};
-			for (JsonElement terrain : rules["terrains"_s].GetElements()) {
-				for (JsonMember pattern : terrain["patterns"_s].GetMembers()) {
-					markTiles(pattern.Value, "s"_s);
-				}
-			}
-			for (JsonElement material : rules["materials"_s].GetElements()) {
-				for (StringView part : { "fill"_s, "top"_s, "bottom"_s, "left"_s, "right"_s, "corners"_s, "ground"_s }) {
-					markTiles(material[part]["tiles"_s], "s"_s);
-				}
-				for (JsonElement decoration : material["decorations"_s].GetElements()) {
-					markTiles(decoration["tiles"_s], "s"_s);
-				}
-			}
-			// The tiles of a prefab, of its own layer and of the other layers it has
-			for (JsonElement prefab : rules["prefabs"_s].GetElements()) {
-				markTiles(prefab["tiles"_s], "set"_s);
-				for (JsonElement layer : prefab["layers"_s].GetElements()) {
-					markTiles(layer["tiles"_s], "set"_s);
-				}
-			}
-			if (ownTileSet) {
-				for (JsonMember slope : rules["slopes"_s].GetMembers()) {
-					mark(std::atoi(String::nullTerminatedView(slope.Name).data()));
-				}
-			}
+				return index;
+			});
 		}
 
 		// Leaves out the tiles no level, prefab or rule uses, a tile merged into another counts for that one; returns how

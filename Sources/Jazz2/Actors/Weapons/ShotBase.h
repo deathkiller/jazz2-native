@@ -4,8 +4,6 @@
 #include "../../WeaponType.h"
 #include "../../Effects/EffectEvent.h"
 
-#include "../../../nCine/Base/TimeStamp.h"
-
 namespace Jazz2::Actors
 {
 	class Player;
@@ -83,6 +81,8 @@ namespace Jazz2::Actors::Weapons
 		static constexpr float RicochetWaitTicks = 7.5f;
 		/** @brief The same for a shot with a limit, which waits after it was fired too */
 		static constexpr float LimitedRicochetWaitTicks = 4.5f;
+		/** @brief Frames after a ricochet off an object in which the shot ends if it meets the object again */
+		static constexpr float RepeatedRicochetTime = 60.0f;
 		/** @brief Range of the random vertical speed a ricochet adds, in px per tick */
 		static constexpr float RicochetRandomSpeedY = 4.0f;
 
@@ -103,6 +103,8 @@ namespace Jazz2::Actors::Weapons
 		float _timeRate;
 		/** @brief Frames until the shot may ricochet off a tile again */
 		float _ricochetWait;
+		/** @brief Frames for which the shot ends if it meets the object it ricocheted off again */
+		float _lastRicochetTimeLeft;
 		std::uint16_t _strength;
 		std::uint8_t _ricochetCount;
 		std::uint8_t _ricochetLimit;
@@ -164,6 +166,8 @@ namespace Jazz2::Actors::Weapons
 		void SetAcceleration(Vector2f direction, float acceleration, float speedCap);
 
 		void TryMovement(float timeMult, Tiles::TileCollisionParams& params);
+		/** @brief Returns everything the shot touches in a step, for @ref ILevelHandler::HandleShotHitWall() */
+		AABBf GetStepBox(Vector2f move) const;
 		/**
 		 * @brief Returns how many sub-steps a shot's movement should be split into
 		 *
@@ -176,6 +180,5 @@ namespace Jazz2::Actors::Weapons
 
 	private:
 		float _frozenDuration;
-		TimeStamp _lastRicochetTime;
 	};
 }

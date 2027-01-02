@@ -121,6 +121,8 @@ struct asSSystemFunctionInterface
 	int                  thunkArgCount;
 	asSFuncPtr           thunkFunc; // the whole function or method pointer
 	asCArray<asWORD>     thunkArgs; // see asSNativeCall::argOffsets
+	asBYTE               fastCall;  // see asEFastCall in as_callfunc.cpp
+	asBYTE               directCall; // see asEDirectCall in as_scriptengine.cpp
 #endif
 
 	struct SClean
@@ -160,6 +162,8 @@ struct asSSystemFunctionInterface
 		thunkArgCount       = 0;
 		thunkFunc           = asSFuncPtr();
 		thunkArgs.SetLength(0);
+		fastCall            = 0;
+		directCall          = 0;
 #endif
 
 		paramAutoHandles.SetLength(0);
@@ -185,6 +189,8 @@ struct asSSystemFunctionInterface
 		thunkArgCount       = in.thunkArgCount;
 		thunkFunc           = in.thunkFunc;
 		thunkArgs           = in.thunkArgs;
+		fastCall            = 0;
+		directCall          = 0;
 #endif
 
 		cleanArgs           = in.cleanArgs;

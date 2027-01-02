@@ -37,6 +37,9 @@ namespace Jazz2::Actors::Weapons
 			return WeaponType::RF;
 		}
 
+		/** @brief Throws players near a position away as the blast of a rocket does, @p shot is what blew up and @p owner who fired it */
+		static void BlastPlayers(ILevelHandler* levelHandler, ActorBase& shot, Vector2f pos, Player* owner);
+
 	protected:
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
 		EventType GetPersistentType() const override;

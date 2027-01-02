@@ -364,14 +364,14 @@ namespace Jazz2::Formats
 		 */
 		static constexpr std::uint8_t DistortionAngle = 0x10;
 		/**
-		 * @brief A reflection or a textured background (but a wave) is drawn only where the layer is, as a window into one of the whole view (`SURFACE::INNERWINDOW` of JJ2+)
+		 * @brief A reflection or a textured background is drawn only where the layer is, as a window into one of the whole view (`SURFACE::INNERWINDOW` of JJ2+)
 		 *
 		 * The layer is placed as an ordinary one, the horizon and the vanishing point are still a fraction of the view.
 		 * Since 4.0.0 also a textured background, 3.9.0 draws one over the whole view.
 		 */
 		static constexpr std::uint8_t InnerWindow = 0x02;
 		/**
-		 * @brief A reflection or a textured background (but a wave) is drawn only where the layer is, the horizon and the vanishing point a fraction of the layer (`SURFACE::INNERLAYER` of JJ2+)
+		 * @brief A reflection or a textured background is drawn only where the layer is, the horizon and the vanishing point a fraction of the layer (`SURFACE::INNERLAYER` of JJ2+)
 		 *
 		 * A dimension in which the layer repeats is that of the view. Takes precedence over @ref InnerWindow. Since 4.0.0
 		 * also a textured background, 3.9.0 draws one over the whole view.
@@ -810,9 +810,9 @@ namespace Jazz2::Formats
 
 		/** @brief How the ambient lighting goes with the water */
 		enum class WaterLighting : std::uint8_t {
-			None,			/**< Full light while the water is in view, the ambient lighting is ignored, as in the original game */
+			None,			/**< Full light if the level has water and a script made for JJ2+, otherwise the same as @ref Global */
 			Global,			/**< The ambient lighting of the level above and below the water */
-			Depth			/**< Full light above the water, darker the deeper under it the player is */
+			Depth			/**< Full light above the water, darker the deeper under it the player is, the ambient lighting is ignored */
 		};
 
 		/** @brief Bits of @ref Field::Rules */

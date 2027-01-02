@@ -85,6 +85,7 @@ namespace Jazz2::Collisions
 		_nodes[nodeId].Height = 0;
 		_nodes[nodeId].UserData = nullptr;
 		_nodes[nodeId].Moved = false;
+		_nodes[nodeId].Passive = false;
 		++_nodeCount;
 		return nodeId;
 	}
@@ -103,7 +104,7 @@ namespace Jazz2::Collisions
 	// Create a proxy in the tree as a leaf node. We return the index
 	// of the node instead of a pointer so that we can grow
 	// the node pool.
-	std::int32_t DynamicTree::CreateProxy(const AABBf& aabb, void* userData)
+	std::int32_t DynamicTree::CreateProxy(const AABBf& aabb, void* userData, bool passive)
 	{
 		std::int32_t proxyId = AllocateNode();
 
@@ -114,6 +115,7 @@ namespace Jazz2::Collisions
 		_nodes[proxyId].Aabb.B = aabb.B + AabbExtension;
 		_nodes[proxyId].UserData = userData;
 		_nodes[proxyId].Height = 0;
+		_nodes[proxyId].Passive = passive;
 
 		InsertLeaf(proxyId);
 

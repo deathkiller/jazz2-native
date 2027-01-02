@@ -700,6 +700,7 @@ void asCHotSwap::Apply(SPrepared *p)
 	for( asUINT v = 0; v < dst->variables.GetLength(); v++ )
 		asDELETE(dst->variables[v], asSScriptVariable);
 	dst->variables = p->variables;
+	dst->FindObjectOffsets();
 	p->variables.SetLength(0);
 	if( adopted )
 	{

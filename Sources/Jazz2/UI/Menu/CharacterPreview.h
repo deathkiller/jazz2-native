@@ -50,8 +50,9 @@ namespace Jazz2::UI::Menu
 		 * @param right        Right edge of the free space
 		 * @param maxCenterX   Center of the row if there's enough space, it's moved only to the left
 		 * @param centerY      Vertical center
+		 * @param maxScale     Scale of the characters if there's enough space
 		 */
-		void Draw(Canvas* canvas, std::uint32_t furColor, float left, float right, float maxCenterX, float centerY);
+		void Draw(Canvas* canvas, std::uint32_t furColor, float left, float right, float maxCenterX, float centerY, float maxScale = 1.0f);
 
 	private:
 		static constexpr std::int32_t CharacterCount = 3;

@@ -5,8 +5,12 @@
 #include <cstring>
 
 #include <Utf8.h>
+#include <Core/Json/JsonValue.h>
+#include <Core/Json/JsonWriter.h>
 
 using namespace Death;
+using namespace Death::Containers::Literals;
+using namespace Death::Json;
 
 namespace Jazz2::Multiplayer
 {
@@ -165,6 +169,7 @@ namespace Jazz2::Multiplayer
 			case AdminActionType::PlayEntry:
 				return AdminRights::Rounds;
 			case AdminActionType::GetLevels:
+			case AdminActionType::GetMutators:
 				// Titles of the levels are shown in the playlist
 				return AdminRights::ViewConfig;
 			case AdminActionType::ChangeConfig:
@@ -187,7 +192,7 @@ namespace Jazz2::Multiplayer
 	bool AdminAction::IsAllowed(AdminRights rights) const
 	{
 		// A level can be chosen also for the running round
-		return (HasAdminRights(rights, GetRequiredRights()) || ((Type == AdminActionType::GetLevels || Type == AdminActionType::GetLevelInfo) && HasAdminRights(rights, AdminRights::Rounds)));
+		return (HasAdminRights(rights, GetRequiredRights()) || ((Type == AdminActionType::GetLevels || Type == AdminActionType::GetLevelInfo || Type == AdminActionType::GetMutators) && HasAdminRights(rights, AdminRights::Rounds)));
 	}
 
 	std::uint32_t AdminAction::GetMaxTextLength() const
@@ -370,6 +375,52 @@ namespace Jazz2::Multiplayer
 				levels.push_back(AdminLevel{ parts[0], rest[2], flags });
 			}
 			text = line[2];
+		}
+	}
+
+	StringView AdminMutator::GetDisplayName() const
+	{
+		if (!Title.empty()) {
+			return Title;
+		}
+		StringView found = Name.findLast('/');
+		return (found != nullptr ? Name.suffix(found.end()) : StringView(Name));
+	}
+
+	String AdminMutator::ToText(ArrayView<const AdminMutator> mutators)
+	{
+		JsonWriter writer;
+		writer.BeginArray();
+		for (const AdminMutator& mutator : mutators) {
+			writer.BeginObject();
+			writer.Write("Name"_s, mutator.Name);
+			if (!mutator.Title.empty()) {
+				writer.Write("Title"_s, mutator.Title);
+			}
+			if (!mutator.Description.empty()) {
+				writer.Write("Description"_s, mutator.Description);
+			}
+			if (!mutator.Source.empty()) {
+				writer.Write("Source"_s, mutator.Source);
+			}
+			writer.EndObject();
+		}
+		writer.EndArray();
+		return writer.ToString();
+	}
+
+	void AdminMutator::FromText(StringView text, SmallVectorImpl<AdminMutator>& mutators)
+	{
+		mutators.clear();
+		JsonValue list;
+		if (!JsonValue::Parse(text, list, JsonReadFlags::Relaxed) || !list.IsArray()) {
+			return;
+		}
+		for (const JsonValue& item : list.GetElements()) {
+			StringView name = item.GetString("Name"_s);
+			if (!name.empty()) {
+				mutators.push_back({ name, item.GetString("Title"_s), item.GetString("Description"_s), item.GetString("Source"_s) });
+			}
 		}
 	}
 

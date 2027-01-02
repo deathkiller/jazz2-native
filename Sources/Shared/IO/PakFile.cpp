@@ -476,6 +476,31 @@ namespace Death { namespace IO {
 		return (foundItem != nullptr && (foundItem->Flags & ItemFlags::Directory) == ItemFlags::Directory);
 	}
 
+	bool PakFile::IsHashIndexed() const
+	{
+		return _useHashIndex;
+	}
+
+	Array<std::uint64_t> PakFile::GetHashedPaths() const
+	{
+		DEATH_ASSERT(_useHashIndex, "Hashed paths can only be returned for hash-indexed .pak files", {});
+
+		Array<std::uint64_t> result(NoInit, _rootItems.size());
+		for (std::size_t i = 0; i < _rootItems.size(); i++) {
+			std::memcpy(&result[i], _rootItems[i].Name.data(), HashIndexLength);
+#if defined(DEATH_TARGET_BIG_ENDIAN)
+			// Stored in little-endian order by PakWriter
+			result[i] = Memory::SwapBytes(result[i]);
+#endif
+		}
+		return result;
+	}
+
+	std::uint64_t PakFile::GetHashedPath(StringView path)
+	{
+		return FileNameToHash(path);
+	}
+
 	std::unique_ptr<Stream> PakFile::OpenFile(StringView path, std::int32_t bufferSize)
 	{
 		if DEATH_UNLIKELY(path.empty() || path[path.size() - 1] == '/' || path[path.size() - 1] == '\\') {

@@ -50,10 +50,10 @@ namespace Jazz2::LevelPacks
 			{ "j2as"_s, LevelPackFileKind::Script }, { "asc"_s, LevelPackFileKind::Script }, { "mut"_s, LevelPackFileKind::Script },
 			{ "j2b"_s, LevelPackFileKind::Music }, { "it"_s, LevelPackFileKind::Music }, { "s3m"_s, LevelPackFileKind::Music },
 			{ "mod"_s, LevelPackFileKind::Music }, { "xm"_s, LevelPackFileKind::Music }, { "mo3"_s, LevelPackFileKind::Music },
-			{ "umx"_s, LevelPackFileKind::Music }, { "ogg"_s, LevelPackFileKind::Music }, { "mp3"_s, LevelPackFileKind::Music },
+			{ "umx"_s, LevelPackFileKind::Music }, { "mptm"_s, LevelPackFileKind::Music }, { "ogg"_s, LevelPackFileKind::Music }, { "mp3"_s, LevelPackFileKind::Music },
 			{ "wav"_s, LevelPackFileKind::Other }, { "j2a"_s, LevelPackFileKind::Other }, { "j2p"_s, LevelPackFileKind::Other },
 			{ "png"_s, LevelPackFileKind::Other }, { "bmp"_s, LevelPackFileKind::Other }, { "pal"_s, LevelPackFileKind::Other },
-			{ "txt"_s, LevelPackFileKind::Other }
+			{ "asdat"_s, LevelPackFileKind::Other }, { "dat"_s, LevelPackFileKind::Other }, { "txt"_s, LevelPackFileKind::Other }
 		};
 
 		static const StringView ReservedNames[] = {
@@ -422,8 +422,8 @@ namespace Jazz2::LevelPacks
 			}
 		}
 
-		if (!hasLevels) {
-			LOGE("Archive \"{}\" has no levels", archivePath);
+		if (!hasLevels && manifest.GetMutatorCount() == 0) {
+			LOGE("Archive \"{}\" has no levels or mutators", archivePath);
 			cleanUpStaging();
 			return LevelPackResult::NoLevels;
 		}
@@ -487,7 +487,7 @@ namespace Jazz2::LevelPacks
 			Refresh();
 		}
 
-		LOGI("Level pack \"{}\" ({}) installed with {} levels and {} episodes", manifest.Title, manifest.Id, manifest.Levels.size(), manifest.Episodes.size());
+		LOGI("Level pack \"{}\" ({}) installed with {} levels, {} episodes and {} mutators", manifest.Title, manifest.Id, manifest.Levels.size(), manifest.Episodes.size(), manifest.GetMutatorCount());
 		progress.Report(1.0f);
 		return LevelPackResult::Success;
 	}
@@ -539,7 +539,7 @@ namespace Jazz2::LevelPacks
 			fs::RemoveDirectoryRecursive(convertedPath);
 			return LevelPackResult::Cancelled;
 		}
-		if (conversion.Levels.empty()) {
+		if (conversion.Levels.empty() && manifest.GetMutatorCount() == 0) {
 			fs::RemoveDirectoryRecursive(convertedPath);
 			return LevelPackResult::NoLevels;
 		}
@@ -649,8 +649,8 @@ namespace Jazz2::LevelPacks
 
 		SmallVector<std::shared_ptr<const LevelPackManifest>, 0> stale;
 		for (const auto& pack : GetPacks()) {
-			bool isStale = (pack->CacheVersion != JJ2Anims::CacheVersion || pack->Levels.empty());
-			if (!isStale) {
+			bool isStale = (pack->CacheVersion != JJ2Anims::CacheVersion || (pack->Levels.empty() && pack->GetMutatorCount() == 0));
+			if (!isStale && !pack->Levels.empty()) {
 				String path = fs::CombinePath({ cachePath, "Episodes"_s, String(pack->Levels[0].Name + ".j2l"_s) });
 				isStale = !fs::IsReadableFile(path);
 			}
@@ -845,6 +845,61 @@ namespace Jazz2::LevelPacks
 		return fs::CombinePath({ storePath, "Files"_s, file->Key });
 	}
 
+	String LevelPackLibrary::FindFileOfAnyPack(StringView fileName)
+	{
+		String key = FindKeyOfAnyPack(fileName);
+		if (key.empty()) {
+			return {};
+		}
+		std::unique_lock<Death::Threading::Spinlock> lock(_lock);
+		return fs::CombinePath({ _storePath, "Files"_s, key });
+	}
+
+	String LevelPackLibrary::FindTileSetOfAnyPack(StringView tileSetName)
+	{
+		String key = FindKeyOfAnyPack(String(tileSetName + ".j2t"_s));
+		return (!key.empty() ? String(GetKeyStem(key, ".j2t"_s)) : String());
+	}
+
+	String LevelPackLibrary::FindKeyOfAnyPack(StringView fileName)
+	{
+		EnsureLoaded();
+
+		String name = StringUtils::lowercase(fs::GetFileName(fileName));
+		std::unique_lock<Death::Threading::Spinlock> lock(_lock);
+		struct FileVersion {
+			StringView Key;
+			std::int32_t Count;
+			std::int64_t InstalledAt;
+		};
+		SmallVector<FileVersion, 4> versions;
+		for (const auto& pack : _packs) {
+			const LevelPackFile* file = pack->FindFile(name);
+			if (file == nullptr || file->Key.empty()) {
+				continue;
+			}
+			FileVersion* version = nullptr;
+			for (FileVersion& item : versions) {
+				if (item.Key == file->Key) {
+					version = &item;
+					break;
+				}
+			}
+			if (version == nullptr) {
+				version = &versions.emplace_back(FileVersion { file->Key, 0, 0 });
+			}
+			version->Count++;
+			version->InstalledAt = std::max(version->InstalledAt, pack->InstalledAt);
+		}
+		const FileVersion* found = nullptr;
+		for (const FileVersion& version : versions) {
+			if (found == nullptr || version.Count > found->Count || (version.Count == found->Count && version.InstalledAt > found->InstalledAt)) {
+				found = &version;
+			}
+		}
+		return (found != nullptr ? String(found->Key) : String());
+	}
+
 	String LevelPackLibrary::FindTileSet(StringView levelName, StringView tileSetName)
 	{
 		auto pack = FindPackOfLevel(levelName);
@@ -870,7 +925,7 @@ namespace Jazz2::LevelPacks
 			case LevelPackResult::Busy: return "Another level pack is being installed or removed"_s;
 			case LevelPackResult::Cancelled: return "Cancelled"_s;
 			case LevelPackResult::InvalidArchive: return "The archive cannot be read"_s;
-			case LevelPackResult::NoLevels: return "The archive contains no levels"_s;
+			case LevelPackResult::NoLevels: return "The archive contains no levels or mutators"_s;
 			case LevelPackResult::NameConflict: return "The archive contains different files of the same name"_s;
 			case LevelPackResult::TooLarge: return "The archive is too large"_s;
 			case LevelPackResult::CannotWrite: return "Files cannot be written"_s;

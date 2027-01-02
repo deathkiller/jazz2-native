@@ -43,6 +43,8 @@
 #include "../../nCine/Graphics/Texture.h"
 #include "../../nCine/Graphics/Viewport.h"
 
+#include <cfloat>
+
 #include <Containers/StringUtils.h>
 
 // Without namespace for shorter log messages
@@ -210,15 +212,14 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	static constexpr std::uint32_t CallTimeLimitSecs = 20;
 
 	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler)
-		: _levelHandler(levelHandler), _onLevelUpdate(nullptr), _onLevelUpdateLastFrame(1), _firstTick(-1), _scriptTick(0), _onDrawAmmo(nullptr),
-			_onDrawHealth(nullptr), _onDrawLives(nullptr), _onDrawPlayerTimer(nullptr), _onDrawScore(nullptr), _onDrawGameModeHUD(nullptr),
-			_drawingHud(false), _enabledCallbacks(NoInit, 256), _reportsPlayerState(false), _discardsPlayerState(false), _scriptCallDepth(0), _standInPlayer(nullptr), _standsInForEveryone(false), _inRemoteCallback(false), _localPlayerHookDepth(0), _hookPlayer(nullptr), _inLevelTick(false), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _drawPlayerID(-1), _effectObject(nullptr), _gameDrawsWeaponHud(false), _particlesDrawPending(false), _isLevelRestored(false), _levelLoadDone(false), _levelBeginDone(false)
+		: _levelHandler(levelHandler), _collectedModule(-1), _onLevelUpdateLastFrame(1), _firstTick(-1), _scriptTick(0), _drawingHud(false), _enabledCallbacks(NoInit, 256), _reportsPlayerState(false), _discardsPlayerState(false), _scriptCallDepth(0), _standInPlayer(nullptr), _standsInForEveryone(false), _inRemoteCallback(false), _localPlayerHookDepth(0), _hookPlayer(nullptr), _inLevelTick(false), _addingScriptObject(false), _nextFireSequence(0), _recordingDraws(nullptr), _recordsObjectDraws(false), _drawPlayerID(-1), _effectObject(nullptr), _gameDrawsWeaponHud(false), _particlesDrawPending(false), _isLevelRestored(false), _levelLoadDone(false), _levelBeginDone(false)
 	{
 		_hookCanvas = std::make_unique<jjCANVAS>(nullptr, Vector2f::Zero, 0.0f, nullptr, std::uint16_t(0), std::uint16_t(0));
 		_hookPlayerDraw = std::make_unique<Legacy::jjPLAYERDRAW>();
+		_modules.emplace_back();
 	}
 
-	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler, StringView scriptPath, StringView scriptText)
+	LevelScriptLoader::LevelScriptLoader(LevelHandler* levelHandler, StringView scriptPath, StringView scriptText, ArrayView<const ScriptMutator> mutators)
 		: LevelScriptLoader(levelHandler)
 	{
 		_scriptPath = scriptPath;
@@ -238,15 +239,42 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		// 1.24 has Lori, so whether her sprites were converted tells which one it is
 		{
 			ContentResolver::SpriteSheet sheet;
-			versionTSF = ContentResolver::Get().ReadSpriteSheet("Lori/airboard.aura"_s, sheet, false);
+			versionTSF = ContentResolver::Get().ReadSpriteSheet("Lori/idle.aura"_s, sheet, false);
 		}
 
-		// Try to load the script
-		ScriptBuildInput input;
-		ScriptContextType contextType = Collect(scriptPath, GetDefinedSymbols(), input);
+		for (const ScriptMutator& mutator : mutators) {
+			_modules.emplace_back().Mutator = mutator;
+		}
+		auto reportFailure = [this, levelHandler, scriptPath](std::size_t moduleIndex) {
+			if (moduleIndex == 0) {
+				LOGE("Cannot compile the script \"{}\"", scriptPath);
+				levelHandler->_console->WriteLine(UI::MessageLevel::Error, "Cannot compile the script. Please correct the code and try again."_s);
+			} else {
+				const ScriptMutator& mutator = _modules[moduleIndex].Mutator;
+				LOGE("Cannot compile mutator \"{}\"", mutator.Path);
+				levelHandler->_console->WriteLine(UI::MessageLevel::Error, Death::format("Cannot compile mutator \"{}\"", mutator.Name));
+			}
+		};
+
+		// Read all scripts first, the one of the level decides about the context, without it the first mutator
+		const HashMap<String, bool> definedSymbols = GetDefinedSymbols();
+		SmallVector<ScriptBuildInput, 1> inputs(_modules.size());
+		ScriptContextType contextType = ScriptContextType::Unknown;
+		for (std::size_t i = 0; i < _modules.size(); i++) {
+			if (i == 0 && scriptPath.empty()) {
+				continue;
+			}
+			_collectedModule = std::int32_t(i);
+			ScriptContextType moduleContextType = (i == 0 ? Collect(scriptPath, definedSymbols, inputs[i])
+				: CollectAdditional(_modules[i].Mutator.Path, definedSymbols, inputs[i]));
+			if (moduleContextType == ScriptContextType::Unknown) {
+				reportFailure(i);
+			} else if (contextType == ScriptContextType::Unknown) {
+				contextType = moduleContextType;
+			}
+		}
+		_collectedModule = -1;
 		if (contextType == ScriptContextType::Unknown) {
-			LOGE("Cannot compile the script \"{}\"", scriptPath);
-			levelHandler->_console->WriteLine(UI::MessageLevel::Error, "Cannot compile the script. Please correct the code and try again."_s);
 			return;
 		}
 
@@ -257,14 +285,37 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 #endif
 		PrepareEngine(contextType);
 
-		ScriptBuildResult r = Build(input);
-		if (r != ScriptBuildResult::Success) {
-			LOGE("Cannot compile the script \"{}\"", scriptPath);
-			levelHandler->_console->WriteLine(UI::MessageLevel::Error, "Cannot compile the script. Please correct the code and try again."_s);
+		bool isAnyBuilt = false;
+		if (inputs[0].ContextType != ScriptContextType::Unknown) {
+			if (Build(inputs[0]) == ScriptBuildResult::Success) {
+				_modules[0].Module = GetMainModule();
+				isAnyBuilt = true;
+				LOGD("Script \"{}\" compiled successfully", scriptPath);
+			} else {
+				reportFailure(0);
+			}
+		}
+		for (std::size_t i = 1; i < _modules.size(); i++) {
+			if (inputs[i].ContextType == ScriptContextType::Unknown) {
+				continue;
+			}
+			ScriptModule& module = _modules[i];
+			if (inputs[i].ContextType != contextType) {
+				LOGE("Mutator \"{}\" cannot run together with scripts of the \"{}\" context", module.Mutator.Name, contextName);
+				levelHandler->_console->WriteLine(UI::MessageLevel::Error, Death::format("Mutator \"{}\" can't run in this level", module.Mutator.Name));
+				continue;
+			}
+			module.Module = BuildAdditional(Death::format("Mutator{}", i).data(), inputs[i]);
+			if (module.Module == nullptr) {
+				reportFailure(i);
+				continue;
+			}
+			isAnyBuilt = true;
+			LOGI("Mutator \"{}\" loaded from \"{}\"", module.Mutator.Name, module.Mutator.Path);
+		}
+		if (!isAnyBuilt) {
 			return;
 		}
-
-		LOGD("Script \"{}\" compiled successfully", scriptPath);
 
 		// Loading can take a while on a slow device
 		SetTimeLimit(LoadTimeLimitSecs);
@@ -332,7 +383,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	void LevelScriptLoader::PrepareEngine(ScriptContextType contextType)
 	{
 		SetContextType(contextType);
-		RegisterBuiltInFunctions(GetEngine());
+		RegisterBuiltInFunctions(GetEngine(), contextType);
 		switch (contextType) {
 			case ScriptContextType::Legacy:
 				RegisterLegacyFunctions(GetEngine());
@@ -347,6 +398,10 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 				GetEngine()->SetEngineProperty(asEP_PRIVATE_PROP_AS_PROTECTED, true);
 				// SE weapons name a variable `using`
 				GetEngine()->SetEngineProperty(asEP_USING_KEYWORD, false);
+				// Scripts have a global variable or a function with a namespace of an enum before it (`SOUND::MySamples`)
+				GetEngine()->SetEngineProperty(asEP_EXPLICIT_NAMESPACE_FALLBACK, true);
+				// Scripts pass constant arrays to functions that don't say they don't change them, and mask angles in floats
+				GetEngine()->SetEngineProperty(asEP_OLDER_CONVERSIONS, true);
 				break;
 			case ScriptContextType::Standard:
 				RegisterStandardFunctions(GetEngine(), GetMainModule());
@@ -363,36 +418,96 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 	void LevelScriptLoader::ResolveHooks()
 	{
-		switch (GetContextType()) {
-			case ScriptContextType::Legacy:
-				_onLevelUpdate = GetMainModule()->GetFunctionByDecl("void onMain()");
-				_onDrawAmmo = GetMainModule()->GetFunctionByDecl("bool onDrawAmmo(jjPLAYER@ player, jjCANVAS@ canvas)");
-				_onDrawHealth = GetMainModule()->GetFunctionByDecl("bool onDrawHealth(jjPLAYER@ player, jjCANVAS@ canvas)");
-				_onDrawLives = GetMainModule()->GetFunctionByDecl("bool onDrawLives(jjPLAYER@ player, jjCANVAS@ canvas)");
-				_onDrawPlayerTimer = GetMainModule()->GetFunctionByDecl("bool onDrawPlayerTimer(jjPLAYER@ player, jjCANVAS@ canvas)");
-				_onDrawScore = GetMainModule()->GetFunctionByDecl("bool onDrawScore(jjPLAYER@ player, jjCANVAS@ canvas)");
-				_onDrawGameModeHUD = GetMainModule()->GetFunctionByDecl("bool onDrawGameModeHUD(jjPLAYER@ player, jjCANVAS@ canvas)");
-				// The old form with the player in `p` comes first, as in JJ2+
-				_onPlayer = GetMainModule()->GetFunctionByDecl("void onPlayer()");
-				if (_onPlayer == nullptr) {
-					_onPlayer = GetMainModule()->GetFunctionByDecl("void onPlayer(jjPLAYER@)");
+		for (ScriptModule& module : _modules) {
+			asIScriptModule* m = module.Module;
+			if (m == nullptr) {
+				continue;
+			}
+			switch (GetContextType()) {
+				case ScriptContextType::Legacy:
+					module.OnLevelUpdate = m->GetFunctionByDecl("void onMain()");
+					module.OnDrawAmmo = m->GetFunctionByDecl("bool onDrawAmmo(jjPLAYER@ player, jjCANVAS@ canvas)");
+					module.OnDrawHealth = m->GetFunctionByDecl("bool onDrawHealth(jjPLAYER@ player, jjCANVAS@ canvas)");
+					module.OnDrawLives = m->GetFunctionByDecl("bool onDrawLives(jjPLAYER@ player, jjCANVAS@ canvas)");
+					module.OnDrawPlayerTimer = m->GetFunctionByDecl("bool onDrawPlayerTimer(jjPLAYER@ player, jjCANVAS@ canvas)");
+					module.OnDrawScore = m->GetFunctionByDecl("bool onDrawScore(jjPLAYER@ player, jjCANVAS@ canvas)");
+					module.OnDrawGameModeHUD = m->GetFunctionByDecl("bool onDrawGameModeHUD(jjPLAYER@ player, jjCANVAS@ canvas)");
+					// The old form with the player in `p` comes first, as in JJ2+
+					module.OnPlayer = m->GetFunctionByDecl("void onPlayer()");
+					if (module.OnPlayer == nullptr) {
+						module.OnPlayer = m->GetFunctionByDecl("void onPlayer(jjPLAYER@)");
+					}
+					// Runs before onPlayer() within the same tick, which is where a script belongs that wants to change what
+					// the player believes its controls are doing (see jjPLAYER's key properties)
+					module.OnPlayerInput = m->GetFunctionByDecl("void onPlayerInput(jjPLAYER@)");
+					module.OnPlayerDraw = m->GetFunctionByDecl("void onPlayerDraw(jjPLAYERDRAW&)");
+					module.OnObjectHit = m->GetFunctionByDecl("void onObjectHit(jjOBJ@, jjOBJ@, jjPLAYER@, int)");
+					for (std::int32_t i = 0; i < 8; i++) {
+						char decl[64];
+						std::size_t length = formatInto(decl, "void onDrawLayer{}(jjPLAYER@, jjCANVAS@)", i + 1);
+						decl[length] = '\0';
+						module.OnDrawLayer[i] = m->GetFunctionByDecl(decl);
+					}
+					break;
+				case ScriptContextType::Standard:
+					module.OnLevelUpdate = m->GetFunctionByDecl("void onLevelUpdate(float)");
+					// TODO: Add draw callbacks
+					break;
+			}
+		}
+	}
+
+	std::int32_t LevelScriptLoader::GetCurrentModuleIndex() const
+	{
+		if (_collectedModule >= 0) {
+			return _collectedModule;
+		}
+		asIScriptContext* ctx = (_modules.size() > 1 ? asGetActiveContext() : nullptr);
+		if (ctx == nullptr) {
+			return 0;
+		}
+		// A function of a shared class belongs to none of them, then it's the one that called it
+		for (asUINT i = 0, count = ctx->GetCallstackSize(); i < count; i++) {
+			asIScriptFunction* func = ctx->GetFunction(i);
+			asIScriptModule* called = (func != nullptr ? func->GetModule() : nullptr);
+			for (std::size_t j = 0; j < _modules.size() && called != nullptr; j++) {
+				if (_modules[j].Module == called) {
+					return std::int32_t(j);
 				}
-				// Runs before onPlayer() within the same tick, which is where a script belongs that wants to change what
-				// the player believes its controls are doing (see jjPLAYER's key properties)
-				_onPlayerInput = GetMainModule()->GetFunctionByDecl("void onPlayerInput(jjPLAYER@)");
-				_onPlayerDraw = GetMainModule()->GetFunctionByDecl("void onPlayerDraw(jjPLAYERDRAW&)");
-				_onObjectHit = GetMainModule()->GetFunctionByDecl("void onObjectHit(jjOBJ@, jjOBJ@, jjPLAYER@, int)");
-				for (std::int32_t i = 0; i < 8; i++) {
-					char decl[64];
-					std::size_t length = formatInto(decl, "void onDrawLayer{}(jjPLAYER@, jjCANVAS@)", i + 1);
-					decl[length] = '\0';
-					_onDrawLayer[i] = GetMainModule()->GetFunctionByDecl(decl);
-				}
-				break;
-			case ScriptContextType::Standard:
-				_onLevelUpdate = GetMainModule()->GetFunctionByDecl("void onLevelUpdate(float)");
-				// TODO: Add draw callbacks
-				break;
+			}
+		}
+		return 0;
+	}
+
+	std::uint32_t LevelScriptLoader::GetCurrentModuleID() const
+	{
+		std::int32_t moduleIndex = GetCurrentModuleIndex();
+		return (moduleIndex > 0 ? _modules[moduleIndex].Mutator.ID : 0);
+	}
+
+	template<class TSetup, class TFinished>
+	void LevelScriptLoader::CallModules(const char* decl, TSetup&& setup, TFinished&& finished)
+	{
+		for (std::size_t i = 0; i < _modules.size(); i++) {
+			asIScriptFunction* func = (_modules[i].Module != nullptr ? _modules[i].Module->GetFunctionByDecl(decl) : nullptr);
+			if (func == nullptr) {
+				continue;
+			}
+
+			OnBeforeScriptCall();
+			asIScriptContext* ctx = GetEngine()->RequestContext();
+
+			ctx->Prepare(func);
+			setup(ctx);
+			std::int32_t r = ctx->Execute();
+			if (r == asEXECUTION_EXCEPTION) {
+				LogException(ctx);
+			} else if (r == asEXECUTION_FINISHED) {
+				finished(ctx);
+			}
+
+			GetEngine()->ReturnContext(ctx);
+			OnAfterScriptCall();
 		}
 	}
 
@@ -422,6 +537,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		String text;
 		switch (result) {
 			case HotReloadResult::Reloaded:
+				// It may have had errors until now
+				_modules[0].Module = GetMainModule();
 				ResolveHooks();
 				level = UI::MessageLevel::Info;
 				text = Death::format("Script reloaded - {} {} changed", changedCount, changedCount == 1 ? "function" : "functions");
@@ -478,11 +595,6 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		for (auto& pair : _spritePaletteOffsets) {
 			if (pair.second >= 0) {
 				ContentResolver::Get().ReleasePaletteOffset(pair.second);
-			}
-		}
-		if (_spriteModeMappings != nullptr) {
-			for (std::int32_t i = 0; i < 256; i++) {
-				ReleaseMappingPalette(_spriteModeMappings[i]);
 			}
 		}
 		// Gives the graphics of the game back as they were, before anything else of the level goes
@@ -563,6 +675,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			return {};
 		}
 
+		const ScriptModule& module = _modules[GetCurrentModuleIndex()];
 		String path = FindServerFile(includePath);
 		// Next to the script first, as a level with its own libraries has them, then in the files of the original game
 		if (path.empty() && !scriptPath.empty()) {
@@ -574,7 +687,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 #if defined(WITH_LEVEL_PACKS)
 		// A level of a pack has its libraries among the original files of the pack
 		if (path.empty() && _levelHandler != nullptr) {
-			path = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(_levelHandler->GetLevelName(), includePath);
+			path = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(!module.Mutator.PackPath.empty() ? StringView(module.Mutator.PackPath)
+				: _levelHandler->GetLevelName(), includePath);
 			if (!fs::IsReadableFile(path)) {
 				path = {};
 			}
@@ -582,6 +696,12 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 #endif
 		if (path.empty()) {
 			path = fs::FindPathCaseInsensitive(fs::CombinePath(ContentResolver::Get().GetSourcePath(), includePath));
+		}
+		if (!fs::IsReadableFile(path)) {
+			String borrowedPath = FindMissingFile(includePath);
+			if (!borrowedPath.empty()) {
+				path = Death::move(borrowedPath);
+			}
 		}
 		AddRequiredFile(includePath, path, false);
 		return path;
@@ -614,7 +734,39 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			// The converted level already has the layers from it
 			return;
 		}
-		AddRequiredFile(fileName, FindScriptFilePath(fileName), optional);
+		String path = FindScriptFilePath(fileName);
+		if (path.empty() && !optional) {
+			path = FindMissingFile(fileName);
+		}
+		AddRequiredFile(fileName, path, optional);
+	}
+
+	String LevelScriptLoader::FindMissingFile(StringView fileName) const
+	{
+#if defined(WITH_LEVEL_PACKS)
+		// Authors forget to add libraries that everybody has from other packs, in JJ2 all of them are in one directory. Only
+		// the server looks for them, its clients get what it found.
+		if (!IsScriptOfServer() && IsScriptFileNameSafe(fileName)) {
+			String path = LevelPacks::LevelPackLibrary::Get().FindFileOfAnyPack(fileName);
+			if (fs::IsReadableFile(path)) {
+				LOGI("File \"{}\" isn't in the level pack, the one of another pack is used", fileName);
+				return path;
+			}
+		}
+#endif
+		return {};
+	}
+
+	String LevelScriptLoader::FindSharedFile(StringView fileName)
+	{
+		static constexpr StringView SharedExtensions[] = { "j2l"_s, "j2a"_s, "j2p"_s, "wav"_s, "png"_s, "bmp"_s, "pal"_s };
+		String extension = StringUtils::lowercase(fs::GetExtension(fileName));
+		if (std::find(std::begin(SharedExtensions), std::end(SharedExtensions), extension) == std::end(SharedExtensions)) {
+			return {};
+		}
+		String path = FindMissingFile(fileName);
+		OfferLoadedFile(fileName, path);
+		return path;
 	}
 
 	String LevelScriptLoader::FindServerFile(StringView fileName, bool downloadedOnly) const
@@ -624,7 +776,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			return {};
 		}
 		if (auto* mpHandler = runtime_cast<Multiplayer::MpLevelHandler>(_levelHandler)) {
-			return mpHandler->FindScriptAsset(fileName, downloadedOnly);
+			std::int32_t moduleIndex = GetCurrentModuleIndex();
+			return mpHandler->FindScriptAsset(fileName, downloadedOnly, moduleIndex > 0 ? StringView(_modules[moduleIndex].Mutator.Name) : StringView());
 		}
 #endif
 		return {};
@@ -673,24 +826,93 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		if (!IsScriptFileNameSafe(fileName)) {
 			return;
 		}
+		std::int32_t moduleIndex = GetCurrentModuleIndex();
 		for (RequiredFile& file : _requiredFiles) {
-			if (StringUtils::equalsIgnoreCase(file.Name, fileName)) {
+			if (file.ModuleIndex == moduleIndex && StringUtils::equalsIgnoreCase(file.Name, fileName)) {
 				// Required by one and offered by another is required
 				file.Optional = (file.Optional && optional);
 				return;
 			}
 		}
-		_requiredFiles.push_back({ fileName, (fs::IsReadableFile(fullPath) ? String(fullPath) : String()), optional });
+		_requiredFiles.push_back({ fileName, (fs::IsReadableFile(fullPath) ? String(fullPath) : String()), optional, moduleIndex });
+	}
+
+	void LevelScriptLoader::OfferLoadedFile(StringView fileName, StringView fullPath)
+	{
+		if (fullPath.empty() || IsScriptOfServer()) {
+			return;
+		}
+		// A mutator can be among the files of the original game, which aren't for everybody
+		StringView sourcePath = ContentResolver::Get().GetSourcePath();
+		if (!sourcePath.empty() && NormalizePath(fullPath).hasPrefix(NormalizePath(sourcePath))) {
+			return;
+		}
+		AddRequiredFile(fileName, fullPath, true);
 	}
 
 	bool LevelScriptLoader::IsRequiredFile(StringView fileName) const
 	{
+		std::int32_t moduleIndex = GetCurrentModuleIndex();
 		for (const RequiredFile& file : _requiredFiles) {
-			if (StringUtils::equalsIgnoreCase(file.Name, fileName)) {
+			if (file.ModuleIndex == moduleIndex && StringUtils::equalsIgnoreCase(file.Name, fileName)) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	String LevelScriptLoader::FindModuleFile(StringView fileName) const
+	{
+		const ScriptModule& module = _modules[GetCurrentModuleIndex()];
+		String path;
+#if defined(WITH_LEVEL_PACKS)
+		auto& library = LevelPacks::LevelPackLibrary::Get();
+		if (!module.Mutator.PackPath.empty()) {
+			path = library.FindOriginalFile(module.Mutator.PackPath, fileName);
+			if (!path.empty() && fs::IsReadableFile(path)) {
+				return path;
+			}
+		}
+#endif
+		if (!module.Mutator.Path.empty() && module.Mutator.PackPath.empty()) {
+			path = fs::FindPathCaseInsensitive(fs::CombinePath(fs::GetDirectoryName(module.Mutator.Path), fileName));
+			if (fs::IsReadableFile(path)) {
+				return path;
+			}
+		}
+#if defined(WITH_LEVEL_PACKS)
+		if (_levelHandler != nullptr) {
+			path = library.FindOriginalFile(_levelHandler->GetLevelName(), fileName);
+			if (!path.empty() && fs::IsReadableFile(path)) {
+				return path;
+			}
+		}
+#endif
+		// A file the script requires, which only another pack has (see FindMissingFile())
+		std::int32_t moduleIndex = GetCurrentModuleIndex();
+		for (const RequiredFile& file : _requiredFiles) {
+			if (!file.Optional && !file.FullPath.empty() && file.ModuleIndex == moduleIndex && StringUtils::equalsIgnoreCase(file.Name, fileName)) {
+				return file.FullPath;
+			}
+		}
+		return {};
+	}
+
+	String LevelScriptLoader::FindPackTileSet(StringView tileSetName) const
+	{
+#if defined(WITH_LEVEL_PACKS)
+		auto& library = LevelPacks::LevelPackLibrary::Get();
+		const ScriptModule& module = _modules[GetCurrentModuleIndex()];
+		if (!module.Mutator.PackPath.empty()) {
+			String result = library.FindTileSet(module.Mutator.PackPath, tileSetName);
+			if (!result.empty()) {
+				return result;
+			}
+		}
+		return library.FindTileSet(_levelHandler->GetLevelName(), tileSetName);
+#else
+		return {};
+#endif
 	}
 
 	String LevelScriptLoader::FindScriptFilePath(StringView fileName) const
@@ -702,19 +924,18 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		if (!path.empty()) {
 			return path;
 		}
-		// Next to the script, among the files of the pack of the level, in the content, then among the files of the original game
-		path = fs::FindPathCaseInsensitive(fs::CombinePath(fs::GetDirectoryName(_scriptPath), fileName));
-		if (fs::IsReadableFile(path)) {
-			return path;
-		}
-#if defined(WITH_LEVEL_PACKS)
-		if (_levelHandler != nullptr) {
-			path = LevelPacks::LevelPackLibrary::Get().FindOriginalFile(_levelHandler->GetLevelName(), fileName);
-			if (!path.empty() && fs::IsReadableFile(path)) {
+		// Next to the script, among the files of the pack of the level, in the content, then among the files of the original game.
+		// Levels next to the script are converted ones, scripts read only the original ones (`jjLayersFromLevel()`).
+		if (GetCurrentModuleIndex() == 0 && !StringUtils::equalsIgnoreCase(fs::GetExtension(fileName), "j2l"_s)) {
+			path = fs::FindPathCaseInsensitive(fs::CombinePath(fs::GetDirectoryName(_scriptPath), fileName));
+			if (fs::IsReadableFile(path)) {
 				return path;
 			}
 		}
-#endif
+		path = FindModuleFile(fileName);
+		if (!path.empty()) {
+			return path;
+		}
 		auto& resolver = ContentResolver::Get();
 		path = resolver.FindContentFile(fileName);
 		if (fs::IsReadableFile(path)) {
@@ -928,27 +1149,16 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		{
 			OnBeforeScriptCall();
 			asIScriptContext* ctx = GetEngine()->RequestContext();
-			if (GetMainModule()->ResetGlobalVars(ctx) < 0) {
-				LOGE("Cannot initialize all global variables of the script");
+			for (const ScriptModule& module : _modules) {
+				if (module.Module != nullptr && module.Module->ResetGlobalVars(ctx) < 0) {
+					LOGE("Cannot initialize all global variables of {}", module.Mutator.Name.empty() ? "the script"_s : StringView(module.Mutator.Name));
+				}
 			}
 			GetEngine()->ReturnContext(ctx);
 			OnAfterScriptCall();
 		}
 
-		asIScriptFunction* func = GetMainModule()->GetFunctionByDecl("void onLevelLoad()");
-		if (func != nullptr) {
-			OnBeforeScriptCall();
-			asIScriptContext* ctx = GetEngine()->RequestContext();
-
-			ctx->Prepare(func);
-			std::int32_t r = ctx->Execute();
-			if (r == asEXECUTION_EXCEPTION) {
-				LogException(ctx);
-			}
-
-			GetEngine()->ReturnContext(ctx);
-			OnAfterScriptCall();
-		}
+		CallModules("void onLevelLoad()", [](asIScriptContext*) {}, [](asIScriptContext*) {});
 
 		if (_isLevelRestored) {
 			_isLevelRestored = false;
@@ -983,24 +1193,11 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		}
 		_levelBeginDone = true;
 
-		asIScriptFunction* func = GetMainModule()->GetFunctionByDecl("void onLevelBegin()");
-		if (func == nullptr) {
-			return;
-		}
+		CreateTeamBases();
 
 		// Some scripts prepare here what others do in onLevelLoad()
 		SetTimeLimit(LoadTimeLimitSecs);
-		OnBeforeScriptCall();
-		asIScriptContext* ctx = GetEngine()->RequestContext();
-
-		ctx->Prepare(func);
-		std::int32_t r = ctx->Execute();
-		if (r == asEXECUTION_EXCEPTION) {
-			LogException(ctx);
-		}
-
-		GetEngine()->ReturnContext(ctx);
-		OnAfterScriptCall();
+		CallModules("void onLevelBegin()", [](asIScriptContext*) {}, [](asIScriptContext*) {});
 		SetTimeLimit(CallTimeLimitSecs);
 	}
 
@@ -1072,22 +1269,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 	void LevelScriptLoader::CallLevelReload()
 	{
-		asIScriptFunction* func = GetMainModule()->GetFunctionByDecl("void onLevelReload()");
-		if (func == nullptr) {
-			return;
-		}
-
-		OnBeforeScriptCall();
-		asIScriptContext* ctx = GetEngine()->RequestContext();
-
-		ctx->Prepare(func);
-		std::int32_t r = ctx->Execute();
-		if (r == asEXECUTION_EXCEPTION) {
-			LogException(ctx);
-		}
-
-		GetEngine()->ReturnContext(ctx);
-		OnAfterScriptCall();
+		CallModules("void onLevelReload()", [](asIScriptContext*) {}, [](asIScriptContext*) {});
 	}
 
 	bool LevelScriptLoader::OnLocalChat(StringView text)
@@ -1096,29 +1278,18 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		if (GetContextType() != ScriptContextType::Legacy || _sendingScriptChat) {
 			return false;
 		}
-		asIScriptFunction* func = GetMainModule()->GetFunctionByDecl("bool onLocalChat(string &in, CHAT::Type)");
-		if (func == nullptr) {
-			return false;
-		}
-
-		OnBeforeScriptCall();
-		asIScriptContext* ctx = GetEngine()->RequestContext();
 
 		// A message to everyone, CHAT::NORMAL
-		String message(text);
-		ctx->Prepare(func);
-		ctx->SetArgObject(0, &message);
-		ctx->SetArgDWord(1, 0);
+		String message;
 		bool handled = false;
-		std::int32_t r = ctx->Execute();
-		if (r == asEXECUTION_EXCEPTION) {
-			LogException(ctx);
-		} else if (r == asEXECUTION_FINISHED) {
-			handled = (ctx->GetReturnByte() != 0);
-		}
-
-		GetEngine()->ReturnContext(ctx);
-		OnAfterScriptCall();
+		CallModules("bool onLocalChat(string &in, CHAT::Type)", [&](asIScriptContext* ctx) {
+			// Every module gets it as it was written
+			message = text;
+			ctx->SetArgObject(0, &message);
+			ctx->SetArgDWord(1, 0);
+		}, [&](asIScriptContext* ctx) {
+			handled |= (ctx->GetReturnByte() != 0);
+		});
 		return handled;
 	}
 
@@ -1127,34 +1298,30 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		if (GetContextType() != ScriptContextType::Legacy) {
 			return;
 		}
-		asIScriptFunction* func = GetMainModule()->GetFunctionByDecl("void onChat(int, string &in, CHAT::Type)");
-		if (func == nullptr) {
-			return;
-		}
-
-		OnBeforeScriptCall();
-		asIScriptContext* ctx = GetEngine()->RequestContext();
 
 		// A message to everyone, CHAT::NORMAL
-		String message(text);
-		ctx->Prepare(func);
-		ctx->SetArgDWord(0, std::uint32_t(clientID));
-		ctx->SetArgObject(1, &message);
-		ctx->SetArgDWord(2, 0);
-		if (ctx->Execute() == asEXECUTION_EXCEPTION) {
-			LogException(ctx);
-		}
-
-		GetEngine()->ReturnContext(ctx);
-		OnAfterScriptCall();
+		String message;
+		CallModules("void onChat(int, string &in, CHAT::Type)", [&](asIScriptContext* ctx) {
+			message = text;
+			ctx->SetArgDWord(0, std::uint32_t(clientID));
+			ctx->SetArgObject(1, &message);
+			ctx->SetArgDWord(2, 0);
+		}, [](asIScriptContext*) {});
 	}
 
-	void LevelScriptLoader::OnReceivePacket(std::int32_t fromClientID, ArrayView<const std::uint8_t> data)
+	void LevelScriptLoader::OnReceivePacket(std::int32_t fromClientID, std::uint32_t moduleID, ArrayView<const std::uint8_t> data)
 	{
 		if (GetContextType() != ScriptContextType::Legacy) {
 			return;
 		}
-		asIScriptFunction* func = GetMainModule()->GetFunctionByDecl("void onReceive(jjSTREAM &in, int)");
+		const ScriptModule* module = nullptr;
+		for (std::size_t i = 0; i < _modules.size(); i++) {
+			if (moduleID == (i == 0 ? 0 : _modules[i].Mutator.ID)) {
+				module = &_modules[i];
+				break;
+			}
+		}
+		asIScriptFunction* func = (module != nullptr && module->Module != nullptr ? module->Module->GetFunctionByDecl("void onReceive(jjSTREAM &in, int)") : nullptr);
 		if (func == nullptr) {
 			return;
 		}
@@ -1180,27 +1347,15 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		if (GetContextType() != ScriptContextType::Legacy) {
 			return false;
 		}
-		asIScriptFunction* func = GetMainModule()->GetFunctionByDecl("bool onCheat(string &in)");
-		if (func == nullptr) {
-			return false;
-		}
 
-		OnBeforeScriptCall();
-		asIScriptContext* ctx = GetEngine()->RequestContext();
-
-		String text(cheat);
-		ctx->Prepare(func);
-		ctx->SetArgObject(0, &text);
+		String text;
 		bool handled = false;
-		std::int32_t r = ctx->Execute();
-		if (r == asEXECUTION_EXCEPTION) {
-			LogException(ctx);
-		} else if (r == asEXECUTION_FINISHED) {
-			handled = (ctx->GetReturnByte() != 0);
-		}
-
-		GetEngine()->ReturnContext(ctx);
-		OnAfterScriptCall();
+		CallModules("bool onCheat(string &in)", [&](asIScriptContext* ctx) {
+			text = cheat;
+			ctx->SetArgObject(0, &text);
+		}, [&](asIScriptContext* ctx) {
+			handled |= (ctx->GetReturnByte() != 0);
+		});
 		return handled;
 	}
 
@@ -1209,10 +1364,17 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		return _drawingHud;
 	}
 
+	float LevelScriptLoader::GetHudScale() const
+	{
+		Vector2i viewSize = _levelHandler->GetViewSize();
+		Vector2i sceneSize = _levelHandler->GetSceneViewSize();
+		return (viewSize.X > 0 && sceneSize.X > 0 ? float(viewSize.X) / float(sceneSize.X) : 1.0f);
+	}
+
 	void LevelScriptLoader::UpdateViewSize()
 	{
 		// The HUD callbacks set them for the view they draw, a script without any reads them too; before the views are
-		// made, they're of the size the game is made for. In the pixels of the level, the HUD may be smaller.
+		// made, they're of the size the game is made for. Always in the pixels of the level, see GetHudScale().
 		Vector2i viewSize = Vector2i(_levelHandler->_gameArea.W, _levelHandler->_gameArea.H);
 		if (viewSize.X <= 0 || viewSize.Y <= 0) {
 			viewSize = Vector2i(LevelHandler::DefaultWidth, LevelHandler::DefaultHeight);
@@ -1311,7 +1473,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		UpdateWaterLevel(currentTick);
 
 		if (_layerCanvas == nullptr && !ContentResolver::Get().IsHeadless() &&
-			std::any_of(std::begin(_onDrawLayer), std::end(_onDrawLayer), [](asIScriptFunction* f) { return f != nullptr; })) {
+			std::any_of(_modules.begin(), _modules.end(), [](const ScriptModule& module) {
+				return std::any_of(std::begin(module.OnDrawLayer), std::end(module.OnDrawLayer), [](asIScriptFunction* f) { return f != nullptr; });
+			})) {
 			_layerCanvas = std::make_unique<Legacy::ScriptLayerCanvas>(this);
 			_layerCanvas->OrderedDraws = true;
 			_layerCanvas->SetParent(_levelHandler->_rootNode.get());
@@ -1330,11 +1494,15 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 					OnLevelBegin();
 				}
 
-				asIScriptFunction* onPlayer = _onPlayer;
-				asIScriptFunction* onPlayerInput = _onPlayerInput;
-				asIScriptFunction* onPlayerDraw = _onPlayerDraw;
+				bool hasPlayer = false, hasPlayerInput = false, hasPlayerDraw = false, hasLevelUpdate = false;
+				for (const ScriptModule& module : _modules) {
+					hasPlayer |= (module.OnPlayer != nullptr);
+					hasPlayerInput |= (module.OnPlayerInput != nullptr);
+					hasPlayerDraw |= (module.OnPlayerDraw != nullptr);
+					hasLevelUpdate |= (module.OnLevelUpdate != nullptr);
+				}
 
-				if (_onLevelUpdate == nullptr && onPlayer == nullptr && onPlayerInput == nullptr && onPlayerDraw == nullptr) {
+				if (!hasLevelUpdate && !hasPlayer && !hasPlayerInput && !hasPlayerDraw) {
 					// jjGameTicks, as the ticks would have run; the sprites show what behaviors of objects changed of the
 					// animations as after onMain(), a script may have no other callback (plusPixelMapEx)
 					bool newTick = (_onLevelUpdateLastFrame <= currentTick);
@@ -1411,49 +1579,22 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 					for (auto& store : _playerBackingStore) {
 						store.second->BeginTick();
 					}
-					if (onPlayerInput != nullptr) {
+					// Every callback of all modules first, then the next one
+					auto callForLocalPlayers = [this, ctx](asIScriptFunction* func, bool isInput) {
 						for (auto* player : _levelHandler->_players) {
 							// Only the players of this machine, their localPlayerID indexes arrays of jjLocalPlayerCount
 							if (!IsLocalPlayer(player)) {
 								continue;
 							}
-							ctx->Prepare(onPlayerInput);
-
-							jjPLAYER* p = GetPlayerBackingStore(player);
-							ctx->SetArgObject(0, p);
-
-							_localPlayerHookDepth++;
-							std::int32_t r;
-							{
-								HookPlayerScope hookPlayer(this, p);
-								r = ctx->Execute();
-							}
-							_localPlayerHookDepth--;
-							if (r == asEXECUTION_EXCEPTION) {
-								LogException(ctx);
-							}
-						}
-						catchUpSpeeds();
-					}
-					if (_onLevelUpdate != nullptr) {
-						ctx->Prepare(_onLevelUpdate);
-						std::int32_t r = ctx->Execute();
-						if (r == asEXECUTION_EXCEPTION) {
-							LogException(ctx);
-							// Don't call the method again if an exception occurs
-							//_onLevelUpdate = nullptr;
-						}
-						catchUpSpeeds();
-					}
-					if (onPlayer != nullptr) {
-						for (auto* player : _levelHandler->_players) {
-							if (!IsLocalPlayer(player)) {
+							// JJ2+ doesn't ask a player with a keyboard for the input while the player is writing in the chat, scripts rely
+							// on it (a minimap with a key to hide it)
+							if (isInput && _levelHandler->IsPlayerWriting(player)) {
 								continue;
 							}
-							ctx->Prepare(onPlayer);
+							ctx->Prepare(func);
 
 							jjPLAYER* p = GetPlayerBackingStore(player);
-							if (onPlayer->GetParamCount() > 0) {
+							if (func->GetParamCount() > 0) {
 								ctx->SetArgObject(0, p);
 							}
 
@@ -1466,8 +1607,21 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 							_localPlayerHookDepth--;
 							if (r == asEXECUTION_EXCEPTION) {
 								LogException(ctx);
-								// Don't call the method again if an exception occurs
-								//_onLevelUpdate = nullptr;
+							}
+						}
+					};
+					if (hasPlayerInput) {
+						for (const ScriptModule& module : _modules) {
+							if (module.OnPlayerInput != nullptr) {
+								callForLocalPlayers(module.OnPlayerInput, true);
+							}
+						}
+						catchUpSpeeds();
+					}
+					if (hasPlayer) {
+						for (const ScriptModule& module : _modules) {
+							if (module.OnPlayer != nullptr) {
+								callForLocalPlayers(module.OnPlayer, false);
 							}
 						}
 						catchUpSpeeds();
@@ -1475,7 +1629,20 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 						_levelHandler->_playerWaterLevel = _levelHandler->_waterLevel;
 						_levelHandler->_playerWaterLevelSet = true;
 					}
-					if (onPlayerDraw != nullptr) {
+					// After the players, as in JJ2+
+					if (hasLevelUpdate) {
+						for (const ScriptModule& module : _modules) {
+							if (module.OnLevelUpdate == nullptr) {
+								continue;
+							}
+							ctx->Prepare(module.OnLevelUpdate);
+							if (ctx->Execute() == asEXECUTION_EXCEPTION) {
+								LogException(ctx);
+							}
+						}
+						catchUpSpeeds();
+					}
+					if (hasPlayerDraw) {
 						// What the script draws with a player (a shadow), the player is drawn as
 						// it is whatever the script changes of it
 						auto drawPlayer = [&](jjPLAYER* p, Actors::ActorBase* actor, bool onAirboard) {
@@ -1499,11 +1666,16 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 							draw._shields = (shield > 0 && shield < 32 ? (1u << shield) : 0u);
 							const Legacy::jjPLAYERDRAW original = draw;
 
-							ctx->Prepare(onPlayerDraw);
-							ctx->SetArgAddress(0, &draw);
-							std::int32_t r = ctx->Execute();
-							if (r == asEXECUTION_EXCEPTION) {
-								LogException(ctx);
+							// The next module sees what the previous one changed
+							for (const ScriptModule& module : _modules) {
+								if (module.OnPlayerDraw == nullptr) {
+									continue;
+								}
+								ctx->Prepare(module.OnPlayerDraw);
+								ctx->SetArgAddress(0, &draw);
+								if (ctx->Execute() == asEXECUTION_EXCEPTION) {
+									LogException(ctx);
+								}
 							}
 
 							// Another frame, offset, scale, angle or mode the script gave the player is drawn here in place of the
@@ -1559,25 +1731,27 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			}
 			case ScriptContextType::Standard: {
 				_onLevelUpdateLastFrame = (int32_t)_levelHandler->_elapsedFrames;
-				if (_onLevelUpdate == nullptr) {
-					break;
+				for (ScriptModule& module : _modules) {
+					if (module.OnLevelUpdate == nullptr) {
+						continue;
+					}
+
+					// Standard context supports floating frame rate
+					OnBeforeScriptCall();
+					asIScriptContext* ctx = GetEngine()->RequestContext();
+
+					ctx->Prepare(module.OnLevelUpdate);
+					ctx->SetArgFloat(0, timeMult);
+					std::int32_t r = ctx->Execute();
+					if (r == asEXECUTION_EXCEPTION) {
+						LogException(ctx);
+						// Don't call the method again if an exception occurs
+						module.OnLevelUpdate = nullptr;
+					}
+
+					GetEngine()->ReturnContext(ctx);
+					OnAfterScriptCall();
 				}
-
-				// Standard context supports floating frame rate
-				OnBeforeScriptCall();
-				asIScriptContext* ctx = GetEngine()->RequestContext();
-
-				ctx->Prepare(_onLevelUpdate);
-				ctx->SetArgFloat(0, timeMult);
-				std::int32_t r = ctx->Execute();
-				if (r == asEXECUTION_EXCEPTION) {
-					LogException(ctx);
-					// Don't call the method again if an exception occurs
-					_onLevelUpdate = nullptr;
-				}
-
-				GetEngine()->ReturnContext(ctx);
-				OnAfterScriptCall();
 				break;
 			}
 		}
@@ -1596,7 +1770,9 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 						it->second->_timerState = 0; // STOPPED
 						asIScriptFunction* func = (asIScriptFunction*)it->second->_timerCallback;
 						if (func == nullptr) {
-							func = GetMainModule()->GetFunctionByName("onPlayerTimerEnd");
+							// Of the module that started the timer
+							const ScriptModule& module = _modules[std::min<std::size_t>(it->second->_timerModule, _modules.size() - 1)];
+							func = (module.Module != nullptr ? module.Module->GetFunctionByName("onPlayerTimerEnd") : nullptr);
 							if (func == nullptr) {
 								continue;
 							}
@@ -1637,6 +1813,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		_levelHandler->_waterInteraction = (waterInteraction == Legacy::waterInteraction_LOWGRAVITY ? WaterInteraction::LowGravity : WaterInteraction::Swim);
 		_levelHandler->_waterLighting = (waterLightMode == LegacyWaterLightingGlobal ? Formats::LevelSettingsChunk::WaterLighting::Global
 			: (waterLightMode == LegacyWaterLightingLagunicus ? Formats::LevelSettingsChunk::WaterLighting::Depth : Formats::LevelSettingsChunk::WaterLighting::None));
+		_levelHandler->_waterFullLight = (GetContextType() == ScriptContextType::Legacy);
 		// The garbage of the scripts once per tick
 		RunGarbageCollectionStep(currentTick);
 	}
@@ -1720,31 +1897,34 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		std::size_t length = formatInto(funcName, "onFunction{}", callbackId);
 		funcName[length] = '\0';
 
-		asIScriptFunction* func = GetMainModule()->GetFunctionByName(funcName);
-		if (func != nullptr) {
+		bool isFound = false;
+		for (const ScriptModule& module : _modules) {
+			asIScriptFunction* func = (module.Module != nullptr ? module.Module->GetFunctionByName(funcName) : nullptr);
+			if (func == nullptr) {
+				continue;
+			}
+			isFound = true;
+
+			std::int32_t paramIdx = 0;
+			int typeId = 0;
+			bool takesPlayer = false;
+			if (func->GetParam(paramIdx, &typeId) >= 0) {
+				if ((typeId & (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) == (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) {
+					takesPlayer = (GetEngine()->GetTypeInfoById(typeId)->GetName() == "jjPLAYER"_s);
+					paramIdx++;
+				}
+			}
+			if (takesPlayer && initiatingPlayer == nullptr) {
+				// Player is required but wasn't provided
+				continue;
+			}
+
 			OnBeforeScriptCall();
 			asIScriptContext* ctx = GetEngine()->RequestContext();
 
 			ctx->Prepare(func);
-
-			std::int32_t paramIdx = 0;
-			int typeId = 0;
-			if (func->GetParam(paramIdx, &typeId) >= 0) {
-				if ((typeId & (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) == (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) {
-					asITypeInfo* typeInfo = GetEngine()->GetTypeInfoById(typeId);
-					if (typeInfo->GetName() == "jjPLAYER"_s) {
-						if (auto* player = runtime_cast<Actors::Player>(initiator)) {
-							jjPLAYER* p = GetPlayerBackingStore(player);
-							ctx->SetArgObject(0, p);
-						} else {
-							// Player is required but wasn't provided
-							GetEngine()->ReturnContext(ctx);
-							OnAfterScriptCall();
-							return;
-						}
-					}
-					paramIdx++;
-				}
+			if (takesPlayer) {
+				ctx->SetArgObject(0, GetPlayerBackingStore(initiatingPlayer));
 			}
 			if (func->GetParam(paramIdx, &typeId) >= 0) {
 				if (typeId == asTYPEID_BOOL || typeId == asTYPEID_INT8 || typeId == asTYPEID_UINT8) {
@@ -1761,10 +1941,11 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 			GetEngine()->ReturnContext(ctx);
 			OnAfterScriptCall();
-			return;
 		}
 
-		LOGW("Callback function \"{}\" was not found in the script", funcName);
+		if (!isFound) {
+			LOGW("Callback function \"{}\" was not found in the script", funcName);
+		}
 	}
 
 	void LevelScriptLoader::OnContextRequested(asIScriptContext* ctx)
@@ -1902,31 +2083,43 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 	bool LevelScriptLoader::OnDraw(UI::HUD* hud, Actors::Player* player, const Rectf& view, DrawType type)
 	{
-		asIScriptFunction* func;
-		switch (type) {
-			case DrawType::WeaponAmmo: func = _onDrawAmmo; break;
-			case DrawType::Health: func = _onDrawHealth; break;
-			case DrawType::Lives: func = _onDrawLives; break;
-			case DrawType::PlayerTimer: func = _onDrawPlayerTimer; break;
-			case DrawType::Score: func = _onDrawScore; break;
-			case DrawType::GameModeHUD: func = _onDrawGameModeHUD; break;
-			default: func = nullptr; break;
-		}
-
 		bool overrideDraw = false;
-		if (func != nullptr) {
-			// In the coordinates of the HUD only for the hook, the rest of the script sees the view of the level again
+		// JJ2+ has one size of the view everywhere, scripts lay things out in `onMain()` and draw them here (level guides) - so
+		// they draw in the pixels of the level, whatever the size of the HUD is
+		float hudScale = GetHudScale();
+		auto toScriptSize = [hudScale](float size, std::int32_t levelSize) {
+			// The same number as outside of the hooks, without a difference by the rounding
+			std::int32_t result = std::int32_t(size / hudScale + 0.5f);
+			return (std::abs(result - levelSize) <= 1 ? levelSize : result);
+		};
+		Vector2i areaSize(toScriptSize(view.W, subVideoW), toScriptSize(view.H, subVideoH));
+		for (const ScriptModule& module : _modules) {
+			asIScriptFunction* func;
+			switch (type) {
+				case DrawType::WeaponAmmo: func = module.OnDrawAmmo; break;
+				case DrawType::Health: func = module.OnDrawHealth; break;
+				case DrawType::Lives: func = module.OnDrawLives; break;
+				case DrawType::PlayerTimer: func = module.OnDrawPlayerTimer; break;
+				case DrawType::Score: func = module.OnDrawScore; break;
+				case DrawType::GameModeHUD: func = module.OnDrawGameModeHUD; break;
+				default: func = nullptr; break;
+			}
+			if (func == nullptr) {
+				continue;
+			}
+
+			// Of the area of the player only for the hook
 			std::int32_t* const videoSizes[6] = { &checkedMaxSubVideoWidth, &checkedMaxSubVideoHeight, &realVideoW, &realVideoH, &subVideoW, &subVideoH };
 			std::int32_t prevVideoSizes[6];
 			for (std::size_t i = 0; i < arraySize(videoSizes); i++) {
 				prevVideoSizes[i] = *videoSizes[i];
 			}
-			checkedMaxSubVideoWidth = (_maxResolution.X > 0 ? _maxResolution.X : (std::int32_t)view.W);
-			checkedMaxSubVideoHeight = (_maxResolution.Y > 0 ? _maxResolution.Y : (std::int32_t)view.H);
-			realVideoW = (std::int32_t)view.W;
-			realVideoH = (std::int32_t)view.H;
-			subVideoW = (std::int32_t)view.W;
-			subVideoH = (std::int32_t)view.H;
+			checkedMaxSubVideoWidth = (_maxResolution.X > 0 ? _maxResolution.X : areaSize.X);
+			checkedMaxSubVideoHeight = (_maxResolution.Y > 0 ? _maxResolution.Y : areaSize.Y);
+			realVideoW = areaSize.X;
+			realVideoH = areaSize.Y;
+			subVideoW = areaSize.X;
+			subVideoH = areaSize.Y;
 
 			// The draws of every hook of the HUD in a frame, so each is drawn over the ones before it
 			std::uint32_t frame = theApplication().GetFrameCount();
@@ -1950,16 +2143,25 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 
 			jjPLAYER* p = GetPlayerBackingStore(player);
 			ctx->SetArgObject(0, p);
-			*_hookCanvas = jjCANVAS(hud, Vector2f(view.X, view.Y), view.W, &_canvasDrawCount, UI::HUD::MainLayer, UI::HUD::FontLayer - 1);
+			*_hookCanvas = jjCANVAS(hud, Vector2f::Zero, float(areaSize.X), &_canvasDrawCount, UI::HUD::MainLayer, UI::HUD::FontLayer - 1);
 			ctx->SetArgObject(1, _hookCanvas.get());
+
+			float prevLayerScale = hud->LayerScale;
+			Vector2f prevLayerOffset = hud->LayerOffset;
+			_hudOffset = Vector2f(view.X, view.Y);
+			hud->LayerOffset = prevLayerOffset + _hudOffset * prevLayerScale;
+			hud->LayerScale = prevLayerScale * hudScale;
 
 			_drawingHud = true;
 			_gameDrawsWeaponHud = false;
 			std::int32_t r = ctx->Execute();
 			_drawingHud = false;
+
+			hud->LayerScale = prevLayerScale;
+			hud->LayerOffset = prevLayerOffset;
 			if (r == asEXECUTION_FINISHED) {
 				// The hook of the weapons may have left the ammo to the game, the rest the script drew stays
-				overrideDraw = (ctx->GetReturnByte() != 0 && !(type == DrawType::WeaponAmmo && _gameDrawsWeaponHud));
+				overrideDraw |= (ctx->GetReturnByte() != 0 && !(type == DrawType::WeaponAmmo && _gameDrawsWeaponHud));
 			} else if (r == asEXECUTION_EXCEPTION) {
 				LogException(ctx);
 			}
@@ -2000,10 +2202,10 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		Rectf view = viewport->GetCullingRect();
 		asIScriptContext* ctx = nullptr;
 		for (std::int32_t number = 8; number >= 1; number--) {
-			asIScriptFunction* func = _onDrawLayer[number - 1];
+			bool hasHook = std::any_of(_modules.begin(), _modules.end(), [number](const ScriptModule& module) { return module.OnDrawLayer[number - 1] != nullptr; });
 			std::int32_t index = GetLayerIndex(number);
 			// As measured in JJ2+, a layer out of the order or without `hasTiles` doesn't call its hook
-			if (func == nullptr || index < 0 || index >= std::int32_t(tileMap->_layers.size()) || !tileMap->_layers[index].Visible) {
+			if (!hasHook || index < 0 || index >= std::int32_t(tileMap->_layers.size()) || !tileMap->_layers[index].Visible) {
 				continue;
 			}
 
@@ -2012,22 +2214,26 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 			std::uint16_t firstLayer = std::uint16_t(tileMap->_layers[index].Description.Depth + 1);
 			std::uint16_t lastLayer = std::uint16_t(number == 4 ? ILevelHandler::SpritePlaneZ - 1 : std::max<std::int32_t>(GetLayerDrawZ(number) - 1, firstLayer));
 			std::uint16_t drawCount = 0;
-			*_hookCanvas = jjCANVAS(canvas, tileMap->GetLayerOrigin(index, view.Center(), view.GetSize()), view.W, &drawCount, firstLayer, lastLayer);
-
 			if (ctx == nullptr) {
 				OnBeforeScriptCall();
 				ctx = GetEngine()->RequestContext();
 			}
-			ctx->Prepare(func);
-			ctx->SetArgObject(0, GetPlayerBackingStore(player));
-			ctx->SetArgObject(1, _hookCanvas.get());
-			_drawingLayers = true;
-			if (ctx->Execute() == asEXECUTION_EXCEPTION) {
-				LogException(ctx);
+			for (const ScriptModule& module : _modules) {
+				if (module.OnDrawLayer[number - 1] == nullptr) {
+					continue;
+				}
+				*_hookCanvas = jjCANVAS(canvas, tileMap->GetLayerOrigin(index, view.Center(), view.GetSize()), view.W, &drawCount, firstLayer, lastLayer);
+				ctx->Prepare(module.OnDrawLayer[number - 1]);
+				ctx->SetArgObject(0, GetPlayerBackingStore(player));
+				ctx->SetArgObject(1, _hookCanvas.get());
+				_drawingLayers = true;
+				if (ctx->Execute() == asEXECUTION_EXCEPTION) {
+					LogException(ctx);
+				}
+				_drawingLayers = false;
+				_hookCanvas->Target = nullptr;
+				_hookCanvas->DrawCount = nullptr;
 			}
-			_drawingLayers = false;
-			_hookCanvas->Target = nullptr;
-			_hookCanvas->DrawCount = nullptr;
 			if (number == 8) {
 				ApplyUseLayer8Speeds();
 			}
@@ -2088,34 +2294,41 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		// JJ2+ lets a freeze of the camera go on death, an online game doesn't go back to a checkpoint, which does it too
 		_levelHandler->OverrideCameraView(player, CameraOverride::Follow, 0.0f, CameraOverride::Follow, 0.0f, false, true);
 
-		asIScriptFunction* func = GetMainModule()->GetFunctionByName("onRoast");
-		if (func != nullptr) {
+		if (!_reportsPlayerState) {
+			auto* killer = runtime_cast<Actors::Player>(collider);
+			CallOnRoast(GetPlayerBackingStore(player), killer != nullptr ? GetPlayerBackingStore(killer) : nullptr);
+		}
+		// A client is told of every death by the server, its own ones too, see OnRoast()
+	}
+
+	void LevelScriptLoader::OnRoast(std::int32_t victimID, std::int32_t killerID)
+	{
+		if (GetContextType() == ScriptContextType::Legacy) {
+			jjPLAYER* victim = GetPlayerBackingStore(victimID);
+			CallOnRoast(victim, killerID >= 0 ? GetPlayerBackingStore(killerID) : nullptr);
+		}
+	}
+
+	void LevelScriptLoader::CallOnRoast(jjPLAYER* victim, jjPLAYER* killer)
+	{
+		if (killer == nullptr) {
+			// As JJ2+ has it, whoever fell into a pit or was hurt by an enemy is the killer too
+			killer = victim;
+		}
+		for (const ScriptModule& module : _modules) {
+			asIScriptFunction* func = (module.Module != nullptr ? module.Module->GetFunctionByName("onRoast") : nullptr);
+			if (func == nullptr) {
+				continue;
+			}
+
 			OnBeforeScriptCall();
 			asIScriptContext* ctx = GetEngine()->RequestContext();
-
 			ctx->Prepare(func);
-
-			int typeId = 0;
-			if (func->GetParam(0, &typeId) >= 0) {
-				if ((typeId & (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) == (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) {
-					asITypeInfo* typeInfo = GetEngine()->GetTypeInfoById(typeId);
-					if (typeInfo->GetName() == "jjPLAYER"_s) {
-						jjPLAYER* p = GetPlayerBackingStore(player);
-						ctx->SetArgObject(0, p);
-					}
-				}
-			}
-			if (func->GetParam(1, &typeId) >= 0) {
-				if ((typeId & (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) == (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) {
-					asITypeInfo* typeInfo = GetEngine()->GetTypeInfoById(typeId);
-					if (typeInfo->GetName() == "jjPLAYER"_s) {
-						if (auto* killer = runtime_cast<Actors::Player>(collider)) {
-							jjPLAYER* p = GetPlayerBackingStore(killer);
-							ctx->SetArgObject(1, p);
-						} else {
-							ctx->SetArgObject(1, nullptr);
-						}
-					}
+			for (std::uint32_t i = 0; i < 2; i++) {
+				int typeId = 0;
+				if (func->GetParam(i, &typeId) >= 0 && (typeId & (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT)) == (asTYPEID_OBJHANDLE | asTYPEID_APPOBJECT) &&
+					GetEngine()->GetTypeInfoById(typeId)->GetName() == "jjPLAYER"_s) {
+					ctx->SetArgObject(i, i == 0 ? victim : killer);
 				}
 			}
 
@@ -2129,16 +2342,19 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		}
 	}
 
-	void LevelScriptLoader::RegisterBuiltInFunctions(asIScriptEngine* engine)
+	void LevelScriptLoader::RegisterBuiltInFunctions(asIScriptEngine* engine, ScriptContextType contextType)
 	{
-		RegisterMath(engine);
+		if (contextType != ScriptContextType::Legacy) {
+			// JJ2+ has none of these, so its scripts can have classes of their own with the same names (`vec2`)
+			RegisterMath(engine);
+#if defined(WITH_IMGUI)
+			RegisterImGuiBindings(engine);
+#endif
+		}
 		RegisterRef(engine);
 		RegisterString(engine);
 		RegisterArray(engine);
 		RegisterDictionary(engine);
-#if defined(WITH_IMGUI)
-		RegisterImGuiBindings(engine);
-#endif
 
 		// Math functions
 		int r;
@@ -2528,7 +2744,8 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	std::shared_ptr<Actors::ActorBase> LevelScriptLoader::CreateActorInstance(asITypeInfo* typeInfo)
 	{
 		// Only the first field of a class derived from ActorBase is the C++ side of the actor
-		asITypeInfo* baseType = GetMainModule()->GetTypeInfoByName("ActorBase");
+		asIScriptModule* module = (typeInfo != nullptr ? typeInfo->GetModule() : nullptr);
+		asITypeInfo* baseType = (module != nullptr ? module : GetMainModule())->GetTypeInfoByName("ActorBase");
 		if (typeInfo == nullptr || baseType == nullptr || !typeInfo->DerivesFrom(baseType)) {
 			return nullptr;
 		}
@@ -2622,11 +2839,17 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 		}
 	}
 
+	asITypeInfo* LevelScriptLoader::FindTypeOfModule(const String& typeName) const
+	{
+		asIScriptModule* module = _modules[GetCurrentModuleIndex()].Module;
+		return (module != nullptr ? module->GetTypeInfoByName(typeName.data()) : nullptr);
+	}
+
 	void LevelScriptLoader::asRegisterSpawnable(std::int32_t eventType, const String& typeName)
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 
-		asITypeInfo* typeInfo = _this->GetMainModule()->GetTypeInfoByName(typeName.data());
+		asITypeInfo* typeInfo = _this->FindTypeOfModule(typeName);
 		if (typeInfo == nullptr) {
 			return;
 		}
@@ -2685,7 +2908,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 
-		auto actor = _this->CreateActorInstance(_this->GetMainModule()->GetTypeInfoByName(typeName.data()));
+		auto actor = _this->CreateActorInstance(_this->FindTypeOfModule(typeName));
 		if (actor == nullptr) {
 			return;
 		}
@@ -2703,7 +2926,7 @@ shared interface MLLEWeaponApply { bool Apply(uint, se::WeaponHook@ = null, jjST
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 
-		auto actor = _this->CreateActorInstance(_this->GetMainModule()->GetTypeInfoByName(typeName.data()));
+		auto actor = _this->CreateActorInstance(_this->FindTypeOfModule(typeName));
 		if (actor == nullptr) {
 			return;
 		}

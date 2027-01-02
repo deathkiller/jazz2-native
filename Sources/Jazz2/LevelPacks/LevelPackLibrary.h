@@ -34,7 +34,7 @@ namespace Jazz2::LevelPacks
 		Cancelled,
 		/** The archive can't be read */
 		InvalidArchive,
-		/** The archive has no levels */
+		/** The archive has no levels nor mutators */
 		NoLevels,
 		/** The archive has two different files of the same name */
 		NameConflict,
@@ -121,6 +121,18 @@ namespace Jazz2::LevelPacks
 		 */
 		String FindOriginalFile(StringView levelName, StringView fileName);
 		/**
+		 * @brief Returns the full path of an original file any installed pack has
+		 *
+		 * For scripts and music a pack forgot to include, in the original game the files of all packs are in one directory.
+		 * If packs have different versions of it, the one most of them have is used, and then the one installed last.
+		 * Returns an empty string if no pack has such a file.
+		 */
+		String FindFileOfAnyPack(StringView fileName);
+		/**
+		 * @brief Returns the name a tile set of any installed pack was converted to, see @ref FindFileOfAnyPack()
+		 */
+		String FindTileSetOfAnyPack(StringView tileSetName);
+		/**
 		 * @brief Returns the name a tile set of the pack a level belongs to was converted to
 		 *
 		 * For scripts of a pack, which name tile sets by their original name. Returns an empty string if the level
@@ -135,6 +147,9 @@ namespace Jazz2::LevelPacks
 
 	private:
 		LevelPackLibrary();
+
+		// Returns the key of the file of the given name that most packs have, see FindFileOfAnyPack()
+		String FindKeyOfAnyPack(StringView fileName);
 
 		Death::Threading::Spinlock _lock;
 		SmallVector<std::shared_ptr<const LevelPackManifest>, 0> _packs;

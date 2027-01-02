@@ -379,6 +379,11 @@ public:
 		// Used during exception handling, byte code serialization, debugging, and context serialization
 		asCArray<asSScriptVariable*>    variables;
 
+		// Death: stack offsets of the variables above that have to be cleared before the function is executed
+		asCArray<int>                   objectOffsets;
+		// Has to be called when the variables are complete
+		void                            FindObjectOffsets();
+
 		// Store position, line number pairs for debug information
 		asCArray<int>                   lineNumbers;
 		// Store the script section where the code was declared

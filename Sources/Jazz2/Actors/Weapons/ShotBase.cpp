@@ -19,7 +19,7 @@ namespace Jazz2::Actors::Weapons
 {
 	ShotBase::ShotBase()
 		: _lastRicochet(nullptr), _timeLeft(0), _carriedSpeedX(0.0f), _acceleration(0.0f), _accelerationDir(Vector2f::Zero),
-			_gunspotPos(Vector2f::Zero), _speedCap(0.0f), _lastStepX(0.0f), _timeRate(1.0f), _ricochetWait(0.0f), _strength(0), _ricochetCount(0),
+			_gunspotPos(Vector2f::Zero), _speedCap(0.0f), _lastStepX(0.0f), _timeRate(1.0f), _ricochetWait(0.0f), _lastRicochetTimeLeft(0.0f), _strength(0), _ricochetCount(0),
 			_ricochetLimit(0), _upgrades(0), _fired(0), _carriedDecays(false), _hitsWallsByCenter(false), _effect{}, _drawnOffset(Vector2f::Zero), _hasDrawnOffset(false), _frozenDuration(0.0f)
 	{
 	}
@@ -162,12 +162,11 @@ namespace Jazz2::Actors::Weapons
 			return true;
 		}
 
-		TimeStamp now = TimeStamp::Now();
 		if (_lastRicochet != other) {
 			_lastRicochet = other;
-			_lastRicochetTime = now;
+			_lastRicochetTimeLeft = RepeatedRicochetTime;
 			OnRicochet();
-		} else if ((now - _lastRicochetTime).GetSeconds() < 1.0f) {
+		} else if (_lastRicochetTimeLeft > 0.0f) {
 			DecreaseHealth(INT32_MAX);
 		}
 		return true;
@@ -239,6 +238,9 @@ namespace Jazz2::Actors::Weapons
 
 		if (_ricochetWait > 0.0f) {
 			_ricochetWait -= timeMult;
+		}
+		if (_lastRicochetTimeLeft > 0.0f) {
+			_lastRicochetTimeLeft -= timeMult;
 		}
 
 		_timeLeft -= timeMult * _timeRate;
@@ -351,6 +353,7 @@ namespace Jazz2::Actors::Weapons
 		}
 
 		Vector2f move = Vector2f(effectiveSpeedX, effectiveSpeedY);
+		AABBf stepBox = GetStepBox(move);
 		bool isFree;
 		if (_hitsWallsByCenter) {
 			// The box still breaks scenery and meets solid objects, but a wall only stops the middle of the shot, once inside of it
@@ -371,9 +374,18 @@ namespace Jazz2::Actors::Weapons
 		} else {
 			isFree = MoveInstantly(move, MoveType::Relative, params);
 		}
-		if (!isFree) {
+		// Something in front of the wall is hit before the wall, only an electro flies on through both
+		if (!isFree && (GetWeaponType() == WeaponType::Electro || !_levelHandler->HandleShotHitWall(this, stepBox))) {
 			OnHitWall(timeMult);
 		}
+	}
+
+	AABBf ShotBase::GetStepBox(Vector2f move) const
+	{
+		AABBf box = AABBInner;
+		(move.X < 0.0f ? box.L : box.R) += move.X;
+		(move.Y < 0.0f ? box.T : box.B) += move.Y;
+		return box;
 	}
 
 	std::int32_t ShotBase::GetMovementSubstepCount(float timeMult) const

@@ -2032,6 +2032,26 @@ namespace Jazz2::Scripting
 		return _noiseTexture.get();
 	}
 
+	void LevelScriptLoader::DrawPlayerIcon(UI::Canvas* canvas, std::uint32_t playerIndex, bool isLocal, float x, float y, std::uint16_t z)
+	{
+		const jjPLAYER* p = nullptr;
+		if (isLocal && !_levelHandler->_players.empty()) {
+			p = FindPlayerBackingStore(_levelHandler->_players[0]);
+		} else if (auto it = _remotePlayerBackingStore.find(std::uint8_t(playerIndex)); it != _remotePlayerBackingStore.end()) {
+			p = it->second.get();
+		} else if (auto it2 = _playerBackingStore.find(std::uint8_t(playerIndex)); it2 != _playerBackingStore.end()) {
+			p = it2->second.get();
+		}
+		if (p == nullptr || p->_iconFrame < 0) {
+			return;
+		}
+		std::int32_t cell = 0;
+		bool translucent;
+		auto* base = GetAnimationTables().ResolveFrame(std::uint32_t(p->_iconFrame), cell, &translucent);
+		Legacy::DrawSpriteFrame(canvas, z, base, cell, x, y, 1, 1.0f, 1.0f, 0, Legacy::spriteType_PALSHIFT, p->_iconParam,
+			GetSpritePaletteOffset(Legacy::spriteType_PALSHIFT, p->_iconParam), translucent);
+	}
+
 	std::uint16_t LevelScriptLoader::GetLayerDrawZ(std::int32_t layerNumber) const
 	{
 		// Every object drawn asks for it, the order of the layers is sorted only once a frame

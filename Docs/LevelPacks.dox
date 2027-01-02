@@ -89,6 +89,12 @@ the player who hosts it, can install a pack from any path, other admins only an 
 	A pack can contain scripts, which run on the server and in the games of all its players. Give the right `packs` only
 	to admins you trust, and install only packs you know.
 
+@section level-packs-mutators Mutators
+
+A pack can contain mutators (`.mut` scripts), and nothing else too. A server runs them in any level once they're listed in its
+configuration, either by their name or as @cpp "+1234/race.mut" @ce if more packs have one of the same name, see
+@ref multiplayer-mutators. The other files of the pack are found as they are for its levels.
+
 @section level-packs-storage Where packs are kept
 
 -   The original files of all packs are kept in `LevelPacks` of the content directory the game can write to (see
@@ -111,6 +117,12 @@ matter. An archive with two different files of the same name is refused.
 Scripts of the levels are used only if the game is compiled with scripting. A script finds the files of its pack by
 their original names, the files it includes, the sounds, sprites and images it loads and the levels it takes layers
 of. Files that the pack doesn't have are looked for in the original game as before.
+
+Authors often forget to add a library, a tile set or music everybody has from somewhere else, because in the original game all
+files are in one directory. If a level uses a tile set or music that neither its pack nor the game has, or if its script
+includes or requires (`#pragma require`) such a file, the one of any other installed pack is used. If they have different
+versions of it, it's the one most of them have. Clients of a server don't need to have that pack, they get the file from the
+server.
 
 A script that runs for more than 20 seconds at once (2 minutes while the level is loading), which happens only in an
 endless loop, is stopped and the level goes on without it. The log says which function it was. Nothing is stopped while

@@ -753,6 +753,8 @@ namespace Jazz2::Actors
 		 * Applied in HandleWaterAndModifierMovement(), because OnHandleWater() disables gravity for a swimming player.
 		 */
 		static constexpr float LegacyWaterGravity = (1024.0f / 65536.0f) * LegacyFrameRateScaleSqr;
+		/** @brief How fast the tilt of a swimmer levels out once it stops (radians per frame) */
+		static constexpr float SwimLevelOutSpeed = 0.05f;
 		/** @brief How far below the surface the non-Reforged player starts swimming (px) */
 		static constexpr float LegacyWaterEnterDepth = 12.0f;
 		/** @brief How far below the surface the non-Reforged player stops swimming (px) */
@@ -1229,6 +1231,8 @@ namespace Jazz2::Actors
 		void ReleasePaletteOffset();
 
 		ActorBase* _carryingObject = nullptr;
+		// The spring that launched the player last, only compared, never used
+		const ActorBase* _lastSpring;
 		std::shared_ptr<Environment::Bird> _spawnedBird;
 		std::shared_ptr<ActorBase> _activeModifierDecor;
 		// Enemy the beak charge hit last
@@ -1280,13 +1284,6 @@ namespace Jazz2::Actors
 		float _stompDiveStartY = 0.0f;
 		// Share of this frame's gravity that applies, below 1 only while the spring hold runs out
 		float _gravityFrameScale = 1.0f;
-		// CanJump() right before the previous move, what the non-Reforged jump rules read
-		bool _canJumpBeforeMove = false;
-		// Whether the tube the player is in is too low for its standing hitbox
-		bool _tubeCurled;
-		bool _stompLandedPending = false;
-		// Shield drawn in place of the player's own while `_scriptHidesShield` is set
-		ShieldType _scriptShield;
 		// Started when Jump is let go, the non-Reforged double jump is only accepted while it runs
 		float _doubleJumpWindowLeft = 0.0f;
 		// Re-armed by a pinball paddle every frame, keeps the tube ball pose; a timer since the paddle may update either side of the player
@@ -1304,8 +1301,6 @@ namespace Jazz2::Actors
 		// Where the warp in progress leads and how, a saved game plays it again from there (see PersistTransientState())
 		Vector2f _warpTargetPos;
 		WarpFlags _warpTargetFlags;
-		// The spring that launched the player last, only compared, never used
-		const ActorBase* _lastSpring;
 		// Pushing an object that isn't solid (a rolling rock), counted down in frames
 		float _pushObjectHoldTime;
 		// Ticks since the last push contact, the push pose starts over after more than 2
@@ -1355,8 +1350,6 @@ namespace Jazz2::Actors
 		float _flyClimbSpeed;
 		// What is left of LegacyLiftJumpTicks, in original ticks
 		float _liftJumpLeft;
-		// Bird brought from the previous level that isn't spawned yet, see PlayerCarryOver::Bird
-		std::uint8_t _carriedBird;
 		// Ticks until Lori's kick repeats, 0 when none is pending
 		float _loriKickRepeatLeft = 0.0f;
 		float _checkpointLight = 1.0f;
@@ -1423,6 +1416,8 @@ namespace Jazz2::Actors
 		Modifier _activeModifier = Modifier::None;
 		SuspendType _suspendType = SuspendType::None;
 		ShieldType _activeShield = ShieldType::None;
+		// Shield drawn in place of the player's own while `_scriptHidesShield` is set
+		ShieldType _scriptShield;
 		WeaponType _currentWeapon = WeaponType::Blaster;
 		// Weapon `_weaponCooldown` is of
 		WeaponType _cooldownWeapon;
@@ -1435,6 +1430,8 @@ namespace Jazz2::Actors
 		std::uint8_t _gemsPitch = 0;
 		// Strength of the last flame of the powered-up Toaster, 1 or 2
 		std::uint8_t _toasterStrength;
+		// Bird brought from the previous level that isn't spawned yet, see PlayerCarryOver::Bird
+		std::uint8_t _carriedBird;
 		// Perched pose on screen (0-8), 0 for none yet
 		std::int8_t _birdPose : 5;
 		// Vertical direction of the beak charge (-1 up, 1 down, 0 level), applied next frame
@@ -1537,6 +1534,13 @@ namespace Jazz2::Actors
 		bool _scriptHidesName : 1;
 		// A script killed the player by setting its health, which costs no life
 		bool _keepsLifeOnDeath : 1;
+		// CanJump() right before the previous move, what the non-Reforged jump rules read
+		bool _canJumpBeforeMove : 1;
+		// Whether the tube the player is in is too low for its standing hitbox
+		bool _tubeCurled : 1;
+		bool _stompLandedPending : 1;
+		// The running invulnerability is the one after the start of the level or a respawn, level scripts tell it from a hurt
+		bool _isStartProtected : 1;
 #endif
 
 		Task<bool> OnActivatedAsync(const ActorActivationDetails& details) override;
@@ -2076,7 +2080,7 @@ namespace Jazz2::Actors
 		void HandleWeaponFire(bool areaWeaponAllowed);
 		// Counts the cooldown of a weapon just switched to from the last shot, as in the original
 		void CarryWeaponCooldown();
-		void OnHandleWater();
+		void OnHandleWater(float timeMult);
 		void OnHandleAreaEvents(float timeMult, bool& areaWeaponAllowed, std::int32_t& areaWaterBlock);
 		// The original hurts by any overlap of the body with the solid part of a hurt tile, not only when landing or bumping
 		void CheckLegacyHurtTiles();
@@ -2117,6 +2121,13 @@ namespace Jazz2::Actors
 		// Applies the ammo the level allows of each weapon to the inventory
 		void ApplyLevelWeaponRules();
 		static std::uint16_t GetAmmoLimit(const WeaponOptions& options);
+		// Whether it fires by the short interval of the Toaster
+		bool IsPopcornWeapon(WeaponType weaponType) const;
+		static float GetToasterIntervalTicks(float speedY);
+		float GetScriptedFireIntervalFrames(const WeaponDefinition& definition) const;
+		// Ammo spent in the ticks until the next shot and by a shot of a weapon whose bullets a script controls, in 1/256 of a round
+		std::uint16_t GetPopcornAmmoCost(WeaponType weaponType, float ticks) const;
+		std::uint16_t GetScriptedAmmoCost(WeaponType weaponType, float speedY) const;
 
 		// Returns `true` if another (locally simulated) player stands on top of this one
 		bool IsBeingStoodOnByPlayer() const;

@@ -157,6 +157,8 @@ namespace Jazz2::Multiplayer::GameModes
 		std::int32_t Direction;
 		/** @brief Name from the help string of a Text event, empty otherwise */
 		String Name;
+		/** @brief Whether the name is only a default one, clients then show it in their own language */
+		bool IsDefaultName = false;
 	};
 
 	/**

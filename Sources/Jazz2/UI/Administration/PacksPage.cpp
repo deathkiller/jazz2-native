@@ -338,7 +338,8 @@ namespace Jazz2::UI::Administration
 				painter.TextInRect(pack->Title, upper, pack->IsPlayed ? Theme::TextAccent : Theme::Text);
 				painter.PopClip();
 
-				String details = String("+"_s + pack->Id + " - "_s + _fnx("admin", "{} level", "{} levels", pack->LevelCount, pack->LevelCount));
+				// TRANSLATORS: A level pack without levels, only with scripts the server can run in any level
+				String details = String("+"_s + pack->Id + " - "_s + (pack->LevelCount == 0 ? String(_x("admin", "only mutators")) : _fnx("admin", "{} level", "{} levels", pack->LevelCount, pack->LevelCount)));
 				if (pack->EpisodeCount > 0) {
 					details = String(details + " - "_s + _fnx("admin", "{} episode", "{} episodes", pack->EpisodeCount, pack->EpisodeCount));
 				}

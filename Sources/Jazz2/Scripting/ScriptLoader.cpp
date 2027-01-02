@@ -404,6 +404,17 @@ namespace Jazz2::Scripting
 		return input.ContextType;
 	}
 
+	ScriptContextType ScriptLoader::CollectAdditional(StringView path, const HashMap<String, bool>& definedSymbols, ScriptBuildInput& input)
+	{
+		_includedFiles.clear();
+		_foundDeclarations.clear();
+		_collecting = &input;
+		input.ContextType = AddScriptFromFile(path, definedSymbols);
+		_collecting = nullptr;
+		_foundDeclarations.clear();
+		return input.ContextType;
+	}
+
 	bool ScriptLoader::AddScriptSection(const char* name, StringView code)
 	{
 		if (_collecting == nullptr) {
@@ -787,7 +798,35 @@ namespace Jazz2::Scripting
 	void ScriptLoader::UpdatePlayerMoves()
 	{
 		_playerMoves = PlayerMoveAnalyzer::Analyze(_engine, _module);
+		for (asIScriptModule* module : _additionalModules) {
+			PlayerMoves moves = PlayerMoveAnalyzer::Analyze(_engine, module);
+			_playerMoves.AllFlags |= moves.AllFlags;
+			_playerMoves.LocalState |= moves.LocalState;
+			_playerMoves.HasUnknownInputs |= moves.HasUnknownInputs;
+			if (!moves.IsEmpty()) {
+				// Only the main module is repeated on the server, see PlayerScriptSandbox
+				_playerMoves.CanBeRepeated = false;
+				for (PlayerMoveSource& source : moves.Sources) {
+					_playerMoves.Sources.push_back(Death::move(source));
+				}
+			}
+		}
 		_playerMovesRevision++;
+	}
+
+	asIScriptModule* ScriptLoader::BuildAdditional(const char* name, ScriptBuildInput& input)
+	{
+		asIScriptModule* module = _engine->GetModule(name, asGM_ALWAYS_CREATE);
+		if (module == nullptr) {
+			return nullptr;
+		}
+		if (BuildInto(module, input) != ScriptBuildResult::Success) {
+			module->Discard();
+			return nullptr;
+		}
+		_additionalModules.push_back(module);
+		UpdatePlayerMoves();
+		return module;
 	}
 
 	ScriptBuildResult ScriptLoader::Build(ScriptBuildInput& input)

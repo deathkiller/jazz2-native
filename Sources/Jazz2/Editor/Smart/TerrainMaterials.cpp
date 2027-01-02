@@ -101,6 +101,8 @@ namespace Jazz2::Editor
 			float SolidShare;
 			// Pixels from the side to its picture on average
 			float Depth[SideCount];
+			// Pixels its top goes up or down by from a column to the next one on average, spikes do a lot
+			float Jagged;
 			// Sides its picture ends at, as rocks do in the air, and those it reaches along most of them, a bit for each
 			std::uint8_t Ending, Reaching;
 			// Group of tiles that go together, -1 for a tile that isn't an inside
@@ -232,6 +234,9 @@ namespace Jazz2::Editor
 				info.Ending |= (unseenAt >= Size * 2 / 5 && unseenDepth <= Size * (isCeiling ? 20 : 10) ? 1 << side : 0);
 				info.Reaching |= (unseenAt <= Size / 4 ? 1 << side : 0);
 				info.Depth[side] = float(unseenDepth) / float(Size);
+				for (std::int32_t along = 1; along < Size && side == TerrainMaterial::Top; along++) {
+					info.Jagged += float(std::abs(depths[along] - depths[along - 1])) / float(Size - 1);
+				}
 				for (std::int32_t along = 0; along < Size; along++) {
 					total += std::min(depths[along] - lowest, Size / 4);
 				}
@@ -283,6 +288,192 @@ namespace Jazz2::Editor
 				return (it != Counts.end() ? it->second : 0);
 			}
 		};
+
+		// Whether the levels end ground with a tile on one side only, along a straight line, and go on with something solid on the
+		// opposite one
+		bool IsEdge(const TileInfo& info, std::int32_t side)
+		{
+			std::int32_t opposite = GetOpposite(side), lateral = (IsVertical(side) ? std::int32_t(TerrainMaterial::Top) : std::int32_t(TerrainMaterial::Left));
+			return (!info.IsMerged && info.Flat[side] >= 0 && info.Total >= 3 && info.IsSolidAt[opposite] && info.GetOpenShare(side) >= MostlyOpen && info.GetOpenShare(opposite) <= MostlyClosed &&
+				info.GetOpenShare(lateral) <= MostlyOpen && info.GetOpenShare(GetOpposite(lateral)) <= MostlyOpen);
+		}
+
+		// Puts things together by how often they're next to each other, each one is a group of its own at first
+		class Grouping
+		{
+		public:
+			// Group of each of the things, by the index of one of them
+			SmallVector<std::int32_t, 0> Groups;
+			// Groups that are left
+			SmallVector<std::int32_t, 0> Left;
+
+			explicit Grouping(std::int32_t count)
+				: _count(count), _all(0.0f)
+			{
+				_links.resize(std::size_t(count) * std::size_t(count), 0.0f);
+				_totals.resize(std::size_t(count), 0.0f);
+				for (std::int32_t i = 0; i < count; i++) {
+					Groups.push_back(i);
+					Left.push_back(i);
+				}
+			}
+
+			void Add(std::int32_t a, std::int32_t b, float uses) {
+				GetLink(a, b) += uses;
+				GetLink(b, a) += uses;
+				_totals[std::size_t(a)] += uses;
+				_totals[std::size_t(b)] += uses;
+				_all += 2.0f * uses;
+			}
+			// How often things of both are next to each other
+			float& GetLink(std::int32_t a, std::int32_t b) {
+				return _links[std::size_t(a) * std::size_t(_count) + std::size_t(b)];
+			}
+			// Share of what is next to the smaller one that's of the other one
+			float GetShare(std::int32_t a, std::int32_t b) {
+				return GetLink(a, b) / std::max(std::min(_totals[std::size_t(a)], _totals[std::size_t(b)]), 1.0f);
+			}
+			// How much more often they're next to each other than if all was mixed up, in all
+			float GetExcess(std::int32_t a, std::int32_t b) {
+				return GetLink(a, b) / _all - _totals[std::size_t(a)] * _totals[std::size_t(b)] / (_all * _all);
+			}
+			void Merge(std::int32_t from, std::int32_t to) {
+				for (std::int32_t other : Left) {
+					if (other != from && other != to) {
+						GetLink(to, other) += GetLink(from, other);
+						GetLink(other, to) = GetLink(to, other);
+					}
+				}
+				GetLink(to, to) += GetLink(from, from) + 2.0f * GetLink(from, to);
+				_totals[std::size_t(to)] += _totals[std::size_t(from)];
+				std::replace(Groups.begin(), Groups.end(), from, to);
+				Left.erase(std::find(Left.begin(), Left.end(), from));
+			}
+			// The best two first, until there are none `getGain` is above 0 for
+			template<class TGain>
+			void MergeWhile(TGain&& getGain) {
+				SmallVector<std::pair<float, std::int32_t>, 0> best;
+				best.resize(std::size_t(_count), std::pair<float, std::int32_t>{ 0.0f, -1 });
+				auto findBest = [&](std::int32_t a) {
+					best[std::size_t(a)] = { 0.0f, -1 };
+					for (std::int32_t b : Left) {
+						float gain = (b != a && GetLink(a, b) > 0.0f ? getGain(a, b) : 0.0f);
+						if (gain > best[std::size_t(a)].first) {
+							best[std::size_t(a)] = { gain, b };
+						}
+					}
+				};
+				for (std::int32_t a : Left) {
+					findBest(a);
+				}
+				while (Left.size() > 1) {
+					std::int32_t to = Left[0];
+					for (std::int32_t a : Left) {
+						to = (best[std::size_t(a)].first > best[std::size_t(to)].first ? a : to);
+					}
+					std::int32_t from = best[std::size_t(to)].second;
+					if (from < 0) {
+						break;
+					}
+					Merge(from, to);
+					findBest(to);
+					for (std::int32_t a : Left) {
+						if (a == to) {
+							continue;
+						}
+						if (best[std::size_t(a)].second == from || best[std::size_t(a)].second == to) {
+							findBest(a);
+						} else if (GetLink(a, to) > 0.0f && getGain(a, to) > best[std::size_t(a)].first) {
+							best[std::size_t(a)] = { getGain(a, to), to };
+						}
+					}
+				}
+			}
+
+		private:
+			std::int32_t _count;
+			SmallVector<float, 0> _links, _totals;
+			float _all;
+		};
+
+		// Takes apart kinds of ground that only touch each other, however long their border is, `inside` are tiles that were taken
+		// for one kind, `kinds` gets a number from 0 for each of them. Tiles of one kind are next to each other more often than their
+		// share of all tiles makes them be. Each kind has to have its own surface, what is only deeper in the ground isn't another one.
+		std::int32_t FindKinds(const SmallVectorImpl<TileInfo>& infos, const Pairs (&pairs)[2], const SmallVectorImpl<std::int32_t>& inside, SmallVectorImpl<std::int32_t>& kinds)
+		{
+			// Share of the neighbors of a kind that are of another one from which on both are the same
+			constexpr float MostShared = 0.2f;
+			// Share of all surfaces that lie on a kind and how many there are at least, and the share of what is below them that is of it
+			constexpr float LeastSurface = 0.05f, LeastOwn = 0.7f;
+			constexpr float LeastSurfaceUses = 12.0f;
+			std::int32_t count = std::int32_t(inside.size());
+			std::unordered_map<std::int32_t, std::int32_t> places;
+			for (std::int32_t i = 0; i < count; i++) {
+				places.emplace(inside[std::size_t(i)], i);
+			}
+			Grouping grouping(count);
+			for (const Pairs& direction : pairs) {
+				for (const auto& [key, uses] : direction.Counts) {
+					auto a = places.find(std::int32_t(std::uint32_t(key >> 32))), b = places.find(std::int32_t(std::uint32_t(key)));
+					if (a != places.end() && b != places.end()) {
+						grouping.Add(a->second, b->second, float(uses));
+					}
+				}
+			}
+			grouping.MergeWhile([&](std::int32_t a, std::int32_t b) { return grouping.GetExcess(a, b); });
+			grouping.MergeWhile([&](std::int32_t a, std::int32_t b) { return std::max(grouping.GetShare(a, b) - MostShared, 0.0f); });
+
+			// The surfaces that lie on each of them, and how much of what is below those is really of it
+			while (grouping.Left.size() > 1) {
+				SmallVector<float, 0> uses, own, below;
+				uses.resize(inside.size(), 0.0f);
+				own.resize(inside.size(), 0.0f);
+				below.resize(inside.size(), 0.0f);
+				float allUses = 0.0f;
+				for (std::size_t i = 0; i < infos.size(); i++) {
+					if (!IsEdge(infos[i], TerrainMaterial::Top)) {
+						continue;
+					}
+					SmallVector<float, 0> counts;
+					counts.resize(inside.size(), 0.0f);
+					float sum = 0.0f;
+					for (std::int32_t j = 0; j < count; j++) {
+						float found = float(pairs[1].Get(std::int32_t(i), inside[std::size_t(j)]));
+						counts[std::size_t(grouping.Groups[std::size_t(j)])] += found;
+						sum += found;
+					}
+					std::size_t kind = std::size_t(std::max_element(counts.begin(), counts.end()) - counts.begin());
+					if (sum > 0.0f) {
+						float weight = infos[i].Weight * float(infos[i].Total);
+						uses[kind] += weight;
+						own[kind] += counts[kind];
+						below[kind] += sum;
+						allUses += weight;
+					}
+				}
+				// The one with the least of a surface goes to the one it touches the most
+				std::int32_t weakest = -1;
+				for (std::int32_t kind : grouping.Left) {
+					bool isOwn = (uses[std::size_t(kind)] >= std::max(LeastSurface * allUses, LeastSurfaceUses) && own[std::size_t(kind)] >= LeastOwn * below[std::size_t(kind)]);
+					if (!isOwn && (weakest < 0 || uses[std::size_t(kind)] < uses[std::size_t(weakest)])) {
+						weakest = kind;
+					}
+				}
+				if (weakest < 0) {
+					break;
+				}
+				std::int32_t to = -1;
+				for (std::int32_t kind : grouping.Left) {
+					to = (kind != weakest && (to < 0 || grouping.GetLink(weakest, kind) > grouping.GetLink(weakest, to)) ? kind : to);
+				}
+				grouping.Merge(weakest, to);
+			}
+			kinds.clear();
+			for (std::int32_t group : grouping.Groups) {
+				kinds.push_back(std::int32_t(std::find(grouping.Left.begin(), grouping.Left.end(), group) - grouping.Left.begin()));
+			}
+			return std::int32_t(grouping.Left.size());
+		}
 
 		// Average distance of the colors where a tile goes on with another one along a side, negative if one ends where the
 		// other one doesn't, `maxGaps` are the most lines that can be seen on one side only
@@ -451,7 +642,8 @@ namespace Jazz2::Editor
 
 		// Things that stand on a surface, or hang from a ceiling, tiles that aren't solid and are the most often together with the
 		// same ones
-		void FindDecorations(TerrainTiles& tiles, const SmallVectorImpl<TileInfo>& infos, const Pairs (&pairs)[2], const SmallVectorImpl<std::int32_t>& surface, bool isHanging, SmallVectorImpl<TerrainDecoration>& decorations)
+		void FindDecorations(TerrainTiles& tiles, const SmallVectorImpl<TileInfo>& infos, const Pairs (&pairs)[2], const SmallVectorImpl<std::int32_t>& surface, const SmallVectorImpl<std::int32_t>& taken, bool isHanging,
+			SmallVectorImpl<TerrainDecoration>& decorations)
 		{
 			// Pixels the picture of the ground can begin farther from the tiles next to it on average, nothing in those stands on it
 			// otherwise, all that seems to is painted into the ground there
@@ -526,7 +718,7 @@ namespace Jazz2::Editor
 			SmallVector<std::uint32_t, 0> standing;
 			for (std::size_t i = 0; i < infos.size(); i++) {
 				std::uint32_t count = 0;
-				if (infos[i].IsOpen && !infos[i].IsMerged) {
+				if (infos[i].IsOpen && !infos[i].IsMerged && std::find(taken.begin(), taken.end(), std::int32_t(i)) == taken.end()) {
 					for (std::int32_t ground : surface) {
 						count += (isHanging ? pairs[1].Get(ground, std::int32_t(i)) : pairs[1].Get(std::int32_t(i), ground));
 					}
@@ -701,7 +893,7 @@ namespace Jazz2::Editor
 					bool isMade = (isEnding && (isBottom ? (info.Ending & (1 << sideV)) != 0 : isLevel) && beside > 0.0f && below > 0.0f &&
 						(info.Reaching & (1 << GetOpposite(sideV))) != 0 && (info.Reaching & (1 << GetOpposite(sideH))) != 0);
 					// The edge or the inside goes on from it on the other two sides in the levels
-					std::uint32_t count = 0;
+					std::uint32_t count = 0, drawn = 0, besideAll = 0;
 					if (info.Total >= 2 && info.GetOpenShare(sideV) >= MostlyOpen && info.GetOpenShare(sideH) >= MostlyOpen) {
 						auto add = [&](const SmallVectorImpl<std::int32_t>& others, bool isBeside) {
 							for (std::int32_t other : others) {
@@ -710,6 +902,12 @@ namespace Jazz2::Editor
 							}
 						};
 						add(ending, true);
+						// The edge can have tiles of other kinds too, with other corners
+						besideAll = count;
+						for (std::int32_t other : ending) {
+							bool isDrawn = (!strip.IsEmpty() && std::find(strip.Tiles.begin(), strip.Tiles.begin() + strip.Length, infos[std::size_t(other)].Tile) != strip.Tiles.begin() + strip.Length);
+							drawn += (isDrawn ? (isRight ? pairs[0].Get(other, std::int32_t(i)) : pairs[0].Get(std::int32_t(i), other)) : 0);
+						}
 						add(inside, true);
 						add(edges[sideH], false);
 						add(inside, false);
@@ -762,6 +960,15 @@ namespace Jazz2::Editor
 					float weight = (isMade ? 4.0f : 0.0f) + (count >= 2 ? info.Weight * float(count) * info.GetOpenShare(sideV) * info.GetOpenShare(sideH) : 0.0f);
 					weight *= (0.1f + beside * beside) * (0.1f + below * below) * (1.0f + 2.0f * info.Ragged[sideH]) * (isRounded ? 4.0f : (isEnding ? 1.0f : 0.05f)) * (1.0f + float(std::min(outline, MostOutline)) * 0.5f);
 					weight /= 1.0f + float(holes) / 8.0f;
+					if (!isBottom && besideAll > 0) {
+						weight *= 0.25f + 0.75f * float(drawn) / float(besideAll);
+					}
+					// One that's hardly ever beside this ground is of another one
+					if (count < 2 && info.Total >= 4) {
+						weight *= 0.25f;
+					} else if (!isBottom && count >= 2) {
+						weight *= std::min(float(count) / float(info.Total), 1.0f);
+					}
 					// A side cut in much deeper than the wall below it has something else there, as a ledge
 					float wallDepth = 0.0f;
 					for (std::int32_t other : edges[sideH]) {
@@ -1133,6 +1340,222 @@ namespace Jazz2::Editor
 			}
 		}
 
+		// The run of tiles the levels have the most often one after another that goes on with its first one again
+		void FindRun(const SmallVectorImpl<std::int32_t>& candidates, const Pairs& pairs, SmallVectorImpl<std::int32_t>& run)
+		{
+			run.clear();
+			if (candidates.empty()) {
+				return;
+			}
+			constexpr std::size_t MaxCandidates = 12;
+			std::size_t count = std::min(candidates.size(), MaxCandidates);
+			float bestScore = -1e30f;
+			std::int32_t path[MaxRun];
+			auto extend = [&](auto&& self, std::int32_t length, float score) -> void {
+				if (std::uint32_t closing = pairs.Get(path[length - 1], path[0])) {
+					// Longer runs repeat less, as long as they're about as usual
+					float total = (score + std::log(float(closing))) / float(length) + 0.35f * float(length);
+					if (total > bestScore) {
+						bestScore = total;
+						run.assign(path, path + length);
+					}
+				}
+				if (length >= MaxRun) {
+					return;
+				}
+				for (std::size_t i = 0; i < count; i++) {
+					std::uint32_t pair = pairs.Get(path[length - 1], candidates[i]);
+					if (pair == 0 || std::find(path, path + length, candidates[i]) != path + length) {
+						continue;
+					}
+					path[length] = candidates[i];
+					self(self, length + 1, score + std::log(float(pair)));
+				}
+			};
+			for (std::size_t i = 0; i < count; i++) {
+				path[0] = candidates[i];
+				extend(extend, 1, 0.0f);
+			}
+			if (run.empty()) {
+				run.push_back(candidates[0]);
+			}
+		}
+
+		// Takes apart kinds of surfaces of one ground that only take turns along it, as little snow and a lot of it, `surfaces` gets
+		// the usual one with all that isn't clearly of another kind, then the others
+		void FindSurfaces(const SmallVectorImpl<TileInfo>& infos, const Pairs& pairs, const SmallVectorImpl<std::int32_t>& edges, SmallVectorImpl<SmallVector<std::int32_t, 0>>& surfaces)
+		{
+			// Share of the uses of a tile it's beside another one in for both to be of one kind
+			constexpr float LeastBeside = 0.1f;
+			// How much of a kind there has to be next to the one there's the most of, and at all, and how often its tiles follow each other
+			constexpr float LeastShare = 0.2f, LeastUses = 24.0f, LeastFollowing = 0.5f;
+			// How jagged it can be, spikes and posts aren't a surface
+			static constexpr float MostJagged = 1.5f;
+			// How many times more there has to be of the one there's the most of to be the usual one instead of the one of the best run
+			constexpr float MuchMore = 1.5f;
+			surfaces.clear();
+			std::int32_t count = std::int32_t(edges.size());
+			auto getFollowing = [&](std::int32_t a, std::int32_t b) { return pairs.Get(edges[std::size_t(a)], edges[std::size_t(b)]); };
+			Grouping grouping(count);
+			for (std::int32_t a = 0; a < count; a++) {
+				for (std::int32_t b = 0; b < count; b++) {
+					if (std::uint32_t uses = getFollowing(a, b)) {
+						grouping.Add(a, b, float(uses));
+					}
+				}
+			}
+			grouping.MergeWhile([&](std::int32_t a, std::int32_t b) { return std::max(grouping.GetShare(a, b) - LeastBeside, 0.0f); });
+			const SmallVectorImpl<std::int32_t>& kinds = grouping.Groups;
+			struct Surface
+			{
+				std::int32_t Kind;
+				float Weight;
+				std::uint32_t Total, Following;
+				// The tile of it that's used the most
+				std::int32_t Best;
+			};
+			SmallVector<Surface, 0> found;
+			auto getWeight = [&infos](std::int32_t tile) { return infos[std::size_t(tile)].Weight * float(infos[std::size_t(tile)].Total); };
+			for (std::int32_t i = 0; i < count; i++) {
+				std::int32_t kind = kinds[std::size_t(i)], tile = edges[std::size_t(i)];
+				auto it = std::find_if(found.begin(), found.end(), [kind](const Surface& surface) { return surface.Kind == kind; });
+				if (it == found.end()) {
+					found.push_back(Surface{ kind, 0.0f, 0, 0, tile });
+					it = found.end() - 1;
+				}
+				it->Weight += getWeight(tile);
+				it->Total += infos[std::size_t(tile)].Total;
+				it->Best = (getWeight(tile) > getWeight(it->Best) ? tile : it->Best);
+				for (std::int32_t j = 0; j < count; j++) {
+					it->Following += (kinds[std::size_t(j)] == kind ? getFollowing(i, j) : 0);
+				}
+			}
+			surfaces.emplace_back().append(edges.begin(), edges.end());
+			if (found.empty()) {
+				return;
+			}
+			std::stable_sort(found.begin(), found.end(), [](const Surface& a, const Surface& b) { return a.Weight > b.Weight; });
+			float mostWeight = found[0].Weight;
+			SmallVector<std::int32_t, 0> sorted;
+			SmallVector<std::int32_t, MaxRun> run;
+			sorted.append(edges.begin(), edges.end());
+			std::sort(sorted.begin(), sorted.end(), [&](std::int32_t a, std::int32_t b) { return (getWeight(a) != getWeight(b) ? getWeight(a) > getWeight(b) : a < b); });
+			FindRun(sorted, pairs, run);
+			std::int32_t runKind = kinds[std::size_t(std::find(edges.begin(), edges.end(), run[0]) - edges.begin())];
+			auto isJagged = [&infos](const Surface& surface) { return (infos[std::size_t(surface.Best)].Jagged > MostJagged); };
+			auto usual = std::find_if(found.begin(), found.end(), [runKind](const Surface& surface) { return surface.Kind == runKind; });
+			if (usual->Weight * MuchMore < mostWeight) {
+				usual = found.begin();
+			}
+			if (isJagged(*usual)) {
+				auto other = std::find_if(found.begin(), found.end(), [&](const Surface& surface) { return (!isJagged(surface) && surface.Weight >= LeastShare * mostWeight); });
+				usual = (other != found.end() ? other : usual);
+			}
+			std::rotate(found.begin(), usual, usual + 1);
+			for (std::size_t i = 1; i < found.size(); i++) {
+				const Surface& surface = found[i];
+				bool isOther = (surface.Weight >= std::max(LeastShare * mostWeight, LeastUses) && float(surface.Following) >= LeastFollowing * float(surface.Total) &&
+					std::all_of(found.begin(), found.begin() + std::ptrdiff_t(i), [&](const Surface& other) {
+						return (GetColorDistance(infos[std::size_t(surface.Best)].TopColor, infos[std::size_t(other.Best)].TopColor) > MaxColorDistance);
+					}));
+				if (!isOther) {
+					continue;
+				}
+				SmallVector<std::int32_t, 0> tiles;
+				for (std::size_t j = 0; j < edges.size(); j++) {
+					if (kinds[j] == surface.Kind) {
+						tiles.push_back(edges[j]);
+						surfaces[0].erase(std::find(surfaces[0].begin(), surfaces[0].end(), edges[j]));
+					}
+				}
+				if (!isJagged(surface)) {
+					surfaces.push_back(Death::move(tiles));
+				}
+			}
+		}
+
+		// Whether what touches the ground in a tile outside of it ends there by itself and is low, a background doesn't, and the player
+		// would be deep in anything higher
+		bool IsLowOutside(const TerrainImage& image, const TileInfo& info, std::int32_t side)
+		{
+			// Pixels along the edge it touches it at, and those it can go on at on the other side
+			constexpr std::int32_t LeastTouching = Size / 4, MostFar = Size / 8;
+			// How high it can be above the ground on average, and how deep below it
+			constexpr float MostAbove = 12.0f, MostBelow = 20.0f;
+			std::int32_t touching = 0, far = 0;
+			for (std::int32_t along = 0; along < Size; along++) {
+				touching += (image.Pixels[GetPixelFrom(GetOpposite(side), 0, along)] != 0 ? 1 : 0);
+				far += (image.Pixels[GetPixelFrom(side, 0, along)] != 0 ? 1 : 0);
+			}
+			return (touching >= LeastTouching && far <= MostFar && float(Size) - info.Depth[side] <= (side == TerrainMaterial::Top ? MostAbove : MostBelow));
+		}
+
+		// Tiles the levels nearly always have outside of those of an edge, as the tops of snow above it or roots below a ceiling, so
+		// they belong to it and aren't things that are only here and there, `outer` is empty if any tile of the edge is without one
+		void FindOuterRow(TerrainTiles& tiles, const SmallVectorImpl<TileInfo>& infos, const Pairs& pairs, std::int32_t side, const SmallVectorImpl<std::int32_t>& run, bool isMixed, SmallVectorImpl<std::int32_t>& outer)
+		{
+			// Share of the uses of a tile of the edge it's there in, and of all of them together, and how often at least
+			constexpr float LeastThere = 0.5f, MostlyThere = 0.6f;
+			constexpr std::uint32_t LeastUses = 8;
+			// Lines at a joint that can be seen in one of both only
+			constexpr std::int32_t MostGaps = 4;
+			std::uint32_t uses = 0, total = 0;
+			outer.clear();
+			for (std::int32_t tile : run) {
+				std::int32_t best = -1;
+				std::uint32_t bestCount = 0;
+				for (std::size_t i = 0; i < infos.size(); i++) {
+					std::uint32_t count = (!infos[i].IsOpen ? 0 : (side == TerrainMaterial::Top ? pairs.Get(std::int32_t(i), tile) : pairs.Get(tile, std::int32_t(i))));
+					if (count > bestCount) {
+						bestCount = count;
+						best = std::int32_t(i);
+					}
+				}
+				if (bestCount < LeastUses || !IsLowOutside(*tiles.Get(infos[std::size_t(best)].Tile), infos[std::size_t(best)], side) || float(bestCount) < LeastThere * float(infos[std::size_t(tile)].Total) || float(bestCount) < LeastThere * float(infos[std::size_t(best)].Total)) {
+					outer.clear();
+					return;
+				}
+				uses += bestCount;
+				total += infos[std::size_t(tile)].Total;
+				outer.push_back(best);
+			}
+			auto goesOn = [&](std::int32_t first, std::int32_t second) {
+				const TerrainImage& a = *tiles.Get(infos[std::size_t(first)].Tile);
+				const TerrainImage& b = *tiles.Get(infos[std::size_t(second)].Tile);
+				std::int32_t gaps = 0;
+				for (std::int32_t depth = 0; depth < Size; depth++) {
+					gaps += ((a.Pixels[GetPixelFrom(side, depth, Size - 1)] != 0) != (b.Pixels[GetPixelFrom(side, depth, 0)] != 0) ? 1 : 0);
+				}
+				return (gaps <= MostGaps);
+			};
+			bool isFitting = (float(uses) >= MostlyThere * float(total));
+			for (std::size_t i = 0; i < outer.size() && isFitting; i++) {
+				for (std::size_t j = 0; j < outer.size() && isFitting; j++) {
+					isFitting = ((!isMixed && j != (i + 1) % outer.size()) || goesOn(outer[i], outer[j]));
+				}
+			}
+			if (!isFitting) {
+				outer.clear();
+			}
+		}
+
+		// What the levels mostly have above the tile of a corner, the empty tile if nothing
+		TileRef FindAboveCorner(const SmallVectorImpl<TileInfo>& infos, const Pairs& pairs, std::int32_t corner)
+		{
+			constexpr float MostlyThere = 0.5f;
+			constexpr std::uint32_t LeastUses = 2;
+			TileRef best = {};
+			std::uint32_t bestCount = 0;
+			for (std::size_t i = 0; i < infos.size(); i++) {
+				std::uint32_t count = (infos[i].IsOpen ? pairs.Get(std::int32_t(i), corner) : 0);
+				if (count > bestCount) {
+					bestCount = count;
+					best = infos[i].Tile;
+				}
+			}
+			return (bestCount >= LeastUses && float(bestCount) >= MostlyThere * float(infos[std::size_t(corner)].Total) ? best : TileRef{});
+		}
+
 		// Tiles of the strips that are the edge itself, and those of the corners, with the sides they're on
 		template<class TFunc>
 		void AddEdgeGround(const TerrainMaterial& material, TFunc&& add)
@@ -1159,8 +1582,12 @@ namespace Jazz2::Editor
 					material.Ground.push_back(TerrainGroundTile{ tile, sides });
 				}
 			};
-			// What the terrain is drawn with goes first, it ends where it's drawn
-			AddEdgeGround(material, add);
+			// What the terrain is drawn with goes first, it ends where it's drawn, a tile of the inside can be above what hangs from it
+			AddEdgeGround(material, [&](const TileRef& tile, std::uint8_t sides) {
+				if (std::find(material.Fill.begin(), material.Fill.end(), tile) == material.Fill.end()) {
+					add(tile, sides);
+				}
+			});
 			for (const TerrainGroundTile& ground : made) {
 				add(ground.Tile, ground.Sides);
 			}
@@ -1219,45 +1646,55 @@ namespace Jazz2::Editor
 			}
 		}
 
-		// The run of tiles the levels have the most often one after another that goes on with its first one again
-		void FindRun(const SmallVectorImpl<std::int32_t>& candidates, const Pairs& pairs, SmallVectorImpl<std::int32_t>& run)
+		// Tiles that hang from a ceiling the levels have no tiles of their own for, the inside just ends there with them below it, as
+		// with roots, `fringe` is empty if there are none
+		void FindFringe(TerrainTiles& tiles, const SmallVectorImpl<TileInfo>& infos, const Pairs (&pairs)[2], const SmallVectorImpl<std::int32_t>& inside, const SmallVectorImpl<std::int32_t>& block, SmallVectorImpl<std::int32_t>& fringe)
 		{
-			run.clear();
-			if (candidates.empty()) {
+			// Share of the uses of a tile it hangs there in, how often at least, and the share of all ceilings that have something there
+			constexpr float MostlyThere = 0.6f, LeastShare = 0.25f;
+			constexpr std::uint32_t LeastUses = 8;
+			// Pixels at its sides that have to be seen so it goes on there and isn't an end of it, and those at the ceiling
+			constexpr std::int32_t LeastBeside = 2, LeastTouching = Size / 2;
+			fringe.clear();
+			SmallVector<std::int32_t, 0> hanging;
+			std::uint32_t uses = 0, ceilings = 0;
+			for (std::size_t i = 0; i < infos.size(); i++) {
+				std::uint32_t count = 0, blockCount = 0;
+				for (std::int32_t tile : inside) {
+					count += pairs[1].Get(tile, std::int32_t(i));
+				}
+				for (std::int32_t tile : block) {
+					blockCount += pairs[1].Get(tile, std::int32_t(i));
+				}
+				ceilings += (infos[i].SolidShare > 0.0f ? blockCount : 0);
+				if (!infos[i].IsOpen || count < LeastUses || float(count) < MostlyThere * float(infos[i].Total)) {
+					continue;
+				}
+				uses += count;
+				const TerrainImage& image = *tiles.Get(infos[i].Tile);
+				std::int32_t touching = 0, left = 0, right = 0;
+				for (std::int32_t along = 0; along < Size; along++) {
+					touching += (image.Pixels[along] != 0 ? 1 : 0);
+					left += (image.Pixels[along * Size] != 0 ? 1 : 0);
+					right += (image.Pixels[along * Size + Size - 1] != 0 ? 1 : 0);
+				}
+				if (touching >= LeastTouching && left >= LeastBeside && right >= LeastBeside && IsLowOutside(image, infos[i], TerrainMaterial::Bottom)) {
+					hanging.push_back(std::int32_t(i));
+				}
+			}
+			// What isn't above anything solid is a ceiling
+			std::uint32_t total = 0;
+			for (std::int32_t tile : block) {
+				total += infos[std::size_t(tile)].Total;
+			}
+			ceilings = total - std::min(ceilings, total);
+			if (hanging.empty() || float(uses) < LeastShare * float(ceilings)) {
 				return;
 			}
-			constexpr std::size_t MaxCandidates = 12;
-			std::size_t count = std::min(candidates.size(), MaxCandidates);
-			float bestScore = -1e30f;
-			std::int32_t path[MaxRun];
-			auto extend = [&](auto&& self, std::int32_t length, float score) -> void {
-				if (std::uint32_t closing = pairs.Get(path[length - 1], path[0])) {
-					// Longer runs repeat less, as long as they're about as usual
-					float total = (score + std::log(float(closing))) / float(length) + 0.35f * float(length);
-					if (total > bestScore) {
-						bestScore = total;
-						run.assign(path, path + length);
-					}
-				}
-				if (length >= MaxRun) {
-					return;
-				}
-				for (std::size_t i = 0; i < count; i++) {
-					std::uint32_t pair = pairs.Get(path[length - 1], candidates[i]);
-					if (pair == 0 || std::find(path, path + length, candidates[i]) != path + length) {
-						continue;
-					}
-					path[length] = candidates[i];
-					self(self, length + 1, score + std::log(float(pair)));
-				}
-			};
-			for (std::size_t i = 0; i < count; i++) {
-				path[0] = candidates[i];
-				extend(extend, 1, 0.0f);
-			}
-			if (run.empty()) {
-				run.push_back(candidates[0]);
-			}
+			std::sort(hanging.begin(), hanging.end(), [&infos](std::int32_t a, std::int32_t b) { return (infos[std::size_t(a)].Total != infos[std::size_t(b)].Total ? infos[std::size_t(a)].Total > infos[std::size_t(b)].Total : a < b); });
+			SmallVector<std::int32_t, MaxRun> run;
+			FindRun(hanging, pairs[0], run);
+			fringe.append(run.begin(), run.end());
 		}
 	}
 
@@ -1400,6 +1837,27 @@ namespace Jazz2::Editor
 				}
 			}
 		}
+		// Two kinds are taken for one by that where their border is long
+		{
+			std::unordered_map<std::int32_t, SmallVector<std::int32_t, 0>> grounds;
+			for (std::size_t i = 0; i < infos.size(); i++) {
+				if (!infos[i].IsMerged && isInside(infos[i])) {
+					grounds[findRoot(std::int32_t(i))].push_back(std::int32_t(i));
+				}
+			}
+			SmallVector<std::int32_t, 0> kinds;
+			for (const auto& [root, inside] : grounds) {
+				std::int32_t count = FindKinds(infos, pairs, inside, kinds);
+				for (std::int32_t kind = 0; kind < count && count > 1; kind++) {
+					std::int32_t first = inside[std::size_t(std::find(kinds.begin(), kinds.end(), kind) - kinds.begin())];
+					for (std::size_t i = 0; i < inside.size(); i++) {
+						if (kinds[i] == kind) {
+							parents[std::size_t(inside[i])] = first;
+						}
+					}
+				}
+			}
+		}
 		struct Group
 		{
 			std::int32_t Root;
@@ -1470,10 +1928,7 @@ namespace Jazz2::Editor
 		for (std::size_t i = 0; i < infos.size(); i++) {
 			const TileInfo& info = infos[i];
 			for (std::int32_t side = 0; side < SideCount; side++) {
-				std::int32_t opposite = GetOpposite(side);
-				std::int32_t lateral = (IsVertical(side) ? std::int32_t(TerrainMaterial::Top) : std::int32_t(TerrainMaterial::Left));
-				if (info.IsMerged || info.Flat[side] < 0 || info.Total < 3 || !info.IsSolidAt[opposite] || info.GetOpenShare(side) < MostlyOpen || info.GetOpenShare(opposite) > MostlyClosed ||
-					info.GetOpenShare(lateral) > MostlyOpen || info.GetOpenShare(GetOpposite(lateral)) > MostlyOpen || isHalf(i, side)) {
+				if (!IsEdge(info, side) || isHalf(i, side)) {
 					continue;
 				}
 				std::int32_t bestGroup = -1;
@@ -1492,6 +1947,18 @@ namespace Jazz2::Editor
 					groups[std::size_t(bestGroup)].Edges[side].push_back(std::int32_t(i));
 				}
 			}
+		}
+
+		// A ground with more kinds of surfaces makes a material of each, all the rest is the same
+		for (std::size_t i = 0, count = groups.size(); i < count; i++) {
+			SmallVector<SmallVector<std::int32_t, 0>, 0> surfaces;
+			FindSurfaces(infos, pairs[0], groups[i].Edges[TerrainMaterial::Top], surfaces);
+			for (std::size_t j = 1; j < surfaces.size() && groups.size() < std::size_t(MaxFound); j++) {
+				Group other = groups[i];
+				other.Edges[TerrainMaterial::Top] = Death::move(surfaces[j]);
+				groups.push_back(Death::move(other));
+			}
+			groups[i].Edges[TerrainMaterial::Top] = Death::move(surfaces[0]);
 		}
 
 		for (Group& group : groups) {
@@ -1641,8 +2108,22 @@ namespace Jazz2::Editor
 			SmallVector<std::int32_t, 0> ceilings = group.Edges[TerrainMaterial::Bottom];
 			std::copy(std::begin(group.Edges), std::end(group.Edges), std::begin(allEdges));
 			float raggedEdges[SideCount] = {};
+			// What is outside of the tiles of each side
+			SmallVector<std::int32_t, 0> outerRows[SideCount];
 			for (std::int32_t side = 0; side < SideCount; side++) {
 				SmallVector<std::int32_t, 0>& edges = group.Edges[side];
+				if (side == TerrainMaterial::Bottom && std::none_of(edges.begin(), edges.end(), [&infos](std::int32_t i) { return (infos[std::size_t(i)].Total >= 3); })) {
+					FindFringe(tiles, infos, pairs, group.Inside, block, outerRows[side]);
+					if (!outerRows[side].empty()) {
+						TerrainStrip& strip = material.Strips[side];
+						strip.Length = std::int32_t(outerRows[side].size());
+						strip.Rows = 1;
+						for (std::int32_t i = 0; i < strip.Length; i++) {
+							strip.Tiles.push_back(material.Fill[std::size_t(i) % material.Fill.size()]);
+						}
+						continue;
+					}
+				}
 				std::int32_t across = (IsVertical(side) ? std::int32_t(TerrainMaterial::Top) : std::int32_t(TerrainMaterial::Left));
 				bool isEdgeFirst = (side == TerrainMaterial::Top || side == TerrainMaterial::Left);
 				auto getJoint = [&](const TileRef& tile) {
@@ -1663,7 +2144,9 @@ namespace Jazz2::Editor
 						constexpr float LeastDifference = 8.0f, MostDifference = 20.0f, MostOwnDifference = 45.0f;
 						const TileInfo& info = infos[std::size_t(i)];
 						std::uint32_t count = 0;
-						for (std::int32_t inner : block) {
+						// Walls can have tiles of their own beside them in the ground
+						const SmallVectorImpl<std::int32_t>& beside = (IsVertical(side) ? group.Inside : block);
+						for (std::int32_t inner : beside) {
 							count += getInner(side, i, inner);
 						}
 						const TerrainImage& image = *tiles.Get(info.Tile);
@@ -1772,7 +2255,20 @@ namespace Jazz2::Editor
 				// One of so many uses of a tile there has to be the same one behind it to be taken
 				constexpr std::uint32_t LeastBelow = 4;
 				TerrainStrip& strip = material.Strips[side];
+				SmallVector<std::int32_t, MaxRun> ordered;
+				ordered.append(run.begin(), run.end());
 				strip.Group = (MixRun(tiles, infos, pairs[IsVertical(side) ? 1 : 0], edges, side, run) ? 1 : 0);
+				if (!IsVertical(side)) {
+					FindOuterRow(tiles, infos, pairs[1], side, run, strip.Group != 0, outerRows[side]);
+					if (strip.Group != 0 && outerRows[side].empty()) {
+						// They can go on one after another only as the levels have them
+						FindOuterRow(tiles, infos, pairs[1], side, ordered, false, outerRows[side]);
+						if (!outerRows[side].empty()) {
+							run.assign(ordered.begin(), ordered.end());
+							strip.Group = 0;
+						}
+					}
+				}
 				strip.Length = std::int32_t(run.size());
 				strip.Rows = 2;
 				strip.Offset = offset;
@@ -1800,8 +2296,28 @@ namespace Jazz2::Editor
 			SmallVector<TerrainGroundTile, 0> made;
 			FindCorners(tiles, infos, pairs, group.Inside, allEdges, raggedEdges, insideColor, material, made);
 			FindInnerCorners(tiles, infos, pairs, allEdges, insideColor, material);
-			FindDecorations(tiles, infos, pairs, group.Edges[TerrainMaterial::Top], false, material.Decorations);
-			FindDecorations(tiles, infos, pairs, ceilings, true, material.Decorations);
+			for (std::int32_t side : { TerrainMaterial::Top, TerrainMaterial::Bottom }) {
+				if (outerRows[side].empty()) {
+					continue;
+				}
+				TerrainStrip& strip = material.Strips[side];
+				SmallVector<TileRef, 0> rows;
+				for (std::int32_t tile : outerRows[side]) {
+					rows.push_back(infos[std::size_t(tile)].Tile);
+				}
+				rows.append(strip.Tiles.begin(), strip.Tiles.end());
+				strip.Tiles = Death::move(rows);
+				strip.Rows++;
+				strip.Offset += Size;
+				for (std::int32_t corner = 0; corner < 2 && side == TerrainMaterial::Top; corner++) {
+					auto it = std::find_if(infos.begin(), infos.end(), [&](const TileInfo& info) { return (info.Tile == material.Corners[corner]); });
+					if (!material.Corners[corner].IsEmpty() && it != infos.end()) {
+						material.UpperCorners[corner] = FindAboveCorner(infos, pairs[1], std::int32_t(it - infos.begin()));
+					}
+				}
+			}
+			FindDecorations(tiles, infos, pairs, group.Edges[TerrainMaterial::Top], outerRows[TerrainMaterial::Top], false, material.Decorations);
+			FindDecorations(tiles, infos, pairs, ceilings, outerRows[TerrainMaterial::Bottom], true, material.Decorations);
 			// A wall the levels have only on one side, the other one is the same mirrored
 			for (std::int32_t side : { TerrainMaterial::Left, TerrainMaterial::Right }) {
 				const TerrainStrip& other = material.Strips[GetOpposite(side)];
@@ -1837,18 +2353,14 @@ namespace Jazz2::Editor
 			if (tile.Source != TileRef::DefaultTileSet && !TerrainRules::IsRuleTile(document, tile)) {
 				return false;
 			}
-			value = JsonValue::MakeObject();
 			std::uint16_t index = tile.Index;
+			StringView name;
 			if (tile.Source != TileRef::DefaultTileSet) {
 				const Formats::ExtraTileSetRecord& tileSet = document.ExtraTileSets[std::size_t(tile.Source) - 1];
 				index = std::uint16_t(index + tileSet.Offset);
-				value.Set("s"_s, tileSet.Name);
+				name = tileSet.Name;
 			}
-			value.Set("i"_s, index);
-			std::uint8_t flags = (tile.Flags & (Formats::TileRecord::FlipX | Formats::TileRecord::FlipY));
-			if (flags != 0) {
-				value.Set("f"_s, flags);
-			}
+			value = RulesFile::MakeTile(index, std::uint8_t(tile.Flags & (Formats::TileRecord::FlipX | Formats::TileRecord::FlipY)), name);
 			return true;
 		}
 
@@ -1902,8 +2414,7 @@ namespace Jazz2::Editor
 				if (isSameSize && tiles[i].IsEmpty() && known[i].IsEmpty()) {
 					value = JsonValue(stored[i]);
 				} else if (!WriteTile(document, tiles[i], value)) {
-					value = JsonValue::MakeObject();
-					value.Set("i"_s, 0);
+					value = JsonValue(0);
 				}
 				list.Append(Death::move(value));
 			}

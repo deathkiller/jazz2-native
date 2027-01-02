@@ -118,7 +118,7 @@ namespace Jazz2::Scripting
 			"jjSin"_s, "jjCos"_s, "jjRandom"_s, "jjUnixTimeSec"_s, "jjUnixTimeMs"_s, "jjRegexIsValid"_s, "jjRegexMatch"_s, "jjRegexSearch"_s,
 			"jjRegexReplace"_s, "jjGetStringWidth"_s, "jjGetFadeColors"_s, "jjLayerOrderGet"_s, "jjGetStaticTile"_s, "jjTileGet"_s,
 			"jjMaskedPixel"_s, "jjMaskedHLine"_s, "jjMaskedVLine"_s, "jjMaskedTopVLine"_s, "GetLayer"_s, "jjEventGet"_s, "jjParameterGet"_s,
-			"jjSpriteModeIsMappingUsed"_s, "jjSpriteModeFirstFreeMapping"_s, "jjSpriteModeGetIndexMapping"_s, "jjSpriteModeGetColorMapping"_s,
+			"jjSpriteModeIsMappingUsed"_s, "jjSpriteModeFirstFreeMapping"_s, "jjSpriteModeGetIndexMapping"_s, "jjSpriteModeGetColorMapping"_s, "GetPaletteMappingID"_s, "GetPalette"_s,
 			"jjLayersFromLevel"_s, "jjSampleIsLoaded"_s, "jjGetModOrder"_s, "jjGetModRow"_s, "jjGetModTempo"_s, "jjGetModSpeed"_s, "jjZlibCompress"_s,
 			"jjZlibUncompress"_s, "jjCRC32"_s, "cos"_s, "sin"_s, "tan"_s, "acos"_s, "asin"_s, "atan"_s, "atan2"_s, "cosh"_s, "sinh"_s,
 			"tanh"_s, "log"_s, "log10"_s, "pow"_s, "sqrt"_s, "ceil"_s, "abs"_s, "floor"_s, "fraction"_s, "closeTo"_s, "fpFromIEEE"_s,
@@ -639,8 +639,8 @@ namespace Jazz2::Scripting
 		_pressedKeys = pressedKeys;
 		_hasSpeed[0] = _hasSpeed[1] = false;
 		RunWithPlayer(_onPlayerInput);
-		RunWithPlayer(_onMain);
 		RunWithPlayer(_onPlayer);
+		RunWithPlayer(_onMain);
 		RunTimer();
 		if (_hasMoved) {
 			_awaitedMove = {};

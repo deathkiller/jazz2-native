@@ -16,6 +16,7 @@
 #include "../UI/InGameConsole.h"
 
 #include <atomic>
+#include <cfloat>
 
 #include <Threading/Spinlock.h>
 
@@ -405,7 +406,7 @@ namespace Jazz2::Multiplayer
 		 * A client sends it to the server. The server sends it to the client @p toClientID, to all of them for 0, or to all
 		 * but `-toClientID` for a negative one - see @ref PeerDescriptor::ClientID, 0 is the server.
 		 */
-		bool SendScriptPacket(std::int32_t toClientID, ArrayView<const std::uint8_t> data);
+		bool SendScriptPacket(std::int32_t toClientID, std::uint32_t toModuleID, ArrayView<const std::uint8_t> data);
 		/** @brief Returns the number the server gave this client (see @ref PeerDescriptor::ClientID), 0 on the server or before it's known */
 		std::uint32_t GetLocalClientID() const {
 			return _localClientID;
@@ -414,13 +415,6 @@ namespace Jazz2::Multiplayer
 		std::uint32_t GetLocalPlayerIndex() const {
 			return _lastSpawnedActorId;
 		}
-		/**
-		 * @brief Returns `true` if a level script controls the bullets of the weapon
-		 *
-		 * The machine of the player fires them (see @ref HandleScriptedFire()), so the server doesn't fire them for the player of
-		 * a client by its keys.
-		 */
-		bool IsScriptedWeapon(WeaponType weaponType) const;
 #if defined(WITH_ANGELSCRIPT)
 		/**
 		 * @brief Called when a player of this machine fired the bullets of a script, they're fired on the other machines too
@@ -561,8 +555,8 @@ namespace Jazz2::Multiplayer
 		 */
 		static String GetScriptAssetFullPath(StringView levelName, StringView assetPath, StaticArrayView<Uuid::Size, Uuid::Type> remoteServerId,
 			bool forWrite = false, bool downloadedOnly = false);
-		/** @brief On a client, returns full path of a file the level script names, as the server offered it, empty if it isn't found */
-		String FindScriptAsset(StringView fileName, bool downloadedOnly = false) const;
+		/** @brief On a client, returns full path of a file the level script or a mutator names, as the server offered it, empty if it isn't found */
+		String FindScriptAsset(StringView fileName, bool downloadedOnly = false, StringView mutatorName = {}) const;
 		/** @brief On a client, returns the directory the level scripts of the server save their files to, empty on the server */
 		String GetScriptStagingDirectory() const;
 
@@ -571,6 +565,8 @@ namespace Jazz2::Multiplayer
 		void AttachComponents(LevelDescriptor&& descriptor) override;
 		/** @brief Loads the scripts of the level, a client the script the server offered */
 		void LoadLevelScripts(StringView fullPath) override;
+		/** @brief Adds mutators of the round, a client those the server runs, see @ref MutatorCatalog */
+		void CollectMutators(SmallVectorImpl<Scripting::ScriptMutator>& mutators) override;
 		std::unique_ptr<UI::HUD> CreateHUD() override;
 		ViewportSetup GetViewportSetup(std::int32_t width, std::int32_t height) override;
 		bool CanReleaseViewTransition() const override;
@@ -745,8 +741,10 @@ namespace Jazz2::Multiplayer
 			std::uint8_t Team;
 			std::uint8_t CarrierTeam;	// Valid when State == Carried
 			Vector2f BasePos;
+			Vector2f TouchPos;		// Where the base is now, a script can move it
 			CtfFlagState State;
 			std::uint32_t CarrierPlayerIndex;
+			bool IsReplaced;		// A script made something else of the base, no flag can be taken or captured there
 			bool HasLeftBase;		// The carrier was out of its own base since it took the flag, both can be at one place
 			std::shared_ptr<Actors::ActorBase> Actor;		// Server: local visual flag actor (host view; not remoted)
 			std::shared_ptr<Actors::ActorBase> BaseActor;	// Server: local visual base structure (host view; not remoted)
@@ -937,6 +935,7 @@ namespace Jazz2::Multiplayer
 			float LastFrame;
 		};
 		HashMap<std::uint32_t, ScriptedFireBudget> _scriptedFireBudgets;
+		SmallVector<Pair<Peer, Array<std::uint8_t>>, 0> _pendingScriptPackets;	// Server: answers of the script to clients that still load the level
 		// Server: changes the level scripts made to the players of clients in this frame, by player index (see QueueScriptPlayerChange())
 		struct ScriptPlayerChangeData {
 			std::uint8_t Size;
@@ -970,6 +969,9 @@ namespace Jazz2::Multiplayer
 		SmallVector<std::int32_t, 0> _teamExtras;	// Server + Client: second number of each team the HUD shows, -1 for none
 		SmallVector<CtfFlag, 0> _ctfFlags;			// Server: one flag per team in Capture The Flag
 		std::uint32_t _ctfCaptures[MaxTeamCount];	// Server: per-team capture count (used as the team score in CTF)
+		std::uint32_t _scriptModeChanges = 0;	// Server: how many times scripts changed the game mode in this level
+		bool _scoreCheckPending = false;		// Server: a script changed a score, see ProcessScriptCommand()
+		std::int64_t _teamScoreChanges[MaxTeamCount];	// Server: what scripts added to the scores of the teams in this round
 		std::uint32_t _teamKills[MaxTeamCount];		// Server: per-team kill count credited at kill time (team score in TeamBattle; independent of current membership so switching teams can't transfer a score)
 		SmallVector<CtfClientFlag, 0> _ctfFlagStates; // Server + Client: per-team flag info for the HUD and carried-flag attachment
 		SmallVector<GameModes::GameModeObject, 0> _gameModeObjects;		// Server: owned by the game mode; Client: mirrored
@@ -1138,6 +1140,7 @@ namespace Jazz2::Multiplayer
 		void ProcessSpectateFocusCommand(const Peer& peer, StringView arg);
 		// `/admin list` and `/admin group ...` on the server
 		void ProcessAdminCommand(const Peer& peer, StringView args);
+		void ProcessMutatorsCommand(const Peer& peer, StringView args);
 		// Handles /playlist list, /playlist save and /playlist load, the rest of the command is up to the caller
 		void ProcessPlaylistCommand(const Peer& peer, StringView args);
 		// `/admin` and `/admin logout` on a client, returns `false` if the command belongs to the server
@@ -1173,6 +1176,14 @@ namespace Jazz2::Multiplayer
 		std::uint32_t ColorizeFurForTeam(std::uint32_t furColor, std::uint8_t team, std::uint8_t modeFlags = 0) const;
 		void RecolorRemoteActor(std::uint32_t actorId, std::uint32_t furColor, std::uint8_t team, std::uint8_t modeFlags = 0);
 		std::uint32_t GetTeamScore(std::uint8_t team) override;
+		/** @brief Returns the score a team has by the rules of the game mode, without what scripts changed of it */
+		std::uint32_t GetTeamScoreOfMode(std::uint8_t team);
+#if defined(WITH_ANGELSCRIPT)
+		/** @brief Runs a chat command of JJ2+ of a script on the server, returns `false` if it isn't supported */
+		bool ProcessScriptCommand(StringView command, StringView argument);
+		/** @brief Shows the base of a team and its flag as a script has them and moves @p pos there, returns `true` if the base was replaced by something else */
+		bool ApplyTeamBaseOfScript(std::uint8_t team, Vector2f& pos, Actors::ActorBase* baseActor, Actors::ActorBase* flagActor, bool isFlagAtBase);
+#endif
 
 		/** @brief Sends the mode fields of @ref MpPlayerState of the player to all peers */
 		void BroadcastPlayerModeState(Actors::Multiplayer::MpPlayer* mpPlayer);

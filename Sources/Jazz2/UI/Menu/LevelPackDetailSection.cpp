@@ -184,6 +184,12 @@ namespace Jazz2::UI::Menu
 			// TRANSLATORS: Details of a level pack
 			details = details + ", "_s + _fn("{} episode", "{} episodes", episodeCount, episodeCount);
 		}
+		std::int32_t mutatorCount = std::int32_t(_pack->GetMutatorCount());
+		if (mutatorCount > 0) {
+			// TRANSLATORS: Details of a level pack, mutators are scripts a server can run in any level
+			String mutators = _fn("{} mutator", "{} mutators", mutatorCount, mutatorCount);
+			details = (levelCount > 0 ? String(details + ", "_s + mutators) : mutators);
+		}
 		details = details + ", "_s + _f("{:.1f} MB", double(_pack->GetTotalSize()) / (1024.0 * 1024.0));
 		_root->DrawStringShadow(LevelPacksSection::FitText(_root, details, 0.7f, textWidth), charOffset, textX, lineY,
 			IMenuContainer::FontLayer, Alignment::Left, Colorf(0.46f, 0.46f, 0.46f, 0.5f), 0.7f);

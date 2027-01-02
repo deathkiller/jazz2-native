@@ -52,12 +52,11 @@ namespace Jazz2
 		class WaterRenderer;
 	}
 
-#if defined(WITH_ANGELSCRIPT)
 	namespace Scripting
 	{
 		class LevelScriptLoader;
+		struct ScriptMutator;
 	}
-#endif
 
 	namespace UI
 	{
@@ -293,8 +292,20 @@ namespace Jazz2
 		void HandlePlayerCoins(Actors::Player* player, std::int32_t prevCount, std::int32_t newCount) override;
 		void HandlePlayerGems(Actors::Player* player, std::uint8_t gemType, std::int32_t prevCount, std::int32_t newCount) override;
 		bool HandlePlayerFire(Actors::Player* player, WeaponType weaponType) override;
+		bool HandleShotHitWall(Actors::Weapons::ShotBase* shot, const AABBf& box) override;
 		const WeaponDefinition& GetWeaponDefinition(WeaponType weaponType) const override;
 		bool IsStockWeapon(WeaponType weaponType) const override;
+		bool IsScriptedWeapon(WeaponType weaponType) const override;
+		/** @brief Returns `true` if the administration of the server takes all of the input now */
+		bool IsInputTaken() const {
+#if defined(WITH_ADMIN_PANEL)
+			return _wasInputTaken;
+#else
+			return false;
+#endif
+		}
+		/** @brief Returns `true` if a local player controlled by the keyboard is writing in the chat or in a window of the administration */
+		bool IsPlayerWriting(const Actors::Player* player) const;
 		/** @brief Returns what the level makes of a weapon, which a script may change, `nullptr` for no weapon */
 		WeaponDefinition* GetWritableWeaponDefinition(WeaponType weaponType);
 		const WeaponsDescription& GetWeapons() const override {
@@ -571,6 +582,9 @@ namespace Jazz2
 		WaterInteraction _waterInteraction;
 		// How the ambient lighting goes with the water, see Rendering::PlayerViewport
 		Formats::LevelSettingsChunk::WaterLighting _waterLighting;
+		// Whether a level with water is shown in full light with WaterLighting::None, set only with a script made for JJ2+,
+		// other levels keep their ambient lighting
+		bool _waterFullLight;
 		Vector4f _defaultAmbientLight;
 #if defined(WITH_AUDIO)
 		std::unique_ptr<AudioStreamPlayer> _music;
@@ -704,7 +718,13 @@ namespace Jazz2
 		 * being edited.
 		 */
 		virtual void LoadLevelScripts(StringView fullPath);
-		/** @brief Loads the scripts of the level, with @p scriptText read in place of the `.j2as` file if it's not empty */
+		/** @brief Adds scripts that run next to the one of the level, also if the level has none */
+		virtual void CollectMutators(SmallVectorImpl<Scripting::ScriptMutator>& mutators);
+		/**
+		 * @brief Loads the scripts of the level, with @p scriptText read in place of the `.j2as` file if it's not empty
+		 *
+		 * With an empty path of the level file, only the mutators are loaded, see @ref CollectMutators().
+		 */
 		void LoadLevelScripts(StringView fullPath, StringView scriptText);
 		/** @brief Applies the settings of the level that its properties have no room for, the water and the rules */
 		void ApplyLevelSettings(const Formats::LevelSettingsChunk::Settings& settings);

@@ -233,6 +233,10 @@ namespace Jazz2::Editor
 		return IsBusy();
 	}
 
+	void EditorTool::OnBeginFrame()
+	{
+	}
+
 	void EditorTool::DrawOverlay(Painter& painter, const ToolPointer& hover, bool hoverValid)
 	{
 		if (hoverValid) {

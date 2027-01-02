@@ -44,11 +44,12 @@
 #include <stdint.h>
 #endif
 
-// WebAssembly can't call a function through a pointer of a different type, so native calls go
-// through thunks generated from the exact C++ type of each registered function. DJGPP (MS-DOS)
-// has no native calling convention support of its own, so it uses them too. It can also be
-// enabled on other platforms by defining AS_NATIVE_THUNKS.
-#if !defined(AS_NATIVE_THUNKS) && (defined(__EMSCRIPTEN__) || defined(__DJGPP__)) && !defined(AS_MAX_PORTABILITY)
+// Native calls go through thunks generated from the exact C++ type of each registered function. They need C++17, but they're
+// independent of the platform and much faster than the code for the native calling conventions, which goes through the types
+// of all arguments in each call. WebAssembly can't even call a function through a pointer of a different type.
+// AS_SUPPRESS_NATIVE_THUNKS turns them off, platforms without native calls have only the generic calling convention then. It has
+// to be defined for the library and for everything that includes this file, as in as_config.h.
+#if !defined(AS_NATIVE_THUNKS) && !defined(AS_SUPPRESS_NATIVE_THUNKS) && !defined(AS_MAX_PORTABILITY)
  #define AS_NATIVE_THUNKS
 #endif
 
@@ -214,6 +215,10 @@ enum asEEngineProp
 	asEP_USING_KEYWORD                      = 43,
 	// Death™: every script function is aborted at its start, can be set from another thread as Abort() can be called
 	asEP_ABORT_EXECUTION                    = 44,
+	// Death™: `ns::name` is looked for in the parent namespaces too if `ns` exists but has no such name, as older versions did
+	asEP_EXPLICIT_NAMESPACE_FALLBACK        = 45,
+	// Death™: a const object can be passed to a parameter `T&` or `T &inout` and `&`, `|` and `^` convert a float to an integer, as in older versions
+	asEP_OLDER_CONVERSIONS                  = 46,
 
 	asEP_LAST_PROPERTY
 };
@@ -505,7 +510,7 @@ struct asSFuncPtr
 			ptr.dummy[n] = 0;
 		flag = f;
 #ifdef AS_NATIVE_THUNKS
-		thunk = 0;
+		thunk = nullptr;
 		thunkArgCount = 0;
 #endif
 	}
@@ -1498,7 +1503,7 @@ namespace asNativeThunk
 
 		Offsets(const asSNativeCall &c) : ptr(c.argOffsets)
 		{
-			if( ptr == 0 )
+			if( ptr == nullptr )
 			{
 				const asWORD sizes[] = { StackSize<A>()..., 0 };
 				const asUINT count = asUINT(sizeof...(A));
@@ -1538,7 +1543,15 @@ namespace asNativeThunk
 				if( offset == 0xFFFF )
 					return static_cast<T>(c.argObj);
 				T value;
-				memcpy(&value, c.args + offset, sizeof(T));
+				if( offset & 0x8000 )
+				{
+					// Registered value type that is a pointer in C++
+					const T *ref;
+					memcpy(&ref, c.args + (offset & 0x7FFF), sizeof(ref));
+					value = *ref;
+				}
+				else
+					memcpy(&value, c.args + offset, sizeof(T));
 				return value;
 			}
 			else

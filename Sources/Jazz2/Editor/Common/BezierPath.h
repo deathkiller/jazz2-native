@@ -53,6 +53,14 @@ namespace Jazz2::Editor
 		/** @brief Finds the point of an outline nearest to a position, returns its distance, or a negative value without edges */
 		float FindNearest(ArrayView<const TerrainNode> nodes, bool closed, Vector2f position, std::int32_t& edge, float& t);
 
+		/**
+		 * @brief Makes a closed outline of curves near points, as far from them as a tolerance at most
+		 *
+		 * The points go around it, more of them than there should be nodes. Nodes are where the outline turns sharply, and
+		 * where a single curve wouldn't be near enough to all of the points.
+		 */
+		void Fit(ArrayView<const Vector2f> points, float tolerance, SmallVectorImpl<TerrainNode>& nodes);
+
 		/** @brief Adds a node onto an edge without changing the outline, returns its index */
 		std::int32_t InsertNode(SmallVectorImpl<TerrainNode>& nodes, std::int32_t edge, float t);
 		/** @brief Moves a handle of a node, relative to it, the other one follows it as the kind of the node wants it */

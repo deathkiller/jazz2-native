@@ -188,6 +188,15 @@ namespace Jazz2::LevelPacks
 		return size;
 	}
 
+	std::uint32_t LevelPackManifest::GetMutatorCount() const
+	{
+		std::uint32_t count = 0;
+		for (const LevelPackFile& file : Files) {
+			count += (file.Name.hasSuffix(".mut"_s) ? 1 : 0);
+		}
+		return count;
+	}
+
 	const LevelPackFile* LevelPackManifest::FindFile(StringView name) const
 	{
 		for (const LevelPackFile& file : Files) {

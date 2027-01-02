@@ -51,7 +51,7 @@ namespace Jazz2
 	*/
 	struct WeaponOptions
 	{
-		/** @brief How many times as much ammo a pickup gives, the ammo shown is divided by it */
+		/** @brief How many shots a round of ammo is enough for, for @ref WeaponStyle::Popcorn how many ticks of firing */
 		std::int32_t Multiplier;
 		/** @brief Most ammo a player can have, -1 for the default */
 		std::int32_t Maximum;
@@ -89,8 +89,10 @@ namespace Jazz2
 		/** @brief Returns the options of a weapon of the game */
 		static WeaponOptions MakeDefault(WeaponType weaponType);
 
-		/** @brief Returns the most ammo a player can have, in whole rounds before @ref Multiplier */
+		/** @brief Returns the most ammo a player can have, in whole rounds */
 		std::int32_t GetMaximumAmmo() const;
+		/** @brief Returns the ammo spent by a shot that would cost @p cost without @ref Multiplier, in 1/256 of a round */
+		std::uint16_t GetAmmoCost(std::int32_t cost = 256) const;
 
 		bool operator==(const WeaponOptions& other) const;
 		bool operator!=(const WeaponOptions& other) const {

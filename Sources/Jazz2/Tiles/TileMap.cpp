@@ -437,14 +437,15 @@ namespace Jazz2::Tiles
 					const Vector2i textureSize = GetLayerTextureSize(layer);
 					layer.TextureOffset.Y = std::fmod(layer.TextureOffset.Y + layer.Description.AutoSpeedY * timeMult, float(textureSize.Y));
 				}
-			} else if (layer.Description.RendererType == LayerRendererType::Wave) {
+			}
+			if (layer.Description.RendererType == LayerRendererType::Wave) {
 				// How far the waves of a wave have moved, in periods: the speed (the blue of the color, a signed byte) is 1/1024
 				// of a period each 70th of a second, measured in the original, whatever the wavelength
 				std::int8_t speed = std::int8_t(std::uint8_t(layer.Description.Color.Z * 255.0f + 0.5f));
 				if (speed != 0) {
 					constexpr float PeriodsPerFrame = 70.0f / (1024.0f * FrameTimer::FramesPerSecond);
-					float phase = std::fmod(layer.TextureOffset.X + float(speed) * PeriodsPerFrame * timeMult, 1.0f);
-					layer.TextureOffset.X = (phase < 0.0f ? phase + 1.0f : phase);
+					float phase = std::fmod(layer.WavePhase + float(speed) * PeriodsPerFrame * timeMult, 1.0f);
+					layer.WavePhase = (phase < 0.0f ? phase + 1.0f : phase);
 				}
 			} else if (layer.Description.RendererType == LayerRendererType::TileMenu) {
 				// How far a tile menu has turned (X) and zoomed (Y), at its own pace - JJ2+ turns it as fast whatever the auto
@@ -1600,7 +1601,7 @@ namespace Jazz2::Tiles
 			layerColor = ResolveTintColor(Vector4f(layer.Description.Color.X, 0.0f, 0.0f, 1.0f));
 			layerColor.W = layer.Description.Color.W;
 		} else if (rendererType == LayerRendererType::PaletteShift || rendererType == LayerRendererType::AlphaMap ||
-			rendererType == LayerRendererType::PaletteMapping) {
+			rendererType == LayerRendererType::PaletteMapping || rendererType == LayerRendererType::SingleHue) {
 			// A row of the palette of the layer's own (shifted, one color of it by the index, or an additional palette) by
 			// the red of the layer's color, so the tiles are drawn as any other through it; the alpha is the opacity of the
 			// layer, tiles in true color stay as they are
@@ -2693,7 +2694,7 @@ namespace Jazz2::Tiles
 
 		// How far the texture is moved, in its pixels
 		Vector2f shift;
-		if (type == LayerRendererType::Wave) {
+		if (type == LayerRendererType::Wave && !isInner) {
 			// The texture is where the tiles of the layer would be, it repeats from its tile (0, 0) as they do, measured in
 			// the original - the tile walk of DrawLayer() draws the tile with the coordinate xt at x1, whole pixels unless the
 			// viewport is unaligned
@@ -3970,6 +3971,7 @@ namespace Jazz2::Tiles
 		tileSetPart.Data = Death::move(data);
 		tileSetPart.Offset = offset;
 		tileSetPart.Count = count;
+		tileSetPart.AddedByScript = true;
 		tileSetPart.PaletteRemapping = CopyPalette(paletteRemapping);
 		tileSetPart.TrueColorPalette = CopyPalette(trueColorPalette);
 		return true;
@@ -4471,17 +4473,75 @@ namespace Jazz2::Tiles
 	{
 		ReleaseLayerPalettes(true);
 		_additionalPalettes.clear();
+		_additionalPaletteNames.clear();
 		for (const Formats::PaletteRecord& palette : palettes) {
 			auto colors = std::make_unique<std::uint32_t[]>(Formats::LevelFile::ColorsPerPalette);
 			std::memcpy(colors.get(), palette.Colors, Formats::LevelFile::ColorsPerPalette * sizeof(std::uint32_t));
 			_additionalPalettes.push_back(Death::move(colors));
+			_additionalPaletteNames.push_back(palette.Name);
 		}
+	}
+
+	std::int32_t TileMap::GetAdditionalPaletteCount() const
+	{
+		return std::int32_t(_additionalPalettes.size());
+	}
+
+	std::int32_t TileMap::FindAdditionalPalette(StringView name) const
+	{
+		// The last one of a name, as MLLE has it
+		for (std::int32_t i = std::int32_t(_additionalPaletteNames.size()) - 1; i >= 0; i--) {
+			if (_additionalPaletteNames[i] == name) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	void TileMap::SetMappingPalette(std::uint8_t index, const std::uint32_t* colors)
+	{
+		if (index >= _mappingPalettes.size()) {
+			_mappingPalettes.resize(index + 1);
+		}
+		auto& palette = _mappingPalettes[index];
+		if (palette == nullptr) {
+			palette = std::make_unique<std::uint32_t[]>(Formats::LevelFile::ColorsPerPalette);
+		} else if (std::memcmp(palette.get(), colors, Formats::LevelFile::ColorsPerPalette * sizeof(std::uint32_t)) == 0) {
+			return;
+		}
+		std::memcpy(palette.get(), colors, Formats::LevelFile::ColorsPerPalette * sizeof(std::uint32_t));
+
+		// Its rows are made again with the new colors once something is drawn through them
+		for (std::size_t i = 0; i < _layerPaletteRows.size(); ) {
+			const LayerPaletteRow& row = _layerPaletteRows[i];
+			if (row.Type == LayerRendererType::PaletteMapping && row.Param == index) {
+				ContentResolver::Get().ReleasePaletteOffset(row.PaletteOffset);
+				_layerPaletteRows.eraseUnordered(i);
+			} else {
+				i++;
+			}
+		}
+		// So are textures of the layers drawn in them
+		for (auto& layer : _layers) {
+			if (layer.Description.TextureMapping == index + 1) {
+				_texturedPaletteRevision = UINT32_MAX;
+				break;
+			}
+		}
+	}
+
+	const std::uint32_t* TileMap::GetMappingPalette(std::uint8_t index) const
+	{
+		if (index < _mappingPalettes.size() && _mappingPalettes[index] != nullptr) {
+			return _mappingPalettes[index].get();
+		}
+		return (index < _additionalPalettes.size() ? _additionalPalettes[index].get() : nullptr);
 	}
 
 	std::int32_t TileMap::AcquireLayerPalette(LayerRendererType type, std::uint8_t param, bool premultiplied)
 	{
 		if ((type == LayerRendererType::PaletteShift && param == 0 && !premultiplied) ||
-			(type == LayerRendererType::PaletteMapping && param >= _additionalPalettes.size())) {
+			(type == LayerRendererType::PaletteMapping && GetMappingPalette(param) == nullptr)) {
 			return 0;
 		}
 
@@ -4499,7 +4559,8 @@ namespace Jazz2::Tiles
 		std::int32_t paletteOffset;
 		switch (type) {
 			case LayerRendererType::AlphaMap: paletteOffset = resolver.AcquireAlphaMapPaletteOffset(param, premultiplied); break;
-			case LayerRendererType::PaletteMapping: paletteOffset = resolver.AcquireFixedPaletteOffset(_additionalPalettes[param].get(), premultiplied); break;
+			case LayerRendererType::SingleHue: paletteOffset = resolver.AcquireSingleHuePaletteOffset(param); break;
+			case LayerRendererType::PaletteMapping: paletteOffset = resolver.AcquireFixedPaletteOffset(GetMappingPalette(param), premultiplied); break;
 			default: paletteOffset = resolver.AcquireShiftedPaletteOffset(param, premultiplied); break;
 		}
 		if (paletteOffset < 0) {
@@ -4717,14 +4778,15 @@ namespace Jazz2::Tiles
 		return 1;
 	}
 
-	Array<StringView> TileMap::GetUsedTileSetPaths() const
+	Array<StringView> TileMap::GetUsedTileSetPaths(bool ofLevelOnly) const
 	{
 		Array<StringView> result;
 		arrayReserve(result, _tileSets.size());
 
 		for (const auto& tileSetPart : _tileSets) {
 			// A tile set stored in the level has only a name, a file of the same name would be the wrong one
-			if (tileSetPart.Data != nullptr && !tileSetPart.Embedded && !tileSetPart.Data->FilePath.empty()) {
+			if (tileSetPart.Data != nullptr && !tileSetPart.Embedded && !tileSetPart.Data->FilePath.empty() &&
+				!(ofLevelOnly && tileSetPart.AddedByScript)) {
 				arrayAppend(result, tileSetPart.Data->FilePath);
 			}
 		}
@@ -5573,11 +5635,7 @@ namespace Jazz2::Tiles
 		}
 		bool changed = false;
 		for (TileMapLayer& layer : _layers) {
-			std::size_t count = layer.Layout.size();
-			for (std::size_t i = 0; i < count; i++) {
-				if (layer.Layout.TileIDAt(i) != tileId) {
-					continue;
-				}
+			layer.Layout.ForEachTile(std::uint16_t(tileId), [&](std::size_t i) {
 				LayerTile tile = layer.Layout[i];
 				LayerTileFlags flags = (heat ? (tile.Flags | LayerTileFlags::Heat) : (tile.Flags & ~LayerTileFlags::Heat));
 				if (tile.Alpha != alpha || tile.Flags != flags) {
@@ -5586,7 +5644,7 @@ namespace Jazz2::Tiles
 					layer.Layout.Set(i, tile);
 					changed = true;
 				}
-			}
+			});
 		}
 		// The caches of the windows compare only the IDs of the tiles
 		if (changed) {
@@ -6772,9 +6830,9 @@ namespace Jazz2::Tiles
 				// the palette, the gradient is near enough linear for the colors to fade as the entries would
 				Vector4f entry = ResolveTintColor(Vector4f(207.0f / 255.0f, 0.0f, 0.0f, 1.0f));
 				horizonColor = Vector4f(entry.X, entry.Y, entry.Z, horizonColor.W);
-			} else if (layer.Description.TextureMapping > 0 && layer.Description.TextureMapping <= _additionalPalettes.size()) {
+			} else if (const std::uint32_t* mapping = (layer.Description.TextureMapping > 0 ? GetMappingPalette(std::uint8_t(layer.Description.TextureMapping - 1)) : nullptr)) {
 				// Mapped the same way, towards the entry 207 of the mapping
-				std::uint32_t entry = _additionalPalettes[layer.Description.TextureMapping - 1][207];
+				std::uint32_t entry = mapping[207];
 				horizonColor = Vector4f((entry & 0xFF) / 255.0f, ((entry >> 8) & 0xFF) / 255.0f, ((entry >> 16) & 0xFF) / 255.0f, horizonColor.W);
 			}
 			horizonUniform->SetFloatVector(horizonColor.Data());
@@ -6788,7 +6846,7 @@ namespace Jazz2::Tiles
 				wavelengthY != 0 ? layer.Description.TextureFadePosition.Y * 128.0f : 0.0f,
 				1.0f / float(wavelengthX + 1), 1.0f / float(wavelengthY + 1));
 			// The vertical waves move the other way with the distortion angle (see OnUpdate())
-			float phase = layer.TextureOffset.X;
+			float phase = layer.WavePhase;
 			bool distortionAngle = ((layer.Description.TextureFlags & Formats::TexturedLayerParams::DistortionAngle) != 0);
 			command->GetMaterial().Uniform("uWavePhase")->SetFloatValue(phase, distortionAngle ? -phase : phase);
 		}

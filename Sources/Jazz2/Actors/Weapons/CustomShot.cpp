@@ -315,6 +315,9 @@ namespace Jazz2::Actors::Weapons
 		if (_ricochetWait > 0.0f) {
 			_ricochetWait -= timeMult;
 		}
+		if (_lastRicochetTimeLeft > 0.0f) {
+			_lastRicochetTimeLeft -= timeMult;
+		}
 
 		std::int32_t n = GetMovementSubstepCount(timeMult);
 		WeaponType blocksAs = (_options.DestroysBlocksAs != WeaponType::Unknown ? _options.DestroysBlocksAs : _slot);
@@ -385,6 +388,9 @@ namespace Jazz2::Actors::Weapons
 			return;
 		}
 
+		if (_levelHandler->HandleShotHitWall(this, GetStepBox(step))) {
+			return;
+		}
 		if (_bouncesLeft <= 0) {
 			OnHitWall(timeMult);
 			return;

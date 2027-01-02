@@ -440,7 +440,7 @@ the chosen language, and <b>Import .po</b> reads one back.
 
 <b>Weapons</b> in the <b>Level</b> menu shows the ten weapons of the level, each of them is:
 
--   <b>Original weapon</b>, maybe with other ammo options: the most ammo (with a multiplier of what a pickup gives),
+-   <b>Original weapon</b>, maybe with other ammo options: the most ammo (with a multiplier of how long it lasts),
     ammo at the start or full at every start, infinite ammo, whether it's allowed or can be powered up, whether gun
     crates give it and birds fire it, whether a shield fires in its place, bubbles under water, and the gems a player hit
     by it loses in Treasure Hunt --- the options JJ2+ scripts know as `jjWEAPON`, which scripts read and change too,
@@ -458,9 +458,8 @@ the chosen language, and <b>Import .po</b> reads one back.
 
 The ammo of a weapon is counted in 1/256 of a round. A weapon of the game takes a round a shot, the toaster 50/256 and
 the thunderbolt 80/256 (40/256 powered up), a custom weapon takes what its <b>Ammo a shot</b> says, down to 1/256.
-<b>Multiplier</b> of each weapon (1 for all of them in the game) multiplies what a pickup gives and the maximum, and
-divides the ammo shown, so a weapon can fire many shots for each round shown. JJ2+ scripts and MLLE know only the
-multiplier, a script counts ammo in rounds times the multiplier.
+<b>Multiplier</b> of each weapon (1 for all of them in the game) divides what a shot takes, so a weapon can fire many
+shots for each round shown. JJ2+ scripts and MLLE know only the multiplier, they count ammo in rounds as it's shown.
 
 A custom weapon is shown firing in a firing range below its pages, held for most of a second, with walls and a target;
 the player, the character chosen in the <b>Play</b> menu, and the target are moved by dragging them. The sound of firing is played by the button next to it. <b>Try It</b> plays the level from
@@ -751,8 +750,8 @@ solid, and lets you override it:
 makes it the brush. <b>Save Copy of All Layers</b> keeps a copy of all layers with events, such as a warp pair or a
 base for Capture the Flag.
 
-Rules and prefabs are stored in `Tilesets/<name>.rules`. The game includes rules for `castle1`, `diam1` and `jungle2`, and
-@ref editor-terrain-materials "terrain materials" for most of the original tile sets.
+Rules and prefabs are stored in `Tilesets/<name>.rules`, see @ref editor-terrain-format. The game includes rules for `castle1`,
+`diam1` and `jungle2`, and @ref editor-terrain-materials "terrain materials" for most of the original tile sets.
 
 @subsection editor-terrain-shapes Terrain tool
 
@@ -761,6 +760,7 @@ the graphics and the collision follow the outline exactly, with no seams between
 so the ground can be reshaped at any time.
 
 -   <b>Drawing</b> --- click for a corner, drag for a curve. Click the first point, or use the right button, to finish.
+    While there are too few points for that, as after a click by mistake, the right button cancels it.
     <kbd>Ctrl</kbd> snaps to tile corners, <kbd>Shift</kbd> draws edges and curves straight or at 45 degrees,
     <kbd>Backspace</kbd> takes the last point back. <b>Rectangle</b> and <b>Ellipse</b> in the toolbar drag a whole shape at
     once, with <kbd>Shift</kbd> a square and a circle.
@@ -775,6 +775,12 @@ so the ground can be reshaped at any time.
 -   <b>Round</b> --- drag a corner to make it round.
 -   <b>Slice</b> --- drag a line across terrain to make separate shapes of its parts. <kbd>Shift</kbd> keeps it straight or
     at 45 degrees.
+-   <b>Erase</b> --- drag a round brush over terrain to take it away, as if its way was cut out. <b>Brush</b> tells how many
+    pixels wide it is. What is left in more pieces is a shape each, and the outline stays one of curves that can be changed.
+    Ground laid by hand isn't erased, unless it's made into terrain first.
+-   <b>Fit to Tiles</b> --- puts points where the tiles of the tile set fit along the edges, as the surface a few pixels
+    below the top of its tiles, for new shapes, cutouts, and points and shapes that are moved. Straight edges then need only
+    a few new tiles with any <b>Detail</b>, however long they are.
 -   The right button opens the menu of a shape: it can be <b>joined</b> with the others it touches, <b>cut out</b> of them,
     brought to front or duplicated, and an edge can have the graphics of a surface, a wall or a ceiling, or none.
 -   <b>Bumps</b> make the top of the ground and ceilings uneven by so many pixels, <b>Decorations</b> put plants and other
@@ -785,15 +791,27 @@ so the ground can be reshaped at any time.
 -   <b>Detail</b> --- how exactly the terrain follows its outline, so how many tiles it needs. <em>Full</em> follows it to a
     pixel. With less of it, the outline crosses the borders of tiles only every 2 (<em>High</em>), 4 (<em>Medium</em>),
     8 (<em>Low</em>) or 16 (<em>Lowest</em>) pixels and goes straight between them, and tiles that are nearly the same are
-    shared. <b>Use for All Terrain</b> in its menu draws all shapes of the level again with the chosen one.
+    shared. With <em>Low</em> and <em>Lowest</em>, cracks and gems of the inside aren't right beside the edges, each of them
+    would need tiles of its own there. With <em>Lowest</em>, straight edges also move to where the tiles of the tile set fit,
+    by up to half a tile, and all slopes have the same piece of the surface, so a platform or a wall needs hardly any new
+    tiles. What is right at ground that's there stays at it. <b>Use for All Terrain</b> in its menu draws all shapes of the
+    level again with the chosen one.
+-   While something is drawn or dragged, the terrain is shown as it will be, also from far away, and beside the pointer is
+    how many more tiles the level would have then, or how many fewer.
 -   Shapes of the same material join where they overlap. A tile edited by hand since is left alone.
 -   Terrain goes on from ground laid by hand. Points snap to its edges if they're near, and the <b>Automatic</b> material
-    is the one of the ground beside the new shape. Tiles that ended there, as the end of a platform or a wall, are drawn as
-    a part of the terrain, also those that only look like the ground and have no mask. Under other things that stand there,
+    is the one of the ground beside the new shape. Where a shape touches ground of its material, both are one: the surface
+    goes on from one to the other, corners are where they belong, and nothing of the old edge is left inside. Only the tiles
+    with something of such an edge are drawn again, the others stay as they are, also inside of the shape, and all of them
+    come back once the shape is gone. A gap of up to 8 pixels between them is closed. Under other things that stand there,
     as blocks, the surface goes on.
 -   <b>Existing Tiles</b> makes no tiles, it lays the ones of the tile set whose masks follow the outline the closest.
 
-<b>Make Terrain from Selection</b> (<b>Edit</b> menu) traces the top of the selected ground, so it can be reshaped.
+<b>Make Terrain from Selection</b> (<b>Edit</b> menu) makes shapes of the selected ground, so it can be reshaped by its whole
+outline --- its surface, walls, ceilings and holes. The level looks as before, tiles are drawn again only near what is
+changed. Edges without any graphics of an edge stay without them, the menu of an edge can give it some. The shapes have the
+material most of the ground is of, or the one that's chosen. Anything else that's selected, as pillars and windows, stays as
+it is. With a material chosen whose ground isn't there at all, everything solid is taken.
 
 Shapes are saved with the level, so they can still be changed when it's opened again. An exported level has only the
 finished tiles, without the shapes, so keep the saved level to change its terrain later.
@@ -811,6 +829,10 @@ automatically by how other levels use the tile set, the same levels the Smart Br
 tiles, so the ends of islands are found even if no level uses them. What these levels have in the ground here and there is
 at random places of it, and what they have on it are its decorations, except for signs, poles to swing on, and what is only
 a part of something larger.
+
+Kinds of ground that only touch each other, as rock and the castle built on it, are a material each, and so are kinds of
+surfaces on the same ground, as with a little snow and with a lot of it. <b>Automatic</b> takes the one that's laid beside what
+is drawn, and the nearest surface decides between those of the same ground.
 
 What is along an edge is turned with it where it leans, so it's as thick on a slope as on flat ground and nothing on it is
 stretched. Where two parts meet, their colors are mixed into the nearest one the ground has, as wide as <b>Blending</b> says,
@@ -844,29 +866,136 @@ tiles laid by hand that look as such a wall, if its material has one. <b>Automat
 If a tile set has a tile twice, once with a background painted into it, the one that is transparent there is taken, so
 the terrain fits any background.
 
-Materials are stored in the same file as the terrain rules. With `"onlyMaterials": true` in it none are looked for besides
-those made by hand, as for the tile sets the game has materials for. The file can have more than the window shows, what
-isn't changed there stays as it is:
+Materials are stored in the same file as the terrain rules, see @ref editor-terrain-format. The file can have more than the
+window shows, what isn't changed there stays as it is.
 
-Property | Description
---- | ---
-`"innerCorners"` | Four tiles of the ground where a surface runs into a wall on its left and on its right, and the same for a ceiling, 0 for none. They're there if the surface is flat and the wall upright, otherwise one of both ends where it's seen the least. With `"row": 1` they're a tile lower. `"upper"` has the two tiles above those of the surface, if what grows on it goes over the wall
-`"lowerCorners"` | Tiles below the left and the right end of the surface, if it goes on in them
-`"outline"` | Width of a shade along edges without any tiles, up to 12 pixels, so bricks or a roof can be just cut off there
-`"around": true` | Walls without tiles of their own have those of the surface, turned to them
-`"animations"` | Tiles that are animated, each with its frames as `"tiles"`, the first one is that of the material, and `"speed"` in frames per second. A whole tile of the terrain becomes an animated one, which is added to the level if it isn't there
-`"chance"` | Of a decoration, how many of its places in percent it's really at
+@subsection editor-terrain-format Format of rules files
 
-And for the tiles along a side (`"top"`, `"bottom"`, `"left"` and `"right"`):
+Everything the editor keeps for a tile set is in `Tilesets/<name>.rules`, a JSON file looked for in the user content first and
+then in the content of the game. Changes are saved into the user content, and the previous file is kept as `.rules.bak`.
+Comments and trailing commas are allowed in a file written by hand, but they're gone once the editor saves it. A value of
+another type than expected is left out, and a file that can't be read is never written over. All of the parts are optional:
 
-Property | Description
---- | ---
-`"depth"` | Pixels below the edge that are always drawn, on slopes too, as the shadow under a slab
-`"straight": true` | They're only along edges that don't lean
-`"turned": true` | They end with the tiles of the corners, which are turned with the edge as well, and don't get thinner where it turns into a wall, as with a pipe
-`"fitted": true` | Whole groups of them are between the corners of the edge, so each part of it begins and ends as they do, as hills of grass and slabs of rock
-`"clipped": true` | What sticks out of the edge isn't drawn
+-   @cpp "terrains" @ce : @m_span{m-label m-success m-flat} array @m_endspan Terrain rules, the tiles chosen for ground by its neighbors
+-   @cpp "slopes" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Tiles tagged as slopes, or excluded from ground
+-   @cpp "prefabs" @ce : @m_span{m-label m-success m-flat} array @m_endspan Stamps with a name
+-   @cpp "materials" @ce : @m_span{m-label m-success m-flat} array @m_endspan What terrain is drawn with
+-   @cpp "onlyMaterials" @ce : @m_span{m-label m-default m-flat} bool @m_endspan No other materials are looked for besides these, as for the tile sets the game has materials for
 
+For example, with everything but prefabs:
+
+@code{.json}
+{
+	"terrains": [
+		{
+			"name": "Ground",
+			"patterns": {
+				"24": [6, 5, 4],
+				"64": [80, 332, {"i": 332, "f": 1}],
+				"255": [13, 15, 14]
+			}
+		}
+	],
+	"slopes": {
+		"120": {"l": 0, "r": 32},
+		"121": {"x": true}
+	},
+	"onlyMaterials": true,
+	"materials": [
+		{
+			"name": "Grass",
+			"fill": {"w": 1, "h": 1, "tiles": [120]},
+			"variations": [
+				{"w": 1, "h": 1, "chance": 9, "tiles": [46]}
+			],
+			"top": {"n": 4, "r": 2, "o": 26, "random": 1, "tiles": [70, 73, 74, 75, 80, 83, 84, 85]},
+			"left": {"n": 2, "r": 1, "tiles": [40, 50]},
+			"corners": {"tiles": [190, 193, 210, 213]}
+		}
+	]
+}
+@endcode
+
+<b>A tile</b> is just its index in the tile set, 0 is the empty tile. If more has to be known about it, it's an object:
+
+-   @cpp "i" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Index of the tile
+-   @cpp "f" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan How it's flipped: **1** horizontally, **2** vertically, **3** both (default is **0**)
+-   @cpp "s" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Name of another tile set it's of, the index is the one in that tile set; the tile is used only in levels that have the tile set too
+
+<b>A terrain</b> in @cpp "terrains" @ce contains:
+
+-   @cpp "name" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Name of the terrain (default is @cpp "Ground" @ce)
+-   @cpp "patterns" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Tiles by what is solid around a cell, each is an array of tiles that alternate by the position of the cell
+
+The name of a pattern is the sum of the numbers of the neighbors that are solid. A corner counts only if both sides beside it
+are solid too, so there are 47 of them --- `0` is a single tile with nothing around it, `24` the middle of a platform a tile
+thick, `248` the surface of the ground and `255` its inside:
+
+1 | 2 | 4
+--- | --- | ---
+8 | the cell | 16
+32 | 64 | 128
+
+<b>A slope</b> in @cpp "slopes" @ce is named by the index of its tile, and contains:
+
+-   @cpp "l" @ce, @cpp "r" @ce : @m_span{m-label m-warning m-flat} number @m_endspan Heights of the surface at the left and at the right edge, from 0 to 32 pixels above the bottom of the tile
+-   @cpp "x" @ce : @m_span{m-label m-default m-flat} bool @m_endspan The tile is never taken as ground, in place of the heights
+
+<b>A material</b> in @cpp "materials" @ce contains the following. Everything apart from @cpp "fill" @ce can be left out, and
+every width, height, @cpp "n" @ce and @cpp "r" @ce is in tiles and **1** by default. Tiles are listed row by row.
+
+-   @cpp "name" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Name of the material
+-   @cpp "fill" @ce : @m_span{m-label m-primary m-flat} object @m_endspan The inside, which repeats
+    -   @cpp "w" @ce, @cpp "h" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Its size, up to 8
+    -   @cpp "tiles" @ce : @m_span{m-label m-success m-flat} array @m_endspan Its tiles, as in all of the parts below
+-   @cpp "variations" @ce : @m_span{m-label m-success m-flat} array @m_endspan Other tiles of the inside at random places, up to 32
+    -   @cpp "w" @ce, @cpp "h" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Size, up to 4
+    -   @cpp "chance" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan How much of the inside it takes in percent
+-   @cpp "top" @ce, @cpp "bottom" @ce, @cpp "left" @ce, @cpp "right" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Tiles along the surface, the ceiling, and the walls that face left and right
+    -   @cpp "n" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Tiles along the edge until they repeat, up to 16
+    -   @cpp "r" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Tiles from the edge into the ground, up to 3. The @cpp "n" @ce tiles right at the edge are listed first, then those deeper
+    -   @cpp "o" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Overhang, pixels of the first tiles that stick out of the edge, as grass does. It can be more than a tile
+    -   @cpp "random" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan How many tiles next to each other stay together while the others are in random order (default is **0**, all are in order)
+    -   @cpp "depth" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Pixels below the edge that are always drawn, on slopes too, as the shadow under a slab
+    -   @cpp "straight" @ce : @m_span{m-label m-default m-flat} bool @m_endspan They're only along edges that don't lean
+    -   @cpp "turned" @ce : @m_span{m-label m-default m-flat} bool @m_endspan They end with the tiles of the corners, which are turned with the edge as well, and don't get thinner where it turns into a wall, as with a pipe
+    -   @cpp "fitted" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whole groups of them are between the corners of the edge, so each part of it begins and ends as they do, as hills of grass and slabs of rock
+    -   @cpp "clipped" @ce : @m_span{m-label m-default m-flat} bool @m_endspan What sticks out of the edge isn't drawn
+-   @cpp "corners" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Four tiles where the surface and the ceiling end, as on the sides of an island: top left, top right, bottom left and bottom right, 0 for none
+-   @cpp "upperCorners" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Two tiles above the ends of the surface, if it's higher than a tile
+-   @cpp "lowerCorners" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Two tiles below the ends of the surface, if it goes on in them
+-   @cpp "innerCorners" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Four tiles of the ground where a surface runs into a wall on its left and on its right, and the same for a ceiling, 0 for none. They're there if the surface is flat and the wall upright, otherwise one of both ends where it's seen the least
+    -   @cpp "row" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan **1** if they're a tile lower
+    -   @cpp "upper" @ce : @m_span{m-label m-success m-flat} array @m_endspan Two tiles above those of the surface, if what grows on it goes over the wall
+-   @cpp "decorations" @ce : @m_span{m-label m-success m-flat} array @m_endspan Things on the surface, up to 8 of them, and up to 8 that hang from ceilings
+    -   @cpp "w" @ce, @cpp "h" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Size, up to 4
+    -   @cpp "hanging" @ce : @m_span{m-label m-default m-flat} bool @m_endspan It hangs from ceilings
+    -   @cpp "chance" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan How many of its places in percent it's really at (default is **100**)
+-   @cpp "animations" @ce : @m_span{m-label m-success m-flat} array @m_endspan Tiles that are animated, up to 16. A whole tile of the terrain becomes an animated one, which is added to the level if it isn't there
+    -   @cpp "tiles" @ce : @m_span{m-label m-success m-flat} array @m_endspan The frames, 2 to 64, the first one is the tile the material has
+    -   @cpp "speed" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Frames per second, 1 to 100 (default is **10**)
+-   @cpp "ground" @ce : @m_span{m-label m-primary m-flat} object @m_endspan Other tiles of the same ground, up to 400, so terrain goes on from ground laid by hand that has them
+    -   @cpp "sides" @ce : @m_span{m-label m-success m-flat} array @m_endspan For each of the tiles, the sides it has an edge on: the sum of **1** for the top, **2** for the bottom, **4** for the left and **8** for the right, **0** for the inside
+-   @cpp "angle" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Angle in degrees up to which an edge is a surface or a ceiling and not a wall, 10 to 80 (default is **70**)
+-   @cpp "background" @ce : @m_span{m-label m-default m-flat} bool @m_endspan It's a wall behind the player
+-   @cpp "shadow" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan How far the shadow falls on a wall behind it, up to 24 pixels
+-   @cpp "outline" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Width of a shade along edges without any tiles, up to 12 pixels, so bricks or a roof can be just cut off there
+-   @cpp "around" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Walls without tiles of their own have those of the surface, turned to them
+
+<b>A prefab</b> in @cpp "prefabs" @ce contains:
+
+-   @cpp "name" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Name of the prefab
+-   @cpp "width" @ce, @cpp "height" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Its size in tiles, up to 256
+-   @cpp "tiles" @ce : @m_span{m-label m-success m-flat} array @m_endspan All of its tiles row by row, @cpp null @ce where nothing is painted. A tile is always an object here, the name of another tile set is in @cpp "set" @ce, and @cpp "f" @ce has the modifier of the tile too: **16** for translucent, **32** for invisible, **48** for heat
+-   @cpp "layers" @ce : @m_span{m-label m-success m-flat} array @m_endspan Tiles of other layers
+    -   @cpp "o" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan How many layers further in the list of layers it is than the one the prefab is used on, negative for one before it
+    -   @cpp "tiles" @ce : @m_span{m-label m-success m-flat} array @m_endspan As many tiles as the prefab has
+-   @cpp "events" @ce : @m_span{m-label m-success m-flat} array @m_endspan Its events
+    -   @cpp "x" @ce, @cpp "y" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Position in the prefab in tiles
+    -   @cpp "type" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Type of the event
+    -   @cpp "flags" @ce, @cpp "gen" @ce, @cpp "delay" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Flags of the event, and the flags and the delay of its generator
+    -   @cpp "p" @ce : @m_span{m-label m-success m-flat} array @m_endspan Its parameters, up to 16 bytes
+-   @cpp "offgrid" @ce : @m_span{m-label m-success m-flat} array @m_endspan Its events off the grid, the same as @cpp "events" @ce with their positions in pixels
 @section editor-events Events
 
 Everything that isn't a tile --- starts, enemies, pickups, springs, warps, tile behaviors --- is an event. Events sit on

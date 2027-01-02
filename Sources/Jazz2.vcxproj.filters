@@ -1890,6 +1890,9 @@
     <ClInclude Include="Jazz2\Multiplayer\LevelCatalog.h">
       <Filter>Header Files\Jazz2\Multiplayer</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Multiplayer\MutatorCatalog.h">
+      <Filter>Header Files\Jazz2\Multiplayer</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\UI\Administration\OptionForm.h">
       <Filter>Header Files\Jazz2\UI\Administration</Filter>
     </ClInclude>
@@ -2280,6 +2283,9 @@
     <ClInclude Include="Jazz2\Editor\Shell\TileSetsDialog.h">
       <Filter>Header Files\Jazz2\Editor\Shell</Filter>
     </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Smart\GroundOutline.h">
+      <Filter>Header Files\Jazz2\Editor\Smart</Filter>
+    </ClInclude>
     <ClInclude Include="Jazz2\Editor\Smart\RulesFile.h">
       <Filter>Header Files\Jazz2\Editor\Smart</Filter>
     </ClInclude>
@@ -2605,6 +2611,9 @@
       <Filter>Header Files\Jazz2\Editor\Common</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Common\BezierRegion.h">
+      <Filter>Header Files\Jazz2\Editor\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="Jazz2\Editor\Common\StrokeOutline.h">
       <Filter>Header Files\Jazz2\Editor\Common</Filter>
     </ClInclude>
     <ClInclude Include="Jazz2\Editor\Common\EventStamp.h">
@@ -3067,6 +3076,9 @@
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Shell\TileSetsDialog.cpp">
       <Filter>Source Files\Jazz2\Editor\Shell</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Smart\GroundOutline.cpp">
+      <Filter>Source Files\Jazz2\Editor\Smart</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Smart\RulesFile.cpp">
       <Filter>Source Files\Jazz2\Editor\Smart</Filter>
@@ -4340,6 +4352,9 @@
     <ClCompile Include="Jazz2\Multiplayer\LevelCatalog.cpp">
       <Filter>Source Files\Jazz2\Multiplayer</Filter>
     </ClCompile>
+    <ClCompile Include="Jazz2\Multiplayer\MutatorCatalog.cpp">
+      <Filter>Source Files\Jazz2\Multiplayer</Filter>
+    </ClCompile>
     <ClCompile Include="Jazz2\UI\Administration\AnnouncementsPage.cpp">
       <Filter>Source Files\Jazz2\UI\Administration</Filter>
     </ClCompile>
@@ -4620,6 +4635,9 @@
       <Filter>Source Files\Jazz2\Editor\Common</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Common\BezierRegion.cpp">
+      <Filter>Source Files\Jazz2\Editor\Common</Filter>
+    </ClCompile>
+    <ClCompile Include="Jazz2\Editor\Common\StrokeOutline.cpp">
       <Filter>Source Files\Jazz2\Editor\Common</Filter>
     </ClCompile>
     <ClCompile Include="Jazz2\Editor\Common\LayerView.cpp">

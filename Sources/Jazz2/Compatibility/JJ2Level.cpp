@@ -1755,10 +1755,10 @@ namespace Jazz2::Compatibility
 		const LayerSection& look = (isLegacyOfSky ? _layers[7] : layer);
 		// The type is TEXTURE::Style of JJ2+, the textured background of the sky layer is drawn in it, a reflection of any
 		// other layer too, and any layer the MLLE stream gives a surface. JJ2+ draws one of an inner surface only where the
-		// layer is, placed as an ordinary one - any style but a wave, which is always placed so.
+		// layer is, placed as an ordinary one.
 		const bool isReflection = (hasTexturedBackground && look.TexturedBackgroundType == TexturedStyleReflection);
 		const bool isTextured = (hasTexturedBackground && (isSky || isReflection || isLegacyOfSky || layer.TextureSurface != 0));
-		const bool isInnerSurface = (isTextured && layer.TextureSurface >= 3 && look.TexturedBackgroundType != TexturedStyleWave);
+		const bool isInnerSurface = (isTextured && layer.TextureSurface >= 3);
 		const bool hasTexturedSpeeds = (isTextured && !isInnerSurface);
 		// A sky, a tunnel or a cylinder of SURFACE::FULLSCREEN is drawn in the perspective of JJ2+, and so is one of the sky
 		// layer of SURFACE::LEGACY in a level of JJ2+, which JJ2+ draws exactly as FULLSCREEN (measured), and a cylinder always

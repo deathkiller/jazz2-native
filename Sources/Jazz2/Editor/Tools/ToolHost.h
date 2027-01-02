@@ -98,6 +98,8 @@ namespace Jazz2::Editor
 
 		/** @brief Returns how a layer is shown in the view */
 		virtual LayerView GetLayerView(std::int32_t layer) = 0;
+		/** @brief Returns the part of the screen the view is seen in, between the panels */
+		virtual Rectf GetViewRect() const = 0;
 		/** @brief Shows a tile in the view before it's changed in the level */
 		virtual void PreviewTile(std::int32_t layer, std::int32_t x, std::int32_t y, const TileRef& tile) = 0;
 		/** @brief Starts showing other images by @ref PreviewImage(), those of the last time make room for them */

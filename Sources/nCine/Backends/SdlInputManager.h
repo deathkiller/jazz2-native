@@ -171,6 +171,7 @@ namespace nCine::Backends
 		bool IsJoyPresent(int joyId) const override;
 		const char *GetJoyName(int joyId) const override;
 		const JoystickGuid GetJoyGuid(int joyId) const override;
+		String GetJoyMapping(int joyId) const override;
 		int GetJoyButtonCount(int joyId) const override;
 		int GetJoyHatCount(int joyId) const override;
 		int GetJoyAxisCount(int joyId) const override;

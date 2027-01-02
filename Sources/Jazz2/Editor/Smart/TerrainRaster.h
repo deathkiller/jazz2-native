@@ -2,10 +2,12 @@
 
 #if defined(WITH_EDITOR) || defined(DOXYGEN_GENERATING_OUTPUT)
 
+#include "GroundOutline.h"
 #include "TerrainTiles.h"
 #include "../Document/TerrainShapes.h"
 #include "../../../nCine/Primitives/Rect.h"
 
+#include <cmath>
 #include <memory>
 #include <unordered_map>
 
@@ -23,11 +25,15 @@ namespace Jazz2::Editor
 		least, and the colors on both sides of the cut are mixed into the nearest ones the material has. The collision is
 		exactly the inside of the outline.
 
-		Shapes of the same material join where they overlap. Tiles that were there before are drawn where the shapes don't
-		reach, and no edge is drawn where a shape touches their collision, so terrain goes on from ground that's there. Tiles
-		of the same ground (see @ref TerrainMaterial::Ground) that ended where a shape touches them now don't end there
-		anymore, also those that only look as the ground without any collision. On something else that's there, as a block,
-		the surface goes on under it.
+		Shapes of the same material join where they overlap. Ground laid by hand of the same tiles (see
+		@ref TerrainMaterial::Ground) is joined with them too: its outline near the shapes is found (see @ref GroundOutline),
+		and its tiles that have something of an edge on them are drawn again with it where a shape touches them, so what is
+		along the edges goes on from one to the other, and nothing of them is left inside. Its other tiles stay as they are,
+		also inside of the shapes.
+
+		Any other tiles that were there before are drawn where the shapes don't reach, and no edge is drawn where a shape
+		touches their collision. Those that only look as the ground without any collision don't end where a shape touches them
+		anymore. On something else that's there, as a block, the surface goes on under it.
 
 		A material can be a wall behind the player (see @ref TerrainMaterial::IsBackground), its shapes are always behind the
 		others and nothing of them is solid. The shadow of the terrain falls on such a wall, and on tiles that were there before
@@ -86,6 +92,12 @@ namespace Jazz2::Editor
 		 * It's -1 if the inside isn't solid all over there.
 		 */
 		std::int32_t GetInsideKey(Vector2i cell);
+		/**
+		 * @brief Returns whether a tile that's in a cell can stay there, one of ground laid by hand that was made into a shape
+		 *
+		 * The cell has to be inside both with these shapes and with those before, then the ground looks there as it did.
+		 */
+		bool IsLaidInside(TerrainRaster& before, Vector2i cell, const TileRef& tile);
 		/** @brief Draws a cell with the tile that was there before, returns `false` if nothing of the shapes is in it */
 		bool Draw(Vector2i cell, TerrainImage& image);
 		/** @brief Returns the tile of a material that looks and collides the same as an image, or the empty tile if there's none */
@@ -100,6 +112,16 @@ namespace Jazz2::Editor
 		TerrainDetail GetDetail(Vector2i cell);
 		/** @brief Returns whether a position in pixels of the layer is inside of a shape */
 		bool IsInside(Vector2i position);
+		/**
+		 * @brief Finds the outlines of ground laid by hand in some cells, the solid side is on the right of them
+		 *
+		 * Edges of the tiles of the material with an index go straight through what is uneven on them. Anything else that's
+		 * solid isn't the ground if it doesn't look as its inside, as a pillar or a window, unless none of the tiles is of the
+		 * material, or the index is -1.
+		 * Returns `false` then, it isn't known where the edges have graphics. Only the cells with something of the ground are
+		 * left in @p cells.
+		 */
+		bool TraceGround(std::int32_t materialIndex, SmallVectorImpl<Vector2i>& cells, SmallVectorImpl<SmallVector<GroundPoint, 0>>& outlines);
 
 	private:
 		static constexpr std::int32_t Size = TerrainImage::Size;
@@ -152,8 +174,17 @@ namespace Jazz2::Editor
 			std::int32_t Length = 0;
 			bool HasCaps[2] = {};
 
+			// The line where a piece of it begins that goes on with itself, and how long it is, the only one on slopes with the least
+			// detail, 0 if there's none
+			std::int32_t PlainLine = 0;
+			std::int32_t PlainWidth = 0;
+
 			// Column of pixels at a line of the edge
 			std::int32_t GetColumn(std::int32_t line) const;
+			// Position in the strip on a slope with the least detail
+			float GetPlainAlong(float along) const {
+				return (PlainWidth > 0 ? float(PlainLine) + along - std::floor(along / float(PlainWidth)) * float(PlainWidth) : along);
+			}
 			// Rows of the tiles that are all outside of the ground
 			std::int32_t GetOuterRows() const {
 				return Offset / Size * Size;
@@ -176,6 +207,18 @@ namespace Jazz2::Editor
 			std::int32_t MostSlope;
 			// Percent of the places it's chosen for it's at
 			std::int32_t Chance;
+		};
+		// What a tile laid by hand is of the ground of a material
+		struct GroundPart
+		{
+			// Sides it has graphics of an edge on, a bit for each
+			std::uint8_t Sides = 0;
+			// Something of an edge is on it, it's not only of the inside
+			bool IsEdge = false;
+			// It's where a surface or a ceiling runs into a wall
+			bool IsInnerCorner = false;
+			// The strip it's in, its row and its column there, -1 if it isn't just one of its tiles
+			std::int8_t Side = -1, Row = -1, Column = -1;
 		};
 		struct Material
 		{
@@ -206,6 +249,8 @@ namespace Jazz2::Editor
 			std::unordered_map<std::uint32_t, std::uint8_t> Ground;
 			std::unordered_map<std::uint64_t, std::uint8_t> Looks;
 			bool HasLooks = false;
+			// What is known of the tiles that can be joined with the terrain, those that look otherwise aren't there
+			std::unordered_map<std::uint32_t, GroundPart> Parts;
 			// Average colors of the inside and of the surface
 			float Colors[2][3];
 			// Colors its tiles have, two of them are mixed into the nearest one of these
@@ -224,6 +269,8 @@ namespace Jazz2::Editor
 			std::int32_t Material;
 			std::uint64_t Hash;
 			bool IsBackground;
+			// The ground laid by hand near the others, it's seen only in cells that are drawn again, see AddGround()
+			bool IsGround;
 		};
 		// How dark the shadow on what is behind the terrain is in a cell, of FullWeight
 		struct Shade
@@ -254,6 +301,8 @@ namespace Jazz2::Editor
 			bool IsNode = false;
 			// The strip is only as deep there as on a slope, also on a short piece between two of them
 			bool IsLeaning = false;
+			// It's always the same piece of the strip, see Texture::PlainLine
+			bool IsPlain = false;
 			// Position in the strip where the segment starts, and how much of it there is per line, and from where on it's so much
 			// less, so what is on a slope goes on where the straight edge after it has it
 			float Along = 0.0f, AlongScale = 1.0f;
@@ -315,6 +364,7 @@ namespace Jazz2::Editor
 				float AlongFrom, AlongTo, JumpAt, JumpBy;
 				// It goes on straight ahead, or as good as that
 				bool IsStraight;
+				bool IsPlain;
 				// How deep the strip goes there
 				float Deepest;
 				Vector2f Direction;
@@ -356,9 +406,11 @@ namespace Jazz2::Editor
 			// The outer side of the wall below it, and where the surface is
 			std::int32_t X, Edge;
 			bool IsRight;
+			// Shape the surface is of
+			std::int32_t Shape;
 
 			bool operator==(const OuterCorner& other) const {
-				return (Material == other.Material && X == other.X && Edge == other.Edge && IsRight == other.IsRight);
+				return (Material == other.Material && X == other.X && Edge == other.Edge && IsRight == other.IsRight && Shape == other.Shape);
 			}
 		};
 		// Where a surface or a ceiling runs into a wall
@@ -573,13 +625,20 @@ namespace Jazz2::Editor
 		SmallVector<std::shared_ptr<Material>, 0> _materials;
 		// Those behind the player first, a later one is in front
 		SmallVector<Shape, 0> _shapes;
+		// Those of the ground laid by hand, without any nodes, one for each material
+		SmallVector<std::unique_ptr<TerrainShape>, 0> _groundShapes;
 		SmallVector<Segment, 0> _segments;
+		// Those of the shapes themselves, the ones of the ground laid by hand are after them
+		std::int32_t _ownSegmentCount;
 		std::int32_t _polygonCount;
 		// The most pixels any strip sticks out of its edge, and the farthest a shadow falls
 		std::int32_t _maxOffset;
 		std::int32_t _maxShadow;
 		bool _hasBackground;
 		Recti _area;
+		// Pixels from an edge within which anything of it can be seen, and lines along it that what is on it depends on
+		std::int32_t _reach;
+		std::int32_t _window;
 		// Cells an edge is near enough to be seen within
 		std::int32_t _reachCells;
 		// Of the cells of the area, what they depend on, and whether an edge is near enough to be seen in them
@@ -630,10 +689,32 @@ namespace Jazz2::Editor
 			const TerrainImage* Adjusted;
 			std::unique_ptr<TerrainImage> Drawn;
 			bool IsAdjusted;
+			// Material whose ground it is, if it's a part of the shape of that, -1 otherwise
+			std::int32_t Ground;
+			// That shape is drawn in it instead of the tile
+			bool IsGroundDrawn;
+			// Whether it's only of the inside of the material it was asked for the last time
+			bool IsInside;
+			const Material* InsideOf;
+			// Whether the inside is without its variations there, -1 if it isn't known yet
+			std::int8_t IsPlain;
 		};
 		std::unordered_map<std::uint64_t, PreviousTile> _previous;
+		// Pixels between ground laid by hand and the shapes that are closed, by rows
+		struct ClosedGaps
+		{
+			std::uint32_t Rows[Size];
+		};
+		std::unordered_map<std::uint64_t, ClosedGaps> _closedGaps;
 		// The same by the cells of the area, `nullptr` for those that weren't asked for yet
 		SmallVector<PreviousTile*, 0> _previousOfArea;
+		// The last one of GetInside()
+		Vector2i _insideCell;
+		const Material* _insideMaterial;
+		const TerrainImage* _insideImage;
+		std::int32_t _insideIndex;
+		// The least detail of all shapes
+		TerrainDetail _leastDetail;
 		// Tiles of the materials by the hashes of their images, see FindTile()
 		std::unordered_map<std::uint64_t, TileRef> _materialTiles;
 		bool _hasMaterialTiles;
@@ -676,9 +757,34 @@ namespace Jazz2::Editor
 		};
 		static void AddBumps(const TerrainShape& shape, SmallVectorImpl<OutlinePoint>& points, ArrayView<const std::int32_t> edges);
 		// Lets an outline go from one border of cells to the next one straight, through every few pixels of them, see
-		// TerrainDetail, only what would be too far from that stays between them
-		static void SimplifyOutline(SmallVectorImpl<OutlinePoint>& points, const TerrainShape& shape, const Material& material);
+		// TerrainDetail, only what would be too far from that stays between them, and what is right at ground that was there
+		void SimplifyOutline(SmallVectorImpl<OutlinePoint>& points, const TerrainShape& shape, const Material& material);
+		// Whether a position is at the top or the bottom of something solid that was there, or at a side of it
+		void FindGroundAt(Vector2f position, bool& isAtLevel, bool& isAtSide);
 		void AddPolygon(std::int32_t shape, ArrayView<const OutlinePoint> points, Vector2f offset);
+		// Finds out what the tiles of the same ground are, only those that look as the material draws them
+		void FindParts(Material& material);
+		// The same for a tile of a level, also a flipped one
+		bool FindPart(const Material& material, TileRef tile, GroundPart& part) const;
+		// Average color of what is seen of an image, returns how many pixels that are
+		std::int32_t GetAverageColor(const TerrainImage& image, float (&color)[3]) const;
+		// Adds the outline of the ground laid by hand near the shapes, for cells that have to be drawn again with them
+		void AddGround();
+		// Describes a tile of such ground for its outline, `false` if nothing of it is solid
+		bool MakeGroundTile(const Material& material, const GroundPart& part, Vector2i cell, GroundTile& tile);
+		// Lets such ground go on a little under the shapes, also where there's a narrow gap between them
+		void JoinWithShapes(std::int32_t material, SmallVectorImpl<GroundTile>& tiles);
+		// Leaves only what is behind the ground of a tile that is drawn again, as the wall of a cave painted into it
+		void KeepBehindGround(Vector2i cell, PreviousTile& previous);
+		bool IsGroundDrawn(Vector2i cell) {
+			return GetPreviousTile(cell).IsGroundDrawn;
+		}
+		// Whether something of an edge can be seen in a cell, the one of the ground laid by hand only if it's drawn there
+		bool IsShownIn(std::int32_t shape, bool isGroundDrawn) const {
+			return (isGroundDrawn || !_shapes[std::size_t(shape)].IsGround);
+		}
+		// Finds the cells the shapes can reach, and begins with their columns and rows
+		bool PrepareSpans();
 		void MarkCells();
 		PreviousTile& GetPreviousTile(Vector2i cell);
 		// As it was, or as it is once terrain goes on from it
@@ -708,6 +814,9 @@ namespace Jazz2::Editor
 		Span& GetShapes(std::int32_t axis, std::int32_t index);
 		Span& GetSpan(std::int32_t axis, std::int32_t index);
 		void ClipGround(Span& span, std::int32_t index);
+		// Lets ground laid by hand go up to the shapes, its outline is a little simpler than it is
+		void TouchShapes(Span& span) const;
+
 		void JoinShapes(Line& line, std::int32_t axis, std::int32_t position);
 		std::int32_t GetSide(const Segment& segment, std::int32_t axis, bool isFrom) const;
 		// Finds the edges of a span, so its runs can be cut
@@ -830,6 +939,9 @@ namespace Jazz2::Editor
 		// How much of the inside alone is seen where a line ends in ground that was there, of FullWeight
 		std::int32_t GetGroundWeight(const Material& material, const Run* run, std::int32_t position, const Run* across, std::int32_t acrossPosition) const;
 		void AddCorner(Sample& sample, std::int32_t patch, std::int32_t corner, std::int32_t depth);
+		// Whether something that's on another edge is beside a side of a row of pixels, as on a surface a wall stands on, so nothing
+		// can be seen through the wall there
+		bool IsBesideOverhang(const Run& row, bool isFrom, std::int32_t y);
 		// A pixel of a material with all layers up to one, at the row and the column that go through it, whose edges have to be found
 		Sample Compose(const Material& material, std::int32_t x, std::int32_t y, const Run* row, const Run* column, std::int32_t layer);
 		// The same anywhere
@@ -838,10 +950,15 @@ namespace Jazz2::Editor
 		std::int32_t FindCorner(const Run& run, std::int32_t x, bool isRight, bool isFrom);
 		void CutCorner(CornerPatch& patch);
 		std::int32_t GetBrightness(std::uint32_t pixel, bool isTrueColor) const;
+		// Whether the inside is without its variations in a cell, with little detail each of them would need tiles of its own there
+		bool IsPlainInside(Vector2i cell);
+		// Finds a piece of a strip that goes on with itself
+		void FindPlainPiece(Texture& strip) const;
 		// Index of the tile of the inside in a cell, of Source.Fill, or of InsideTiles if there are any
-		static std::int32_t GetInsideIndex(const Material& material, Vector2i cell);
-		// Pixel of the inside alone
-		Sample GetInside(const Material& material, std::int32_t x, std::int32_t y) const;
+		std::int32_t GetInsideIndex(const Material& material, Vector2i cell);
+		// Pixel of the inside alone, as it is in a tile laid by hand that has nothing else on it
+		Sample GetInside(const Material& material, std::int32_t x, std::int32_t y);
+		const TerrainImage* GetInsideImage(const Material& material, Vector2i cell);
 		// Whether a tile that was there before looks as a wall behind the player
 		static bool IsBackdrop(const TerrainImage* image);
 		// The shadow that falls on what is behind the terrain in a cell, `nullptr` if there's none

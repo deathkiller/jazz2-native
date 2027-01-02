@@ -189,6 +189,11 @@ namespace nCine::Backends
 		const std::uint32_t ret = SDL_WasInit(SDL_INIT_VIDEO);
 		FATAL_ASSERT_MSG(ret != 0, "SDL video subsystem is not initialized");
 
+#if !defined(WITH_SDL3) && defined(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS)
+		// Face buttons are mapped by position, SDL2 maps them by label on Nintendo gamepads by default
+		SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
+#endif
+
 		// Initializing the joystick subsystem
 		SDL_InitSubSystem(SDL_INIT_JOYSTICK);
 		// Enabling joystick event processing
@@ -511,6 +516,34 @@ namespace nCine::Backends
 		} else {
 			return JoystickGuidType::Unknown;
 		}
+	}
+
+	String SdlInputManager::GetJoyMapping(int joyId) const
+	{
+		String result;
+#if !defined(DEATH_TARGET_EMSCRIPTEN) && !defined(DEATH_TARGET_XBOX)
+		if (IsJoyPresent(joyId)) {
+			const SDL_JoystickID instanceId = SDL_JoystickInstanceID(_sdlJoysticks[joyId]);
+			char* mapping = nullptr;
+#	if defined(WITH_SDL3)
+			mapping = SDL_GetGamepadMappingForID(instanceId);
+#	elif SDL_VERSION_ATLEAST(2, 0, 9)
+			// The slot of a joystick is not its device index in SDL
+			const std::int32_t numJoysticks = SDL_NumJoysticks();
+			for (std::int32_t i = 0; i < numJoysticks; i++) {
+				if (SDL_JoystickGetDeviceInstanceID(i) == instanceId) {
+					mapping = SDL_GameControllerMappingForDeviceIndex(i);
+					break;
+				}
+			}
+#	endif
+			if (mapping != nullptr) {
+				result = mapping;
+				SDL_free(mapping);
+			}
+		}
+#endif
+		return result;
 	}
 
 	int SdlInputManager::GetJoyButtonCount(int joyId) const

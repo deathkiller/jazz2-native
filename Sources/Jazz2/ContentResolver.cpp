@@ -2486,6 +2486,16 @@ namespace Jazz2
 			}
 		}
 #endif
+#if defined(WITH_LEVEL_PACKS)
+		if (fullPath.empty() && !path.contains('~')) {
+			// Authors name tile sets that everybody has from other packs, in JJ2 all of them are in one directory
+			String borrowed = LevelPacks::LevelPackLibrary::Get().FindTileSetOfAnyPack(path);
+			if (!borrowed.empty()) {
+				LOGI("Tile set \"{}\" isn't in the level pack, the one of another pack is used", path);
+				fullPath = FindContentFile(fs::CombinePath("Tilesets"_s, String(borrowed + ".j2t"_s)));
+			}
+		}
+#endif
 		return fullPath;
 	}
 
@@ -3274,10 +3284,11 @@ namespace Jazz2
 			pitType = PitType::StandOnPlatform;
 		}
 
-		// The additional palettes are what layers of LayerRendererType::PaletteMapping are drawn through
+		// The additional palettes are what layers of LayerRendererType::PaletteMapping are drawn through, and scripts of
+		// a dedicated server have to count them too, so their mappings get the same indices as on the clients
 		std::uint32_t newPalette[ColorsPerPalette];
 		SmallVector<Formats::PaletteRecord, 0> additionalPalettes;
-		bool hasCustomPalette = reader.ReadPalettes(newPalette, _isHeadless ? nullptr : &additionalPalettes);
+		bool hasCustomPalette = reader.ReadPalettes(newPalette, &additionalPalettes);
 		if (hasCustomPalette && !_isHeadless && std::memcmp(_palettes, newPalette, ColorsPerPalette * sizeof(std::uint32_t)) != 0) {
 			// Palettes differs, drop all cached resources, so it will be reloaded with new palette
 			if (_isLoading) {
@@ -3742,7 +3753,17 @@ namespace Jazz2
 #	endif
 		// "Source" directory must be case in-sensitive
 		fullPath = fs::FindPathCaseInsensitive(fs::CombinePath(GetSourcePath(), path));
-		return (fs::IsReadableFile(fullPath) ? fullPath : String());
+		if (fs::IsReadableFile(fullPath)) {
+			return fullPath;
+		}
+#	if defined(WITH_LEVEL_PACKS)
+		// The same as with tile sets, see FindTileSet()
+		fullPath = LevelPacks::LevelPackLibrary::Get().FindFileOfAnyPack(path);
+		if (fs::IsReadableFile(fullPath)) {
+			return fullPath;
+		}
+#	endif
+		return {};
 #endif
 	}
 

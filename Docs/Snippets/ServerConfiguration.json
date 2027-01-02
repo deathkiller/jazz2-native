@@ -105,6 +105,10 @@
 	/*"PlayerCollision": true,*/
 	"PlayerStacking": true,
 	
+	/* Mutators (".mut" scripts of JJ2+) that run in every level, from the directory "Mutators"
+	   of the content or from an installed level pack, players download them from the server */
+	/*"Mutators": [ "minimap.mut", "+1234/healthdisplay.mut" ],*/
+
 	/* These properties are redundant, because they are overriden by the playlist */
 	"GameMode": "battle",
 	"Elimination": false,
@@ -170,6 +174,8 @@
 		{
 			"LevelName": "battle2",
 			"GameMode": "lrs",
+			/* Runs next to the mutators of the server, "!minimap.mut" disables one of them */
+			/*"Mutators": [ "deathcircle.mut", "!minimap.mut" ],*/
 			"PlayerLives": 3,
 			"MaxGameTimeSecs": 600,
 			"OvertimeSecs": 120

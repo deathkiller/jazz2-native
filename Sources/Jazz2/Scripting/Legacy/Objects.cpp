@@ -12,6 +12,13 @@
 #include "../../Actors/ActorBase.h"
 #include "../../Actors/Player.h"
 #include "../../Actors/Collectibles/CollectibleBase.h"
+#include "../../Actors/Collectibles/GemRing.h"
+#include "../../Actors/Solid/AmmoCrate.h"
+#include "../../Actors/Solid/CrateContainer.h"
+#include "../../Actors/Solid/GemCrate.h"
+#include "../../Actors/Solid/PowerUpMorphMonitor.h"
+#include "../../Actors/Solid/PowerUpShieldMonitor.h"
+#include "../../Actors/Solid/PowerUpWeaponMonitor.h"
 #include "../../Actors/SolidObjectBase.h"
 #include "../../Actors/Enemies/EnemyBase.h"
 #include "../../Actors/Enemies/Bosses/BossBase.h"
@@ -60,6 +67,10 @@ namespace Jazz2::Scripting
 				return _weaponType;
 			}
 
+			void SetFlightSpeed(Vector2f speed) {
+				_speed = speed;
+			}
+
 			bool Ricocheted = false;
 
 		protected:
@@ -100,6 +111,11 @@ namespace Jazz2::Scripting
 
 			jjOBJ* GetObject() const {
 				return _obj;
+			}
+
+			bool IsPassive() const override {
+				// Only players, shots and blasts do something to it
+				return true;
 			}
 
 			Actors::ParticleDebrisEffect GetKillEffect() override {
@@ -482,8 +498,6 @@ namespace Jazz2::Scripting
 			 */
 			void RunExplosion(bool draw)
 			{
-				constexpr std::int32_t TicksPerFrame = 4;
-
 				jjOBJ& obj = *_obj;
 				auto& tables = _levelScripts->GetAnimationTables();
 				std::uint32_t frameCount, firstFrame;
@@ -497,17 +511,15 @@ namespace Jazz2::Scripting
 					return;
 				}
 				if (obj.curAnim != _explosionAnim) {
-					// From the start of the animation a script gave it, also after the first tick it ran in
-					obj.counter = 0;
 					_explosionAnim = obj.curAnim;
+					if (obj.frameID < 0 || std::uint32_t(obj.frameID) >= frameCount) {
+						obj.frameID = 0;
+					}
 				}
-				std::int32_t frame = obj.counter++ / TicksPerFrame;
-				if (frame >= std::int32_t(frameCount)) {
+				if (!ScriptObjectHost::RunExplosion(_levelScripts, obj)) {
 					Remove();
 					return;
 				}
-				obj.frameID = std::int8_t(frame);
-				obj.curFrame = firstFrame + std::uint32_t(frame);
 				if (draw) {
 					ScriptObjectHost::DrawFrame(_levelScripts, obj);
 				}
@@ -649,72 +661,11 @@ namespace Jazz2::Scripting
 			 */
 			void RunTnt(bool draw)
 			{
-				constexpr std::int32_t PreBlastTicks = 20;
-				constexpr float TriggerReach = 64.0f;
-				static constexpr float BlastRadius = 96.0f;
-
-				jjOBJ& obj = *_obj;
-				auto& tables = _levelScripts->GetAnimationTables();
-				std::uint32_t frameCount = 0, firstFrame = 0;
-				bool hasFrames = (obj.curAnim > 0 && tables.GetAnimationFrames(std::uint32_t(obj.curAnim), frameCount, firstFrame) && frameCount > 0);
-				if (obj.state != sEXPLODE) {
-					obj.state = sSLEEP;
-					obj.counter++;
-					if (obj.counter > obj.counterEnd) {
-						obj.counter = 0;
-						obj.state = sEXPLODE;
-					} else if ((obj.counter & 3) == 0) {
-						if (hasFrames) {
-							obj.frameID = std::int8_t((std::uint32_t(obj.frameID) + 1) % frameCount);
-						}
-						AABBf reach(obj.xPos - TriggerReach, obj.yPos - TriggerReach, obj.xPos + TriggerReach, obj.yPos + TriggerReach);
-						_levelHandler->FindCollisionActorsByAABB(this, reach, [this, &obj](Actors::ActorBase* other) {
-							jjOBJ* view = _levelScripts->GetObjectView(other);
-							if ((view != nullptr && view != &obj && view->_triggersTNT) || runtime_cast<Actors::Enemies::EnemyBase>(other) != nullptr) {
-								obj.counter = 0;
-								obj.state = sEXPLODE;
-								return false;
-							}
-							return true;
-						});
-					}
-					if (hasFrames) {
-						obj.curFrame = firstFrame + std::uint32_t(obj.frameID) % frameCount;
-					}
-					if (draw && obj.curFrame != 0) {
-						ScriptObjectHost::DrawFrame(_levelScripts, obj);
-					}
-					return;
-				}
-
-				obj.counter++;
-				if (obj.counter < PreBlastTicks) {
-					// It's drawn by its first frame until the blast (the original also shrinks it)
-					if (hasFrames) {
-						obj.curFrame = firstFrame;
-					}
-					if (draw && obj.curFrame != 0) {
-						ScriptObjectHost::DrawFrame(_levelScripts, obj);
-					}
-					return;
-				}
-				if (obj.counter == PreBlastTicks) {
-					Actors::Explosion::Create(_levelHandler, Vector3i(std::int32_t(obj.xPos), std::int32_t(obj.yPos), ILevelHandler::SpritePlaneZ + 2), Actors::Explosion::Type::Large);
-					AABBf blast(obj.xPos - BlastRadius, obj.yPos - BlastRadius, obj.xPos + BlastRadius, obj.yPos + BlastRadius);
-					_levelHandler->FindCollisionActorsByAABB(this, blast, [&obj](Actors::ActorBase* other) {
-						if (auto* enemy = runtime_cast<Actors::Enemies::EnemyBase>(other)) {
-							Vector2f delta = Vector2f(obj.xPos, obj.yPos) - enemy->GetPos();
-							float distanceSqr = delta.X * delta.X + delta.Y * delta.Y;
-							if (distanceSqr < BlastRadius * BlastRadius && !enemy->GetState(Actors::ActorState::IsInvulnerable)) {
-								enemy->DecreaseHealth(1 + std::int32_t((BlastRadius * BlastRadius - distanceSqr) * 8.0f / (BlastRadius * BlastRadius)));
-							}
-						}
-						return true;
-					});
-				}
-				// Its light fades for 16 ticks after the blast
-				if (obj.counter >= PreBlastTicks + 16) {
+				bool isShown;
+				if (!ScriptObjectHost::RunTnt(_levelScripts, *_obj, *this, isShown)) {
 					Remove();
+				} else if (draw && isShown && _obj->curFrame != 0) {
+					ScriptObjectHost::DrawFrame(_levelScripts, *_obj);
 				}
 			}
 
@@ -1171,7 +1122,7 @@ namespace Jazz2::Scripting
 					obj.state = sFLY;
 				}
 
-				if (obj.state == sKILL) {
+				if (obj.state == sKILL || ScriptObjectHost::IsBesideLevel(_levelHandler, obj.xPos)) {
 					// Killed by an attack of a player, as an enemy a script made of it (bees)
 					Remove();
 					return;
@@ -1180,22 +1131,15 @@ namespace Jazz2::Scripting
 				auto& tables = _levelScripts->GetAnimationTables();
 				std::uint32_t frameCount, firstFrame;
 				if (obj.state == sEXPLODE) {
-					if (obj.curAnim != std::int16_t(obj.killAnim)) {
-						obj.curAnim = std::int16_t(obj.killAnim);
-						obj.frameID = 0;
-					} else if ((_levelScripts->GetRunningTick() & 7) == 0) {
-						obj.frameID++;
-					}
-					if (obj.curAnim <= 0 || !tables.GetAnimationFrames(std::uint32_t(obj.curAnim), frameCount, firstFrame) ||
-						obj.frameID < 0 || std::uint32_t(obj.frameID) >= frameCount) {
+					if (!ScriptObjectHost::RunBulletExplosion(_levelScripts, obj, false)) {
 						Remove();
 						return;
 					}
-					obj.curFrame = firstFrame + std::uint32_t(obj.frameID);
 				} else {
 					if (obj.counter > obj.counterEnd || IsMasked(obj.xPos, obj.yPos)) {
 						obj.state = sEXPLODE;
 						obj.counter = 1;
+						obj.lightType = 0;
 					} else {
 						obj.counter++;
 						obj.xPos += obj.xSpeed;
@@ -1435,8 +1379,8 @@ namespace Jazz2::Scripting
 				}
 			}
 
-			// A shot hits the object, see HitByShots()
-			void HitByShot(Actors::Weapons::ShotBase* shot, bool scripted)
+			// A shot hits the object, see HitByShots() - @p scriptBullet is the bullet a ScriptShotProxy stands in for
+			void HitByShot(Actors::Weapons::ShotBase* shot, bool scripted, jjOBJ* scriptBullet = nullptr)
 			{
 				constexpr std::uint32_t HandlingDestroyBullet = 2;
 				constexpr std::uint32_t HandlingDetectBullet = 3;
@@ -1444,10 +1388,10 @@ namespace Jazz2::Scripting
 				jjOBJ& obj = *_obj;
 				Actors::Player* owner = shot->GetOwner();
 				jjPLAYER* p = (owner != nullptr ? _levelScripts->GetPlayerBackingStore(owner) : nullptr);
-				jjOBJ* bullet = _levelScripts->GetObjectView(shot);
+				jjOBJ* bullet = (scriptBullet != nullptr ? scriptBullet : _levelScripts->GetObjectView(shot));
 				std::int32_t strength = shot->GetStrength();
 				if (obj._ricochetProp) {
-					ScriptObjectHost::ApplyCausesRicochet(_levelScripts, this, shot);
+					ScriptObjectHost::ApplyCausesRicochet(_levelScripts, this, shot, scriptBullet);
 				}
 				if (obj._bulletHandlingSet && obj._bulletHandling == HandlingDestroyBullet) {
 					shot->DecreaseHealth(INT32_MAX);
@@ -1503,18 +1447,25 @@ namespace Jazz2::Scripting
 
 			// A bullet of a player (HANDLING::PLAYERBULLET) a script made hits what a shot of the game hits, by its `animSpeed`
 			// (the copies a weapon makes of its bullets) - an enemy, a crate, a barrel or a monitor as by the shot of its
-			// weapon, an object a script gave a `bulletHandling` or `scriptedCollisions` as the script says
+			// weapon, an object a script gave a `bulletHandling` or `scriptedCollisions` as the script says, and an object that
+			// exists only for the script as by any shot (see HitByShot())
 			void HitEnemies()
 			{
 				constexpr std::uint32_t HandlingPlayerBullet = 1;
 				constexpr std::uint32_t HandlingSpecial = 8;
 				constexpr std::uint32_t HandlingDestroyBullet = 2;
 				constexpr std::uint32_t HandlingDetectBullet = 3;
+				constexpr std::uint32_t CreatorObject = 0;
 				constexpr std::uint32_t CreatorPlayer = 0x8000;
 
 				jjOBJ& obj = *_obj;
-				if (obj._playerHandling != HandlingPlayerBullet || obj.get_creatorType() != CreatorPlayer || obj.state == sEXPLODE ||
-					obj.state == sKILL || GetState(Actors::ActorState::IsDestroyed)) {
+				if (obj._playerHandling != HandlingPlayerBullet || obj.state == sEXPLODE || obj.state == sKILL || GetState(Actors::ActorState::IsDestroyed)) {
+					return;
+				}
+				// Also a bullet nobody made (`jjAddObject()` without a creator) or the level, as measured in JJ2+ - only one that
+				// another object fired is a bullet of an enemy, see HitPlayers()
+				bool isOfPlayer = (obj.get_creatorType() == CreatorPlayer);
+				if (!isOfPlayer && obj.get_creatorType() == CreatorObject && obj.get_creatorID() > 0) {
 					return;
 				}
 				constexpr float Reach = 32.0f;
@@ -1532,11 +1483,31 @@ namespace Jazz2::Scripting
 				std::int32_t strength = std::max<std::int32_t>(obj.animSpeed, 1);
 				Actors::Player* owner = nullptr;
 				for (Actors::Player* player : _levelScripts->GetPlayers()) {
-					if (_levelScripts->GetScriptPlayerID(player) == std::int32_t(obj.get_creatorID())) {
+					if (isOfPlayer && _levelScripts->GetScriptPlayerID(player) == std::int32_t(obj.get_creatorID())) {
 						owner = player;
 						break;
 					}
 				}
+
+				auto createProxy = [this, &obj, owner, strength]() {
+					return std::make_shared<ScriptShotProxy>(_levelHandler, owner != nullptr ? owner->shared_from_this() : nullptr,
+						GetBulletWeaponType(obj.eventID), IsUpgradedBullet(obj.eventID), strength, _pos);
+				};
+				// Returns `true` if the bullet ended or turned round on what its proxy hit
+				auto finishHit = [this, &obj](ScriptShotProxy& proxy, Actors::ActorBase* other) {
+					if (proxy.GetHealth() <= 0 || (proxy.Ricocheted && _lastRicochet == other)) {
+						obj.state = sEXPLODE;
+						return true;
+					}
+					if (proxy.Ricocheted) {
+						_lastRicochet = other;
+						obj.xSpeed = -obj.xSpeed;
+						obj.xAcc = -obj.xAcc;
+						obj.direction = std::int8_t(-obj.direction);
+						return true;
+					}
+					return false;
+				};
 
 				for (Actors::ActorBase* other : touched) {
 					if (other->GetState(Actors::ActorState::IsDestroyed) || other->GetHealth() <= 0) {
@@ -1581,23 +1552,57 @@ namespace Jazz2::Scripting
 						continue;
 					}
 
-					auto proxy = std::make_shared<ScriptShotProxy>(_levelHandler, owner != nullptr ? owner->shared_from_this() : nullptr,
-						GetBulletWeaponType(obj.eventID), IsUpgradedBullet(obj.eventID), strength, _pos);
+					auto proxy = createProxy();
 					if (!Actors::ActorBase::HandleCollisionByOverride(other, proxy.get())) {
 						other->OnHandleCollision(proxy.get());
 					}
-					if (proxy->GetHealth() <= 0 || (proxy->Ricocheted && _lastRicochet == other)) {
-						obj.state = sEXPLODE;
-						break;
-					}
-					if (proxy->Ricocheted) {
-						_lastRicochet = other;
-						obj.xSpeed = -obj.xSpeed;
-						obj.xAcc = -obj.xAcc;
-						obj.direction = std::int8_t(-obj.direction);
-						break;
+					if (finishHit(*proxy, other)) {
+						return;
 					}
 				}
+				if (obj.state == sEXPLODE || obj.state == sKILL) {
+					return;
+				}
+
+				// Objects that exist only for the script have no hitbox in the level, they're touched by the pixels of the frames.
+				// By the ID, a script that is told of the hit may add objects.
+				for (std::int32_t i = 1; i < _levelScripts->jjObjectCount; i++) {
+					auto* wrapper = runtime_cast<ScriptLegacyObject>(_levelScripts->GetScriptObject(i));
+					bool scripted;
+					if (wrapper == nullptr || wrapper == this || !wrapper->CanBeHitByShots(scripted) || !DoObjectsTouch(_levelScripts, obj, *wrapper->_obj)) {
+						continue;
+					}
+					auto proxy = createProxy();
+					proxy->SetFlightSpeed(Vector2f(obj.xSpeed, obj.ySpeed) * (70.0f / 60.0f));
+					if (obj.freeze > 0) {
+						proxy->SetFrozenDuration(obj.freeze * (60.0f / 70.0f));
+					}
+					wrapper->HitByShot(proxy.get(), scripted, &obj);
+					if (finishHit(*proxy, wrapper) || obj.state == sEXPLODE || obj.state == sKILL || GetState(Actors::ActorState::IsDestroyed)) {
+						return;
+					}
+				}
+			}
+
+			// Whether the frames two objects show share a pixel, as bullets touch objects in JJ2+
+			static bool DoObjectsTouch(LevelScriptLoader* levelScripts, const jjOBJ& a, const jjOBJ& b)
+			{
+				if (a.curFrame == 0 || b.curFrame == 0) {
+					return false;
+				}
+				auto& tables = levelScripts->GetAnimationTables();
+				jjANIMFRAME* frameA = tables.GetFrame(a.curFrame);
+				jjANIMFRAME* frameB = tables.GetFrame(b.curFrame);
+				bool result = (frameA != nullptr && frameB != nullptr &&
+					tables.DoFramesCollide(*frameA, std::int32_t(a.xPos), std::int32_t(a.yPos), a.direction,
+						*frameB, std::int32_t(b.xPos), std::int32_t(b.yPos), b.direction, true));
+				if (frameA != nullptr) {
+					frameA->Release();
+				}
+				if (frameB != nullptr) {
+					frameB->Release();
+				}
+				return result;
 			}
 
 			// A bullet of a player a script made breaks scenery as the shot of its weapon, in the tick it was still flying in
@@ -1645,7 +1650,8 @@ namespace Jazz2::Scripting
 		jjBEHAVIOR* jjBEHAVIOR::Create(jjBEHAVIOR* self) {
 			return new(self) jjBEHAVIOR{};
 		}
-		jjBEHAVIOR* jjBEHAVIOR::CreateFromBehavior(std::uint32_t behavior, jjBEHAVIOR* self) {
+		jjBEHAVIOR* jjBEHAVIOR::CreateFromBehavior(const std::uint32_t& behavior, jjBEHAVIOR* self) {
+			// It's an `&in` parameter, so the function gets the address of the value
 			auto* result = new(self) jjBEHAVIOR{};
 			result->behaviorId = behavior;
 			return result;
@@ -1708,7 +1714,15 @@ namespace Jazz2::Scripting
 			return *this;
 		}
 		bool jjBEHAVIOR::operator==(const jjBEHAVIOR& other) const {
-			return (behaviorId == other.behaviorId && function == other.function && object == other.object);
+			if (function != other.function || object != other.object) {
+				return false;
+			}
+			// Without a template (an object that isn't there), DEFAULT is only itself
+			auto getActual = [](const jjBEHAVIOR& behavior) {
+				constexpr std::uint32_t BehaviorDefault = UINT32_MAX;
+				return (behavior.behaviorId == BehaviorDefault && behavior.defaultId != 0 ? GetBehaviorOfEvent(behavior.defaultId) : behavior.behaviorId);
+			};
+			return (getActual(*this) == getActual(other));
 		}
 		bool jjBEHAVIOR::operator==(std::uint32_t other) const {
 			if (function != nullptr || object != nullptr) {
@@ -1717,16 +1731,81 @@ namespace Jazz2::Scripting
 			if (behaviorId == other) {
 				return true;
 			}
-			// BEHAVIOR::DEFAULT is the behavior of the event in JJ2+, scripts find scenery by it - TNT scenery behaves as any other
+			// BEHAVIOR::DEFAULT is the behavior of the event in JJ2+, scripts find objects by it (pickups, monitors, scenery)
 			constexpr std::uint32_t BehaviorDefault = UINT32_MAX;
-			return (behaviorId == BehaviorDefault && defaultId != 0 &&
-				(other == defaultId || (defaultId == aDESTRUCTSCENERYBOMB && other == aDESTRUCTSCENERY)));
+			return (behaviorId == BehaviorDefault && defaultId != 0 && (other == defaultId || other == GetBehaviorOfEvent(defaultId)));
+		}
+
+		std::uint32_t jjBEHAVIOR::GetBehaviorOfEvent(std::uint32_t eventId)
+		{
+			// As measured in JJ2+
+			if ((eventId >= aFRUITPLATFORM && eventId <= aSPIKEBOLL)) {
+				return aCOUNT + 5;	// BEHAVIOR::PLATFORM
+			}
+			if ((eventId >= aGUN3AMMO15 && eventId <= aGUN6AMMO15)) {
+				return aCOUNT + 7;	// BEHAVIOR::AMMO15
+			}
+			if ((eventId >= aGUN1POWER && eventId <= aGUN6POWER) || (eventId >= aTNTPOWER && eventId <= aGUN9POWER) ||
+				(eventId >= aFIRESHIELD && eventId <= aLIGHTSHIELD)) {
+				return aCOUNT + 8;	// BEHAVIOR::MONITOR
+			}
+			if ((eventId >= aGUNCRATE && eventId <= aBOMBCRATE)) {
+				return aCOUNT + 9;	// BEHAVIOR::CRATE
+			}
+			if ((eventId >= aAPPLE && eventId <= aSTRAWBERRY) || (eventId >= aLEMON && eventId <= aCHEESE) || (eventId >= aREDGEM && eventId <= aPURPLEGEM)) {
+				return aCOUNT + 10;	// BEHAVIOR::PICKUP
+			}
+			switch (eventId) {
+				case aPLAYERBULLET1: case aPLAYERBULLET3: case aPLAYERBULLETP1: case aPLAYERBULLETP3:
+				case aPLAYERBULLETC1: case aPLAYERBULLETC2: case aPLAYERBULLETC3:
+					return aBULLET;
+				case aPLAYERBULLETP4: return aPLAYERBULLET4;
+				case aPLAYERBULLETP5: return aPLAYERBULLET5;
+				case aPLAYERBULLETP6: return aPLAYERBULLET6;
+				case aPLAYERBULLETP9: return aPLAYERBULLET9;
+				case aPLAYERBULLET8: case aPLAYERBULLETP8:
+					return aCOUNT + 29;	// BEHAVIOR::PEPPERBULLET
+				case aREDSPRING: case aGREENSPRING: case aBLUESPRING: case aHREDSPRING: case aHGREENSPRING: case aHBLUESPRING: case aFROZENGREENSPRING:
+					return aCOUNT + 6;	// BEHAVIOR::SPRING
+				case aLASERSHIELD: case aMORPHMONITOR: case aBIRDMORPHMONITOR:
+					return aCOUNT + 8;	// BEHAVIOR::MONITOR
+				case aSPRINGCRATE: case aGUNBARREL: case aGEMCRATE: case aTRIGGERCRATE:
+					return aCOUNT + 9;	// BEHAVIOR::CRATE
+				case aGUN2AMMO3: case aGUN3AMMO3: case aGUN4AMMO3: case aGUN5AMMO3: case aGUN6AMMO3: case aGUN7AMMO3: case aGUN8AMMO3: case aGUN9AMMO3:
+				case aRECTREDGEM: case aRECTGREENGEM: case aRECTBLUEGEM: case aSILVERCOIN: case aGOLDCOIN: case aGUNFASTFIRE: case aENERGYUP: case aFULLENERGY: case aFASTFEET:
+				case aEXTRALIFE: case aINVINCIBILITY: case aEXTRATIME: case aFREEZER: case aSTOPWATCH: case aFLYCARROT:
+					return aCOUNT + 10;	// BEHAVIOR::PICKUP
+				case aBIGBOX: case aBIGROCK:
+					return aCOUNT + 27;	// BEHAVIOR::BIGOBJECT
+				case aPIN500BUMP: case aPINCARROTBUMP:
+					return aCOUNT + 28;	// BEHAVIOR::BUMP
+				case aCARROTUSPOLE: case aPSYCHPOLE: case aDIAMONDUSPOLE: case aJUNGLEPOLE: case aROTSMALLTREE:
+					return aCOUNT + 30;	// BEHAVIOR::POLE
+				case aPINLEFTPADDLE: case aPINRIGHTPADDLE:
+					return aCOUNT + 31;	// BEHAVIOR::PADDLE
+				case aSONICBOSS:
+					return aCOUNT + 3;	// BEHAVIOR::BOLLYTOP
+				case aFLAG:
+					return aCOUNT + 12;	// BEHAVIOR::FLAG
+				case aTUFTURT: case aLIZARD: case aXLIZARD:
+					return aCOUNT + 1;	// BEHAVIOR::WALKINGENEMY
+				case aDESTRUCTSCENERYBOMB: case aCOLLAPSESCENERY: case aSTOMPSCENERY:
+					return aDESTRUCTSCENERY;
+				default:
+					return eventId;
+			}
 		}
 		bool jjBEHAVIOR::operator==(const asIScriptFunction* other) const {
 			return (function == other);
 		}
 		jjBEHAVIOR::operator std::uint32_t() {
-			return behaviorId;
+			constexpr std::uint32_t BehaviorDefault = UINT32_MAX, BehaviorWalkingEnemy = aCOUNT + 1;
+			if (behaviorId != BehaviorDefault || defaultId == 0) {
+				return behaviorId;
+			}
+			// Run by a script, these would make another object of it, the one of the event is its own (see ScriptObjectHost::RunGameBehavior())
+			std::uint32_t actual = GetBehaviorOfEvent(defaultId);
+			return (actual == BehaviorWalkingEnemy || actual == aDESTRUCTSCENERY ? defaultId : actual);
 		}
 		jjBEHAVIOR::operator asIScriptFunction* () {
 			return function;
@@ -1823,40 +1902,118 @@ namespace Jazz2::Scripting
 					player->TakeDamage(1, 4.0f * (diff.X >= 0.0f ? 1.0f : -1.0f));
 				}
 			}
-			if (!blastObjects || maxDistance <= 0) {
+			constexpr std::uint32_t HandlingEnemy = 0;
+			constexpr std::uint32_t HandlingPickup = 5;
+			constexpr std::uint32_t HandlingHurtByBullet = 0;
+			constexpr std::uint32_t CreatorPlayer = 0x8000;
+			if (!blastObjects || maxDistance <= 0 || get_creatorType() == CreatorPlayer) {
+				// As measured in JJ2+, an object made by a player blasts only players
 				return;
 			}
-			// And the enemies there that are `isBlastable`, harder the nearer they are as by TNT of the game (1 to 9) - an
-			// enemy a script made of another object loses that much energy
+
+			// And the objects there that are `isBlastable`, harder the nearer they are as by TNT of the game (1 to 9)
 			std::shared_ptr<Actors::ActorBase> self = _actor.lock();
 			Actors::ActorBase* attacker = (self != nullptr ? self.get() : static_cast<Actors::ActorBase*>(_wrapper));
-			float radius = std::sqrt(float(maxDistance));
-			owner->GetLevelHandler()->FindCollisionActorsByRadius(xPos, yPos, radius, [&](Actors::ActorBase* actor) {
-				if (actor == attacker || actor->GetState(Actors::ActorState::IsDestroyed) || runtime_cast<Actors::Player>(actor) != nullptr) {
-					return true;
-				}
-				float distanceSqr = (actor->GetPos() - Vector2f(xPos, yPos)).SqrLength();
-				if (distanceSqr >= float(maxDistance)) {
-					return true;
-				}
-				jjOBJ* view = owner->GetObjectView(actor);
-				if (view != nullptr && !view->_blastable) {
-					return true;
-				}
-				std::int32_t damage = 1 + std::int32_t((float(maxDistance) - distanceSqr) * 8.0f / float(maxDistance));
-				if (auto* enemy = runtime_cast<Actors::Enemies::EnemyBase>(actor)) {
-					if (!enemy->GetState(Actors::ActorState::IsInvulnerable)) {
-						enemy->TakeHit(enemy->TakesSingleBlastDamage() ? 1 : damage, attacker);
-					}
-				} else if (view != nullptr && view->_wrapper != nullptr && view->_playerHandlingSet && view->_playerHandling == 0 &&
-					view->state != sKILL) {
-					view->energy = std::int8_t(std::max<std::int32_t>(view->energy - damage, 0));
-					if (view->energy <= 0) {
-						view->state = sKILL;
-					}
+			Vector2f center = Vector2f(xPos, yPos);
+			// JJ2+ takes the distance in whole pixels
+			auto getDistanceSqr = [center](Vector2f pos) {
+				return Vector2f(std::trunc(pos.X - center.X), std::trunc(pos.Y - center.Y)).SqrLength();
+			};
+			auto getDamage = [maxDistance](float distanceSqr) {
+				return 1 + std::int32_t((float(maxDistance) - distanceSqr) * 8.0f / float(maxDistance));
+			};
+			// As measured in JJ2+, a pickup flies away by half of its distance per tick
+			auto getPickupSpeed = [center](Vector2f pos) {
+				constexpr float MaxPickupSpeed = 6.0f;
+				Vector2f diff = (pos - center) * 0.5f;
+				return Vector2f(std::clamp(diff.X, -MaxPickupSpeed, MaxPickupSpeed), std::clamp(diff.Y, -MaxPickupSpeed, MaxPickupSpeed));
+			};
+
+			// Collected first, what is hit may add or remove objects
+			SmallVector<std::shared_ptr<Actors::ActorBase>, 0> actors;
+			owner->GetLevelHandler()->FindCollisionActorsByRadius(xPos, yPos, std::sqrt(float(maxDistance)), [&](Actors::ActorBase* actor) {
+				if (actor != attacker && runtime_cast<Actors::Player>(actor) == nullptr && runtime_cast<ScriptLegacyObject>(actor) == nullptr) {
+					actors.push_back(actor->shared_from_this());
 				}
 				return true;
 			});
+			for (const auto& actor : actors) {
+				float distanceSqr = getDistanceSqr(actor->GetPos());
+				if (distanceSqr >= float(maxDistance) || actor->GetState(Actors::ActorState::IsDestroyed)) {
+					continue;
+				}
+				jjOBJ* view = owner->GetObjectView(actor.get());
+				if (view != nullptr && !view->_blastable) {
+					continue;
+				}
+
+				std::int32_t damage = getDamage(distanceSqr);
+				if (auto* enemy = runtime_cast<Actors::Enemies::EnemyBase>(actor.get())) {
+					if (!enemy->GetState(Actors::ActorState::IsInvulnerable)) {
+						enemy->TakeHit(enemy->TakesSingleBlastDamage() ? 1 : damage, attacker);
+					}
+				} else if (auto* collectible = runtime_cast<Actors::Collectibles::CollectibleBase>(actor.get())) {
+					if (view != nullptr && view->_playerHandlingSet && view->_playerHandling != HandlingPickup) {
+						// A pickup a script made an enemy is hurt as by a shot, see ScriptObjectHost::OnCollision()
+						if (view->_playerHandling == HandlingEnemy && collectible->GetHealth() > 0 && view->state != sKILL &&
+							(!view->_bulletHandlingSet || view->_bulletHandling == HandlingHurtByBullet)) {
+							view->justHit = 5;
+							collectible->DecreaseHealth(damage, attacker);
+							view->energy = std::int8_t(std::clamp<std::int32_t>(collectible->GetHealth(), INT8_MIN, INT8_MAX));
+							view->_synced.Energy = view->energy;
+						}
+						continue;
+					}
+					// A ring of gems isn't a pickup in JJ2
+					if (runtime_cast<Actors::Collectibles::GemRing>(collectible) != nullptr) {
+						continue;
+					}
+					Vector2f speed = getPickupSpeed(actor->GetPos());
+					if (view != nullptr && view->_host != nullptr) {
+						// It's moved by its behavior
+						view->xSpeed = speed.X;
+						view->ySpeed = speed.Y;
+					} else {
+						collectible->ThrowByBlast(speed * (70.0f / 60.0f));
+					}
+				} else if (actor->GetHealth() > 0 && (view == nullptr || !view->_bulletHandlingSet || view->_bulletHandling == HandlingHurtByBullet)) {
+					// Nobody gets what's in a monitor, and a trigger crate is left alone as a barrel is
+					if (runtime_cast<Actors::Solid::CrateContainer>(actor.get()) != nullptr || runtime_cast<Actors::Solid::AmmoCrate>(actor.get()) != nullptr ||
+						runtime_cast<Actors::Solid::GemCrate>(actor.get()) != nullptr || runtime_cast<Actors::Solid::PowerUpMorphMonitor>(actor.get()) != nullptr ||
+						runtime_cast<Actors::Solid::PowerUpShieldMonitor>(actor.get()) != nullptr || runtime_cast<Actors::Solid::PowerUpWeaponMonitor>(actor.get()) != nullptr) {
+						actor->DecreaseHealth(damage, attacker);
+					}
+				}
+			}
+
+			// Objects that exist only for the script aren't found by a hitbox
+			for (std::int32_t i = 1; i < owner->GetScriptObjectCount(); i++) {
+				auto* wrapper = runtime_cast<ScriptLegacyObject>(owner->GetScriptObject(i));
+				if (wrapper == nullptr || wrapper == attacker || wrapper->GetState(Actors::ActorState::IsDestroyed)) {
+					continue;
+				}
+				jjOBJ& obj = *wrapper->GetObject();
+				Vector2f pos = Vector2f(obj.xPos, obj.yPos);
+				float distanceSqr = getDistanceSqr(pos);
+				if (distanceSqr >= float(maxDistance) || !obj._blastable) {
+					continue;
+				}
+				if (obj._playerHandlingSet && obj._playerHandling == HandlingPickup) {
+					Vector2f speed = getPickupSpeed(pos);
+					obj.xSpeed = speed.X;
+					obj.ySpeed = speed.Y;
+				}
+				if ((obj._bulletHandlingSet ? obj._bulletHandling != HandlingHurtByBullet : (!obj._playerHandlingSet || obj._playerHandling != HandlingEnemy)) ||
+					obj.energy <= 0 || obj.state == sKILL) {
+					continue;
+				}
+				obj.freeze = 0;
+				obj.justHit = 5;
+				obj.energy = std::int8_t(std::max<std::int32_t>(obj.energy - getDamage(distanceSqr), 0));
+				if (obj.energy <= 0) {
+					obj.state = sKILL;
+				}
+			}
 		}
 
 		void jjOBJ::RunWalkingEnemy(LevelScriptLoader* owner, bool draw) {
@@ -2558,11 +2715,16 @@ namespace Jazz2::Scripting
 
 		void jjOBJ::behave1(std::uint32_t behavior, bool draw) {
 			// BEHAVIOR::DEFAULT is the behavior the object has (`obj.behave()` of JJ2+ runs a behavior of the script given to
-			// it, puppets start so) - but not again from within itself, the one of the game runs then
+			// it, puppets start so) - but not again from within itself, the one of the game runs then, also if it runs another
+			// one that does it (a behavior that wraps the one the preset had, given to the preset twice)
 			constexpr std::uint32_t BehaviorDefault = UINT32_MAX;
 			if (behavior == BehaviorDefault) {
 				const void* own = (this->behavior.object != nullptr ? static_cast<const void*>(this->behavior.object) : static_cast<const void*>(this->behavior.function));
-				if (own != nullptr && own != _runningBehavior) {
+				bool isRunning = false;
+				for (const RunningBehavior* running = _runningBehavior; running != nullptr && !isRunning; running = running->Outer) {
+					isRunning = (running->Behavior == own);
+				}
+				if (own != nullptr && !isRunning) {
 					jjBEHAVIOR ownBehavior = this->behavior;
 					ScriptObjectHost::CallScriptBehavior(ScriptLoader::FromActiveContext<LevelScriptLoader>(), *this, ownBehavior, draw);
 					return;
@@ -2593,11 +2755,13 @@ namespace Jazz2::Scripting
 				if (behavior == aUNKNOWN) {
 					// BEHAVIOR::INACTIVE
 					_host->Delete();
-				} else if (behavior == aBULLET && _host->IsScriptedBullet()) {
-					_host->RunBullet(draw);
+				} else if (behavior != aTNT && _host->RunBulletBehavior(behavior, draw)) {
+					// Done
 				} else if (_host->IsStandInBullet() && (behavior == aTNT || (behavior >= aPLAYERBULLET1 && behavior <= aPLAYERBULLETC3))) {
 					// TNT flying as a bullet has no shot of the game to run them (the bubbles of the bubble gun of MLLE)
 					_host->RunBullet(draw);
+				} else if (_host->RunBulletBehavior(behavior, draw)) {
+					// TNT of another weapon
 				} else if (behavior == BehaviorMonitor) {
 					_host->RunMonitor(draw);
 				} else {
@@ -2690,6 +2854,12 @@ namespace Jazz2::Scripting
 			return id;
 		}
 		std::int32_t jjOBJ::jjAddObjectEx(std::uint8_t eventID, float xPixel, float yPixel, std::uint16_t creatorID, std::uint32_t creatorType, jjVOIDFUNCOBJ behavior) {
+			if (behavior == nullptr) {
+				// `null` is no behavior, not the one of the preset - an object that spawns others of its own event does it
+				// not to run itself again in them, they get a behavior after that
+				return jjAddObject(eventID, xPixel, yPixel, creatorID, creatorType, aUNKNOWN);
+			}
+
 			// The funcdef handle comes with a reference that is this function's to release - the temporary takes it over
 			auto owner = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 			jjBEHAVIOR function;
@@ -3448,7 +3618,13 @@ namespace Jazz2::Scripting
 			}
 		}
 		if (particle == nullptr) {
-			return nullptr;
+			if (!ContentResolver::Get().IsHeadless()) {
+				return nullptr;
+			}
+			// A dedicated server has no views, so particles out of them don't end and there would be none left soon. Scripts
+			// that don't expect it would be aborted, so the oldest one is taken, nobody sees them there.
+			particle = &_particles[_nextParticle];
+			_nextParticle = (_nextParticle + 1) % MaxParticles;
 		}
 
 		// What JJ2+ gives a new particle of the type, as measured
@@ -4074,13 +4250,57 @@ namespace Jazz2::Scripting
 
 	bool LevelScriptLoader::IsRunningMirroredObject() const
 	{
-		return (_effectObject != nullptr && _effectObject->_mirrored);
+		return (_effectObject != nullptr && (_effectObject->_mirrored || _effectObject->_scriptedBullet));
 	}
 
 	bool LevelScriptLoader::HitScriptOnlyObject(Actors::ActorBase* target, Actors::ActorBase* shot)
 	{
 		auto* wrapper = runtime_cast<Legacy::ScriptLegacyObject>(target);
 		return (wrapper != nullptr && wrapper->HitByReportedShot(runtime_cast<Actors::Weapons::ShotBase>(shot)));
+	}
+
+	bool LevelScriptLoader::HitObjectsBeforeWall(Actors::Weapons::ShotBase* shot, const AABBf& box)
+	{
+		if (GetContextType() != ScriptContextType::Legacy) {
+			return false;
+		}
+		if (Legacy::jjOBJ* view = GetObjectView(shot); view != nullptr && (view->_replica || view->_clientHits)) {
+			// See ScriptObjectHost::InitializeScriptedBullet()
+			return false;
+		}
+
+		Vector2f speed = shot->GetSpeed();
+		// By the index, a script that is told of the hit may add objects
+		for (std::size_t i = 1; i < _objectSlots.size(); i++) {
+			Legacy::jjOBJ* obj = _objectSlots[i].Object;
+			if (obj == nullptr || (obj->_wrapper == nullptr && obj->_host == nullptr)) {
+				continue;
+			}
+			std::shared_ptr<Actors::ActorBase> actor = _objectSlots[i].Actor.lock();
+			if (actor == nullptr || actor.get() == shot || actor->GetState(Actors::ActorState::IsDestroyed)) {
+				continue;
+			}
+			if (obj->_wrapper != nullptr) {
+				if (!Legacy::DoesObjectTouch(this, *obj, box) || !HitScriptOnlyObject(actor.get(), shot)) {
+					continue;
+				}
+			} else {
+				// Another shot, a player and what is dying already are left to the collisions of the game, as anything that isn't touched
+				if (actor->GetHealth() <= 0 || !actor->GetState(Actors::ActorState::CollideWithOtherActors) ||
+					runtime_cast<Actors::Weapons::ShotBase>(actor.get()) != nullptr ||
+					(!Legacy::DoesObjectTouch(this, *obj, box) && !actor->IsCollidingWith(box))) {
+					continue;
+				}
+				if (!Actors::ActorBase::HandleCollisionByOverride(actor.get(), shot) && !actor->OnHandleCollision(shot)) {
+					shot->OnHandleCollision(actor.get());
+				}
+			}
+			if (shot->GetHealth() <= 0 || shot->GetState(Actors::ActorState::IsDestroyed) || shot->GetSpeed() != speed) {
+				// It ended there, or it ricocheted away from the wall
+				return true;
+			}
+		}
+		return false;
 	}
 
 	bool LevelScriptLoader::IsScriptOnlyObject(const Actors::ActorBase* actor) const
@@ -4126,6 +4346,8 @@ namespace Jazz2::Scripting
 		std::int32_t id = AddScriptControlledObject(Legacy::aEXPLOSION, xPixel, yPixel, nullptr);
 		if (auto* explosion = runtime_cast<Legacy::ScriptLegacyObject>(GetScriptObject(id))) {
 			Legacy::jjOBJ* obj = explosion->GetObject();
+			obj->_clientLocal = !_levelHandler->IsServer();
+			obj->_mirrored = IsRunningMirroredObject();
 			obj->behavior = Legacy::aEXPLOSION;
 			obj->curAnim = anim;
 		}
@@ -4835,12 +5057,21 @@ namespace Jazz2::Scripting
 		 * A star that falls slowly and shrinks until it disappears, like those shown during a sugar rush.
 		 */
 		engine->RegisterObjectProperty("jjPARTICLE", "jjPARTICLESTAR star", asOFFSET(jjPARTICLE, GENERIC));
-		// TODO
-		/*engine->RegisterObjectType("jjPARTICLETILE", 9, asOBJ_VALUE | asOBJ_POD); // Private/deprecated
+		/**
+		 * @brief Extra properties of a @ref PARTICLE::TILE particle, see @ref jjPARTICLE::tile
+		 * @deprecated Not meant to be used by its name, it's reached through @ref jjPARTICLE::tile.
+		 */
+		engine->RegisterObjectType("jjPARTICLETILE", 9, asOBJ_VALUE | asOBJ_POD); // Private/deprecated
+		/** @brief Quarter of the tile that is drawn, see @ref TILE::Quadrant */
 		engine->RegisterObjectProperty("jjPARTICLETILE", "uint8 quadrant", 0);
-		engine->RegisterObjectMethod("jjPARTICLETILE", "uint16 get_tileID() const", asMETHOD(TparticleTILE, get_AStile), asCALL_THISCALL);
-		engine->RegisterObjectMethod("jjPARTICLETILE", "uint16 set_tileID(uint16)", asMETHOD(TparticleTILE, set_AStile), asCALL_THISCALL);
-		engine->RegisterObjectProperty("jjPARTICLE", "jjPARTICLETILE tile", asOFFSET(jjPARTICLE, GENERIC));*/
+		/** @brief Tile ID, nothing is drawn for 0 */
+		engine->RegisterObjectProperty("jjPARTICLETILE", "uint16 tileID", 1);
+		/**
+		 * @brief Properties of a @ref PARTICLE::TILE particle
+		 *
+		 * A quarter of a tile that falls through everything, like those of a destroyed tile.
+		 */
+		engine->RegisterObjectProperty("jjPARTICLE", "jjPARTICLETILE tile", asOFFSET(jjPARTICLE, GENERIC));
 
 		/** @brief Control point of Domination, see @ref jjControlPoints */
 		engine->RegisterObjectType("jjCONTROLPOINT", sizeof(jjCONTROLPOINT), asOBJ_REF | asOBJ_NOCOUNT);

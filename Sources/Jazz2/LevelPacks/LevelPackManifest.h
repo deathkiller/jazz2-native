@@ -117,6 +117,8 @@ namespace Jazz2::LevelPacks
 		String GetEpisodePrefix() const;
 		/** @brief Returns the total size of the original files, including those shared with other packs */
 		std::uint64_t GetTotalSize() const;
+		/** @brief Returns the number of mutators in the pack, which can be used in any level, a pack can have nothing else */
+		std::uint32_t GetMutatorCount() const;
 		/** @brief Returns a file by its name, or `nullptr` */
 		const LevelPackFile* FindFile(StringView name) const;
 	};

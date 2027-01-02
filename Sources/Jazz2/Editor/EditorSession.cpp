@@ -648,6 +648,9 @@ namespace Jazz2::Editor
 	{
 		if (Tiles::TileMap* tileMap = GetTileMap()) {
 			tileMap->ReplaceLayerTile(layer, x, y, RuntimeSync::MakeLayerTile(_document, *tileMap, tile));
+			if (tileMap->GetViewOptions().LayerOverride != nullptr) {
+				_tileLod->SetPreview(layer, Vector2i(x, y), tile);
+			}
 		}
 	}
 
@@ -666,6 +669,9 @@ namespace Jazz2::Editor
 			return false;
 		}
 		tileMap->ReplaceLayerTile(layer, x, y, Tiles::TileMap::MakeLayerTile(0, std::uint16_t(tileId)));
+		if (tileMap->GetViewOptions().LayerOverride != nullptr) {
+			_tileLod->SetPreview(layer, Vector2i(x, y), image);
+		}
 		return true;
 	}
 
@@ -673,6 +679,7 @@ namespace Jazz2::Editor
 	{
 		if (Tiles::TileMap* tileMap = GetTileMap()) {
 			RuntimeSync::ApplyTiles(_document, *tileMap, layer, area);
+			_tileLod->EndPreview();
 		}
 	}
 
@@ -792,6 +799,13 @@ namespace Jazz2::Editor
 		} else if (_editHandler != nullptr) {
 			// The ring back into the editor, the play-test it shows the last frame of is released once it's done
 			_playTest->UpdateTransition(timeMult);
+			if (_playTest->IsEditing()) {
+				_tools->GetActive()->OnBeginFrame();
+				if (!_tools->GetActive()->IsBusy()) {
+					// What it showed is in the level now, or it's gone
+					_tileLod->EndPreview();
+				}
+			}
 			UpdateLayerOverride();
 			UpdateTileLod();
 			// The colors of the tiles for the view from far away are prepared ahead, not while the view flies into the game

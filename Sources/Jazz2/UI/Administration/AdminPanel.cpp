@@ -46,7 +46,7 @@ namespace Jazz2::UI::Administration
 
 	AdminPanel::AdminPanel(Jazz2::Multiplayer::NetworkManager& networkManager)
 		: _client(networkManager.GetAdminClient()), _surface(std::make_unique<Surface>()), _page(nullptr),
-			_window(nullptr), _pageContainer(nullptr), _settings{}, _savedSettings{}, _isUnmovedDetached(false), _isDetached(false), _snapshotVersion(0), _markedPlayer(0), _wantedPlayer(0), _wantedPlayerTime(0.0f), _idleTime(0.0f), _hasLevels(false), _wantsLevels(false), _isWaitingForLevels(false), _areLevelsOutdated(false), _levelsTime(0.0f), _isClosed(false), _alive(std::make_shared<bool>(true))
+			_window(nullptr), _pageContainer(nullptr), _settings{}, _savedSettings{}, _isUnmovedDetached(false), _isDetached(false), _snapshotVersion(0), _markedPlayer(0), _wantedPlayer(0), _wantedPlayerTime(0.0f), _idleTime(0.0f), _hasLevels(false), _wantsLevels(false), _isWaitingForLevels(false), _areLevelsOutdated(false), _levelsTime(0.0f), _hasMutators(false), _isWaitingForMutators(false), _isClosed(false), _alive(std::make_shared<bool>(true))
 	{
 		LoadSettings();
 
@@ -261,6 +261,8 @@ namespace Jazz2::UI::Administration
 
 		auto dialog = std::make_unique<Dialog>(_x("admin", "Apply Changes"), true);
 		Dialog* dialogPtr = dialog.get();
+		// Lists can be long (mutators), they take more lines then
+		dialog->MaxWrappedWidth = 380.0f;
 		auto* form = dialog->GetContent()->Add<Form>();
 		form->MaxLabelWidth = 170.0f;
 		form->MaxLabelFraction = 0.6f;
@@ -284,7 +286,8 @@ namespace Jazz2::UI::Administration
 			}
 			bool isConflict = _draft.HasConflict(change.Name);
 			hasConflict |= isConflict;
-			auto* valueLabel = form->AddRow(label)->Add<Label>(text, isConflict ? Theme::TextWarning : Theme::Text);
+			auto* valueLabel = form->AddRow(label)->Add<WrappedLabel>(text, isConflict ? Theme::TextWarning : Theme::Text);
+			valueLabel->CenteredVertically = true;
 			valueLabel->Flex = 1.0f;
 		}
 		if (hasConflict) {
@@ -338,6 +341,26 @@ namespace Jazz2::UI::Administration
 		return (_hasLevels ? &_levels : nullptr);
 	}
 
+	const SmallVectorImpl<AdminMutator>* AdminPanel::GetMutators()
+	{
+		if (!_hasMutators && !_isWaitingForMutators) {
+			_isWaitingForMutators = true;
+			_client->Execute(AdminAction(AdminActionType::GetMutators, {}), [this, alive = std::weak_ptr<bool>(_alive)](AdminActionResult result, StringView output) {
+				if (alive.expired()) {
+					return;
+				}
+				_isWaitingForMutators = false;
+				// Without an answer, e.g. from an older server, it isn't asked for again in every frame
+				_hasMutators = true;
+				_mutators.clear();
+				if (result == AdminActionResult::Success) {
+					AdminMutator::FromText(output, _mutators);
+				}
+			});
+		}
+		return (_hasMutators ? &_mutators : nullptr);
+	}
+
 	void AdminPanel::UpdateLevels(float timeMult)
 	{
 		constexpr float RetryInterval = 0.5f * FrameTimer::FramesPerSecond;
@@ -363,6 +386,7 @@ namespace Jazz2::UI::Administration
 
 	void AdminPanel::ReloadLevels()
 	{
+		_hasMutators = false;
 		_hasLevels = false;
 		_areLevelsOutdated = true;
 	}

@@ -4,6 +4,7 @@
 #include "../Base/Algorithms.h"
 #include "../Primitives/Vector2.h"
 
+#include <cstdlib>	// for strtoul()
 #include <cstring>	// for memcpy()
 
 #include <Containers/SmallVector.h>
@@ -16,9 +17,6 @@
 #if defined(DEATH_TARGET_WINDOWS)
 #	include <CommonWindows.h>
 #	include <Utf8.h>
-#endif
-#if defined(DEATH_TARGET_IOS) && defined(WITH_SDL2)
-#	include <SDL.h>	// SDL_GameControllerMappingForDeviceIndex(), see OnJoyConnected()
 #endif
 
 using namespace Death::Containers;
@@ -165,6 +163,7 @@ namespace nCine
 	}
 
 	JoyMapping::MappedJoystick::MappedJoystick()
+		: crc(0), source(MappingSource::BuiltIn)
 	{
 		name[0] = '\0';
 	}
@@ -183,14 +182,24 @@ namespace nCine
 		_inputManager = inputManager;
 
 		// Add mappings from the database, without searching for duplicates
-		for (const char* line : ControllerMappings) {
+		const auto addBuiltInMapping = [this](const char* line, MappingSource source) {
 			MappedJoystick mapping;
 			const bool parsed = ParseMappingFromString(line, mapping, true);
 			DEATH_DEBUG_ASSERT(parsed);
 
 			if (parsed) {
+				mapping.source = source;
 				_mappings.push_back(Death::move(mapping));
 			}
+		};
+
+		for (const char* line : ControllerMappingOverrides) {
+			if (line != nullptr) {
+				addBuiltInMapping(line, MappingSource::Override);
+			}
+		}
+		for (const char* line : ControllerMappings) {
+			addBuiltInMapping(line, MappingSource::BuiltIn);
 		}
 
 		LOGI("Added {} internal gamepad mappings for current platform", _mappings.size());
@@ -229,6 +238,17 @@ namespace nCine
 		CheckConnectedJoystics();
 	}
 
+	void JoyMapping::AddMapping(MappedJoystick&& mapping)
+	{
+		// If the same GUID and CRC is not found, then mapping has to be added, not replaced
+		const std::int32_t index = MatchMapping(mapping.guid, mapping.crc, MappingSource::All, false);
+		if (index != -1 && _mappings[index].crc == mapping.crc) {
+			_mappings[index] = Death::move(mapping);
+		} else {
+			_mappings.push_back(Death::move(mapping));
+		}
+	}
+
 	bool JoyMapping::AddMappingsFromStringInternal(StringView mappingString, StringView traceSource)
 	{
 		std::int32_t parsedMappings = 0;
@@ -240,13 +260,8 @@ namespace nCine
 
 			MappedJoystick newMapping;
 			if (ParseMappingFromString(split[0], newMapping, false)) {
-				std::int32_t index = FindMappingByGuid(newMapping.guid);
-				// if GUID is not found then mapping has to be added, not replaced
-				if (index < 0) {
-					_mappings.push_back(Death::move(newMapping));
-				} else {
-					_mappings[index] = Death::move(newMapping);
-				}
+				newMapping.source = MappingSource::User;
+				AddMapping(Death::move(newMapping));
 				parsedMappings++;
 			}
 		}
@@ -565,7 +580,19 @@ namespace nCine
 		_mappedJoyStates[event.JoyId] = JoyMappedState();
 
 		if (joyGuid.IsValid()) {
-			const std::int32_t index = FindMappingByGuid(joyGuid);
+			std::int32_t index = FindPreferredMapping(joyGuid);
+			if (index == -1) {
+				// The backend knows the layout its own driver reports, which the database can't tell from the GUID
+				const String providedMapping = _inputManager->GetJoyMapping(event.JoyId);
+				MappedJoystick provided;
+				if (!providedMapping.empty() && ParseMappingFromString(providedMapping, provided, true)) {
+					mapping.isValid = true;
+					mapping.desc = provided.desc;
+					LOGI("Gamepad mapping for \"{}\" ({}) provided by the backend: {}", joyName, event.JoyId, providedMapping);
+				} else {
+					index = FindMappingByGuid(joyGuid);
+				}
+			}
 			if (index != -1) {
 				mapping.isValid = true;
 				mapping.desc = _mappings[index].desc;
@@ -645,22 +672,6 @@ namespace nCine
 			}
 		}
 #elif !defined(DEATH_TARGET_EMSCRIPTEN)
-#	if defined(DEATH_TARGET_IOS) && defined(WITH_SDL2)
-		// The database has no iOS entries, and the MFi driver's button order depends on which buttons the controller
-		// has, so a mapping matched by name (from another platform) or the XInput one is wrong; SDL generates the exact
-		// one from the driver (joyId is the SDL device index here)
-		if (!mapping.isValid) {
-			if (char* sdlMapping = SDL_GameControllerMappingForDeviceIndex(event.JoyId)) {
-				MappedJoystick sdlMapped;
-				if (ParseMappingFromString(sdlMapping, sdlMapped, true)) {
-					mapping.isValid = true;
-					mapping.desc = sdlMapped.desc;
-					LOGI("Gamepad mapping for \"{}\" ({}) provided by SDL: {}", joyName, event.JoyId, sdlMapping);
-				}
-				SDL_free(sdlMapping);
-			}
-		}
-#	endif
 		if (!mapping.isValid) {
 			const std::int32_t index = FindMappingByName(joyName);
 			if (index != -1) {
@@ -835,17 +846,87 @@ namespace nCine
 
 	std::int32_t JoyMapping::FindMappingByGuid(const JoystickGuid& guid) const
 	{
-		std::int32_t index = -1;
+		std::int32_t index = FindPreferredMapping(guid);
+		if (index == -1) {
+			JoystickGuid guidWithoutCrc = guid;
+			const std::uint16_t crc = ExtractCrc(guidWithoutCrc);
+			index = MatchMapping(guidWithoutCrc, crc, MappingSource::All, false);
+#if !defined(DEATH_TARGET_ANDROID)
+			// The version is a mask of available buttons on Android and in the MFi driver
+			if (index == -1 && guid.data[14] != 'm') {
+				index = MatchMapping(guidWithoutCrc, crc, MappingSource::All, true);
+			}
+#endif
+		}
+		return index;
+	}
+
+	std::int32_t JoyMapping::FindPreferredMapping(const JoystickGuid& guid) const
+	{
+		JoystickGuid guidWithoutCrc = guid;
+		const std::uint16_t crc = ExtractCrc(guidWithoutCrc);
+		const std::int32_t index = MatchMapping(guidWithoutCrc, crc, MappingSource::User, false);
+		return (index != -1 ? index : MatchMapping(guidWithoutCrc, crc, MappingSource::Override, false));
+	}
+
+	std::int32_t JoyMapping::MatchMapping(JoystickGuid guid, std::uint16_t crc, MappingSource sources, bool ignoreVersion) const
+	{
+		if (ignoreVersion) {
+			// Only GUIDs with vendor and product ID contain the version
+			const std::uint8_t* g = guid.data;
+			if ((g[4] == 0 && g[5] == 0) || g[6] != 0 || g[7] != 0 || (g[8] == 0 && g[9] == 0) || g[10] != 0 || g[11] != 0) {
+				return -1;
+			}
+			guid.data[12] = 0;
+			guid.data[13] = 0;
+		}
+
+		std::int32_t anyNameIndex = -1;
+		std::int32_t otherNameIndex = -1;
 
 		std::int32_t size = std::int32_t(_mappings.size());
 		for (std::int32_t i = 0; i < size; i++) {
-			if (_mappings[i].guid == guid) {
-				index = static_cast<std::int32_t>(i);
-				break;
+			const MappedJoystick& mapping = _mappings[i];
+			if ((mapping.source & sources) != mapping.source) {
+				continue;
+			}
+
+			JoystickGuid mappingGuid = mapping.guid;
+			if (ignoreVersion) {
+				mappingGuid.data[12] = 0;
+				mappingGuid.data[13] = 0;
+			}
+			if (!(mappingGuid == guid)) {
+				continue;
+			}
+
+			if (mapping.crc == 0) {
+				if (anyNameIndex == -1) {
+					anyNameIndex = i;
+				}
+			} else if (mapping.crc == crc) {
+				return i;
+			} else if (crc == 0 && otherNameIndex == -1) {
+				// The joystick didn't report any CRC, so it can't be ruled out
+				otherNameIndex = i;
 			}
 		}
 
-		return index;
+		return (anyNameIndex != -1 ? anyNameIndex : otherNameIndex);
+	}
+
+	std::uint16_t JoyMapping::ExtractCrc(JoystickGuid& guid)
+	{
+		// Only GUIDs that start with a bus type contain the CRC, the other ones are special or only a name
+		const std::uint16_t bus = std::uint16_t(guid.data[0] | (guid.data[1] << 8));
+		if (bus >= ' ' && bus != /*SDL_HARDWARE_BUS_VIRTUAL*/0xFF) {
+			return 0;
+		}
+
+		const std::uint16_t crc = std::uint16_t(guid.data[2] | (guid.data[3] << 8));
+		guid.data[2] = 0;
+		guid.data[3] = 0;
+		return crc;
 	}
 
 	std::int32_t JoyMapping::FindMappingByName(const char* name) const
@@ -885,6 +966,7 @@ namespace nCine
 		}
 
 		map.guid.FromString(sub[0]);
+		map.crc = ExtractCrc(map.guid);
 
 		sub = sub[2].partition(',');
 		sub[0] = sub[0].trimmed();
@@ -900,6 +982,7 @@ namespace nCine
 
 		copyStringFirst(map.name, sub[0]);
 
+		StringView hint;
 		while (!sub[2].empty()) {
 			sub = sub[2].partition(',');
 
@@ -921,7 +1004,13 @@ namespace nCine
 				if (!ParsePlatformName(keyValue[2])) {
 					return false;
 				}
-			} else if (keyValue[0] != "crc"_s && keyValue[0] != "hint"_s) {
+			} else if (keyValue[0] == "crc"_s) {
+				if (map.crc == 0) {
+					map.crc = std::uint16_t(std::strtoul(String::nullTerminatedView(keyValue[2]).data(), nullptr, 16));
+				}
+			} else if (keyValue[0] == "hint"_s) {
+				hint = keyValue[2];
+			} else if (keyValue[0] != "type"_s && keyValue[0] != "face"_s && keyValue[0] != "sdk>="_s && keyValue[0] != "sdk<="_s) {
 				// Axis output; the name may be prefixed with '+'/'-' to drive only one half of the axis
 				// (e.g., "+leftx"), which lets a hat or split inputs synthesize a stick
 				StringView outputName = keyValue[0];
@@ -1039,7 +1128,37 @@ namespace nCine
 			}
 		}
 
+		// Mappings by label are converted to mappings by position, the ones by position have the hint negated
+		if (hint.hasPrefix("SDL_GAMECONTROLLER_USE_BUTTON_LABELS"_s)) {
+			SwapButtons(map.desc, ButtonName::A, ButtonName::B);
+			SwapButtons(map.desc, ButtonName::X, ButtonName::Y);
+		} else if (hint.hasPrefix("SDL_GAMECONTROLLER_USE_GAMECUBE_LABELS"_s)) {
+			SwapButtons(map.desc, ButtonName::B, ButtonName::X);
+		}
+
 		return true;
+	}
+
+	void JoyMapping::SwapButtons(MappingDescription& desc, ButtonName first, ButtonName second)
+	{
+		const auto swapButton = [first, second](ButtonName& button) {
+			if (button == first) {
+				button = second;
+			} else if (button == second) {
+				button = first;
+			}
+		};
+
+		for (ButtonName& button : desc.buttons) {
+			swapButton(button);
+		}
+		for (ButtonName& button : desc.hats) {
+			swapButton(button);
+		}
+		for (MappingDescription::Axis& axis : desc.axes) {
+			swapButton(axis.buttonNamePositive);
+			swapButton(axis.buttonNameNegative);
+		}
 	}
 
 	bool JoyMapping::ParsePlatformName(StringView value) const
@@ -1054,7 +1173,8 @@ namespace nCine
 #	elif defined(DEATH_TARGET_IOS)
 		return (value == "iOS"_s);
 #	elif defined(DEATH_TARGET_APPLE)
-		return (value == "Mac OS X"_s);
+		// SDL3 renamed the platform
+		return (value == "Mac OS X"_s || value == "macOS"_s);
 #	else
 		return (value == "Linux"_s);
 #	endif

@@ -121,7 +121,7 @@ namespace Jazz2::UI::Windows
 	}
 
 	WrappedLabel::WrappedLabel(StringView text, const Colorf& color)
-		: Label(text, color)
+		: Label(text, color), CenteredVertically(false)
 	{
 	}
 
@@ -167,6 +167,9 @@ namespace Jazz2::UI::Windows
 		const WrappedLines& wrapped = GetLines(_drawn, painter, Bounds.W);
 		float lineHeight = painter.GetTextHeight() + painter.Px(2.0f);
 		float y = Bounds.Y + painter.Px(2.0f);
+		if (CenteredVertically) {
+			y += std::max(std::floor((Bounds.H - painter.Px(4.0f) - lineHeight * float(wrapped.Lines.size())) * 0.5f), 0.0f);
+		}
 		Colorf color = (IsUsable() ? Color : Theme::TextDisabled);
 		painter.PushClip(Bounds);
 		for (const auto& line : wrapped.Lines) {
@@ -557,6 +560,10 @@ namespace Jazz2::UI::Windows
 		std::uint32_t layoutFrame = GetLayoutFrame();
 		_contentHeight = (layoutFrame != 0 && _measuredFrame == layoutFrame && _measuredWidth == bounds.W
 			? _measuredHeight : content->MeasureCached(context, Vector2f(bounds.W, 1.0e6f)).Y);
+		if (_contentHeight > bounds.H && _contentHeight < bounds.H + 1.0f) {
+			// Only the rounding of a window to whole pixels, text wrapped next to a scroll bar could need another line
+			_contentHeight = bounds.H;
+		}
 		if (_contentHeight > bounds.H && barWidth > 0.0f) {
 			// The scroll bar takes its own space
 			_contentHeight = content->MeasureCached(context, Vector2f(bounds.W - barWidth, 1.0e6f)).Y;

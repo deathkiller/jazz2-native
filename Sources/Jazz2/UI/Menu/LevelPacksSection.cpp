@@ -284,6 +284,10 @@ namespace Jazz2::UI::Menu
 			if (!pack.Episodes.empty()) {
 				// TRANSLATORS: Details of a level pack in the Level Packs section
 				details = _fn("{} episode", "{} episodes", std::int32_t(pack.Episodes.size()), std::int32_t(pack.Episodes.size()));
+			} else if (pack.Levels.empty()) {
+				std::int32_t mutatorCount = std::int32_t(pack.GetMutatorCount());
+				// TRANSLATORS: Details of a level pack in the Level Packs section, mutators are scripts a server can run in any level
+				details = _fn("{} mutator", "{} mutators", mutatorCount, mutatorCount);
 			} else {
 				// TRANSLATORS: Details of a level pack in the Level Packs section
 				details = _fn("{} level", "{} levels", std::int32_t(pack.Levels.size()), std::int32_t(pack.Levels.size()));

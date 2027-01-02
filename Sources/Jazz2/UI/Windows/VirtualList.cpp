@@ -3,7 +3,6 @@
 #if defined(WITH_UI_WINDOWS)
 
 #include "Surface.h"
-#include "Widgets.h"
 
 #include <Containers/StringConcatenable.h>
 #include <Containers/StringUtils.h>
@@ -67,10 +66,18 @@ namespace Jazz2::UI::Windows
 	{
 		_rowPixels = std::max(context.Px(RowHeight), 1.0f);
 		std::int32_t count = GetCount();
-		// The text in place of the rows takes a line, as a label would
-		float height = (count == 0 && !EmptyText.empty() ? context.Px(Theme::RowHeight) : _rowPixels * float(count));
-		Vector2f size(available.X < 1.0e5f ? available.X : context.Px(120.0f), height);
 		Vector2f fixedSize = GetFixedSize(context);
+		float height = _rowPixels * float(count);
+		if (count == 0 && !EmptyText.empty()) {
+			// The text in place of the rows takes a line, as a label would, or more of them if it's wider than the list
+			Vector2f room(fixedSize.X >= 0.0f ? fixedSize.X : available.X, available.Y);
+			height = context.Px(Theme::RowHeight);
+			if (context.MeasureText(EmptyText) > room.X) {
+				_emptyLabel.Text = EmptyText;
+				height = std::max(height, _emptyLabel.Measure(context, room).Y);
+			}
+		}
+		Vector2f size(available.X < 1.0e5f ? available.X : context.Px(120.0f), height);
 		if (fixedSize.X >= 0.0f) {
 			size.X = fixedSize.X;
 		}
@@ -167,11 +174,19 @@ namespace Jazz2::UI::Windows
 		std::int32_t count = GetCount();
 		if (count <= 0) {
 			if (!EmptyText.empty()) {
-				// As a label would show it
-				Rectf rect(Bounds.X, Bounds.Y, Bounds.W, painter.Px(Theme::RowHeight));
-				painter.PushClip(rect);
-				painter.TextInRect(EmptyText, rect, IsUsable() ? EmptyColor : Theme::TextDisabled);
-				painter.PopClip();
+				Colorf color = (IsUsable() ? EmptyColor : Theme::TextDisabled);
+				if (painter.MeasureText(EmptyText) > Bounds.W) {
+					_emptyLabel.Text = EmptyText;
+					_emptyLabel.Color = color;
+					_emptyLabel.Bounds = Bounds;
+					_emptyLabel.Draw(painter);
+				} else {
+					// As a label would show it
+					Rectf rect(Bounds.X, Bounds.Y, Bounds.W, painter.Px(Theme::RowHeight));
+					painter.PushClip(rect);
+					painter.TextInRect(EmptyText, rect, color);
+					painter.PopClip();
+				}
 			}
 			return;
 		}

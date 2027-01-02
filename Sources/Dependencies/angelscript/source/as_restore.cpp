@@ -3397,6 +3397,7 @@ void asCReader::TranslateFunction(asCScriptFunction *func)
 		func->scriptData->sectionIdxs[n] = instructionNbrToPos[func->scriptData->sectionIdxs[n]];
 
 	CalculateStackNeeded(func);
+	func->scriptData->FindObjectOffsets();
 }
 
 asCReader::SListAdjuster::SListAdjuster(asCReader* rd, asDWORD* bc, asCObjectType* listType) :

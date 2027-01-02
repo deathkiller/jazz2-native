@@ -61,9 +61,10 @@ namespace Jazz2::Collisions
 		/**
 		 * @brief Creates a proxy with an initial AABB
 		 * 
-		 * Pairs are not reported until @ref UpdatePairs() is called
+		 * Pairs are not reported until @ref UpdatePairs() is called. Two proxies that are both @p passive never form
+		 * a pair, so hundreds of them can lie in one place (e.g. pickups, which do nothing to each other).
 		 */
-		std::int32_t CreateProxy(const AABBf& aabb, void* userData);
+		std::int32_t CreateProxy(const AABBf& aabb, void* userData, bool passive = false);
 
 		/** @brief Destroys a proxy */
 		void DestroyProxy(std::int32_t proxyId);

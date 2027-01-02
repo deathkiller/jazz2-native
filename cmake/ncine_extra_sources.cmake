@@ -2201,6 +2201,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BackgroundJob.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BezierPath.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BezierRegion.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/StrokeOutline.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/EventStamp.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/LayerView.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/StampClipboard.h
@@ -2300,6 +2301,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/WeaponScripts.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/WeaponTemplates.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/WeaponPreview.h
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/GroundOutline.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/RulesFile.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/SmartTileModel.h
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainBuilder.h
@@ -2332,6 +2334,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BackgroundJob.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BezierPath.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/BezierRegion.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/StrokeOutline.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/LayerView.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/StampClipboard.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Common/TileStamp.cpp
@@ -2435,6 +2438,7 @@ if(WITH_EDITOR)
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/WeaponScripts.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/WeaponTemplates.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Shell/WeaponPreview.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/GroundOutline.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/RulesFile.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/SmartTileModel.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Editor/Smart/TerrainBuilder.cpp
@@ -2582,6 +2586,7 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/LevelPackTasks.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/SpectatorCamera.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/LevelCatalog.h
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MutatorCatalog.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/PlaylistPresets.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerConfigDraft.h
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerOptions.h
@@ -2680,6 +2685,7 @@ if(WITH_MULTIPLAYER)
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/LevelPackTasks.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/SpectatorCamera.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/LevelCatalog.cpp
+		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/MutatorCatalog.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/PlaylistPresets.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerConfigDraft.cpp
 		${NCINE_SOURCE_DIR}/Jazz2/Multiplayer/ServerOptions.cpp

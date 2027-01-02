@@ -180,7 +180,8 @@ namespace Jazz2::Actors::Enemies
 
 	bool Monkey::TryThrow()
 	{
-		if (_currentTransition == nullptr) {
+		// Without its animations the throw would end immediately and another one would follow forever
+		if (_currentTransition == nullptr && _metadata->FindAnimation((AnimState)1073741824) != nullptr) {
 			bool found = false;
 			Vector2f targetPos;
 			float targetDistanceSqr = FLT_MAX;

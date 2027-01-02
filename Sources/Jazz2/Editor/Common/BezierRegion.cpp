@@ -830,6 +830,13 @@ namespace Jazz2::Editor
 		}
 	}
 
+	float BezierRegion::GetSignedArea(ArrayView<const TerrainNode> nodes)
+	{
+		SmallVector<BezierPath::Point, 0> points;
+		BezierPath::Sample(nodes, true, points);
+		return GetArea(points);
+	}
+
 	bool BezierRegion::AreOverlapping(ArrayView<const TerrainNode> a, ArrayView<const TerrainNode> b)
 	{
 		SmallVector<BezierPath::Point, 0> points[2];
@@ -1153,6 +1160,73 @@ namespace Jazz2::Editor
 			Simplify(results[i]);
 		}
 		return (results.size() > 1);
+	}
+
+	bool BezierRegion::FromLoops(ArrayView<const Outline> loops, SmallVectorImpl<Outline>& results)
+	{
+		results.clear();
+		SmallVector<Part, 0> parts;
+		for (const Outline& loop : loops) {
+			parts.push_back(Part{ loop, -1, -1, false });
+		}
+		if (!MakeOutlines(parts, results)) {
+			results.clear();
+			return false;
+		}
+		return true;
+	}
+
+	void BezierRegion::FitToCells(SmallVectorImpl<TerrainNode>& nodes, TerrainKind kind, const float (&edges)[TerrainMaterial::SideCount], std::int32_t index)
+	{
+		constexpr float CellSize = 32.0f;
+		std::int32_t count = std::int32_t(nodes.size());
+		if (count == 0) {
+			return;
+		}
+		// Which way it goes around the ground, a line as if it was the top of it, or its bottom, and so the first edge of a
+		// shape that isn't finished yet
+		bool isClosed = (kind == TerrainKind::Closed);
+		float turn = (isClosed ? (count >= 3 ? GetSignedArea(ArrayView<const TerrainNode>(nodes.data(), nodes.size())) : 0.0f) : ((nodes.back().Pos.X >= nodes.front().Pos.X) == (kind != TerrainKind::Ceiling) ? 1.0f : -1.0f));
+		turn = (std::abs(turn) < 0.5f ? 1.0f : turn);
+		SmallVector<bool, 0> isBridge;
+		FindBridges(ArrayView<const TerrainNode>(nodes.data(), nodes.size()), isBridge);
+
+		SmallVector<Vector2f, 0> positions;
+		for (std::int32_t i = 0; i < count; i++) {
+			const TerrainNode& node = nodes[std::size_t(i)];
+			Vector2f& position = positions.emplace_back(node.Pos);
+			if (index >= 0 && i != index) {
+				continue;
+			}
+			float flattest = 1e30f, steepest = 1e30f, x = 0.0f, y = 0.0f;
+			for (bool isOut : { false, true }) {
+				std::int32_t other = i + (isOut ? 1 : -1), edge = (isOut ? i : other);
+				if (!isClosed && (other < 0 || other >= count)) {
+					continue;
+				}
+				other = (other + count) % count;
+				edge = (edge + count) % count;
+				if (other == i || (isClosed && isBridge[std::size_t(edge)])) {
+					continue;
+				}
+				const TerrainNode& beside = nodes[std::size_t(other)];
+				Vector2f handle = (isOut ? node.Out : node.In), direction = (handle != Vector2f(0.0f, 0.0f) ? handle : beside.Pos + (isOut ? beside.In : beside.Out) - node.Pos);
+				direction = (isOut ? direction : -direction);
+				float across = std::abs(direction.X), along = std::abs(direction.Y);
+				if (across >= along && across > 0.0f && along < flattest * across) {
+					flattest = along / across;
+					bool isUp = (isClosed ? direction.X * turn > 0.0f : kind != TerrainKind::Ceiling);
+					y = edges[isUp ? TerrainMaterial::Top : TerrainMaterial::Bottom];
+				} else if (along > across && across < steepest * along) {
+					steepest = across / along;
+					x = edges[direction.Y * turn > 0.0f ? TerrainMaterial::Right : TerrainMaterial::Left];
+				}
+			}
+			position = Vector2f(std::round((node.Pos.X - x) / CellSize) * CellSize + x, std::round((node.Pos.Y - y) / CellSize) * CellSize + y);
+		}
+		for (std::int32_t i = 0; i < count; i++) {
+			nodes[std::size_t(i)].Pos = positions[std::size_t(i)];
+		}
 	}
 
 	void BezierRegion::FindBridges(ArrayView<const TerrainNode> nodes, SmallVectorImpl<bool>& isBridge)

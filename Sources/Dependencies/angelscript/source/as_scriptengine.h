@@ -534,6 +534,8 @@ public:
 		bool   allowMixinFunctions;
 		bool   usingKeyword;
 		bool   abortExecution;
+		bool   explicitNamespaceFallback;
+		bool   olderConversions;
 	} ep;
 
 	// Death™: see asSetBuildLimits()

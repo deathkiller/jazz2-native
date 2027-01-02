@@ -141,6 +141,7 @@ namespace Jazz2::Tiles
 			case LayerRendererType::SingleColor:
 			case LayerRendererType::AlphaMap:
 			case LayerRendererType::PaletteMapping:
+			case LayerRendererType::SingleHue:
 				return true;
 			default:
 				return false;
@@ -150,7 +151,7 @@ namespace Jazz2::Tiles
 	bool LayerDescription::HasInnerSurface() const
 	{
 		return ((TextureFlags & (Formats::TexturedLayerParams::InnerWindow | Formats::TexturedLayerParams::InnerLayer)) != 0 &&
-			(IsTexturedBackground(RendererType) || RendererType == LayerRendererType::Reflection) && RendererType != LayerRendererType::Wave);
+			(IsTexturedBackground(RendererType) || RendererType == LayerRendererType::Reflection));
 	}
 
 	bool LayerDescription::HasPlusPerspective() const

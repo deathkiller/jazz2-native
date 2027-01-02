@@ -315,7 +315,8 @@ int PrepareSystemFunction(asCScriptFunction *func, asSSystemFunctionInterface *i
 		if( byValue )
 		{
 			internal->takesObjByVal = true;
-			internal->thunkArgs.PushLast(asWORD(offset | 0x8000));
+			// A C array is passed as a pointer to it in C++ as well
+			internal->thunkArgs.PushLast(asWORD((dt.GetTypeInfo()->flags & asOBJ_APP_ARRAY) ? offset : offset | 0x8000));
 
 			// The thunk only moves from the object, so it's destroyed here
 			asSSystemFunctionInterface::SClean clean;
@@ -692,6 +693,22 @@ static asQWORD CallThunk(const asSSystemFunctionInterface *sysFunc, void *thisOb
 
 asQWORD CallSystemFunctionThunk(const asSSystemFunctionInterface *sysFunc, void *obj, asDWORD *args)
 {
+	if( sysFunc->callConv == ICC_THISCALL && !sysFunc->auxiliary && !sysFunc->compositeOffset && !sysFunc->isCompositeIndirect )
+	{
+		// Mostly reference counting of objects where it isn't called directly, see asCScriptEngine::CallObjectMethod()
+		asSNativeCall call;
+		call.func       = &sysFunc->thunkFunc.ptr;
+		call.thisObj    = obj;
+		call.argObj     = 0;
+		call.args       = args;
+		call.argOffsets = sysFunc->thunkArgs.GetLength() ? sysFunc->thunkArgs.AddressOf() : 0;
+		call.retPointer = 0;
+		call.retValue   = 0;
+		call.objPos     = 0;
+		sysFunc->thunk(call);
+		return call.retValue;
+	}
+
 	void *thisObj = 0;
 	void *argObj = 0;
 	switch( sysFunc->callConv )
@@ -879,11 +896,123 @@ static void ReleaseSkippedParameters(asCScriptFunction *descr, asCScriptEngine *
 	}
 }
 
+// Death: types that aren't reference counted have nothing to release
+static void ReleaseReturnedHandle(asCScriptFunction *descr, asCScriptEngine *engine, void *obj)
+{
+	const asSTypeBehaviour *beh = descr->returnType.GetBehaviour();
+	if( beh && beh->release )
+		engine->CallObjectMethod(obj, beh->release);
+}
+
+// Exceptions of the functions have to be caught, which only the full path below does
+#if defined(AS_NATIVE_THUNKS) && defined(AS_NO_EXCEPTIONS)
+#define AS_FAST_SYSTEM_CALLS
+
+// Death: functions that take and return only primitive values, references and handles nothing has to be done with, which are
+// most of them. They're called without going through all that the other ones need, it's found out in the first call.
+enum asEFastCall
+{
+	asFASTCALL_UNKNOWN = 0,
+	asFASTCALL_NO      = 1,
+	// By what the function returns
+	asFASTCALL_VOID    = 2,
+	asFASTCALL_DWORD   = 3,
+	asFASTCALL_QWORD   = 4,
+	asFASTCALL_HANDLE  = 5
+};
+
+static asBYTE DetectFastCall(const asCScriptFunction *descr)
+{
+#if defined(AS_BIG_ENDIAN)
+	UNUSED_VAR(descr);
+	return asFASTCALL_NO;
+#else
+	const asSSystemFunctionInterface *sysFunc = descr->sysFuncIntf;
+	if( sysFunc->thunk == 0 || sysFunc->auxiliary || sysFunc->compositeOffset || sysFunc->isCompositeIndirect || sysFunc->returnAutoHandle ||
+		sysFunc->cleanArgs.GetLength() || descr->DoesReturnOnStack() || descr->IsVariadic() )
+		return asFASTCALL_NO;
+
+	if( sysFunc->callConv != ICC_CDECL && sysFunc->callConv != ICC_THISCALL && sysFunc->callConv != ICC_CDECL_OBJFIRST && sysFunc->callConv != ICC_CDECL_OBJLAST )
+		return asFASTCALL_NO;
+
+	const asCDataType &ret = descr->returnType;
+	if( (ret.IsObject() || ret.IsFuncdef()) && !ret.IsReference() )
+		return asBYTE(ret.IsObjectHandle() ? asFASTCALL_HANDLE : asFASTCALL_NO);
+
+	return asBYTE(sysFunc->hostReturnSize == 0 ? asFASTCALL_VOID : sysFunc->hostReturnSize == 1 ? asFASTCALL_DWORD : asFASTCALL_QWORD);
+#endif
+}
+
+#endif
+
 int CallSystemFunction(int id, asCContext *context)
 {
 	asCScriptEngine            *engine  = context->m_engine;
 	asCScriptFunction          *descr   = engine->scriptFunctions[id];
 	asSSystemFunctionInterface *sysFunc = descr->sysFuncIntf;
+
+#ifdef AS_FAST_SYSTEM_CALLS
+	if( sysFunc->fastCall == asFASTCALL_UNKNOWN )
+		sysFunc->fastCall = DetectFastCall(descr);
+
+	if( sysFunc->fastCall != asFASTCALL_NO && context->m_systemCallBefore == 0 && context->m_systemCallAfter == 0 )
+	{
+		int popSize = sysFunc->paramSize;
+		asSNativeCall call;
+		call.func       = &sysFunc->thunkFunc.ptr;
+		call.thisObj    = 0;
+		call.argObj     = 0;
+		call.args       = context->m_regs.stackPointer;
+		call.argOffsets = sysFunc->thunkArgs.GetLength() ? sysFunc->thunkArgs.AddressOf() : 0;
+		call.retPointer = 0;
+		call.retValue   = 0;
+		call.objPos     = asBYTE(sysFunc->callConv == ICC_CDECL_OBJFIRST ? 1 : sysFunc->callConv == ICC_CDECL_OBJLAST ? 2 : 0);
+
+		if( sysFunc->callConv != ICC_CDECL )
+		{
+			// The object pointer is popped from the context stack
+			void *obj = (void*)*(asPWORD*)call.args;
+			if( obj == 0 )
+			{
+				context->SetInternalException(TXT_NULL_POINTER_ACCESS);
+				return 0;
+			}
+			if( call.objPos == 0 )
+				call.thisObj = obj;
+			else
+				call.argObj = obj;
+			call.args += AS_PTR_SIZE;
+			popSize   += AS_PTR_SIZE;
+		}
+
+		context->m_regs.objectType       = descr->returnType.GetTypeInfo();
+		context->m_callingSystemFunction = descr;
+		sysFunc->thunk(call);
+		context->m_callingSystemFunction = 0;
+
+		switch( sysFunc->fastCall )
+		{
+		case asFASTCALL_DWORD:
+			*(asDWORD*)&context->m_regs.valueRegister = asDWORD(call.retValue);
+			break;
+		case asFASTCALL_QWORD:
+			context->m_regs.valueRegister = call.retValue;
+			break;
+		case asFASTCALL_HANDLE:
+			context->m_regs.objectRegister = (void*)(asPWORD)call.retValue;
+			if( context->m_status == asEXECUTION_EXCEPTION && context->m_regs.objectRegister )
+			{
+				// The script doesn't get the returned object then
+				ReleaseReturnedHandle(descr, engine, context->m_regs.objectRegister);
+				context->m_regs.objectRegister = 0;
+			}
+			break;
+		default:
+			break;
+		}
+		return popSize;
+	}
+#endif
 
 	int callConv = sysFunc->callConv;
 	if( callConv == ICC_GENERIC_FUNC || callConv == ICC_GENERIC_METHOD )
@@ -1117,7 +1246,7 @@ int CallSystemFunction(int id, asCContext *context)
 			// Clean-up the returned object if there is an exception
 			if( context->m_status == asEXECUTION_EXCEPTION && context->m_regs.objectRegister )
 			{
-				engine->CallObjectMethod(context->m_regs.objectRegister, CastToObjectType(descr->returnType.GetTypeInfo())->beh.release);
+				ReleaseReturnedHandle(descr, engine, context->m_regs.objectRegister);
 				context->m_regs.objectRegister = 0;
 			}
 		}

@@ -702,8 +702,9 @@ namespace Jazz2::Scripting
 
 		std::int8_t jjPLAYER::get_currWeapon() const {
 			if (_player == nullptr) {
-				// A client isn't told what weapon the others hold, scripts index arrays by it
-				return (isActive ? 1 : 0);
+				// A client isn't told what weapon the others hold, and a dedicated server has no player of its own, which scripts
+				// don't expect (`jjLocalPlayers[0]`), they index arrays by it
+				return 1;
 			}
 			return std::int8_t(std::int32_t(_player->_currentWeapon) + 1);
 		}
@@ -733,14 +734,23 @@ namespace Jazz2::Scripting
 			return _player->_lives;
 		}*/
 
+		// Ticks that are left of a time in frames, what was set in ticks reads back as the same number
+		static std::int32_t GetTicksLeft(float frames) {
+			return std::int32_t(std::ceil(frames * 70.0f / FrameTimer::FramesPerSecond - 0.01f));
+		}
+
 		std::int32_t jjPLAYER::get_invincibility() const {
-			// The blinking after a hurt is `blink`, not this
-			if (_player == nullptr || _player->_invulnerableTime <= 0.0f || _player->GetInvulnerableType() == Actors::Player::InvulnerableType::Blinking) {
+			if (_player == nullptr || _player->_invulnerableTime <= 0.0f) {
 				return 0;
 			}
-			// Negative while it doesn't show, as in JJ2+
-			std::int32_t ticks = (std::int32_t)(_player->_invulnerableTime * 70.0f / FrameTimer::FramesPerSecond);
-			return (_player->GetInvulnerableType() == Actors::Player::InvulnerableType::Transient ? -ticks : ticks);
+			// As measured in JJ2+, positive only with the bubble of the invincibility carrot, negative also while a player that has
+			// just started blinks - the blinking after a hurt or one a script started isn't a part of it
+			Actors::Player::InvulnerableType type = _player->GetInvulnerableType();
+			if (type == Actors::Player::InvulnerableType::Blinking && !_player->_isStartProtected) {
+				return 0;
+			}
+			std::int32_t ticks = GetTicksLeft(_player->_invulnerableTime);
+			return (type == Actors::Player::InvulnerableType::Shielded ? ticks : -ticks);
 		}
 		std::uint32_t jjPLAYER::get_lightType() const {
 			return _lightType;
@@ -760,19 +770,22 @@ namespace Jazz2::Scripting
 			} else if (value < 0) {
 				// A negative value counts up to 0 in JJ2+, invincible without showing it (during a dialogue, after a stomp)
 				_player->SetInvulnerability(-value * FrameTimer::FramesPerSecond / 70.0f, Actors::Player::InvulnerableType::Transient);
-			} else if (get_invincibility() != 0) {
-				// Only the invincibility ends, not the blinking
+			} else if (get_blink() != 0) {
+				// Only the invincibility ends, not the blinking, which is a counter of its own in JJ2+
+				_player->_isStartProtected = false;
+			} else {
 				_player->SetInvulnerability(0.0f, Actors::Player::InvulnerableType::Transient);
 			}
 			return value;
 		}
 
-		// The ticks left of the blinking invulnerability, as after a hurt
+		// The ticks left of the blinking invulnerability, as after a hurt, negative after the start as the invincibility is
 		std::int32_t jjPLAYER::get_blink() const {
 			if (_player == nullptr || _player->_invulnerableTime <= 0.0f || _player->GetInvulnerableType() != Actors::Player::InvulnerableType::Blinking) {
 				return 0;
 			}
-			return (std::int32_t)std::ceil(_player->_invulnerableTime * 70.0f / FrameTimer::FramesPerSecond);
+			std::int32_t ticks = GetTicksLeft(_player->_invulnerableTime);
+			return (_player->_isStartProtected ? -ticks : ticks);
 		}
 		std::int32_t jjPLAYER::set_blink(std::int32_t value) {
 			if (_player == nullptr) {
@@ -780,6 +793,9 @@ namespace Jazz2::Scripting
 			}
 			if (value > 0) {
 				_player->SetInvulnerability(value * FrameTimer::FramesPerSecond / 70.0f, Actors::Player::InvulnerableType::Blinking);
+			} else if (get_blink() < 0) {
+				// The invincibility of the start goes on without it
+				_player->SetInvulnerability(_player->_invulnerableTime, Actors::Player::InvulnerableType::Transient);
 			} else if (get_blink() > 0) {
 				// Only the blinking ends, not a shield
 				_player->SetInvulnerability(0.0f, Actors::Player::InvulnerableType::Blinking);
@@ -791,10 +807,14 @@ namespace Jazz2::Scripting
 			if (_player == nullptr) {
 				return {};
 			}
-			// It extends the invincibility in the direction it has, a negative (hidden) one by going further below 0 - from none
-			// a negative duration starts a hidden one (scripts give a moment of it after a stomp), blinking isn't extended
+			// As measured in JJ2+, the duration is added to what is left whatever the signs are, and a positive one makes it show. A
+			// negative one (scripts give a moment of it after a stomp) only makes it last longer, or starts a hidden one.
 			std::int32_t current = get_invincibility();
-			set_invincibility(current >= 0 ? current + duration : current - duration);
+			if (duration > 0) {
+				set_invincibility(std::abs(current) + duration);
+			} else if (duration < 0) {
+				set_invincibility(current > 0 ? current - duration : current + duration);
+			}
 			return get_invincibility();
 		}
 
@@ -1237,10 +1257,10 @@ namespace Jazz2::Scripting
 			return GetPlayerModeInfo(_levelScriptLoader, _player, _remotePlayerID).Out;
 		}
 		bool jjPLAYER::get_isSpectating() const {
-			// By choice, not forced by the server (out of the game)
+			// By choice or by `/forcespectate`, not one that is out of the game
 #if defined(WITH_MULTIPLAYER)
 			if (auto peer = GetPlayerPeer(_player)) {
-				return ((peer->IsSpectating & Multiplayer::SpectateMode::Mask) == Multiplayer::SpectateMode::Requested);
+				return ((peer->IsSpectating & Multiplayer::SpectateMode::Mask) != Multiplayer::SpectateMode::None && !get_isOut());
 			}
 #endif
 			return false;
@@ -1601,6 +1621,7 @@ namespace Jazz2::Scripting
 			// A weapon of `jjWEAPON::infinite` that the player has gets the unlimited ammo the HUD shows as such
 			std::uint16_t& ammo = _player->_inventory.WeaponAmmo[index];
 			std::uint16_t prevAmmo = ammo;
+			// As measured in JJ2+, it can be more than the player could collect
 			std::int32_t count = std::clamp<std::int32_t>(value, 0, UINT16_MAX / 256 - 1);
 			if (_levelScriptLoader->GetWeapon(std::uint8_t(index + 1))->Infinite) {
 				if (count > 0) {
@@ -1787,6 +1808,7 @@ namespace Jazz2::Scripting
 		std::uint32_t jjPLAYER::timerStart(std::int32_t ticks, bool startPaused) {
 			_timerLeft = (float)ticks * FrameTimer::FramesPerSecond / 70;
 			_timerState = (startPaused ? 2 : 1);
+			_timerModule = _levelScriptLoader->GetCurrentModuleIndex();
 			return _timerState;
 		}
 		std::uint32_t jjPLAYER::timerPause() {
@@ -1816,7 +1838,8 @@ namespace Jazz2::Scripting
 			return value;
 		}
 		void jjPLAYER::timerFunction(const String& functionName) {
-			asIScriptFunction* func = _levelScriptLoader->GetMainModule()->GetFunctionByName(String::nullTerminatedView(functionName).data());
+			asIScriptModule* module = _levelScriptLoader->_modules[_levelScriptLoader->GetCurrentModuleIndex()].Module;
+			asIScriptFunction* func = (module != nullptr ? module->GetFunctionByName(String::nullTerminatedView(functionName).data()) : nullptr);
 			if (func != nullptr) {
 				func->AddRef();
 			}
@@ -2032,7 +2055,7 @@ namespace Jazz2::Scripting
 			}
 			if (depleteAmmo && !infinite) {
 				std::uint16_t prevAmmo = ammo;
-				ammo = std::uint16_t(ammo >= 256 ? ammo - 256 : 0);
+				ammo -= std::min<std::uint16_t>(ammo, _levelScriptLoader->GetWeapon(index + 1)->GetAmmoCost());
 				ForwardState(ForwardedState::WeaponAmmo, index);
 				if (_stateReport != nullptr) {
 					// The server spends it for the shot too
@@ -2154,10 +2177,12 @@ namespace Jazz2::Scripting
 			return get_isAdmin();
 		}
 		jjANIMFRAME* jjPLAYER::iconGet() const {
-			noop(); return nullptr;
+			return (_iconFrame >= 0 ? jjANIMFRAME::get_jjAnimFrames(std::uint32_t(_iconFrame)) : nullptr);
 		}
 		void jjPLAYER::iconSet(jjANIMFRAME* icon, std::uint8_t param, bool wide) {
-			noop();
+			// The list has enough room also for a wide one
+			_iconFrame = (icon != nullptr ? std::int32_t(AnimationTables::IndexOf(*icon)) : -1);
+			_iconParam = param;
 			if (icon != nullptr) {
 				// A handle passed to a native function is the function's to release
 				icon->Release();
@@ -2584,6 +2609,7 @@ namespace Jazz2::Scripting
 			fire.Upgrades = _player->_inventory.WeaponUpgrades[(std::int32_t)weaponType];
 			fire.Sequence = _levelScriptLoader->_nextFireSequence++;
 			fire.Flags = ScriptedFire::FlagsType(fireFlags);
+			fire.FastFire = std::uint8_t(std::clamp<std::int32_t>(get_fastfire(), 0, UINT8_MAX));
 			fire.AimAngle = aimAngle;
 			fire.OwnerPos = _player->_pos;
 			fire.OwnerSpeed = _player->_speed;
@@ -2753,7 +2779,9 @@ namespace Jazz2::Scripting
 	{
 		bool facingLeft = ((fire.Flags & ScriptedFire::FlagsType::FacingLeft) == ScriptedFire::FlagsType::FacingLeft);
 		bool upward = ((fire.Flags & ScriptedFire::FlagsType::Upward) == ScriptedFire::FlagsType::Upward);
-		float angleOffset = slot * (facingLeft ? -0.2f : 0.2f);
+		float angleOffset = (slot != FacingSlot ? slot * (facingLeft ? -0.2f : 0.2f) : 0.0f);
+		// Measured in JJ2+, the template says only the way
+		float fireSpeed = (GetWeapon(std::int32_t(fire.Weapon) + 1)->Spread == WeaponSpread::Toaster ? std::max<float>(99.0f - float(fire.FastFire), 1.0f) / 32.0f : 0.0f);
 
 		// The weapon is for a custom shot, which stands for the bullet of TNT, the other shots read only the upgrades
 		std::uint8_t shotParams[3] = { fire.Upgrades, std::uint8_t(fire.Weapon), 0 };
@@ -2761,7 +2789,7 @@ namespace Jazz2::Scripting
 		shot->OnActivated(Actors::ActorActivationDetails(_levelHandler, fire.InitialPos, shotParams));
 		shot->OnFire(owner, fire.GunspotPos, fire.OwnerSpeed, fire.Angle + angleOffset, facingLeft);
 		// Its view is made as JJ2+ fires it when the level adds it (see EnsureObjectView())
-		_firingBullet = { shot.get(), slot, fire.GunspotPos.Y - fire.OwnerPos.Y, upward, fire.AimAngle, fire.OwnerPos, fire.OwnerSpeed.X,
+		_firingBullet = { shot.get(), slot, fireSpeed, fire.GunspotPos.Y - fire.OwnerPos.Y, upward, fire.AimAngle, fire.OwnerPos, fire.OwnerSpeed.X,
 			facingLeft, replica, ownerID, clientHits };
 		_levelHandler->AddActor(shot);
 		_firingBullet = {};
@@ -2807,14 +2835,16 @@ namespace Jazz2::Scripting
 		}
 
 		// As JJ2+ fires by `SPREAD::Spread` (measured): RFNORMAL two bullets angled up and down, RFPU those and a straight
-		// one, RF two or three when powered up, every other spread one
+		// one, RF two or three when powered up, ICEPU one where the player faces and one where it aims, ICE when powered up,
+		// every other spread one
 		WeaponSpread spread = GetWeapon(std::int32_t(fire.Weapon) + 1)->Spread;
 		bool upgraded = ((fire.Upgrades & 0x01) != 0);
 		bool angled = (spread == WeaponSpread::Double || spread == WeaponSpread::Triple || spread == WeaponSpread::DoubleOrTriple) && fire.AimAngle < 0.0f;
 		bool straight = (!angled || spread == WeaponSpread::Triple || (spread == WeaponSpread::DoubleOrTriple && upgraded));
+		bool paired = (spread == WeaponSpread::DirectionAndAim || (spread == WeaponSpread::NormalOrDirectionAndAim && upgraded)) && fire.AimAngle < 0.0f;
 		Actors::ActorBase* lastShot = nullptr;
-		for (std::int8_t slot = -1; slot <= 1; slot++) {
-			if (slot == 0 ? !straight : !angled) {
+		for (std::int8_t slot : { FacingSlot, std::int8_t(-1), std::int8_t(0), std::int8_t(1) }) {
+			if (slot == FacingSlot ? !paired : (slot == 0 ? !straight : !angled)) {
 				continue;
 			}
 			Actors::ActorBase* shot = nullptr;
@@ -3692,8 +3722,8 @@ namespace Jazz2::Scripting
 			if (viewport->GetTargetActor() == player) {
 				// From the left edge of the part the world is shown in, unless the HUD is drawn
 				if (_drawingHud) {
-					Rectf bounds = viewport->GetHudArea();
-					return Vector2i(std::int32_t(bounds.X), std::int32_t(bounds.Y));
+					Vector2f pos = viewport->GetHudArea().GetLocation() / GetHudScale();
+					return Vector2i(std::int32_t(pos.X), std::int32_t(pos.Y));
 				}
 				Rectf bounds = viewport->GetBounds();
 				return Vector2i(std::int32_t(bounds.X) - _levelHandler->_gameArea.X, std::int32_t(bounds.Y) - _levelHandler->_gameArea.Y);
@@ -3710,12 +3740,16 @@ namespace Jazz2::Scripting
 				if (viewport->GetTargetActor() == player && viewport->IsInCell()) {
 					// The HUD isn't where the view is, so it's the place under its corner, and what is drawn relatively to it fits
 					const Vector2f playerHudPos = viewport->WorldToHud(player->GetPos());
-					return player->GetPos() - (playerHudPos - viewport->GetHudArea().GetLocation());
+					return player->GetPos() - (playerHudPos - viewport->GetHudArea().GetLocation()) / GetHudScale();
 				}
 			}
 		}
 #endif
-		return _levelHandler->GetCameraView(player).GetLocation();
+		// The view can be a pixel above the level, and anywhere for a frame after a warp, scripts index arrays of tiles by it
+		Rectf view = _levelHandler->GetCameraView(player);
+		Recti levelBounds = _levelHandler->GetLevelBounds();
+		return Vector2f(view.W <= float(levelBounds.W) ? std::clamp(view.X, 0.0f, float(levelBounds.W) - view.W) : view.X,
+			view.H <= float(levelBounds.H) ? std::clamp(view.Y, 0.0f, float(levelBounds.H) - view.H) : view.Y);
 	}
 
 	jjWEAPON* get_jjWEAPON(int index) {
@@ -4156,11 +4190,23 @@ namespace Jazz2::Scripting
 		 *
 		 * The text is added to the messages at the bottom of the screen. Of the commands, text starting with `/`,
 		 * `/smhealth` sets the maximum health of the players, `/maxresolution` sets what @ref jjResolutionMaxWidth
-		 * and @ref jjResolutionMaxHeight report and `/difficulty` sets @ref jjDifficulty, the other ones are ignored.
-		 * In multiplayer the local player says it to the others, as typed in the chat (without telling @ref onLocalChat()).
+		 * and @ref jjResolutionMaxHeight report, `/difficulty` sets @ref jjDifficulty and `/trigger <id> on|off` sets
+		 * a trigger. In multiplayer the local player says it to the others, as typed in the chat (without telling
+		 * @ref onLocalChat()).
+		 *
+		 * A script of the server of an online game can also run these, the number of a player is its
+		 * @ref jjPLAYER::playerID plus 1:
+		 * -   `/bluescore`, `/redscore`, `/greenscore` and `/yellowscore <score>` --- sets the score of a team
+		 * -   `/maxscore <score>` --- sets the score that wins the round (@ref jjMaxScore)
+		 * -   `/k all` and `/k <number>` --- roasts players, it doesn't count as a death
+		 * -   `/forcespectate <number> on|off` --- makes a player spectate, or lets it play again
+		 * -   `/swap <number> <color>` --- moves a player to a team
+		 * -   `/stop` --- ends the round, `/r` --- starts the level again (not in its first seconds)
+		 * -   `/battle`, `/tb`, `/race`, `/treasure`, `/ctf`, `/coop`, `/rt`, `/lrs`, `/xlrs`, `/pest`, `/tlrs`, `/jb`,
+		 *     `/dctf`, `/fr`, `/dom`, `/hh` and `/gamemode <name>` --- changes the game mode
 		 * @param text Text of the message
 		 * @param teamchat Currently ignored
-		 * @partialsupport `teamchat` is ignored and commands of a multiplayer server aren't run.
+		 * @partialsupport `teamchat` is ignored, and so are the other commands of a multiplayer server.
 		 */
 		engine->RegisterGlobalFunction("void jjChat(const ::string &in text, bool teamchat = false)", asFUNCTION(jjChat), asCALL_CDECL);
 		/**
@@ -4300,9 +4346,9 @@ namespace Jazz2::Scripting
 		 */
 		engine->RegisterObjectProperty("jjWEAPON", "bool gradualAim", asOFFSET(jjWEAPON, GradualAim));
 		/**
-		 * @brief How many times as much ammo pickups give
+		 * @brief How many shots one ammo is enough for
 		 *
-		 * The ammo shown on the HUD is divided by it. 1 by default.
+		 * With `WEAPON::POPCORN` how many ticks of firing. 1 by default, the toaster burns one ammo in 32 ticks then.
 		 */
 		engine->RegisterObjectProperty("jjWEAPON", "int multiplier", asOFFSET(jjWEAPON, Multiplier));
 		/**

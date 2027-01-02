@@ -19,8 +19,8 @@ signature isn't found and is never called, so check the parameter types if a hoo
 There are 70 ticks in a second, independent of the frame rate. In every tick, the hooks are called in this order:
 
 1. @ref onPlayerInput() --- for each player, the place to change what the controls of the player do
-2. @ref onMain() --- the main update of the script
-3. @ref onPlayer() --- for each player
+2. @ref onPlayer() --- for each player
+3. @ref onMain() --- the main update of the script
 4. @ref onPlayerDraw() --- for each player, adjusts how the player is drawn
 
 @section hooks-drawing Drawing
@@ -30,7 +30,8 @@ Drawing hooks are called every frame for the view of each local player and get a
 - @ref onDrawLayer1() to @ref onDrawLayer8() --- draw into the level at the given layer, from the background at the back
 	to layer 1 at the front
 - @ref onDrawAmmo(), @ref onDrawHealth(), @ref onDrawLives(), @ref onDrawScore(), @ref onDrawPlayerTimer() --- draw
-	parts of the HUD. Returning `true` replaces the part the game would draw, returning `false` keeps it.
+	parts of the HUD. Returning `true` replaces the part the game would draw, returning `false` keeps it. The canvas is
+	as large as the view of the level, @ref jjSubscreenWidth and @ref jjMouseX are the same as in the other hooks.
 
 @section hooks-events Events and objects
 
@@ -55,5 +56,5 @@ The following hooks of other games are never called, a script may define them, b
 - `onGameStart()`, `onGameStop()` --- starting and stopping of a multiplayer game
 - `onHelp()` --- help pages
 
-@note A few hooks are called with less information than they could have, see @ref onRoast() and @ref onLocalChat().
+@note A hook is called with less information than it could have, see @ref onLocalChat().
 */

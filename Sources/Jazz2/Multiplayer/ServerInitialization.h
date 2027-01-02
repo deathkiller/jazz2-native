@@ -156,6 +156,12 @@ namespace Jazz2::Multiplayer
 		 * are made for the default view. Set, the configured value wins outright in every mode.
 		 */
 		bool AllowExtendedViewSet;
+		/**
+		 * @brief Scripts that run in every level next to the one of the level, see @ref MutatorCatalog
+		 *
+		 * In @ref PlaylistEntry, it's already what runs in the round, those of the server with those of the entry.
+		 */
+		SmallVector<String, 0> Mutators;
 
 		/**
 		 * @brief Returns the duration of overtime in seconds that applies to the current game mode
@@ -359,6 +365,11 @@ namespace Jazz2::Multiplayer
 			-   @cpp "dom" @ce / @cpp "domination" @ce - Domination
 			-   @cpp "head" @ce / @cpp "headhunters" @ce - Head Hunters
 			-   In the modes that score points, @cpp "TotalKills" @ce is the score to reach
+		-   @cpp "Mutators" @ce : @m_span{m-label m-success m-flat} array @m_endspan List of mutators (`.mut` scripts of JJ2+) that run in every level, e.g. @cpp [ "race.mut", "minimap.mut" ] @ce, see @ref multiplayer-mutators
+			-   They're looked for in the directory `Mutators` of the content, next to the files of the original game and in installed level packs
+			-   @cpp "<directory>/<name>.mut" @ce is in a directory of its own there, @cpp "+<id>/<name>.mut" @ce in a given level pack
+			-   An entry of the playlist can add its own ones to them, @cpp "!<name>.mut" @ce there disables one of these
+			-   Clients download them as scripts of levels
 		-   @cpp "TeamCount" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Number of teams in team game modes, clamped to 2-4 (default is **2**)
 		-   @cpp "AutoBalanceTeams" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether teams are automatically rebalanced when they become uneven (default is **true**)
 		-   @cpp "MaxTeamSizeDiff" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Allowed player-count difference between the largest and smallest team before rebalancing (default is **1**)
@@ -429,6 +440,7 @@ namespace Jazz2::Multiplayer
 			-   @cpp "GameMode" @ce : @m_span{m-label m-danger m-flat} string @m_endspan Specific game mode for this round
 			-   @cpp "ReforgedGameplay" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether reforged gameplay is enabled for this round
 			-   @cpp "AllowLedgeClimb" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players are allowed to climb ledges in this round (default is the value of @cpp "ReforgedGameplay" @ce)
+			-   @cpp "Mutators" @ce : @m_span{m-label m-success m-flat} array @m_endspan List of mutators that run in this round next to those of the server, @cpp "!<name>.mut" @ce disables one of the server
 			-   @cpp "TeamCount" @ce : @m_span{m-label m-warning m-flat} integer @m_endspan Number of teams in this round (2-4)
 			-   @cpp "AutoBalanceTeams" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether teams are automatically rebalanced in this round
 			-   @cpp "AllowTeamSelection" @ce : @m_span{m-label m-default m-flat} bool @m_endspan Whether players may pick/change their own team in this round

@@ -13,6 +13,7 @@
 #include "../../nCine/Graphics/RenderQueue.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 
 namespace Jazz2::Rendering

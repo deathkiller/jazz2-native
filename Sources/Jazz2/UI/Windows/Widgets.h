@@ -52,6 +52,9 @@ namespace Jazz2::UI::Windows
 		/** @brief Creates a new instance */
 		explicit WrappedLabel(StringView text = {}, const Colorf& color = Theme::Text);
 
+		/** @brief Whether the lines are in the middle of the height it gets, as the text of a label is, they start at the top by default */
+		bool CenteredVertically;
+
 		Vector2f Measure(const Context& context, Vector2f available) override;
 		bool MeasureDependsOnAvailable() const override;
 		void Draw(Painter& painter) override;

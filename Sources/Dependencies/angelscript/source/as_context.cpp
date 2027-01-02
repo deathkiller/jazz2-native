@@ -2148,18 +2148,10 @@ void asCContext::PrepareScriptFunction()
 
 	// Set all object variables to 0 to guarantee that they are null before they are used
 	// Only variables on the heap should be cleared. The rest will be cleared by calling the constructor
-	// TODO: Need a fast way to iterate over this list (perhaps a pointer in variables to give index of next object var, or perhaps just order the array with object types first)
-	for (asUINT n = m_currentFunction->scriptData->variables.GetLength(); n-- > 0; )
-	{
-		asSScriptVariable *var = m_currentFunction->scriptData->variables[n];
-
-		// Don't clear the function arguments
-		if (var->stackOffset <= 0)
-			continue;
-
-		if( var->onHeap && (var->type.IsObject() || var->type.IsFuncdef()) )
-			*(asPWORD*)&m_regs.stackFramePointer[-var->stackOffset] = 0;
-	}
+	const asCArray<int> &objectOffsets = m_currentFunction->scriptData->objectOffsets;
+	const int *offsets = objectOffsets.AddressOf();
+	for( asUINT n = 0, count = objectOffsets.GetLength(); n < count; n++ )
+		*(asPWORD*)&m_regs.stackFramePointer[-offsets[n]] = 0;
 
 	// Initialize the stack pointer with the space needed for local variables
 	m_regs.stackPointer -= m_currentFunction->scriptData->variableSpace;
@@ -2235,6 +2227,23 @@ void asCContext::CallInterfaceMethod(asCScriptFunction *func)
 
 	// Then call the true script function
 	CallScriptFunction(realFunc);
+}
+
+// Death: objects of scripts are counted all the time, so it's done without going through the registered behaviours
+static inline void AddRefObject(asCScriptEngine *engine, void *obj, const asSTypeBehaviour *beh)
+{
+	if( beh->addref == engine->scriptTypeBehaviours.beh.addref )
+		((asCScriptObject*)obj)->AddRef();
+	else
+		engine->CallObjectMethod(obj, beh->addref);
+}
+
+static inline void ReleaseObject(asCScriptEngine *engine, void *obj, const asSTypeBehaviour *beh)
+{
+	if( beh->release == engine->scriptTypeBehaviours.beh.release )
+		((asCScriptObject*)obj)->Release();
+	else
+		engine->CallObjectMethod(obj, beh->release);
 }
 
 #if AS_USE_COMPUTED_GOTOS
@@ -3259,7 +3268,7 @@ static const void *const dispatch_table[256] = {
 				{
 					asASSERT( (objType->flags & asOBJ_NOCOUNT) || beh->release );
 					if( beh->release )
-						m_engine->CallObjectMethod((void*)(asPWORD)*a, beh->release);
+						ReleaseObject(m_engine, (void*)(asPWORD)*a, beh);
 				}
 				else
 				{
@@ -3333,14 +3342,14 @@ static const void *const dispatch_table[256] = {
 
 			// Increase ref counter of wanted object, for object types that require it
 			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) && s != 0 && beh->addref )
-				m_engine->CallObjectMethod(s, beh->addref);
+				AddRefObject(m_engine, s, beh);
 
 			// Set the new object in the destination
 			*d = s;
 
 			// Release previous object held by destination pointer
 			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) && prev != 0 && beh->release )
-				m_engine->CallObjectMethod(prev, beh->release);
+				ReleaseObject(m_engine, prev, beh);
 		}
 		l_bc += 1+AS_PTR_SIZE;
 		NEXT_INSTRUCTION();
@@ -4648,14 +4657,14 @@ static const void *const dispatch_table[256] = {
 
 			// Increase ref counter of wanted object, for object types that require it
 			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) && s != 0 && beh->addref )
-				m_engine->CallObjectMethod(s, beh->addref);
+				AddRefObject(m_engine, s, beh);
 
 			// Set the new object in the destination
 			*d = s;
 
 			// Release previous object held by destination pointer
 			if( !(objType->flags & (asOBJ_NOCOUNT | asOBJ_VALUE)) && prev != 0 && beh->release )
-				m_engine->CallObjectMethod(prev, beh->release);
+				ReleaseObject(m_engine, prev, beh);
 		}
 		l_bc += 1+AS_PTR_SIZE;
 		NEXT_INSTRUCTION();

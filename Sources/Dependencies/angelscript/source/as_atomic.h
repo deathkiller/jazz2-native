@@ -64,6 +64,29 @@ protected:
 	asDWORD value;
 };
 
+#if !defined(AS_NO_THREADS) && !defined(AS_NO_ATOMIC) && defined(__GNUC__) && (defined(AS_LINUX) || defined(AS_BSD) || defined(AS_ILLUMOS) || defined(AS_ANDROID))
+// Death: references are counted all the time, so these are inlined where the builtins are used (see as_atomic.cpp)
+#define AS_INLINE_ATOMIC
+
+inline asDWORD asCAtomic::get() const
+{
+	asASSERT(value < 1000000);
+	return value;
+}
+
+inline asDWORD asCAtomic::atomicInc()
+{
+	asASSERT(value < 1000000);
+	return (asDWORD)__sync_add_and_fetch(&value, 1);
+}
+
+inline asDWORD asCAtomic::atomicDec()
+{
+	asASSERT(value < 1000000);
+	return (asDWORD)__sync_sub_and_fetch(&value, 1);
+}
+#endif
+
 END_AS_NAMESPACE
 
 #endif

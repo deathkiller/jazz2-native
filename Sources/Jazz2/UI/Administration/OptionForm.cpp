@@ -3,6 +3,7 @@
 #if defined(WITH_ADMIN_PANEL)
 
 #include "../../Multiplayer/AccessEntry.h"
+#include "../../Multiplayer/MutatorCatalog.h"
 
 #include <algorithm>
 
@@ -46,7 +47,7 @@ namespace Jazz2::UI::Administration
 		constexpr StringView PlayersNames[] = { "AllowedPlayerTypes"_s, "AllowJoinDuringRound"_s, "JoinCooldownSecs"_s, "ReconnectWindowSecs"_s, "IdleSpectateTimeSecs"_s,
 			"IdleKickTimeSecs"_s, "EnableSpectate"_s, "EnableFreeCamera"_s, "RequiresDiscordAuth"_s, "AllowAssetStreaming"_s, "MaxPackUploadSizeMB"_s, "KickPlayersWithoutScripts"_s,
 			"AllowCheats"_s, "AntiCheat"_s, "AntiCheatKick"_s, "AntiCheatBanTimeSecs"_s };
-		constexpr StringView RoundNames[] = { "GameMode"_s, "RandomizePlaylist"_s, "ReforgedGameplay"_s, "AllowLedgeClimb"_s, "MaxGameTimeSecs"_s, "PreGameSecs"_s, "OvertimeSecs"_s,
+		constexpr StringView RoundNames[] = { "GameMode"_s, "Mutators"_s, "RandomizePlaylist"_s, "ReforgedGameplay"_s, "AllowLedgeClimb"_s, "MaxGameTimeSecs"_s, "PreGameSecs"_s, "OvertimeSecs"_s,
 			"TotalPlayerPoints"_s, "AllowMinimap"_s, "AllowExtendedView"_s };
 		constexpr StringView GoalNames[] = { "TotalKills"_s, "TotalLaps"_s, "TotalTreasureCollected"_s, "Elimination"_s, "PlayerLives"_s, "TeamLives"_s,
 			"MaxTeamPlayersWithLives"_s, "LateJoinersCanPlay"_s };
@@ -136,6 +137,7 @@ namespace Jazz2::UI::Administration
 			else if (name == "AntiCheatKick"_s) set(_x("admin", "Kick cheaters"), _x("admin", "Otherwise players who move in an impossible way are only reported to admins"));
 			else if (name == "AntiCheatBanTimeSecs"_s) set(_x("admin", "Ban of cheaters"), _x("admin", "Seconds in which a player kicked for cheating twice within an hour can't come back, 0 turns it off"));
 			else if (name == "GameMode"_s) set(_x("admin", "Game mode"));
+			else if (name == "Mutators"_s) set(_x("admin", "Mutators"), _x("admin", "Scripts that run in every level, a round of the playlist can add or leave out some of them"));
 			else if (name == "RandomizePlaylist"_s) set(_x("admin", "Playlist in random order"));
 			else if (name == "ReforgedGameplay"_s) set(_x("admin", "Reforged gameplay"));
 			else if (name == "AllowLedgeClimb"_s) set(_x("admin", "Ledge climbing"), _x("admin", "Follows the reforged gameplay if it isn't set"));
@@ -320,6 +322,29 @@ namespace Jazz2::UI::Administration
 			case ServerOptionType::Events: {
 				// TRANSLATORS: Number of events that are posted to a webhook
 				return _fx("admin", "{} of {}", std::uint32_t(value.IsArray() ? value.Size() : 0), std::uint32_t(arraySize(EventNames)));
+			}
+			case ServerOptionType::Mutators: {
+				String result;
+				// Those that run first
+				for (bool isDisabled : { false, true }) {
+					for (const JsonValue& item : value.GetElements()) {
+						StringView name = item.AsString();
+						if (MutatorCatalog::IsDisabled(name) != isDisabled) {
+							continue;
+						}
+						StringView found = name.findLast('/');
+						String shown = String(found != nullptr ? name.suffix(found.end()) : isDisabled ? name.exceptPrefix(1) : name);
+						if (shown.hasSuffix(MutatorCatalog::Extension)) {
+							shown = String(shown.exceptSuffix(MutatorCatalog::Extension));
+						}
+						if (isDisabled) {
+							// TRANSLATORS: A mutator of the server that doesn't run in a round of the playlist, {} is its name
+							shown = _fx("admin", "without {}", shown);
+						}
+						result = (result.empty() ? shown : String(result + ", "_s + shown));
+					}
+				}
+				return (result.empty() ? String(_x("admin", "None")) : result);
 			}
 			case ServerOptionType::Addresses: {
 				if (!value.IsArray()) {
@@ -507,6 +532,14 @@ namespace Jazz2::UI::Administration
 				row.Add<Button>(_x("admin", "Choose..."), StockIcon::None, [c, o, source]() { ShowEventsDialog(*c, *o, source); });
 				break;
 			}
+			case ServerOptionType::Mutators: {
+				auto* state = row.Add<Label>(StringView(), Theme::TextDim);
+				state->Flex = 1.0f;
+				state->TextFunc = getText;
+				IPanelContext* c = &context;
+				row.Add<Button>(_x("admin", "Choose..."), StockIcon::None, [c, o, source]() { ShowMutatorsDialog(*c, *o, source); });
+				break;
+			}
 			default: {
 				auto* textBox = row.Add<TextBox>();
 				textBox->Flex = 1.0f;
@@ -576,8 +609,8 @@ namespace Jazz2::UI::Administration
 				auto* row = form->AddRow(GetLabel(*option), GetDescription(*option));
 				row->GetParent()->IsVisibleFunc = [source, option]() { return (!source->IsVisible || source->IsVisible(*option)); };
 				AddEditor(context, *row, *option, source);
-				if (source->IsReadOnly && option->Type != ServerOptionType::Events) {
-					// Events are listed in a window of their own, which can be opened
+				if (source->IsReadOnly && option->Type != ServerOptionType::Events && option->Type != ServerOptionType::Mutators) {
+					// Events and mutators are listed in a window of their own, which can be opened
 					row->IsEnabledFunc = [source]() { return !source->IsReadOnly(); };
 				}
 				if (source->GetNote) {
@@ -672,6 +705,380 @@ namespace Jazz2::UI::Administration
 		}
 		dialog->AddButton(_x("admin", "Close"), [dialogPtr]() { dialogPtr->Close(); }, true);
 		PanelParts::ShowModal(context.GetSurface(), Death::move(dialog));
+	}
+
+	namespace
+	{
+		/** Chooses mutators, each has a check box, in a list, because there can be hundreds of them */
+		class MutatorsDialog : public Dialog
+		{
+			DEATH_RUNTIME_OBJECT(Dialog);
+
+		public:
+			MutatorsDialog(IPanelContext& context, const ServerOption& option, const std::shared_ptr<OptionForm::Source>& source)
+				: Dialog(OptionForm::GetLabel(option)), _context(context), _option(option), _source(source), _knownCount(-1), _boxWidth(0.0f)
+			{
+				Resizable = true;
+				MinResizeSize = Vector2f(260.0f, 160.0f);
+				Stack* content = GetContent();
+				auto* top = content->Add<Stack>(Orientation::Horizontal, Theme::Spacing);
+				_search = top->Add<TextBox>();
+				_search->Flex = 1.0f;
+				_search->Placeholder = _x("admin", "Search");
+				_search->OnChanged = [this](StringView text) {
+					_filter = text;
+					_knownCount = -1;
+				};
+				auto* selectAll = top->Add<Button>(_x("admin", "Select All"), StockIcon::None, [this]() { SwitchShown(true); });
+				// TRANSLATORS: Button that unticks everything in the list
+				auto* selectNone = top->Add<Button>(_x("admin", "Select None"), StockIcon::None, [this]() { SwitchShown(false); });
+				for (Button* button : { selectAll, selectNone }) {
+					button->IsEnabledFunc = [this]() { return !_rows.empty(); };
+					button->IsVisibleFunc = [this]() { return !IsReadOnly(); };
+				}
+
+				auto* scroll = content->Add<ScrollView>();
+				scroll->Flex = 1.0f;
+				_list = scroll->SetContent<VirtualList>();
+				_list->RowHeight = PanelParts::TwoLineRowHeight;
+				_list->CountFunc = [this]() {
+					UpdateRows();
+					_list->EmptyText = (_context.GetMutators() == nullptr ? _x("admin", "Loading...") : !_filter.empty() ? _x("admin", "Nothing was found")
+						// TRANSLATORS: Shown in place of the list of mutators (scripts), "Mutators" is name of a directory
+						: _x("admin", "There are no mutators, copy them into the directory \"Mutators\" of the content or install a level pack with them"));
+					return std::int32_t(_rows.size());
+				};
+				_list->RowText = [this](std::int32_t index) { return (IsValid(index) ? String(_rows[index].GetDisplayName()) : String()); };
+				_list->RowTooltip = [this](std::int32_t index) { return (IsValid(index) ? _rows[index].Description : String()); };
+				_list->DrawRow = [this](Painter& painter, std::int32_t index, const Rectf& row, bool picked, float hover) { DrawRow(painter, index, row, picked, hover); };
+				_list->OnActivated = [this](std::int32_t index) { Toggle(index); };
+				// The check box is switched by a single click, a double click anywhere in the row does it too
+				_list->OnRowPressed = [this](std::int32_t index, Vector2f pos, const PointerEvent& event) {
+					if (pos.X < _boxWidth && event.Clicks < 2) {
+						Toggle(index);
+					}
+				};
+
+				// TRANSLATORS: Button that removes a mutator (script) from the list in the configuration, unticking it only disables it
+				auto* remove = AddButton(_x("admin", "Remove"), [this]() { Remove(_list->GetSelected()); });
+				remove->Icon = StockIcon::Delete;
+				remove->Tooltip = _x("admin", "Removes the mutator from the list, untick it only to disable it");
+				remove->IsEnabledFunc = [this]() { return IsRemovable(_list->GetSelected()); };
+				remove->IsVisibleFunc = [this]() { return !IsReadOnly(); };
+				AddButton(_x("admin", "Close"), [this]() { Close(); }, true);
+
+				for (const String& name : GetListed()) {
+					_listedBefore.push_back(MutatorCatalog::GetEnabledName(name));
+				}
+			}
+
+			TextBox* GetSearch() const {
+				return _search;
+			}
+
+			Vector2f Measure(const Context& dialogContext, Vector2f available) override
+			{
+				// The size it was resized to stays for the session
+				static Vector2f lastSize(440.0f, 360.0f);
+				if (Width < 0.0f || Height < 0.0f) {
+					float scale = std::max(dialogContext.Scale, 0.5f);
+					Width = std::floor(std::min(available.X / scale, lastSize.X));
+					Height = std::floor(std::min(available.Y * 0.94f / scale, lastSize.Y));
+					_initialSize = Vector2f(Width, Height);
+				} else if (Width != _initialSize.X || Height != _initialSize.Y) {
+					lastSize = Vector2f(Width, Height);
+				}
+				return Dialog::Measure(dialogContext, available);
+			}
+
+		private:
+			IPanelContext& _context;
+			const ServerOption& _option;
+			std::shared_ptr<OptionForm::Source> _source;
+			TextBox* _search;
+			VirtualList* _list;
+			String _filter;
+			SmallVector<AdminMutator, 0> _rows;
+			SmallVector<String, 0> _inherited;		// Of the server, if it's a list of an entry of the playlist
+			SmallVector<String, 0> _listedBefore;	// Those in the list when the window was opened
+			std::int32_t _knownCount;		// Of known mutators when the rows were made, -1 to make them again
+			float _boxWidth;				// From the left side of a row to the text, as it was drawn
+			Vector2f _initialSize;			// The window was opened with
+
+			bool IsValid(std::int32_t index) const {
+				return (index >= 0 && index < std::int32_t(_rows.size()));
+			}
+
+			bool IsReadOnly() const {
+				return (_source->IsReadOnly && _source->IsReadOnly());
+			}
+
+			// The list in the order it runs in, with the disabled ones
+			SmallVector<String, 0> GetListed() const
+			{
+				JsonValue value;
+				_source->GetValue(_option, value);
+				RoundOptions round{};
+				_option.Read(value, round);
+				return Death::move(round.Mutators);
+			}
+
+			void SetListed(SmallVector<String, 0>&& listed)
+			{
+				RoundOptions round{};
+				if (_source->GetInheritedValue) {
+					// Only what differs from the server is written
+					MutatorCatalog::GetDifference(_inherited, listed, round.Mutators);
+					if (round.Mutators.empty()) {
+						_source->ResetValue(_option);
+						return;
+					}
+				} else {
+					round.Mutators = Death::move(listed);
+				}
+				JsonValue value;
+				_option.Write(round, value);
+				_source->SetValue(_option, value);
+			}
+
+			static bool Contains(ArrayView<const String> names, StringView name)
+			{
+				for (const String& item : names) {
+					if (MutatorCatalog::IsSame(item, name)) {
+						return true;
+					}
+				}
+				return false;
+			}
+
+			void UpdateRows()
+			{
+				const auto* mutators = _context.GetMutators();
+				std::int32_t knownCount = (mutators != nullptr ? std::int32_t(mutators->size()) : -2);
+				if (knownCount == _knownCount) {
+					return;
+				}
+				_knownCount = knownCount;
+				_rows.clear();
+				if (mutators == nullptr) {
+					return;
+				}
+				_inherited.clear();
+				if (_source->GetInheritedValue) {
+					JsonValue inheritedValue;
+					_source->GetInheritedValue(_option, inheritedValue);
+					RoundOptions inherited{};
+					_option.Read(inheritedValue, inherited);
+					_inherited = Death::move(inherited.Mutators);
+				}
+				// Those in the list first, also if the server doesn't have them or if they're disabled, so they can be enabled again
+				// without looking for them
+				SmallVector<String, 0> used = GetListed();
+				for (String& name : used) {
+					name = MutatorCatalog::GetEnabledName(name);
+				}
+				auto add = [this](const AdminMutator& mutator) {
+					if (_filter.empty() || PanelParts::MatchesFilter(String(mutator.Name + " "_s + mutator.Title + " "_s + mutator.Description + " "_s + mutator.Source), _filter)) {
+						_rows.push_back(mutator);
+					}
+				};
+				for (const String& name : used) {
+					const AdminMutator* known = nullptr;
+					for (const AdminMutator& mutator : *mutators) {
+						if (IsSameFile(mutator.Name, name)) {
+							known = &mutator;
+							break;
+						}
+					}
+					AdminMutator row = (known != nullptr ? *known : AdminMutator{});
+					if (known == nullptr) {
+						row.Description = _x("admin", "The server doesn't have this mutator");
+					}
+					// It can be written without the level pack it comes from
+					row.Name = name;
+					add(row);
+				}
+				for (const AdminMutator& mutator : *mutators) {
+					bool isUsed = false;
+					for (const String& name : used) {
+						isUsed |= IsSameFile(mutator.Name, name);
+					}
+					if (!isUsed) {
+						add(mutator);
+					}
+				}
+			}
+
+			// A name without a level pack or a directory means also the one in it
+			static bool IsSameFile(StringView known, StringView used)
+			{
+				if (MutatorCatalog::IsSame(known, used)) {
+					return true;
+				}
+				StringView found = known.findLast('/');
+				return (found != nullptr && known.hasPrefix('+') && !used.contains('/') && MutatorCatalog::IsSame(known.suffix(found.end()), used));
+			}
+
+			void Toggle(std::int32_t index)
+			{
+				if (!IsValid(index) || IsReadOnly()) {
+					return;
+				}
+				StringView name = _rows[index].Name;
+				SmallVector<String, 0> listed = GetListed();
+				String* found = FindListed(listed, name);
+				if (Switch(listed, name, found == nullptr || MutatorCatalog::IsDisabled(*found))) {
+					SetListed(Death::move(listed));
+				}
+			}
+
+			// All in the list as it's shown, so only the found ones while something is searched for
+			void SwitchShown(bool isEnabled)
+			{
+				if (IsReadOnly()) {
+					return;
+				}
+				SmallVector<String, 0> listed = GetListed();
+				bool isChanged = false;
+				for (const AdminMutator& mutator : _rows) {
+					const String* found = FindListed(listed, mutator.Name);
+					if ((found != nullptr && !MutatorCatalog::IsDisabled(*found)) == isEnabled) {
+						continue;
+					}
+					if (!Switch(listed, mutator.Name, isEnabled)) {
+						break;
+					}
+					isChanged = true;
+				}
+				if (isChanged) {
+					SetListed(Death::move(listed));
+				}
+			}
+
+			// Returns `false` if there are too many of them already
+			bool Switch(SmallVectorImpl<String>& listed, StringView name, bool isEnabled)
+			{
+				String* found = FindListed(listed, name);
+				if (!isEnabled) {
+					if (found == nullptr) {
+						return true;
+					}
+					if (Contains(_listedBefore, name) || FindListed(_inherited, name) != nullptr) {
+						// It stays in its place in the list, so it can be enabled again
+						*found = MutatorCatalog::GetDisabledName(name);
+					} else {
+						// Only ticked by mistake
+						listed.erase(found);
+					}
+					return true;
+				}
+				std::uint32_t enabledCount = 0;
+				for (const String& item : listed) {
+					enabledCount += (MutatorCatalog::IsDisabled(item) ? 0 : 1);
+				}
+				if (enabledCount >= MutatorCatalog::MaxCount) {
+					_context.GetSurface().ShowToast(_x("admin", "Too many mutators are chosen"), StockIcon::Warning);
+					return false;
+				}
+				if (found != nullptr) {
+					*found = name;
+				} else {
+					listed.push_back(name);
+				}
+				return true;
+			}
+
+			static String* FindListed(SmallVectorImpl<String>& listed, StringView name)
+			{
+				for (String& item : listed) {
+					if (MutatorCatalog::IsSame(MutatorCatalog::GetEnabledName(item), name)) {
+						return &item;
+					}
+				}
+				return nullptr;
+			}
+
+			// One of the server is removed in the options of the server, here it can be only disabled
+			bool IsRemovable(std::int32_t index)
+			{
+				if (!IsValid(index) || IsReadOnly() || FindListed(_inherited, _rows[index].Name) != nullptr) {
+					return false;
+				}
+				SmallVector<String, 0> listed = GetListed();
+				return (FindListed(listed, _rows[index].Name) != nullptr);
+			}
+
+			void Remove(std::int32_t index)
+			{
+				if (!IsRemovable(index)) {
+					return;
+				}
+				String name = _rows[index].Name;
+				SmallVector<String, 0> listed = GetListed();
+				listed.erase(FindListed(listed, name));
+				SetListed(Death::move(listed));
+				for (std::size_t i = 0; i < _listedBefore.size(); i++) {
+					if (MutatorCatalog::IsSame(_listedBefore[i], name)) {
+						_listedBefore.erase(_listedBefore.begin() + i);
+						break;
+					}
+				}
+				// It goes back among the others
+				_knownCount = -1;
+				_list->SetSelected(-1, false);
+			}
+
+			void DrawRow(Painter& painter, std::int32_t index, const Rectf& row, bool picked, float hover)
+			{
+				if (!IsValid(index)) {
+					return;
+				}
+				const AdminMutator& mutator = _rows[index];
+				SmallVector<String, 0> listed = GetListed();
+				const String* found = FindListed(listed, mutator.Name);
+				bool isUsed = (found != nullptr && !MutatorCatalog::IsDisabled(*found));
+				const String* inherited = FindListed(_inherited, mutator.Name);
+
+				Rectf upper, lower;
+				PanelParts::DrawTwoLineRow(painter, row, picked, hover, upper, lower);
+				float size = painter.Px(10.0f), gap = painter.Px(Theme::Padding) * 2.0f;
+				Rectf box(upper.X, std::round(upper.Y + (upper.H - size) * 0.5f), size, size);
+				CheckBox::DrawBox(painter, box, isUsed);
+				_boxWidth = (upper.X - row.X) + size + gap;
+				for (Rectf* line : { &upper, &lower }) {
+					line->X += size + gap;
+					line->W -= size + gap;
+				}
+				painter.PushClip(row);
+				if (!mutator.Source.empty()) {
+					PanelParts::DrawRightText(painter, upper, mutator.Source, Theme::TextDim);
+				}
+				painter.PushClip(upper);
+				painter.TextInRect(mutator.GetDisplayName(), upper, IsReadOnly() ? Theme::TextDim : Theme::Text);
+				painter.PopClip();
+				StringView separator = mutator.Name.findLast('/');
+				StringView fileName = (separator != nullptr ? mutator.Name.suffix(separator.end()) : StringView(mutator.Name));
+				String details = (mutator.Description.empty() ? String(fileName) : String(fileName + " - "_s + mutator.Description));
+				if (inherited != nullptr && !MutatorCatalog::IsDisabled(*inherited)) {
+					// TRANSLATORS: State of a mutator (script) chosen in the options of the server, in a list for one round of the playlist
+					PanelParts::DrawRightText(painter, lower, isUsed ? _x("admin", "Runs in every round") : _x("admin", "Disabled in this round"), isUsed ? Theme::TextDim : Theme::TextAccent);
+				} else if (found != nullptr && !isUsed) {
+					// TRANSLATORS: State of a mutator (script) that is in the list of the server, but doesn't run
+					PanelParts::DrawRightText(painter, lower, _x("admin", "Disabled"), Theme::TextAccent);
+				}
+				painter.PushClip(lower);
+				painter.TextInRect(details, lower, Theme::TextDim);
+				painter.PopClip();
+				painter.PopClip();
+			}
+		};
+	}
+
+	void OptionForm::ShowMutatorsDialog(IPanelContext& context, const ServerOption& option, const std::shared_ptr<Source>& source)
+	{
+		auto dialog = std::make_unique<MutatorsDialog>(context, option, source);
+		TextBox* search = dialog->GetSearch();
+		PanelParts::ShowModal(context.GetSurface(), Death::move(dialog), search);
 	}
 }
 

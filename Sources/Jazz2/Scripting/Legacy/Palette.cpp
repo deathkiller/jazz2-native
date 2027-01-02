@@ -28,11 +28,22 @@ namespace Jazz2::Scripting
 				return (std::uint8_t)(value + 0.5f);
 			}
 
-			// Linearly blends an original channel toward a target by the given opacity (1.0 = fully replace)
+			// Blends an original channel toward a target by the given opacity (1.0 = fully replace) - as measured in JJ2+, the
+			// change is cut toward zero, and an opacity outside of the 0..1 range wraps around
 			static std::uint8_t BlendChannel(std::uint8_t orig, std::uint8_t target, float opacity) {
-				if (opacity <= 0.0f) return orig;
-				if (opacity >= 1.0f) return target;
-				return ClampChannel(orig * (1.0f - opacity) + target * opacity);
+				float change = float(std::int32_t(target) - std::int32_t(orig)) * opacity;
+				// Any number can come from a script, one that's too big can't be converted
+				if (!(std::abs(change) < float(1 << 24))) return orig;
+				return std::uint8_t(std::int32_t(orig) + std::int32_t(change));
+			}
+
+			// The range of entries a method of JJ2+ changes, as measured: the transparent index 0 is never the first one, a range
+			// from it starts at 1 and is one shorter
+			static void SkipTransparentIndex(std::uint8_t& start, std::uint8_t& length) {
+				if (start == 0) {
+					start = 1;
+					length--;
+				}
 			}
 
 			// Converts an RGB color to HSL with all components normalized to the 0..1 range
@@ -245,6 +256,7 @@ namespace Jazz2::Scripting
 					owner->jjPalette = *this;
 				}
 				owner->GetAnimationTables().OnPaletteChanged();
+				owner->OnPaletteApplied();
 			}
 		}
 		bool jjPAL::load(const String& filename) {
@@ -302,14 +314,13 @@ namespace Jazz2::Scripting
 			return true;
 		}
 		void jjPAL::fill(std::uint8_t red, std::uint8_t green, std::uint8_t blue, float opacity) {
-			for (std::int32_t i = 0; i < 256; i++) {
-				_palette[i].red = BlendChannel(_palette[i].red, red, opacity);
-				_palette[i].green = BlendChannel(_palette[i].green, green, opacity);
-				_palette[i].blue = BlendChannel(_palette[i].blue, blue, opacity);
-			}
+			// All but the first and the last entry, as the defaults of the other overload
+			fillTint(red, green, blue, 1, 254, opacity);
 		}
 		void jjPAL::fillTint(std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t start, std::uint8_t length, float opacity) {
-			std::int32_t end = std::min<std::int32_t>((std::int32_t)start + (std::int32_t)length, 256);
+			SkipTransparentIndex(start, length);
+			// The end has only 8 bits in JJ2+, a range that reaches past the last entry is empty
+			std::uint8_t end = std::uint8_t(start + length);
 			for (std::int32_t i = start; i < end; i++) {
 				_palette[i].red = BlendChannel(_palette[i].red, red, opacity);
 				_palette[i].green = BlendChannel(_palette[i].green, green, opacity);
@@ -323,39 +334,44 @@ namespace Jazz2::Scripting
 			fillTint(color.red, color.green, color.blue, start, length, opacity);
 		}
 		void jjPAL::gradient(std::uint8_t red1, std::uint8_t green1, std::uint8_t blue1, std::uint8_t red2, std::uint8_t green2, std::uint8_t blue2, std::uint8_t start, std::uint8_t length, float opacity, bool inclusive) {
+			SkipTransparentIndex(start, length);
 			if (length == 0) {
 				return;
 			}
 			// When inclusive, the last index reaches color2 exactly; otherwise color2 is the (excluded) color past the range
-			float denom = (inclusive ? (length > 1 ? (float)(length - 1) : 1.0f) : (float)length);
-			std::int32_t end = std::min<std::int32_t>((std::int32_t)start + (std::int32_t)length, 256);
-			for (std::int32_t i = start; i < end; i++) {
-				float t = (i - start) / denom;
-				if (t > 1.0f) t = 1.0f;
-				_palette[i].red = BlendChannel(_palette[i].red, ClampChannel(red1 + (red2 - red1) * t), opacity);
-				_palette[i].green = BlendChannel(_palette[i].green, ClampChannel(green1 + (green2 - green1) * t), opacity);
-				_palette[i].blue = BlendChannel(_palette[i].blue, ClampChannel(blue1 + (blue2 - blue1) * t), opacity);
+			std::int32_t steps = (inclusive ? std::int32_t(length) - 1 : std::int32_t(length));
+			auto getStep = [steps](std::int32_t value1, std::int32_t value2, std::int32_t step) {
+				return std::uint8_t(steps > 0 ? (value1 * (steps - step) + value2 * step) / steps : value1);
+			};
+			for (std::int32_t i = 0; i < std::int32_t(length); i++) {
+				// This one goes on from index 0 past the last entry
+				jjPALCOLOR& entry = _palette[std::uint8_t(start + i)];
+				entry.red = BlendChannel(entry.red, getStep(red1, red2, i), opacity);
+				entry.green = BlendChannel(entry.green, getStep(green1, green2, i), opacity);
+				entry.blue = BlendChannel(entry.blue, getStep(blue1, blue2, i), opacity);
 			}
 		}
 		void jjPAL::gradientFromColor(jjPALCOLOR color1, jjPALCOLOR color2, std::uint8_t start, std::uint8_t length, float opacity, bool inclusive) {
 			gradient(color1.red, color1.green, color1.blue, color2.red, color2.green, color2.blue, start, length, opacity, inclusive);
 		}
 		void jjPAL::copyFrom(std::uint8_t start, std::uint8_t length, std::uint8_t start2, const jjPAL& source, float opacity) {
-			for (std::int32_t i = 0; i < (std::int32_t)length; i++) {
-				std::int32_t dst = start + i;
-				std::int32_t src = start2 + i;
-				if (dst >= 256 || src >= 256) {
-					break;
-				}
+			SkipTransparentIndex(start, length);
+			// The range of this palette as in fillTint(), the one of the source goes on from index 0 past the last entry
+			std::uint8_t end = std::uint8_t(start + length);
+			for (std::int32_t dst = start; dst < end; dst++) {
+				std::uint8_t src = std::uint8_t(start2 + (dst - start));
 				_palette[dst].red = BlendChannel(_palette[dst].red, source._palette[src].red, opacity);
 				_palette[dst].green = BlendChannel(_palette[dst].green, source._palette[src].green, opacity);
 				_palette[dst].blue = BlendChannel(_palette[dst].blue, source._palette[src].blue, opacity);
 			}
 		}
 		std::uint8_t jjPAL::findNearestColor(jjPALCOLOR color) {
-			std::int32_t bestIndex = 0;
+			// As measured in JJ2+, the transparent index and the colors of the system after it aren't searched, the first of a few
+			// equally near ones is returned
+			constexpr std::int32_t FirstIndex = 16;
+			std::int32_t bestIndex = FirstIndex;
 			std::int32_t bestDistance = INT32_MAX;
-			for (std::int32_t i = 0; i < 256; i++) {
+			for (std::int32_t i = FirstIndex; i < 256; i++) {
 				std::int32_t dr = (std::int32_t)_palette[i].red - color.red;
 				std::int32_t dg = (std::int32_t)_palette[i].green - color.green;
 				std::int32_t db = (std::int32_t)_palette[i].blue - color.blue;
@@ -390,35 +406,54 @@ namespace Jazz2::Scripting
 		}
 	}
 
-	void LevelScriptLoader::ReleaseMappingPalette(SpriteModeMapping& mapping)
+	static jjPALCOLOR UnpackColor(std::uint32_t color)
 	{
-		if (mapping.PaletteOffset > 0) {
-			ContentResolver::Get().ReleasePaletteOffset(mapping.PaletteOffset);
+		jjPALCOLOR result;
+		result.red = std::uint8_t(color);
+		result.green = std::uint8_t(color >> 8);
+		result.blue = std::uint8_t(color >> 16);
+		result.alpha = 0;
+		return result;
+	}
+
+	void LevelScriptLoader::ApplySpriteModeMapping(std::uint8_t index)
+	{
+		// Sprites and layers are drawn through it, its own colors, or those of the palette its indices point to
+		auto tileMap = _levelHandler->TileMap();
+		if (tileMap == nullptr || _spriteModeMappings == nullptr || !_spriteModeMappings[index].Used) {
+			return;
 		}
-		mapping.PaletteOffset = -1;
+		const SpriteModeMapping& mapping = _spriteModeMappings[index];
+		std::uint32_t colors[256];
+		for (std::int32_t i = 0; i < 256; i++) {
+			const jjPALCOLOR& color = (mapping.HasPalette ? mapping.Colors[i] : jjPalette.getColor(mapping.Indices[i]));
+			colors[i] = std::uint32_t(color.red) | (std::uint32_t(color.green) << 8) | (std::uint32_t(color.blue) << 16) | 0xFF000000u;
+		}
+		tileMap->SetMappingPalette(index, colors);
+	}
+
+	void LevelScriptLoader::OnPaletteApplied()
+	{
+		for (std::int32_t i = 0; _spriteModeMappings != nullptr && i < 256; i++) {
+			if (_spriteModeMappings[i].Used && !_spriteModeMappings[i].HasPalette) {
+				ApplySpriteModeMapping(std::uint8_t(i));
+			}
+		}
 	}
 
 	std::int32_t LevelScriptLoader::GetMappingPaletteOffset(std::uint8_t index)
 	{
-		if (_spriteModeMappings != nullptr && _spriteModeMappings[index].Used) {
-			// A mapping of the script: its own colors, or those of the palette its indices point to
-			SpriteModeMapping& mapping = _spriteModeMappings[index];
-			if (mapping.PaletteOffset < 0) {
-				std::uint32_t colors[256];
-				for (std::int32_t i = 0; i < 256; i++) {
-					const jjPALCOLOR& color = (mapping.HasPalette ? mapping.Colors[i] : jjPalette.getColor(mapping.Indices[i]));
-					colors[i] = std::uint32_t(color.red) | (std::uint32_t(color.green) << 8) | (std::uint32_t(color.blue) << 16) | 0xFF000000u;
-				}
-				// Without a free row it isn't tried again for every sprite, it's drawn in the sprite palette
-				mapping.PaletteOffset = std::max<std::int32_t>(ContentResolver::Get().AcquireFixedPaletteOffset(colors), 0);
-			}
-			return mapping.PaletteOffset;
-		}
-
-		// The additional palettes of the level, as layers of the mapping are drawn through them (MLLE defines its palettes
-		// as the mappings from 0, see Tiles::LayerRendererType::PaletteMapping)
+		// The same as of the layers, of the mappings of the script and the additional palettes of the level (MLLE defines
+		// them as the mappings from 0, see Tiles::LayerRendererType::PaletteMapping)
 		auto tileMap = _levelHandler->TileMap();
 		return (tileMap != nullptr ? tileMap->AcquireLayerPalette(Tiles::LayerRendererType::PaletteMapping, index) : 0);
+	}
+
+	bool LevelScriptLoader::IsMappingOfLevel(std::uint8_t index)
+	{
+		// MLLE::Setup() of the level defined it before the script did anything
+		auto tileMap = _levelHandler->TileMap();
+		return (tileMap != nullptr && index < tileMap->GetAdditionalPaletteCount());
 	}
 
 	LevelScriptLoader::SpriteModeMapping& LevelScriptLoader::GetSpriteModeMapping(std::uint8_t index)
@@ -438,33 +473,33 @@ namespace Jazz2::Scripting
 		for (std::int32_t i = 0; i < 256; i++) {
 			mapping.Colors[i] = rgbMapping.getConstColor(std::uint8_t(i));
 		}
+		_this->ApplySpriteModeMapping(index);
 	}
 
 	void LevelScriptLoader::jjSpriteModeSetIndexMapping(std::uint8_t index, const CScriptArray& indexMapping)
 	{
-		// Sprites of SPRITE::MAPPING are drawn through it (see GetMappingPaletteOffset()), the indices it doesn't have map
-		// to themselves
+		// Sprites and layers of SPRITE::MAPPING are drawn through it, the indices it doesn't have map to themselves
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		SpriteModeMapping& mapping = _this->GetSpriteModeMapping(index);
-		ReleaseMappingPalette(mapping);
 		mapping.Used = true;
 		mapping.HasPalette = false;
 		for (std::uint32_t i = 0; i < 256; i++) {
 			mapping.Indices[i] = (i < indexMapping.GetSize() ? *static_cast<const std::uint8_t*>(indexMapping.At(i)) : std::uint8_t(i));
 		}
+		_this->ApplySpriteModeMapping(index);
 	}
 
 	bool LevelScriptLoader::jjSpriteModeIsMappingUsed(std::uint8_t index)
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
-		return (_this->_spriteModeMappings != nullptr && _this->_spriteModeMappings[index].Used);
+		return (_this->IsMappingOfLevel(index) || (_this->_spriteModeMappings != nullptr && _this->_spriteModeMappings[index].Used));
 	}
 
 	std::int32_t LevelScriptLoader::jjSpriteModeFirstFreeMapping()
 	{
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		for (std::int32_t i = 0; i < 256; i++) {
-			if (_this->_spriteModeMappings == nullptr || !_this->_spriteModeMappings[i].Used) {
+			if (!_this->IsMappingOfLevel(std::uint8_t(i)) && (_this->_spriteModeMappings == nullptr || !_this->_spriteModeMappings[i].Used)) {
 				return i;
 			}
 		}
@@ -476,8 +511,12 @@ namespace Jazz2::Scripting
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		const SpriteModeMapping& mapping = _this->GetSpriteModeMapping(index);
 		CScriptArray* arr = CScriptArray::Create(_this->GetCachedTypeInfo("array<uint8>"), 256);
+		// MLLE gives its palettes the nearest colors of the palette of the level
+		auto tileMap = _this->_levelHandler->TileMap();
+		const std::uint32_t* levelPalette = (!mapping.Used && tileMap != nullptr ? tileMap->GetMappingPalette(index) : nullptr);
 		for (std::uint32_t i = 0; i < 256; i++) {
-			*static_cast<std::uint8_t*>(arr->At(i)) = (mapping.Used ? mapping.Indices[i] : std::uint8_t(i));
+			*static_cast<std::uint8_t*>(arr->At(i)) = (levelPalette != nullptr ? _this->jjPalette.findNearestColor(UnpackColor(levelPalette[i])) :
+				(mapping.Used ? mapping.Indices[i] : std::uint8_t(i)));
 		}
 		return arr;
 	}
@@ -488,11 +527,30 @@ namespace Jazz2::Scripting
 		auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
 		const SpriteModeMapping& mapping = _this->GetSpriteModeMapping(index);
 		jjPAL* palette = jjPAL::Create();
+		auto tileMap = _this->_levelHandler->TileMap();
+		const std::uint32_t* levelPalette = (!mapping.Used && tileMap != nullptr ? tileMap->GetMappingPalette(index) : nullptr);
 		for (std::int32_t i = 0; i < 256; i++) {
-			jjPALCOLOR color = (mapping.HasPalette ? mapping.Colors[i] : _this->jjPalette.getConstColor(mapping.Used ? mapping.Indices[i] : std::uint8_t(i)));
+			jjPALCOLOR color = (levelPalette != nullptr ? UnpackColor(levelPalette[i]) : mapping.HasPalette ? mapping.Colors[i] : _this->jjPalette.getConstColor(mapping.Used ? mapping.Indices[i] : std::uint8_t(i)));
 			palette->setColorEntry(std::uint8_t(i), color);
 		}
 		return palette;
+	}
+
+	std::uint8_t LevelScriptLoader::mlleGetPaletteMappingID(const String& name)
+	{
+		// The additional palettes of the level are the first mappings, see IsMappingOfLevel()
+		auto tileMap = ScriptLoader::FromActiveContext<LevelScriptLoader>()->_levelHandler->TileMap();
+		return std::uint8_t(tileMap != nullptr ? std::max<std::int32_t>(tileMap->FindAdditionalPalette(name), 0) : 0);
+	}
+
+	jjPAL* LevelScriptLoader::mlleGetPalette(const String& name)
+	{
+		if (name == "Level Palette"_s) {
+			auto _this = ScriptLoader::FromActiveContext<LevelScriptLoader>();
+			_this->_mllePalette.AddRef();
+			return &_this->_mllePalette;
+		}
+		return jjSpriteModeGetColorMapping(mlleGetPaletteMappingID(name));
 	}
 
 	void LevelScriptLoader::RegisterLegacyPalette(asIScriptEngine* engine)

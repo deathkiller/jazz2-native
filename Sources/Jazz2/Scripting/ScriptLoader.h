@@ -269,6 +269,19 @@ namespace Jazz2::Scripting
 		bool AddScriptSection(const char* name, StringView code);
 		/** @brief Builds the main module from @p input and extracts metadata, the sections of the game are added to it first */
 		ScriptBuildResult Build(ScriptBuildInput& input);
+		/**
+		 * @brief Reads a script file of an additional module, see @ref Collect()
+		 *
+		 * The main module stays what it was collected from for hot reload.
+		 */
+		ScriptContextType CollectAdditional(StringView path, const HashMap<String, bool>& definedSymbols, ScriptBuildInput& input);
+		/**
+		 * @brief Builds another module that runs next to the main one and shares everything the game registered with it
+		 *
+		 * The name has to differ from the ones of other modules. Returns `nullptr` if it can't be built. The module has no
+		 * metadata and it isn't reloaded.
+		 */
+		asIScriptModule* BuildAdditional(const char* name, ScriptBuildInput& input);
 		/** @brief Returns the compiled code of the main module, which can be loaded into another one, or an empty array */
 		Array<std::uint8_t> SaveMainModule() const;
 		/** @brief Sets context type */
@@ -394,6 +407,8 @@ namespace Jazz2::Scripting
 
 		asIScriptEngine* _engine;
 		asIScriptModule* _module;
+		// Modules of BuildAdditional()
+		SmallVector<asIScriptModule*, 0> _additionalModules;
 		ScriptContextType _scriptContextType;
 		SmallVector<asIScriptContext*, 4> _contextPool;
 #if defined(WITH_THREADS)

@@ -239,7 +239,7 @@ Group | Properties
 ----- | ----------
 Identity and reachability | @cpp "ServerName" @ce, @cpp "ServerPort" @ce, @cpp "ServerAddressOverride" @ce, @cpp "IsPrivate" @ce, @cpp "AllowLocalDiscovery" @ce, WebSocket: @cpp "WsPort" @ce, @cpp "WsCertPath" @ce, @cpp "WsKeyPath" @ce
 Access control | @cpp "ServerPassword" @ce, @cpp "MaxPlayerCount" @ce, @cpp "AllowedPlayerTypes" @ce, @cpp "RequiresDiscordAuth" @ce, player ID lists (see @ref multiplayer-config-access)
-Round rules | @cpp "GameMode" @ce, @cpp "InitialPlayerHealth" @ce, @cpp "TotalKills" @ce, @cpp "TotalLaps" @ce, @cpp "TotalTreasureCollected" @ce, @cpp "MaxGameTimeSecs" @ce, @cpp "Elimination" @ce, game mode options (see @ref multiplayer-modes-options), team properties, gameplay switches such as @cpp "ReforgedGameplay" @ce, @cpp "AllowLedgeClimb" @ce, @cpp "PlayerCollision" @ce, @cpp "PlayerStacking" @ce
+Round rules | @cpp "GameMode" @ce, @cpp "InitialPlayerHealth" @ce, @cpp "TotalKills" @ce, @cpp "TotalLaps" @ce, @cpp "TotalTreasureCollected" @ce, @cpp "MaxGameTimeSecs" @ce, @cpp "Elimination" @ce, game mode options (see @ref multiplayer-modes-options), team properties, gameplay switches such as @cpp "ReforgedGameplay" @ce, @cpp "AllowLedgeClimb" @ce, @cpp "PlayerCollision" @ce, @cpp "PlayerStacking" @ce, scripts in @cpp "Mutators" @ce (see @ref multiplayer-mutators)
 Session flow | @cpp "MinPlayerCount" @ce and @cpp "PreGameSecs" @ce (when a round starts), @cpp "TotalPlayerPoints" @ce (championship length), @cpp "AllowJoinDuringRound" @ce, @cpp "JoinCooldownSecs" @ce, @cpp "ReconnectWindowSecs" @ce, @cpp "IdleSpectateTimeSecs" @ce, @cpp "IdleKickTimeSecs" @ce
 Operations | @cpp "AllowAssetStreaming" @ce (clients download missing levels from the server), @cpp "MaxPackUploadSizeMB" @ce (level packs uploaded by admins, see @ref level-packs-server), @cpp "WebhookUrl" @ce and @cpp "WebhookEvents" @ce (post selected events to a <b>Discord</b> channel)
 
@@ -272,6 +272,46 @@ Playlists can be saved for later under a name, in the panel (see @ref multiplaye
 @cpp "Playlist" @ce and @cpp "RandomizePlaylist" @ce in it. It's an ordinary configuration file, so
 @cpp "$include": "Playlists/Weekend.json" @ce works as well. A playlist that is included can't be changed by the panel nor by
 commands.
+
+@subsection multiplayer-mutators Mutators
+
+A mutator is a script that changes the game in any level: another weapon, a minimap, a game mode of its own. It's a `.mut`
+file of <b>JJ2+</b>, which the community offers hundreds of. Any number of them can run at once (at most 32), each next to
+the script of the level if it has one. @cpp "Mutators" @ce in the root of the configuration is a list of those that run in
+every level, and an entry of the playlist can have its own list:
+
+@code{.json}
+{
+	"Mutators": [ "minimap.mut", "healthdisplay.mut" ],
+	"Playlist": [
+		{ "LevelName": "battle1" },
+		{ "LevelName": "arace1", "GameMode": "race", "Mutators": [ "Race.mut", "!healthdisplay.mut" ] }
+	]
+}
+@endcode
+
+-   Mutators of an entry run <b>in addition</b> to those of the server. A name with @cpp "!" @ce before it disables one
+    of the server, so the second round above has the minimap and `Race.mut`. In the list of the server itself, it keeps a
+    mutator there, but doesn't run it.
+-   They're loaded in the order they're listed in, those of the server first. If more of them draw the same part of the HUD or
+    change the same thing, the last one wins.
+-   A name is looked for in the directory `Mutators` of the content (next to `Episodes`), then next to the files of the
+    original game, and then in installed level packs. Letter case doesn't matter and `.mut` can be left out.
+-   Files a mutator needs (included scripts, sprites, sounds) belong next to it. So that files of more mutators don't mix, each
+    can be in a directory of its own, it's written as @cpp "<directory>/<name>.mut" @ce then.
+-   @cpp "+<id>/<name>.mut" @ce is the one of a given level pack, see @ref level-packs. A pack can also have nothing but mutators.
+-   Players don't have to have them. They're downloaded from the server as scripts of levels are, including the files they
+    require (@cpp "AllowAssetStreaming" @ce), and who doesn't allow scripts can only spectate.
+-   One that can't be found or compiled is skipped, the reason is in the log of the server. They don't run in local games.
+
+@m_class{m-noindent}
+
+In the @ref multiplayer-panel "administration window", they're chosen on the page <b>Options</b> for the whole server, in the
+details of an entry on the page <b>Playlist</b>, and on the page <b>Round</b> only for the running one. Mutators of the server
+are ticked in every entry too, untick one there to disable it in that round. One that is unticked stays in the list as disabled,
+so it can be turned on again, <b>Remove</b> deletes it from the configuration. <b>Select All</b> and <b>Select None</b> tick or
+untick everything shown in the list, which is only what was found while something is searched for. The commands
+`/mutators add` and `/mutators remove` do it for the running round too, the level starts again then.
 
 @subsection multiplayer-config-access Admins, whitelist and bans
 
@@ -713,6 +753,8 @@ Command | Right | Description
 `/playlist list` | `rounds`, `config` | Lists saved playlists, see @ref multiplayer-config-playlist
 `/playlist save <name>` | `rounds`, `config` | Saves the playlist under a name
 `/playlist load <name>` | `rounds`, `config` | Replaces the playlist by a saved one and starts it
+`/mutators [list]` | `rounds` | Lists running mutators, with `list` also all the server has, see @ref multiplayer-mutators
+`/mutators add <name>`, `/mutators remove <name>` | `rounds` | Adds or removes a mutator and starts the level again, nothing is saved
 `/skip` | `rounds` | Skips the remaining pre-game countdown
 `/balance` | `players` | Rebalances the teams immediately
 `/setteam <player#> <team>` | `players` | Moves a player to a team

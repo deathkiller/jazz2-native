@@ -103,6 +103,12 @@ if(NOT TARGET Angelscript)
 		${ANGELSCRIPT_DIR}/source/as_variablescope.cpp
 	)
 
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		# GCC otherwise keeps the registers of the script VM in vectors between instructions, and the block it jumps to the next
+		# instruction by is then too large to be duplicated, so all instructions share one jump (scripts are about a quarter slower)
+		set_source_files_properties(${ANGELSCRIPT_DIR}/source/as_context.cpp PROPERTIES COMPILE_OPTIONS "-fno-tree-slp-vectorize")
+	endif()
+
 	set(ARCHFLAGS "${CMAKE_SYSTEM_PROCESSOR}")
 	if(APPLE)
 		# CMAKE_SYSTEM_PROCESSOR is the host (or empty) when cross-compiling for iOS, the target is in CMAKE_OSX_ARCHITECTURES

@@ -6,6 +6,7 @@
 #include "../../nCine/Base/HashMap.h"
 
 #include <Containers/Pair.h>
+#include <Containers/SmallVector.h>
 #include <Containers/String.h>
 #include <Containers/StringView.h>
 
@@ -72,6 +73,9 @@ namespace Jazz2::Compatibility
 		Entry* GetByOrdinal(std::uint32_t index);
 		/** @brief Returns the number of items of the specified set, also those that have no entry */
 		std::uint32_t GetItemCount(std::uint32_t set) const;
+
+		/** @brief Returns paths of all converted assets, without an extension (`Animations/Category/Name`) */
+		SmallVector<String, 0> GetAssetPaths() const;
 
 		/** @brief Returns mapping of animations for the specified version */
 		static AnimSetMapping GetAnimMapping(JJ2Version version);

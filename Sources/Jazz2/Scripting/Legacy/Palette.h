@@ -133,7 +133,7 @@ namespace Jazz2::Scripting
 			 */
 			bool load(const String& filename);
 			/**
-			 * @brief Fills the whole palette with a color
+			 * @brief Fills the whole palette but the first and the last entry with a color
 			 *
 			 * With `opacity` below 1.0, the color is only mixed into the existing colors, tinting them.
 			 */
@@ -142,7 +142,8 @@ namespace Jazz2::Scripting
 			 * @brief Fills a range of the palette with a color
 			 *
 			 * Replaces `length` entries from `start`, by default all but the first and the last one. With `opacity`
-			 * below 1.0, the color is only mixed into the existing colors, tinting them.
+			 * below 1.0, the color is only mixed into the existing colors, tinting them. The transparent index 0 is left out
+			 * of a range starting there, and a range that reaches past index 255 changes nothing.
 			 */
 			void fillTint(std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t start, std::uint8_t length, float opacity);
 			/** @brief Fills the whole palette with a color, see the overload taking components */
@@ -155,7 +156,8 @@ namespace Jazz2::Scripting
 			 * Replaces `length` entries from `start`; the defaults cover the entries used by water and most textured
 			 * backgrounds. When `inclusive` is `false`, the gradient stops one step short of the second color, otherwise
 			 * the last entry is exactly the second color. With `opacity` below 1.0, the gradient is only mixed into the
-			 * existing colors.
+			 * existing colors. A range that starts at the transparent index 0 leaves it out, and one that reaches past index
+			 * 255 goes on from index 0.
 			 */
 			void gradient(std::uint8_t red1, std::uint8_t green1, std::uint8_t blue1, std::uint8_t red2, std::uint8_t green2, std::uint8_t blue2, std::uint8_t start, std::uint8_t length, float opacity, bool inclusive);
 			/** @brief Writes a gradient between two colors into a range of the palette, see the overload taking components */
@@ -164,10 +166,11 @@ namespace Jazz2::Scripting
 			 * @brief Copies a range of colors from another palette
 			 *
 			 * Copies `length` colors of `source` from index `start2` to this palette from index `start`. With `opacity`
-			 * below 1.0, they are only mixed into the existing colors.
+			 * below 1.0, they are only mixed into the existing colors. The range of this palette is limited as with
+			 * @ref fill(), the range of `source` goes on from index 0 past index 255.
 			 */
 			void copyFrom(std::uint8_t start, std::uint8_t length, std::uint8_t start2, const jjPAL& source, float opacity);
-			/** @brief Returns the index of the palette entry closest to a color, any of the 256 entries can be returned */
+			/** @brief Returns the index of the palette entry closest to a color, only entries 16 to 255 are searched */
 			std::uint8_t findNearestColor(jjPALCOLOR color);
 			/** @brief Returns the palette index closest to the given color but the transparent one, index 0 */
 			std::uint8_t FindNearestOpaqueColor(const jjPALCOLOR& color) const;

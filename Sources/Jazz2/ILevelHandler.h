@@ -35,6 +35,11 @@ namespace Jazz2
 	namespace Actors
 	{
 		class Player;
+
+		namespace Weapons
+		{
+			class ShotBase;
+		}
 	}
 
 	namespace Effects
@@ -264,10 +269,19 @@ namespace Jazz2
 		virtual void HandlePlayerPushed(Actors::Player* player, float controlLossTime = 0.0f) = 0;
 		/** @brief Called when a player fires a weapon, returns `true` if its shots were fired by something else (a level script) */
 		virtual bool HandlePlayerFire(Actors::Player* player, WeaponType weaponType) = 0;
+		/**
+		 * @brief Called when a shot is about to hit a wall, returns `true` if it hit something in front of the wall instead
+		 *
+		 * @param shot	Shot that is about to hit the wall
+		 * @param box	Everything the shot touches in the step that ends in the wall
+		 */
+		virtual bool HandleShotHitWall(Actors::Weapons::ShotBase* shot, const AABBf& box) = 0;
 		/** @brief Returns what the level makes of a weapon (see @ref Formats::WeaponsChunk) */
 		virtual const WeaponDefinition& GetWeaponDefinition(WeaponType weaponType) const = 0;
 		/** @brief Returns `true` if the weapon fires the shots of the game, `false` if it's a weapon of the level or a level script gave its bullets a behavior */
 		virtual bool IsStockWeapon(WeaponType weaponType) const = 0;
+		/** @brief Returns `true` if a level script controls the bullets of the weapon, see @ref HandlePlayerFire() */
+		virtual bool IsScriptedWeapon(WeaponType weaponType) const = 0;
 		/** @brief Returns the weapons of the level with the images they use */
 		virtual const WeaponsDescription& GetWeapons() const = 0;
 		/** @brief Called when a player collects or losts coins */
